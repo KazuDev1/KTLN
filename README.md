@@ -9,7 +9,7 @@ This repository is a monorepo containing all services and components for the gra
 The project comprises the following services:
 
 *   **`backend`**: NestJS application server written in TypeScript.
-*   **`fontend`** (Frontend): Next.js web application interface written in TypeScript.
+*   **`frontend`**: Next.js web application interface written in TypeScript.
 *   **`mobile`**: React Native mobile wallet application powered by Expo.
 *   **`ekyc_service`**: eKYC Flask-based python microservice for identity verification and OCR, using ONNX/YOLO models.
 *   **`fineract`**: Core financial service suite containing:
@@ -25,7 +25,7 @@ The project comprises the following services:
 Before running the services, please make sure you have the following installed on your machine:
 
 *   **Docker & Docker Compose**: Needed for containerized runtimes (MinIO, eKYC, and Fineract database dependencies).
-*   **Node.js** (v18+ or v20+ recommended): For `backend`, `fontend`, and `mobile` projects.
+*   **Node.js** (v18+ or v20+ recommended): For `backend`, `frontend`, and `mobile` projects.
 *   **Python** (v3.11+): For `ekyc_service` and `fineract-s-dev`.
 *   **Java (JDK 17)**: Recommended to build and run the `fineract-dev` project.
 *   **Poetry / Pip**: For managing python dependencies.
@@ -60,9 +60,9 @@ cd backend
 npm install
 ```
 
-#### Frontend (`fontend`)
+#### Frontend (`frontend`)
 ```bash
-cd fontend
+cd frontend
 npm install
 ```
 
@@ -104,10 +104,10 @@ cd backend
 npm run start:dev
 ```
 
-### 3. Frontend (`fontend`)
+### 3. Frontend (`frontend`)
 Start the Next.js frontend application in development mode:
 ```bash
-cd fontend
+cd frontend
 npm run dev
 ```
 Open your browser and navigate to `http://localhost:3000`.
