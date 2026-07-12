@@ -1,2 +1,63 @@
 # MinIO runtime data
 minio/data/
+
+# NodeJS
+node_modules/
+dist/
+.next/
+coverage/
+logs/
+npm-debug.log*
+yarn-error.log*
+
+# Python
+.venv/
+venv/
+**/__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Java
+.gradle/
+build/
+bin/
+out/
+*.class
+*.war
+*.log
+
+# Mobile
+.expo/
+android/app/build/
+ios/build/
+
+# AI
+*.pt
+*.pth
+*.onnx
+*.onnx.data
+*.joblib
+
+# Dataset
+datasets/
+weights/
+runs/
+
+# Secret
+.env
+.env.local
+.env.production
+.env.development
+
+# Backup
+.git-backups/
+
+# Sandbox / Legacy workspace
+Mobivi_app/
+
+# IDE settings
+.vscode/
+.idea/

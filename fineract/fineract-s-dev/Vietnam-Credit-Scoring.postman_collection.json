@@ -1,0 +1,383 @@
+{
+    "info": {
+        "_postman_id": "vietnam-credit-scoring",
+        "name": "Vietnam Credit Scoring API",
+        "description": "API collection for Vietnam Credit Scoring Models - 7 Test Cases với Full 24 Fields",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "1. Health Check",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "http://localhost:8000/",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        ""
+                    ]
+                }
+            }
+        },
+        {
+            "name": "2. List All Algorithms",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/algorithms",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "algorithms"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "3. List Datasets",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/datasets",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "datasets"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "TC1: Khách Hàng Tốt (RF) - Full 24 Fields",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"loan_amnt\": 15000,\n    \"annual_inc\": 80000,\n    \"dti\": 10.0,\n    \"purpose\": \"debt_consolidation\",\n    \"term\": \" 36 months\",\n    \"emp_length\": \"10+ years\",\n    \"home_ownership\": \"OWN\",\n    \"delinq_2yrs\": 0,\n    \"verification_status\": \"Verified\",\n    \"int_rate\": 8.0,\n    \"installment\": 470,\n    \"open_acc\": 8,\n    \"pub_rec\": 0,\n    \"revol_util\": 15.0,\n    \"total_acc\": 20,\n    \"inq_last_6mths\": 0,\n    \"revol_bal\": 3000,\n    \"mort_acc\": 1,\n    \"acc_open_past_24mths\": 1,\n    \"pct_tl_nvr_dlq\": 100.0,\n    \"num_accts_ever_120_pd\": 0,\n    \"tot_cur_bal\": 80000,\n    \"total_rev_hi_lim\": 25000,\n    \"collections_12_mths_ex_med\": 0\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/algorithms/predict?classifier=VietnamRandomForestClassifier&dataset=vietnam&version=1.0.0",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "algorithms",
+                        "predict"
+                    ],
+                    "query": [
+                        {
+                            "key": "classifier",
+                            "value": "VietnamRandomForestClassifier"
+                        },
+                        {
+                            "key": "dataset",
+                            "value": "vietnam"
+                        },
+                        {
+                            "key": "version",
+                            "value": "1.0.0"
+                        }
+                    ]
+                },
+                "description": "Scenario: Nhân viên văn phòng, thu nhập ổn định, lịch sử tín dụng tốt. Expected: probability > 0.85, label = good"
+            }
+        },
+        {
+            "name": "TC2: Khách Hàng Rủi Ro Cao (GB) - Full 24 Fields",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"loan_amnt\": 35000,\n    \"annual_inc\": 35000,\n    \"dti\": 40.0,\n    \"purpose\": \"small_business\",\n    \"term\": \" 60 months\",\n    \"emp_length\": \"< 1 year\",\n    \"home_ownership\": \"RENT\",\n    \"delinq_2yrs\": 4,\n    \"verification_status\": \"Not Verified\",\n    \"int_rate\": 28.0,\n    \"installment\": 1100,\n    \"open_acc\": 2,\n    \"pub_rec\": 2,\n    \"revol_util\": 95.0,\n    \"total_acc\": 4,\n    \"inq_last_6mths\": 6,\n    \"revol_bal\": 20000,\n    \"mort_acc\": 0,\n    \"acc_open_past_24mths\": 4,\n    \"pct_tl_nvr_dlq\": 50.0,\n    \"num_accts_ever_120_pd\": 3,\n    \"tot_cur_bal\": 25000,\n    \"total_rev_hi_lim\": 21000,\n    \"collections_12_mths_ex_med\": 2\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/algorithms/predict?classifier=VietnamGradientBoostingClassifier&dataset=vietnam&version=1.0.0",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "algorithms",
+                        "predict"
+                    ],
+                    "query": [
+                        {
+                            "key": "classifier",
+                            "value": "VietnamGradientBoostingClassifier"
+                        },
+                        {
+                            "key": "dataset",
+                            "value": "vietnam"
+                        },
+                        {
+                            "key": "version",
+                            "value": "1.0.0"
+                        }
+                    ]
+                },
+                "description": "Scenario: Mới đi làm, nợ nhiều, lịch sử xấu. Expected: probability < 0.3, label = bad"
+            }
+        },
+        {
+            "name": "TC3: Khách Hàng Trung Bình (RF) - Full 24 Fields",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"loan_amnt\": 20000,\n    \"annual_inc\": 55000,\n    \"dti\": 25.0,\n    \"purpose\": \"credit_card\",\n    \"term\": \" 36 months\",\n    \"emp_length\": \"3 years\",\n    \"home_ownership\": \"RENT\",\n    \"delinq_2yrs\": 1,\n    \"verification_status\": \"Source Verified\",\n    \"int_rate\": 15.0,\n    \"installment\": 700,\n    \"open_acc\": 5,\n    \"pub_rec\": 0,\n    \"revol_util\": 50.0,\n    \"total_acc\": 12,\n    \"inq_last_6mths\": 2,\n    \"revol_bal\": 8000,\n    \"mort_acc\": 0,\n    \"acc_open_past_24mths\": 3,\n    \"pct_tl_nvr_dlq\": 85.0,\n    \"num_accts_ever_120_pd\": 0,\n    \"tot_cur_bal\": 30000,\n    \"total_rev_hi_lim\": 16000,\n    \"collections_12_mths_ex_med\": 0\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/algorithms/predict?classifier=VietnamRandomForestClassifier&dataset=vietnam&version=1.0.0",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "algorithms",
+                        "predict"
+                    ],
+                    "query": [
+                        {
+                            "key": "classifier",
+                            "value": "VietnamRandomForestClassifier"
+                        },
+                        {
+                            "key": "dataset",
+                            "value": "vietnam"
+                        },
+                        {
+                            "key": "version",
+                            "value": "1.0.0"
+                        }
+                    ]
+                },
+                "description": "Scenario: Có việc làm, một ít nợ, lịch sử bình thường. Expected: probability 0.6-0.75"
+            }
+        },
+        {
+            "name": "TC4: Sinh Viên Mới Ra Trường (GB) - Full 24 Fields",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"loan_amnt\": 5000,\n    \"annual_inc\": 30000,\n    \"dti\": 15.0,\n    \"purpose\": \"car\",\n    \"term\": \" 36 months\",\n    \"emp_length\": \"< 1 year\",\n    \"home_ownership\": \"RENT\",\n    \"delinq_2yrs\": 0,\n    \"verification_status\": \"Not Verified\",\n    \"int_rate\": 18.0,\n    \"installment\": 180,\n    \"open_acc\": 1,\n    \"pub_rec\": 0,\n    \"revol_util\": 10.0,\n    \"total_acc\": 2,\n    \"inq_last_6mths\": 3,\n    \"revol_bal\": 500,\n    \"mort_acc\": 0,\n    \"acc_open_past_24mths\": 2,\n    \"pct_tl_nvr_dlq\": 100.0,\n    \"num_accts_ever_120_pd\": 0,\n    \"tot_cur_bal\": 1000,\n    \"total_rev_hi_lim\": 2000,\n    \"collections_12_mths_ex_med\": 0\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/algorithms/predict?classifier=VietnamGradientBoostingClassifier&dataset=vietnam&version=1.0.0",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "algorithms",
+                        "predict"
+                    ],
+                    "query": [
+                        {
+                            "key": "classifier",
+                            "value": "VietnamGradientBoostingClassifier"
+                        },
+                        {
+                            "key": "dataset",
+                            "value": "vietnam"
+                        },
+                        {
+                            "key": "version",
+                            "value": "1.0.0"
+                        }
+                    ]
+                },
+                "description": "Scenario: Ít lịch sử tín dụng, thu nhập thấp. Expected: probability 0.5-0.7"
+            }
+        },
+        {
+            "name": "TC5: Chủ Doanh Nghiệp Nhỏ (RF) - Full 24 Fields",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"loan_amnt\": 30000,\n    \"annual_inc\": 120000,\n    \"dti\": 20.0,\n    \"purpose\": \"small_business\",\n    \"term\": \" 60 months\",\n    \"emp_length\": \"5 years\",\n    \"home_ownership\": \"MORTGAGE\",\n    \"delinq_2yrs\": 0,\n    \"verification_status\": \"Verified\",\n    \"int_rate\": 12.0,\n    \"installment\": 670,\n    \"open_acc\": 10,\n    \"pub_rec\": 0,\n    \"revol_util\": 35.0,\n    \"total_acc\": 25,\n    \"inq_last_6mths\": 1,\n    \"revol_bal\": 15000,\n    \"mort_acc\": 2,\n    \"acc_open_past_24mths\": 2,\n    \"pct_tl_nvr_dlq\": 95.0,\n    \"num_accts_ever_120_pd\": 0,\n    \"tot_cur_bal\": 200000,\n    \"total_rev_hi_lim\": 50000,\n    \"collections_12_mths_ex_med\": 0\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/algorithms/predict?classifier=VietnamRandomForestClassifier&dataset=vietnam&version=1.0.0",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "algorithms",
+                        "predict"
+                    ],
+                    "query": [
+                        {
+                            "key": "classifier",
+                            "value": "VietnamRandomForestClassifier"
+                        },
+                        {
+                            "key": "dataset",
+                            "value": "vietnam"
+                        },
+                        {
+                            "key": "version",
+                            "value": "1.0.0"
+                        }
+                    ]
+                },
+                "description": "Scenario: Thu nhập cao nhưng mục đích vay rủi ro (small_business). Expected: probability > 0.75"
+            }
+        },
+        {
+            "name": "TC6: Vay Sửa Nhà - Có Thế Chấp (GB) - Full 24 Fields",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"loan_amnt\": 25000,\n    \"annual_inc\": 90000,\n    \"dti\": 18.0,\n    \"purpose\": \"home_improvement\",\n    \"term\": \" 36 months\",\n    \"emp_length\": \"8 years\",\n    \"home_ownership\": \"MORTGAGE\",\n    \"delinq_2yrs\": 0,\n    \"verification_status\": \"Verified\",\n    \"int_rate\": 9.5,\n    \"installment\": 800,\n    \"open_acc\": 7,\n    \"pub_rec\": 0,\n    \"revol_util\": 20.0,\n    \"total_acc\": 18,\n    \"inq_last_6mths\": 0,\n    \"revol_bal\": 4000,\n    \"mort_acc\": 1,\n    \"acc_open_past_24mths\": 1,\n    \"pct_tl_nvr_dlq\": 100.0,\n    \"num_accts_ever_120_pd\": 0,\n    \"tot_cur_bal\": 180000,\n    \"total_rev_hi_lim\": 30000,\n    \"collections_12_mths_ex_med\": 0\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/algorithms/predict?classifier=VietnamGradientBoostingClassifier&dataset=vietnam&version=1.0.0",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "algorithms",
+                        "predict"
+                    ],
+                    "query": [
+                        {
+                            "key": "classifier",
+                            "value": "VietnamGradientBoostingClassifier"
+                        },
+                        {
+                            "key": "dataset",
+                            "value": "vietnam"
+                        },
+                        {
+                            "key": "version",
+                            "value": "1.0.0"
+                        }
+                    ]
+                },
+                "description": "Scenario: Có nhà thế chấp, lịch sử tốt. Expected: probability > 0.9"
+            }
+        },
+        {
+            "name": "TC7: Minimal Input - Chỉ 4 Required Fields",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"loan_amnt\": 10000,\n    \"annual_inc\": 50000,\n    \"dti\": 15.0,\n    \"purpose\": \"debt_consolidation\"\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8000/api/v1/algorithms/predict?classifier=VietnamRandomForestClassifier&dataset=vietnam&version=1.0.0",
+                    "protocol": "http",
+                    "host": [
+                        "localhost"
+                    ],
+                    "port": "8000",
+                    "path": [
+                        "api",
+                        "v1",
+                        "algorithms",
+                        "predict"
+                    ],
+                    "query": [
+                        {
+                            "key": "classifier",
+                            "value": "VietnamRandomForestClassifier"
+                        },
+                        {
+                            "key": "dataset",
+                            "value": "vietnam"
+                        },
+                        {
+                            "key": "version",
+                            "value": "1.0.0"
+                        }
+                    ]
+                },
+                "description": "Scenario: Chỉ điền 4 fields bắt buộc, hệ thống tự fill default. Expected: probability ~0.77"
+            }
+        }
+    ]
+}

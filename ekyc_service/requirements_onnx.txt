@@ -1,0 +1,29 @@
+# Core ML
+torch
+torchvision
+torchaudio
+
+# ONNX Conversion & Runtime
+onnx
+onnxruntime
+onnxscript
+
+# Image Processing
+opencv-python
+Pillow>=11.0.0
+numpy
+
+# EKYC Models
+vietocr
+facenet-pytorch
+yolov5
+ultralytics
+
+# QR Code
+pyzbar
+qreader
+
+# Utilities
+pathlib
+tqdm
+pyyaml

@@ -1,0 +1,94 @@
+{
+  "v0.0.1": {
+    "RandomForest": {
+      "normal_case": {
+        "error": "'NoneType' object has no attribute 'predict_proba'"
+      },
+      "high_risk_case": {
+        "error": "y contains previously unseen labels: 'appliances'"
+      },
+      "low_risk_case": {
+        "error": "'NoneType' object has no attribute 'predict_proba'"
+      }
+    },
+    "SVC": {
+      "normal_case": {
+        "error": "'NoneType' object has no attribute 'predict_proba'"
+      },
+      "high_risk_case": {
+        "error": "y contains previously unseen labels: 'appliances'"
+      },
+      "low_risk_case": {
+        "error": "'NoneType' object has no attribute 'predict_proba'"
+      }
+    },
+    "MLP": {
+      "normal_case": {
+        "error": "'NoneType' object has no attribute 'predict_proba'"
+      },
+      "high_risk_case": {
+        "error": "y contains previously unseen labels: 'appliances'"
+      },
+      "low_risk_case": {
+        "error": "'NoneType' object has no attribute 'predict_proba'"
+      }
+    },
+    "GradientBoost": {
+      "normal_case": {
+        "error": "'NoneType' object has no attribute 'predict_proba'"
+      },
+      "high_risk_case": {
+        "error": "y contains previously unseen labels: 'appliances'"
+      },
+      "low_risk_case": {
+        "error": "'NoneType' object has no attribute 'predict_proba'"
+      }
+    }
+  },
+  "v0.0.2": {
+    "RandomForest": {
+      "normal_case": {
+        "error": "The feature names should match those that were passed during fit.\nFeature names unseen at fit time:\n- checking_account\n- num_on_time_payments\n- saving_accounts\nFeature names seen at fit time, yet now missing:\n- risk\n"
+      },
+      "high_risk_case": {
+        "error": "y contains previously unseen labels: 'appliances'"
+      },
+      "low_risk_case": {
+        "error": "The feature names should match those that were passed during fit.\nFeature names unseen at fit time:\n- checking_account\n- num_on_time_payments\n- saving_accounts\nFeature names seen at fit time, yet now missing:\n- risk\n"
+      }
+    },
+    "SVC": {
+      "normal_case": {
+        "error": "The feature names should match those that were passed during fit.\nFeature names unseen at fit time:\n- checking_account\n- num_on_time_payments\n- saving_accounts\nFeature names seen at fit time, yet now missing:\n- risk\n"
+      },
+      "high_risk_case": {
+        "error": "y contains previously unseen labels: 'appliances'"
+      },
+      "low_risk_case": {
+        "error": "The feature names should match those that were passed during fit.\nFeature names unseen at fit time:\n- checking_account\n- num_on_time_payments\n- saving_accounts\nFeature names seen at fit time, yet now missing:\n- risk\n"
+      }
+    },
+    "MLP": {
+      "normal_case": {
+        "error": "The feature names should match those that were passed during fit.\nFeature names unseen at fit time:\n- checking_account\n- num_on_time_payments\n- saving_accounts\nFeature names seen at fit time, yet now missing:\n- risk\n"
+      },
+      "high_risk_case": {
+        "error": "y contains previously unseen labels: 'appliances'"
+      },
+      "low_risk_case": {
+        "error": "The feature names should match those that were passed during fit.\nFeature names unseen at fit time:\n- checking_account\n- num_on_time_payments\n- saving_accounts\nFeature names seen at fit time, yet now missing:\n- risk\n"
+      }
+    },
+    "GradientBoost": {
+      "normal_case": {
+        "error": "The feature names should match those that were passed during fit.\nFeature names unseen at fit time:\n- checking_account\n- num_on_time_payments\n- saving_accounts\nFeature names seen at fit time, yet now missing:\n- risk\n"
+      },
+      "high_risk_case": {
+        "error": "y contains previously unseen labels: 'appliances'"
+      },
+      "low_risk_case": {
+        "error": "The feature names should match those that were passed during fit.\nFeature names unseen at fit time:\n- checking_account\n- num_on_time_payments\n- saving_accounts\nFeature names seen at fit time, yet now missing:\n- risk\n"
+      }
+    }
+  }
+}
