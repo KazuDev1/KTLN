@@ -1,0 +1,73 @@
+{
+  "app": {
+    "admin": "Quản trị",
+    "brand": "P2P Lending",
+    "copyright": "© 2026 P2P Lending Admin. Chỉ dành cho người được ủy quyền.",
+    "enterprisePortal": "Cổng quản trị doanh nghiệp",
+    "portal": "Cổng quản trị",
+    "version": "Phiên bản 0.1.0"
+  },
+  "actions": {
+    "bulkAction": "Thao tác hàng loạt",
+    "cancel": "Hủy",
+    "columns": "Cột",
+    "confirm": "Xác nhận",
+    "delete": "Xóa",
+    "export": "Xuất",
+    "next": "Tiếp",
+    "previous": "Trước",
+    "refresh": "L\u00e0m m\u1edbi",
+    "retry": "Thử lại",
+    "save": "Lưu",
+    "signOut": "Đăng xuất"
+  },
+  "dialog": {
+    "deleteDescription": "Thao tác này là vĩnh viễn và chỉ nên thực hiện sau khi đã rà soát vận hành.",
+    "deleteTitle": "Xóa bản ghi?"
+  },
+  "feedback": {
+    "emptyTitle": "Không tìm thấy dữ liệu",
+    "errorTitle": "Đã xảy ra lỗi"
+  },
+  "header": {
+    "noSession": "Chưa có phiên",
+    "notifications": "Thông báo",
+    "openNavigation": "Mở điều hướng",
+    "operator": "Người vận hành",
+    "profile": "Hồ sơ",
+    "searchPlaceholder": "Tìm người vay, khoản vay, giao dịch...",
+    "security": "Bảo mật"
+  },
+  "language": {
+    "chinese": "🇨🇳 简体中文",
+    "english": "🇺🇸 English",
+    "japanese": "🇯🇵 日本語",
+    "korean": "🇰🇷 한국어",
+    "label": "Ngôn ngữ",
+    "vietnamese": "🇻🇳 Tiếng Việt"
+  },
+  "loading": {
+    "data": "Đang tải dữ liệu",
+    "validatingSession": "Đang kiểm tra phiên quản trị"
+  },
+  "notFound": {
+    "backToDashboard": "Về Dashboard",
+    "backToLogin": "Về trang đăng nhập",
+    "copyRoute": "Sao chép route",
+    "copyRouteDone": "Đã sao chép",
+    "description": "Trang bạn đang tìm không tồn tại, đã được di chuyển hoặc tài khoản của bạn không có quyền truy cập.",
+    "eyebrow": "Trạng thái điều hướng",
+    "goBack": "Quay lại",
+    "headline": "Không tìm thấy trang",
+    "loanRecord": "Hồ sơ vay",
+    "requestedUrl": "Route yêu cầu",
+    "support": "Bạn vẫn gặp vấn đề? Liên hệ quản trị viên hệ thống."
+  },
+  "theme": {
+    "toggle": "Đổi giao diện"
+  },
+  "system": {
+    "operational": "Đang vận hành",
+    "status": "Trạng thái hệ thống"
+  }
+}

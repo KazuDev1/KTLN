@@ -1,0 +1,36 @@
+{
+  "groups": {
+    "finance": "Finance",
+    "investment": "Investment",
+    "lending": "Lending",
+    "overview": "Overview",
+    "riskCompliance": "Risk & Compliance",
+    "system": "System",
+    "users": "Users"
+  },
+  "items": {
+    "auditLogs": "Audit Logs",
+    "borrowers": "Borrowers",
+    "contracts": "Contracts",
+    "dashboard": "Dashboard",
+    "ekycReviews": "eKYC Reviews",
+    "investments": "Investments",
+    "investors": "Investors",
+    "loanApplications": "Loan Applications",
+    "loans": "Loans",
+    "portfolios": "Portfolios",
+    "reconciliation": "Reconciliation",
+    "repayments": "Repayments",
+    "returns": "Returns",
+    "riskReviews": "Risk Reviews",
+    "roles": "Roles",
+    "settings": "Settings",
+    "staffAccounts": "Staff Accounts",
+    "suspiciousCases": "Suspicious Cases",
+    "tickets": "Tickets",
+    "transactions": "Transactions",
+    "wallets": "Wallets"
+  },
+  "toggleCollapse": "Collapse sidebar",
+  "toggleExpand": "Expand sidebar"
+}

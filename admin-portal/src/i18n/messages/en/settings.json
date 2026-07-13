@@ -1,0 +1,222 @@
+{
+  "title": "System Settings",
+  "subtitle": "Manage application configuration, security policies, and system preferences.",
+  "searchPlaceholder": "Search settings...",
+  "unsavedChanges": "Unsaved Changes",
+  "unsavedDescription": "You have modified some settings. Please save your changes before navigating away.",
+  "discard": "Discard",
+  "saveChanges": "Save Changes",
+  "saving": "Saving...",
+  "savedSuccess": "Settings saved successfully",
+  "discardedSuccess": "Changes discarded",
+  "saveError": "Failed to save settings. Please check the validation errors.",
+  "resetConfirmation": "Are you sure you want to reset this section? All unsaved changes will be lost.",
+  "resetTitle": "Confirm Reset",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "statusActive": "Active",
+  "statusConnected": "Connected",
+  "statusDisconnected": "Disconnected",
+  "statusHealthy": "Healthy",
+  "statusWarning": "Warning",
+  
+  "navigation": {
+    "general": "General",
+    "security": "Security",
+    "authentication": "Authentication",
+    "notifications": "Notifications",
+    "appearance": "Appearance",
+    "localization": "Localization",
+    "organization": "Organization",
+    "roles": "Roles & Permissions",
+    "auditLogs": "Audit Logs",
+    "apiWebhooks": "API & Webhooks",
+    "storage": "Storage",
+    "system": "System",
+    "about": "About",
+    "dangerZone": "Danger Zone"
+  },
+  
+  "general": {
+    "title": "General Settings",
+    "description": "Configure system-wide basic settings and metadata.",
+    "systemName": "System Name",
+    "companyName": "Company Name",
+    "supportEmail": "Support Email",
+    "supportPhone": "Support Phone",
+    "companyAddress": "Company Address",
+    "website": "Website",
+    "timezone": "Timezone",
+    "dateFormat": "Date Format",
+    "timeFormat": "Time Format",
+    "currency": "Default Currency"
+  },
+  
+  "security": {
+    "title": "Security Policies",
+    "description": "Configure password complexity rules, session controls, and account lockouts.",
+    "passwordPolicy": "Password Policy",
+    "minLength": "Minimum Password Length",
+    "requireUppercase": "Require Uppercase Letters",
+    "requireNumber": "Require Numbers",
+    "requireSpecial": "Require Special Characters",
+    "passwordExpiration": "Password Expiration (Days)",
+    "sessionPolicy": "Session Policy",
+    "sessionTimeout": "Session Timeout (Minutes)",
+    "idleTimeout": "Idle Timeout (Minutes)",
+    "rememberLogin": "Allow 'Remember Me'",
+    "accountLockout": "Account Lockout Policy",
+    "maxAttempts": "Maximum Login Attempts"
+  },
+  
+  "authentication": {
+    "title": "Authentication Settings",
+    "description": "Manage JWT session parameters, multi-factor authentication, and trusted devices.",
+    "jwtExpiration": "JWT Expiration (Minutes)",
+    "refreshTokenExpiration": "Refresh Token Expiration (Days)",
+    "singleSession": "Single Session Only (Block concurrent logins)",
+    "enableMfa": "Enable Multi-Factor Authentication (MFA)",
+    "enableBiometric": "Enable Biometric Authentication (Future support)",
+    "trustedDevices": "Trusted Devices Policy",
+    "mfaPolicy": "MFA Requirements"
+  },
+  
+  "notifications": {
+    "title": "Notification Preferences",
+    "description": "Configure default notification channels for system and business events.",
+    "email": "Email",
+    "sms": "SMS",
+    "push": "Push",
+    "webhook": "Webhook",
+    "events": {
+      "newUser": "New Staff Registration",
+      "loanSubmitted": "Loan Application Submitted",
+      "loanApproved": "Loan Application Approved",
+      "loanRejected": "Loan Application Rejected",
+      "ekycApproved": "eKYC Verified",
+      "ekycRejected": "eKYC Rejected",
+      "riskAlert": "High Risk Triggered",
+      "systemError": "Critical System Error"
+    }
+  },
+  
+  "appearance": {
+    "title": "Appearance Settings",
+    "description": "Customize interface themes and density configurations.",
+    "theme": "Theme",
+    "themeLight": "Light Theme",
+    "themeDark": "Dark Theme",
+    "themeSystem": "System Default",
+    "density": "Sidebar Density",
+    "densityCompact": "Compact",
+    "densityComfortable": "Comfortable",
+    "language": "Interface Language"
+  },
+  
+  "localization": {
+    "title": "Regional & Language Settings",
+    "description": "Set system default locale options.",
+    "defaultLanguage": "Default Language",
+    "vietnamese": "Vietnamese (Tiếng Việt)",
+    "english": "English (US)",
+    "japanese": "Japanese (日本語) - Coming soon",
+    "korean": "Korean (한국어) - Coming soon",
+    "chinese": "Chinese (中文) - Coming soon",
+    "timezone": "Default Timezone",
+    "regionalFormat": "Regional Number Format"
+  },
+  
+  "organization": {
+    "title": "Organization Details",
+    "description": "View details about your registered corporate entity and environments.",
+    "orgName": "Organization Name",
+    "orgId": "Organization ID",
+    "createdDate": "Created Date",
+    "subscription": "Subscription Tier",
+    "currentPlan": "Current Plan",
+    "license": "License Status",
+    "environment": "Deployment Environment",
+    "envProduction": "Production",
+    "envStaging": "Staging",
+    "envDevelopment": "Development"
+  },
+  
+  "roles": {
+    "title": "Roles & Permissions Shortcut",
+    "description": "Quick view of the staff access control structure. To manage roles, navigate to the Roles module.",
+    "rolesCount": "Configured Roles",
+    "permissionsCount": "System Permissions",
+    "adminCount": "Administrators Active",
+    "manageButton": "Manage Roles & Permissions"
+  },
+  
+  "auditLogs": {
+    "title": "Audit Logs Summary",
+    "description": "Latest system configurations actions logged in the audits trail.",
+    "columnTime": "Timestamp",
+    "columnUser": "Administrator",
+    "columnModule": "Module",
+    "columnAction": "Action",
+    "columnOld": "Original Value",
+    "columnNew": "Updated Value",
+    "columnStatus": "Status",
+    "viewDetails": "Details",
+    "shortcutLink": "View Full Audits Trail"
+  },
+  
+  "apiWebhooks": {
+    "title": "API Keys & Webhooks",
+    "description": "Manage security keys and webhook event dispatchers.",
+    "apiKeys": "System API Keys",
+    "webhookEndpoint": "Webhook Endpoint URL",
+    "webhookSecret": "Webhook Signing Secret",
+    "regenerate": "Regenerate",
+    "copy": "Copy",
+    "copied": "Copied!"
+  },
+  
+  "storage": {
+    "title": "Storage Health Indicators",
+    "description": "Overview of connected filesystems and databases health states.",
+    "database": "Primary Database Status",
+    "redis": "Redis Cache Cache Status",
+    "minio": "MinIO Object Storage Status",
+    "disk": "Local Disk Usage",
+    "health": "Storage Health"
+  },
+  
+  "system": {
+    "title": "System Information",
+    "description": "Technical information regarding the application environment runtimes.",
+    "appVersion": "Application Version",
+    "nodeVersion": "Node.js Runtime",
+    "dbVersion": "Database Platform",
+    "buildNumber": "Build Number",
+    "deploymentDate": "Deployment Date",
+    "healthStatus": "Health Status",
+    "running": "Running"
+  },
+  
+  "about": {
+    "title": "About Admin Portal",
+    "description": "Application software details and licensing details.",
+    "appName": "Application Name",
+    "version": "Release Version",
+    "license": "Product License",
+    "docs": "System Documentation",
+    "repository": "Source Code Repository",
+    "support": "Help & Support Contact",
+    "copyright": "Copyright"
+  },
+  
+  "dangerZone": {
+    "title": "Danger Zone",
+    "description": "Irreversible administrative actions that impact the entire platform.",
+    "restoreDefaults": "Restore Default Settings",
+    "exportConfig": "Export Current Configuration",
+    "importConfig": "Import Configuration Archive",
+    "resetConfig": "Factory Reset Configuration",
+    "confirmRestore": "Are you sure you want to restore default settings? This will overwrite your system configs.",
+    "confirmReset": "WARNING: This will wipe all system settings configuration. Proceed with caution!"
+  }
+}

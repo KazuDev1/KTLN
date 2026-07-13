@@ -1,0 +1,90 @@
+{
+  "breadcrumbs": {
+    "administration": "Administration",
+    "auditLogs": "Audit Logs"
+  },
+  "title": "Audit Logs",
+  "subtitle": "Monitor administrator activities and system configuration changes for compliance and security auditing.",
+  "actions": {
+    "refresh": "Refresh",
+    "exportCsv": "Export CSV",
+    "exportExcel": "Export Excel",
+    "viewDetails": "View Details"
+  },
+  "kpis": {
+    "todayActivities": "Today's Activities",
+    "criticalActions": "Critical Actions",
+    "failedOperations": "Failed Operations",
+    "activeAdmins": "Active Administrators"
+  },
+  "filters": {
+    "search": "Search user, resource or IP...",
+    "dateRange": "Date Range",
+    "user": "Administrator",
+    "module": "Module",
+    "actionType": "Action Type",
+    "severity": "Severity",
+    "status": "Status",
+    "ipAddress": "IP Address",
+    "clear": "Clear Filters",
+    "allUsers": "All Admins",
+    "allModules": "All Modules",
+    "allActions": "All Actions",
+    "allSeverities": "All Severities",
+    "allStatuses": "All Statuses"
+  },
+  "columns": {
+    "timestamp": "Timestamp",
+    "administrator": "Administrator",
+    "module": "Module",
+    "action": "Action",
+    "resource": "Resource",
+    "severity": "Severity",
+    "status": "Status",
+    "ipAddress": "IP Address",
+    "device": "Device",
+    "location": "Location",
+    "duration": "Duration",
+    "actions": "Actions"
+  },
+  "drawer": {
+    "title": "Audit Log Details",
+    "generalInfo": "General Information",
+    "userId": "User ID",
+    "sessionId": "Session ID",
+    "browser": "Browser",
+    "os": "Operating System",
+    "country": "Country",
+    "device": "Device",
+    "changeDetails": "Change Details",
+    "oldValue": "Old Value",
+    "newValue": "New Value",
+    "jsonPayload": "JSON Payload",
+    "requestPayload": "Request Payload",
+    "responsePayload": "Response Payload",
+    "timeline": "Activity Timeline",
+    "timelineRequested": "Action Requested",
+    "timelineValidated": "Validated",
+    "timelineExecuted": "Executed",
+    "timelineCompleted": "Completed",
+    "relatedInfo": "Related Information",
+    "affectedUser": "Affected User",
+    "affectedLoan": "Affected Loan",
+    "affectedTransaction": "Affected Transaction",
+    "affectedEkyc": "Affected eKYC",
+    "noChanges": "No configuration changes in this event.",
+    "noPayload": "No payload records available."
+  },
+  "severity": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical"
+  },
+  "status": {
+    "Success": "Success",
+    "Failed": "Failed",
+    "Pending": "Pending",
+    "Cancelled": "Cancelled"
+  }
+}

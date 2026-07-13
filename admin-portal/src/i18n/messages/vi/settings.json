@@ -1,0 +1,222 @@
+{
+  "title": "Cài đặt hệ thống",
+  "subtitle": "Quản lý cấu hình ứng dụng, chính sách bảo mật và tùy chọn hệ thống.",
+  "searchPlaceholder": "Tìm kiếm cài đặt...",
+  "unsavedChanges": "Thay đổi chưa lưu",
+  "unsavedDescription": "Bạn đã thay đổi một số cấu hình. Vui lòng lưu thay đổi trước khi chuyển trang.",
+  "discard": "Hủy bỏ",
+  "saveChanges": "Lưu thay đổi",
+  "saving": "Đang lưu...",
+  "savedSuccess": "Cấu hình hệ thống đã được lưu thành công",
+  "discardedSuccess": "Đã hủy bỏ các thay đổi",
+  "saveError": "Không thể lưu cấu hình. Vui lòng kiểm tra lỗi kiểm tra hợp lệ.",
+  "resetConfirmation": "Bạn có chắc chắn muốn khôi phục phần này? Tất cả các thay đổi chưa lưu sẽ bị mất.",
+  "resetTitle": "Xác nhận khôi phục",
+  "cancel": "Hủy",
+  "confirm": "Xác nhận",
+  "statusActive": "Đang hoạt động",
+  "statusConnected": "Đã kết nối",
+  "statusDisconnected": "Đã ngắt kết nối",
+  "statusHealthy": "Khỏe mạnh",
+  "statusWarning": "Cảnh báo",
+
+  "navigation": {
+    "general": "Thông tin chung",
+    "security": "Bảo mật",
+    "authentication": "Xác thực",
+    "notifications": "Thông báo",
+    "appearance": "Giao diện",
+    "localization": "Định dạng vùng",
+    "organization": "Tổ chức",
+    "roles": "Vai trò & Quyền",
+    "auditLogs": "Nhật ký kiểm toán",
+    "apiWebhooks": "API & Webhooks",
+    "storage": "Lưu trữ",
+    "system": "Hệ thống",
+    "about": "Giới thiệu",
+    "dangerZone": "Vùng nguy hiểm"
+  },
+
+  "general": {
+    "title": "Thông tin chung",
+    "description": "Cấu hình các cài đặt cơ bản và siêu dữ liệu của toàn hệ thống.",
+    "systemName": "Tên hệ thống",
+    "companyName": "Tên công ty",
+    "supportEmail": "Email hỗ trợ",
+    "supportPhone": "Số điện thoại hỗ trợ",
+    "companyAddress": "Địa chỉ công ty",
+    "website": "Trang web",
+    "timezone": "Múi giờ",
+    "dateFormat": "Định dạng ngày",
+    "timeFormat": "Định dạng giờ",
+    "currency": "Tiền tệ mặc định"
+  },
+
+  "security": {
+    "title": "Chính sách bảo mật",
+    "description": "Cấu hình quy tắc độ phức tạp mật khẩu, kiểm soát phiên và khóa tài khoản.",
+    "passwordPolicy": "Chính sách mật khẩu",
+    "minLength": "Độ dài mật khẩu tối thiểu",
+    "requireUppercase": "Yêu cầu chữ hoa",
+    "requireNumber": "Yêu cầu chữ số",
+    "requireSpecial": "Yêu cầu ký tự đặc biệt",
+    "passwordExpiration": "Thời hạn mật khẩu (ngày)",
+    "sessionPolicy": "Chính sách phiên làm việc",
+    "sessionTimeout": "Thời gian hết hạn phiên (phút)",
+    "idleTimeout": "Thời gian chờ tối đa (phút)",
+    "rememberLogin": "Cho phép 'Ghi nhớ đăng nhập'",
+    "accountLockout": "Chính sách khóa tài khoản",
+    "maxAttempts": "Số lần đăng nhập sai tối đa"
+  },
+
+  "authentication": {
+    "title": "Cấu hình xác thực",
+    "description": "Quản lý thời hạn JWT, xác thực nhiều yếu tố và chính sách thiết bị tin cậy.",
+    "jwtExpiration": "Thời hạn JWT (phút)",
+    "refreshTokenExpiration": "Thời hạn Refresh Token (ngày)",
+    "singleSession": "Chỉ một phiên hoạt động (Chặn đăng nhập đồng thời)",
+    "enableMfa": "Bắt buộc xác thực hai yếu tố (MFA)",
+    "enableBiometric": "Cho phép xác thực sinh trắc học (Dự phòng tương lai)",
+    "trustedDevices": "Chính sách thiết bị tin cậy",
+    "mfaPolicy": "Yêu cầu xác thực hai lớp"
+  },
+
+  "notifications": {
+    "title": "Tùy chọn thông báo",
+    "description": "Cấu hình các kênh thông báo mặc định cho các sự kiện hệ thống và vận hành.",
+    "email": "Email",
+    "sms": "SMS",
+    "push": "Push",
+    "webhook": "Webhook",
+    "events": {
+      "newUser": "Nhân sự mới đăng ký",
+      "loanSubmitted": "Hồ sơ vay mới được gửi",
+      "loanApproved": "Hồ sơ vay được duyệt",
+      "loanRejected": "Hồ sơ vay bị từ chối",
+      "ekycApproved": "eKYC được duyệt",
+      "ekycRejected": "eKYC bị từ chối",
+      "riskAlert": "Kích hoạt cảnh báo rủi ro cao",
+      "systemError": "Lỗi hệ thống nghiêm trọng"
+    }
+  },
+
+  "appearance": {
+    "title": "Cấu hình giao diện",
+    "description": "Tùy chỉnh chủ đề hiển thị và mật độ hiển thị của thanh bên.",
+    "theme": "Chủ đề hiển thị",
+    "themeLight": "Chế độ sáng",
+    "themeDark": "Chế độ tối",
+    "themeSystem": "Theo hệ thống",
+    "density": "Mật độ thanh bên",
+    "densityCompact": "Thu gọn",
+    "densityComfortable": "Thoải mái",
+    "language": "Ngôn ngữ giao diện"
+  },
+
+  "localization": {
+    "title": "Ngôn ngữ & Định dạng vùng",
+    "description": "Cài đặt các tùy chọn định dạng vùng mặc định cho hệ thống.",
+    "defaultLanguage": "Ngôn ngữ mặc định",
+    "vietnamese": "Tiếng Việt (Vietnamese)",
+    "english": "Tiếng Anh (English US)",
+    "japanese": "Tiếng Nhật (日本語) - Sắp ra mắt",
+    "korean": "Tiếng Hàn (한국어) - Sắp ra mắt",
+    "chinese": "Tiếng Trung (中文) - Sắp ra mắt",
+    "timezone": "Múi giờ mặc định",
+    "regionalFormat": "Định dạng hiển thị vùng"
+  },
+
+  "organization": {
+    "title": "Thông tin tổ chức",
+    "description": "Xem chi tiết pháp nhân đăng ký và môi trường triển khai.",
+    "orgName": "Tên tổ chức",
+    "orgId": "Mã tổ chức (ID)",
+    "createdDate": "Ngày tạo lập",
+    "subscription": "Gói đăng ký",
+    "currentPlan": "Gói hiện tại",
+    "license": "Trạng thái bản quyền",
+    "environment": "Môi trường triển khai",
+    "envProduction": "Production (Vận hành chính)",
+    "envStaging": "Staging (Thử nghiệm)",
+    "envDevelopment": "Development (Phát triển)"
+  },
+
+  "roles": {
+    "title": "Phân quyền truy cập",
+    "description": "Tóm tắt cấu hình kiểm soát quyền truy cập của nhân viên. Để thay đổi vai trò, vui lòng truy cập mô-đun Vai trò.",
+    "rolesCount": "Vai trò đã cấu hình",
+    "permissionsCount": "Quyền hạn hệ thống",
+    "adminCount": "Quản trị viên hoạt động",
+    "manageButton": "Quản lý Vai trò & Quyền"
+  },
+
+  "auditLogs": {
+    "title": "Nhật ký kiểm toán tóm tắt",
+    "description": "Các thay đổi cấu hình hệ thống gần đây nhất được ghi lại.",
+    "columnTime": "Thời gian",
+    "columnUser": "Quản trị viên",
+    "columnModule": "Phân hệ",
+    "columnAction": "Thao tác",
+    "columnOld": "Giá trị cũ",
+    "columnNew": "Giá trị mới",
+    "columnStatus": "Trạng thái",
+    "viewDetails": "Chi tiết",
+    "shortcutLink": "Xem toàn bộ nhật ký kiểm toán"
+  },
+
+  "apiWebhooks": {
+    "title": "API Keys & Webhooks",
+    "description": "Quản lý mã bảo mật khóa API và các điểm cuối webhook nhận sự kiện.",
+    "apiKeys": "Khóa API hệ thống",
+    "webhookEndpoint": "Đường dẫn Webhook Endpoint",
+    "webhookSecret": "Mã ký Webhook Secret",
+    "regenerate": "Tạo lại khóa mới",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép!"
+  },
+
+  "storage": {
+    "title": "Sức khỏe hệ thống lưu trữ",
+    "description": "Tổng quan trạng thái kết nối cơ sở dữ liệu và hệ thống tệp.",
+    "database": "Trạng thái cơ sở dữ liệu chính",
+    "redis": "Trạng thái bộ đệm Redis Cache",
+    "minio": "Trạng thái lưu trữ MinIO Object",
+    "disk": "Dung lượng đĩa cục bộ",
+    "health": "Sức khỏe lưu trữ"
+  },
+
+  "system": {
+    "title": "Thông tin hệ thống",
+    "description": "Thông số kỹ thuật runtime của nền tảng và triển khai.",
+    "appVersion": "Phiên bản ứng dụng",
+    "nodeVersion": "Runtime Node.js",
+    "dbVersion": "Hệ quản trị CSDL",
+    "buildNumber": "Mã Build",
+    "deploymentDate": "Ngày triển khai gần nhất",
+    "healthStatus": "Trạng thái sức khỏe",
+    "running": "Đang chạy"
+  },
+
+  "about": {
+    "title": "Giới thiệu ứng dụng",
+    "description": "Chi tiết phần mềm quản trị và thông tin bản quyền.",
+    "appName": "Tên ứng dụng",
+    "version": "Phiên bản phát hành",
+    "license": "Giấy phép bản quyền",
+    "docs": "Tài liệu hướng dẫn hệ thống",
+    "repository": "Kho mã nguồn dự án",
+    "support": "Thông tin liên hệ hỗ trợ",
+    "copyright": "Bản quyền"
+  },
+
+  "dangerZone": {
+    "title": "Vùng nguy hiểm",
+    "description": "Các hành động hành chính nghiêm trọng có ảnh hưởng toàn hệ thống và không thể khôi phục.",
+    "restoreDefaults": "Khôi phục cấu hình mặc định",
+    "exportConfig": "Xuất tệp cấu hình hiện tại",
+    "importConfig": "Nhập tệp cấu hình lưu trữ",
+    "resetConfig": "Khôi phục cài đặt gốc hệ thống",
+    "confirmRestore": "Bạn có chắc chắn muốn khôi phục cấu hình mặc định? Hành động này sẽ ghi đè cấu hình hiện tại.",
+    "confirmReset": "CẢNH BÁO: Hành động này sẽ xóa sạch cấu hình cài đặt hệ thống. Vui lòng hết sức cẩn thận!"
+  }
+}

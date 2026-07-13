@@ -1,0 +1,90 @@
+{
+  "breadcrumbs": {
+    "administration": "Quản trị",
+    "auditLogs": "Nhật ký kiểm toán"
+  },
+  "title": "Nhật ký kiểm toán",
+  "subtitle": "Giám sát hoạt động của quản trị viên và thay đổi cấu hình hệ thống phục vụ tuân thủ và kiểm tra bảo mật.",
+  "actions": {
+    "refresh": "Tải lại",
+    "exportCsv": "Xuất CSV",
+    "exportExcel": "Xuất Excel",
+    "viewDetails": "Chi tiết"
+  },
+  "kpis": {
+    "todayActivities": "Hoạt động hôm nay",
+    "criticalActions": "Hành động khẩn cấp",
+    "failedOperations": "Hoạt động thất bại",
+    "activeAdmins": "Quản trị viên hoạt động"
+  },
+  "filters": {
+    "search": "Tìm quản trị viên, tài nguyên hoặc IP...",
+    "dateRange": "Khoảng thời gian",
+    "user": "Quản trị viên",
+    "module": "Phân hệ",
+    "actionType": "Loại thao tác",
+    "severity": "Mức độ",
+    "status": "Trạng thái",
+    "ipAddress": "Địa chỉ IP",
+    "clear": "Xóa bộ lọc",
+    "allUsers": "Tất cả quản trị",
+    "allModules": "Tất cả phân hệ",
+    "allActions": "Tất cả thao tác",
+    "allSeverities": "Tất cả mức độ",
+    "allStatuses": "Tất cả trạng thái"
+  },
+  "columns": {
+    "timestamp": "Thời gian",
+    "administrator": "Quản trị viên",
+    "module": "Phân hệ",
+    "action": "Thao tác",
+    "resource": "Tài nguyên",
+    "severity": "Mức độ",
+    "status": "Trạng thái",
+    "ipAddress": "Địa chỉ IP",
+    "device": "Thiết bị",
+    "location": "Vị trí",
+    "duration": "Thời gian xử lý",
+    "actions": "Hành động"
+  },
+  "drawer": {
+    "title": "Chi tiết nhật ký kiểm toán",
+    "generalInfo": "Thông tin chung",
+    "userId": "User ID",
+    "sessionId": "Mã phiên (Session ID)",
+    "browser": "Trình duyệt",
+    "os": "Hệ điều hành",
+    "country": "Quốc gia",
+    "device": "Thiết bị",
+    "changeDetails": "Chi tiết thay đổi",
+    "oldValue": "Giá trị cũ",
+    "newValue": "Giá trị mới",
+    "jsonPayload": "Dữ liệu JSON",
+    "requestPayload": "Request Payload",
+    "responsePayload": "Response Payload",
+    "timeline": "Tiến trình hoạt động",
+    "timelineRequested": "Yêu cầu hành động",
+    "timelineValidated": "Đã xác thực",
+    "timelineExecuted": "Đang thực thi",
+    "timelineCompleted": "Hoàn tất",
+    "relatedInfo": "Thông tin liên quan",
+    "affectedUser": "Người dùng bị ảnh hưởng",
+    "affectedLoan": "Khoản vay liên quan",
+    "affectedTransaction": "Giao dịch liên quan",
+    "affectedEkyc": "Hồ sơ eKYC liên quan",
+    "noChanges": "Không có thay đổi cấu hình trong sự kiện này.",
+    "noPayload": "Không có lịch sử dữ liệu payload."
+  },
+  "severity": {
+    "low": "Thấp",
+    "medium": "Trung bình",
+    "high": "Cao",
+    "critical": "Nghiêm trọng"
+  },
+  "status": {
+    "Success": "Thành công",
+    "Failed": "Thất bại",
+    "Pending": "Đang chờ",
+    "Cancelled": "Đã hủy"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "emailInvalid": "Email is not valid.",
+  "emailRequired": "Please enter email.",
+  "passwordRequired": "Please enter password."
+}
