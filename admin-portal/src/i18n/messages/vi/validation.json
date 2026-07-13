@@ -1,0 +1,5 @@
+{
+  "emailInvalid": "Email không đúng định dạng.",
+  "emailRequired": "Vui lòng nhập email.",
+  "passwordRequired": "Vui lòng nhập mật khẩu."
+}

@@ -1,0 +1,205 @@
+"use client";
+
+import {
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  type ColumnDef,
+  type SortingState,
+  useReactTable,
+} from "@tanstack/react-table";
+import { ChevronLeft, ChevronRight, ChevronsUpDown } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useMemo, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { ErrorState } from "@/components/feedback/error-state";
+import { LoadingState } from "@/components/feedback/loading-state";
+import { cn } from "@/lib/utils";
+
+export interface DataTableProps<TData, TValue> {
+  actions?: ReactNode;
+  bulkActions?: ReactNode;
+  columns: ColumnDef<TData, TValue>[];
+  data: TData[];
+  dateFilter?: ReactNode;
+  error?: string;
+  filterClassName?: string;
+  loading?: boolean;
+  searchClassName?: string;
+  searchPlaceholder?: string;
+  statusFilter?: ReactNode;
+  tableClassName?: string;
+  toolbarClassName?: string;
+}
+
+export function DataTable<TData, TValue>({
+  actions,
+  bulkActions,
+  columns,
+  data,
+  dateFilter,
+  error,
+  filterClassName,
+  loading,
+  searchClassName,
+  searchPlaceholder,
+  statusFilter,
+  tableClassName,
+  toolbarClassName,
+}: DataTableProps<TData, TValue>) {
+  const tCommon = useTranslations("common");
+  const tTable = useTranslations("table");
+  const [globalFilter, setGlobalFilter] = useState("");
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({});
+  const visibleColumns = useMemo(() => columns, [columns]);
+  // TanStack Table intentionally returns table functions; this component owns them directly.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable({
+    columns: visibleColumns,
+    data,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    onColumnVisibilityChange: setColumnVisibility,
+    onGlobalFilterChange: setGlobalFilter,
+    onSortingChange: setSorting,
+    state: {
+      columnVisibility,
+      globalFilter,
+      sorting,
+    },
+  });
+
+  if (loading) {
+    return <LoadingState label={tTable("loading")} />;
+  }
+
+  if (error) {
+    return <ErrorState message={error} title={tTable("unableToLoad")} />;
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className={cn("flex flex-col gap-2 md:flex-row md:items-center", toolbarClassName)}>
+        <Input
+          className={cn("md:max-w-xs", searchClassName)}
+          onChange={(event) => setGlobalFilter(event.target.value)}
+          placeholder={searchPlaceholder ?? tCommon("header.searchPlaceholder")}
+          value={globalFilter}
+        />
+        <div className={cn("flex flex-1 flex-wrap gap-2", filterClassName)}>
+          {statusFilter}
+          {dateFilter}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <details className="relative">
+            <summary className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border px-3 text-xs font-medium">
+              {tCommon("actions.columns")}
+            </summary>
+            <div className="absolute right-0 z-20 mt-2 min-w-44 rounded-md border border-border bg-popover p-2 shadow-md">
+              {table.getAllLeafColumns().map((column) => (
+                <label
+                  className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm"
+                  key={column.id}
+                >
+                  <input
+                    checked={column.getIsVisible()}
+                    className="h-4 w-4 accent-primary"
+                    disabled={!column.getCanHide()}
+                    onChange={column.getToggleVisibilityHandler()}
+                    type="checkbox"
+                  />
+                  {column.id}
+                </label>
+              ))}
+            </div>
+          </details>
+          {bulkActions}
+          {actions}
+        </div>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-border scrollbar-thin">
+        <table className={cn("w-full min-w-[720px] border-collapse text-sm", tableClassName)}>
+          <thead className="bg-muted/60">
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <th
+                    className="h-10 px-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground"
+                    key={header.id}
+                  >
+                    {header.isPlaceholder ? null : (
+                      <button
+                        className="inline-flex items-center gap-1"
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        <ChevronsUpDown className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {table.getRowModel().rows.length ? (
+              table.getRowModel().rows.map((row) => (
+                <tr className="border-t border-border" key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <td className="h-11 px-3 align-middle" key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={columns.length}>
+                  <EmptyState
+                    message={tTable("emptyMessage")}
+                    title={tTable("emptyTitle")}
+                  />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          {tTable("page", {
+            page: table.getState().pagination.pageIndex + 1,
+            total: table.getPageCount() || 1,
+          })}
+        </p>
+        <div className="flex gap-2">
+          <Button
+            disabled={!table.getCanPreviousPage()}
+            onClick={() => table.previousPage()}
+            size="sm"
+            variant="outline"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            {tCommon("actions.previous")}
+          </Button>
+          <Button
+            disabled={!table.getCanNextPage()}
+            onClick={() => table.nextPage()}
+            size="sm"
+            variant="outline"
+          >
+            {tCommon("actions.next")}
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

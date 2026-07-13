@@ -1,0 +1,73 @@
+{
+  "app": {
+    "admin": "Admin",
+    "brand": "P2P Lending",
+    "copyright": "© 2026 P2P Lending Admin. Authorized access only.",
+    "enterprisePortal": "Enterprise Admin Portal",
+    "portal": "Admin Portal",
+    "version": "Version 0.1.0"
+  },
+  "actions": {
+    "bulkAction": "Bulk action",
+    "cancel": "Cancel",
+    "columns": "Columns",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "export": "Export",
+    "next": "Next",
+    "previous": "Previous",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "save": "Save",
+    "signOut": "Sign out"
+  },
+  "dialog": {
+    "deleteDescription": "This action is permanent and should only be used after operational review.",
+    "deleteTitle": "Delete record?"
+  },
+  "feedback": {
+    "emptyTitle": "No data found",
+    "errorTitle": "Something went wrong"
+  },
+  "header": {
+    "noSession": "No session",
+    "notifications": "Notifications",
+    "openNavigation": "Open navigation",
+    "operator": "Operator",
+    "profile": "Profile",
+    "searchPlaceholder": "Search borrowers, loans, transactions...",
+    "security": "Security"
+  },
+  "language": {
+    "chinese": "🇨🇳 简体中文",
+    "english": "🇺🇸 English",
+    "japanese": "🇯🇵 日本語",
+    "korean": "🇰🇷 한국어",
+    "label": "Language",
+    "vietnamese": "🇻🇳 Tiếng Việt"
+  },
+  "loading": {
+    "data": "Loading data",
+    "validatingSession": "Validating admin session"
+  },
+  "notFound": {
+    "backToDashboard": "Back to Dashboard",
+    "backToLogin": "Back to Login",
+    "copyRoute": "Copy route",
+    "copyRouteDone": "Copied",
+    "description": "The requested page does not exist, may have been moved, or your account does not have permission to access it.",
+    "eyebrow": "Navigation status",
+    "goBack": "Go Back",
+    "headline": "Page not found",
+    "loanRecord": "Loan record",
+    "requestedUrl": "Requested route",
+    "support": "Still having trouble? Contact your system administrator."
+  },
+  "theme": {
+    "toggle": "Toggle theme"
+  },
+  "system": {
+    "operational": "Operational",
+    "status": "System status"
+  }
+}

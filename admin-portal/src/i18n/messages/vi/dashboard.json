@@ -1,0 +1,41 @@
+{
+  "actions": {
+    "reviewFoundation": "Kiểm tra foundation"
+  },
+  "description": "Nền tảng giao diện dùng lại cho cổng quản trị P2P lending. Dashboard nghiệp vụ và trang cho vay chưa nằm trong phạm vi.",
+  "eyebrow": "Foundation",
+  "metrics": {
+    "apiLabel": "Bề mặt API",
+    "apiTrend": "Client tập trung",
+    "apiValue": "/api/v1",
+    "navigationLabel": "Điều hướng sẵn sàng phân quyền",
+    "navigationTrend": "Cấu hình tập trung",
+    "navigationValue": "Sẵn sàng",
+    "statusLabel": "Ánh xạ trạng thái",
+    "statusTrend": "Một nguồn dữ liệu",
+    "statusValue": "11 trạng thái",
+    "themeLabel": "Theme token",
+    "themeTrend": "Sáng và tối",
+    "themeValue": "Semantic"
+  },
+  "records": {
+    "creditOperations": "Vận hành tín dụng",
+    "riskReview": "Duyệt rủi ro",
+    "financeControl": "Kiểm soát tài chính"
+  },
+  "summary": {
+    "routeProtection": "Bảo vệ route",
+    "routeProtectionText": "Access token, refresh token, xử lý 401 và 403 đã sẵn sàng trong nền auth mà không gắn UI với role hard-code.",
+    "statusLanguage": "Ngôn ngữ trạng thái"
+  },
+  "table": {
+    "amount": "Số tiền",
+    "owner": "Đơn vị phụ trách",
+    "reference": "Mã tham chiếu",
+    "searchPlaceholder": "Tìm bản ghi foundation...",
+    "status": "Trạng thái",
+    "title": "Nền tảng DataTable",
+    "description": "Tìm kiếm, sắp xếp, phân trang, bộ lọc, thao tác hàng loạt và trạng thái bảng được tập trung tại đây."
+  },
+  "title": "UI System Foundation"
+}

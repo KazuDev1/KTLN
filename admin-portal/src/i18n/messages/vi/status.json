@@ -1,0 +1,16 @@
+{
+  "Approved": "\u0110\u00e3 duy\u1ec7t",
+  "Blocked": "B\u1ecb ch\u1eb7n",
+  "Cancelled": "\u0110\u00e3 h\u1ee7y",
+  "Completed": "Ho\u00e0n t\u1ea5t",
+  "Draft": "Nh\u00e1p",
+  "Failed": "Th\u1ea5t b\u1ea1i",
+  "Manual Review": "Duy\u1ec7t th\u1ee7 c\u00f4ng",
+  "Overdue": "Qu\u00e1 h\u1ea1n",
+  "Pending": "\u0110ang ch\u1edd",
+  "Rejected": "T\u1eeb ch\u1ed1i",
+  "Re-upload Requested": "Y\u00eau c\u1ea7u t\u1ea3i l\u1ea1i",
+  "Success": "Thành công",
+  "Suspicious": "Nghi ng\u1edd",
+  "Under Review": "\u0110ang duy\u1ec7t"
+}

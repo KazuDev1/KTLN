@@ -1,0 +1,7 @@
+{
+  "emptyMessage": "Hãy thử điều chỉnh tìm kiếm hoặc bộ lọc.",
+  "emptyTitle": "Không có bản ghi phù hợp",
+  "loading": "Đang tải dữ liệu bảng",
+  "page": "Trang {page} / {total}",
+  "unableToLoad": "Không thể tải bảng"
+}

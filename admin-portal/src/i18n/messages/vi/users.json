@@ -1,0 +1,251 @@
+{
+  "ekyc": {
+    "actions": {
+      "approve": "Phê duyệt",
+      "reject": "Từ chối",
+      "requestReupload": "Yêu cầu tải lại",
+      "more": "Thao tác khác",
+      "zoom": "Phóng to",
+      "rotate": "Xoay",
+      "fullscreen": "Mở toàn màn hình",
+      "download": "Tải xuống",
+      "overlay": "Lớp OCR",
+      "edit": "Sửa",
+      "cancel": "Hủy",
+      "confirmApprove": "Xác nhận phê duyệt",
+      "confirmReject": "Xác nhận từ chối",
+      "sendRequest": "Gửi yêu cầu"
+    },
+    "page": {
+      "breadcrumbUsers": "Người dùng",
+      "breadcrumbReview": "Duyệt eKYC",
+      "description": "Kiểm tra giấy tờ định danh, tín hiệu AI và chỉ báo rủi ro trước khi đưa ra quyết định xác minh thủ công.",
+      "title": "Chi tiết duyệt eKYC"
+    },
+    "status": {
+      "approved": "Đã duyệt",
+      "failed": "Thất bại",
+      "high": "Cao",
+      "low": "Thấp",
+      "manualReview": "Duyệt thủ công",
+      "matched": "Khớp",
+      "medium": "Trung bình",
+      "notMatched": "Không khớp",
+      "pending": "Đang chờ",
+      "possibleFraud": "Có thể gian lận",
+      "success": "Thành công",
+      "suspicious": "Nghi ngờ"
+    },
+    "document": {
+      "title": "Ảnh giấy tờ định danh",
+      "description": "Ảnh CCCD/giấy tờ định danh độ phân giải cao do người dùng gửi.",
+      "front": "Mặt trước",
+      "back": "Mặt sau",
+      "frontCaption": "Ảnh giấy tờ mặt trước",
+      "backCaption": "Ảnh giấy tờ mặt sau",
+      "overlayOn": "Đang bật lớp OCR",
+      "overlayOff": "Đã ẩn lớp OCR"
+    },
+    "ocr": {
+      "title": "Thông tin OCR trích xuất",
+      "description": "Kiểm tra trường dữ liệu và độ tin cậy trước khi phê duyệt.",
+      "fullName": "Họ và tên",
+      "citizenId": "Số CCCD",
+      "dateOfBirth": "Ngày sinh",
+      "gender": "Giới tính",
+      "nationality": "Quốc tịch",
+      "issueDate": "Ngày cấp",
+      "expiryDate": "Ngày hết hạn",
+      "address": "Địa chỉ",
+      "origin": "Quê quán",
+      "residence": "Nơi cư trú",
+      "authority": "Nơi cấp",
+      "confidence": "Độ tin cậy"
+    },
+    "face": {
+      "title": "Xác minh khuôn mặt",
+      "description": "So sánh selfie với ảnh chân dung trên giấy tờ và các chỉ số chất lượng.",
+      "selfie": "Ảnh selfie",
+      "portrait": "Ảnh chân dung giấy tờ",
+      "similarity": "Điểm tương đồng",
+      "matchStatus": "Trạng thái khớp mặt",
+      "blur": "Độ mờ",
+      "brightness": "Độ sáng",
+      "occlusion": "Che khuất",
+      "headPose": "Góc đầu"
+    },
+    "liveness": {
+      "title": "Liveness",
+      "description": "Kết quả kiểm tra liveness và chống giả mạo.",
+      "result": "Kết quả liveness",
+      "confidence": "Độ tin cậy",
+      "antiSpoofing": "Điểm chống giả mạo",
+      "status": "Trạng thái"
+    },
+    "validation": {
+      "title": "Kiểm tra giấy tờ",
+      "description": "Các kiểm tra tính xác thực và chất lượng ảnh từ hệ thống tự động.",
+      "documentDetected": "Phát hiện giấy tờ",
+      "ocrCompleted": "OCR hoàn tất",
+      "mrzParsed": "MRZ đã phân tích",
+      "expirationChecked": "Đã kiểm tra hết hạn",
+      "tampering": "Phát hiện chỉnh sửa",
+      "reflection": "Phát hiện phản chiếu",
+      "cropping": "Phát hiện cắt ảnh",
+      "missingCorner": "Phát hiện thiếu góc",
+      "blur": "Phát hiện mờ",
+      "fakeScreen": "Phát hiện màn hình giả"
+    },
+    "risk": {
+      "title": "Phân tích rủi ro AI",
+      "description": "Điểm rủi ro tổng hợp và lý do từ hệ thống tự động.",
+      "score": "Điểm rủi ro",
+      "level": "Mức rủi ro",
+      "reasons": "Lý do",
+      "reasonLowOcr": "Độ tin cậy thấp ở địa chỉ cư trú",
+      "reasonMultipleAttempts": "Nhiều lần xác minh trong 24 giờ",
+      "reasonManualReview": "Cần duyệt thủ công theo chính sách"
+    },
+    "notes": {
+      "title": "Ghi chú duyệt",
+      "description": "Ghi chú nội bộ cho phiên duyệt thủ công hiện tại.",
+      "placeholder": "Thêm ghi chú hỗ trợ markdown cho người duyệt tiếp theo...",
+      "previousReviewer": "Người duyệt trước",
+      "counter": "{count}/{max} ký tự"
+    },
+    "timeline": {
+      "title": "Lịch sử kiểm toán",
+      "description": "Sự kiện xác minh và lịch sử duyệt thủ công.",
+      "submitted": "Người dùng gửi eKYC",
+      "ocrCompleted": "OCR hoàn tất",
+      "faceMatch": "So khớp khuôn mặt",
+      "livenessPassed": "Liveness đạt",
+      "reviewStarted": "Bắt đầu duyệt thủ công",
+      "previousReject": "Lần từ chối trước",
+      "currentReview": "Phiên duyệt hiện tại",
+      "system": "Hệ thống",
+      "reviewer": "Người duyệt"
+    },
+    "sidebar": {
+      "userSummary": "Tóm tắt người dùng",
+      "verificationSummary": "Tóm tắt xác minh",
+      "flags": "Cờ rủi ro",
+      "email": "Email",
+      "phone": "Điện thoại",
+      "userId": "User ID",
+      "createdDate": "Ngày tạo",
+      "lastLogin": "Đăng nhập cuối",
+      "attempts": "Số lần xác minh",
+      "overallScore": "Điểm tổng thể",
+      "verificationStatus": "Trạng thái xác minh",
+      "documentType": "Loại giấy tờ",
+      "verificationTime": "Thời gian xác minh",
+      "device": "Thiết bị",
+      "ipAddress": "Địa chỉ IP",
+      "country": "Quốc gia",
+      "os": "Hệ điều hành",
+      "browser": "Trình duyệt",
+      "tooManyAttempts": "Quá nhiều lần thử",
+      "blacklistedDevice": "Thiết bị trong danh sách đen",
+      "duplicateFace": "Trùng khuôn mặt",
+      "duplicateCitizenId": "Trùng CCCD",
+      "highRiskIp": "IP rủi ro cao",
+      "vpn": "VPN",
+      "rootedDevice": "Thiết bị root",
+      "emulator": "Trình giả lập",
+      "locationMismatch": "Lệch vị trí"
+    },
+    "dialogs": {
+      "approveTitle": "Phê duyệt xác minh eKYC?",
+      "approveDescription": "Thao tác này sẽ đánh dấu người dùng đã xác minh và cho phép truy cập các quy trình tài chính giới hạn.",
+      "approveComment": "Ghi chú phê duyệt tùy chọn",
+      "rejectTitle": "Từ chối xác minh eKYC",
+      "rejectDescription": "Chọn lý do từ chối và thêm ghi chú nội bộ cho nhật ký kiểm toán.",
+      "rejectReason": "Lý do từ chối",
+      "customNote": "Ghi chú tùy chỉnh",
+      "reasonMismatch": "Thông tin định danh không khớp",
+      "reasonFraud": "Có thể gian lận",
+      "reasonPoorImage": "Chất lượng ảnh kém",
+      "reasonExpired": "Giấy tờ hết hạn",
+      "reuploadTitle": "Yêu cầu tải lại giấy tờ",
+      "reuploadDescription": "Chọn tài liệu người dùng cần gửi lại.",
+      "frontImage": "Ảnh mặt trước",
+      "backImage": "Ảnh mặt sau",
+      "selfie": "Selfie",
+      "addressProof": "Bằng chứng địa chỉ",
+      "other": "Khác",
+      "comment": "Bình luận"
+    }
+  },
+  "ekycList": {
+    "actions": {
+      "assignReviewer": "Giao ng\u01b0\u1eddi duy\u1ec7t",
+      "downloadDocuments": "T\u1ea3i t\u00e0i li\u1ec7u",
+      "filter": "B\u1ed9 l\u1ecdc",
+      "more": "Thao t\u00e1c kh\u00e1c",
+      "review": "Chi tiết",
+      "viewUser": "Xem ng\u01b0\u1eddi d\u00f9ng"
+    },
+    "columns": {
+      "actions": "Thao t\u00e1c",
+      "applicantName": "T\u00ean ng\u01b0\u1eddi n\u1ed9p",
+      "assignedReviewer": "Ng\u01b0\u1eddi duy\u1ec7t",
+      "avatar": "Avatar",
+      "documentType": "Lo\u1ea1i gi\u1ea5y t\u1edd",
+      "faceMatch": "Kh\u1edbp khu\u00f4n m\u1eb7t",
+      "liveness": "Liveness",
+      "ocrScore": "\u0110i\u1ec3m OCR",
+      "phoneNumber": "S\u1ed1 \u0111i\u1ec7n tho\u1ea1i",
+      "riskScore": "\u0110i\u1ec3m r\u1ee7i ro",
+      "submittedAt": "Th\u1eddi gian g\u1eedi",
+      "userId": "User ID",
+      "verificationStatus": "Tr\u1ea1ng th\u00e1i x\u00e1c minh"
+    },
+    "documentTypes": {
+      "cccd": "CCCD",
+      "passport": "H\u1ed9 chi\u1ebfu"
+    },
+    "filters": {
+      "assignedReviewer": "Ng\u01b0\u1eddi duy\u1ec7t",
+      "documentType": "Lo\u1ea1i gi\u1ea5y t\u1edd",
+      "reset": "X\u00f3a b\u1ed9 l\u1ecdc",
+      "reviewStatus": "Tr\u1ea1ng th\u00e1i duy\u1ec7t",
+      "riskLevel": "M\u1ee9c r\u1ee7i ro",
+      "search": "T\u00ecm t\u00ean, s\u1ed1 \u0111i\u1ec7n tho\u1ea1i ho\u1eb7c User ID...",
+      "status": "Tr\u1ea1ng th\u00e1i",
+      "submissionDate": "Ng\u00e0y g\u1eedi"
+    },
+    "metrics": {
+      "approvedToday": "\u0110\u00e3 duy\u1ec7t h\u00f4m nay",
+      "manualReview": "Duy\u1ec7t th\u1ee7 c\u00f4ng",
+      "pendingReviews": "H\u1ed3 s\u01a1 ch\u1edd duy\u1ec7t",
+      "rejectedToday": "T\u1eeb ch\u1ed1i h\u00f4m nay"
+    },
+    "page": {
+      "description": "Duy\u1ec7t v\u00e0 qu\u1ea3n l\u00fd c\u00e1c y\u00eau c\u1ea7u x\u00e1c minh danh t\u00ednh kh\u00e1ch h\u00e0ng tr\u01b0\u1edbc khi ph\u00ea duy\u1ec7t.",
+      "title": "Duy\u1ec7t eKYC"
+    },
+    "reviewStatus": {
+      "completed": "Ho\u00e0n t\u1ea5t",
+      "escalated": "Chuy\u1ec3n c\u1ea5p",
+      "queue": "Trong h\u00e0ng \u0111\u1ee3i",
+      "unassigned": "Ch\u01b0a ph\u00e2n c\u00f4ng"
+    },
+    "risk": {
+      "high": "Cao",
+      "low": "Th\u1ea5p",
+      "medium": "Trung b\u00ecnh"
+    },
+    "status": {
+      "approved": "\u0110\u00e3 duy\u1ec7t",
+      "manualReview": "Duy\u1ec7t th\u1ee7 c\u00f4ng",
+      "pending": "\u0110ang ch\u1edd",
+      "rejected": "T\u1eeb ch\u1ed1i",
+      "reuploadRequested": "Y\u00eau c\u1ea7u t\u1ea3i l\u1ea1i"
+    },
+    "table": {
+      "description": "\u01afu ti\u00ean ki\u1ec3m tra danh t\u00ednh theo r\u1ee7i ro, th\u1eddi gian g\u1eedi, ng\u01b0\u1eddi duy\u1ec7t v\u00e0 ch\u1ea5t l\u01b0\u1ee3ng t\u00edn hi\u1ec7u x\u00e1c minh.",
+      "title": "H\u00e0ng \u0111\u1ee3i duy\u1ec7t"
+    }
+  }
+}

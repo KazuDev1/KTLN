@@ -1,0 +1,7 @@
+{
+  "emptyMessage": "Try adjusting search or filters.",
+  "emptyTitle": "No matching records",
+  "loading": "Loading table data",
+  "page": "Page {page} of {total}",
+  "unableToLoad": "Unable to load table"
+}

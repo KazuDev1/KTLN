@@ -1,0 +1,26 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { ProtectedRoute } from "@/features/auth/protected-route";
+import { Sidebar } from "./sidebar";
+import { TopHeader } from "./top-header";
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  return (
+    <ProtectedRoute>
+      <div className="h-screen w-screen overflow-hidden bg-background text-foreground">
+        <div className="flex h-full w-full overflow-hidden">
+          <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
+          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+            <TopHeader />
+            <div className="flex-1 overflow-y-auto scrollbar-thin">
+              {children}
+            </div>
+          </div>
+        </div>
+      </div>
+    </ProtectedRoute>
+  );
+}

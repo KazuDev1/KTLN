@@ -1,0 +1,16 @@
+{
+  "Approved": "Approved",
+  "Blocked": "Blocked",
+  "Cancelled": "Cancelled",
+  "Completed": "Completed",
+  "Draft": "Draft",
+  "Failed": "Failed",
+  "Manual Review": "Manual Review",
+  "Overdue": "Overdue",
+  "Pending": "Pending",
+  "Rejected": "Rejected",
+  "Re-upload Requested": "Re-upload Requested",
+  "Success": "Success",
+  "Suspicious": "Suspicious",
+  "Under Review": "Under Review"
+}
