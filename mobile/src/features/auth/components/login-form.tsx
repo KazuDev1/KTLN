@@ -172,6 +172,21 @@ export function LoginForm() {
         </AppButton>
 
         <View style={styles.footer}>
+          <View style={styles.registerRow}>
+            <AppText variant="caption" color="mutedForeground">
+              {t('auth.login.registerPrompt')}
+            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              disabled={isSubmitting}
+              hitSlop={8}
+              onPress={() => router.push('/register')}>
+              <AppText variant="link" color="primary">
+                {t('auth.login.registerLink')}
+              </AppText>
+            </Pressable>
+          </View>
+
           <AppText variant="caption" color="mutedForeground">
             {t('auth.login.version')}
           </AppText>
@@ -244,6 +259,12 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  registerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.xs,
+    justifyContent: 'center',
   },
   footerLinks: {
     flexDirection: 'row',

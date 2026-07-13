@@ -1,5 +1,5 @@
-import { loginWithPassword } from '@/features/auth/api/auth.api';
-import { AuthSession, AuthUser, LoginInput } from '@/features/auth/types/auth.types';
+import { loginWithPassword, registerAccount } from '@/features/auth/api/auth.api';
+import { AuthSession, AuthUser, LoginInput, RegisterInput } from '@/features/auth/types/auth.types';
 import { secureTokenStorage } from '@/services/storage/secure-token-storage';
 
 function serializeUser(user: AuthUser) {
@@ -37,6 +37,9 @@ export const authService = {
     });
 
     return session;
+  },
+  async register(input: RegisterInput): Promise<void> {
+    await registerAccount(input);
   },
   async restoreSession() {
     const [accessToken, refreshToken, userJson] = await Promise.all([

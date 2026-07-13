@@ -1,4 +1,4 @@
-import { AuthError, AuthSession, LoginInput } from '@/features/auth/types/auth.types';
+import { AuthError, AuthSession, LoginInput, RegisterInput } from '@/features/auth/types/auth.types';
 import { normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
 const DEV_PHONE = '0399614016';
@@ -36,4 +36,10 @@ export async function loginWithPassword(input: LoginInput): Promise<AuthSession>
   }
 
   throw new AuthError('INVALID_CREDENTIALS');
+}
+
+export async function registerAccount(input: RegisterInput): Promise<void> {
+  await wait(650);
+
+  void normalizePhoneNumber(input.phoneNumber);
 }

@@ -9,6 +9,13 @@ export type LoginInput = {
   password: string;
 };
 
+export type RegisterInput = {
+  fullName: string;
+  phoneNumber: string;
+  email: string;
+  password: string;
+};
+
 export type AuthSession = {
   accessToken: string;
   refreshToken: string;

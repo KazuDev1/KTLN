@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthGate } from '@/features/auth/components/auth-gate';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import { queryClient } from '@/services/query/query-client';
+import { ToastProvider } from '@/components/ui/toast';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -17,14 +18,16 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <QueryClientProvider client={queryClient}>
         <I18nProvider>
-          <AuthGate>
-            <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="index" />
-              <Stack.Screen name="(auth)" />
-              <Stack.Screen name="(app)" />
-            </Stack>
-          </AuthGate>
+          <ToastProvider>
+            <AuthGate>
+              <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="index" />
+                <Stack.Screen name="(auth)" />
+                <Stack.Screen name="(app)" />
+              </Stack>
+            </AuthGate>
+          </ToastProvider>
         </I18nProvider>
       </QueryClientProvider>
     </ThemeProvider>
