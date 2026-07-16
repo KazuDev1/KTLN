@@ -27,6 +27,10 @@ function parseUser(value: string | null): AuthUser | null {
   return null;
 }
 
+function isDevelopmentSession(accessToken: string, refreshToken: string) {
+  return accessToken.startsWith('dev-access-token-') && refreshToken.startsWith('dev-refresh-token-');
+}
+
 export const authService = {
   async login(input: LoginInput): Promise<AuthSession> {
     const session = await loginWithPassword(input);
@@ -49,7 +53,12 @@ export const authService = {
     ]);
     const user = parseUser(userJson);
 
-    if (!accessToken || !refreshToken || !user) {
+    if (
+      !accessToken ||
+      !refreshToken ||
+      !user ||
+      isDevelopmentSession(accessToken, refreshToken)
+    ) {
       await secureTokenStorage.clearSession();
       return null;
     }

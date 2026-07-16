@@ -5,7 +5,6 @@ import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { KeyboardAvoidingContainer } from '@/components/layouts/keyboard-avoiding-container';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
@@ -85,9 +84,8 @@ export function LoginForm() {
   }
 
   return (
-    <KeyboardAvoidingContainer contentContainerStyle={styles.keyboardContent}>
-      <View style={[styles.card, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
-        <View style={styles.cardHeader}>
+    <View style={[styles.card, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
+      <View style={styles.cardHeader}>
           <View style={[styles.securityBadge, { backgroundColor: theme.input, borderColor: theme.border }]}>
             <ShieldCheck color={theme.success} size={16} />
             <AppText variant="caption" color="mutedForeground">
@@ -199,15 +197,11 @@ export function LoginForm() {
             </AppText>
           </View>
         </View>
-      </View>
-    </KeyboardAvoidingContainer>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboardContent: {
-    justifyContent: 'center',
-  },
   card: {
     borderRadius: radii.xl,
     borderWidth: 1,

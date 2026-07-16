@@ -17,6 +17,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const isHydrated = useAuthStore((state) => state.isHydrated);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const setHydratedSession = useAuthStore((state) => state.setHydratedSession);
+  const isAuthRoute = segments[0] === '(auth)';
+  const isAppRoute = segments[0] === '(app)';
 
   useEffect(() => {
     let mounted = true;
@@ -44,8 +46,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return;
     }
 
-    const isAuthRoute = segments[0] === '(auth)';
-
     if (!isAuthenticated && !isAuthRoute) {
       router.replace('/login');
     }
@@ -55,9 +55,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
 
     SplashScreen.hideAsync();
-  }, [isAuthenticated, isHydrated, router, segments]);
+  }, [isAuthenticated, isAuthRoute, isHydrated, router, segments]);
 
   if (!isHydrated) {
+    return (
+      <View style={[styles.loading, { backgroundColor: theme.background }]}>
+        <LoadingIndicator label={t('common.loading')} />
+      </View>
+    );
+  }
+
+  // Do not render protected screens while the redirect to Login is pending.
+  if ((!isAuthenticated && isAppRoute) || (isAuthenticated && isAuthRoute)) {
     return (
       <View style={[styles.loading, { backgroundColor: theme.background }]}>
         <LoadingIndicator label={t('common.loading')} />

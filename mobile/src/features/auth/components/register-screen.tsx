@@ -1,50 +1,30 @@
-import { ArrowLeft } from 'lucide-react-native';
-import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppLogo } from '@/components/common/app-logo';
+import { KeyboardAvoidingContainer } from '@/components/layouts/keyboard-avoiding-container';
 import { ScreenContainer } from '@/components/layouts/screen-container';
-import { AppText } from '@/components/ui/app-text';
 import { RegisterForm } from '@/features/auth/components/register-form';
 import { useTheme } from '@/hooks/use-theme';
-import { useI18n } from '@/i18n/i18n-provider';
-import { maxFormWidth, radii, spacing } from '@/theme/tokens';
+import { maxFormWidth, spacing } from '@/theme/tokens';
 
 export function RegisterScreen() {
-  const router = useRouter();
   const theme = useTheme();
-  const { t } = useI18n();
 
   return (
     <ScreenContainer>
       <View style={[styles.background, { backgroundColor: theme.background }]}>
         <View style={[styles.glow, { backgroundColor: theme.primary }]} />
-        <View style={styles.page}>
-          <View style={styles.topBar}>
-            <Pressable
-              accessibilityLabel={t('auth.register.back')}
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={() => router.replace('/login')}
-              style={({ pressed }) => [
-                styles.backButton,
-                { backgroundColor: theme.input, borderColor: theme.border, opacity: pressed ? 0.72 : 1 },
-              ]}>
-              <ArrowLeft color={theme.foreground} size={20} />
-            </Pressable>
-            <AppLogo />
-          </View>
-
-          <View style={styles.formWrap}>
-            <View style={styles.titleGroup}>
-              <AppText variant="display">{t('auth.register.title')}</AppText>
-              <AppText variant="body" color="mutedForeground">
-                {t('auth.register.subtitle')}
-              </AppText>
+        <KeyboardAvoidingContainer contentContainerStyle={styles.scrollContent}>
+          <View style={styles.page}>
+            <View style={styles.header}>
+              <AppLogo />
             </View>
+
+            <View style={styles.formWrap}>
             <RegisterForm />
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingContainer>
       </View>
     </ScreenContainer>
   );
@@ -64,32 +44,20 @@ const styles = StyleSheet.create({
     width: 240,
   },
   page: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xl,
   },
-  topBar: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
+  scrollContent: {
+    flexGrow: 1,
   },
-  backButton: {
-    alignItems: 'center',
-    borderRadius: radii.md,
-    borderWidth: 1,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
+  header: {
+    marginBottom: spacing.xl,
   },
   formWrap: {
     alignSelf: 'center',
-    gap: spacing.lg,
     maxWidth: maxFormWidth,
     width: '100%',
-  },
-  titleGroup: {
-    gap: spacing.xs,
   },
 });

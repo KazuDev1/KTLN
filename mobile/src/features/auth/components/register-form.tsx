@@ -5,7 +5,6 @@ import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { KeyboardAvoidingContainer } from '@/components/layouts/keyboard-avoiding-container';
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
@@ -55,7 +54,6 @@ export function RegisterForm() {
   }
 
   return (
-    <KeyboardAvoidingContainer contentContainerStyle={styles.keyboardContent}>
       <View style={[styles.card, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
         <View style={styles.formFields}>
           <Controller
@@ -223,14 +221,10 @@ export function RegisterForm() {
           </Pressable>
         </View>
       </View>
-    </KeyboardAvoidingContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboardContent: {
-    justifyContent: 'center',
-  },
   card: {
     borderRadius: radii.xl,
     borderWidth: 1,
