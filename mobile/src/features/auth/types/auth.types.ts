@@ -1,8 +1,14 @@
+import { EkycStatus } from '@/features/ekyc/types/ekyc.types';
+
+export type UserRole = 'borrower' | 'lender' | 'both';
+
 export type AuthUser = {
   id: string;
   phoneNumber: string;
   fullName: string;
   verificationStatus: 'pending' | 'verified';
+  role: UserRole;
+  ekycStatus: EkycStatus;
 };
 
 export type LoginInput = {

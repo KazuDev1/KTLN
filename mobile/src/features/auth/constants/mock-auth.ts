@@ -8,4 +8,6 @@ export const MOCK_AUTH_USER = {
   fullName: 'Nguyễn Quang Huy',
   phoneNumber: MOCK_AUTH_PHONE_E164,
   verificationStatus: 'verified' as const,
+  role: 'both' as const,
+  ekycStatus: 'not_started' as const,
 };

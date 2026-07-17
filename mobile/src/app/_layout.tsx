@@ -23,6 +23,7 @@ export default function RootLayout() {
               <Stack screenOptions={{ animation: 'fade_from_bottom', animationDuration: 220, freezeOnBlur: true, gestureEnabled: true, headerShown: false }}>
                 <Stack.Screen name="index" />
                 <Stack.Screen name="(auth)" />
+                <Stack.Screen name="(ekyc)" />
                 <Stack.Screen name="(app)" />
               </Stack>
             </AuthGate>

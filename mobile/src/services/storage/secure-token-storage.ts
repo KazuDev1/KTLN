@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 const ACCESS_TOKEN_KEY = 'p2p_access_token';
 const REFRESH_TOKEN_KEY = 'p2p_refresh_token';
 const USER_KEY = 'p2p_current_user';
+const EKYC_PROFILE_PREFIX = 'p2p_ekyc_profile_';
 
 type SessionPayload = {
   accessToken: string;
@@ -58,5 +59,14 @@ export const secureTokenStorage = {
   },
   async clearSession() {
     await Promise.all([deleteItem(ACCESS_TOKEN_KEY), deleteItem(REFRESH_TOKEN_KEY), deleteItem(USER_KEY)]);
+  },
+  async saveEkycProfile(userId: string, profileJson: string) {
+    await setItem(`${EKYC_PROFILE_PREFIX}${userId}`, profileJson);
+  },
+  async getEkycProfile(userId: string) {
+    return getItem(`${EKYC_PROFILE_PREFIX}${userId}`);
+  },
+  async clearEkycProfile(userId: string) {
+    await deleteItem(`${EKYC_PROFILE_PREFIX}${userId}`);
   },
 };

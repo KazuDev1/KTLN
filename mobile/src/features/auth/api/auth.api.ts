@@ -137,6 +137,8 @@ export const authService = {
         fullName: registration?.fullName ?? MOCK_AUTH_USER.fullName,
         phoneNumber: registration?.phoneNumber ?? normalizedPhone,
         verificationStatus: 'verified',
+        role: 'both',
+        ekycStatus: 'not_started',
       });
 
       await persistSession(session);
@@ -190,6 +192,8 @@ export const authService = {
             phoneNumber: parsed.phoneNumber,
             fullName: parsed.fullName,
             verificationStatus: parsed.verificationStatus,
+            role: parsed.role ?? 'both',
+            ekycStatus: parsed.ekycStatus ?? 'not_started',
           },
         };
       }
@@ -207,5 +211,20 @@ export const authService = {
 
   async logout() {
     await secureTokenStorage.clearSession();
+  },
+
+  async updateEkycStatus(status: AuthUser['ekycStatus']) {
+    const session = await this.restoreSession();
+    if (!session) {
+      throw new AuthError('UNEXPECTED_ERROR');
+    }
+
+    const nextSession = {
+      ...session,
+      user: { ...session.user, ekycStatus: status },
+    };
+
+    await persistSession(nextSession);
+    return nextSession;
   },
 };

@@ -199,11 +199,6 @@ export function LoginForm() {
           </View>
         </View>
 
-        {__DEV__ ? (
-          <AppText variant="caption" color="mutedForeground" style={styles.devHint}>
-            Tài khoản thử nghiệm: {MOCK_AUTH_PHONE_INPUT} / {MOCK_AUTH_PASSWORD}
-          </AppText>
-        ) : null}
     </View>
   );
 }
