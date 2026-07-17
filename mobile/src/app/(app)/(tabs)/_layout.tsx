@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, ListChecks, UserRound, WalletCards } from 'lucide-react-native';
+import { BriefcaseBusiness, Compass, Home, ListChecks, UserRound } from 'lucide-react-native';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -12,8 +12,11 @@ export default function AppTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        freezeOnBlur: true,
+        lazy: true,
         tabBarActiveTintColor: theme.primary,
         tabBarInactiveTintColor: theme.mutedForeground,
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: theme.surface,
           borderTopColor: theme.border,
@@ -27,10 +30,17 @@ export default function AppTabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="wallet"
+        name="marketplace"
         options={{
-          title: t('tabs.wallet'),
-          tabBarIcon: ({ color, size }) => <WalletCards color={color} size={size} />,
+          title: 'Khám phá',
+          tabBarIcon: ({ color, size }) => <Compass color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="portfolio"
+        options={{
+          title: 'Danh mục',
+          tabBarIcon: ({ color, size }) => <BriefcaseBusiness color={color} size={size} />,
         }}
       />
       <Tabs.Screen

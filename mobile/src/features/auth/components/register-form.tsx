@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, Mail, UserRound } from 'lucide-react-native';
+import { Check, UserRound } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -25,7 +25,6 @@ import { radii, spacing } from '@/theme/tokens';
 const DEFAULT_VALUES: RegisterFormValues = {
   acceptedTerms: false,
   confirmPassword: '',
-  email: '',
   fullName: '',
   password: '',
   phoneNumber: '',
@@ -50,7 +49,7 @@ export function RegisterForm() {
   async function onSubmit(values: RegisterSubmitValues) {
     await register.mutateAsync(values);
     toast.showSuccess({ message: t('auth.register.success') });
-    router.replace('/login');
+    router.replace(`/otp-verification?flow=register&phone=${encodeURIComponent(values.phoneNumber)}`);
   }
 
   return (
@@ -91,30 +90,6 @@ export function RegisterForm() {
                 onChangeText={field.onChange}
                 placeholder={t('auth.register.phonePlaceholder')}
                 returnKeyType="next"
-                value={field.value}
-              />
-            )}
-          />
-
-          <Controller
-            control={form.control}
-            name="email"
-            render={({ field, fieldState }) => (
-              <AppInput
-                accessibilityLabel={t('auth.register.emailLabel')}
-                autoCapitalize="none"
-                autoComplete="email"
-                editable={!isSubmitting}
-                error={fieldState.error?.message}
-                inputMode="email"
-                keyboardType="email-address"
-                label={t('auth.register.emailLabel')}
-                leftAccessory={<Mail color={theme.mutedForeground} size={18} />}
-                onBlur={field.onBlur}
-                onChangeText={field.onChange}
-                placeholder={t('auth.register.emailPlaceholder')}
-                returnKeyType="next"
-                textContentType="emailAddress"
                 value={field.value}
               />
             )}

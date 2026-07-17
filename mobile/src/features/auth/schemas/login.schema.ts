@@ -16,7 +16,7 @@ export function createLoginSchema(t: Translate) {
     password: z
       .string()
       .min(1, t('auth.validation.passwordRequired'))
-      .min(8, t('auth.validation.passwordMin')),
+      .min(6, t('auth.validation.passwordMin')),
   });
 }
 

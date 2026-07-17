@@ -20,16 +20,10 @@ export function createRegisterSchema(t: Translate) {
         .min(1, t('auth.validation.phoneRequired'))
         .refine(isVietnamMobileNumber, t('auth.validation.phoneInvalid'))
         .transform(normalizePhoneNumber),
-      email: z
-        .string()
-        .trim()
-        .min(1, t('auth.validation.emailRequired'))
-        .email(t('auth.validation.emailInvalid'))
-        .transform((value) => value.toLowerCase()),
       password: z
         .string()
         .min(1, t('auth.validation.passwordRequired'))
-        .min(8, t('auth.validation.passwordMin')),
+        .min(6, t('auth.validation.passwordMin')),
       confirmPassword: z.string().min(1, t('auth.validation.confirmPasswordRequired')),
       acceptedTerms: z.boolean().refine((value) => value, t('auth.validation.termsRequired')),
     })

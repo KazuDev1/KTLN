@@ -32,8 +32,6 @@ export type TranslationKey =
   | 'auth.register.fullNamePlaceholder'
   | 'auth.register.phoneLabel'
   | 'auth.register.phonePlaceholder'
-  | 'auth.register.emailLabel'
-  | 'auth.register.emailPlaceholder'
   | 'auth.register.passwordLabel'
   | 'auth.register.passwordPlaceholder'
   | 'auth.register.confirmPasswordLabel'
@@ -53,8 +51,6 @@ export type TranslationKey =
   | 'auth.validation.fullNameRequired'
   | 'auth.validation.fullNameMin'
   | 'auth.validation.fullNameMax'
-  | 'auth.validation.emailRequired'
-  | 'auth.validation.emailInvalid'
   | 'auth.validation.passwordRequired'
   | 'auth.validation.passwordMin'
   | 'auth.validation.confirmPasswordRequired'
@@ -110,8 +106,6 @@ export const translations: Record<Locale, Record<TranslationKey, string>> = {
     'auth.register.fullNamePlaceholder': 'Enter your full name',
     'auth.register.phoneLabel': 'Phone Number',
     'auth.register.phonePlaceholder': '039 961 4016',
-    'auth.register.emailLabel': 'Email Address',
-    'auth.register.emailPlaceholder': 'you@example.com',
     'auth.register.passwordLabel': 'Password',
     'auth.register.passwordPlaceholder': 'Create a password',
     'auth.register.confirmPasswordLabel': 'Confirm Password',
@@ -131,10 +125,8 @@ export const translations: Record<Locale, Record<TranslationKey, string>> = {
     'auth.validation.fullNameRequired': 'Full name is required.',
     'auth.validation.fullNameMin': 'Full name must contain at least 2 characters.',
     'auth.validation.fullNameMax': 'Full name must contain at most 100 characters.',
-    'auth.validation.emailRequired': 'Email address is required.',
-    'auth.validation.emailInvalid': 'Enter a valid email address.',
     'auth.validation.passwordRequired': 'Password is required.',
-    'auth.validation.passwordMin': 'Password must contain at least 8 characters.',
+    'auth.validation.passwordMin': 'Password must contain at least 6 characters.',
     'auth.validation.confirmPasswordRequired': 'Please confirm your password.',
     'auth.validation.passwordMismatch': 'Passwords do not match.',
     'auth.validation.termsRequired': 'You must agree before creating an account.',
@@ -187,8 +179,6 @@ export const translations: Record<Locale, Record<TranslationKey, string>> = {
     'auth.register.fullNamePlaceholder': 'Nhập họ và tên',
     'auth.register.phoneLabel': 'Số điện thoại',
     'auth.register.phonePlaceholder': '039 961 4016',
-    'auth.register.emailLabel': 'Email',
-    'auth.register.emailPlaceholder': 'ban@example.com',
     'auth.register.passwordLabel': 'Mật khẩu',
     'auth.register.passwordPlaceholder': 'Tạo mật khẩu',
     'auth.register.confirmPasswordLabel': 'Xác nhận mật khẩu',
@@ -208,10 +198,8 @@ export const translations: Record<Locale, Record<TranslationKey, string>> = {
     'auth.validation.fullNameRequired': 'Vui lòng nhập họ và tên.',
     'auth.validation.fullNameMin': 'Họ và tên cần có ít nhất 2 ký tự.',
     'auth.validation.fullNameMax': 'Họ và tên không được vượt quá 100 ký tự.',
-    'auth.validation.emailRequired': 'Vui lòng nhập email.',
-    'auth.validation.emailInvalid': 'Vui lòng nhập email hợp lệ.',
     'auth.validation.passwordRequired': 'Vui lòng nhập mật khẩu.',
-    'auth.validation.passwordMin': 'Mật khẩu cần có ít nhất 8 ký tự.',
+    'auth.validation.passwordMin': 'Mật khẩu cần có ít nhất 6 ký tự.',
     'auth.validation.confirmPasswordRequired': 'Vui lòng xác nhận mật khẩu.',
     'auth.validation.passwordMismatch': 'Mật khẩu xác nhận không khớp.',
     'auth.validation.termsRequired': 'Bạn cần đồng ý trước khi tạo tài khoản.',

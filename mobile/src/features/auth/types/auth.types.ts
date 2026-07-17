@@ -1,7 +1,8 @@
 export type AuthUser = {
   id: string;
   phoneNumber: string;
-  displayName: string;
+  fullName: string;
+  verificationStatus: 'pending' | 'verified';
 };
 
 export type LoginInput = {
@@ -12,7 +13,6 @@ export type LoginInput = {
 export type RegisterInput = {
   fullName: string;
   phoneNumber: string;
-  email: string;
   password: string;
 };
 
@@ -25,6 +25,9 @@ export type AuthSession = {
 export type AuthErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INACTIVE_USER'
+  | 'INVALID_OTP'
+  | 'OTP_EXPIRED'
+  | 'RESET_NOT_VERIFIED'
   | 'NETWORK_ERROR'
   | 'SERVER_ERROR'
   | 'UNEXPECTED_ERROR';

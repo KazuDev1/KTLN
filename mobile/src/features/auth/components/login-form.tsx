@@ -10,6 +10,7 @@ import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { PasswordInput } from '@/components/ui/password-input';
 import { PhoneInput } from '@/components/ui/phone-input';
+import { MOCK_AUTH_PASSWORD, MOCK_AUTH_PHONE_INPUT } from '@/features/auth/constants/mock-auth';
 import { useLogin } from '@/features/auth/hooks/use-login';
 import { createLoginSchema, LoginFormValues, LoginSubmitValues } from '@/features/auth/schemas/login.schema';
 import { AuthError, AuthErrorCode } from '@/features/auth/types/auth.types';
@@ -19,8 +20,8 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { radii, spacing } from '@/theme/tokens';
 
 const DEV_DEFAULTS: LoginFormValues = {
-  phoneNumber: __DEV__ ? '0399614016' : '',
-  password: __DEV__ ? 'TestClient123@' : '',
+  phoneNumber: __DEV__ ? MOCK_AUTH_PHONE_INPUT : '',
+  password: __DEV__ ? MOCK_AUTH_PASSWORD : '',
 };
 
 function getAuthErrorCode(error: unknown): AuthErrorCode {
@@ -152,7 +153,7 @@ export function LoginForm() {
         </View>
 
         <View style={styles.actionsRow}>
-          <Pressable accessibilityRole="button" disabled={isSubmitting} style={styles.textButton}>
+          <Pressable accessibilityRole="button" disabled={isSubmitting} onPress={() => router.push('/forgot-password')} style={styles.textButton}>
             <AppText variant="link" color="primary">
               {t('auth.login.forgotPassword')}
             </AppText>
@@ -197,6 +198,12 @@ export function LoginForm() {
             </AppText>
           </View>
         </View>
+
+        {__DEV__ ? (
+          <AppText variant="caption" color="mutedForeground" style={styles.devHint}>
+            Tài khoản thử nghiệm: {MOCK_AUTH_PHONE_INPUT} / {MOCK_AUTH_PASSWORD}
+          </AppText>
+        ) : null}
     </View>
   );
 }
@@ -263,5 +270,8 @@ const styles = StyleSheet.create({
   footerLinks: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  devHint: {
+    textAlign: 'center',
   },
 });
