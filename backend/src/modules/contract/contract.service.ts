@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '@infra/database/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Contract } from '@infra/database/schemas/database.schemas';
 
 @Injectable()
 export class ContractService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @InjectModel(Contract.name) private readonly contracts: Model<Contract>,
+  ) {}
 
   listForUser(userId: string) {
-    return this.prisma.contract.findMany({
-      orderBy: { createdAt: 'desc' },
-      where: { userId },
-    });
+    return this.contracts.find({ userId }).sort({ createdAt: -1 }).exec();
   }
 }

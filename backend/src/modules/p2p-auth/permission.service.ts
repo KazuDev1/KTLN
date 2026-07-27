@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { EkycStatus, P2pRoleCode } from '@prisma/client';
+import {
+  EkycStatus,
+  P2pRoleCode,
+} from '@infra/database/schemas/database.enums';
 
 export type P2pNextAction =
   | 'NONE'

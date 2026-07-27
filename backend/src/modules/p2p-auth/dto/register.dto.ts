@@ -6,13 +6,17 @@ import {
   IsDate,
   IsEmail,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   Matches,
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { P2pRoleCode } from '@prisma/client';
+import {
+  P2P_ROLE_CODES,
+  P2pRoleCode,
+} from '@infra/database/schemas/database.enums';
 
 export enum RegistrationRole {
   BORROWER = 'BORROWER',
@@ -60,7 +64,7 @@ export class RegisterDto {
   @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
-  @IsEnum(P2pRoleCode, { each: true })
+  @IsIn(P2P_ROLE_CODES, { each: true })
   roles?: P2pRoleCode[];
 
   @IsBoolean()

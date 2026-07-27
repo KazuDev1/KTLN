@@ -14,7 +14,8 @@ export const authConfig = registerAs('auth', () => ({
 }));
 
 export const databaseConfig = registerAs('database', () => ({
-  url: process.env.DATABASE_URL,
+  dbName: process.env.MONGODB_DB_NAME ?? 'p2p_lending',
+  uri: process.env.MONGODB_URI,
 }));
 
 export const seedConfig = registerAs('seed', () => ({

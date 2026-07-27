@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { MongooseModule } from '@nestjs/mongoose';
 import { resolve } from 'path';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@common/guards/permissions.guard';
@@ -33,7 +34,7 @@ import { PaymentModule } from '@modules/payment/payment.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
-      envFilePath: resolve(__dirname, '..', '.env'),
+      envFilePath: resolve(process.cwd(), '.env'),
       isGlobal: true,
       load: [
         appConfig,
@@ -44,6 +45,15 @@ import { PaymentModule } from '@modules/payment/payment.module';
         firebaseConfig,
       ],
       validate: validateEnv,
+    }),
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        autoIndex: config.get<string>('app.environment') !== 'production',
+        dbName: config.getOrThrow<string>('database.dbName'),
+        serverSelectionTimeoutMS: 10_000,
+        uri: config.getOrThrow<string>('database.uri'),
+      }),
     }),
     HealthModule,
     AuthorizationModule,

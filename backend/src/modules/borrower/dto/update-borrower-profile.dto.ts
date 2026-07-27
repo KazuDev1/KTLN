@@ -1,17 +1,18 @@
 import { Type } from 'class-transformer';
 import {
-  IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
   Max,
   Min,
 } from 'class-validator';
-import { EmploymentStatus } from '@prisma/client';
+import { EMPLOYMENT_STATUSES } from '@infra/database/schemas/database.enums';
+import type { EmploymentStatus } from '@infra/database/schemas/database.enums';
 
 export class UpdateBorrowerProfileDto {
   @IsOptional()
-  @IsEnum(EmploymentStatus)
+  @IsIn(EMPLOYMENT_STATUSES)
   employmentStatus?: EmploymentStatus;
 
   @IsOptional()

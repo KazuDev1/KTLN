@@ -51,7 +51,9 @@ export interface ExtractedEkycData {
 }
 
 export interface EkycProviderClient {
-  createVerificationSession(userReference: string): Promise<EkycProviderSession>;
+  createVerificationSession(
+    userReference: string,
+  ): Promise<EkycProviderSession>;
   extractDocumentData(input: {
     backDocumentReference: string;
     frontDocumentReference: string;
@@ -61,7 +63,9 @@ export interface EkycProviderClient {
     providerSessionId: string;
     selfieReference: string;
   }): Promise<{ faceMatchScore: number; passed: boolean }>;
-  submitVerification(providerSessionId: string): Promise<'PENDING' | 'MANUAL_REVIEW'>;
+  submitVerification(
+    providerSessionId: string,
+  ): Promise<'PENDING' | 'MANUAL_REVIEW'>;
 }
 
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');

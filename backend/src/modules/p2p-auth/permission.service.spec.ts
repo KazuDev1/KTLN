@@ -1,4 +1,4 @@
-import { EkycStatus } from '@prisma/client';
+import type { EkycStatus } from '@infra/database/schemas/database.enums';
 import { PermissionService } from './permission.service';
 
 describe('PermissionService', () => {

@@ -2,7 +2,8 @@ type RawEnv = Record<string, unknown>;
 
 export interface EnvironmentVariables {
   CORS_ORIGIN?: string;
-  DATABASE_URL?: string;
+  MONGODB_DB_NAME?: string;
+  MONGODB_URI: string;
   JWT_SECRET?: string;
   NODE_ENV: 'development' | 'test' | 'staging' | 'production';
   PORT: number;
@@ -36,7 +37,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const nodeEnv = readOptionalString(config.NODE_ENV) ?? 'development';
   const port = Number(config.PORT ?? 3000);
   const corsOrigin = readOptionalString(config.CORS_ORIGIN);
-  const databaseUrl = readOptionalString(config.DATABASE_URL);
+  const mongoDbName =
+    readOptionalString(config.MONGODB_DB_NAME) ?? 'p2p_lending';
+  const mongoDbUri = readOptionalString(config.MONGODB_URI);
   const swaggerEnabled = readOptionalString(config.SWAGGER_ENABLED);
   const swaggerPath = readOptionalString(config.SWAGGER_PATH);
   const jwtSecret = readOptionalString(config.JWT_SECRET);
@@ -121,8 +124,17 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     );
   }
 
-  if (databaseUrl !== undefined && !databaseUrl.startsWith('postgresql://')) {
-    errors.push('DATABASE_URL must be a PostgreSQL connection string');
+  if (!mongoDbUri) {
+    errors.push('MONGODB_URI is required');
+  } else if (
+    !mongoDbUri.startsWith('mongodb://') &&
+    !mongoDbUri.startsWith('mongodb+srv://')
+  ) {
+    errors.push('MONGODB_URI must be a valid MongoDB connection string');
+  }
+
+  if (!/^[a-zA-Z0-9_-]+$/.test(mongoDbName)) {
+    errors.push('MONGODB_DB_NAME contains invalid characters');
   }
 
   if (seedAdminEmail !== undefined && !seedAdminEmail.includes('@')) {
@@ -143,7 +155,8 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
 
   return {
     CORS_ORIGIN: corsOrigin,
-    DATABASE_URL: databaseUrl,
+    MONGODB_DB_NAME: mongoDbName,
+    MONGODB_URI: mongoDbUri as string,
     JWT_SECRET: jwtSecret,
     NODE_ENV: nodeEnv as EnvironmentVariables['NODE_ENV'],
     PORT: port,

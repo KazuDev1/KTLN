@@ -12,6 +12,8 @@ describe('normalizeVietnamesePhoneNumber', () => {
   });
 
   it('rejects an invalid phone number', () => {
-    expect(() => normalizeVietnamesePhoneNumber('012345')).toThrow(BadRequestException);
+    expect(() => normalizeVietnamesePhoneNumber('012345')).toThrow(
+      BadRequestException,
+    );
   });
 });

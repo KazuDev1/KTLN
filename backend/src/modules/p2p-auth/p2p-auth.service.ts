@@ -8,12 +8,24 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { P2pRoleCode, P2pUser, Prisma } from '@prisma/client';
+import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
-import { PrismaService } from '@infra/database/prisma.service';
+import { ClientSession, Model } from 'mongoose';
 import { PASSWORD_HASHER } from '@common/utils/password-hasher.interface';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
 import { normalizeVietnamesePhoneNumber } from '@common/utils/phone-number.util';
+import {
+  AuditLog,
+  BorrowerProfile,
+  InvestorProfile,
+  P2pDevelopmentCredential,
+  P2pRefreshToken,
+  P2pUser,
+  P2pUserDocument,
+  RegistrationJob,
+} from '@infra/database/schemas/database.schemas';
+import { P2pRoleCode } from '@infra/database/schemas/database.enums';
+import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import {
   FINERACT_CLIENT,
   IDENTITY_PROVIDER,
@@ -22,23 +34,35 @@ import type {
   FineractClientApi,
   IdentityProviderClient,
 } from '@integrations/integration.types';
-import { RegisterDto, RegistrationRole } from './dto/register.dto';
-import { P2pLoginDto } from './dto/p2p-login.dto';
-import { PermissionService } from './permission.service';
 import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
+import { P2pLoginDto } from './dto/p2p-login.dto';
+import { RegisterDto, RegistrationRole } from './dto/register.dto';
+import { PermissionService } from './permission.service';
 import { assertValidTestRegistrationOtp } from './registration-otp.policy';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
-
-type P2pUserWithRoles = P2pUser & { roles: { role: P2pRoleCode }[] };
 
 @Injectable()
 export class P2pAuthService {
   constructor(
     private readonly config: ConfigService,
     private readonly jwtService: JwtService,
-    private readonly prisma: PrismaService,
+    private readonly transactions: TransactionManagerService,
+    @InjectModel(P2pUser.name)
+    private readonly users: Model<P2pUser>,
+    @InjectModel(BorrowerProfile.name)
+    private readonly borrowerProfiles: Model<BorrowerProfile>,
+    @InjectModel(InvestorProfile.name)
+    private readonly investorProfiles: Model<InvestorProfile>,
+    @InjectModel(RegistrationJob.name)
+    private readonly registrationJobs: Model<RegistrationJob>,
+    @InjectModel(P2pDevelopmentCredential.name)
+    private readonly developmentCredentials: Model<P2pDevelopmentCredential>,
+    @InjectModel(P2pRefreshToken.name)
+    private readonly refreshTokens: Model<P2pRefreshToken>,
+    @InjectModel(AuditLog.name)
+    private readonly auditLogs: Model<AuditLog>,
     @Inject(PASSWORD_HASHER) private readonly passwordHasher: PasswordHasher,
     @Inject(IDENTITY_PROVIDER)
     private readonly identityProvider: IdentityProviderClient,
@@ -53,36 +77,16 @@ export class P2pAuthService {
       expectedOtp: this.config.get<string>('auth.registrationTestOtp'),
       providedOtp: input.otpCode,
     });
-
-    if (input.password !== input.confirmPassword) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
-        message: 'Mật khẩu xác nhận không khớp',
-      });
-    }
-    if (!input.acceptedTerms || !input.acceptedPrivacyPolicy) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
-        message: 'Bạn phải đồng ý điều khoản và chính sách bảo mật',
-      });
-    }
-    if (input.dateOfBirth && this.calculateAge(input.dateOfBirth) < 18) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
-        message: 'Người dùng phải đủ 18 tuổi',
-      });
-    }
+    this.validateRegistration(input);
 
     const phoneNumber = normalizeVietnamesePhoneNumber(input.phoneNumber);
     const registration = this.resolveRegistrationRoles(input);
-    const registrationRole = registration.primaryRole;
-    const assignedRoles = registration.roles;
-    const existing = await this.prisma.p2pUser.findUnique({
-      include: { roles: true, registrationJob: true },
-      where: { phoneNumber },
-    });
+    const existing = await this.users.findOne({ phoneNumber }).exec();
+    const existingJob = existing
+      ? await this.registrationJobs.findOne({ userId: existing.id }).exec()
+      : null;
 
-    if (existing?.registrationJob?.status === 'COMPLETED') {
+    if (existingJob?.status === 'COMPLETED') {
       throw new ConflictException({
         error: 'PHONE_ALREADY_REGISTERED',
         message: 'Phone number is already registered',
@@ -99,76 +103,77 @@ export class P2pAuthService {
       });
     }
 
-    const user = await this.prisma.$transaction(async (transaction) => {
-      const userData = {
-        dateOfBirth: input.dateOfBirth,
-        email: input.email?.toLowerCase(),
+    const user = await this.transactions.runInTransaction(async (session) => {
+      const values = {
+        dateOfBirth: input.dateOfBirth ?? null,
+        email: input.email?.toLowerCase() ?? null,
         fullName: input.fullName.trim(),
         phoneNumber,
         phoneVerified: true,
-        primaryRole: registrationRole,
+        primaryRole: registration.primaryRole,
+        roles: registration.roles,
       };
-
+      let current: P2pUserDocument;
       if (existing) {
-        const updated = await transaction.p2pUser.update({
-          data: {
-            ...userData,
-            roles: {
-              deleteMany: {},
-              createMany: {
-                data: assignedRoles.map((role) => ({ role })),
-              },
-            },
-          },
-          include: { roles: true },
-          where: { id: existing.id },
-        });
-        await this.ensureRoleProfiles(transaction, updated.id, assignedRoles);
-        return updated;
+        current = await this.users
+          .findOneAndUpdate(
+            { id: existing.id },
+            { $set: values },
+            { returnDocument: 'after', runValidators: true, session },
+          )
+          .orFail()
+          .exec();
+      } else {
+        current = new this.users(values);
+        await current.save({ session });
       }
+      await this.ensureRoleProfiles(session, current.id, registration.roles);
+      return current;
+    });
 
-      const created = await transaction.p2pUser.create({
-        data: {
-          ...userData,
-          roles: {
-            createMany: {
-              data: assignedRoles.map((role) => ({ role })),
-            },
+    const job = await this.registrationJobs
+      .findOneAndUpdate(
+        { userId: user.id },
+        {
+          $inc: { attemptCount: 1 },
+          $set: {
+            idempotencyKey: input.idempotencyKey ?? null,
+            lastErrorCode: null,
           },
+          $setOnInsert: { correlationId: randomUUID(), userId: user.id },
         },
-        include: { roles: true },
-      });
-      await this.ensureRoleProfiles(transaction, created.id, assignedRoles);
-      return created;
-    });
-    const job = await this.prisma.registrationJob.upsert({
-      create: {
-        correlationId: randomUUID(),
-        idempotencyKey: input.idempotencyKey,
-        userId: user.id,
-      },
-      update: { attemptCount: { increment: 1 }, lastErrorCode: null },
-      where: { userId: user.id },
-    });
+        { returnDocument: 'after', runValidators: true, upsert: true },
+      )
+      .orFail()
+      .exec();
 
+    let provisionedIdentityId = user.keycloakUserId;
     try {
-      const identity = user.keycloakUserId
-        ? { id: user.keycloakUserId, phoneNumber }
+      const identity = provisionedIdentityId
+        ? { id: provisionedIdentityId, phoneNumber }
         : await this.identityProvider.createUser({
             fullName: user.fullName,
             password: input.password,
             phoneNumber,
-            roles: user.roles.map((role) => role.role),
+            roles: user.roles,
           });
+      provisionedIdentityId = identity.id;
 
-      await this.prisma.p2pUser.update({
-        data: { keycloakUserId: identity.id },
-        where: { id: user.id },
-      });
-      await this.prisma.registrationJob.update({
-        data: { keycloakUserId: identity.id, status: 'KEYCLOAK_CREATED' },
-        where: { id: job.id },
-      });
+      await Promise.all([
+        this.users.updateOne(
+          { id: user.id },
+          { $set: { keycloakUserId: identity.id } },
+        ),
+        this.registrationJobs.updateOne(
+          { id: job.id },
+          {
+            $set: {
+              keycloakUserId: identity.id,
+              status: 'KEYCLOAK_CREATED',
+            },
+          },
+        ),
+      ]);
 
       const fineract = user.fineractClientId
         ? {
@@ -183,39 +188,51 @@ export class P2pAuthService {
             phoneNumber,
           })));
 
-      const updated = await this.prisma.$transaction(async (transaction) => {
-        if (
-          this.config.get<string>('integrations.identityProvider') ===
-          'development'
-        ) {
-          await transaction.p2pDevelopmentCredential.upsert({
-            create: {
-              passwordHash: await this.passwordHasher.hash(input.password),
-              userId: user.id,
+      const updated = await this.transactions.runInTransaction(
+        async (session) => {
+          if (
+            this.config.get<string>('integrations.identityProvider') ===
+            'development'
+          ) {
+            await this.developmentCredentials.updateOne(
+              { userId: user.id },
+              {
+                $set: {
+                  passwordHash: await this.passwordHasher.hash(input.password),
+                },
+                $setOnInsert: { userId: user.id },
+              },
+              { runValidators: true, session, upsert: true },
+            );
+          }
+          await this.registrationJobs.updateOne(
+            { id: job.id },
+            {
+              $set: {
+                fineractClientId: fineract.id,
+                status: 'COMPLETED',
+              },
             },
-            update: {
-              passwordHash: await this.passwordHasher.hash(input.password),
-            },
-            where: { userId: user.id },
-          });
-        }
-
-        await transaction.registrationJob.update({
-          data: { fineractClientId: fineract.id, status: 'COMPLETED' },
-          where: { id: job.id },
-        });
-        return transaction.p2pUser.update({
-          data: {
-            enabled: true,
-            fineractAccountNo: fineract.accountNo,
-            fineractClientId: fineract.id,
-            phoneVerified: true,
-            status: 'ACTIVE',
-          },
-          include: { roles: true },
-          where: { id: user.id },
-        });
-      });
+            { session },
+          );
+          return this.users
+            .findOneAndUpdate(
+              { id: user.id },
+              {
+                $set: {
+                  enabled: true,
+                  fineractAccountNo: fineract.accountNo ?? null,
+                  fineractClientId: fineract.id,
+                  phoneVerified: true,
+                  status: 'ACTIVE',
+                },
+              },
+              { returnDocument: 'after', session },
+            )
+            .orFail()
+            .exec();
+        },
+      );
 
       await this.audit(
         null,
@@ -227,14 +244,16 @@ export class P2pAuthService {
       );
       return this.registrationResponse(updated);
     } catch (error) {
-      await this.prisma.registrationJob.update({
-        data: {
-          compensationRequired: Boolean(user.keycloakUserId),
-          lastErrorCode: 'REGISTRATION_PROVISIONING_FAILED',
-          status: 'FAILED',
+      await this.registrationJobs.updateOne(
+        { id: job.id },
+        {
+          $set: {
+            compensationRequired: Boolean(provisionedIdentityId),
+            lastErrorCode: 'REGISTRATION_PROVISIONING_FAILED',
+            status: 'FAILED',
+          },
         },
-        where: { id: job.id },
-      });
+      );
       await this.audit(
         null,
         'REGISTRATION_FAILED',
@@ -259,25 +278,21 @@ export class P2pAuthService {
   async firebaseLogin(idToken: string) {
     const identity =
       await this.firebaseAuthService.verifyFirebaseToken(idToken);
-    let user = await this.prisma.p2pUser.findFirst({
-      include: { roles: true },
-      where: {
-        OR: [
+    let user = await this.users
+      .findOne({
+        $or: [
           { firebaseUid: identity.firebaseUid },
           { phoneNumber: identity.phoneNumber },
         ],
-      },
-    });
+      })
+      .exec();
 
     if (!user) {
-      user = await this.prisma.p2pUser.create({
-        data: {
-          firebaseUid: identity.firebaseUid,
-          fullName: identity.phoneNumber,
-          phoneNumber: identity.phoneNumber,
-          phoneVerified: true,
-        },
-        include: { roles: true },
+      user = await this.users.create({
+        firebaseUid: identity.firebaseUid,
+        fullName: identity.phoneNumber,
+        phoneNumber: identity.phoneNumber,
+        phoneVerified: true,
       });
     } else if (user.firebaseUid && user.firebaseUid !== identity.firebaseUid) {
       throw new UnauthorizedException({
@@ -285,35 +300,38 @@ export class P2pAuthService {
         message: 'Firebase user does not match this account',
       });
     } else if (!user.firebaseUid || !user.phoneVerified) {
-      user = await this.prisma.p2pUser.update({
-        data: { firebaseUid: identity.firebaseUid, phoneVerified: true },
-        include: { roles: true },
-        where: { id: user.id },
-      });
+      user = await this.users
+        .findOneAndUpdate(
+          { id: user.id },
+          {
+            $set: {
+              firebaseUid: identity.firebaseUid,
+              phoneVerified: true,
+            },
+          },
+          { returnDocument: 'after' },
+        )
+        .orFail()
+        .exec();
     }
 
     if (user.status === 'PENDING_REGISTRATION') {
-      return {
-        phoneNumber: user.phoneNumber,
-        registrationRequired: true,
-      };
+      return { phoneNumber: user.phoneNumber, registrationRequired: true };
     }
-
     if (!user.enabled || user.status !== 'ACTIVE') {
       throw this.invalidCredentials();
     }
-
-    await this.prisma.p2pUser.update({
-      data: { lastLoginAt: new Date() },
-      where: { id: user.id },
-    });
+    await this.users.updateOne(
+      { id: user.id },
+      { $set: { lastLoginAt: new Date() } },
+    );
     await this.audit(user.id, 'FIREBASE_LOGIN', 'P2P_USER', user.id, 'SUCCESS');
     return this.issueTokenPair(user);
   }
 
   async login(input: P2pLoginDto) {
     const phoneNumber = normalizeVietnamesePhoneNumber(input.phoneNumber);
-    const user = await this.findUserWithRoles(phoneNumber);
+    const user = await this.users.findOne({ phoneNumber }).exec();
     if (!user || !user.enabled || user.status !== 'ACTIVE') {
       throw this.invalidCredentials();
     }
@@ -325,9 +343,10 @@ export class P2pAuthService {
         message: 'Đăng nhập phải được thực hiện bằng Keycloak PKCE',
       });
     }
-    const credential = await this.prisma.p2pDevelopmentCredential.findUnique({
-      where: { userId: user.id },
-    });
+    const credential = await this.developmentCredentials
+      .findOne({ userId: user.id })
+      .select('+passwordHash')
+      .exec();
     if (
       !credential ||
       !(await this.passwordHasher.compare(
@@ -338,38 +357,34 @@ export class P2pAuthService {
       await this.audit(user.id, 'LOGIN', 'P2P_USER', user.id, 'FAILED');
       throw this.invalidCredentials();
     }
-    await this.prisma.p2pUser.update({
-      data: { lastLoginAt: new Date() },
-      where: { id: user.id },
-    });
+    await this.users.updateOne(
+      { id: user.id },
+      { $set: { lastLoginAt: new Date() } },
+    );
     await this.audit(user.id, 'LOGIN', 'P2P_USER', user.id, 'SUCCESS');
     return this.issueTokenPair(user);
   }
 
   async refresh(refreshToken: string) {
     const payload = await this.verifyRefreshToken(refreshToken);
-    const user = await this.prisma.p2pUser.findUnique({
-      include: { roles: true },
-      where: { id: payload.sub },
-    });
+    const user = await this.users.findOne({ id: payload.sub }).exec();
     if (!user || !user.enabled || user.status !== 'ACTIVE') {
       throw this.invalidCredentials();
     }
-    const tokens = await this.prisma.p2pRefreshToken.findMany({
-      where: {
-        expiresAt: { gt: new Date() },
+    const tokens = await this.refreshTokens
+      .find({
+        expiresAt: { $gt: new Date() },
         revokedAt: null,
         userId: user.id,
-      },
-    });
+      })
+      .select('+tokenHash')
+      .exec();
     const token = await this.findRefreshToken(tokens, refreshToken);
-    if (!token) {
-      throw this.invalidCredentials();
-    }
-    await this.prisma.p2pRefreshToken.update({
-      data: { revokedAt: new Date() },
-      where: { id: token.id },
-    });
+    if (!token) throw this.invalidCredentials();
+    await this.refreshTokens.updateOne(
+      { id: token.id },
+      { $set: { revokedAt: new Date() } },
+    );
     return this.issueTokenPair(user);
   }
 
@@ -379,37 +394,35 @@ export class P2pAuthService {
     if (refreshToken) {
       try {
         const payload = await this.verifyRefreshToken(refreshToken);
-        const tokens = await this.prisma.p2pRefreshToken.findMany({
-          where: { revokedAt: null, userId: payload.sub },
-        });
+        const tokens = await this.refreshTokens
+          .find({ revokedAt: null, userId: payload.sub })
+          .select('+tokenHash')
+          .exec();
         const token = await this.findRefreshToken(tokens, refreshToken);
         if (token) {
-          await this.prisma.p2pRefreshToken.update({
-            data: { revokedAt: new Date() },
-            where: { id: token.id },
-          });
+          await this.refreshTokens.updateOne(
+            { id: token.id },
+            { $set: { revokedAt: new Date() } },
+          );
         }
       } catch {
-        // Logout is intentionally idempotent and must not disclose token state.
+        // Idempotent logout intentionally does not reveal token state.
       }
     }
     return { message: 'Đăng xuất thành công', success: true };
   }
 
   async logoutAll(userId: string): Promise<{ success: boolean }> {
-    await this.prisma.p2pRefreshToken.updateMany({
-      data: { revokedAt: new Date() },
-      where: { revokedAt: null, userId },
-    });
+    await this.refreshTokens.updateMany(
+      { revokedAt: null, userId },
+      { $set: { revokedAt: new Date() } },
+    );
     await this.audit(userId, 'LOGOUT_ALL', 'P2P_USER', userId, 'SUCCESS');
     return { success: true };
   }
 
   async me(userId: string) {
-    const user = await this.prisma.p2pUser.findUnique({
-      include: { roles: true },
-      where: { id: userId },
-    });
+    const user = await this.users.findOne({ id: userId }).exec();
     if (!user) {
       throw new UnauthorizedException({
         error: 'INVALID_TOKEN',
@@ -419,17 +432,29 @@ export class P2pAuthService {
     return this.safeUser(user);
   }
 
-  private async findUserWithRoles(
-    phoneNumber: string,
-  ): Promise<P2pUserWithRoles | null> {
-    return this.prisma.p2pUser.findUnique({
-      include: { roles: true },
-      where: { phoneNumber },
-    });
+  private validateRegistration(input: RegisterDto): void {
+    if (input.password !== input.confirmPassword) {
+      throw new BadRequestException({
+        error: 'VALIDATION_ERROR',
+        message: 'Mật khẩu xác nhận không khớp',
+      });
+    }
+    if (!input.acceptedTerms || !input.acceptedPrivacyPolicy) {
+      throw new BadRequestException({
+        error: 'VALIDATION_ERROR',
+        message: 'Bạn phải đồng ý điều khoản và chính sách bảo mật',
+      });
+    }
+    if (input.dateOfBirth && this.calculateAge(input.dateOfBirth) < 18) {
+      throw new BadRequestException({
+        error: 'VALIDATION_ERROR',
+        message: 'Người dùng phải đủ 18 tuổi',
+      });
+    }
   }
 
-  private async issueTokenPair(user: P2pUserWithRoles) {
-    const roles = user.roles.map((item) => item.role);
+  private async issueTokenPair(user: P2pUserDocument) {
+    const roles = user.roles;
     const primaryRole = this.canonicalRole(user.primaryRole);
     const accessToken = await this.jwtService.signAsync(
       {
@@ -451,12 +476,10 @@ export class P2pAuthService {
       { sub: user.id, tokenType: 'p2p_refresh' },
       { expiresIn: REFRESH_TOKEN_TTL_SECONDS, jwtid: randomUUID() },
     );
-    await this.prisma.p2pRefreshToken.create({
-      data: {
-        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
-        tokenHash: await this.passwordHasher.hash(refreshToken),
-        userId: user.id,
-      },
+    await this.refreshTokens.create({
+      expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+      tokenHash: await this.passwordHasher.hash(refreshToken),
+      userId: user.id,
     });
     return {
       accessToken,
@@ -469,7 +492,7 @@ export class P2pAuthService {
     };
   }
 
-  private safeUser(user: P2pUserWithRoles) {
+  private safeUser(user: P2pUserDocument) {
     return {
       createdAt: user.createdAt,
       ekycStatus: user.ekycStatus,
@@ -481,15 +504,15 @@ export class P2pAuthService {
       phoneNumber: user.phoneNumber,
       permissions: this.permissionService.getPermissions(
         user.ekycStatus,
-        user.roles.map((item) => item.role),
+        user.roles,
       ),
       role: this.canonicalRole(user.primaryRole),
-      roles: user.roles.map((item) => item.role),
+      roles: user.roles,
       status: user.status,
     };
   }
 
-  private registrationResponse(user: P2pUserWithRoles) {
+  private registrationResponse(user: P2pUserDocument) {
     return { ...this.safeUser(user), createdAt: user.createdAt };
   }
 
@@ -501,8 +524,9 @@ export class P2pAuthService {
         sub: string;
         tokenType: string;
       }>(token);
-      if (payload.tokenType !== 'p2p_refresh')
-        throw new Error('wrong token type');
+      if (payload.tokenType !== 'p2p_refresh') {
+        throw new Error('Wrong token type');
+      }
       return payload;
     } catch {
       throw this.invalidCredentials();
@@ -510,12 +534,13 @@ export class P2pAuthService {
   }
 
   private async findRefreshToken(
-    tokens: { id: string; tokenHash: string }[],
+    tokens: Array<{ id: string; tokenHash: string }>,
     rawToken: string,
   ) {
     for (const token of tokens) {
-      if (await this.passwordHasher.compare(rawToken, token.tokenHash))
+      if (await this.passwordHasher.compare(rawToken, token.tokenHash)) {
         return token;
+      }
     }
     return null;
   }
@@ -534,8 +559,9 @@ export class P2pAuthService {
     if (
       monthDifference < 0 ||
       (monthDifference === 0 && today.getUTCDate() < dateOfBirth.getUTCDate())
-    )
+    ) {
       age -= 1;
+    }
     return age;
   }
 
@@ -547,9 +573,7 @@ export class P2pAuthService {
     primaryRole: RegistrationRole;
     roles: P2pRoleCode[];
   } {
-    if (input.role) {
-      return { primaryRole: input.role, roles: [input.role] };
-    }
+    if (input.role) return { primaryRole: input.role, roles: [input.role] };
     const legacyRoles = [...new Set(input.roles ?? [])];
     if (!legacyRoles.length) {
       throw new BadRequestException({
@@ -576,23 +600,23 @@ export class P2pAuthService {
   }
 
   private async ensureRoleProfiles(
-    transaction: Prisma.TransactionClient,
+    session: ClientSession,
     userId: string,
     roles: P2pRoleCode[],
   ): Promise<void> {
     if (roles.includes('BORROWER')) {
-      await transaction.borrowerProfile.upsert({
-        create: { userId },
-        update: {},
-        where: { userId },
-      });
+      await this.borrowerProfiles.updateOne(
+        { userId },
+        { $setOnInsert: { userId } },
+        { session, upsert: true },
+      );
     }
     if (roles.includes('INVESTOR') || roles.includes('LENDER')) {
-      await transaction.investorProfile.upsert({
-        create: { userId },
-        update: {},
-        where: { userId },
-      });
+      await this.investorProfiles.updateOne(
+        { userId },
+        { $setOnInsert: { userId } },
+        { session, upsert: true },
+      );
     }
   }
 
@@ -603,16 +627,14 @@ export class P2pAuthService {
     targetId: string,
     result: string,
     correlationId?: string,
-  ) {
-    await this.prisma.auditLog.create({
-      data: {
-        action,
-        actorUserId,
-        correlationId,
-        result,
-        targetId,
-        targetType,
-      },
+  ): Promise<void> {
+    await this.auditLogs.create({
+      action,
+      actorUserId,
+      correlationId: correlationId ?? null,
+      result,
+      targetId,
+      targetType,
     });
   }
 }

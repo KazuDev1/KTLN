@@ -1,5 +1,6 @@
-import { IsEnum, IsOptional, IsString, Matches } from 'class-validator';
-import { RiskTolerance } from '@prisma/client';
+import { IsIn, IsOptional, IsString, Matches } from 'class-validator';
+import { RISK_TOLERANCES } from '@infra/database/schemas/database.enums';
+import type { RiskTolerance } from '@infra/database/schemas/database.enums';
 
 export class UpdateInvestorProfileDto {
   @IsOptional()
@@ -12,6 +13,6 @@ export class UpdateInvestorProfileDto {
   bankName?: string;
 
   @IsOptional()
-  @IsEnum(RiskTolerance)
+  @IsIn(RISK_TOLERANCES)
   riskTolerance?: RiskTolerance;
 }

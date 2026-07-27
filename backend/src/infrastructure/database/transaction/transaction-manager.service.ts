@@ -1,16 +1,28 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma.service';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Connection } from 'mongoose';
 
-export type TransactionClient = Prisma.TransactionClient;
+export type TransactionClient = ClientSession;
 
 @Injectable()
 export class TransactionManagerService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@InjectConnection() private readonly connection: Connection) {}
 
-  runInTransaction<T>(
-    callback: (transaction: TransactionClient) => Promise<T>,
+  async runInTransaction<T>(
+    callback: (session: TransactionClient) => Promise<T>,
   ): Promise<T> {
-    return this.prisma.$transaction(callback);
+    const session = await this.connection.startSession();
+    try {
+      let result: T | undefined;
+      await session.withTransaction(async () => {
+        result = await callback(session);
+      });
+      if (result === undefined) {
+        throw new Error('MongoDB transaction completed without a result');
+      }
+      return result;
+    } finally {
+      await session.endSession();
+    }
   }
 }

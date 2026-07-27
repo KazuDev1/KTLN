@@ -1,15 +1,21 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '@infra/database/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { BorrowerProfile } from '@infra/database/schemas/database.schemas';
 
 @Injectable()
 export class AiCreditService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @InjectModel(BorrowerProfile.name)
+    private readonly profiles: Model<BorrowerProfile>,
+  ) {}
 
   async getBorrowerScore(userId: string) {
-    const profile = await this.prisma.borrowerProfile.findUnique({
-      select: { creditScore: true, creditScoreUpdatedAt: true },
-      where: { userId },
-    });
+    const profile = await this.profiles
+      .findOne({ userId })
+      .select('creditScore creditScoreUpdatedAt -_id')
+      .lean()
+      .exec();
     if (!profile) {
       throw new NotFoundException({
         error: 'BORROWER_PROFILE_NOT_FOUND',

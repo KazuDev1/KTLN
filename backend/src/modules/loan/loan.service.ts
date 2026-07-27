@@ -1,57 +1,48 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '@infra/database/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { decimalToSafeNumber, toDecimal128 } from '@common/utils/decimal.util';
+import { Loan } from '@infra/database/schemas/database.schemas';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { ReducingBalanceService } from './reducing-balance.service';
 
 @Injectable()
 export class LoanService {
   constructor(
-    private readonly prisma: PrismaService,
+    @InjectModel(Loan.name) private readonly loans: Model<Loan>,
     private readonly reducingBalance: ReducingBalanceService,
   ) {}
 
   create(borrowerId: string, input: CreateLoanDto) {
-    return this.prisma.loan.create({
-      data: {
-        amount: input.amount,
-        annualInterestRate: 0,
-        borrowerId,
-        outstandingPrincipal: input.amount,
-        purpose: input.purpose.trim(),
-        status: 'SUBMITTED',
-        submittedAt: new Date(),
-        termMonths: input.termMonths,
-      },
+    const amount = toDecimal128(input.amount);
+    return this.loans.create({
+      amount,
+      annualInterestRate: toDecimal128(0, 4),
+      borrowerId,
+      outstandingPrincipal: amount,
+      purpose: input.purpose.trim(),
+      status: 'SUBMITTED',
+      submittedAt: new Date(),
+      termMonths: input.termMonths,
     });
   }
 
   listMine(borrowerId: string) {
-    return this.prisma.loan.findMany({
-      orderBy: { createdAt: 'desc' },
-      where: { borrowerId },
-    });
+    return this.loans.find({ borrowerId }).sort({ createdAt: -1 }).exec();
   }
 
   marketplace() {
-    return this.prisma.loan.findMany({
-      orderBy: { createdAt: 'desc' },
-      select: {
-        amount: true,
-        annualInterestRate: true,
-        fundedAmount: true,
-        id: true,
-        purpose: true,
-        status: true,
-        termMonths: true,
-      },
-      where: { status: { in: ['APPROVED', 'FUNDING'] } },
-    });
+    return this.loans
+      .find({ status: { $in: ['APPROVED', 'FUNDING'] } })
+      .select(
+        'amount annualInterestRate fundedAmount id purpose status termMonths -_id',
+      )
+      .sort({ createdAt: -1 })
+      .exec();
   }
 
   async scheduleForBorrower(borrowerId: string, loanId: string) {
-    const loan = await this.prisma.loan.findFirst({
-      where: { borrowerId, id: loanId },
-    });
+    const loan = await this.loans.findOne({ borrowerId, id: loanId }).exec();
     if (!loan) {
       throw new NotFoundException({
         error: 'LOAN_NOT_FOUND',
@@ -59,8 +50,8 @@ export class LoanService {
       });
     }
     return this.reducingBalance.calculate(
-      loan.amount.toNumber(),
-      loan.annualInterestRate.toNumber(),
+      decimalToSafeNumber(loan.amount),
+      decimalToSafeNumber(loan.annualInterestRate),
       loan.termMonths,
       loan.approvedAt ?? loan.createdAt,
     );

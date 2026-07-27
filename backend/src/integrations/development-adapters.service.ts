@@ -16,21 +16,27 @@ import {
 export class DevelopmentIdentityProviderClient implements IdentityProviderClient {
   private readonly usersByPhone = new Map<string, IdentityUser>();
 
-  async createUser(input: CreateIdentityUserInput): Promise<IdentityUser> {
+  createUser(input: CreateIdentityUserInput): Promise<IdentityUser> {
     const existing = this.usersByPhone.get(input.phoneNumber);
     if (existing) {
-      return existing;
+      return Promise.resolve(existing);
     }
 
-    const user = { id: `dev-keycloak-${randomUUID()}`, phoneNumber: input.phoneNumber };
+    const user = {
+      id: `dev-keycloak-${randomUUID()}`,
+      phoneNumber: input.phoneNumber,
+    };
     this.usersByPhone.set(input.phoneNumber, user);
-    return user;
+    return Promise.resolve(user);
   }
 
-  async disableUser(_userId: string): Promise<void> {}
+  disableUser(userId: string): Promise<void> {
+    void userId;
+    return Promise.resolve();
+  }
 
-  async findUserByPhone(phoneNumber: string): Promise<IdentityUser | null> {
-    return this.usersByPhone.get(phoneNumber) ?? null;
+  findUserByPhone(phoneNumber: string): Promise<IdentityUser | null> {
+    return Promise.resolve(this.usersByPhone.get(phoneNumber) ?? null);
   }
 }
 
@@ -38,38 +44,45 @@ export class DevelopmentIdentityProviderClient implements IdentityProviderClient
 export class DevelopmentFineractClient implements FineractClientApi {
   private readonly clients = new Map<string, FineractClient>();
 
-  async createClient(input: CreateFineractClientInput): Promise<FineractClient> {
+  createClient(input: CreateFineractClientInput): Promise<FineractClient> {
     const existing = this.clients.get(input.externalId);
     if (existing) {
-      return existing;
+      return Promise.resolve(existing);
     }
 
-    const client = { accountNo: `DEV-${input.externalId.slice(0, 8)}`, id: `dev-fineract-${randomUUID()}` };
+    const client = {
+      accountNo: `DEV-${input.externalId.slice(0, 8)}`,
+      id: `dev-fineract-${randomUUID()}`,
+    };
     this.clients.set(input.externalId, client);
-    return client;
+    return Promise.resolve(client);
   }
 
-  async findClientByExternalId(externalId: string): Promise<FineractClient | null> {
-    return this.clients.get(externalId) ?? null;
+  findClientByExternalId(externalId: string): Promise<FineractClient | null> {
+    return Promise.resolve(this.clients.get(externalId) ?? null);
   }
 }
 
 @Injectable()
 export class MockEkycProviderClient implements EkycProviderClient {
-  async createVerificationSession(_userReference: string): Promise<EkycProviderSession> {
-    return {
+  createVerificationSession(
+    userReference: string,
+  ): Promise<EkycProviderSession> {
+    void userReference;
+    return Promise.resolve({
       expiresAt: new Date(Date.now() + 30 * 60 * 1000),
       providerReferenceId: `mock-ref-${randomUUID()}`,
       providerSessionId: `mock-ekyc-${randomUUID()}`,
-    };
+    });
   }
 
-  async extractDocumentData(_input: {
+  extractDocumentData(input: {
     backDocumentReference: string;
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData> {
-    return {
+    void input;
+    return Promise.resolve({
       citizenId: '012345678901',
       dateOfBirth: new Date('1995-05-20T00:00:00.000Z'),
       fullName: 'NGUYEN VAN A',
@@ -78,17 +91,19 @@ export class MockEkycProviderClient implements EkycProviderClient {
       issuePlace: 'Cục Cảnh sát QLHC về TTXH',
       nationality: 'Việt Nam',
       permanentAddress: 'Hà Nội, Việt Nam',
-    };
+    });
   }
 
-  async submitLiveness(_input: {
+  submitLiveness(input: {
     providerSessionId: string;
     selfieReference: string;
   }): Promise<{ faceMatchScore: number; passed: boolean }> {
-    return { faceMatchScore: 0.98, passed: true };
+    void input;
+    return Promise.resolve({ faceMatchScore: 0.98, passed: true });
   }
 
-  async submitVerification(_providerSessionId: string): Promise<'PENDING'> {
-    return 'PENDING';
+  submitVerification(providerSessionId: string): Promise<'PENDING'> {
+    void providerSessionId;
+    return Promise.resolve('PENDING');
   }
 }

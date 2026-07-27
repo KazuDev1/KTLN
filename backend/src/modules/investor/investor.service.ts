@@ -1,42 +1,47 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '@infra/database/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import {
+  InvestorProfile,
+  P2pUser,
+} from '@infra/database/schemas/database.schemas';
 import { UpdateInvestorProfileDto } from './dto/update-investor-profile.dto';
 
 @Injectable()
 export class InvestorService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @InjectModel(InvestorProfile.name)
+    private readonly profiles: Model<InvestorProfile>,
+    @InjectModel(P2pUser.name)
+    private readonly users: Model<P2pUser>,
+  ) {}
 
   async getProfile(userId: string) {
-    const profile = await this.prisma.investorProfile.findUnique({
-      include: {
-        user: {
-          select: {
-            ekycStatus: true,
-            fullName: true,
-            phoneNumber: true,
-            status: true,
-          },
-        },
-      },
-      where: { userId },
-    });
+    const [profile, user] = await Promise.all([
+      this.profiles.findOne({ userId }).exec(),
+      this.users
+        .findOne({ id: userId })
+        .select('ekycStatus fullName phoneNumber status -_id')
+        .lean()
+        .exec(),
+    ]);
     if (!profile) throw this.notFound();
-    return profile;
+    return { ...profile.toJSON(), user };
   }
 
   async updateProfile(userId: string, input: UpdateInvestorProfileDto) {
-    const profile = await this.prisma.investorProfile.findUnique({
-      where: { userId },
-    });
+    const update: Record<string, unknown> = { ...input };
+    if (input.bankAccount || input.bankName) update.bankVerifiedAt = null;
+    if (input.riskTolerance) update.riskAssessmentAt = new Date();
+    const profile = await this.profiles
+      .findOneAndUpdate(
+        { userId },
+        { $set: update },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
     if (!profile) throw this.notFound();
-    return this.prisma.investorProfile.update({
-      data: {
-        ...input,
-        bankVerifiedAt: input.bankAccount || input.bankName ? null : undefined,
-        riskAssessmentAt: input.riskTolerance ? new Date() : undefined,
-      },
-      where: { userId },
-    });
+    return profile;
   }
 
   private notFound() {

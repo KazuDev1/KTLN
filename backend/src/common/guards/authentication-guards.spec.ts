@@ -23,7 +23,7 @@ function createContext(user?: {
         user,
       }),
     }),
-  } as ExecutionContext;
+  } as unknown as ExecutionContext;
 }
 
 describe('Authentication and authorization guards', () => {

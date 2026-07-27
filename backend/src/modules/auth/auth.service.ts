@@ -30,7 +30,9 @@ export class AuthService {
     private readonly userRepository: UserRepository,
   ) {}
 
-  async login(input: LoginDto & { email: string }): Promise<AuthTokenResponseDto> {
+  async login(
+    input: LoginDto & { email: string },
+  ): Promise<AuthTokenResponseDto> {
     const user = await this.userRepository.findByEmail(input.email);
 
     if (!user) {
@@ -108,7 +110,10 @@ export class AuthService {
     try {
       const payload = await this.jwtService.verifyAsync<TokenPayload>(token);
 
-      if (payload.tokenType !== 'access' && payload.tokenType !== 'p2p_access') {
+      if (
+        payload.tokenType !== 'access' &&
+        payload.tokenType !== 'p2p_access'
+      ) {
         throw new Error('Invalid token type');
       }
 

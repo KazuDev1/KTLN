@@ -1,12 +1,23 @@
-import { PrismaClient, RoleCode } from '@prisma/client';
+import { Model } from 'mongoose';
 import { Permission } from '@common/constants/permission.constant';
 import { Role } from '@common/constants/role.constant';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
+import {
+  PermissionDefinition,
+  RoleDefinition,
+  User,
+} from '../schemas/database.schemas';
 
 export interface AuthSeedConfig {
   adminEmail: string;
   adminName: string;
   adminPassword: string;
+}
+
+export interface AuthSeedModels {
+  permissions: Model<PermissionDefinition>;
+  roles: Model<RoleDefinition>;
+  users: Model<User>;
 }
 
 const roleDescriptions: Record<Role, string> = {
@@ -52,110 +63,55 @@ const rolePermissions: Record<Role, Permission[]> = {
 };
 
 export async function seedAuthData(
-  prisma: PrismaClient,
+  models: AuthSeedModels,
   passwordHasher: PasswordHasher,
   config: AuthSeedConfig,
 ): Promise<void> {
   const normalizedEmail = config.adminEmail.toLowerCase();
 
-  for (const role of Object.values(Role)) {
-    await prisma.role.upsert({
-      create: {
-        code: role,
-        description: roleDescriptions[role],
-      },
-      update: {
-        description: roleDescriptions[role],
-      },
-      where: {
-        code: role,
-      },
-    });
-  }
-
-  for (const permission of Object.values(Permission)) {
-    await prisma.permission.upsert({
-      create: {
-        code: permission,
-        description: permissionDescriptions[permission],
-      },
-      update: {
-        description: permissionDescriptions[permission],
-      },
-      where: {
-        code: permission,
-      },
-    });
-  }
-
-  for (const [role, permissions] of Object.entries(rolePermissions) as Array<
-    [Role, Permission[]]
-  >) {
-    const roleRecord = await prisma.role.findUniqueOrThrow({
-      where: {
-        code: role,
-      },
-    });
-
-    for (const permission of permissions) {
-      const permissionRecord = await prisma.permission.findUniqueOrThrow({
-        where: {
-          code: permission,
+  await Promise.all(
+    Object.values(Permission).map((permission) =>
+      models.permissions.updateOne(
+        { code: permission },
+        {
+          $set: { description: permissionDescriptions[permission] },
+          $setOnInsert: { code: permission },
         },
-      });
+        { runValidators: true, upsert: true },
+      ),
+    ),
+  );
 
-      await prisma.rolePermission.upsert({
-        create: {
-          permissionId: permissionRecord.id,
-          roleId: roleRecord.id,
-        },
-        update: {},
-        where: {
-          roleId_permissionId: {
-            permissionId: permissionRecord.id,
-            roleId: roleRecord.id,
+  await Promise.all(
+    Object.values(Role).map((role) =>
+      models.roles.updateOne(
+        { code: role },
+        {
+          $set: {
+            description: roleDescriptions[role],
+            permissions: rolePermissions[role],
           },
+          $setOnInsert: { code: role },
         },
-      });
-    }
-  }
+        { runValidators: true, upsert: true },
+      ),
+    ),
+  );
 
-  const adminUser = await prisma.user.upsert({
-    create: {
-      email: normalizedEmail,
-      name: config.adminName,
-      passwordHash: await passwordHasher.hash(config.adminPassword),
-      status: 'ACTIVE',
-    },
-    update: {
-      name: config.adminName,
-      status: 'ACTIVE',
-    },
-    where: {
-      email: normalizedEmail,
-    },
-  });
-  const roles = await prisma.role.findMany({
-    where: {
-      code: {
-        in: [Role.ADMIN as RoleCode, Role.EMPLOYEE as RoleCode],
+  await models.users.updateOne(
+    { email: normalizedEmail },
+    {
+      $set: {
+        name: config.adminName,
+        roles: [Role.ADMIN, Role.EMPLOYEE],
+        status: 'ACTIVE',
+      },
+      $setOnInsert: {
+        email: normalizedEmail,
+        passwordHash: await passwordHasher.hash(config.adminPassword),
+        permissions: [],
       },
     },
-  });
-
-  for (const role of roles) {
-    await prisma.userRole.upsert({
-      create: {
-        roleId: role.id,
-        userId: adminUser.id,
-      },
-      update: {},
-      where: {
-        userId_roleId: {
-          roleId: role.id,
-          userId: adminUser.id,
-        },
-      },
-    });
-  }
+    { runValidators: true, upsert: true },
+  );
 }

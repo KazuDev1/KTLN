@@ -1,21 +1,24 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '@infra/database/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Notification } from '@infra/database/schemas/database.schemas';
 
 @Injectable()
 export class NotificationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @InjectModel(Notification.name)
+    private readonly notifications: Model<Notification>,
+  ) {}
 
   list(userId: string) {
-    return this.prisma.notification.findMany({
-      orderBy: { createdAt: 'desc' },
-      where: { userId },
-    });
+    return this.notifications.find({ userId }).sort({ createdAt: -1 }).exec();
   }
 
-  markRead(userId: string, id: string) {
-    return this.prisma.notification.updateMany({
-      data: { readAt: new Date() },
-      where: { id, userId },
-    });
+  async markRead(userId: string, id: string) {
+    const result = await this.notifications.updateOne(
+      { id, userId },
+      { $set: { readAt: new Date() } },
+    );
+    return { count: result.modifiedCount };
   }
 }
