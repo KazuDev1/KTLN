@@ -1,6 +1,6 @@
 import { CheckCircle2, ShieldCheck } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { InfoCard } from '@/components/finance/finance-ui';
@@ -94,7 +94,7 @@ export function EkycOcrProcessingScreen() {
   const { profile, router, setProfile } = useEkycContext();
   const started = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const extract = useEffectEvent(async (current: EkycProfile) => {
+  const extract = useCallback(async (current: EkycProfile) => {
     try {
       const extracted = await ekycService.extractDocumentData(current);
       setProfile(extracted);
@@ -102,14 +102,14 @@ export function EkycOcrProcessingScreen() {
     } catch {
       setError('Không thể trích xuất thông tin từ CCCD. Vui lòng chụp lại ảnh rõ hơn.');
     }
-  });
+  }, [router, setProfile]);
 
   useEffect(() => {
     if (!profile || started.current) return;
     started.current = true;
     const timer = setTimeout(() => { void extract(profile); }, 0);
     return () => clearTimeout(timer);
-  }, [profile]);
+  }, [extract, profile]);
 
   async function retryExtraction() {
     if (!profile) return;
@@ -161,8 +161,8 @@ export function EkycSubmittingScreen() {
   const { profile, router, setProfile } = useEkycContext();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
-  const submit = useEffectEvent(async (current: EkycProfile) => { try { const submitted = await ekycService.submitEkyc(current); setProfile(submitted); router.replace('/(ekyc)/pending'); } catch { setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.'); } });
-  useEffect(() => { if (!profile || started.current) return; started.current = true; const timer = setTimeout(() => { void submit(profile); }, 0); return () => clearTimeout(timer); }, [profile]);
+  const submit = useCallback(async (current: EkycProfile) => { try { const submitted = await ekycService.submitEkyc(current); setProfile(submitted); router.replace('/(ekyc)/pending'); } catch { setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.'); } }, [router, setProfile]);
+  useEffect(() => { if (!profile || started.current) return; started.current = true; const timer = setTimeout(() => { void submit(profile); }, 0); return () => clearTimeout(timer); }, [profile, submit]);
   if (!profile) return <EkycLoading />;
   async function retrySubmit() { const current = profile; if (!current) return; setError(null); try { const submitted = await ekycService.submitEkyc(current); setProfile(submitted); router.replace('/(ekyc)/pending'); } catch { setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.'); } }
   return <EkycStepLayout step="consent" title="Đang gửi hồ sơ xác minh" subtitle="Vui lòng không đóng ứng dụng."><InfoCard><ActivityIndicator /><AppText variant="bodyStrong">Đang xử lý hồ sơ</AppText><AppText color="mutedForeground" variant="caption">Tải giấy tờ</AppText><AppText color="mutedForeground" variant="caption">Kiểm tra dữ liệu</AppText><AppText color="mutedForeground" variant="caption">Gửi hồ sơ</AppText><ErrorMessage message={error ?? undefined} />{error ? <AppButton onPress={retrySubmit}>Thử gửi lại</AppButton> : null}</InfoCard></EkycStepLayout>;

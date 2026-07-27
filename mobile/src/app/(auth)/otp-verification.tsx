@@ -1,2 +1,3 @@
-import { OtpVerificationScreen } from '@/features/auth/components/auth-flow-screens';
-export default function OtpVerificationRoute() { return <OtpVerificationScreen />; }
+import { FirebaseOtpScreen } from '@/features/auth/components/firebase-otp-screen';
+
+export default function OtpVerificationRoute() { return <FirebaseOtpScreen />; }

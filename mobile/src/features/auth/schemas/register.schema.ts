@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 import { TranslationKey } from '@/i18n/translations';
+import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
 type Translate = (key: TranslationKey) => string;
 
@@ -23,7 +23,7 @@ export function createRegisterSchema(t: Translate) {
       password: z
         .string()
         .min(1, t('auth.validation.passwordRequired'))
-        .min(6, t('auth.validation.passwordMin')),
+        .min(12, t('auth.validation.passwordMin')),
       confirmPassword: z.string().min(1, t('auth.validation.confirmPasswordRequired')),
       acceptedTerms: z.boolean().refine((value) => value, t('auth.validation.termsRequired')),
     })
@@ -31,7 +31,7 @@ export function createRegisterSchema(t: Translate) {
       message: t('auth.validation.passwordMismatch'),
       path: ['confirmPassword'],
     })
-    .transform(({ confirmPassword, acceptedTerms, ...values }) => values);
+    .transform(({ confirmPassword, ...values }) => values);
 }
 
 export type RegisterFormValues = z.input<ReturnType<typeof createRegisterSchema>>;

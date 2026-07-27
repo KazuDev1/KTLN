@@ -8,7 +8,6 @@ import { authService } from '@/features/auth/services/auth.service';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { ekycService } from '@/features/ekyc/api/ekyc.api';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
-import { getEkycRoute } from '@/features/ekyc/utils/ekyc-route';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -21,13 +20,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const currentUser = useAuthStore((state) => state.currentUser);
   const setHydratedSession = useAuthStore((state) => state.setHydratedSession);
-  const ekycProfile = useEkycStore((state) => state.profile);
   const isEkycHydrated = useEkycStore((state) => state.isHydrated);
   const setHydratedEkycProfile = useEkycStore((state) => state.setHydratedProfile);
   const clearEkyc = useEkycStore((state) => state.clear);
   const isAuthRoute = segments[0] === '(auth)';
-  const isAppRoute = segments[0] === '(app)';
-  const isEkycRoute = segments[0] === '(ekyc)';
 
   useEffect(() => {
     let mounted = true;
@@ -77,20 +73,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       router.replace('/login');
     }
 
-    if (isAuthenticated) {
-      const expectedRoute = getEkycRoute(ekycProfile);
-      const currentEkycRoute = String(segments[1] ?? 'index');
-      const isApproved = ekycProfile?.status === 'approved';
-
-      if (isAuthRoute || (isAppRoute && !isApproved)) {
-        router.replace(expectedRoute);
-      } else if (isEkycRoute && ((isApproved && !['approved', 'pending'].includes(currentEkycRoute)) || (!isApproved && !String(expectedRoute).endsWith(`/${currentEkycRoute}`)))) {
-        router.replace(isApproved ? '/home' : expectedRoute);
-      }
+    if (isAuthenticated && isAuthRoute) {
+      router.replace('/home');
     }
 
     SplashScreen.hideAsync();
-  }, [ekycProfile, isAppRoute, isAuthenticated, isAuthRoute, isEkycHydrated, isEkycRoute, isHydrated, router, segments]);
+  }, [isAuthenticated, isAuthRoute, isEkycHydrated, isHydrated, router]);
 
   if (!isHydrated || (isAuthenticated && !isEkycHydrated)) {
     return (
@@ -100,14 +88,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
 
-  const isApproved = ekycProfile?.status === 'approved';
-  const currentEkycRoute = String(segments[1] ?? 'index');
-  const expectedRoute = getEkycRoute(ekycProfile);
   const shouldHideWhileRedirecting =
     (!isAuthenticated && !isAuthRoute) ||
-    (isAuthenticated && isAuthRoute) ||
-    (isAuthenticated && isAppRoute && !isApproved) ||
-    (isAuthenticated && isEkycRoute && ((isApproved && !['approved', 'pending'].includes(currentEkycRoute)) || (!isApproved && !String(expectedRoute).endsWith(`/${currentEkycRoute}`))));
+    (isAuthenticated && isAuthRoute);
 
   if (shouldHideWhileRedirecting) {
     return (

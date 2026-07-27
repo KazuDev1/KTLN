@@ -1,0 +1,87 @@
+---
+Organizations:
+  - &OrdererOrg
+    Name: OrdererOrg
+    ID: OrdererMSP
+    MSPDir: ../organizations/ordererOrganizations/p2p.local/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('OrdererMSP.member')" }
+      Writers: { Type: Signature, Rule: "OR('OrdererMSP.member')" }
+      Admins: { Type: Signature, Rule: "OR('OrdererMSP.admin')" }
+    OrdererEndpoints: [orderer0.p2p.local:7050]
+  - &PlatformOrg
+    Name: PlatformOrgMSP
+    ID: PlatformOrgMSP
+    MSPDir: ../organizations/peerOrganizations/platform.p2p.local/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('PlatformOrgMSP.admin', 'PlatformOrgMSP.peer', 'PlatformOrgMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('PlatformOrgMSP.admin', 'PlatformOrgMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('PlatformOrgMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('PlatformOrgMSP.peer')" }
+    AnchorPeers:
+      - Host: peer0.platform.p2p.local
+        Port: 7051
+  - &AuditorOrg
+    Name: AuditorOrgMSP
+    ID: AuditorOrgMSP
+    MSPDir: ../organizations/peerOrganizations/auditor.p2p.local/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('AuditorOrgMSP.admin', 'AuditorOrgMSP.peer', 'AuditorOrgMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('AuditorOrgMSP.admin', 'AuditorOrgMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('AuditorOrgMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('AuditorOrgMSP.peer')" }
+    AnchorPeers:
+      - Host: peer0.auditor.p2p.local
+        Port: 8051
+Capabilities:
+  Channel: &ChannelCapabilities { V2_0: true }
+  Orderer: &OrdererCapabilities { V2_0: true }
+  Application: &ApplicationCapabilities { V2_0: true }
+Application: &ApplicationDefaults
+  Organizations: []
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+    LifecycleEndorsement: { Type: ImplicitMeta, Rule: "MAJORITY Endorsement" }
+    Endorsement: { Type: ImplicitMeta, Rule: "MAJORITY Endorsement" }
+  Capabilities: *ApplicationCapabilities
+Orderer: &OrdererDefaults
+  OrdererType: etcdraft
+  Addresses: [orderer0.p2p.local:7050]
+  BatchTimeout: 2s
+  BatchSize: { MaxMessageCount: 10, AbsoluteMaxBytes: 99 MB, PreferredMaxBytes: 512 KB }
+  EtcdRaft:
+    Consenters:
+      - Host: orderer0.p2p.local
+        Port: 7050
+        ClientTLSCert: ../organizations/ordererOrganizations/p2p.local/orderers/orderer0.p2p.local/tls/server.crt
+        ServerTLSCert: ../organizations/ordererOrganizations/p2p.local/orderers/orderer0.p2p.local/tls/server.crt
+  Organizations: []
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+    BlockValidation: { Type: ImplicitMeta, Rule: "ANY Writers" }
+  Capabilities: *OrdererCapabilities
+Channel: &ChannelDefaults
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+  Capabilities: *ChannelCapabilities
+Profiles:
+  P2PGenesis:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations: [*OrdererOrg]
+    Consortiums:
+      P2PConsortium:
+        Organizations: [*PlatformOrg, *AuditorOrg]
+  P2PChannel:
+    Consortium: P2PConsortium
+    <<: *ChannelDefaults
+    Application:
+      <<: *ApplicationDefaults
+      Organizations: [*PlatformOrg, *AuditorOrg]

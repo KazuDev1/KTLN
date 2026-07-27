@@ -11,6 +11,14 @@ export interface EnvironmentVariables {
   SEED_ADMIN_PASSWORD?: string;
   SWAGGER_ENABLED?: string;
   SWAGGER_PATH?: string;
+  IDENTITY_PROVIDER?: string;
+  FINERACT_PROVIDER?: string;
+  EKYC_PROVIDER?: string;
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_CLIENT_EMAIL?: string;
+  FIREBASE_PRIVATE_KEY?: string;
+  FIREBASE_SERVICE_ACCOUNT_PATH?: string;
+  REGISTRATION_TEST_OTP?: string;
 }
 
 const validNodeEnvironments = [
@@ -35,6 +43,18 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const seedAdminEmail = readOptionalString(config.SEED_ADMIN_EMAIL);
   const seedAdminName = readOptionalString(config.SEED_ADMIN_NAME);
   const seedAdminPassword = readOptionalString(config.SEED_ADMIN_PASSWORD);
+  const identityProvider =
+    readOptionalString(config.IDENTITY_PROVIDER) ?? 'development';
+  const fineractProvider =
+    readOptionalString(config.FINERACT_PROVIDER) ?? 'development';
+  const ekycProvider = readOptionalString(config.EKYC_PROVIDER) ?? 'mock';
+  const firebaseProjectId = readOptionalString(config.FIREBASE_PROJECT_ID);
+  const firebaseClientEmail = readOptionalString(config.FIREBASE_CLIENT_EMAIL);
+  const firebasePrivateKey = readOptionalString(config.FIREBASE_PRIVATE_KEY);
+  const firebaseServiceAccountPath = readOptionalString(
+    config.FIREBASE_SERVICE_ACCOUNT_PATH,
+  );
+  const registrationTestOtp = readOptionalString(config.REGISTRATION_TEST_OTP);
 
   const errors: string[] = [];
 
@@ -62,6 +82,43 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
 
   if (nodeEnv === 'production' && !jwtSecret) {
     errors.push('JWT_SECRET is required in production');
+  }
+
+  if (
+    registrationTestOtp !== undefined &&
+    !/^\d{6}$/.test(registrationTestOtp)
+  ) {
+    errors.push('REGISTRATION_TEST_OTP must contain exactly 6 digits');
+  }
+
+  if (nodeEnv === 'production' && identityProvider !== 'keycloak') {
+    errors.push('IDENTITY_PROVIDER must be keycloak in production');
+  }
+  if (nodeEnv === 'production' && fineractProvider !== 'fineract') {
+    errors.push('FINERACT_PROVIDER must be fineract in production');
+  }
+  if (nodeEnv === 'production' && ekycProvider === 'mock') {
+    errors.push('EKYC_PROVIDER cannot be mock in production');
+  }
+  if (nodeEnv === 'production') {
+    if (!firebaseProjectId)
+      errors.push('FIREBASE_PROJECT_ID is required in production');
+    if (Boolean(firebaseClientEmail) !== Boolean(firebasePrivateKey)) {
+      errors.push(
+        'FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY must be configured together',
+      );
+    }
+    if (
+      !firebaseServiceAccountPath &&
+      !firebaseClientEmail &&
+      !readOptionalString(config.GOOGLE_APPLICATION_CREDENTIALS)
+    ) {
+      errors.push('Firebase Admin credentials are required in production');
+    }
+  } else if (Boolean(firebaseClientEmail) !== Boolean(firebasePrivateKey)) {
+    errors.push(
+      'FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY must be configured together',
+    );
   }
 
   if (databaseUrl !== undefined && !databaseUrl.startsWith('postgresql://')) {
@@ -95,5 +152,13 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SEED_ADMIN_PASSWORD: seedAdminPassword,
     SWAGGER_ENABLED: swaggerEnabled,
     SWAGGER_PATH: swaggerPath,
+    IDENTITY_PROVIDER: identityProvider,
+    FINERACT_PROVIDER: fineractProvider,
+    EKYC_PROVIDER: ekycProvider,
+    FIREBASE_PROJECT_ID: firebaseProjectId,
+    FIREBASE_CLIENT_EMAIL: firebaseClientEmail,
+    FIREBASE_PRIVATE_KEY: firebasePrivateKey,
+    FIREBASE_SERVICE_ACCOUNT_PATH: firebaseServiceAccountPath,
+    REGISTRATION_TEST_OTP: registrationTestOtp,
   };
 }

@@ -1,9 +1,11 @@
 import { Permission } from '@common/constants/permission.constant';
-import { Role } from '@common/constants/role.constant';
 
 export interface AuthenticatedUser {
-  email: string;
+  email?: string;
   id: string;
-  permissions: Permission[];
-  roles: Role[];
+  permissions: Array<Permission | string>;
+  phoneNumber?: string;
+  role?: string;
+  roles: string[];
+  status?: string;
 }

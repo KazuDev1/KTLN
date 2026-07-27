@@ -2,35 +2,74 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
-import { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
+import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { AuthService } from './auth.service';
 import { AuthTokenResponseDto } from './dto/auth-token-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { FirebaseLoginDto } from './dto/firebase-login.dto';
+import { RegisterDto } from '@modules/p2p-auth/dto/register.dto';
+import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
 
 @ApiTags('Auth')
 @Controller({ path: 'auth', version: '1' })
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly p2pAuthService: P2pAuthService,
+  ) {}
+
+  @Public()
+  @Post('register')
+  register(@Body() input: RegisterDto) {
+    return this.p2pAuthService.register(input);
+  }
+
+  @Public()
+  @Post('firebase/login')
+  firebaseLogin(@Body() input: FirebaseLoginDto) {
+    return this.p2pAuthService.firebaseLogin(input.idToken);
+  }
 
   @Public()
   @Post('login')
   @ApiOkResponse({ type: AuthTokenResponseDto })
-  login(@Body() input: LoginDto): Promise<AuthTokenResponseDto> {
-    return this.authService.login(input);
+  login(@Body() input: LoginDto) {
+    return input.phoneNumber
+      ? this.p2pAuthService.login({
+          password: input.password,
+          phoneNumber: input.phoneNumber,
+        })
+      : this.authService.login(input as LoginDto & { email: string });
   }
 
   @Public()
   @Post('refresh')
   @ApiOkResponse({ type: AuthTokenResponseDto })
-  refresh(@Body() input: RefreshTokenDto): Promise<AuthTokenResponseDto> {
-    return this.authService.refresh(input.refreshToken);
+  async refresh(@Body() input: RefreshTokenDto) {
+    try {
+      return await this.p2pAuthService.refresh(input.refreshToken);
+    } catch {
+      return this.authService.refresh(input.refreshToken);
+    }
+  }
+
+  @Public()
+  @Post('logout')
+  logout(@Body() input: RefreshTokenDto) {
+    return this.p2pAuthService.logout(input.refreshToken);
+  }
+
+  @Post('logout-all')
+  @ApiBearerAuth()
+  logoutAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.p2pAuthService.logoutAll(user.id);
   }
 
   @Get('me')
   @ApiBearerAuth()
   @ApiOkResponse({ description: 'Returns current authenticated user payload.' })
   me(@CurrentUser() user: AuthenticatedUser | undefined) {
-    return user;
+    return user?.phoneNumber ? this.p2pAuthService.me(user.id) : user;
   }
 }

@@ -1,2 +1,2 @@
-import { ForgotPasswordScreen } from '@/features/auth/components/auth-flow-screens';
-export default function ForgotPasswordRoute() { return <ForgotPasswordScreen />; }
+import { PasswordResetUnavailableScreen } from '@/features/auth/components/password-reset-unavailable-screen';
+export default function ForgotPasswordRoute() { return <PasswordResetUnavailableScreen />; }

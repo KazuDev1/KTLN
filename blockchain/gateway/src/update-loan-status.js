@@ -1,0 +1,5 @@
+'use strict';
+
+const { getContract, close } = require('./connect');
+const { loan, nowIso, sha256 } = require('./loan-fixture');
+(async () => { const c = await getContract(); try { const updatedAt = nowIso(); const eventHash = sha256(`LOAN_STATUS_APPROVED:${loan.loanId}:${updatedAt}`); const proposal = c.contract.newProposal('UpdateLoanStatus', { arguments: [loan.loanId, 'APPROVED', eventHash, updatedAt], endorsingOrganizations: ['PlatformOrgMSP', 'AuditorOrgMSP'] }); const endorsement = await proposal.endorse(); const result = endorsement.getResult(); const commit = await endorsement.submit(); const status = await commit.getStatus(); if (!status.successful) throw new Error(`Commit failed: ${status.code}`); console.log(JSON.stringify({ transactionId: proposal.getTransactionId(), status: status.code, blockNumber: String(status.blockNumber), loan: JSON.parse(Buffer.from(result).toString()) }, null, 2)); } finally { await close(c); } })().catch((error) => { console.error(error); process.exitCode = 1; });

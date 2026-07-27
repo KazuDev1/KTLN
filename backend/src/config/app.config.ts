@@ -10,6 +10,7 @@ export const appConfig = registerAs('app', () => ({
 
 export const authConfig = registerAs('auth', () => ({
   jwtSecret: process.env.JWT_SECRET ?? 'local-development-jwt-secret',
+  registrationTestOtp: process.env.REGISTRATION_TEST_OTP ?? '123456',
 }));
 
 export const databaseConfig = registerAs('database', () => ({
@@ -20,4 +21,17 @@ export const seedConfig = registerAs('seed', () => ({
   adminEmail: process.env.SEED_ADMIN_EMAIL,
   adminName: process.env.SEED_ADMIN_NAME,
   adminPassword: process.env.SEED_ADMIN_PASSWORD,
+}));
+
+export const integrationsConfig = registerAs('integrations', () => ({
+  ekycProvider: process.env.EKYC_PROVIDER ?? 'mock',
+  fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
+  identityProvider: process.env.IDENTITY_PROVIDER ?? 'development',
+}));
+
+export const firebaseConfig = registerAs('firebase', () => ({
+  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+  privateKey: process.env.FIREBASE_PRIVATE_KEY,
+  projectId: process.env.FIREBASE_PROJECT_ID,
+  serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH,
 }));

@@ -1,0 +1,60 @@
+import { Type } from 'class-transformer';
+import { IsBoolean, IsDate, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+
+export class DocumentReferenceDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(512)
+  documentReference!: string;
+}
+
+export class ProfileCorrectionDto {
+  @IsString()
+  @MinLength(5)
+  correctionReason!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  fullName?: string;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  dateOfBirth?: Date;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  permanentAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  currentAddress?: string;
+}
+
+export class ConsentDto {
+  @IsBoolean()
+  accepted!: boolean;
+}
+
+export class MockOutcomeDto {
+  @IsString()
+  outcome!: 'APPROVED' | 'REJECTED' | 'MANUAL_REVIEW';
+}
+
+export class ProviderWebhookDto {
+  @IsString()
+  eventId!: string;
+
+  @IsString()
+  providerSessionId!: string;
+
+  @IsString()
+  outcome!: 'APPROVED' | 'REJECTED' | 'MANUAL_REVIEW' | 'PENDING';
+
+  @IsOptional()
+  @IsString()
+  rejectionCode?: string;
+}

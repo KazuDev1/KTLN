@@ -2,12 +2,33 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { config as loadEnvironment } from 'dotenv';
 import helmet from 'helmet';
-import { AppModule } from './app.module';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { ResponseInterceptor } from '@common/interceptors/response.interceptor';
+import { validateEnv } from '@config/index';
+
+function loadAndValidateEnvironment(): void {
+  // Support both Nest CLI source execution and the compiled dist/src entry point.
+  const environmentFile = [
+    resolve(process.cwd(), '.env'),
+    resolve(__dirname, '..', '.env'),
+    resolve(__dirname, '..', '..', '.env'),
+  ].find((candidate) => existsSync(candidate));
+
+  if (environmentFile) {
+    loadEnvironment({ path: environmentFile, quiet: true });
+  }
+
+  validateEnv(process.env);
+}
 
 async function bootstrap() {
+  loadAndValidateEnvironment();
+  // Delay module evaluation until configuration has been validated.
+  const { AppModule } = await import('./app.module.js');
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port', 3000);
@@ -36,9 +57,9 @@ async function bootstrap() {
 
   if (docsEnabled) {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Employee Financial Management API')
+      .setTitle('P2P Lending API')
       .setDescription(
-        'Backend API for employee management and financial services.',
+        'Modular Borrower and Investor APIs for the P2P Lending platform.',
       )
       .setVersion('1.0')
       .build();

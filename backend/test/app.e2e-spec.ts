@@ -18,6 +18,7 @@ process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
   'postgresql://postgres:postgres@localhost:5433/kltn_backend_test?schema=public';
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'e2e-jwt-secret';
+process.env.NODE_ENV = 'test';
 
 interface HealthResponseBody {
   data: {

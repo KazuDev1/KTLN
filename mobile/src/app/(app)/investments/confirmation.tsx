@@ -1,2 +1,3 @@
 import { InvestmentConfirmationScreen } from '@/features/finance/components/investment-screens';
-export default function InvestmentConfirmationRoute() { return <InvestmentConfirmationScreen />; }
+import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
+export default function InvestmentConfirmationRoute() { return <FinancialAccessGate permission="canInvest"><InvestmentConfirmationScreen /></FinancialAccessGate>; }

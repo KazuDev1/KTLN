@@ -10,6 +10,8 @@ import { mockBankAccounts, mockNotifications, mockTransactions, mockWallet } fro
 import { formatSignedVnd, formatVnd } from '@/features/finance/utils/formatters';
 import { authService } from '@/features/auth/services/auth.service';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
+import { getEkycRoute } from '@/features/ekyc/utils/ekyc-route';
 import { useTheme } from '@/hooks/use-theme';
 import { spacing } from '@/theme/tokens';
 
@@ -29,9 +31,23 @@ export function NotificationsScreen() {
 export function ProfileScreen() {
   const router = useRouter();
   const clearSession = useAuthStore((state) => state.clearSession);
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const ekycProfile = useEkycStore((state) => state.profile);
   const theme = useTheme();
+  const ekycStatus = ekycProfile?.status ?? currentUser?.ekycStatus ?? 'not_started';
+  const verification = getVerificationStatus(ekycStatus);
+  const verificationCard = <InfoCard><View style={styles.rowBetween}><View style={styles.grow}><AppText variant="bodyStrong">Trạng thái xác minh</AppText><AppText color="mutedForeground" variant="caption">{verification.description}</AppText></View><StatusBadge label={verification.label} tone={verification.tone}/></View>{ekycStatus !== 'approved' ? <AppButton onPress={() => router.push(getEkycRoute(ekycProfile))}>{verification.action}</AppButton> : null}</InfoCard>;
   async function logout() { await authService.logout(); clearSession(); router.replace('/login'); }
-  return <AppScreen title="Hồ sơ cá nhân" subtitle="Thông tin và thiết lập tài khoản"><InfoCard><View style={styles.profileHead}><View style={[styles.avatar, { backgroundColor: theme.primary }]}><UserRound color={theme.primaryForeground} size={30}/></View><View style={styles.grow}><AppText variant="title">Nguyễn Minh Khang</AppText><AppText color="mutedForeground" variant="caption">039 961 4016 · khang@example.com</AppText><StatusBadge label="Đã xác minh" tone="success"/></View></View></InfoCard><SectionHeader title="Tài khoản"/><InfoCard><ListRow icon={UserRound} subtitle="Cập nhật tên, email và địa chỉ" title="Thông tin cá nhân" onPress={() => router.push('/settings' as Href)} /><ListRow icon={Building2} subtitle="2 tài khoản đã liên kết" title="Tài khoản ngân hàng" onPress={() => router.push('/wallet/bank-accounts')} /><ListRow icon={ShieldCheck} subtitle="Xác thực danh tính hoàn tất" title="Trạng thái xác minh" onPress={() => router.push('/identity-result')} /></InfoCard><SectionHeader title="Tùy chọn"/><InfoCard><ListRow icon={LockKeyhole} title="Bảo mật" onPress={() => router.push('/settings/security')} /><ListRow icon={FileQuestion} title="Hỗ trợ" onPress={() => router.push('/support' as Href)} /><ListRow icon={SlidersHorizontal} title="Cài đặt" onPress={() => router.push('/settings' as Href)} /></InfoCard><AppButton onPress={logout}>Đăng xuất</AppButton></AppScreen>;
+  return <AppScreen title="Hồ sơ cá nhân" subtitle="Thông tin và thiết lập tài khoản"><InfoCard><View style={styles.profileHead}><View style={[styles.avatar, { backgroundColor: theme.primary }]}><UserRound color={theme.primaryForeground} size={30}/></View><View style={styles.grow}><AppText variant="title">{currentUser?.fullName ?? 'Nguyễn Minh Khang'}</AppText><AppText color="mutedForeground" variant="caption">{currentUser?.phoneNumber ?? '039 961 4016'}</AppText><StatusBadge label={verification.label} tone={verification.tone}/></View></View></InfoCard>{verificationCard}<SectionHeader title="Tài khoản"/><InfoCard><ListRow icon={UserRound} subtitle="Cập nhật tên, email và địa chỉ" title="Thông tin cá nhân" onPress={() => router.push('/settings' as Href)} /><ListRow icon={Building2} subtitle="2 tài khoản đã liên kết" title="Tài khoản ngân hàng" onPress={() => router.push('/wallet/bank-accounts')} /><ListRow icon={ShieldCheck} subtitle="Xem và tiếp tục quy trình xác minh" title="Trạng thái xác minh" onPress={() => router.push(getEkycRoute(ekycProfile))} /></InfoCard><SectionHeader title="Tùy chọn"/><InfoCard><ListRow icon={LockKeyhole} title="Bảo mật" onPress={() => router.push('/settings/security')} /><ListRow icon={FileQuestion} title="Hỗ trợ" onPress={() => router.push('/support' as Href)} /><ListRow icon={SlidersHorizontal} title="Cài đặt" onPress={() => router.push('/settings' as Href)} /></InfoCard><AppButton onPress={logout}>Đăng xuất</AppButton></AppScreen>;
+}
+
+function getVerificationStatus(status: 'not_started' | 'in_progress' | 'submitted' | 'pending' | 'approved' | 'rejected' | 'expired') {
+  if (status === 'approved') return { action: '', description: 'Danh tính của bạn đã được xác minh.', label: 'Đã xác minh', tone: 'success' as const };
+  if (status === 'rejected') return { action: 'Xác minh lại', description: 'Hồ sơ cần được bổ sung hoặc chụp lại.', label: 'Bị từ chối', tone: 'danger' as const };
+  if (status === 'expired') return { action: 'Xác minh lại', description: 'Thông tin xác minh đã hết hiệu lực.', label: 'Đã hết hạn', tone: 'warning' as const };
+  if (status === 'pending' || status === 'submitted') return { action: 'Xem trạng thái', description: 'Hồ sơ của bạn đang được xem xét.', label: 'Đang chờ duyệt', tone: 'warning' as const };
+  if (status === 'in_progress') return { action: 'Tiếp tục xác minh', description: 'Bạn có thể hoàn tất quy trình eKYC bất cứ lúc nào.', label: 'Đang xác minh', tone: 'primary' as const };
+  return { action: 'Xác minh ngay', description: 'Hoàn tất eKYC để mở khóa các tính năng tài chính.', label: 'Chưa bắt đầu', tone: 'neutral' as const };
 }
 
 export function SettingsScreen() {

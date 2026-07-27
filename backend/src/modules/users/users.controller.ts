@@ -13,13 +13,26 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UsersService } from './users.service';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
+import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
 
 @ApiBearerAuth()
 @ApiTags('Users')
 @Controller({ path: 'users', version: '1' })
 @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.HR)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly p2pAuthService: P2pAuthService,
+  ) {}
+
+  @Get('me')
+  @Roles()
+  @ApiOkResponse({ description: 'Returns the current P2P user profile.' })
+  me(@CurrentUser() user: AuthenticatedUser) {
+    return this.p2pAuthService.me(user.id);
+  }
 
   @Post()
   @Permissions(Permission.USER_CREATE)

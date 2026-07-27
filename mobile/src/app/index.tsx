@@ -1,6 +1,8 @@
 import { Redirect } from 'expo-router';
 
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+
 export default function IndexScreen() {
-  // AuthGate redirects authenticated users to Home; new users always start at Login.
-  return <Redirect href="/login" />;
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  return <Redirect href={isAuthenticated ? '/home' : '/login'} />;
 }

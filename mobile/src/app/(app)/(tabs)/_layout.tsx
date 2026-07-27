@@ -3,10 +3,13 @@ import { BriefcaseBusiness, Compass, Home, ListChecks, UserRound } from 'lucide-
 
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
 
 export default function AppTabsLayout() {
   const theme = useTheme();
   const { t } = useI18n();
+  const role = useAuthStore((state) => state.currentUser?.role);
+  const isInvestor = role === 'investor';
 
   return (
     <Tabs
@@ -32,6 +35,7 @@ export default function AppTabsLayout() {
       <Tabs.Screen
         name="marketplace"
         options={{
+          href: isInvestor ? '/marketplace' : null,
           title: 'Khám phá',
           tabBarIcon: ({ color, size }) => <Compass color={color} size={size} />,
         }}
@@ -39,6 +43,7 @@ export default function AppTabsLayout() {
       <Tabs.Screen
         name="portfolio"
         options={{
+          href: isInvestor ? '/portfolio' : null,
           title: 'Danh mục',
           tabBarIcon: ({ color, size }) => <BriefcaseBusiness color={color} size={size} />,
         }}

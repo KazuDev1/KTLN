@@ -1,6 +1,6 @@
 import { Bell, BriefcaseBusiness, CalendarClock, CircleDollarSign, HandCoins, Landmark, Search, TrendingUp, WalletCards } from 'lucide-react-native';
 import { Href, useRouter } from 'expo-router';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -11,6 +11,10 @@ import { mockInvestments, mockLoans, mockTransactions, mockWallet } from '@/feat
 import { fundingPercent, formatSignedVnd, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { spacing } from '@/theme/tokens';
+import { getFeaturePermissions } from '@/features/auth/utils/access-policy';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
+import { VerificationReminder, VerificationRequiredModal } from '@/features/ekyc/components/verification-access';
 
 const LoanPreview = memo(function LoanPreview({ loan }: { loan: (typeof mockLoans)[number] }) {
   const router = useRouter();
@@ -19,10 +23,71 @@ const LoanPreview = memo(function LoanPreview({ loan }: { loan: (typeof mockLoan
   return <InfoCard><View style={styles.rowBetween}><View style={styles.grow}><AppText variant="bodyStrong">{loan.purpose}</AppText><AppText color="mutedForeground" variant="caption">{loan.borrowerName} · {loan.durationMonths} tháng</AppText></View><StatusBadge label={loan.riskLevel} tone={tone} /></View><View style={styles.rowBetween}><AppText variant="title">{formatVnd(loan.amount)}</AppText><AppText color="success" variant="bodyStrong">{loan.interestRate}%/năm</AppText></View><ProgressBar value={percent} /><View style={styles.rowBetween}><AppText color="mutedForeground" variant="caption">Đã huy động {formatVnd(loan.fundedAmount)}</AppText><AppText color="mutedForeground" variant="caption">{percent}%</AppText></View><AppButton onPress={() => router.push(`/loans/${loan.id}` as Href)}>Xem cơ hội</AppButton></InfoCard>;
 });
 
-export function HomeDashboardScreen() {
+function InvestorDashboardScreen() {
   const router = useRouter();
   const theme = useTheme();
-  return <AppScreen right={<View style={[styles.notification, { backgroundColor: theme.input, borderColor: theme.border }]}><Bell color={theme.foreground} size={19} /></View>}><View style={styles.greeting}><AppText color="mutedForeground" variant="body">Chào buổi tối,</AppText><AppText variant="display">Minh Khang</AppText><AppText color="mutedForeground" variant="caption">Tổng quan tài chính của bạn được cập nhật hôm nay.</AppText></View><InfoCard style={styles.walletHero}><View style={styles.rowBetween}><View><AppText color="mutedForeground" variant="caption">Số dư khả dụng</AppText><AppText variant="display">{formatVnd(mockWallet.availableBalance)}</AppText></View><WalletCards color={theme.primary} size={30} /></View><View style={styles.walletActions}><AppButton onPress={() => router.push('/wallet/deposit')}>Nạp tiền</AppButton><AppButton onPress={() => router.push('/wallet/withdraw')}>Rút tiền</AppButton></View></InfoCard><View style={styles.twoColumns}><StatCard caption="2 khoản đang hoạt động" icon={TrendingUp} label="Tổng đầu tư" value={formatVnd(23_000_000)} tone="success"/><StatCard caption="Kỳ tới: 20/07" icon={CalendarClock} label="Lợi tức dự kiến" value={formatVnd(2_670_000)} tone="primary"/></View><SectionHeader actionLabel="Tất cả" onAction={() => router.push('/marketplace')} title="Thao tác nhanh"/><View style={styles.quickActions}><QuickAction icon={Search} label="Khám phá" onPress={() => router.push('/marketplace')} /><QuickAction icon={HandCoins} label="Vay vốn" onPress={() => router.push('/loans/apply')} /><QuickAction icon={Landmark} label="Ví tiền" onPress={() => router.push('/wallet')} /><QuickAction icon={BriefcaseBusiness} label="Danh mục" onPress={() => router.push('/portfolio')} /></View><SectionHeader actionLabel="Xem thêm" onAction={() => router.push('/marketplace')} title="Cơ hội phù hợp"/><LoanPreview loan={mockLoans[0]} /><SectionHeader actionLabel="Lịch sử" onAction={() => router.push('/transactions')} title="Giao dịch gần đây"/>{mockTransactions.slice(0, 2).map((item) => <ListRow icon={item.amount > 0 ? CircleDollarSign : WalletCards} key={item.id} subtitle={item.date} title={item.title} tone={item.amount > 0 ? 'success' : 'primary'} value={formatSignedVnd(item.amount)} />)}</AppScreen>;
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const profile = useEkycStore((state) => state.profile);
+  const [reminderVisible, setReminderVisible] = useState(true);
+  const [verificationModalVisible, setVerificationModalVisible] = useState(false);
+  const permissions = currentUser?.permissions ?? getFeaturePermissions(profile?.status ?? currentUser?.ekycStatus ?? 'not_started', currentUser?.role);
+  const openFinancialFeature = (isAllowed: boolean, destination: Href) => {
+    if (isAllowed) router.push(destination);
+    else setVerificationModalVisible(true);
+  };
+
+  return <AppScreen right={<View style={[styles.notification, { backgroundColor: theme.input, borderColor: theme.border }]}><Bell color={theme.foreground} size={19} /></View>}><View style={styles.greeting}><AppText color="mutedForeground" variant="body">Chào buổi tối,</AppText><AppText variant="display">{currentUser?.fullName ?? 'Minh Khang'}</AppText><AppText color="mutedForeground" variant="caption">Tổng quan tài chính của bạn được cập nhật hôm nay.</AppText></View>{profile && reminderVisible ? <VerificationReminder onDismiss={() => setReminderVisible(false)} profile={profile} /> : null}<InfoCard style={styles.walletHero}><View style={styles.rowBetween}><View><AppText color="mutedForeground" variant="caption">Số dư khả dụng</AppText><AppText variant="display">{formatVnd(mockWallet.availableBalance)}</AppText></View><WalletCards color={theme.primary} size={30} /></View><View style={styles.walletActions}><AppButton onPress={() => openFinancialFeature(permissions.canDeposit, '/wallet/deposit')}>Nạp tiền</AppButton><AppButton onPress={() => openFinancialFeature(permissions.canWithdraw, '/wallet/withdraw')}>Rút tiền</AppButton></View></InfoCard><View style={styles.twoColumns}><StatCard caption="2 khoản đang hoạt động" icon={TrendingUp} label="Tổng đầu tư" value={formatVnd(23_000_000)} tone="success"/><StatCard caption="Kỳ tới: 20/07" icon={CalendarClock} label="Lợi tức dự kiến" value={formatVnd(2_670_000)} tone="primary"/></View><SectionHeader actionLabel="Tất cả" onAction={() => router.push('/marketplace')} title="Thao tác nhanh"/><View style={styles.quickActions}><QuickAction icon={Search} label="Khám phá" onPress={() => router.push('/marketplace')} /><QuickAction icon={HandCoins} label="Vay vốn" onPress={() => openFinancialFeature(permissions.canBorrow, '/loans/apply')} /><QuickAction icon={Landmark} label="Ví tiền" onPress={() => openFinancialFeature(permissions.canCreateWallet, '/wallet')} /><QuickAction icon={BriefcaseBusiness} label="Danh mục" onPress={() => openFinancialFeature(permissions.canInvest, '/portfolio')} /></View><SectionHeader actionLabel="Xem thêm" onAction={() => router.push('/marketplace')} title="Cơ hội phù hợp"/><LoanPreview loan={mockLoans[0]} /><SectionHeader actionLabel="Lịch sử" onAction={() => router.push('/transactions')} title="Giao dịch gần đây"/>{mockTransactions.slice(0, 2).map((item) => <ListRow icon={item.amount > 0 ? CircleDollarSign : WalletCards} key={item.id} subtitle={item.date} title={item.title} tone={item.amount > 0 ? 'success' : 'primary'} value={formatSignedVnd(item.amount)} />)}<VerificationRequiredModal onClose={() => setVerificationModalVisible(false)} profile={profile} visible={verificationModalVisible} /></AppScreen>;
+}
+
+export function HomeDashboardScreen() {
+  const role = useAuthStore((state) => state.currentUser?.role);
+  return role === 'investor'
+    ? <InvestorDashboardScreen />
+    : <BorrowerDashboardScreen />;
+}
+
+function BorrowerDashboardScreen() {
+  const router = useRouter();
+  const theme = useTheme();
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const profile = useEkycStore((state) => state.profile);
+  const [verificationModalVisible, setVerificationModalVisible] = useState(false);
+  const permissions = currentUser?.permissions
+    ?? getFeaturePermissions(
+      profile?.status ?? currentUser?.ekycStatus ?? 'not_started',
+      'borrower',
+    );
+  const apply = () => permissions.canBorrow
+    ? router.push('/loans/apply')
+    : setVerificationModalVisible(true);
+
+  return (
+    <AppScreen
+      right={<View style={[styles.notification, { backgroundColor: theme.input, borderColor: theme.border }]}><Bell color={theme.foreground} size={19} /></View>}>
+      <View style={styles.greeting}>
+        <AppText color="mutedForeground" variant="body">Xin chào,</AppText>
+        <AppText variant="display">{currentUser?.fullName ?? 'Người vay'}</AppText>
+        <AppText color="mutedForeground" variant="caption">
+          Theo dõi hồ sơ vay, lịch trả nợ và lịch sử khoản vay của bạn.
+        </AppText>
+      </View>
+      <View style={styles.twoColumns}>
+        <StatCard caption="Khoản đang xử lý" icon={HandCoins} label="Khoản vay" value="0" tone="primary" />
+        <StatCard caption="Chưa có kỳ đến hạn" icon={CalendarClock} label="Kỳ trả tiếp theo" value="--" tone="success" />
+      </View>
+      <InfoCard>
+        <SectionHeader title="Vay vốn P2P" />
+        <AppText color="mutedForeground" variant="body">
+          Tạo hồ sơ vay mới với lãi suất tính theo dư nợ giảm dần.
+        </AppText>
+        <AppButton onPress={apply}>Đăng ký khoản vay</AppButton>
+      </InfoCard>
+      <SectionHeader title="Quản lý khoản vay" />
+      <ListRow icon={Landmark} subtitle="Xem trạng thái và hợp đồng" title="Lịch sử khoản vay" value="Xem" />
+      <ListRow icon={CalendarClock} subtitle="Gốc, lãi và ngày đến hạn" title="Lịch trả nợ" value="Xem" />
+      <VerificationRequiredModal onClose={() => setVerificationModalVisible(false)} profile={profile} visible={verificationModalVisible} />
+    </AppScreen>
+  );
 }
 
 function QuickAction({ icon: Icon, label, onPress }: { icon: typeof Search; label: string; onPress: () => void }) {

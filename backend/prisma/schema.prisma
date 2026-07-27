@@ -30,6 +30,123 @@ enum PermissionCode {
   USER_UPDATE
 }
 
+enum P2pUserStatus {
+  PENDING_REGISTRATION
+  ACTIVE
+  SUSPENDED
+  LOCKED
+  DISABLED
+}
+
+enum P2pRoleCode {
+  BORROWER
+  INVESTOR
+  // Deprecated compatibility alias. New registrations use INVESTOR.
+  LENDER
+  ADMIN
+  SUPPORT
+  AUDITOR
+}
+
+enum EmploymentStatus {
+  EMPLOYED
+  SELF_EMPLOYED
+  UNEMPLOYED
+  RETIRED
+  STUDENT
+  OTHER
+}
+
+enum RiskTolerance {
+  CONSERVATIVE
+  MODERATE
+  AGGRESSIVE
+}
+
+enum InvestmentTier {
+  BASIC
+  STANDARD
+  PREMIUM
+}
+
+enum LoanStatus {
+  DRAFT
+  SUBMITTED
+  CREDIT_ASSESSMENT
+  APPROVED
+  FUNDING
+  FUNDED
+  ACTIVE
+  REPAID
+  SETTLED
+  REJECTED
+  CANCELLED
+}
+
+enum InvestmentStatus {
+  PENDING
+  CONFIRMED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum ContractType {
+  LOAN
+  INVESTMENT
+}
+
+enum ContractStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentType {
+  REPAYMENT
+  INVESTMENT_FUNDING
+  INVESTOR_RETURN
+  PENALTY
+  SETTLEMENT
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+enum EkycStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  MANUAL_REVIEW
+}
+
+enum RegistrationProvisioningStatus {
+  STARTED
+  KEYCLOAK_CREATED
+  FINERACT_CREATED
+  LOCAL_USER_CREATED
+  COMPLETED
+  COMPENSATION_REQUIRED
+  FAILED
+}
+
+enum EkycDocumentSide {
+  FRONT
+  BACK
+  SELFIE
+}
+
 model User {
   id            String        @id @default(uuid()) @db.Uuid
   email         String        @unique
@@ -118,4 +235,338 @@ model RefreshToken {
   @@index([expiresAt], map: "idx_refresh_tokens_expires_at")
   @@index([revokedAt], map: "idx_refresh_tokens_revoked_at")
   @@map("refresh_tokens")
+}
+
+model P2pUser {
+  id                    String        @id @default(uuid()) @db.Uuid
+  phoneNumber           String        @unique @map("phone_number")
+  email                 String?       @unique
+  fullName              String        @map("full_name")
+  dateOfBirth           DateTime?     @map("date_of_birth") @db.Date
+  gender                String?
+  status                P2pUserStatus @default(PENDING_REGISTRATION)
+  primaryRole           P2pRoleCode   @default(BORROWER) @map("primary_role")
+  phoneVerified         Boolean       @default(false) @map("phone_verified")
+  firebaseUid           String?       @unique @map("firebase_uid")
+  enabled               Boolean       @default(true)
+  keycloakUserId        String?       @unique @map("keycloak_user_id")
+  fineractClientId      String?       @unique @map("fineract_client_id")
+  fineractAccountNo     String?       @map("fineract_account_no")
+  ekycStatus            EkycStatus    @default(NOT_STARTED) @map("ekyc_status")
+  lastLoginAt           DateTime?     @map("last_login_at")
+  deletedAt             DateTime?     @map("deleted_at")
+  version               Int           @default(0)
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+  roles                 P2pUserRole[]
+  registrationJob       RegistrationJob?
+  ekycProfile           EkycProfile?
+  developmentCredential P2pDevelopmentCredential?
+  refreshTokens         P2pRefreshToken[]
+  borrowerProfile       BorrowerProfile?
+  investorProfile       InvestorProfile?
+  borrowerLoans         Loan[]        @relation("BorrowerLoans")
+  investments           Investment[]  @relation("InvestorInvestments")
+  contracts             Contract[]
+  payments              Payment[]
+  notifications         Notification[]
+
+  @@index([ekycStatus], map: "idx_p2p_users_ekyc_status")
+  @@index([createdAt], map: "idx_p2p_users_created_at")
+  @@map("p2p_users")
+}
+
+model BorrowerProfile {
+  id                     String            @id @default(uuid()) @db.Uuid
+  userId                 String            @unique @map("user_id") @db.Uuid
+  identityCardNumber     String?           @map("identity_card_number")
+  employmentStatus       EmploymentStatus? @map("employment_status")
+  employerName           String?           @map("employer_name")
+  monthlyIncome          Decimal?          @map("monthly_income") @db.Decimal(18, 2)
+  creditScore            Int?              @map("credit_score")
+  creditScoreUpdatedAt   DateTime?         @map("credit_score_updated_at")
+  createdAt              DateTime          @default(now()) @map("created_at")
+  updatedAt              DateTime          @updatedAt @map("updated_at")
+  user                   P2pUser           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("borrower_profiles")
+}
+
+model InvestorProfile {
+  id                   String           @id @default(uuid()) @db.Uuid
+  userId               String           @unique @map("user_id") @db.Uuid
+  bankAccount          String?          @map("bank_account")
+  bankName             String?          @map("bank_name")
+  bankVerifiedAt       DateTime?        @map("bank_verified_at")
+  riskTolerance        RiskTolerance?   @map("risk_tolerance")
+  investmentTier       InvestmentTier   @default(BASIC) @map("investment_tier")
+  riskAssessmentAt     DateTime?        @map("risk_assessment_at")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+  user                 P2pUser          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("investor_profiles")
+}
+
+model Loan {
+  id                   String       @id @default(uuid()) @db.Uuid
+  borrowerId           String       @map("borrower_id") @db.Uuid
+  amount               Decimal      @db.Decimal(18, 2)
+  fundedAmount         Decimal      @default(0) @map("funded_amount") @db.Decimal(18, 2)
+  outstandingPrincipal Decimal      @map("outstanding_principal") @db.Decimal(18, 2)
+  annualInterestRate   Decimal      @map("annual_interest_rate") @db.Decimal(7, 4)
+  termMonths           Int          @map("term_months")
+  purpose              String
+  status               LoanStatus   @default(DRAFT)
+  fineractLoanId       String?      @unique @map("fineract_loan_id")
+  blockchainTxId       String?      @map("blockchain_tx_id")
+  submittedAt          DateTime?    @map("submitted_at")
+  approvedAt           DateTime?    @map("approved_at")
+  settledAt            DateTime?    @map("settled_at")
+  createdAt            DateTime     @default(now()) @map("created_at")
+  updatedAt            DateTime     @updatedAt @map("updated_at")
+  borrower             P2pUser      @relation("BorrowerLoans", fields: [borrowerId], references: [id], onDelete: Restrict)
+  investments          Investment[]
+  contracts            Contract[]
+  payments             Payment[]
+
+  @@index([borrowerId, status], map: "idx_loans_borrower_status")
+  @@index([status, createdAt], map: "idx_loans_marketplace")
+  @@map("loans")
+}
+
+model Investment {
+  id                   String           @id @default(uuid()) @db.Uuid
+  investorId           String           @map("investor_id") @db.Uuid
+  loanId               String           @map("loan_id") @db.Uuid
+  amount               Decimal          @db.Decimal(18, 2)
+  status               InvestmentStatus @default(PENDING)
+  blockchainTxId       String?          @map("blockchain_tx_id")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+  investor             P2pUser          @relation("InvestorInvestments", fields: [investorId], references: [id], onDelete: Restrict)
+  loan                 Loan             @relation(fields: [loanId], references: [id], onDelete: Restrict)
+  contracts            Contract[]
+  payments             Payment[]
+
+  @@index([investorId, status], map: "idx_investments_investor_status")
+  @@index([loanId], map: "idx_investments_loan_id")
+  @@map("investments")
+}
+
+model Contract {
+  id                   String         @id @default(uuid()) @db.Uuid
+  userId               String         @map("user_id") @db.Uuid
+  loanId               String?        @map("loan_id") @db.Uuid
+  investmentId         String?        @map("investment_id") @db.Uuid
+  type                 ContractType
+  status               ContractStatus @default(PENDING)
+  documentHash         String         @map("document_hash")
+  blockchainTxId       String?        @map("blockchain_tx_id")
+  signedAt             DateTime?      @map("signed_at")
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+  user                 P2pUser        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  loan                 Loan?          @relation(fields: [loanId], references: [id], onDelete: Restrict)
+  investment           Investment?    @relation(fields: [investmentId], references: [id], onDelete: Restrict)
+
+  @@index([userId, type], map: "idx_contracts_user_type")
+  @@map("contracts")
+}
+
+model Payment {
+  id                   String        @id @default(uuid()) @db.Uuid
+  userId               String        @map("user_id") @db.Uuid
+  loanId               String?       @map("loan_id") @db.Uuid
+  investmentId         String?       @map("investment_id") @db.Uuid
+  type                 PaymentType
+  status               PaymentStatus @default(PENDING)
+  amount               Decimal       @db.Decimal(18, 2)
+  principalAmount      Decimal?      @map("principal_amount") @db.Decimal(18, 2)
+  interestAmount       Decimal?      @map("interest_amount") @db.Decimal(18, 2)
+  penaltyAmount        Decimal?      @map("penalty_amount") @db.Decimal(18, 2)
+  externalReference    String?       @unique @map("external_reference")
+  blockchainTxId       String?       @map("blockchain_tx_id")
+  dueAt                DateTime?     @map("due_at")
+  completedAt          DateTime?     @map("completed_at")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+  user                 P2pUser       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  loan                 Loan?         @relation(fields: [loanId], references: [id], onDelete: Restrict)
+  investment           Investment?   @relation(fields: [investmentId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status], map: "idx_payments_user_status")
+  @@index([loanId, dueAt], map: "idx_payments_loan_due_at")
+  @@map("payments")
+}
+
+model Notification {
+  id                   String    @id @default(uuid()) @db.Uuid
+  userId               String    @map("user_id") @db.Uuid
+  type                 String
+  title                String
+  body                 String
+  data                 Json?
+  readAt               DateTime? @map("read_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  user                 P2pUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt], map: "idx_notifications_user_read")
+  @@map("notifications")
+}
+
+model P2pUserRole {
+  userId    String      @map("user_id") @db.Uuid
+  role      P2pRoleCode
+  createdAt DateTime    @default(now()) @map("created_at")
+  user      P2pUser     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@index([role], map: "idx_p2p_user_roles_role")
+  @@map("p2p_user_roles")
+}
+
+model RegistrationJob {
+  id                   String                         @id @default(uuid()) @db.Uuid
+  correlationId        String                         @unique @map("correlation_id")
+  idempotencyKey       String?                        @unique @map("idempotency_key")
+  userId               String                         @unique @map("user_id") @db.Uuid
+  status               RegistrationProvisioningStatus @default(STARTED)
+  keycloakUserId       String?                        @map("keycloak_user_id")
+  fineractClientId     String?                        @map("fineract_client_id")
+  attemptCount         Int                            @default(0) @map("attempt_count")
+  lastErrorCode        String?                        @map("last_error_code")
+  compensationRequired Boolean                        @default(false) @map("compensation_required")
+  createdAt            DateTime                       @default(now()) @map("created_at")
+  updatedAt            DateTime                       @updatedAt @map("updated_at")
+  user                 P2pUser                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status], map: "idx_registration_jobs_status")
+  @@map("registration_jobs")
+}
+
+// This table is used only by the explicitly selected development identity adapter.
+// Production authentication is delegated to Keycloak and never reads this table.
+model P2pDevelopmentCredential {
+  userId       String   @id @map("user_id") @db.Uuid
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  user         P2pUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("p2p_development_credentials")
+}
+
+model P2pRefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      P2pUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_p2p_refresh_tokens_user_id")
+  @@index([expiresAt], map: "idx_p2p_refresh_tokens_expires_at")
+  @@index([revokedAt], map: "idx_p2p_refresh_tokens_revoked_at")
+  @@map("p2p_refresh_tokens")
+}
+
+model EkycProfile {
+  id                     String     @id @default(uuid()) @db.Uuid
+  publicId               String     @unique @default(uuid()) @map("public_id") @db.Uuid
+  userId                 String     @unique @map("user_id") @db.Uuid
+  provider               String
+  providerSessionId      String?    @unique @map("provider_session_id")
+  providerReferenceId    String?    @map("provider_reference_id")
+  status                 EkycStatus @default(NOT_STARTED)
+  documentType           String?    @map("document_type")
+  citizenIdMasked        String?    @map("citizen_id_masked")
+  citizenIdHash          String?    @map("citizen_id_hash")
+  fullName               String?    @map("full_name")
+  dateOfBirth            DateTime?  @map("date_of_birth") @db.Date
+  gender                 String?
+  nationality            String?
+  permanentAddress       String?    @map("permanent_address")
+  currentAddress         String?    @map("current_address")
+  issueDate              DateTime?  @map("issue_date") @db.Date
+  issuePlace             String?    @map("issue_place")
+  expiryDate             DateTime?  @map("expiry_date") @db.Date
+  livenessResult         Boolean?   @map("liveness_result")
+  faceMatchScore         Decimal?   @map("face_match_score") @db.Decimal(5, 4)
+  rejectionCode          String?    @map("rejection_code")
+  rejectionReason        String?    @map("rejection_reason")
+  submittedAt            DateTime?  @map("submitted_at")
+  reviewedAt             DateTime?  @map("reviewed_at")
+  approvedAt             DateTime?  @map("approved_at")
+  expiredAt              DateTime?  @map("expired_at")
+  consentAcceptedAt      DateTime?  @map("consent_accepted_at")
+  retryCount             Int        @default(0) @map("retry_count")
+  version                Int        @default(0)
+  createdAt              DateTime   @default(now()) @map("created_at")
+  updatedAt              DateTime   @updatedAt @map("updated_at")
+  user                   P2pUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions               EkycSession[]
+
+  @@index([status], map: "idx_ekyc_profiles_status")
+  @@index([createdAt], map: "idx_ekyc_profiles_created_at")
+  @@map("ekyc_profiles")
+}
+
+model EkycSession {
+  id                String     @id @default(uuid()) @db.Uuid
+  profileId         String     @map("profile_id") @db.Uuid
+  providerSessionId String     @unique @map("provider_session_id")
+  status            EkycStatus @default(IN_PROGRESS)
+  expiresAt         DateTime   @map("expires_at")
+  submittedAt       DateTime?  @map("submitted_at")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+  profile           EkycProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  documents         EkycDocument[]
+  webhookEvents     EkycWebhookEvent[]
+
+  @@index([status], map: "idx_ekyc_sessions_status")
+  @@index([expiresAt], map: "idx_ekyc_sessions_expires_at")
+  @@map("ekyc_sessions")
+}
+
+model EkycDocument {
+  id               String           @id @default(uuid()) @db.Uuid
+  sessionId        String           @map("session_id") @db.Uuid
+  side             EkycDocumentSide
+  storageReference String           @map("storage_reference")
+  checksum         String?
+  createdAt        DateTime         @default(now()) @map("created_at")
+  session          EkycSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, side])
+  @@map("ekyc_documents")
+}
+
+model EkycWebhookEvent {
+  id              String      @id @default(uuid()) @db.Uuid
+  sessionId       String      @map("session_id") @db.Uuid
+  providerEventId String      @unique @map("provider_event_id")
+  eventType       String      @map("event_type")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  session         EkycSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("ekyc_webhook_events")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  action        String
+  targetType    String   @map("target_type")
+  targetId      String   @map("target_id")
+  result        String
+  correlationId String?  @map("correlation_id")
+  metadata      Json?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([actorUserId], map: "idx_audit_logs_actor_user_id")
+  @@index([createdAt], map: "idx_audit_logs_created_at")
+  @@map("audit_logs")
 }

@@ -159,7 +159,7 @@ export const ekycService = {
       fullName: profile.fullName,
       phoneNumber: profile.phone,
       verificationStatus: 'verified',
-      role: 'both',
+      role: 'borrower',
       ekycStatus: profile.status,
     });
   },

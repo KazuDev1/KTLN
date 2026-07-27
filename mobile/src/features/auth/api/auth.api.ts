@@ -1,42 +1,152 @@
 import { secureTokenStorage } from '@/services/storage/secure-token-storage';
-
 import {
-  MOCK_AUTH_PASSWORD,
-  MOCK_AUTH_PHONE_E164,
-  MOCK_AUTH_USER,
-  MOCK_OTP,
-} from '@/features/auth/constants/mock-auth';
-import { AuthError, AuthSession, AuthUser, LoginInput, RegisterInput } from '@/features/auth/types/auth.types';
-import { normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
+  clearPendingVerification,
+  confirmPhoneVerification,
+  sendPhoneVerification,
+} from '@/features/auth/services/firebase-phone-auth';
+import type { PhoneVerificationConfirmation } from '@/features/auth/services/firebase-phone-auth.types';
+import { AuthError, AuthErrorCode, AuthSession, AuthUser, LoginInput, RegisterInput } from '@/features/auth/types/auth.types';
+import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
-const OTP_TTL_MS = 5 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 15_000;
+const AUTH_API_LOG_PREFIX = '[auth.api]';
+export const REGISTRATION_TEST_OTP = '123456';
 
-type OtpPurpose = 'register' | 'reset';
+type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
 
-type PendingOtp = {
-  purpose: OtpPurpose;
+type ApiP2pUser = {
+  ekycStatus: string;
+  fullName: string;
+  id: string;
+  nextAction?: AuthUser['nextAction'];
+  permissions?: AuthUser['permissions'];
   phoneNumber: string;
-  expiresAt: number;
+  role?: string;
+  roles: string[];
+  status?: string;
 };
 
-let loginPassword = MOCK_AUTH_PASSWORD;
-let pendingRegistration: RegisterInput | null = null;
-let pendingOtp: PendingOtp | null = null;
-let verifiedResetPhone: string | null = null;
+type ApiSession = {
+  accessToken: string;
+  refreshToken: string;
+  user: ApiP2pUser;
+};
 
-function wait(ms: number) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+type FirebaseLoginResponse = ApiSession | {
+  phoneNumber: string;
+  registrationRequired: true;
+};
+
+export type FirebaseAuthenticationResult =
+  | { phoneNumber: string; registrationRequired: true }
+  | { registrationRequired: false; session: AuthSession };
+
+function getApiBaseUrl() {
+  const value = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
+  if (!value) throw new AuthError('NETWORK_ERROR');
+  return value;
 }
 
-function createSession(user: AuthUser): AuthSession {
-  const stamp = Date.now();
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  console.log(`${AUTH_API_LOG_PREFIX} request`, {
+    body: sanitizeForLog(body),
+    method: 'POST',
+    path,
+  });
+
+  try {
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
+      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      signal: controller.signal,
+    });
+    const payload = await response.json().catch(() => ({})) as ApiEnvelope<T>;
+
+    console.log(`${AUTH_API_LOG_PREFIX} response`, {
+      body: sanitizeForLog(payload),
+      method: 'POST',
+      ok: response.ok,
+      path,
+      status: response.status,
+    });
+
+    if (!response.ok || payload.success === false) {
+      const code = typeof payload.error === 'string' ? payload.error : payload.error?.code ?? 'SERVER_ERROR';
+      throw new AuthError(code as AuthErrorCode);
+    }
+
+    return payload.data ?? payload as T;
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    console.log(`${AUTH_API_LOG_PREFIX} network error`, {
+      error: error instanceof Error ? error.name : 'UnknownError',
+      method: 'POST',
+      path,
+    });
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new AuthError('REQUEST_TIMEOUT');
+    }
+    throw new AuthError('NETWORK_ERROR');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function sanitizeForLog(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((entry) => sanitizeForLog(entry));
+
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]): [string, unknown] => {
+    const normalizedKey = key.toLowerCase();
+    if (typeof entry === 'string' && normalizedKey.includes('phone')) return [key, maskPhoneNumber(entry)];
+    if (
+      typeof entry === 'string' &&
+      ['code', 'otp', 'password', 'secret', 'token'].some((secretKey) => normalizedKey.includes(secretKey))
+    ) return [key, maskSecret(entry)];
+    return [key, sanitizeForLog(entry)];
+  }));
+}
+
+function maskPhoneNumber(phoneNumber: string) {
+  if (phoneNumber.length <= 8) return phoneNumber;
+  return `${phoneNumber.slice(0, 5)}****${phoneNumber.slice(-3)}`;
+}
+
+function maskSecret(value: string) {
+  if (value.length <= 8) return '****';
+  return `${value.slice(0, 4)}****${value.slice(-4)}`;
+}
+
+function validatePhoneNumber(phoneNumber: string) {
+  if (!isVietnamMobileNumber(phoneNumber)) throw new AuthError('INVALID_PHONE_NUMBER');
+  return normalizePhoneNumber(phoneNumber);
+}
+
+function toAuthSession(response: ApiSession): AuthSession {
+  const roles = response.user.roles;
+  const role = response.user.role === 'INVESTOR'
+    || (!response.user.role && (roles.includes('INVESTOR') || roles.includes('LENDER')))
+    ? 'investor'
+    : 'borrower';
 
   return {
-    accessToken: `dev-access-token-${stamp}`,
-    refreshToken: `dev-refresh-token-${stamp}`,
-    user,
+    accessToken: response.accessToken,
+    refreshToken: response.refreshToken,
+    user: {
+      ekycStatus: response.user.ekycStatus.toLowerCase() as AuthUser['ekycStatus'],
+      fullName: response.user.fullName,
+      id: response.user.id,
+      nextAction: response.user.nextAction,
+      permissions: response.user.permissions,
+      phoneNumber: response.user.phoneNumber,
+      role,
+      status: response.user.status,
+      verificationStatus: 'verified',
+    },
   };
 }
 
@@ -48,182 +158,143 @@ async function persistSession(session: AuthSession) {
   });
 }
 
-function makePendingOtp(phoneNumber: string, purpose: OtpPurpose) {
-  pendingOtp = {
-    purpose,
-    phoneNumber,
-    expiresAt: Date.now() + OTP_TTL_MS,
-  };
+async function readStoredSession(): Promise<AuthSession | null> {
+  const [accessToken, refreshToken, userJson] = await Promise.all([
+    secureTokenStorage.getAccessToken(),
+    secureTokenStorage.getRefreshToken(),
+    secureTokenStorage.getUserJson(),
+  ]);
+
+  if (!accessToken || !refreshToken || !userJson) return null;
+
+  try {
+    const user = JSON.parse(userJson) as AuthUser;
+    if (!user.id || !user.phoneNumber || !user.fullName || !user.verificationStatus) return null;
+    return { accessToken, refreshToken, user };
+  } catch {
+    return null;
+  }
+}
+
+async function exchangeFirebaseIdToken(idToken: string): Promise<FirebaseAuthenticationResult> {
+  const response = await post<FirebaseLoginResponse>('/api/v1/auth/firebase/login', { idToken });
+
+  if ('registrationRequired' in response && response.registrationRequired) {
+    return { phoneNumber: response.phoneNumber, registrationRequired: true };
+  }
+
+  const session = toAuthSession(response as ApiSession);
+  await persistSession(session);
+  return { registrationRequired: false, session };
 }
 
 export const authService = {
+  async sendPhoneVerification(phoneNumber: string): Promise<PhoneVerificationConfirmation> {
+    const normalizedPhone = validatePhoneNumber(phoneNumber);
+    console.log(`${AUTH_API_LOG_PREFIX} firebase phone verification requested`, { phoneNumber: maskPhoneNumber(normalizedPhone) });
+    return sendPhoneVerification(normalizedPhone);
+  },
+
+  async resendPhoneVerification(phoneNumber: string): Promise<PhoneVerificationConfirmation> {
+    return this.sendPhoneVerification(phoneNumber);
+  },
+
+  async sendRegistrationOtp(phoneNumber: string): Promise<void> {
+    validatePhoneNumber(phoneNumber);
+    await new Promise<void>((resolve) => setTimeout(resolve, 150));
+  },
+
+  async confirmRegistrationOtp(code: string): Promise<void> {
+    if (code !== REGISTRATION_TEST_OTP) throw new AuthError('INVALID_OTP');
+  },
+
+  async confirmPhoneVerification(
+    confirmation: PhoneVerificationConfirmation,
+    code: string,
+  ): Promise<{ idToken: string }> {
+    if (!/^\d{6}$/.test(code)) throw new AuthError('INVALID_OTP');
+    return { idToken: await confirmPhoneVerification(confirmation, code) };
+  },
+
+  async completeFirebaseAuthentication(idToken: string): Promise<FirebaseAuthenticationResult> {
+    const result = await exchangeFirebaseIdToken(idToken);
+    if (!result.registrationRequired) {
+      await clearPendingVerification();
+    }
+    return result;
+  },
+
+  async completeRegistration(input: RegisterInput): Promise<void> {
+    await post('/api/v1/auth/register', {
+      acceptedPrivacyPolicy: input.acceptedTerms,
+      acceptedTerms: input.acceptedTerms,
+      confirmPassword: input.password,
+      fullName: input.fullName,
+      otpCode: input.otpCode,
+      password: input.password,
+      phoneNumber: input.phoneNumber,
+      role: input.role,
+    });
+  },
+
   async login(input: LoginInput): Promise<AuthSession> {
-    await wait(550);
-
-    const phoneNumber = normalizePhoneNumber(input.phoneNumber);
-
-    if (phoneNumber === '+8499999999') {
-      throw new AuthError('NETWORK_ERROR');
-    }
-
-    if (phoneNumber === '+8488888888') {
-      throw new AuthError('INACTIVE_USER');
-    }
-
-    if (phoneNumber === MOCK_AUTH_PHONE_E164 && input.password === loginPassword) {
-      const session = createSession(MOCK_AUTH_USER);
-      await persistSession(session);
-      return session;
-    }
-
-    throw new AuthError('INVALID_CREDENTIALS');
+    const response = await post<ApiSession>('/api/v1/auth/login', {
+      password: input.password,
+      phoneNumber: validatePhoneNumber(input.phoneNumber),
+    });
+    const session = toAuthSession(response);
+    await persistSession(session);
+    return session;
   },
 
   async register(input: RegisterInput): Promise<void> {
-    await wait(650);
-
-    const phoneNumber = normalizePhoneNumber(input.phoneNumber);
-
-    pendingRegistration = {
-      ...input,
-      phoneNumber,
-    };
-
-    makePendingOtp(phoneNumber, 'register');
-  },
-
-  async requestPasswordReset(phoneNumber: string) {
-    await wait(450);
-
-    const normalizedPhone = normalizePhoneNumber(phoneNumber);
-
-    if (normalizedPhone !== MOCK_AUTH_PHONE_E164) {
-      throw new AuthError('INVALID_CREDENTIALS');
-    }
-
-    verifiedResetPhone = null;
-    makePendingOtp(normalizedPhone, 'reset');
-  },
-
-  async verifyOtp(phoneNumber: string, otp: string): Promise<AuthSession | null> {
-    await wait(500);
-
-    const normalizedPhone = normalizePhoneNumber(phoneNumber);
-
-    if (otp !== MOCK_OTP) {
-      throw new AuthError('INVALID_OTP');
-    }
-
-    if (!pendingOtp) {
-      throw new AuthError('INVALID_OTP');
-    }
-
-    if (pendingOtp.phoneNumber !== normalizedPhone) {
-      throw new AuthError('INVALID_OTP');
-    }
-
-    if (Date.now() > pendingOtp.expiresAt) {
-      pendingOtp = null;
-      throw new AuthError('OTP_EXPIRED');
-    }
-
-    if (pendingOtp.purpose === 'register') {
-      const registration = pendingRegistration;
-      pendingRegistration = null;
-      pendingOtp = null;
-
-      const session = createSession({
-        id: 'user-demo-001',
-        fullName: registration?.fullName ?? MOCK_AUTH_USER.fullName,
-        phoneNumber: registration?.phoneNumber ?? normalizedPhone,
-        verificationStatus: 'verified',
-        role: 'both',
-        ekycStatus: 'not_started',
-      });
-
-      await persistSession(session);
-      return session;
-    }
-
-    verifiedResetPhone = normalizedPhone;
-    pendingOtp = null;
-    return null;
-  },
-
-  async resetPassword(phoneNumber: string, newPassword: string) {
-    await wait(500);
-
-    const normalizedPhone = normalizePhoneNumber(phoneNumber);
-
-    if (verifiedResetPhone !== normalizedPhone) {
-      throw new AuthError('RESET_NOT_VERIFIED');
-    }
-
-    loginPassword = newPassword;
-    verifiedResetPhone = null;
+    await this.completeRegistration(input);
   },
 
   async restoreSession() {
-    const [accessToken, refreshToken, userJson] = await Promise.all([
-      secureTokenStorage.getAccessToken(),
-      secureTokenStorage.getRefreshToken(),
-      secureTokenStorage.getUserJson(),
-    ]);
-
-    if (!accessToken || !refreshToken || !userJson) {
+    const storedSession = await readStoredSession();
+    if (!storedSession) {
       await secureTokenStorage.clearSession();
       return null;
     }
 
     try {
-      const parsed = JSON.parse(userJson) as Partial<AuthUser>;
-
-      if (!parsed.id || !parsed.phoneNumber || !parsed.fullName || !parsed.verificationStatus) {
-        await secureTokenStorage.clearSession();
-        return null;
+      const response = await post<ApiSession>('/api/v1/auth/refresh', {
+        refreshToken: storedSession.refreshToken,
+      });
+      const refreshedSession = toAuthSession(response);
+      await persistSession(refreshedSession);
+      return refreshedSession;
+    } catch (error) {
+      if (
+        error instanceof AuthError &&
+        ['NETWORK_ERROR', 'REQUEST_TIMEOUT'].includes(error.code)
+      ) {
+        return storedSession;
       }
-
-      if (accessToken.startsWith('dev-access-token-') && refreshToken.startsWith('dev-refresh-token-')) {
-        return {
-          accessToken,
-          refreshToken,
-          user: {
-            id: parsed.id,
-            phoneNumber: parsed.phoneNumber,
-            fullName: parsed.fullName,
-            verificationStatus: parsed.verificationStatus,
-            role: parsed.role ?? 'both',
-            ekycStatus: parsed.ekycStatus ?? 'not_started',
-          },
-        };
-      }
-    } catch {
       await secureTokenStorage.clearSession();
       return null;
     }
-
-    return {
-      accessToken,
-      refreshToken,
-      user: JSON.parse(userJson) as AuthUser,
-    };
   },
 
   async logout() {
-    await secureTokenStorage.clearSession();
+    const refreshToken = await secureTokenStorage.getRefreshToken();
+    try {
+      if (refreshToken) {
+        await post('/api/v1/auth/logout', { refreshToken });
+      }
+    } catch {
+      // Local logout must still succeed if the backend is unavailable.
+    } finally {
+      await Promise.all([secureTokenStorage.clearSession(), clearPendingVerification()]);
+    }
   },
 
   async updateEkycStatus(status: AuthUser['ekycStatus']) {
-    const session = await this.restoreSession();
-    if (!session) {
-      throw new AuthError('UNEXPECTED_ERROR');
-    }
+    const session = await readStoredSession();
+    if (!session) throw new AuthError('UNEXPECTED_ERROR');
 
-    const nextSession = {
-      ...session,
-      user: { ...session.user, ekycStatus: status },
-    };
-
+    const nextSession = { ...session, user: { ...session.user, ekycStatus: status } };
     await persistSession(nextSession);
     return nextSession;
   },

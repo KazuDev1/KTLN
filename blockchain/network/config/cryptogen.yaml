@@ -1,0 +1,21 @@
+OrdererOrgs:
+  - Name: OrdererOrg
+    Domain: p2p.local
+    EnableNodeOUs: true
+    Specs:
+      - Hostname: orderer0
+PeerOrgs:
+  - Name: PlatformOrg
+    Domain: platform.p2p.local
+    EnableNodeOUs: true
+    Template:
+      Count: 1
+    Users:
+      Count: 1
+  - Name: AuditorOrg
+    Domain: auditor.p2p.local
+    EnableNodeOUs: true
+    Template:
+      Count: 1
+    Users:
+      Count: 1

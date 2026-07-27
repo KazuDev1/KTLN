@@ -1,2 +1,3 @@
 import { DepositScreen } from '@/features/finance/components/wallet-flow-screens';
-export default function DepositRoute() { return <DepositScreen />; }
+import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
+export default function DepositRoute() { return <FinancialAccessGate permission="canDeposit"><DepositScreen /></FinancialAccessGate>; }

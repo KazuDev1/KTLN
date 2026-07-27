@@ -1,2 +1,3 @@
 import { LoanApplyScreen } from '@/features/finance/components/lending-screens';
-export default function LoanApplyRoute() { return <LoanApplyScreen />; }
+import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
+export default function LoanApplyRoute() { return <FinancialAccessGate permission="canBorrow"><LoanApplyScreen /></FinancialAccessGate>; }

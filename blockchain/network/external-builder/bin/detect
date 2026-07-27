@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+test "$(sed -n 's/.*"type"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$2/metadata.json")" = "ccaas"

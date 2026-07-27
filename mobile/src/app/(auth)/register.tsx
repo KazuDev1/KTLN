@@ -1,5 +1,5 @@
-import { RegisterScreen } from '@/features/auth/components/register-screen';
+import { RegistrationTypeScreen } from '@/features/auth/components/registration-type-screen';
 
 export default function RegisterRoute() {
-  return <RegisterScreen />;
+  return <RegistrationTypeScreen />;
 }

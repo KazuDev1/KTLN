@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { resolve } from 'path';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@common/guards/permissions.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
@@ -8,6 +9,8 @@ import {
   appConfig,
   authConfig,
   databaseConfig,
+  firebaseConfig,
+  integrationsConfig,
   seedConfig,
   validateEnv,
 } from '@config/index';
@@ -15,18 +18,48 @@ import { AuthModule } from '@modules/auth/auth.module';
 import { AuthorizationModule } from '@modules/authorization/authorization.module';
 import { HealthModule } from '@modules/health/health.module';
 import { UsersModule } from '@modules/users/users.module';
+import { EkycModule } from '@modules/ekyc/ekyc.module';
+import { AiCreditModule } from '@modules/ai-credit/ai-credit.module';
+import { BlockchainModule } from '@modules/blockchain/blockchain.module';
+import { BorrowerModule } from '@modules/borrower/borrower.module';
+import { ContractModule } from '@modules/contract/contract.module';
+import { FineractModule } from '@modules/fineract/fineract.module';
+import { InvestmentModule } from '@modules/investment/investment.module';
+import { InvestorModule } from '@modules/investor/investor.module';
+import { LoanModule } from '@modules/loan/loan.module';
+import { NotificationModule } from '@modules/notification/notification.module';
+import { PaymentModule } from '@modules/payment/payment.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
+      envFilePath: resolve(__dirname, '..', '.env'),
       isGlobal: true,
-      load: [appConfig, authConfig, databaseConfig, seedConfig],
+      load: [
+        appConfig,
+        authConfig,
+        databaseConfig,
+        seedConfig,
+        integrationsConfig,
+        firebaseConfig,
+      ],
       validate: validateEnv,
     }),
     HealthModule,
     AuthorizationModule,
     UsersModule,
     AuthModule,
+    EkycModule,
+    BorrowerModule,
+    InvestorModule,
+    LoanModule,
+    InvestmentModule,
+    ContractModule,
+    PaymentModule,
+    NotificationModule,
+    BlockchainModule,
+    FineractModule,
+    AiCreditModule,
   ],
   providers: [
     {
