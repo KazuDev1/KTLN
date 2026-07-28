@@ -78,11 +78,9 @@ abstract class PublicDocument {
 @Schema({ collection: 'users', timestamps: true })
 export class User extends PublicDocument {
   @Prop({
-    index: true,
     lowercase: true,
     required: true,
     trim: true,
-    unique: true,
   })
   email!: string;
 
@@ -103,6 +101,15 @@ export class User extends PublicDocument {
 }
 export type UserDocument = HydratedDocument<User>;
 export const UserSchema = configureSchema(SchemaFactory.createForClass(User));
+// `users` is shared by the back-office and lending identities.  A partial
+// index lets a phone-only registration exist until an optional email is added.
+UserSchema.index(
+  { email: 1 },
+  {
+    partialFilterExpression: { email: { $type: 'string' } },
+    unique: true,
+  },
+);
 
 @Schema({ collection: 'roles', timestamps: true })
 export class RoleDefinition extends PublicDocument {
@@ -149,9 +156,12 @@ export const RefreshTokenSchema = configureSchema(
   SchemaFactory.createForClass(RefreshToken),
 );
 
-@Schema({ collection: 'p2p_users', timestamps: true })
+@Schema({ collection: 'users', timestamps: true })
 export class P2pUser extends PublicDocument {
-  @Prop({ index: true, required: true, trim: true, unique: true })
+  @Prop({ lowercase: true, trim: true, type: String })
+  username!: string | null;
+
+  @Prop({ required: true, trim: true })
   phoneNumber!: string;
 
   @Prop({
@@ -187,6 +197,9 @@ export class P2pUser extends PublicDocument {
   @Prop({ default: false })
   phoneVerified!: boolean;
 
+  @Prop({ default: false })
+  emailVerified!: boolean;
+
   @Prop({ type: String })
   firebaseUid!: string | null;
 
@@ -201,6 +214,24 @@ export class P2pUser extends PublicDocument {
 
   @Prop({ default: null, type: String })
   fineractAccountNo!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fineractActivatedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  fineractExternalId!: string | null;
+
+  @Prop({ default: null, type: Number })
+  fineractOfficeId!: number | null;
+
+  @Prop({ default: null, type: String })
+  fineractSavingsAccountId!: string | null;
+
+  @Prop({ default: null, type: String })
+  fineractSavingsProductId!: string | null;
+
+  @Prop({ default: null, type: String })
+  fineractStatus!: string | null;
 
   @Prop({
     default: 'NOT_STARTED',
@@ -225,9 +256,23 @@ export const P2pUserSchema = configureSchema(
 );
 P2pUserSchema.index({ createdAt: -1 });
 P2pUserSchema.index(
+  { phoneNumber: 1 },
+  {
+    partialFilterExpression: { phoneNumber: { $type: 'string' } },
+    unique: true,
+  },
+);
+P2pUserSchema.index(
   { email: 1 },
   {
     partialFilterExpression: { email: { $type: 'string' } },
+    unique: true,
+  },
+);
+P2pUserSchema.index(
+  { username: 1 },
+  {
+    partialFilterExpression: { username: { $type: 'string' } },
     unique: true,
   },
 );
@@ -558,7 +603,7 @@ RegistrationJobSchema.index(
   },
 );
 
-@Schema({ collection: 'p2p_development_credentials', timestamps: true })
+@Schema({ collection: 'development_credentials', timestamps: true })
 export class P2pDevelopmentCredential {
   @Prop({ required: true, unique: true })
   userId!: string;
@@ -573,7 +618,7 @@ export const P2pDevelopmentCredentialSchema = configureSchema(
   SchemaFactory.createForClass(P2pDevelopmentCredential),
 );
 
-@Schema({ collection: 'p2p_refresh_tokens', timestamps: true })
+@Schema({ collection: 'refresh_tokens', timestamps: true })
 export class P2pRefreshToken extends PublicDocument {
   @Prop({ index: true, required: true })
   userId!: string;

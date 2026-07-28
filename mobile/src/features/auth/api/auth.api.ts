@@ -10,7 +10,6 @@ import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/uti
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const AUTH_API_LOG_PREFIX = '[auth.api]';
-export const REGISTRATION_TEST_OTP = '123456';
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
 
@@ -126,6 +125,13 @@ function validatePhoneNumber(phoneNumber: string) {
   return normalizePhoneNumber(phoneNumber);
 }
 
+function normalizeLoginIdentifier(value: string) {
+  const normalized = value.trim();
+  return isVietnamMobileNumber(normalized)
+    ? normalizePhoneNumber(normalized)
+    : normalized.toLowerCase();
+}
+
 function toAuthSession(response: ApiSession): AuthSession {
   const roles = response.user.roles;
   const role = response.user.role === 'INVESTOR'
@@ -201,11 +207,10 @@ export const authService = {
 
   async sendRegistrationOtp(phoneNumber: string): Promise<void> {
     validatePhoneNumber(phoneNumber);
-    await new Promise<void>((resolve) => setTimeout(resolve, 150));
   },
 
   async confirmRegistrationOtp(code: string): Promise<void> {
-    if (code !== REGISTRATION_TEST_OTP) throw new AuthError('INVALID_OTP');
+    if (!/^\d{6}$/.test(code)) throw new AuthError('INVALID_OTP');
   },
 
   async confirmPhoneVerification(
@@ -240,7 +245,7 @@ export const authService = {
   async login(input: LoginInput): Promise<AuthSession> {
     const response = await post<ApiSession>('/api/v1/auth/login', {
       password: input.password,
-      phoneNumber: validatePhoneNumber(input.phoneNumber),
+      phoneNumber: normalizeLoginIdentifier(input.phoneNumber),
     });
     const session = toAuthSession(response);
     await persistSession(session);
@@ -259,12 +264,7 @@ export const authService = {
     }
 
     try {
-      const response = await post<ApiSession>('/api/v1/auth/refresh', {
-        refreshToken: storedSession.refreshToken,
-      });
-      const refreshedSession = toAuthSession(response);
-      await persistSession(refreshedSession);
-      return refreshedSession;
+      return await this.refreshStoredSession(storedSession);
     } catch (error) {
       if (
         error instanceof AuthError &&
@@ -275,6 +275,20 @@ export const authService = {
       await secureTokenStorage.clearSession();
       return null;
     }
+  },
+
+  async refreshStoredSession(storedSession?: AuthSession): Promise<AuthSession> {
+    const currentSession = storedSession ?? (await readStoredSession());
+    if (!currentSession) throw new AuthError('INVALID_CREDENTIALS');
+
+    return this.refreshWithToken(currentSession.refreshToken);
+  },
+
+  async refreshWithToken(refreshToken: string): Promise<AuthSession> {
+    const response = await post<ApiSession>('/api/v1/auth/refresh', { refreshToken });
+    const session = toAuthSession(response);
+    await persistSession(session);
+    return session;
   },
 
   async logout() {

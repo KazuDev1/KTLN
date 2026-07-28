@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Fingerprint } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import {
@@ -14,8 +15,9 @@ import {
   AuthPhoneInput,
   AuthPrimaryButton,
 } from '@/features/auth/components/auth-ui';
-import { MOCK_AUTH_PASSWORD, MOCK_AUTH_PHONE_INPUT } from '@/features/auth/constants/mock-auth';
 import { useLogin } from '@/features/auth/hooks/use-login';
+import { biometricAuth } from '@/features/auth/services/biometric-auth';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { AuthError } from '@/features/auth/types/auth.types';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
@@ -27,8 +29,8 @@ import {
 } from '@/features/auth/schemas/login.schema';
 
 const DEFAULT_VALUES: LoginFormValues = {
-  password: MOCK_AUTH_PASSWORD,
-  phoneNumber: MOCK_AUTH_PHONE_INPUT,
+  password: 'TestClient123@',
+  phoneNumber: '0900000002',
 };
 
 function getLoginError(error: unknown) {
@@ -46,6 +48,7 @@ export function LoginForm() {
   const theme = useTheme();
   const { t } = useI18n();
   const login = useLogin();
+  const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
   const passwordRef = useRef<TextInput>(null);
   const [rememberMe, setRememberMe] = useState(false);
   const schema = useMemo(() => createLoginSchema(t), [t]);
@@ -55,10 +58,62 @@ export function LoginForm() {
     resolver: zodResolver(schema),
   });
 
+  useEffect(() => {
+    void form.trigger();
+  }, [form]);
+
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    biometricAuth.getStatus().then((status) => {
+      if (active) setBiometricEnabled(status.enabled);
+    }).catch(() => {
+      if (active) setBiometricEnabled(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function offerBiometricLogin(session: Awaited<ReturnType<typeof login.mutateAsync>>) {
+    const status = await biometricAuth.getStatus();
+    if (!status.available || status.enabled) return;
+    Alert.alert(
+      'Bật đăng nhập sinh trắc học?',
+      'Bạn có thể dùng vân tay hoặc khuôn mặt để đăng nhập nhanh ở những lần sau.',
+      [
+        { style: 'cancel', text: 'Để sau' },
+        {
+          onPress: () => {
+            void biometricAuth.enable(session).then((enabled) => {
+              setBiometricEnabled(enabled);
+            });
+          },
+          text: 'Bật',
+        },
+      ],
+    );
+  }
+
+  async function loginWithBiometrics() {
+    form.clearErrors('root');
+    try {
+      const session = await biometricAuth.login();
+      if (!session) {
+        form.setError('root', { message: 'Không thể đăng nhập bằng sinh trắc học. Vui lòng đăng nhập bằng mật khẩu.' });
+        return;
+      }
+      setAuthenticatedSession(session);
+      router.replace('/home');
+    } catch (error) {
+      form.setError('root', { message: getLoginError(error) });
+    }
+  }
+
   async function submit(values: LoginSubmitValues) {
     form.clearErrors('root');
     try {
-      await login.mutateAsync(values);
+      const session = await login.mutateAsync(values);
+      void offerBiometricLogin(session);
       router.replace('/home');
     } catch (error) {
       form.setError('root', { message: getLoginError(error) });
@@ -89,15 +144,13 @@ export function LoginForm() {
             name="phoneNumber"
             render={({ field, fieldState }) => (
               <AuthPhoneInput
-                autoCapitalize="none"
-                autoCorrect={false}
                 editable={!isSubmitting}
                 error={fieldState.error?.message}
-                label="Tài khoản / Số điện thoại"
+                label="Số điện thoại"
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
                 onSubmitEditing={() => passwordRef.current?.focus()}
-                placeholder="Nhập số điện thoại"
+                placeholder="0900 000 000"
                 returnKeyType="next"
                 value={field.value}
               />
@@ -145,6 +198,18 @@ export function LoginForm() {
           {isSubmitting ? 'Đang đăng nhập' : 'Đăng nhập'}
         </AuthPrimaryButton>
 
+        {biometricEnabled ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={isSubmitting}
+            onPress={loginWithBiometrics}
+            style={[styles.biometricButton, { borderColor: theme.border }]}
+          >
+            <Fingerprint color={theme.primary} size={18} />
+            <AppText color="primary" variant="link">Đăng nhập bằng sinh trắc học</AppText>
+          </Pressable>
+        ) : null}
+
         <View style={styles.registerRow}>
           <AppText color="mutedForeground" variant="caption">Chưa có tài khoản?</AppText>
           <Pressable
@@ -162,8 +227,9 @@ export function LoginForm() {
 
 const styles = StyleSheet.create({
   feedback: { borderRadius: radii.md, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  biometricButton: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44 },
   fields: { gap: spacing.sm },
   options: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   linkButton: { justifyContent: 'center', minHeight: 44 },
-  registerRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center' },
+  registerRow: { alignItems: 'center', alignSelf: 'stretch', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', width: '100%' },
 });

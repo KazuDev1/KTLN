@@ -20,8 +20,8 @@ export class LoginDto {
   @IsString()
   phoneNumber?: string;
 
-  @ApiProperty({ minLength: 8 })
+  @ApiProperty({ minLength: 1 })
   @IsString()
-  @MinLength(8)
+  @MinLength(1)
   password!: string;
 }

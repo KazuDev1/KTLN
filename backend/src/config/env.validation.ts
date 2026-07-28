@@ -50,7 +50,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     readOptionalString(config.IDENTITY_PROVIDER) ?? 'development';
   const fineractProvider =
     readOptionalString(config.FINERACT_PROVIDER) ?? 'development';
-  const ekycProvider = readOptionalString(config.EKYC_PROVIDER) ?? 'mock';
+  const ekycProvider = readOptionalString(config.EKYC_PROVIDER) ?? 'remote';
   const firebaseProjectId = readOptionalString(config.FIREBASE_PROJECT_ID);
   const firebaseClientEmail = readOptionalString(config.FIREBASE_CLIENT_EMAIL);
   const firebasePrivateKey = readOptionalString(config.FIREBASE_PRIVATE_KEY);
@@ -100,8 +100,10 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (nodeEnv === 'production' && fineractProvider !== 'fineract') {
     errors.push('FINERACT_PROVIDER must be fineract in production');
   }
-  if (nodeEnv === 'production' && ekycProvider === 'mock') {
-    errors.push('EKYC_PROVIDER cannot be mock in production');
+  if (ekycProvider !== 'remote') {
+    errors.push(
+      'EKYC_PROVIDER must be remote; simulated eKYC is not available at runtime',
+    );
   }
   if (nodeEnv === 'production') {
     if (!firebaseProjectId)
@@ -145,8 +147,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push('SEED_ADMIN_NAME must be at least 2 characters');
   }
 
-  if (seedAdminPassword !== undefined && seedAdminPassword.length < 8) {
-    errors.push('SEED_ADMIN_PASSWORD must be at least 8 characters');
+  if (
+    seedAdminPassword !== undefined &&
+    nodeEnv === 'production' &&
+    seedAdminPassword.length < 8
+  ) {
+    errors.push('SEED_ADMIN_PASSWORD must be at least 8 characters in production');
   }
 
   if (errors.length > 0) {

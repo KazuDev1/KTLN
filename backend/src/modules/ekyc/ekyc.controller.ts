@@ -15,7 +15,6 @@ import { EkycService } from './ekyc.service';
 import {
   ConsentDto,
   DocumentReferenceDto,
-  MockOutcomeDto,
   ProfileCorrectionDto,
   ProviderWebhookDto,
 } from './dto/ekyc.dto';
@@ -84,12 +83,6 @@ export class EkycController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.ekycService.getStatus(user.id);
-  }
-  @Post('dev/outcome') devOutcome(
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() input: MockOutcomeDto,
-  ) {
-    return this.ekycService.simulateOutcome(user.id, input.outcome);
   }
   @Public()
   @Post('webhooks/:provider')

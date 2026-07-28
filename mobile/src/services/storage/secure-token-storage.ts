@@ -57,6 +57,12 @@ export const secureTokenStorage = {
   async getUserJson() {
     return getItem(USER_KEY);
   },
+  async updateTokens(accessToken: string, refreshToken: string) {
+    await Promise.all([
+      setItem(ACCESS_TOKEN_KEY, accessToken),
+      setItem(REFRESH_TOKEN_KEY, refreshToken),
+    ]);
+  },
   async clearSession() {
     await Promise.all([deleteItem(ACCESS_TOKEN_KEY), deleteItem(REFRESH_TOKEN_KEY), deleteItem(USER_KEY)]);
   },

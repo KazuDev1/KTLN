@@ -1,182 +1,121 @@
 import { AuthUser } from '@/features/auth/types/auth.types';
-import { secureTokenStorage } from '@/services/storage/secure-token-storage';
+import { authenticatedRequest } from '@/services/api/authenticated-request';
+import { DocumentQualityResult, EkycProfile, EkycStep } from '@/features/ekyc/types/ekyc.types';
 
-import { DocumentQualityResult, EkycProfile, EkycStatus, EkycStep } from '@/features/ekyc/types/ekyc.types';
+type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
+type ApiProfile = {
+  citizenId?: string | null;
+  currentAddress?: string | null;
+  dateOfBirth?: string | null;
+  fullName?: string | null;
+  gender?: string | null;
+  issueDate?: string | null;
+  issuePlace?: string | null;
+  nationality?: string | null;
+  permanentAddress?: string | null;
+  rejectionReason?: string | null;
+  status: string;
+};
 
-const DELAY_MS = 450;
-
-function wait(ms = DELAY_MS) {
-  return new Promise<void>((resolve) => setTimeout(resolve, ms));
-}
-
-function createProfile(user: AuthUser): EkycProfile {
+function emptyProfile(user: AuthUser): EkycProfile {
   return {
-    id: `ekyc-${user.id}`,
-    userId: user.id,
-    status: 'not_started',
-    currentStep: 'introduction',
-    fullName: user.fullName,
-    dateOfBirth: '',
-    gender: '',
-    nationality: 'Việt Nam',
+    backDocumentUri: null,
     citizenId: '',
     citizenIdIssuedDate: '',
     citizenIdIssuedPlace: '',
-    permanentAddress: '',
     currentAddress: '',
-    phone: user.phoneNumber,
+    currentStep: 'introduction',
+    dataProcessingAccepted: false,
+    dateOfBirth: '',
     documentType: 'citizen_id_chip',
     frontDocumentUri: null,
-    backDocumentUri: null,
-    selfieUri: null,
-    ocrCompleted: false,
+    fullName: user.fullName,
+    gender: '',
+    id: user.id,
     livenessCompleted: false,
-    termsAccepted: false,
-    dataProcessingAccepted: false,
-    truthfulDeclarationAccepted: false,
-    submittedAt: null,
-    reviewedAt: null,
+    nationality: '',
+    ocrCompleted: false,
+    permanentAddress: '',
+    phone: user.phoneNumber,
     rejectionReason: null,
     retryCount: 0,
+    reviewedAt: null,
+    selfieUri: null,
+    status: 'not_started',
+    submittedAt: null,
+    termsAccepted: false,
+    truthfulDeclarationAccepted: false,
+    userId: user.id,
   };
 }
 
-async function persist(profile: EkycProfile) {
-  await secureTokenStorage.saveEkycProfile(profile.userId, JSON.stringify(profile));
-  return profile;
+function mapStatus(status: string): EkycProfile['status'] {
+  const normalized = status.toLowerCase();
+  if (normalized === 'manual_review') return 'pending';
+  if (['not_started', 'in_progress', 'submitted', 'pending', 'approved', 'rejected', 'expired'].includes(normalized)) return normalized as EkycProfile['status'];
+  return 'not_started';
 }
 
-function normalizeSavedProfile(user: AuthUser, saved: Partial<EkycProfile>) {
-  const profile = { ...createProfile(user), ...saved, phone: user.phoneNumber };
-  const legacyStep = saved.currentStep as string | undefined;
+function toIso(value: string | null | undefined): string { return value ? new Date(value).toISOString().slice(0, 10) : ''; }
 
-  if (profile.status === 'in_progress') {
-    if (!profile.frontDocumentUri) profile.currentStep = 'document-front';
-    else if (!profile.backDocumentUri) profile.currentStep = 'document-back';
-    else if (!profile.ocrCompleted) profile.currentStep = 'ocr-processing';
-    else if (legacyStep === 'selfie-introduction') profile.currentStep = 'selfie-capture';
-    else if (!profile.selfieUri || !profile.livenessCompleted) profile.currentStep = 'selfie-capture';
-    else if (legacyStep === 'personal-information' || legacyStep === 'document-type') profile.currentStep = 'review';
+function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfile): EkycProfile {
+  const base = current ?? emptyProfile(user);
+  const status = mapStatus(source.status);
+  return {
+    ...base,
+    citizenId: source.citizenId ?? '',
+    citizenIdIssuedDate: toIso(source.issueDate),
+    citizenIdIssuedPlace: source.issuePlace ?? '',
+    currentAddress: source.currentAddress ?? '',
+    fullName: source.fullName ?? base.fullName,
+    gender: source.gender ?? '',
+    nationality: source.nationality ?? '',
+    permanentAddress: source.permanentAddress ?? '',
+    rejectionReason: source.rejectionReason ?? null,
+    status,
+    dateOfBirth: toIso(source.dateOfBirth),
+    ocrCompleted: Boolean(source.fullName && source.citizenId),
+  };
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await authenticatedRequest(path, init);
+  const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
+  if (!response.ok || payload.success === false) throw new Error(typeof payload.error === 'string' ? payload.error : payload.error?.code ?? 'EKYC_REQUEST_FAILED');
+  return (payload.data ?? payload) as T;
+}
+
+async function profileFor(user: AuthUser, current?: EkycProfile): Promise<EkycProfile> {
+  try {
+    return mergeApiProfile(user, await request<ApiProfile>('/api/v1/ekyc/profile'), current);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
+      await request('/api/v1/ekyc/sessions', { method: 'POST' });
+      return mergeApiProfile(user, await request<ApiProfile>('/api/v1/ekyc/profile'), current);
+    }
+    throw error;
   }
-
-  return profile;
 }
-
-function mockAssetUri(userId: string, side: 'front' | 'back' | 'selfie') {
-  return `mock://ekyc/${userId}/${side}-${Date.now()}`;
-}
-
-const successfulQualityCheck: DocumentQualityResult = {
-  documentDetected: true,
-  fourCornersVisible: true,
-  notBlurry: true,
-  noGlare: true,
-  textReadable: true,
-};
 
 export const ekycService = {
-  async getEkycStatus(user: AuthUser) {
-    const raw = await secureTokenStorage.getEkycProfile(user.id);
-    if (!raw) return createProfile(user);
-
-    try {
-      const parsed = JSON.parse(raw) as Partial<EkycProfile>;
-      if (parsed.userId !== user.id || !parsed.status) return createProfile(user);
-      return normalizeSavedProfile(user, parsed);
-    } catch {
-      return createProfile(user);
-    }
-  },
-
-  async saveEkycDraft(profile: EkycProfile, currentStep?: EkycStep) {
-    await wait(180);
-    return persist({
-      ...profile,
-      currentStep: currentStep ?? profile.currentStep,
-      status: profile.status === 'not_started' ? 'in_progress' : profile.status,
-    });
-  },
-
-  async uploadDocumentFront(profile: EkycProfile) {
-    await wait();
-    return persist({ ...profile, frontDocumentUri: mockAssetUri(profile.userId, 'front'), status: 'in_progress' });
-  },
-
-  async uploadDocumentBack(profile: EkycProfile) {
-    await wait();
-    return persist({ ...profile, backDocumentUri: mockAssetUri(profile.userId, 'back'), status: 'in_progress' });
-  },
-
-  async runDocumentQualityCheck() {
-    await wait(600);
-    return successfulQualityCheck;
-  },
-
-  async extractDocumentData(profile: EkycProfile) {
-    await wait(1_000);
-    // Development-only OCR fixture. A production OCR provider replaces this adapter.
-    return persist({
-      ...profile,
-      fullName: profile.fullName || 'Nguyễn Quang Huy',
-      dateOfBirth: '16/07/2000',
-      gender: 'Nam',
-      nationality: 'Việt Nam',
-      citizenId: '079203001234',
-      citizenIdIssuedDate: '12/04/2021',
-      citizenIdIssuedPlace: 'Cục Cảnh sát QLHC về TTXH',
-      permanentAddress: 'Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh',
-      currentAddress: profile.currentAddress || 'Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh',
-      ocrCompleted: true,
-      status: 'in_progress',
-    });
-  },
-
-  async submitSelfie(profile: EkycProfile) {
-    await wait();
-    return persist({ ...profile, selfieUri: mockAssetUri(profile.userId, 'selfie'), status: 'in_progress' });
-  },
-
-  async runLivenessCheck() {
-    await wait(850);
-    return true;
-  },
-
+  getEkycStatus: (user: AuthUser) => profileFor(user),
+  async saveEkycDraft(profile: EkycProfile, currentStep?: EkycStep) { return { ...profile, currentStep: currentStep ?? profile.currentStep }; },
+  async uploadDocumentFront(_profile: EkycProfile): Promise<EkycProfile> { throw new Error('EKYC_NATIVE_CAPTURE_UNAVAILABLE'); },
+  async uploadDocumentBack(_profile: EkycProfile): Promise<EkycProfile> { throw new Error('EKYC_NATIVE_CAPTURE_UNAVAILABLE'); },
+  async runDocumentQualityCheck(): Promise<DocumentQualityResult> { throw new Error('EKYC_NATIVE_CAPTURE_UNAVAILABLE'); },
+  async extractDocumentData(profile: EkycProfile) { return mergeApiProfile({ id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status }, await request<ApiProfile>('/api/v1/ekyc/ocr', { method: 'POST' }), profile); },
+  async submitSelfie(_profile: EkycProfile): Promise<EkycProfile> { throw new Error('EKYC_NATIVE_CAPTURE_UNAVAILABLE'); },
+  async runLivenessCheck(): Promise<boolean> { throw new Error('EKYC_NATIVE_CAPTURE_UNAVAILABLE'); },
   async submitEkyc(profile: EkycProfile) {
-    await wait(900);
-    return persist({
-      ...profile,
-      status: 'pending',
-      submittedAt: new Date().toISOString(),
-      currentStep: 'consent',
-      rejectionReason: null,
-    });
+    const result = await request<{ status: string }>('/api/v1/ekyc/submit', { method: 'POST' });
+    return { ...profile, currentStep: 'consent' as const, status: mapStatus(result.status), submittedAt: new Date().toISOString() };
   },
-
   async refreshEkycStatus(profile: EkycProfile) {
-    await wait(350);
-    return this.getEkycStatus({
-      id: profile.userId,
-      fullName: profile.fullName,
-      phoneNumber: profile.phone,
-      verificationStatus: 'verified',
-      role: 'borrower',
-      ekycStatus: profile.status,
-    });
+    const status = await request<{ status: string }>('/api/v1/ekyc/refresh-status', { method: 'POST' });
+    return { ...profile, status: mapStatus(status.status) };
   },
-
-  async setDevelopmentStatus(profile: EkycProfile, status: Extract<EkycStatus, 'approved' | 'rejected' | 'pending'>) {
-    if (!__DEV__) return profile;
-    await wait(200);
-    return persist({
-      ...profile,
-      status,
-      reviewedAt: status === 'approved' || status === 'rejected' ? new Date().toISOString() : null,
-      rejectionReason: status === 'rejected' ? 'Ảnh giấy tờ chưa đủ rõ. Vui lòng chụp lại trong điều kiện đủ sáng.' : null,
-    });
-  },
-
   async resetEkycFlow(user: AuthUser) {
-    await secureTokenStorage.clearEkycProfile(user.id);
-    return persist({ ...createProfile(user), retryCount: 1, status: 'in_progress' });
+    await request('/api/v1/ekyc/retry', { method: 'POST' });
+    return profileFor(user);
   },
 };

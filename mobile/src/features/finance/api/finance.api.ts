@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { authenticatedRequest } from '@/services/api/authenticated-request';
+
+type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
+
+export type ApiLoan = {
+  amount: string;
+  annualInterestRate: string;
+  fundedAmount: string;
+  id: string;
+  purpose: string;
+  status: string;
+  termMonths: number;
+};
+
+export type ApiInvestment = {
+  amount: string;
+  id: string;
+  loan: ApiLoan | null;
+  loanId: string;
+  status: string;
+};
+
+export type ApiPayment = {
+  amount: string;
+  createdAt: string;
+  id: string;
+  loanId: string | null;
+  status: string;
+  type: string;
+};
+
+export type ApiNotification = {
+  body: string;
+  createdAt: string;
+  id: string;
+  readAt: string | null;
+  title: string;
+  type: string;
+};
+
+export class FinanceApiError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(code);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await authenticatedRequest(path, init);
+  const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
+  if (!response.ok || payload.success === false) {
+    const error = typeof payload.error === 'string' ? payload.error : payload.error?.code;
+    throw new FinanceApiError(response.status, error ?? 'REQUEST_FAILED');
+  }
+  return (payload.data ?? payload) as T;
+}
+
+export const financeApi = {
+  borrowerLoans: () => request<ApiLoan[]>('/api/v1/borrower/loans'),
+  createInvestment: (loanId: string, amount: number) => request<ApiInvestment>('/api/v1/investor/investments', {
+    body: JSON.stringify({ amount, loanId }),
+    method: 'POST',
+  }),
+  createLoan: (amount: number, purpose: string, termMonths: number) => request<ApiLoan>('/api/v1/borrower/loans', {
+    body: JSON.stringify({ amount, purpose, termMonths }),
+    method: 'POST',
+  }),
+  investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),
+  marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
+  notifications: () => request<ApiNotification[]>('/api/v1/notifications'),
+  payments: () => request<ApiPayment[]>('/api/v1/payments'),
+  requestRepayment: (loanId: string, amount: number) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ amount, loanId }),
+    method: 'POST',
+  }),
+};
+
+export function useFinanceResource<T>(load: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
+  const reload = useCallback(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void load()
+      .then((value) => { if (active) setData(value); })
+      .catch((reason: unknown) => { if (active) setError(reason); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [load]);
+
+  useEffect(() => reload(), [reload]);
+  return { data, error, loading, reload };
+}
+
+export function apiErrorMessage(error: unknown): string {
+  if (error instanceof FinanceApiError) {
+    if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    if (error.status === 403) return 'Tài khoản không có quyền xem dữ liệu này.';
+    if (error.status === 0) return 'Chưa cấu hình địa chỉ API cho ứng dụng.';
+  }
+  return 'Không thể kết nối máy chủ. Vui lòng thử lại.';
+}

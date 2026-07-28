@@ -8,7 +8,6 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { useTheme } from '@/hooks/use-theme';
 
 export function IdentityIntroScreen() {
   const router = useRouter();
@@ -34,7 +33,7 @@ export function IdentityIntroScreen() {
 
 export function IdentityVerificationScreen() {
   const router = useRouter();
-  const [name, setName] = useState('Nguyễn Minh Khang');
+  const [name, setName] = useState('');
   const [idNumber, setIdNumber] = useState('');
   const valid = name.trim().length > 1 && idNumber.length >= 9;
 
@@ -60,18 +59,17 @@ export function IdentityVerificationScreen() {
 
 export function IdentityResultScreen() {
   const router = useRouter();
-  const theme = useTheme();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   return (
     <AppScreen title="Kết quả xác minh">
       <InfoCard style={styles.result}>
-        <CheckCircle2 color={theme.success} size={46} />
-        <AppText variant="title">Hồ sơ đã được duyệt</AppText>
+        <CheckCircle2 size={46} />
+        <AppText variant="title">Chưa có kết quả xác minh</AppText>
         <AppText color="mutedForeground" style={styles.center} variant="body">
-          Danh tính của bạn đã được xác minh. Bạn có thể sử dụng đầy đủ tính năng vay và đầu tư.
+          Kết quả eKYC chỉ được hiển thị sau khi hệ thống nhận phản hồi từ nhà cung cấp xác minh.
         </AppText>
-        <StatusBadge label="Đã xác minh" tone="success" />
+        <StatusBadge label="Chưa xác minh" tone="warning" />
       </InfoCard>
       <AppButton onPress={() => router.replace(isAuthenticated ? '/home' : '/login')}>
         {isAuthenticated ? 'Về trang chủ' : 'Đăng nhập để tiếp tục'}

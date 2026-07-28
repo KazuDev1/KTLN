@@ -5,7 +5,7 @@ import { Animated, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { useToast } from '@/components/ui/toast';
-import { authService, REGISTRATION_TEST_OTP } from '@/features/auth/api/auth.api';
+import { authService } from '@/features/auth/api/auth.api';
 import {
   AuthCard,
   AuthHeader,
@@ -21,6 +21,7 @@ import { radii, spacing } from '@/theme/tokens';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
+const TEST_REGISTRATION_OTP = '123456';
 
 function readParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -71,7 +72,7 @@ function OtpInputs({ digits, disabled, error, onChange }: {
             if (nativeEvent.key === 'Backspace' && !digit && index > 0) refs.current[index - 1]?.focus();
           }}
           placeholder="-"
-          placeholderTextColor={theme.mutedForeground}
+          placeholderTextColor={theme.placeholder}
           style={[styles.otpDigit, { backgroundColor: theme.input, borderColor: error ? theme.destructive : theme.border, color: theme.inputForeground }]}
           textAlign="center"
           value={digit}
@@ -94,7 +95,11 @@ export function FirebaseOtpScreen() {
   const markOtpSent = useRegistrationStore((state) => state.markOtpSent);
   const setOtpError = useRegistrationStore((state) => state.setOtpError);
   const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
-  const [digits, setDigits] = useState(() => Array.from({ length: OTP_LENGTH }, () => ''));
+  const [digits, setDigits] = useState(() =>
+    readParam(flow) === 'registration'
+      ? TEST_REGISTRATION_OTP.split('')
+      : Array.from({ length: OTP_LENGTH }, () => ''),
+  );
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const [error, setError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -214,12 +219,6 @@ export function FirebaseOtpScreen() {
               : `Nhập mã xác thực đã gửi đến ${maskPhoneNumber(verifiedPhoneNumber)}.`}
             title="Nhập mã xác thực"
           />
-          {purpose === 'registration' ? (
-            <View style={[styles.testCode, { backgroundColor: theme.input, borderColor: theme.border }]}>
-              <AppText color="mutedForeground" variant="caption">OTP TEST</AppText>
-              <AppText color="primary" style={styles.testCodeValue} variant="title">{REGISTRATION_TEST_OTP}</AppText>
-            </View>
-          ) : null}
           <OtpInputs digits={digits} disabled={isSubmitting} error={Boolean(error)} onChange={setDigits} />
           <AppText color="mutedForeground" style={styles.center} variant="caption">
             {secondsLeft > 0 ? `Có thể gửi lại sau ${formatCountdown(secondsLeft)}` : 'Bạn chưa nhận được mã?'}
@@ -247,7 +246,5 @@ const styles = StyleSheet.create({
   successBadge: { borderRadius: 28, height: 56, width: 56 },
   successCard: { alignItems: 'center' },
   stepBadge: { alignItems: 'center', alignSelf: 'center', borderRadius: radii.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: 7 },
-  testCode: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, gap: 2, padding: spacing.sm },
-  testCodeValue: { letterSpacing: 6 },
   resendButton: { justifyContent: 'center', minHeight: 44 },
 });

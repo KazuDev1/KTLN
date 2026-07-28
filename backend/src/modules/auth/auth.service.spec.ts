@@ -1,9 +1,12 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Permission } from '@common/constants/permission.constant';
 import { Role } from '@common/constants/role.constant';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
 import { InMemoryUserRepository } from '@modules/users/repositories/in-memory-user.repository';
+import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.service';
+import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
 import { AuthService } from './auth.service';
 
 class TestPasswordHasher implements PasswordHasher {
@@ -26,6 +29,9 @@ describe('AuthService', () => {
     userRepository = new InMemoryUserRepository();
     authService = new AuthService(
       new JwtService({ secret: 'test-secret' }),
+      { get: jest.fn(() => 'development') } as unknown as ConfigService,
+      {} as KeycloakAccessTokenService,
+      {} as P2pAuthService,
       passwordHasher,
       userRepository,
     );

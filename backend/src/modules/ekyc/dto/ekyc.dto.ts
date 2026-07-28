@@ -46,11 +46,6 @@ export class ConsentDto {
   accepted!: boolean;
 }
 
-export class MockOutcomeDto {
-  @IsString()
-  outcome!: 'APPROVED' | 'REJECTED' | 'MANUAL_REVIEW';
-}
-
 export class ProviderWebhookDto {
   @IsString()
   eventId!: string;

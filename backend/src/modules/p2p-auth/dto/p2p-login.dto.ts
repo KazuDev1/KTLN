@@ -6,8 +6,8 @@ export class P2pLoginDto {
   @IsString()
   phoneNumber!: string;
 
-  @ApiProperty({ minLength: 12 })
+  @ApiProperty({ minLength: 1 })
   @IsString()
-  @MinLength(12)
+  @MinLength(1)
   password!: string;
 }

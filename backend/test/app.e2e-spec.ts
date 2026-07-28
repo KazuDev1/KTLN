@@ -21,10 +21,12 @@ import {
 import { seedAuthData } from '../src/infrastructure/database/seeds/auth.seed';
 import { AppModule } from '../src/app.module';
 
+const testDbName = `p2p_lending_e2e_${process.pid}`;
+
 process.env.MONGODB_URI =
   process.env.TEST_MONGODB_URI ??
-  'mongodb://127.0.0.1:27017/p2p_lending_test?replicaSet=rs0';
-process.env.MONGODB_DB_NAME = 'p2p_lending_test';
+  `mongodb://127.0.0.1:27017/${testDbName}?replicaSet=rs0`;
+process.env.MONGODB_DB_NAME = testDbName;
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'e2e-jwt-secret';
 process.env.NODE_ENV = 'test';
 
@@ -50,6 +52,15 @@ describe('Backend API (e2e)', () => {
       PermissionDefinition.name,
     );
     refreshTokens = connection.model<RefreshToken>(RefreshToken.name);
+  });
+
+  afterAll(async () => {
+    if (connection?.db) {
+      await connection.dropDatabase();
+    }
+    if (connection?.readyState === 1) {
+      await connection.close();
+    }
   });
 
   beforeEach(async () => {

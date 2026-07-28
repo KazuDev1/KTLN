@@ -25,7 +25,7 @@ export const seedConfig = registerAs('seed', () => ({
 }));
 
 export const integrationsConfig = registerAs('integrations', () => ({
-  ekycProvider: process.env.EKYC_PROVIDER ?? 'mock',
+  ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
   identityProvider: process.env.IDENTITY_PROVIDER ?? 'development',
 }));

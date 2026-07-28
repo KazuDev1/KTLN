@@ -23,7 +23,7 @@ import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppText } from '@/components/ui/app-text';
-import { sanitizePhoneInput } from '@/features/auth/utils/normalize-phone-number';
+import { formatPhoneInputDisplay, sanitizePhoneInput } from '@/features/auth/utils/normalize-phone-number';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';
 
@@ -227,7 +227,7 @@ export const AuthInput = forwardRef<TextInput, AuthInputProps>(function AuthInpu
             setFocused(true);
             onFocus?.(event);
           }}
-          placeholderTextColor={theme.mutedForeground}
+          placeholderTextColor={theme.placeholder}
           selectionColor={theme.focusRing}
           style={[styles.input, { color: theme.inputForeground }, style]}
         />
@@ -241,10 +241,14 @@ export const AuthInput = forwardRef<TextInput, AuthInputProps>(function AuthInpu
 export const AuthPhoneInput = forwardRef<TextInput, Omit<AuthInputProps, 'icon'>>(
   function AuthPhoneInput({ onChangeText, ...props }, ref) {
     const theme = useTheme();
+    const displayValue = typeof props.value === 'string'
+      ? formatPhoneInputDisplay(props.value)
+      : props.value;
 
     return (
       <AuthInput
         {...props}
+        value={displayValue}
         ref={ref}
         autoComplete="tel"
         icon={

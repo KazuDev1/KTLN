@@ -33,6 +33,7 @@ import {
 import type {
   FineractClientApi,
   IdentityProviderClient,
+  IdentityTokenSet,
 } from '@integrations/integration.types';
 import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
 import { P2pLoginDto } from './dto/p2p-login.dto';
@@ -140,7 +141,11 @@ export class P2pAuthService {
             idempotencyKey: input.idempotencyKey ?? null,
             lastErrorCode: null,
           },
-          $setOnInsert: { correlationId: randomUUID(), userId: user.id },
+          $setOnInsert: {
+            correlationId: randomUUID(),
+            id: randomUUID(),
+            userId: user.id,
+          },
         },
         { returnDocument: 'after', runValidators: true, upsert: true },
       )
@@ -175,10 +180,14 @@ export class P2pAuthService {
         ),
       ]);
 
-      const fineract = user.fineractClientId
+      const provisionedFineractClient = user.fineractClientId
         ? {
             accountNo: user.fineractAccountNo ?? undefined,
+            activatedAt: user.fineractActivatedAt,
+            externalId: user.fineractExternalId ?? user.id,
             id: user.fineractClientId,
+            officeId: user.fineractOfficeId,
+            status: user.fineractStatus,
           }
         : ((await this.fineractClient.findClientByExternalId(user.id)) ??
           (await this.fineractClient.createClient({
@@ -186,6 +195,30 @@ export class P2pAuthService {
             externalId: user.id,
             fullName: user.fullName,
             phoneNumber,
+          })));
+
+      const fineract = this.isFineractClientActive(provisionedFineractClient)
+        ? provisionedFineractClient
+        : {
+            ...provisionedFineractClient,
+            ...(await this.fineractClient.activateClient(
+              provisionedFineractClient.id,
+            )),
+          };
+      const savingsProduct = await this.resolveSavingsProduct();
+      const savings = user.fineractSavingsAccountId
+        ? {
+            id: user.fineractSavingsAccountId,
+            productId:
+              user.fineractSavingsProductId ?? savingsProduct.id,
+          }
+        : ((await this.fineractClient.findSavingsAccount(
+            fineract.id,
+            savingsProduct.id,
+          )) ??
+          (await this.fineractClient.createSavingsAccount({
+            clientId: fineract.id,
+            productId: savingsProduct.id,
           })));
 
       const updated = await this.transactions.runInTransaction(
@@ -200,7 +233,7 @@ export class P2pAuthService {
                 $set: {
                   passwordHash: await this.passwordHasher.hash(input.password),
                 },
-                $setOnInsert: { userId: user.id },
+                $setOnInsert: { id: randomUUID(), userId: user.id },
               },
               { runValidators: true, session, upsert: true },
             );
@@ -222,7 +255,13 @@ export class P2pAuthService {
                 $set: {
                   enabled: true,
                   fineractAccountNo: fineract.accountNo ?? null,
+                  fineractActivatedAt: fineract.activatedAt ?? new Date(),
                   fineractClientId: fineract.id,
+                  fineractExternalId: fineract.externalId ?? user.id,
+                  fineractOfficeId: fineract.officeId ?? null,
+                  fineractSavingsAccountId: savings.id,
+                  fineractSavingsProductId: savings.productId,
+                  fineractStatus: fineract.status ?? 'ACTIVE',
                   phoneVerified: true,
                   status: 'ACTIVE',
                 },
@@ -330,30 +369,52 @@ export class P2pAuthService {
   }
 
   async login(input: P2pLoginDto) {
-    const phoneNumber = normalizeVietnamesePhoneNumber(input.phoneNumber);
-    const user = await this.users.findOne({ phoneNumber }).exec();
+    const loginId = input.phoneNumber.trim();
+    let phoneNumber: string | null = null;
+    try {
+      phoneNumber = normalizeVietnamesePhoneNumber(loginId);
+    } catch {
+      // Development accounts may authenticate with their explicit username.
+    }
+    const user = await this.users
+      .findOne({
+        $or: [
+          ...(phoneNumber ? [{ phoneNumber }] : []),
+          { username: loginId.toLowerCase() },
+        ],
+      })
+      .exec();
     if (!user || !user.enabled || user.status !== 'ACTIVE') {
       throw this.invalidCredentials();
     }
-    if (
-      this.config.get<string>('integrations.identityProvider') !== 'development'
-    ) {
-      throw new ServiceUnavailableException({
-        error: 'KEYCLOAK_UNAVAILABLE',
-        message: 'Đăng nhập phải được thực hiện bằng Keycloak PKCE',
-      });
-    }
-    const credential = await this.developmentCredentials
-      .findOne({ userId: user.id })
-      .select('+passwordHash')
-      .exec();
-    if (
-      !credential ||
-      !(await this.passwordHasher.compare(
-        input.password,
-        credential.passwordHash,
-      ))
-    ) {
+    const usesDevelopmentIdentity =
+      this.config.get<string>('integrations.identityProvider') === 'development';
+    const credential = usesDevelopmentIdentity
+      ? await this.developmentCredentials
+          .findOne({ userId: user.id })
+          .select('+passwordHash')
+          .exec()
+      : null;
+    const keycloakTokens = usesDevelopmentIdentity
+      ? null
+      : await this.identityProvider.authenticateUser({
+          password: input.password,
+          phoneNumber: user.phoneNumber,
+        });
+    const validPassword = usesDevelopmentIdentity
+      ? Boolean(
+          credential &&
+            (await this.passwordHasher.compare(
+              input.password,
+              credential.passwordHash,
+            )),
+        )
+      : Boolean(
+          keycloakTokens &&
+            user.keycloakUserId &&
+            keycloakTokens.subject === user.keycloakUserId,
+        );
+    if (!validPassword) {
       await this.audit(user.id, 'LOGIN', 'P2P_USER', user.id, 'FAILED');
       throw this.invalidCredentials();
     }
@@ -362,10 +423,23 @@ export class P2pAuthService {
       { $set: { lastLoginAt: new Date() } },
     );
     await this.audit(user.id, 'LOGIN', 'P2P_USER', user.id, 'SUCCESS');
-    return this.issueTokenPair(user);
+    return usesDevelopmentIdentity
+      ? this.issueTokenPair(user)
+      : this.keycloakTokenResponse(user, keycloakTokens as IdentityTokenSet);
   }
 
   async refresh(refreshToken: string) {
+    if (!this.usesDevelopmentIdentity()) {
+      const tokens = await this.identityProvider.refreshUserToken(refreshToken);
+      if (!tokens) throw this.invalidCredentials();
+      const user = await this.users
+        .findOne({ keycloakUserId: tokens.subject })
+        .exec();
+      if (!user || !user.enabled || user.status !== 'ACTIVE') {
+        throw this.invalidCredentials();
+      }
+      return this.keycloakTokenResponse(user, tokens);
+    }
     const payload = await this.verifyRefreshToken(refreshToken);
     const user = await this.users.findOne({ id: payload.sub }).exec();
     if (!user || !user.enabled || user.status !== 'ACTIVE') {
@@ -391,6 +465,16 @@ export class P2pAuthService {
   async logout(
     refreshToken?: string,
   ): Promise<{ message: string; success: boolean }> {
+    if (!this.usesDevelopmentIdentity()) {
+      if (refreshToken) {
+        try {
+          await this.identityProvider.logout(refreshToken);
+        } catch {
+          // Logout remains idempotent and never exposes provider token state.
+        }
+      }
+      return { message: 'ÄÄƒng xuáº¥t thÃ nh cÃ´ng', success: true };
+    }
     if (refreshToken) {
       try {
         const payload = await this.verifyRefreshToken(refreshToken);
@@ -413,6 +497,14 @@ export class P2pAuthService {
   }
 
   async logoutAll(userId: string): Promise<{ success: boolean }> {
+    if (!this.usesDevelopmentIdentity()) {
+      const user = await this.users.findOne({ id: userId }).exec();
+      if (user?.keycloakUserId) {
+        await this.identityProvider.logoutAllSessions(user.keycloakUserId);
+      }
+      await this.audit(userId, 'LOGOUT_ALL', 'P2P_USER', userId, 'SUCCESS');
+      return { success: true };
+    }
     await this.refreshTokens.updateMany(
       { revokedAt: null, userId },
       { $set: { revokedAt: new Date() } },
@@ -430,6 +522,26 @@ export class P2pAuthService {
       });
     }
     return this.safeUser(user);
+  }
+
+  async tokenPayloadForKeycloakSubject(keycloakUserId: string) {
+    const user = await this.users.findOne({ keycloakUserId }).exec();
+    if (!user || !user.enabled || user.status !== 'ACTIVE') {
+      throw this.invalidCredentials();
+    }
+    const roles = user.roles;
+    return {
+      permissions: this.permissionService.getGrantedPermissions(
+        user.ekycStatus,
+        roles,
+      ),
+      phoneNumber: user.phoneNumber,
+      role: this.canonicalRole(user.primaryRole),
+      roles,
+      status: user.status,
+      sub: user.id,
+      tokenType: 'access' as const,
+    };
   }
 
   private validateRegistration(input: RegisterDto): void {
@@ -492,11 +604,27 @@ export class P2pAuthService {
     };
   }
 
+  private keycloakTokenResponse(
+    user: P2pUserDocument,
+    tokens: IdentityTokenSet,
+  ) {
+    return {
+      accessToken: tokens.accessToken,
+      expiresIn: tokens.expiresIn,
+      nextAction: this.permissionService.getNextAction(user.ekycStatus),
+      refreshExpiresIn: tokens.refreshExpiresIn,
+      refreshToken: tokens.refreshToken,
+      tokenType: tokens.tokenType,
+      user: this.safeUser(user),
+    };
+  }
+
   private safeUser(user: P2pUserDocument) {
     return {
       createdAt: user.createdAt,
       ekycStatus: user.ekycStatus,
       fineractProvisioned: Boolean(user.fineractClientId),
+      fineractSavingsProvisioned: Boolean(user.fineractSavingsAccountId),
       fullName: user.fullName,
       id: user.id,
       keycloakProvisioned: Boolean(user.keycloakUserId),
@@ -552,6 +680,10 @@ export class P2pAuthService {
     });
   }
 
+  private usesDevelopmentIdentity(): boolean {
+    return this.config.get<string>('integrations.identityProvider') === 'development';
+  }
+
   private calculateAge(dateOfBirth: Date): number {
     const today = new Date();
     let age = today.getUTCFullYear() - dateOfBirth.getUTCFullYear();
@@ -563,6 +695,24 @@ export class P2pAuthService {
       age -= 1;
     }
     return age;
+  }
+
+  private isFineractClientActive(client: {
+    status?: string | null;
+  }): boolean {
+    return client.status?.toUpperCase() === 'ACTIVE';
+  }
+
+  private async resolveSavingsProduct(): Promise<{ id: string; name: string }> {
+    const products = await this.fineractClient.listSavingsProducts();
+    const product = products[0];
+    if (!product) {
+      throw new ServiceUnavailableException({
+        error: 'FINERACT_SAVINGS_PRODUCT_UNAVAILABLE',
+        message: 'Fineract chưa có savings product khả dụng',
+      });
+    }
+    return product;
   }
 
   private canonicalRole(role: P2pRoleCode): P2pRoleCode {
@@ -607,14 +757,14 @@ export class P2pAuthService {
     if (roles.includes('BORROWER')) {
       await this.borrowerProfiles.updateOne(
         { userId },
-        { $setOnInsert: { userId } },
+        { $setOnInsert: { id: randomUUID(), userId } },
         { session, upsert: true },
       );
     }
     if (roles.includes('INVESTOR') || roles.includes('LENDER')) {
       await this.investorProfiles.updateOne(
         { userId },
-        { $setOnInsert: { userId } },
+        { $setOnInsert: { id: randomUUID(), userId } },
         { session, upsert: true },
       );
     }

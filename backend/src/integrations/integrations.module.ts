@@ -3,13 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import {
   DevelopmentFineractClient,
   DevelopmentIdentityProviderClient,
-  MockEkycProviderClient,
 } from './development-adapters.service';
 import {
   FineractHttpClient,
   KeycloakIdentityProviderClient,
   RemoteEkycProviderClient,
 } from './http-adapters.service';
+import { KeycloakAccessTokenService } from './keycloak-access-token.service';
 import {
   EKYC_PROVIDER,
   FINERACT_CLIENT,
@@ -20,13 +20,18 @@ import {
 export class IntegrationsModule {
   static register(): DynamicModule {
     return {
-      exports: [IDENTITY_PROVIDER, FINERACT_CLIENT, EKYC_PROVIDER],
+      exports: [
+        IDENTITY_PROVIDER,
+        FINERACT_CLIENT,
+        EKYC_PROVIDER,
+        KeycloakAccessTokenService,
+      ],
       module: IntegrationsModule,
       providers: [
         DevelopmentIdentityProviderClient,
         DevelopmentFineractClient,
-        MockEkycProviderClient,
         KeycloakIdentityProviderClient,
+        KeycloakAccessTokenService,
         FineractHttpClient,
         RemoteEkycProviderClient,
         {
@@ -66,21 +71,9 @@ export class IntegrationsModule {
           },
         },
         {
-          inject: [
-            ConfigService,
-            MockEkycProviderClient,
-            RemoteEkycProviderClient,
-          ],
+          inject: [RemoteEkycProviderClient],
           provide: EKYC_PROVIDER,
-          useFactory: (
-            config: ConfigService,
-            mock: MockEkycProviderClient,
-            remote: RemoteEkycProviderClient,
-          ) => {
-            return config.get<string>('integrations.ekycProvider') === 'mock'
-              ? mock
-              : remote;
-          },
+          useFactory: (remote: RemoteEkycProviderClient) => remote,
         },
       ],
     };

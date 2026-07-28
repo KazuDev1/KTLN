@@ -7,54 +7,69 @@ export type AppTheme = {
   foreground: string;
   mutedForeground: string;
   primary: string;
+  primaryLight: string;
   primaryForeground: string;
   border: string;
+  divider: string;
   input: string;
   inputForeground: string;
+  placeholder: string;
   destructive: string;
   destructiveForeground: string;
   success: string;
   warning: string;
+  info: string;
   focusRing: string;
   shadow: string;
+  overlay: string;
 };
 
 export const appThemes: Record<AppColorScheme, AppTheme> = {
   light: {
-    background: '#F4F8FB',
+    background: '#F8F9FF',
     surface: '#FFFFFF',
     surfaceElevated: '#FFFFFF',
-    foreground: '#07111F',
-    mutedForeground: '#617086',
-    primary: '#0B84FF',
+    foreground: '#0F0F0F',
+    mutedForeground: '#6B7280',
+    primary: '#7C3AED',
+    primaryLight: '#EDE9FE',
     primaryForeground: '#FFFFFF',
-    border: '#D8E2EC',
-    input: '#EEF4FA',
-    inputForeground: '#07111F',
-    destructive: '#D92D20',
+    border: '#E5E7EB',
+    divider: '#E5E7EB',
+    input: '#FFFFFF',
+    inputForeground: '#0F0F0F',
+    placeholder: '#9CA3AF',
+    destructive: '#EF4444',
     destructiveForeground: '#FFFFFF',
-    success: '#067647',
-    warning: '#B54708',
-    focusRing: '#6DBBFF',
-    shadow: '#142033',
+    success: '#10B981',
+    warning: '#F59E0B',
+    info: '#3B82F6',
+    focusRing: '#A78BFA',
+    shadow: '#111827',
+    overlay: 'rgba(15, 15, 15, 0.56)',
   },
   dark: {
-    background: '#07111F',
-    surface: '#0B1627',
-    surfaceElevated: '#111F33',
-    foreground: '#F5F9FF',
-    mutedForeground: '#9BA9BC',
-    primary: '#63B3FF',
-    primaryForeground: '#06101E',
-    border: '#23344D',
-    input: '#0E1B2D',
-    inputForeground: '#F5F9FF',
-    destructive: '#FF6B6B',
-    destructiveForeground: '#200507',
-    success: '#4FD18B',
-    warning: '#F5B84B',
-    focusRing: '#7CC7FF',
-    shadow: '#020711',
+    background: '#0B0F1A',
+    surface: '#111827',
+    surfaceElevated: '#111827',
+    foreground: '#F9FAFB',
+    mutedForeground: '#9CA3AF',
+    primary: '#8B5CF6',
+    primaryLight: '#1E1B4B',
+    primaryForeground: '#FFFFFF',
+    border: '#1F2937',
+    divider: '#1F2937',
+    input: '#0F172A',
+    inputForeground: '#F9FAFB',
+    placeholder: '#6B7280',
+    destructive: '#FF4444',
+    destructiveForeground: '#FFFFFF',
+    success: '#10B981',
+    warning: '#F59E0B',
+    info: '#3B82F6',
+    focusRing: '#A78BFA',
+    shadow: '#020617',
+    overlay: 'rgba(2, 6, 23, 0.72)',
   },
 };
 

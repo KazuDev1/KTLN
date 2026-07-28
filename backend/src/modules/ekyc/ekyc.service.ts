@@ -87,7 +87,7 @@ export class EkycService {
           $set: {
             provider: this.config.get<string>(
               'integrations.ekycProvider',
-              'mock',
+              'remote',
             ),
             providerReferenceId: providerSession.providerReferenceId,
             providerSessionId: providerSession.providerSessionId,
@@ -339,52 +339,6 @@ export class EkycService {
     return this.createSession(userId);
   }
 
-  async simulateOutcome(
-    userId: string,
-    outcome: 'APPROVED' | 'REJECTED' | 'MANUAL_REVIEW',
-  ) {
-    this.assertDevelopment();
-    const profile = await this.profileForUser(userId);
-    const session = await this.sessions
-      .findOne({ profileId: profile.id })
-      .sort({ createdAt: -1 })
-      .exec();
-    if (!session) throw this.sessionNotFound();
-    const rejection =
-      outcome === 'REJECTED'
-        ? {
-            rejectionCode: 'DOCUMENT_BLURRY',
-            rejectionReason: 'Hình ảnh giấy tờ chưa đủ rõ, vui lòng thử lại',
-          }
-        : { rejectionCode: null, rejectionReason: null };
-    await this.transactions.runInTransaction(async (mongoSession) => {
-      await this.profiles.updateOne(
-        { id: profile.id },
-        {
-          $set: {
-            ...rejection,
-            approvedAt: outcome === 'APPROVED' ? new Date() : null,
-            status: outcome,
-          },
-        },
-        { session: mongoSession },
-      );
-      await this.sessions.updateOne(
-        { id: session.id },
-        { $set: { status: outcome } },
-        { session: mongoSession },
-      );
-      await this.users.updateOne(
-        { id: userId },
-        { $set: { ekycStatus: outcome } },
-        { session: mongoSession },
-      );
-      return true;
-    });
-    await this.audit(userId, `EKYC_${outcome}`, profile.id, 'SUCCESS');
-    return { status: outcome };
-  }
-
   async handleWebhook(
     provider: string,
     signature: string | undefined,
@@ -536,18 +490,6 @@ export class EkycService {
 
   private hashCitizenId(value: string): string {
     return createHash('sha256').update(value).digest('hex');
-  }
-
-  private assertDevelopment(): void {
-    if (
-      this.config.get<string>('app.environment') === 'production' ||
-      this.config.get<string>('integrations.ekycProvider') !== 'mock'
-    ) {
-      throw new ForbiddenException({
-        error: 'ACCESS_DENIED',
-        message: 'Điều khiển mock chỉ khả dụng trong môi trường phát triển',
-      });
-    }
   }
 
   private assertWebhookSignature(
