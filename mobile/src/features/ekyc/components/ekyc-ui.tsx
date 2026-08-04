@@ -28,7 +28,6 @@ import {
   Globe,
   Home,
   IdCard,
-  Image as ImageIcon,
   Info,
   MapPin,
   RefreshCw,
@@ -41,7 +40,7 @@ import {
   Users,
   X,
 } from 'lucide-react-native';
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { cloneElement, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -70,12 +69,14 @@ export function EkycStepLayout({
   title = 'Xác thực danh tính',
   subtitle = 'Nâng cấp giới hạn giao dịch lên 500 triệu/tháng',
   onBack,
+  scrollable = true,
 }: {
   children: ReactNode;
   step: EkycStep;
   title?: string;
   subtitle?: string;
   onBack?: () => void;
+  scrollable?: boolean;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -114,14 +115,20 @@ export function EkycStepLayout({
       </View>
 
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.page}>
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.compactContent}>{children}</View>
-          </ScrollView>
+          {scrollable ? (
+            <ScrollView
+              contentContainerStyle={styles.scrollContent}
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.compactContent}>{children}</View>
+            </ScrollView>
+          ) : (
+            <View style={styles.noScrollContent}>
+              <View style={styles.compactContent}>{children}</View>
+            </View>
+          )}
         </KeyboardAvoidingView>
       </View>
   );
@@ -223,18 +230,16 @@ export function DocumentCaptureFrame({
   side,
   uri,
   remoteAvailable,
-  onCapture,
+  onSelectSource,
   loading,
-  onRetake,
-  onPickGallery,
+  compact = false,
 }: {
   side: 'front' | 'back';
   uri: string | null;
   remoteAvailable: boolean;
-  onCapture: () => void;
+  onSelectSource: () => void;
   loading?: boolean;
-  onRetake?: () => void;
-  onPickGallery?: () => void;
+  compact?: boolean;
 }) {
   const theme = useTheme();
   const hasImage = Boolean(uri || remoteAvailable);
@@ -244,6 +249,7 @@ export function DocumentCaptureFrame({
       <View
         style={[
           styles.uploadCard,
+          compact && styles.uploadCardCompact,
           { backgroundColor: theme.input, borderColor: hasImage ? theme.success : theme.border },
         ]}
       >
@@ -254,10 +260,15 @@ export function DocumentCaptureFrame({
             </AppText>
           </View>
           <View style={styles.grow}>
-            <AppText variant="bodyStrong">
+            <AppText style={styles.captureTitleCompact} variant="bodyStrong">
               {side === 'front' ? 'Mặt trước CCCD' : 'Mặt sau CCCD'}
             </AppText>
-            <AppText color="mutedForeground" numberOfLines={1} variant="caption">
+            <AppText
+              color="mutedForeground"
+              numberOfLines={1}
+              style={styles.captureSubtitleCompact}
+              variant="caption"
+            >
               CCCD gắn chip còn hạn
             </AppText>
           </View>
@@ -273,22 +284,38 @@ export function DocumentCaptureFrame({
 
         <Pressable
           accessibilityRole="button"
-          onPress={onCapture}
+          onPress={loading ? undefined : onSelectSource}
           style={[
             styles.uploadZone,
+            compact && styles.uploadZoneCompact,
             hasImage ? styles.uploadZoneActive : styles.uploadZoneEmpty,
             { borderColor: hasImage ? theme.success : theme.border },
           ]}
         >
           {loading ? (
             <View style={[styles.processingOverlay, { backgroundColor: theme.background }]}>
-              <ActivityIndicator color={theme.primary} size="large" />
-              <AppText variant="bodyStrong">AI đang trích xuất thông tin...</AppText>
+              <View style={styles.skeletonCaptureIcon} />
+              <View style={styles.skeletonCaptureCopy}>
+                <View
+                  style={[
+                    styles.skeletonLine,
+                    styles.skeletonTextLineMd,
+                    { backgroundColor: 'rgba(148,163,184,0.22)' },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.skeletonLine,
+                    styles.skeletonTextLineSm,
+                    { backgroundColor: 'rgba(148,163,184,0.16)' },
+                  ]}
+                />
+              </View>
             </View>
           ) : null}
 
           {hasImage && !loading ? (
-            <View style={styles.imageWrapper}>
+            <View style={[styles.imageWrapper, compact && styles.imageWrapperCompact]}>
               <EkycAuthImage
                 localUri={uri}
                 remoteAvailable={remoteAvailable}
@@ -315,7 +342,7 @@ export function DocumentCaptureFrame({
                 <IdCard color={theme.primary} size={26} />
               </View>
               <AppText style={styles.center} variant="bodyStrong">
-                Bấm để chụp hoặc tải ảnh
+                Chạm để chọn nguồn ảnh
               </AppText>
               <AppText color="mutedForeground" style={styles.center} variant="caption">
                 Ảnh rõ nét, không bị lóa sáng
@@ -333,32 +360,115 @@ export function DocumentCaptureFrame({
         </Pressable>
       </View>
 
-      {!hasImage ? (
-        <View style={styles.buttonActionGroup}>
-          <AppButton loading={loading} onPress={onCapture}>
-            {uri ? 'Chụp lại ảnh bằng camera' : 'Mở camera chụp ảnh'}
-          </AppButton>
+    </View>
+  );
+}
 
-          {onPickGallery ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={onPickGallery}
-              style={[styles.secondaryButton, { borderColor: theme.border, backgroundColor: theme.input }]}
-            >
-              <ImageIcon color={theme.primary} size={16} />
-              <AppText color="primary" variant="bodyStrong">
-                {uri ? 'Chọn lại từ thư viện' : 'Chọn ảnh từ thư viện'}
-              </AppText>
-            </TouchableOpacity>
-          ) : null}
+export function DocumentCaptureSkeleton() {
+  const theme = useTheme();
+  const pulseAnim = useRef(new Animated.Value(0.55)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.55, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+
+    loop.start();
+    return () => loop.stop();
+  }, [pulseAnim]);
+
+  return (
+    <View style={styles.captureWrap}>
+      <View style={[styles.uploadCard, styles.uploadCardCompact, { backgroundColor: theme.input, borderColor: theme.border }]}>
+        <View style={styles.uploadCardHeader}>
+          <Animated.View
+            style={[
+              styles.skeletonBadge,
+              { backgroundColor: 'rgba(148,163,184,0.22)', opacity: pulseAnim },
+            ]}
+          />
+          <View style={styles.grow}>
+            <Animated.View
+              style={[
+                styles.skeletonLine,
+                styles.skeletonTextLineLg,
+                { backgroundColor: 'rgba(148,163,184,0.18)', opacity: pulseAnim },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.skeletonLine,
+                styles.skeletonTextLineSm,
+                { backgroundColor: 'rgba(148,163,184,0.14)', opacity: pulseAnim },
+              ]}
+            />
+          </View>
+          <Animated.View
+            style={[
+              styles.skeletonChip,
+              { backgroundColor: 'rgba(148,163,184,0.16)', opacity: pulseAnim },
+            ]}
+          />
         </View>
-      ) : null}
+
+        <View style={[styles.skeletonCaptureZone, styles.skeletonCaptureZoneCompact, { borderColor: theme.border }]}>
+          <Animated.View
+            style={[
+              styles.skeletonCaptureContent,
+              { backgroundColor: 'rgba(148,163,184,0.10)', opacity: pulseAnim },
+            ]}
+          >
+            <View style={styles.skeletonCaptureIcon} />
+            <View style={styles.skeletonCaptureCopy}>
+              <View style={[styles.skeletonLine, styles.skeletonTextLineMd]} />
+              <View style={[styles.skeletonLine, styles.skeletonTextLineSm]} />
+            </View>
+            <View style={styles.skeletonCornerWrap}>
+              <View style={[styles.corner, styles.cornerTL, { borderColor: 'rgba(148,163,184,0.32)' }]} />
+              <View style={[styles.corner, styles.cornerTR, { borderColor: 'rgba(148,163,184,0.32)' }]} />
+              <View style={[styles.corner, styles.cornerBL, { borderColor: 'rgba(148,163,184,0.32)' }]} />
+              <View style={[styles.corner, styles.cornerBR, { borderColor: 'rgba(148,163,184,0.32)' }]} />
+            </View>
+          </Animated.View>
+        </View>
+      </View>
+
+      <View style={[styles.skeletonOcrCard, { backgroundColor: theme.input, borderColor: theme.border }]}>
+        <View style={styles.skeletonOcrHeader}>
+          <Animated.View style={[styles.skeletonOcrIcon, { opacity: pulseAnim }]} />
+          <View style={styles.grow}>
+            <Animated.View style={[styles.skeletonLine, styles.skeletonTextLineLg, { opacity: pulseAnim }]} />
+            <Animated.View style={[styles.skeletonLine, styles.skeletonTextLineSm, { opacity: pulseAnim }]} />
+          </View>
+        </View>
+        {Array.from({ length: 7 }).map((_, index) => (
+          <View key={index} style={styles.skeletonOcrRow}>
+            <Animated.View style={[styles.skeletonOcrLabel, { opacity: pulseAnim }]} />
+            <Animated.View style={[styles.skeletonOcrValue, { opacity: pulseAnim }]} />
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.buttonActionGroup}>
+        <Animated.View
+          style={[
+            styles.skeletonPrimaryButton,
+            { backgroundColor: 'rgba(148,163,184,0.18)', opacity: pulseAnim },
+          ]}
+        />
+      </View>
     </View>
   );
 }
 
 export function AiOcrPreviewCard({
   data,
+  compact = false,
+  side = 'front',
+  title = 'Thông tin cá nhân',
 }: {
   data: {
     citizenId?: string | null;
@@ -368,48 +478,72 @@ export function AiOcrPreviewCard({
     gender?: string | null;
     nationality?: string | null;
     permanentAddress?: string | null;
+    citizenIdIssuedDate?: string | null;
+    citizenIdIssuedPlace?: string | null;
   };
+  compact?: boolean;
+  side?: 'front' | 'back';
+  title?: string;
 }) {
   const theme = useTheme();
-  if (!data.fullName && !data.citizenId) return null;
+  if (side === 'front' && !data.fullName && !data.citizenId) return null;
+  if (side === 'back' && !data.citizenIdIssuedDate && !data.citizenIdIssuedPlace && !data.permanentAddress) return null;
 
-  const rows = [
-    {
-      icon: <Contact color="#6B7280" size={18} />,
-      label: 'Tên',
-      value: data.fullName || 'Chưa cập nhật',
-    },
-    {
-      icon: <Users color="#6B7280" size={18} />,
-      label: 'Giới tính',
-      value: data.gender ? (data.gender === 'male' || data.gender === 'MALE' || data.gender === 'Nam' ? 'Nam' : 'Nữ') : 'Chưa cập nhật',
-    },
-    {
-      icon: <Calendar color="#6B7280" size={18} />,
-      label: 'Ngày sinh',
-      value: data.dateOfBirth || 'Chưa cập nhật',
-    },
-    {
-      icon: <IdCard color="#6B7280" size={18} />,
-      label: 'CMND/CCCD',
-      value: data.citizenId || 'Chưa cập nhật',
-    },
-    {
-      icon: <Globe color="#6B7280" size={18} />,
-      label: 'Quốc gia',
-      value: data.nationality || 'Việt Nam',
-    },
-    {
-      icon: <Home color="#6B7280" size={18} />,
-      label: 'Địa chỉ cư trú',
-      value: data.currentAddress || 'Chưa cập nhật',
-    },
-    {
-      icon: <MapPin color="#6B7280" size={18} />,
-      label: 'Địa chỉ thường trú',
-      value: data.permanentAddress || 'Chưa cập nhật',
-    },
-  ];
+  const rows = side === 'back'
+    ? [
+        {
+          icon: <Calendar color="#6B7280" size={18} />,
+          label: 'Ngày cấp',
+          value: data.citizenIdIssuedDate || 'Chưa cập nhật',
+        },
+        {
+          icon: <MapPin color="#6B7280" size={18} />,
+          label: 'Nơi cấp',
+          value: data.citizenIdIssuedPlace || 'Chưa cập nhật',
+        },
+        {
+          icon: <Home color="#6B7280" size={18} />,
+          label: 'Địa chỉ thường trú',
+          value: data.permanentAddress || 'Chưa cập nhật',
+        },
+      ]
+    : [
+        {
+          icon: <Contact color="#6B7280" size={18} />,
+          label: 'Tên',
+          value: data.fullName || 'Chưa cập nhật',
+        },
+        {
+          icon: <Users color="#6B7280" size={18} />,
+          label: 'Giới tính',
+          value: data.gender ? (data.gender === 'male' || data.gender === 'MALE' || data.gender === 'Nam' ? 'Nam' : 'Nữ') : 'Chưa cập nhật',
+        },
+        {
+          icon: <Calendar color="#6B7280" size={18} />,
+          label: 'Ngày sinh',
+          value: data.dateOfBirth || 'Chưa cập nhật',
+        },
+        {
+          icon: <IdCard color="#6B7280" size={18} />,
+          label: 'CMND/CCCD',
+          value: data.citizenId || 'Chưa cập nhật',
+        },
+        {
+          icon: <Globe color="#6B7280" size={18} />,
+          label: 'Quốc gia',
+          value: data.nationality || 'Việt Nam',
+        },
+        {
+          icon: <Home color="#6B7280" size={18} />,
+          label: 'Địa chỉ cư trú',
+          value: data.currentAddress || 'Chưa cập nhật',
+        },
+        {
+          icon: <MapPin color="#6B7280" size={18} />,
+          label: 'Địa chỉ thường trú',
+          value: data.permanentAddress || 'Chưa cập nhật',
+        },
+      ];
 
   return (
     <View
@@ -418,7 +552,7 @@ export function AiOcrPreviewCard({
         borderColor: theme.border,
         borderRadius: 16,
         borderWidth: 1,
-        padding: 16,
+        padding: compact ? 12 : 16,
         width: '100%',
         marginTop: 2,
         marginBottom: 0,
@@ -430,7 +564,7 @@ export function AiOcrPreviewCard({
           alignItems: 'center',
           flexDirection: 'row',
           justifyContent: 'space-between',
-          marginBottom: 12,
+          marginBottom: compact ? 8 : 12,
         }}
       >
         <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
@@ -438,18 +572,18 @@ export function AiOcrPreviewCard({
             style={{
               backgroundColor: '#EFF6FF',
               borderRadius: 10,
-              marginRight: 12,
-              padding: 8,
+              marginRight: compact ? 9 : 12,
+              padding: compact ? 6 : 8,
             }}
           >
-            <ShieldCheck color="#2563EB" size={22} />
+            <ShieldCheck color="#2563EB" size={compact ? 18 : 22} />
           </View>
           <View style={{ flex: 1 }}>
             <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-              Thông tin cá nhân
+              {title}
             </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
-              Xác thực giúp bảo vệ tài khoản
+            <AppText color="mutedForeground" style={{ fontSize: compact ? 10 : 11 }} variant="caption">
+              {side === 'back' ? 'Dữ liệu trích xuất từ mặt sau CCCD' : 'Xác thực giúp bảo vệ tài khoản'}
             </AppText>
           </View>
         </View>
@@ -466,19 +600,19 @@ export function AiOcrPreviewCard({
               alignItems: 'center',
               flexDirection: 'row',
               justifyContent: 'space-between',
-              paddingVertical: 12,
+              paddingVertical: compact ? 7 : 12,
             }}
           >
-            <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-              {row.icon}
-              <AppText color="mutedForeground" style={{ fontSize: 14 }} variant="body">
+            <View style={{ alignItems: 'center', flexDirection: 'row', gap: compact ? 7 : 10 }}>
+              {cloneElement(row.icon, { size: compact ? 15 : 18 })}
+              <AppText color="mutedForeground" style={{ fontSize: compact ? 11 : 12.5 }} variant="body">
                 {row.label}
               </AppText>
             </View>
             <AppText
               style={{
                 color: row.value === 'Chưa cập nhật' ? '#9CA3AF' : theme.foreground,
-                fontSize: 14,
+                fontSize: compact ? 11 : 12.5,
                 fontWeight: '600',
                 flex: 1,
                 textAlign: 'right',
@@ -828,6 +962,13 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 16,
   },
+  noScrollContent: {
+    flex: 1,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 16,
+  },
   compactContent: {
     alignSelf: 'center',
     gap: 8, // Reduced gaps for compact "ít khoảng trắng" layout
@@ -880,8 +1021,8 @@ const styles = StyleSheet.create({
   timelineCard: {
     borderRadius: 16,
     borderWidth: 1,
-    gap: 12,
-    padding: 14,
+    gap: 10,
+    padding: 12,
   },
   timelineCardTitle: {
     fontSize: 11,
@@ -891,22 +1032,22 @@ const styles = StyleSheet.create({
   timelineRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   timelineTrack: {
     alignItems: 'center',
-    width: 22,
+    width: 20,
   },
   stepCircleNumber: {
     alignItems: 'center',
-    borderRadius: 11,
+    borderRadius: 10,
     borderWidth: 1.2,
-    height: 22,
+    height: 20,
     justifyContent: 'center',
-    width: 22,
+    width: 20,
   },
   stepNumberText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '700',
   },
   timelineLine: {
@@ -917,17 +1058,17 @@ const styles = StyleSheet.create({
   },
   stepIconBox: {
     alignItems: 'center',
-    borderRadius: 10,
-    height: 34,
+    borderRadius: 9,
+    height: 32,
     justifyContent: 'center',
-    width: 34,
+    width: 32,
   },
   stepThumbWrapper: {
     borderRadius: 8,
-    height: 36,
+    height: 34,
     overflow: 'hidden',
     position: 'relative',
-    width: 44,
+    width: 42,
   },
   stepThumbImage: {
     height: '100%',
@@ -936,22 +1077,22 @@ const styles = StyleSheet.create({
   },
   stepThumbBadge: {
     alignItems: 'center',
-    borderRadius: 7,
+    borderRadius: 6,
     bottom: 2,
-    height: 14,
+    height: 12,
     justifyContent: 'center',
     position: 'absolute',
     right: 2,
-    width: 14,
+    width: 12,
   },
   stepTextContent: {
     flex: 1,
   },
   stepTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
   },
   stepSubtitle: {
-    fontSize: 10.5,
+    fontSize: 9.5,
     marginTop: 1,
   },
   grow: { flex: 1, gap: 2 },
@@ -962,10 +1103,20 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 14,
   },
+  uploadCardCompact: {
+    gap: 10,
+    padding: 12,
+  },
   uploadCardHeader: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: 10,
+  },
+  captureTitleCompact: {
+    fontSize: 13,
+  },
+  captureSubtitleCompact: {
+    fontSize: 10,
   },
   stepBadge: {
     alignItems: 'center',
@@ -993,6 +1144,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     width: '100%',
   },
+  uploadZoneCompact: {
+    height: 165,
+  },
   uploadZoneEmpty: {
     alignItems: 'center',
     borderStyle: 'dashed',
@@ -1012,6 +1166,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   imageWrapper: { height: 190, overflow: 'hidden', position: 'relative', width: '100%' },
+  imageWrapperCompact: { height: 165 },
   cardImage: { height: '100%', resizeMode: 'cover', width: '100%' },
   imageOverlay: {
     bottom: 0,
@@ -1081,6 +1236,110 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 46,
     justifyContent: 'center',
+  },
+  skeletonBadge: {
+    borderRadius: 6,
+    height: 24,
+    width: 24,
+  },
+  skeletonLine: {
+    borderRadius: 999,
+  },
+  skeletonTextLineLg: {
+    height: 12,
+    width: '58%',
+  },
+  skeletonTextLineMd: {
+    height: 14,
+    width: '46%',
+  },
+  skeletonTextLineSm: {
+    height: 10,
+    marginTop: 8,
+    width: '34%',
+  },
+  skeletonChip: {
+    borderRadius: 999,
+    height: 22,
+    width: 56,
+  },
+  skeletonCaptureZone: {
+    alignItems: 'center',
+    borderRadius: 14,
+    borderStyle: 'dashed',
+    borderWidth: 1.5,
+    height: 190,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    padding: 16,
+  },
+  skeletonCaptureZoneCompact: {
+    height: 165,
+  },
+  skeletonCaptureContent: {
+    alignItems: 'center',
+    borderRadius: 12,
+    height: '100%',
+    justifyContent: 'center',
+    width: '100%',
+  },
+  skeletonCaptureIcon: {
+    backgroundColor: 'rgba(148,163,184,0.24)',
+    borderRadius: 14,
+    height: 48,
+    marginBottom: 10,
+    width: 48,
+  },
+  skeletonCaptureCopy: {
+    alignItems: 'center',
+    width: '72%',
+  },
+  skeletonCornerWrap: {
+    ...StyleSheet.absoluteFillObject,
+    margin: 4,
+  },
+  skeletonPrimaryButton: {
+    borderRadius: 12,
+    height: 46,
+    width: '100%',
+  },
+  skeletonOcrCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 6,
+    padding: 12,
+  },
+  skeletonOcrHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 9,
+    marginBottom: 2,
+  },
+  skeletonOcrIcon: {
+    backgroundColor: 'rgba(148,163,184,0.20)',
+    borderRadius: 9,
+    height: 30,
+    width: 30,
+  },
+  skeletonOcrRow: {
+    alignItems: 'center',
+    borderTopColor: 'rgba(148,163,184,0.13)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 5,
+  },
+  skeletonOcrLabel: {
+    backgroundColor: 'rgba(148,163,184,0.15)',
+    borderRadius: 999,
+    height: 10,
+    width: '28%',
+  },
+  skeletonOcrValue: {
+    backgroundColor: 'rgba(148,163,184,0.20)',
+    borderRadius: 999,
+    height: 10,
+    width: '40%',
   },
   dataCard: {
     borderRadius: 14,

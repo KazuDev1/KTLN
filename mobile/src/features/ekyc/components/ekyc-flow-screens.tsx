@@ -1,15 +1,15 @@
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight, CheckCircle2, Fingerprint, ShieldCheck, Smartphone } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { InfoCard } from '@/components/finance/finance-ui';
+import { AppActionSheet } from '@/components/ui/app-action-sheet';
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
-import { LoadingIndicator } from '@/components/ui/loading-indicator';
 import { authService } from '@/features/auth/services/auth.service';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { ekycService } from '@/features/ekyc/api/ekyc.api';
@@ -17,6 +17,7 @@ import {
   AiOcrPreviewCard,
   ConsentCheckbox,
   DocumentCaptureFrame,
+  DocumentCaptureSkeleton,
   EkycProfileSummary,
   EkycStepLayout,
   EkycStepTimeline,
@@ -27,7 +28,7 @@ import {
   VerificationStatusCard,
 } from '@/features/ekyc/components/ekyc-ui';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
-import { EkycProfile, EkycStatus, EkycStep, isEkycComplete, maskCitizenId } from '@/features/ekyc/types/ekyc.types';
+import { EkycProfile, EkycStatus, EkycStep, isEkycComplete } from '@/features/ekyc/types/ekyc.types';
 import { getEkycRoute, getStepRoute } from '@/features/ekyc/utils/ekyc-route';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -53,16 +54,31 @@ function useEkycContext() {
 }
 
 function EkycLoading() {
+  return <DocumentCaptureSkeleton />;
+}
+
+function DocumentFrontLoadingScreen({ title }: { title: string }) {
   return (
-    <View style={styles.loading}>
-      <LoadingIndicator label="Đang tải hồ sơ xác minh" />
-    </View>
+    <EkycStepLayout
+      scrollable={false}
+      step="document-front"
+      subtitle="Đang chuẩn bị màn hình chụp CCCD"
+      title={title}
+    >
+      <DocumentCaptureSkeleton />
+    </EkycStepLayout>
   );
 }
 
-function EkycRouteShell({ children }: { children: (profile: EkycProfile) => React.ReactNode }) {
+function EkycRouteShell({
+  children,
+  loadingFallback,
+}: {
+  children: (profile: EkycProfile) => ReactNode;
+  loadingFallback?: ReactNode;
+}) {
   const profile = useEkycStore((state) => state.profile);
-  if (!profile) return <EkycLoading />;
+  if (!profile) return <>{loadingFallback ?? <EkycLoading />}</>;
   return <>{children(profile)}</>;
 }
 
@@ -86,11 +102,12 @@ export function EkycIntroductionScreen() {
           step="introduction"
           subtitle="Nâng cấp giới hạn giao dịch lên 500 triệu/tháng"
           title="Xác thực danh tính"
+          scrollable={false}
         >
           {/* Card 1: Quy trình xác thực eKYC */}
           <View style={[styles.infoCard, { backgroundColor: theme.input, borderColor: theme.border }]}>
             <View style={styles.infoCardHeader}>
-              <Fingerprint color={theme.primary} size={20} />
+              <Fingerprint color={theme.primary} size={18} />
               <AppText variant="bodyStrong">Quy trình xác thực eKYC</AppText>
             </View>
             <AppText color="mutedForeground" style={styles.infoCardDesc} variant="body">
@@ -168,15 +185,51 @@ function DocumentCaptureScreen({
   title: string;
 }) {
   const { router, save, setProfile } = useEkycContext();
+  const storedProfile = useEkycStore((state) => state.profile);
   const [loading, setLoading] = useState(false);
   const [qualityReady, setQualityReady] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [showInitialSkeleton, setShowInitialSkeleton] = useState(side === 'front');
+  const [captureSourceSheetVisible, setCaptureSourceSheetVisible] = useState(false);
+  const legacyOcrRefreshStarted = useRef(false);
+
+  useEffect(() => {
+    if (side !== 'front') return;
+
+    const timer = setTimeout(() => setShowInitialSkeleton(false), 650);
+    return () => clearTimeout(timer);
+  }, [side]);
+
+  useEffect(() => {
+    if (
+      side !== 'front' ||
+      legacyOcrRefreshStarted.current ||
+      !storedProfile?.citizenId.includes('*') ||
+      !storedProfile.frontRemoteAvailable ||
+      !storedProfile.backRemoteAvailable
+    ) {
+      return;
+    }
+
+    legacyOcrRefreshStarted.current = true;
+    void ekycService
+      .extractDocumentData(storedProfile)
+      .then(setProfile)
+      .catch(() => undefined);
+  }, [setProfile, side, storedProfile]);
+
+  if (side === 'front' && showInitialSkeleton) {
+    return <DocumentFrontLoadingScreen title={title} />;
+  }
 
   return (
-    <EkycRouteShell>
+    <EkycRouteShell
+      loadingFallback={side === 'front' ? <DocumentFrontLoadingScreen title={title} /> : undefined}
+    >
       {(profile) => {
         const uri = side === 'front' ? profile.frontDocumentUri : profile.backDocumentUri;
         const remoteAvailable = side === 'front' ? profile.frontRemoteAvailable : profile.backRemoteAvailable;
+        const documentAvailable = Boolean(uri || remoteAvailable);
         const previous = side === 'front' ? 'introduction' : 'document-front';
 
         const capture = async (source: 'camera' | 'gallery' = 'camera') => {
@@ -203,50 +256,90 @@ function DocumentCaptureScreen({
           }
         };
 
+        const chooseCaptureSource = () => {
+          setCaptureSourceSheetVisible(true);
+        };
+
         return (
-          <EkycStepLayout
-            onBack={() => router.replace(getStepRoute(previous))}
-            step={step}
-            subtitle="Bước 1/3: Chụp hoặc tải ảnh mặt trước CCCD"
-            title={title}
-          >
-            <DocumentCaptureFrame
-              loading={loading}
-              onCapture={() => capture('camera')}
-              onPickGallery={() => capture('gallery')}
-              onRetake={() => capture('camera')}
-              remoteAvailable={remoteAvailable}
-              side={side}
-              uri={uri}
-            />
+          <>
+            <EkycStepLayout
+              onBack={() => router.replace(getStepRoute(previous))}
+              scrollable={false}
+              step={step}
+              subtitle={side === 'front' ? 'Bước 1/3: Chụp hoặc tải ảnh mặt trước CCCD' : 'Bước 2/3: Chụp hoặc tải ảnh mặt sau CCCD'}
+              title={title}
+            >
+              <DocumentCaptureFrame
+                loading={loading}
+                onSelectSource={chooseCaptureSource}
+                compact={Boolean(profile.fullName || profile.citizenId)}
+                remoteAvailable={remoteAvailable}
+                side={side}
+                uri={uri}
+              />
 
-            <ErrorMessage message={error} />
+              <ErrorMessage message={error} />
 
 
 
-            {profile.fullName || profile.citizenId ? (
-              <AiOcrPreviewCard
-                data={{
-                  citizenId: profile.citizenId,
-                  currentAddress: profile.currentAddress,
-                  dateOfBirth: profile.dateOfBirth,
-                  fullName: profile.fullName,
-                  gender: profile.gender,
-                  nationality: profile.nationality,
-                  permanentAddress: profile.permanentAddress,
+              {profile.fullName || profile.citizenId ? (
+                <AiOcrPreviewCard
+                  compact
+                  side={side}
+                  title={side === 'front' ? 'Thông tin mặt trước' : 'Thông tin mặt sau'}
+                  data={{
+                    citizenIdIssuedDate: profile.citizenIdIssuedDate,
+                    citizenIdIssuedPlace: profile.citizenIdIssuedPlace,
+                    citizenId: profile.citizenId,
+                    currentAddress: profile.currentAddress,
+                    dateOfBirth: profile.dateOfBirth,
+                    fullName: profile.fullName,
+                    gender: profile.gender,
+                    nationality: profile.nationality,
+                    permanentAddress: profile.permanentAddress,
+                  }}
+                />
+              ) : null}
+
+              <StepNavigationButtons
+                continueLabel={side === 'back' ? 'Xác thực khuôn mặt' : 'Chụp mặt sau'}
+                disabled={!documentAvailable || loading}
+                onContinue={async () => {
+                  await save(profile, nextStep);
+                  router.replace(getStepRoute(nextStep));
                 }}
               />
-            ) : null}
-
-            <StepNavigationButtons
-              continueLabel={side === 'back' ? 'Trích xuất thông tin AI' : 'Chụp mặt sau'}
-              disabled={!uri || loading}
-              onContinue={async () => {
-                await save(profile, nextStep);
-                router.replace(getStepRoute(nextStep));
+            </EkycStepLayout>
+            <AppActionSheet
+              actions={[
+                {
+                  badge: 'Nhanh & tiện',
+                  description: 'Chụp bằng camera',
+                  id: 'camera',
+                  illustration: require('@/assets/illustrations/upload_camera.png'),
+                  label: 'Camera máy',
+                  onPress: () => void capture('camera'),
+                },
+                {
+                  badge: 'Từ thư viện',
+                  description: 'Chọn ảnh trong máy',
+                  id: 'gallery',
+                  illustration: require('@/assets/illustrations/upload_gallery.png'),
+                  label: 'Thư viện ảnh',
+                  onPress: () => void capture('gallery'),
+                  tone: 'warning',
+                },
+              ]}
+              description="Tải ảnh CCCD an toàn"
+              onClose={() => setCaptureSourceSheetVisible(false)}
+              securityNotice={{
+                description: 'Ảnh được mã hóa an toàn.',
+                title: 'Bảo mật thông tin',
               }}
+              title="Chọn nguồn ảnh"
+              visible={captureSourceSheetVisible}
             />
-          </EkycStepLayout>
+          </>
         );
       }}
     </EkycRouteShell>
@@ -381,7 +474,7 @@ function OcrReviewForm({
           {label}
         </AppText>
         <AppText style={styles.readValue} variant="bodyStrong">
-          {key === 'citizenId' ? maskCitizenId(values[key]) : values[key]}
+          {values[key]}
         </AppText>
       </View>
     );
@@ -682,7 +775,7 @@ export function EkycRejectedScreen() {
           const reset = await ekycService.resetEkycFlow(currentUser);
           setProfile(reset);
           await syncAuthStatus('in_progress');
-          router.replace('/(ekyc)/introduction');
+          router.replace(getStepRoute('introduction'));
         }}
       >
         Thử xác minh lại
@@ -702,7 +795,7 @@ export function EkycExpiredScreen() {
           const reset = await ekycService.resetEkycFlow(currentUser);
           setProfile(reset);
           await syncAuthStatus('in_progress');
-          router.replace('/(ekyc)/introduction');
+          router.replace(getStepRoute('introduction'));
         }}
       >
         Bắt đầu xác minh lại
@@ -726,30 +819,30 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   ctaGradient: {
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 13,
     flexDirection: 'row',
-    height: 50,
+    height: 46,
     justifyContent: 'center',
   },
   ctaText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
   },
   ctaWrapper: {
-    borderRadius: 14,
-    marginVertical: 4,
+    borderRadius: 13,
+    marginVertical: 2,
     overflow: 'hidden',
   },
   fields: { gap: 10 },
   infoCard: {
-    borderRadius: 16,
+    borderRadius: 15,
     borderWidth: 1,
-    gap: 8,
-    padding: 14,
+    gap: 6,
+    padding: 12,
   },
   infoCardDesc: {
-    lineHeight: 19,
+    lineHeight: 18,
   },
   infoCardHeader: {
     alignItems: 'center',
@@ -764,11 +857,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     flexDirection: 'row',
     gap: 8,
-    marginTop: 2,
+    marginTop: 0,
   },
   securityNoteText: {
     flex: 1,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 15,
   },
 });

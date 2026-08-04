@@ -84,9 +84,9 @@ function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfi
     frontDocumentUri: base.frontDocumentUri,
     selfieUri: base.selfieUri,
     // Remote availability — sourced from server truth
-    backRemoteAvailable: source.hasBackDocument ?? base.backRemoteAvailable,
-    frontRemoteAvailable: source.hasFrontDocument ?? base.frontRemoteAvailable,
-    selfieRemoteAvailable: source.hasSelfieDocument ?? base.selfieRemoteAvailable,
+    backRemoteAvailable: Boolean(base.backRemoteAvailable || source.hasBackDocument),
+    frontRemoteAvailable: Boolean(base.frontRemoteAvailable || source.hasFrontDocument),
+    selfieRemoteAvailable: Boolean(base.selfieRemoteAvailable || source.hasSelfieDocument),
     // Text data from server
     citizenId: source.citizenId ?? '',
     citizenIdIssuedDate: toIso(source.issueDate),

@@ -11,7 +11,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
+  Animated,
   Image,
   ImageStyle,
   Pressable,
@@ -104,6 +104,18 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
+  const pulse = useRef(new Animated.Value(0.55)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { duration: 850, toValue: 1, useNativeDriver: true }),
+        Animated.timing(pulse, { duration: 850, toValue: 0.55, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
 
   const load = useCallback(async () => {
     if (!mountedRef.current) return;
@@ -155,9 +167,10 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
 
   if (loading) {
     return (
-      <View style={[styles.center, style]}>
-        <ActivityIndicator color="#7C3AED" size="large" />
-        <Text style={styles.hint}>Đang tải ảnh...</Text>
+      <View style={[styles.center, styles.loadingSkeleton, style]}>
+        <Animated.View style={[styles.skeletonPhoto, { opacity: pulse }]} />
+        <Animated.View style={[styles.skeletonLine, styles.skeletonLineWide, { opacity: pulse }]} />
+        <Animated.View style={[styles.skeletonLine, styles.skeletonLineShort, { opacity: pulse }]} />
       </View>
     );
   }
@@ -181,15 +194,31 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
+  loadingSkeleton: {
+    gap: 8,
+    overflow: 'hidden',
+  },
+  skeletonPhoto: {
+    backgroundColor: 'rgba(148,163,184,0.22)',
+    borderRadius: 16,
+    height: 56,
+    width: 56,
+  },
+  skeletonLine: {
+    backgroundColor: 'rgba(148,163,184,0.20)',
+    borderRadius: 999,
+    height: 10,
+  },
+  skeletonLineWide: {
+    width: '44%',
+  },
+  skeletonLineShort: {
+    width: '28%',
+  },
   errorText: {
     color: '#EF4444',
     fontSize: 13,
     fontWeight: '600',
-  },
-  hint: {
-    color: '#6B7280',
-    fontSize: 12,
-    marginTop: 8,
   },
   image: {
     height: '100%',

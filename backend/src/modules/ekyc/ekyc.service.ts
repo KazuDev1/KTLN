@@ -198,7 +198,7 @@ export class EkycService {
       providerSessionId: session.providerSessionId,
     });
     this.logger.log(
-      `[eKYC OCR Data Extracted] userId: ${userId}, name: "${result.fullName}", citizenId: "${result.citizenId}", dob: "${result.dateOfBirth?.toISOString()}"`,
+      `[eKYC OCR Data Extracted] userId: ${userId}, name: "${result.fullName}", citizenIdPresent: ${Boolean(result.citizenId)}, dob: "${result.dateOfBirth?.toISOString()}"`,
     );
     const profile = await this.profiles
       .findOneAndUpdate(
@@ -366,18 +366,18 @@ export class EkycService {
 
   async getProfile(userId: string) {
     const profile = await this.profileForUser(userId);
-    const session = await this.sessions
-      .findOne({ profileId: profile.id })
-      .sort({ createdAt: -1 })
+    const sessions = await this.sessions
+      .find({ profileId: profile.id })
+      .select('id')
       .exec();
 
     let hasFrontDocument = false;
     let hasBackDocument = false;
     let hasSelfieDocument = false;
 
-    if (session) {
+    if (sessions.length) {
       const documents = await this.documents
-        .find({ sessionId: session.id })
+        .find({ sessionId: { $in: sessions.map((session) => session.id) } })
         .select('side')
         .exec();
       for (const doc of documents) {
@@ -400,15 +400,16 @@ export class EkycService {
     side: 'FRONT' | 'BACK' | 'SELFIE',
   ): Promise<{ body: Uint8Array; contentType: string }> {
     const profile = await this.profileForUser(userId);
-    const session = await this.sessions
-      .findOne({ profileId: profile.id })
-      .sort({ createdAt: -1 })
+    const sessions = await this.sessions
+      .find({ profileId: profile.id })
+      .select('id')
       .exec();
-    if (!session) {
+    if (!sessions.length) {
       throw this.sessionNotFound();
     }
     const doc = await this.documents
-      .findOne({ sessionId: session.id, side })
+      .findOne({ sessionId: { $in: sessions.map((session) => session.id) }, side })
+      .sort({ updatedAt: -1 })
       .exec();
     if (!doc) {
       throw new NotFoundException({

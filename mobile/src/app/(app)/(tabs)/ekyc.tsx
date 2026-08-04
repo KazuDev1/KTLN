@@ -32,7 +32,7 @@ export default function EkycTabRoute() {
     } else if (status === 'approved') {
       router.push('/(ekyc)/approved');
     } else {
-      router.push(profile ? getEkycRoute(profile) : '/(ekyc)/introduction');
+      router.push(profile ? getEkycRoute(profile) : '/(app)/(tabs)/ekyc');
     }
   };
 
