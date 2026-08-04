@@ -9,10 +9,9 @@ from ekyc.service.ekyc_service import EKYCService
 import tempfile
 from dependency_injector.wiring import Provide, inject
 
-
 def safe_remove_file(file_path, max_attempts=3, delay=0.1):
     """
-    Safely remove file with retry mechanism to avoid PermissionError.
+    Safely remove file với retry mechanism để tránh PermissionError
     """
     for attempt in range(max_attempts):
         try:
@@ -24,6 +23,7 @@ def safe_remove_file(file_path, max_attempts=3, delay=0.1):
                 time.sleep(delay)
                 continue
             else:
+                # Log warning nhưng không crash
                 print(f"Warning: Could not delete {file_path} after {max_attempts} attempts")
                 return False
         except Exception as e:
@@ -31,148 +31,125 @@ def safe_remove_file(file_path, max_attempts=3, delay=0.1):
             return False
     return False
 
-
-# =============================================================================
-# Front ID OCR - Supports new CCCD with expanded fields
-# =============================================================================
 @api_bp.route("/ekyc/frontID", methods=["POST"])
 @inject
 def front_verify(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
-    """
-    OCR mặt trước CCCD.
-    
-    New CCCD (2024+) returns:
-        id_number, full_name, date_of_birth, gender, nationality,
-        place_of_origin, place_of_residence, expiry_date
-    
-    Old CCCD returns:
-        id_number, full_name, date_of_birth, gender, nationality,
-        place_of_origin, place_of_residence
-    """
-    cccd_front = request.files.get("frontID")
 
+    cccd_front = request.files.get("frontID")
+    
+    # Guard clause: Fail-fast validation
     if not cccd_front:
         return jsonify({"error": "Thiếu file frontID"}), 400
 
     tmp_cccd = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
     tmp_cccd_path = tmp_cccd.name
     cccd_front.save(tmp_cccd_path)
-    tmp_cccd.close()
+    tmp_cccd.close()  # Đóng handle
 
     try:
         result = ekyc_service.process_ocr(tmp_cccd_path)
-        return jsonify({"result": result})
+        return jsonify({
+            "result": result
+        })
     except Exception as e:
         return jsonify({"error": str(e)}), 500
     finally:
         safe_remove_file(tmp_cccd_path)
 
 
-# =============================================================================
-# Back ID OCR - Supports new CCCD with expanded fields
-# =============================================================================
 @api_bp.route("/ekyc/backID", methods=["POST"])
 @inject
 def back_verify(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
-    """
-    OCR mặt sau CCCD.
-    
-    New CCCD (2024+) returns:
-        personal_identification, issue_date, issuing_authority,
-        expiry_date, qr_data (decoded), mrz
-    
-    Old CCCD returns:
-        issue_date, issuer, personal_identification
-    """
-    cccd_back = request.files.get("backID")
 
+    cccd_back = request.files.get("backID")
+    
+    # Guard clause: Fail-fast validation
     if not cccd_back:
         return jsonify({"error": "Thiếu file backID"}), 400
 
     tmp_cccd = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
     tmp_cccd_path = tmp_cccd.name
     cccd_back.save(tmp_cccd_path)
-    tmp_cccd.close()
+    tmp_cccd.close()  # Đóng handle
 
     try:
         result = ekyc_service.process_ocr_back(tmp_cccd_path)
-        return jsonify({"result": result})
+        return jsonify({
+            "result": result
+        })
     except Exception as e:
         return jsonify({"error": str(e)}), 500
     finally:
         safe_remove_file(tmp_cccd_path)
 
 
-# =============================================================================
-# Face Orientation Detection
-# =============================================================================
 @api_bp.route("/ekyc/detection", methods=["POST"])
 @inject
-def orientation_detection(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
-    """
-    Detect face orientation.
-    Input: frame (image), expected (straight/left/right/up/down)
-    """
-    frame = request.files.get("frame")
-    expected = request.form.get("expected", "straight")
+def orientation_step(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
+    expected = request.form.get("expected")
+    image_file = request.files.get("frame")
+    if not image_file or not expected:
+        return jsonify({"error": "Thiếu ảnh hoặc tham số expected"}), 400
 
-    if not frame:
-        return jsonify({"error": "Thiếu file frame"}), 400
-
-    tmp_frame = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
-    tmp_frame_path = tmp_frame.name
-    frame.save(tmp_frame_path)
-    tmp_frame.close()
+    # Lưu file tạm
+    tmp = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+    tmp_path = tmp.name
+    image_file.save(tmp_path)
+    tmp.close()  # Đóng file handle
 
     try:
-        result = ekyc_service.process_detection(tmp_frame_path, expected)
-        return jsonify({"result": result})
+        result = ekyc_service.process_detection(tmp_path, expected)
+        return result
     except Exception as e:
         return jsonify({"error": str(e)}), 500
     finally:
-        safe_remove_file(tmp_frame_path)
+        # Safe cleanup với retry
+        safe_remove_file(tmp_path)
 
-
-# =============================================================================
-# Full eKYC Process (OCR + Face Matching)
-# =============================================================================
 @api_bp.route("/ekyc-process", methods=["POST"])
 @inject
-def ekyc_process(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
-    """
-    Full eKYC process:
-    Input: frontID (CCCD front image), portraitImages (7 face images)
-    Output: OCR results + face matching results
-    """
+def ekyc_verify(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
+    # Nhận danh sách ảnh khuôn mặt (linh hoạt 1-7 ảnh)
     portrait_images = request.files.getlist("portraitImages")
     cccd_front = request.files.get("frontID")
 
+    # Kiểm tra có ít nhất 1 ảnh portrait
     if len(portrait_images) < 1:
         return jsonify({"error": "Cần ít nhất 1 ảnh khuôn mặt"}), 400
-
+    
     if not cccd_front:
         return jsonify({"error": "Thiếu file frontID"}), 400
+    
+    if not cccd_front.mimetype.startswith("image/"):
+        return jsonify({"error": "File frontID phải là ảnh"}), 400
+
+    # Kiểm tra định dạng file là ảnh
+    for image_file in portrait_images:
+        if not image_file.mimetype.startswith("image/"):
+            return jsonify({"error": "File ảnh không hợp lệ"}), 400
 
     portrait_paths = []
     tmp_cccd = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
     tmp_cccd_path = tmp_cccd.name
-    tmp_cccd.close()
+    tmp_cccd.close()  # Đóng handle ngay
 
     try:
+        # Lưu 7 ảnh khuôn mặt
         for image_file in portrait_images:
-            if not image_file.mimetype.startswith("image/"):
-                continue
             tmp_img = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
             tmp_img_path = tmp_img.name
             image_file.save(tmp_img_path)
-            tmp_img.close()
+            tmp_img.close()  # Đóng handle ngay
             portrait_paths.append(tmp_img_path)
 
+        # Lưu CCCD
         cccd_front.save(tmp_cccd_path)
 
         ekyc_check = ekyc_service.process_ekyc(portrait_paths, tmp_cccd_path)
 
-        return jsonify({"results": ekyc_check})
+        return jsonify({
+            "results": ekyc_check,
+        })
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -183,32 +160,31 @@ def ekyc_process(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
         safe_remove_file(tmp_cccd_path)
 
 
-# =============================================================================
-# Hybrid Liveness Detection
-# =============================================================================
 @api_bp.route("/ekyc/liveness", methods=["POST"])
 @inject
 def hybrid_liveness(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
     """
-    Hybrid Liveness Detection Endpoint.
-    Input: portraitImages (1-10 images), frontID (CCCD front image)
-    Output: liveness, face_matching, motion_variance
+    Hybrid Liveness Detection Endpoint
+    - Input: portraitImages (1-10 ảnh), frontID (ảnh CCCD mặt trước)
+    - Output: liveness, face_matching, spoof_score, motion_variance
     """
     portrait_images = request.files.getlist("portraitImages")
     cccd_front = request.files.get("frontID")
 
+    # Validate input
     if len(portrait_images) < 1:
         return jsonify({"error": "Cần ít nhất 1 ảnh khuôn mặt"}), 400
-
+    
     if not cccd_front:
         return jsonify({"error": "Thiếu file frontID"}), 400
-
+    
     portrait_paths = []
     tmp_cccd = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
     tmp_cccd_path = tmp_cccd.name
     tmp_cccd.close()
 
     try:
+        # Save portrait images
         for image_file in portrait_images:
             if not image_file.mimetype.startswith("image/"):
                 continue
@@ -221,8 +197,10 @@ def hybrid_liveness(ekyc_service: EKYCService = Provide[Container.ekyc_service])
         if len(portrait_paths) == 0:
             return jsonify({"error": "Không có ảnh hợp lệ"}), 400
 
+        # Save CCCD
         cccd_front.save(tmp_cccd_path)
 
+        # Process Hybrid Liveness
         result = ekyc_service.process_hybrid_liveness(portrait_paths, tmp_cccd_path)
         return jsonify({"results": result})
 
@@ -233,33 +211,3 @@ def hybrid_liveness(ekyc_service: EKYCService = Provide[Container.ekyc_service])
         for path in portrait_paths:
             safe_remove_file(path)
         safe_remove_file(tmp_cccd_path)
-
-
-# =============================================================================
-# QR Code Decoding (NEW - for new CCCD)
-# =============================================================================
-@api_bp.route("/ekyc/qr-decode", methods=["POST"])
-@inject
-def qr_decode(ekyc_service: EKYCService = Provide[Container.ekyc_service]):
-    """
-    Decode QR code from CCCD image.
-    Input: image (full card or cropped QR region)
-    Output: decoded QR data with parsed CCCD fields
-    """
-    image_file = request.files.get("image")
-
-    if not image_file:
-        return jsonify({"error": "Thiếu file image"}), 400
-
-    tmp_img = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
-    tmp_img_path = tmp_img.name
-    image_file.save(tmp_img_path)
-    tmp_img.close()
-
-    try:
-        result = ekyc_service.process_qr_decode(tmp_img_path)
-        return jsonify({"result": result})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-    finally:
-        safe_remove_file(tmp_img_path)

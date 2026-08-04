@@ -75,14 +75,14 @@ export interface FineractClientApi {
 }
 
 export interface ExtractedEkycData {
-  citizenId: string;
-  dateOfBirth: Date;
-  fullName: string;
-  gender: string;
-  issueDate: Date;
-  issuePlace: string;
-  nationality: string;
-  permanentAddress: string;
+  citizenId: string | null;
+  dateOfBirth: Date | null;
+  fullName: string | null;
+  gender: string | null;
+  issueDate: Date | null;
+  issuePlace: string | null;
+  nationality: string | null;
+  permanentAddress: string | null;
 }
 
 export interface EkycProviderClient {

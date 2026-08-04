@@ -12,25 +12,21 @@ ENV PIP_NO_CACHE_DIR=1 \
 RUN python -m pip install --upgrade pip setuptools wheel
 RUN pip install poetry
 RUN pip install gunicorn
-
-# Install system dependencies (including zbar for QR code reading)
+# Install system dependencies
 RUN apt-get update && apt-get install -y \
     cmake build-essential pkg-config \
     libglib2.0-0 libsm6 libxext6 libxrender1 libgl1 ffmpeg \
-    libzbar0 libzbar-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy lockfiles first to leverage Docker layer cache
-COPY pyproject.toml poetry.lock* /app/
-
+COPY pyproject.toml poetry.lock /app/
 
 # Install project dependencies using Poetry
+# Chúng ta đã định nghĩa pytorch-cpu source trong pyproject.toml 
+# nên poetry sẽ tự động cài đúng bản CPU cực nhanh.
 RUN poetry config virtualenvs.create false \
     && poetry lock --no-ansi --no-interaction \
-    && poetry install --no-root --no-interaction --no-ansi \
-    && pip install "setuptools<82.0.0"
-
-
+    && poetry install --no-root --no-interaction --no-ansi
 
 # Copy application source after deps are cached
 COPY . /app
@@ -38,5 +34,5 @@ COPY . /app
 # Expose the port Gunicorn will listen on
 EXPOSE 8000
 
-# Command to run the Gunicorn WSGI server
+# Command to run the Gunicorn WSGI server.
 CMD ["gunicorn", "-c", "gunicorn_config.py", "wsgi:application"]

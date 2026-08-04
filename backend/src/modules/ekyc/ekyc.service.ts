@@ -187,8 +187,12 @@ export class EkycService {
         { id: session.profileId },
         {
           $set: {
-            citizenIdHash: this.hashCitizenId(result.citizenId),
-            citizenIdMasked: this.maskCitizenId(result.citizenId),
+            citizenIdHash: result.citizenId
+              ? this.hashCitizenId(result.citizenId)
+              : null,
+            citizenIdMasked: result.citizenId
+              ? this.maskCitizenId(result.citizenId)
+              : null,
             dateOfBirth: result.dateOfBirth,
             fullName: result.fullName,
             gender: result.gender,

@@ -1,4 +1,4 @@
-# Core ML
+# Core ML (Sử dụng bản mới nhất cho Python 3.13)
 torch
 torchvision
 torchaudio
@@ -7,23 +7,19 @@ torchaudio
 onnx
 onnxruntime
 onnxscript
+# Nếu có GPU CUDA, hãy cài onnxruntime-gpu thay thế
 
 # Image Processing
 opencv-python
 Pillow>=11.0.0
 numpy
 
-# EKYC Models
+# EKYC Models (Bỏ pin version để pip tự tìm bản tương thích 3.13)
 vietocr
 facenet-pytorch
 yolov5
 ultralytics
 
-# QR Code
-pyzbar
-qreader
-
 # Utilities
 pathlib
 tqdm
-pyyaml

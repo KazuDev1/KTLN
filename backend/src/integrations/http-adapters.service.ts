@@ -64,7 +64,7 @@ interface FineractSavingsAccountSummary {
   savingsProductId?: number;
 }
 interface PythonOcrPayload {
-  result?: {
+  result?: Record<string, unknown> & {
     data?: Record<string, unknown>;
     success?: boolean;
   };
@@ -617,20 +617,31 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       this.requestMultipart<PythonOcrPayload>('/ekyc/frontID', 'frontID', front),
       this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back),
     ]);
-    const frontData = this.requireOcrData(frontResponse);
-    const backData = this.requireOcrData(backResponse);
+    const frontData = this.extractOcrData(frontResponse);
+    const backData = this.extractOcrData(backResponse);
     return {
-      citizenId: this.requireText(frontData, 'id_number'),
-      dateOfBirth: this.parseDate(this.requireText(frontData, 'date_of_birth')),
-      fullName: this.requireText(frontData, 'full_name'),
-      gender: this.requireText(frontData, 'gender'),
-      issueDate: this.parseDate(this.requireText(backData, 'issue_date')),
-      issuePlace: this.requireOneOf(backData, [
+      // Current Python eKYC returns a flat camelCase object for frontID and
+      // { success, data } for backID.  Keep accepting the standard snake_case
+      // shape too, so the adapter remains forward-compatible with a later
+      // normalized Python response.
+      citizenId: this.optionalText(frontData, ['id_number', 'idNumber']),
+      dateOfBirth: this.parseOptionalDate(
+        this.optionalText(frontData, ['date_of_birth', 'dob']),
+      ),
+      fullName: this.optionalText(frontData, ['full_name', 'fullName']),
+      gender: this.optionalText(frontData, ['gender']),
+      issueDate: this.parseOptionalDate(
+        this.optionalText(backData, ['issue_date', 'init_date']),
+      ),
+      issuePlace: this.optionalText(backData, [
         'issuing_authority',
         'issuer',
       ]),
-      nationality: this.requireText(frontData, 'nationality'),
-      permanentAddress: this.requireText(frontData, 'place_of_residence'),
+      nationality: this.optionalText(frontData, ['nationality']),
+      permanentAddress: this.optionalText(frontData, [
+        'place_of_residence',
+        'address',
+      ]),
     };
   }
 
@@ -720,30 +731,42 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     throw this.unavailable();
   }
 
-  private requireOcrData(payload: PythonOcrPayload): Record<string, unknown> {
-    if (!payload.result?.success || !payload.result.data) this.rejected();
-    return payload.result.data;
+  private extractOcrData(payload: PythonOcrPayload): Record<string, unknown> {
+    const result = payload.result;
+    if (!result) this.rejected();
+    if (result.success === false) this.rejected();
+
+    if (this.isRecord(result.data)) return result.data;
+
+    // Legacy/current frontID response: { result: { idNumber, fullName, ... } }
+    // A success=true response without data is malformed and must not be treated
+    // as a flat document result.
+    if (result.success === true) this.rejected();
+    return result;
   }
 
-  private requireText(data: Record<string, unknown>, key: string): string {
-    const value = data[key];
-    if (typeof value !== 'string' || !value.trim()) this.rejected();
-    return value.trim();
-  }
-
-  private requireOneOf(data: Record<string, unknown>, keys: string[]): string {
+  private optionalText(
+    data: Record<string, unknown>,
+    keys: string[],
+  ): string | null {
     for (const key of keys) {
       const value = data[key];
       if (typeof value === 'string' && value.trim()) return value.trim();
     }
-    this.rejected();
+    return null;
   }
 
-  private parseDate(value: string): Date {
-    const normalized = /^\d{2}\/\d{2}\/\d{4}$/.test(value) ? `${value.slice(6, 10)}-${value.slice(3, 5)}-${value.slice(0, 2)}` : value;
+  private parseOptionalDate(value: string | null): Date | null {
+    if (!value) return null;
+    const normalized = /^\d{2}\/\d{2}\/\d{4}$/.test(value)
+      ? `${value.slice(6, 10)}-${value.slice(3, 5)}-${value.slice(0, 2)}`
+      : value;
     const date = new Date(normalized);
-    if (Number.isNaN(date.getTime())) this.rejected();
-    return date;
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   }
 
   private rejected(): never {
