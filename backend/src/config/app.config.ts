@@ -30,6 +30,15 @@ export const integrationsConfig = registerAs('integrations', () => ({
   identityProvider: process.env.IDENTITY_PROVIDER ?? 'development',
 }));
 
+export const storageConfig = registerAs('storage', () => ({
+  accessKey: process.env.MINIO_ACCESS_KEY,
+  endpoint: process.env.MINIO_ENDPOINT,
+  ekycBucket: process.env.MINIO_EKYC_BUCKET ?? 'ekyc-private',
+  maxEkycFileSizeBytes: Number(process.env.EKYC_MAX_FILE_SIZE_BYTES ?? 10 * 1024 * 1024),
+  secretKey: process.env.MINIO_SECRET_KEY,
+  signedUrlTtlSeconds: Number(process.env.MINIO_SIGNED_URL_TTL_SECONDS ?? 300),
+}));
+
 export const firebaseConfig = registerAs('firebase', () => ({
   clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
   privateKey: process.env.FIREBASE_PRIVATE_KEY,

@@ -2,6 +2,8 @@ export type EkycStatus =
   | 'not_started'
   | 'in_progress'
   | 'submitted'
+  | 'under_review'
+  | 'needs_update'
   | 'pending'
   | 'approved'
   | 'rejected'

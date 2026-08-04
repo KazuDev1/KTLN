@@ -55,6 +55,10 @@ export class DevelopmentIdentityProviderClient implements IdentityProviderClient
   refreshUserToken(): Promise<IdentityTokenSet | null> {
     return Promise.resolve(null);
   }
+
+  resetPassword(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 @Injectable()

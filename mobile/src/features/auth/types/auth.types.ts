@@ -21,6 +21,12 @@ export type LoginInput = {
   password: string;
 };
 
+export type PasswordResetInput = {
+  otpCode: string;
+  password: string;
+  phoneNumber: string;
+};
+
 export type RegisterInput = {
   acceptedTerms: boolean;
   fullName: string;
@@ -41,6 +47,9 @@ export type AuthErrorCode =
   | 'INACTIVE_USER'
   | 'INVALID_OTP'
   | 'INVALID_PHONE_NUMBER'
+  | 'VALIDATION_ERROR'
+  | 'PASSWORD_RESET_UNAVAILABLE'
+  | 'TEST_OTP_DISABLED'
   | 'OTP_EXPIRED'
   | 'OTP_RESEND_TOO_SOON'
   | 'OTP_SEND_RATE_LIMITED'

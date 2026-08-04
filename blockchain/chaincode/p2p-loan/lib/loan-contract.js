@@ -2,6 +2,7 @@
 
 const { Contract } = require('fabric-contract-api');
 const { LedgerRepository, keys } = require('./repository/ledger-repository');
+const { PenaltyEngine } = require('./penalty/penalty-engine');
 const { RuleEngine } = require('./rule/rule-engine');
 const {
   assertAuditor,
@@ -16,7 +17,6 @@ const {
   requirePositiveInteger,
   requireTimestamp,
   requireValue,
-  transactionDate,
   transactionTimestamp,
 } = require('./utils/fabric');
 
@@ -72,6 +72,7 @@ class LoanContract extends Contract {
     super('LoanContract');
     this.repository = new LedgerRepository();
     this.rules = new RuleEngine(this.repository);
+    this.penalties = new PenaltyEngine(this.repository, this.rules);
   }
 
   // -------------------------------------------------------------------------
@@ -360,129 +361,39 @@ class LoanContract extends Contract {
     return JSON.stringify(audit);
   }
 
-  // -------------------------------------------------------------------------
-  // Configurable penalty engine. Each policy supplies its own amount, score
-  // and restriction effects. Penalty records are create-only immutable facts.
-  // -------------------------------------------------------------------------
   async PutPenaltyPolicy(ctx, policyId, penaltyType, fixedAmount, rateBps, creditScoreReduce, blacklist, freezeBorrowing, markLoanDefault, requiresLatePayment) {
-    assertAuditor(ctx);
-    policyId = requireValue('policyId', policyId);
-    const existing = await this.repository.getPolicy(ctx, policyId);
-    const policy = {
-      docType: 'penaltyPolicy', policyId, penaltyType: requireValue('penaltyType', penaltyType),
-      fixedAmount: String(requireInteger('fixedAmount', fixedAmount, 0)),
-      rateBps: String(requireInteger('rateBps', rateBps, 0, 100000)),
-      creditScoreReduce: requireInteger('creditScoreReduce', creditScoreReduce, 0, 1000),
-      blacklist: requireBoolean('blacklist', blacklist),
-      freezeBorrowing: requireBoolean('freezeBorrowing', freezeBorrowing),
-      markLoanDefault: requireBoolean('markLoanDefault', markLoanDefault),
-      requiresLatePayment: requireBoolean('requiresLatePayment', requiresLatePayment),
-      enabled: true, createdAt: existing?.createdAt ?? transactionTimestamp(ctx),
-      updatedAt: transactionTimestamp(ctx), updatedBy: getInvoker(ctx),
-    };
-    await this.repository.putPolicy(ctx, policy);
-    emit(ctx, 'PenaltyPolicyUpdated', { policyId, penaltyType: policy.penaltyType });
-    return JSON.stringify(policy);
+    return this.penalties.putPolicy(ctx, policyId, penaltyType, fixedAmount, rateBps, creditScoreReduce,
+      blacklist, freezeBorrowing, markLoanDefault, requiresLatePayment);
   }
 
   async DisablePenaltyPolicy(ctx, policyId) {
-    assertAuditor(ctx);
-    const policy = await this.repository.getPolicy(ctx, requireValue('policyId', policyId));
-    if (!policy) throw new Error('PENALTY_POLICY_NOT_FOUND');
-    policy.enabled = false;
-    policy.updatedAt = transactionTimestamp(ctx);
-    policy.updatedBy = getInvoker(ctx);
-    await this.repository.putPolicy(ctx, policy);
-    emit(ctx, 'PenaltyPolicyDisabled', { policyId: policy.policyId });
-    return JSON.stringify(policy);
+    return this.penalties.disablePolicy(ctx, policyId);
   }
 
   async CalculatePenalty(ctx, loanId, policyId) {
-    const loan = await this.getLoan(ctx, loanId);
-    const policy = await this.requiredPolicy(ctx, policyId);
-    const config = await this.rules.requiredConfig(ctx);
-    this.validatePenaltyTiming(ctx, loan, policy, config);
-    return JSON.stringify({ loanId: loan.loanId, policyId: policy.policyId, penaltyAmount: this.calculatePenaltyAmount(loan, policy, config) });
+    return this.penalties.calculate(ctx, loanId, policyId);
   }
 
   async ApplyPenalty(ctx, penaltyId, loanId, policyId, reason) {
-    assertAuditor(ctx);
-    penaltyId = requireValue('penaltyId', penaltyId);
-    if (await this.repository.getPenalty(ctx, penaltyId)) throw new Error(`Penalty ${penaltyId} already exists`);
-    const loan = await this.getLoan(ctx, loanId);
-    const policy = await this.requiredPolicy(ctx, policyId);
-    const config = await this.rules.requiredConfig(ctx);
-    this.validatePenaltyTiming(ctx, loan, policy, config);
-    const borrower = await this.repository.getBorrower(ctx, loan.borrowerRef);
-    if (!borrower) throw new Error('BORROWER_NOT_FOUND');
-    const createdAt = transactionTimestamp(ctx);
-    const penaltyAmount = this.calculatePenaltyAmount(loan, policy, config);
-    const invoker = getInvoker(ctx);
-    const penalty = {
-      docType: 'penalty', penaltyId, loanId: loan.loanId, borrowerId: loan.borrowerRef,
-      reason: requireValue('reason', reason), penaltyType: policy.penaltyType,
-      penaltyAmount, createdAt, status: 'RECORDED', recordedBy: invoker,
-      txId: ctx.stub.getTxID(), policyId: policy.policyId,
-    };
-    loan.totalPenaltyAmount = (BigInt(loan.totalPenaltyAmount ?? '0') + BigInt(penaltyAmount)).toString();
-    loan.updatedAt = createdAt;
-    if (policy.markLoanDefault) { loan.status = 'DEFAULTED'; loan.defaultedAt = createdAt; }
-    borrower.creditScore = Math.max(0, borrower.creditScore - policy.creditScoreReduce);
-    borrower.blacklisted = borrower.blacklisted || policy.blacklist;
-    borrower.borrowingFrozen = borrower.borrowingFrozen || policy.freezeBorrowing;
-    borrower.updatedAt = createdAt;
-    borrower.updatedBy = invoker;
-    await this.repository.putPenalty(ctx, penalty);
-    await this.repository.putLoan(ctx, loan);
-    await this.repository.putBorrower(ctx, borrower);
-    const domainEvents = ['PenaltyApplied', 'PenaltyRecorded'];
-    if (policy.requiresLatePayment) domainEvents.push('LatePayment');
-    if (policy.markLoanDefault) domainEvents.push('LoanDefault');
-    console.info(JSON.stringify({ event: 'PenaltyApplied', penaltyAmount, penaltyId, txId: penalty.txId }));
-    emit(ctx, 'PenaltyApplied', { domainEvents, loanId: loan.loanId, penaltyId, penaltyAmount });
-    return JSON.stringify(penalty);
+    return this.penalties.apply(ctx, penaltyId, loanId, policyId, reason);
   }
 
-  async GetPenalties(ctx) { return JSON.stringify(await this.repository.listPenalties(ctx)); }
+  async GetPenalties(ctx) { return JSON.stringify(await this.penalties.list(ctx)); }
 
   async GetLoanPenalties(ctx, loanId) {
-    loanId = requireValue('loanId', loanId);
-    return JSON.stringify((await this.repository.listPenalties(ctx)).filter((penalty) => penalty.loanId === loanId));
+    return JSON.stringify(await this.penalties.listByLoan(ctx, loanId));
   }
 
   async GetBorrowerPenalties(ctx, borrowerRef) {
-    borrowerRef = requireValue('borrowerRef', borrowerRef);
-    return JSON.stringify((await this.repository.listPenalties(ctx)).filter((penalty) => penalty.borrowerId === borrowerRef));
+    return JSON.stringify(await this.penalties.listByBorrower(ctx, borrowerRef));
   }
 
-  async GetPenaltyHistory(ctx, penaltyId) { return this.historyForKey(ctx, keys.penalty(requireValue('penaltyId', penaltyId))); }
+  async GetPenaltyHistory(ctx, penaltyId) { return this.penalties.history(ctx, penaltyId); }
 
   async getLoan(ctx, loanId) {
     const loan = await this.repository.getLoan(ctx, requireValue('loanId', loanId));
     if (!loan) throw new Error(`Loan ${loanId} does not exist`);
     return loan;
-  }
-
-  async requiredPolicy(ctx, policyId) {
-    const policy = await this.repository.getPolicy(ctx, requireValue('policyId', policyId));
-    if (!policy || !policy.enabled) throw new Error('PENALTY_POLICY_NOT_AVAILABLE');
-    return policy;
-  }
-
-  validatePenaltyTiming(ctx, loan, policy, config) {
-    if (['SETTLED', 'REJECTED', 'CANCELLED'].includes(loan.status)) throw new Error('LOAN_CLOSED_FOR_PENALTY');
-    if (!policy.requiresLatePayment) return;
-    if (!loan.dueDate) throw new Error('LOAN_HAS_NO_DUE_DATE');
-    const graceEndsAt = new Date(loan.dueDate);
-    graceEndsAt.setUTCDate(graceEndsAt.getUTCDate() + config.lateDays);
-    if (transactionDate(ctx) < graceEndsAt) throw new Error('LOAN_NOT_LATE');
-  }
-
-  calculatePenaltyAmount(loan, policy, config) {
-    const proportional = (BigInt(loan.outstandingPrincipal ?? loan.principalAmount) * BigInt(policy.rateBps)) / 10000n;
-    const amount = BigInt(policy.fixedAmount) + proportional;
-    if (amount > BigInt(config.maxPenaltyAmount)) throw new Error('PENALTY_EXCEEDS_SYSTEM_MAXIMUM');
-    return amount.toString();
   }
 
   async historyForKey(ctx, key) {

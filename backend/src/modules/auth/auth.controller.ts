@@ -8,6 +8,10 @@ import { AuthTokenResponseDto } from './dto/auth-token-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { FirebaseLoginDto } from './dto/firebase-login.dto';
+import {
+  PasswordResetConfirmDto,
+  PasswordResetRequestDto,
+} from './dto/password-reset.dto';
 import { RegisterDto } from '@modules/p2p-auth/dto/register.dto';
 import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
 
@@ -29,6 +33,18 @@ export class AuthController {
   @Post('firebase/login')
   firebaseLogin(@Body() input: FirebaseLoginDto) {
     return this.p2pAuthService.firebaseLogin(input.idToken);
+  }
+
+  @Public()
+  @Post('password-reset/request')
+  requestPasswordReset(@Body() input: PasswordResetRequestDto) {
+    return this.p2pAuthService.requestPasswordReset(input.phoneNumber);
+  }
+
+  @Public()
+  @Post('password-reset/confirm')
+  confirmPasswordReset(@Body() input: PasswordResetConfirmDto) {
+    return this.p2pAuthService.resetPassword(input);
   }
 
   @Public()

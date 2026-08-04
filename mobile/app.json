@@ -37,6 +37,19 @@
       "expo-secure-store",
       "expo-local-authentication",
       "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép P2P Lending sử dụng camera để chụp ảnh eKYC."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Cho phép P2P Lending sử dụng camera để chụp ảnh eKYC.",
+          "photosPermission": false
+        }
+      ],
       "expo-font"
     ],
     "experiments": {

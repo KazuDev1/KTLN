@@ -1,0 +1,40 @@
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Role } from '@common/constants/role.constant';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { Roles } from '@common/decorators/roles.decorator';
+import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
+import { EkycDecisionDto } from './dto/ekyc.dto';
+import { EkycService } from './ekyc.service';
+
+@ApiBearerAuth()
+@ApiTags('Admin eKYC')
+@Roles(Role.ADMIN, Role.MANAGER, Role.SUPER_ADMIN)
+@Controller({ path: 'admin/ekyc', version: '1' })
+export class EkycAdminController {
+  constructor(private readonly ekycService: EkycService) {}
+
+  @Get('reviews')
+  list(@Query('status') status?: string) {
+    return this.ekycService.adminList(status);
+  }
+
+  @Get('reviews/:id')
+  detail(@Param('id') id: string) {
+    return this.ekycService.adminDetail(id);
+  }
+
+  @Post('reviews/:id/claim')
+  claim(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.ekycService.startReview(id, user.id);
+  }
+
+  @Post('reviews/:id/decision')
+  decision(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: EkycDecisionDto,
+  ) {
+    return this.ekycService.decide(id, user.id, input);
+  }
+}

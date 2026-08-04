@@ -62,7 +62,7 @@ export function EkycStepLayout({ children, step, title, subtitle, onBack }: { ch
 
 export function SecureDataNotice() {
   const theme = useTheme();
-  return <View style={[styles.notice, { backgroundColor: theme.input, borderColor: theme.border }]}><ShieldCheck color={theme.success} size={18} /><AppText color="mutedForeground" style={styles.grow} variant="caption">Thông tin được dùng để xác minh danh tính và phòng chống gian lận. Trong bản thử nghiệm, dữ liệu giấy tờ chỉ là mô phỏng cục bộ.</AppText></View>;
+  return <View style={[styles.notice, { backgroundColor: theme.input, borderColor: theme.border }]}><ShieldCheck color={theme.success} size={18} /><AppText color="mutedForeground" style={styles.grow} variant="caption">Ảnh eKYC được lưu riêng tư, chỉ dùng để xác minh danh tính và phòng chống gian lận.</AppText></View>;
 }
 
 export function DocumentCaptureFrame({ side, uri, onCapture, loading, onRetake }: { side: 'front' | 'back'; uri: string | null; onCapture: () => void; loading?: boolean; onRetake?: () => void }) {
@@ -74,7 +74,7 @@ export function DocumentCaptureFrame({ side, uri, onCapture, loading, onRetake }
       <AppText style={styles.center} variant="bodyStrong">{uri ? `Đã có ảnh ${label}` : `Đặt ${label} giấy tờ trong khung`}</AppText>
       <AppText color="mutedForeground" style={styles.center} variant="caption">Chụp đủ bốn góc, tránh lóa sáng và không che thông tin.</AppText>
     </View>
-    <AppButton loading={loading} onPress={onCapture}>{uri ? 'Chụp lại ảnh mô phỏng' : 'Tạo ảnh mô phỏng'}</AppButton>
+    <AppButton loading={loading} onPress={onCapture}>{uri ? 'Chụp lại ảnh' : 'Mở camera'}</AppButton>
     {uri && onRetake ? <Pressable accessibilityRole="button" onPress={onRetake}><AppText color="primary" style={styles.center} variant="link">Chụp lại</AppText></Pressable> : null}
   </View>;
 }
@@ -91,7 +91,7 @@ export function QualityCheckItem({ label, passed }: { label: string; passed: boo
 
 export function SelfieGuide({ instruction, completed }: { instruction: string; completed: boolean }) {
   const theme = useTheme();
-  return <View style={[styles.selfie, { backgroundColor: theme.input, borderColor: completed ? theme.success : theme.primary }]}><View style={[styles.faceOval, { borderColor: theme.primary }]}><ScanFace color={completed ? theme.success : theme.primary} size={46} /></View><AppText style={styles.center} variant="bodyStrong">{instruction}</AppText><AppText color="mutedForeground" style={styles.center} variant="caption">Đây là mô phỏng giao diện liveness, không dùng camera thật.</AppText></View>;
+  return <View style={[styles.selfie, { backgroundColor: theme.input, borderColor: completed ? theme.success : theme.primary }]}><View style={[styles.faceOval, { borderColor: theme.primary }]}><ScanFace color={completed ? theme.success : theme.primary} size={46} /></View><AppText style={styles.center} variant="bodyStrong">{instruction}</AppText><AppText color="mutedForeground" style={styles.center} variant="caption">Ảnh được chụp từ camera và gửi tới dịch vụ xác thực khuôn mặt nội bộ.</AppText></View>;
 }
 
 export function ConsentCheckbox({ checked, label, onPress }: { checked: boolean; label: string; onPress: () => void }) {

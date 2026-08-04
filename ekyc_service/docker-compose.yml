@@ -8,6 +8,8 @@ services:
     image: py-ekyc-service-new:latest
     container_name: py-ekyc-service-new
     environment:
+      - EKYC_INTERNAL_API_KEY=${EKYC_INTERNAL_API_KEY}
+      - EKYC_MAX_CONTENT_LENGTH=22020096
       - PYTORCH_NO_CUDA_MEMORY_CACHING=1
       - MALLOC_TRIM_THRESHOLD_=102400
       - PYTHONUNBUFFERED=1

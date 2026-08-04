@@ -1,12 +1,15 @@
 import {
   Body,
   Controller,
+  UploadedFile,
   Get,
   Headers,
   Param,
   Post,
   Put,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
@@ -14,7 +17,6 @@ import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.in
 import { EkycService } from './ekyc.service';
 import {
   ConsentDto,
-  DocumentReferenceDto,
   ProfileCorrectionDto,
   ProviderWebhookDto,
 } from './dto/ekyc.dto';
@@ -34,17 +36,19 @@ export class EkycController {
   @Get('profile') profile(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.getProfile(user.id);
   }
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   @Post('documents/front') front(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() input: DocumentReferenceDto,
+    @UploadedFile() file: Express.Multer.File,
   ) {
-    return this.ekycService.uploadDocument(user.id, 'FRONT', input);
+    return this.ekycService.uploadDocument(user.id, 'FRONT', file);
   }
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   @Post('documents/back') back(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() input: DocumentReferenceDto,
+    @UploadedFile() file: Express.Multer.File,
   ) {
-    return this.ekycService.uploadDocument(user.id, 'BACK', input);
+    return this.ekycService.uploadDocument(user.id, 'BACK', file);
   }
   @Post('ocr') ocr(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.extractOcr(user.id);
@@ -55,17 +59,12 @@ export class EkycController {
   ) {
     return this.ekycService.updateProfile(user.id, input);
   }
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   @Post('selfie') selfie(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() input: DocumentReferenceDto,
+    @UploadedFile() file: Express.Multer.File,
   ) {
-    return this.ekycService.liveness(user.id, input);
-  }
-  @Post('liveness') liveness(
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() input: DocumentReferenceDto,
-  ) {
-    return this.ekycService.liveness(user.id, input);
+    return this.ekycService.liveness(user.id, file);
   }
   @Post('consent') consent(
     @CurrentUser() user: AuthenticatedUser,

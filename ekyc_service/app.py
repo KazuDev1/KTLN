@@ -1,8 +1,9 @@
 import logging
 import os
+import hmac
 from logging.handlers import RotatingFileHandler
 
-from flask import Flask
+from flask import Flask, jsonify, request
 
 from blueprint import api_bp
 from container import Container
@@ -61,6 +62,17 @@ def create_app():
 
     app.config['DEBUG'] = args_debug
     app.config['SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'a_very_secret_key_for_dev')
+    app.config['MAX_CONTENT_LENGTH'] = int(os.environ.get('EKYC_MAX_CONTENT_LENGTH', str(21 * 1024 * 1024)))
+
+    @api_bp.before_request
+    def require_internal_api_key():
+        if request.endpoint == 'api.health_check':
+            return None
+        expected = os.environ.get('EKYC_INTERNAL_API_KEY')
+        supplied = request.headers.get('X-EKYC-API-Key', '')
+        if not expected or not hmac.compare_digest(supplied, expected):
+            return jsonify({'error': 'Unauthorized'}), 401
+        return None
 
     app.register_blueprint(api_bp)
     app.logger.info("API Blueprint registered.")

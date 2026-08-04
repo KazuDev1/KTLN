@@ -14,6 +14,10 @@ export class NotificationService {
     return this.notifications.find({ userId }).sort({ createdAt: -1 }).exec();
   }
 
+  async create(userId: string, title: string, body: string) {
+    return this.notifications.create({ body, title, userId });
+  }
+
   async markRead(userId: string, id: string) {
     const result = await this.notifications.updateOne(
       { id, userId },

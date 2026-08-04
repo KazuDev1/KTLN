@@ -709,6 +709,12 @@ export class EkycProfile extends PublicDocument {
   @Prop({ default: null, type: String })
   rejectionReason!: string | null;
 
+  @Prop({ default: null, index: true, type: String })
+  reviewerId!: string | null;
+
+  @Prop({ default: null, type: String })
+  updateRequestReason!: string | null;
+
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
 
@@ -780,6 +786,12 @@ export class EkycDocument extends PublicDocument {
 
   @Prop({ default: null, type: String })
   checksum!: string | null;
+
+  @Prop({ default: null, type: String })
+  contentType!: string | null;
+
+  @Prop({ default: null, type: Number })
+  fileSize!: number | null;
 }
 export const EkycDocumentSchema = configureSchema(
   SchemaFactory.createForClass(EkycDocument),

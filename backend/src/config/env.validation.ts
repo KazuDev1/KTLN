@@ -20,6 +20,12 @@ export interface EnvironmentVariables {
   FIREBASE_PRIVATE_KEY?: string;
   FIREBASE_SERVICE_ACCOUNT_PATH?: string;
   REGISTRATION_TEST_OTP?: string;
+  MINIO_ENDPOINT?: string;
+  MINIO_ACCESS_KEY?: string;
+  MINIO_SECRET_KEY?: string;
+  MINIO_EKYC_BUCKET?: string;
+  EKYC_INTERNAL_API_KEY?: string;
+  EKYC_BASE_URL?: string;
 }
 
 const validNodeEnvironments = [
@@ -58,6 +64,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     config.FIREBASE_SERVICE_ACCOUNT_PATH,
   );
   const registrationTestOtp = readOptionalString(config.REGISTRATION_TEST_OTP);
+  const minioEndpoint = readOptionalString(config.MINIO_ENDPOINT);
+  const minioAccessKey = readOptionalString(config.MINIO_ACCESS_KEY);
+  const minioSecretKey = readOptionalString(config.MINIO_SECRET_KEY);
+  const minioBucket = readOptionalString(config.MINIO_EKYC_BUCKET);
+  const ekycInternalApiKey = readOptionalString(config.EKYC_INTERNAL_API_KEY);
+  const ekycBaseUrl = readOptionalString(config.EKYC_BASE_URL);
 
   const errors: string[] = [];
 
@@ -138,6 +150,15 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (!/^[a-zA-Z0-9_-]+$/.test(mongoDbName)) {
     errors.push('MONGODB_DB_NAME contains invalid characters');
   }
+  if (!minioEndpoint || !minioAccessKey || !minioSecretKey || !minioBucket) {
+    errors.push('MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY and MINIO_EKYC_BUCKET are required');
+  }
+  if (!ekycInternalApiKey) {
+    errors.push('EKYC_INTERNAL_API_KEY is required');
+  }
+  if (!ekycBaseUrl || !/^https?:\/\//.test(ekycBaseUrl)) {
+    errors.push('EKYC_BASE_URL must be an HTTP(S) URL');
+  }
 
   if (seedAdminEmail !== undefined && !seedAdminEmail.includes('@')) {
     errors.push('SEED_ADMIN_EMAIL must be a valid email address');
@@ -179,5 +200,11 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     FIREBASE_PRIVATE_KEY: firebasePrivateKey,
     FIREBASE_SERVICE_ACCOUNT_PATH: firebaseServiceAccountPath,
     REGISTRATION_TEST_OTP: registrationTestOtp,
+    MINIO_ENDPOINT: minioEndpoint,
+    MINIO_ACCESS_KEY: minioAccessKey,
+    MINIO_SECRET_KEY: minioSecretKey,
+    MINIO_EKYC_BUCKET: minioBucket,
+    EKYC_INTERNAL_API_KEY: ekycInternalApiKey,
+    EKYC_BASE_URL: ekycBaseUrl,
   };
 }

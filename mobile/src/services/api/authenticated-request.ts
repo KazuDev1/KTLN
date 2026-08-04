@@ -55,16 +55,19 @@ export async function authenticatedRequest(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  const send = async (accessToken: string | null) =>
-    fetch(`${apiBaseUrl()}${path}`, {
+  const send = async (accessToken: string | null) => {
+    const isFormData =
+      typeof FormData !== 'undefined' && init.body instanceof FormData;
+    return fetch(`${apiBaseUrl()}${path}`, {
       ...init,
       headers: {
         Accept: 'application/json',
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...init.headers,
       },
     });
+  };
 
   const firstResponse = await send(await secureTokenStorage.getAccessToken());
   if (firstResponse.status !== 401) return firstResponse;

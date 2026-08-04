@@ -49,10 +49,12 @@ export class PermissionService {
       case 'IN_PROGRESS':
         return 'CONTINUE_EKYC';
       case 'SUBMITTED':
+      case 'UNDER_REVIEW':
       case 'PENDING':
       case 'MANUAL_REVIEW':
         return 'WAIT_FOR_REVIEW';
       case 'REJECTED':
+      case 'NEEDS_UPDATE':
         return 'RETRY_EKYC';
       case 'EXPIRED':
         return 'REVERIFY';

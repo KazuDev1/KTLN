@@ -38,6 +38,7 @@ import type {
 import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
 import { P2pLoginDto } from './dto/p2p-login.dto';
 import { RegisterDto, RegistrationRole } from './dto/register.dto';
+import type { PasswordResetConfirmDto } from '@modules/auth/dto/password-reset.dto';
 import { PermissionService } from './permission.service';
 import { assertValidTestRegistrationOtp } from './registration-otp.policy';
 
@@ -366,6 +367,76 @@ export class P2pAuthService {
     );
     await this.audit(user.id, 'FIREBASE_LOGIN', 'P2P_USER', user.id, 'SUCCESS');
     return this.issueTokenPair(user);
+  }
+
+  async requestPasswordReset(phoneNumberInput: string) {
+    const phoneNumber = normalizeVietnamesePhoneNumber(phoneNumberInput);
+    const user = await this.users.findOne({ phoneNumber }).exec();
+    if (!user || !user.enabled || user.status !== 'ACTIVE') {
+      throw this.invalidCredentials();
+    }
+
+    await this.audit(
+      user.id,
+      'PASSWORD_RESET_OTP_REQUESTED',
+      'P2P_USER',
+      user.id,
+      'SUCCESS',
+    );
+    return { expiresInSeconds: 300, success: true };
+  }
+
+  async resetPassword(input: PasswordResetConfirmDto) {
+    if (input.password !== input.confirmPassword) {
+      throw new BadRequestException({
+        error: 'VALIDATION_ERROR',
+        message: 'Mật khẩu xác nhận không khớp',
+      });
+    }
+    assertValidTestRegistrationOtp({
+      environment: this.config.get<string>('app.environment'),
+      expectedOtp: this.config.get<string>('auth.registrationTestOtp'),
+      providedOtp: input.otpCode,
+    });
+
+    const phoneNumber = normalizeVietnamesePhoneNumber(input.phoneNumber);
+    const user = await this.users.findOne({ phoneNumber }).exec();
+    if (!user || !user.enabled || user.status !== 'ACTIVE') {
+      throw this.invalidCredentials();
+    }
+
+    if (this.usesDevelopmentIdentity()) {
+      await this.developmentCredentials.updateOne(
+        { userId: user.id },
+        {
+          $set: { passwordHash: await this.passwordHasher.hash(input.password) },
+          $setOnInsert: { id: randomUUID(), userId: user.id },
+        },
+        { runValidators: true, upsert: true },
+      );
+      await this.refreshTokens.updateMany(
+        { revokedAt: null, userId: user.id },
+        { $set: { revokedAt: new Date() } },
+      );
+    } else {
+      if (!user.keycloakUserId) {
+        throw new ServiceUnavailableException({
+          error: 'PASSWORD_RESET_UNAVAILABLE',
+          message: 'Tài khoản chưa được đồng bộ với Keycloak',
+        });
+      }
+      await this.identityProvider.resetPassword(user.keycloakUserId, input.password);
+      await this.identityProvider.logoutAllSessions(user.keycloakUserId);
+    }
+
+    await this.audit(
+      user.id,
+      'PASSWORD_RESET_COMPLETED',
+      'P2P_USER',
+      user.id,
+      'SUCCESS',
+    );
+    return { success: true };
   }
 
   async login(input: P2pLoginDto) {

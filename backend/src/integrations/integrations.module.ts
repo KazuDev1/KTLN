@@ -10,6 +10,7 @@ import {
   RemoteEkycProviderClient,
 } from './http-adapters.service';
 import { KeycloakAccessTokenService } from './keycloak-access-token.service';
+import { ObjectStorageService } from './object-storage.service';
 import {
   EKYC_PROVIDER,
   FINERACT_CLIENT,
@@ -25,6 +26,7 @@ export class IntegrationsModule {
         FINERACT_CLIENT,
         EKYC_PROVIDER,
         KeycloakAccessTokenService,
+        ObjectStorageService,
       ],
       module: IntegrationsModule,
       providers: [
@@ -34,6 +36,7 @@ export class IntegrationsModule {
         KeycloakAccessTokenService,
         FineractHttpClient,
         RemoteEkycProviderClient,
+        ObjectStorageService,
         {
           inject: [
             ConfigService,

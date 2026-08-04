@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -8,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
+import { randomUUID } from 'crypto';
 import { Model } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import {
@@ -25,11 +27,14 @@ import {
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import { EKYC_PROVIDER } from '@integrations/integration.types';
 import type { EkycProviderClient } from '@integrations/integration.types';
+import { ObjectStorageService } from '@integrations/object-storage.service';
+import { NotificationService } from '@modules/notification/notification.service';
 import {
   ConsentDto,
   DocumentReferenceDto,
   ProfileCorrectionDto,
   ProviderWebhookDto,
+  EkycDecisionDto,
 } from './dto/ekyc.dto';
 
 const ACTIVE_SESSION_STATUSES: EkycStatus[] = [
@@ -54,6 +59,8 @@ export class EkycService {
     private readonly webhookEvents: Model<EkycWebhookEvent>,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     @Inject(EKYC_PROVIDER) private readonly provider: EkycProviderClient,
+    private readonly storage: ObjectStorageService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async createSession(userId: string) {
@@ -77,20 +84,16 @@ export class EkycService {
       }
     }
 
-    const providerSession = await this.provider.createVerificationSession(
-      user.id,
-    );
+    const providerSessionId = randomUUID();
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
     const updatedProfile = await this.profiles
       .findOneAndUpdate(
         { userId },
         {
           $set: {
-            provider: this.config.get<string>(
-              'integrations.ekycProvider',
-              'remote',
-            ),
-            providerReferenceId: providerSession.providerReferenceId,
-            providerSessionId: providerSession.providerSessionId,
+            provider: 'python_internal',
+            providerReferenceId: null,
+            providerSessionId,
             rejectionCode: null,
             rejectionReason: null,
             status: 'IN_PROGRESS',
@@ -102,9 +105,9 @@ export class EkycService {
       .orFail()
       .exec();
     const session = await this.sessions.create({
-      expiresAt: providerSession.expiresAt,
+      expiresAt,
       profileId: updatedProfile.id,
-      providerSessionId: providerSession.providerSessionId,
+      providerSessionId,
     });
     await this.users.updateOne(
       { id: userId },
@@ -122,13 +125,24 @@ export class EkycService {
   async uploadDocument(
     userId: string,
     side: EkycDocumentSide,
-    input: DocumentReferenceDto,
+    file: Express.Multer.File,
   ) {
     const session = await this.activeSession(userId);
+    const stored = await this.storage.uploadEkycImage({
+      file,
+      sessionId: session.id,
+      side,
+      userId,
+    });
     await this.documents.updateOne(
       { sessionId: session.id, side },
       {
-        $set: { storageReference: input.documentReference },
+        $set: {
+          checksum: stored.checksum,
+          contentType: stored.contentType,
+          fileSize: stored.fileSize,
+          storageReference: stored.objectKey,
+        },
         $setOnInsert: { sessionId: session.id, side },
       },
       { runValidators: true, upsert: true },
@@ -221,12 +235,22 @@ export class EkycService {
     return this.safeProfile(updated);
   }
 
-  async liveness(userId: string, input: DocumentReferenceDto) {
+  async liveness(userId: string, file: Express.Multer.File) {
     const session = await this.activeSession(userId);
-    await this.uploadDocument(userId, 'SELFIE', input);
+    await this.uploadDocument(userId, 'SELFIE', file);
+    const documents = await this.documents.find({ sessionId: session.id }).exec();
+    const front = documents.find((document) => document.side === 'FRONT');
+    const selfie = documents.find((document) => document.side === 'SELFIE');
+    if (!front || !selfie) {
+      throw new BadRequestException({
+        error: 'EKYC_DOCUMENT_INVALID',
+        message: 'Cáº§n táº£i máº·t trÆ°á»›c CCCD vÃ  áº£nh khuÃ´n máº·t',
+      });
+    }
     const result = await this.provider.submitLiveness({
+      frontDocumentReference: front.storageReference,
       providerSessionId: session.providerSessionId,
-      selfieReference: input.documentReference,
+      selfieReference: selfie.storageReference,
     });
     if (!result.passed) {
       throw new BadRequestException({
@@ -273,25 +297,23 @@ export class EkycService {
       .select('+citizenIdHash')
       .orFail()
       .exec();
-    const documentCount = await this.documents.countDocuments({
-      sessionId: session.id,
-    });
+    const submittedDocuments = await this.documents
+      .find({ sessionId: session.id })
+      .select('side')
+      .exec();
+    const requiredSides: EkycDocumentSide[] = ['FRONT', 'BACK', 'SELFIE'];
     if (
       !profile.citizenIdHash ||
       !profile.livenessResult ||
       !profile.consentAcceptedAt ||
-      documentCount < 3
+      !requiredSides.every((side) => submittedDocuments.some((document) => document.side === side))
     ) {
       throw new BadRequestException({
         error: 'EKYC_SUBMISSION_INVALID',
         message: 'Hoàn tất OCR, liveness và đồng ý xử lý dữ liệu trước khi gửi',
       });
     }
-    const outcome = await this.provider.submitVerification(
-      session.providerSessionId,
-    );
-    const status: EkycStatus =
-      outcome === 'MANUAL_REVIEW' ? 'MANUAL_REVIEW' : 'PENDING';
+    const status: EkycStatus = 'SUBMITTED';
     const submittedAt = new Date();
     await this.transactions.runInTransaction(async (mongoSession) => {
       await this.profiles.updateOne(
@@ -324,9 +346,72 @@ export class EkycService {
     return this.safeProfile(await this.profileForUser(userId));
   }
 
+  async adminList(status?: string) {
+    const filter = status
+      ? { status: status as EkycStatus }
+      : { status: { $in: ['SUBMITTED', 'UNDER_REVIEW', 'NEEDS_UPDATE'] as EkycStatus[] } };
+    const profiles = await this.profiles.find(filter).sort({ submittedAt: 1 }).limit(200).exec();
+    return Promise.all(profiles.map(async (profile) => ({
+      id: profile.id,
+      fullName: profile.fullName,
+      maskedCitizenId: profile.citizenIdMasked,
+      reviewerId: profile.reviewerId,
+      status: profile.status,
+      submittedAt: profile.submittedAt,
+      updatedAt: profile.updatedAt,
+      version: profile.version,
+    })));
+  }
+
+  async adminDetail(profileId: string) {
+    const profile = await this.profiles.findOne({ id: profileId }).select('+citizenIdHash').exec();
+    if (!profile) throw new NotFoundException({ error: 'EKYC_PROFILE_NOT_FOUND', message: 'KhÃ´ng tÃ¬m tháº¥y há»“ sÆ¡ eKYC' });
+    const session = await this.sessions.findOne({ profileId: profile.id }).sort({ createdAt: -1 }).exec();
+    const documents = session ? await this.documents.find({ sessionId: session.id }).exec() : [];
+    const images = await Promise.all(documents.map(async (document) => ({
+      side: document.side,
+      url: await this.storage.createPrivateReadUrl(document.storageReference),
+    })));
+    return { ...this.safeProfile(profile), id: profile.id, reviewerId: profile.reviewerId, updateRequestReason: profile.updateRequestReason, version: profile.version, images };
+  }
+
+  async startReview(profileId: string, reviewerId: string) {
+    const profile = await this.profiles.findOneAndUpdate(
+      { id: profileId, status: { $in: ['SUBMITTED', 'PENDING', 'MANUAL_REVIEW'] } },
+      { $set: { reviewerId, reviewedAt: new Date(), status: 'UNDER_REVIEW' }, $inc: { version: 1 } },
+      { returnDocument: 'after' },
+    ).exec();
+    if (!profile) throw new ConflictException({ error: 'EKYC_REVIEW_CONFLICT', message: 'Há»“ sÆ¡ Ä‘Ã£ Ä‘Æ°á»£c xá»­ lÃ½ hoáº·c chÆ°a sáºµn sÃ ng' });
+    await this.audit(reviewerId, 'EKYC_REVIEW_STARTED', profile.id, 'SUCCESS');
+    return { status: profile.status, version: profile.version };
+  }
+
+  async decide(profileId: string, reviewerId: string, input: EkycDecisionDto) {
+    const status: EkycStatus = input.action === 'APPROVE' ? 'APPROVED' : input.action === 'REJECT' ? 'REJECTED' : 'NEEDS_UPDATE';
+    const filter: Record<string, unknown> = { id: profileId, reviewerId, status: 'UNDER_REVIEW' };
+    if (input.expectedVersion !== undefined) filter.version = input.expectedVersion;
+    const profile = await this.profiles.findOneAndUpdate(
+      filter,
+      { $set: {
+        approvedAt: status === 'APPROVED' ? new Date() : null,
+        rejectionCode: status === 'REJECTED' ? 'ADMIN_REJECTED' : null,
+        rejectionReason: status === 'REJECTED' ? input.reason : null,
+        status,
+        updateRequestReason: status === 'NEEDS_UPDATE' ? input.reason : null,
+      }, $inc: { version: 1 } },
+      { returnDocument: 'after' },
+    ).exec();
+    if (!profile) throw new ConflictException({ error: 'EKYC_REVIEW_CONFLICT', message: 'Quyáº¿t Ä‘á»‹nh Ä‘Ã£ lá»—i thá»i hoáº·c khÃ´ng thuá»™c ngÆ°á»i xá»­ lÃ½' });
+    await this.users.updateOne({ id: profile.userId }, { $set: { ekycStatus: status } });
+    await this.audit(reviewerId, `EKYC_${status}`, profile.id, 'SUCCESS');
+    const title = status === 'APPROVED' ? 'eKYC Ä‘Ã£ Ä‘Æ°á»£c duyá»‡t' : status === 'REJECTED' ? 'eKYC bá»‹ tá»« chá»‘i' : 'Cáº§n bá»• sung eKYC';
+    await this.notifications.create(profile.userId, title, input.reason);
+    return { status: profile.status, version: profile.version };
+  }
+
   async retry(userId: string) {
     const profile = await this.profileForUser(userId);
-    if (!['REJECTED', 'EXPIRED'].includes(profile.status)) {
+    if (!['REJECTED', 'EXPIRED', 'NEEDS_UPDATE'].includes(profile.status)) {
       throw new BadRequestException({
         error: 'EKYC_SUBMISSION_INVALID',
         message: 'Chỉ có thể thử lại khi eKYC bị từ chối hoặc hết hạn',

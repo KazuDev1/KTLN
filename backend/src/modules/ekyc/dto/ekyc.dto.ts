@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsDate,
   IsOptional,
+  IsIn,
   IsString,
   MaxLength,
   MinLength,
@@ -59,4 +60,18 @@ export class ProviderWebhookDto {
   @IsOptional()
   @IsString()
   rejectionCode?: string;
+}
+
+export class EkycDecisionDto {
+  @IsIn(['APPROVE', 'REJECT', 'REQUEST_UPDATE'])
+  action!: 'APPROVE' | 'REJECT' | 'REQUEST_UPDATE';
+
+  @IsString()
+  @MinLength(5)
+  @MaxLength(1000)
+  reason!: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  expectedVersion?: number;
 }

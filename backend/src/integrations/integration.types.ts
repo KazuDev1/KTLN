@@ -30,6 +30,7 @@ export interface IdentityProviderClient {
   logout(refreshToken: string): Promise<void>;
   logoutAllSessions(userId: string): Promise<void>;
   refreshUserToken(refreshToken: string): Promise<IdentityTokenSet | null>;
+  resetPassword(userId: string, password: string): Promise<void>;
 }
 
 export interface CreateFineractClientInput {
@@ -73,12 +74,6 @@ export interface FineractClientApi {
   listSavingsProducts(): Promise<FineractSavingsProduct[]>;
 }
 
-export interface EkycProviderSession {
-  expiresAt: Date;
-  providerReferenceId: string;
-  providerSessionId: string;
-}
-
 export interface ExtractedEkycData {
   citizenId: string;
   dateOfBirth: Date;
@@ -91,21 +86,16 @@ export interface ExtractedEkycData {
 }
 
 export interface EkycProviderClient {
-  createVerificationSession(
-    userReference: string,
-  ): Promise<EkycProviderSession>;
   extractDocumentData(input: {
     backDocumentReference: string;
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData>;
   submitLiveness(input: {
+    frontDocumentReference: string;
     providerSessionId: string;
     selfieReference: string;
   }): Promise<{ faceMatchScore: number; passed: boolean }>;
-  submitVerification(
-    providerSessionId: string,
-  ): Promise<'PENDING' | 'MANUAL_REVIEW'>;
 }
 
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');

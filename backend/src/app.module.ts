@@ -12,6 +12,7 @@ import {
   databaseConfig,
   firebaseConfig,
   integrationsConfig,
+  storageConfig,
   seedConfig,
   validateEnv,
 } from '@config/index';
@@ -42,6 +43,7 @@ import { PaymentModule } from '@modules/payment/payment.module';
         databaseConfig,
         seedConfig,
         integrationsConfig,
+        storageConfig,
         firebaseConfig,
       ],
       validate: validateEnv,

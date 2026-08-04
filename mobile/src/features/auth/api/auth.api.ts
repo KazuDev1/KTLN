@@ -5,7 +5,15 @@ import {
   sendPhoneVerification,
 } from '@/features/auth/services/firebase-phone-auth';
 import type { PhoneVerificationConfirmation } from '@/features/auth/services/firebase-phone-auth.types';
-import { AuthError, AuthErrorCode, AuthSession, AuthUser, LoginInput, RegisterInput } from '@/features/auth/types/auth.types';
+import {
+  AuthError,
+  AuthErrorCode,
+  AuthSession,
+  AuthUser,
+  LoginInput,
+  PasswordResetInput,
+  RegisterInput,
+} from '@/features/auth/types/auth.types';
 import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -250,6 +258,21 @@ export const authService = {
     const session = toAuthSession(response);
     await persistSession(session);
     return session;
+  },
+
+  async requestPasswordReset(phoneNumber: string): Promise<void> {
+    await post('/api/v1/auth/password-reset/request', {
+      phoneNumber: validatePhoneNumber(phoneNumber),
+    });
+  },
+
+  async resetPassword(input: PasswordResetInput): Promise<void> {
+    await post('/api/v1/auth/password-reset/confirm', {
+      confirmPassword: input.password,
+      otpCode: input.otpCode,
+      password: input.password,
+      phoneNumber: validatePhoneNumber(input.phoneNumber),
+    });
   },
 
   async register(input: RegisterInput): Promise<void> {

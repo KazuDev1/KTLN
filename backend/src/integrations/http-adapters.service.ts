@@ -1,10 +1,13 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   CreateFineractClientInput,
   CreateIdentityUserInput,
   EkycProviderClient,
-  EkycProviderSession,
   ExtractedEkycData,
   FineractClient,
   FineractClientApi,
@@ -14,6 +17,7 @@ import {
   IdentityTokenSet,
   IdentityUser,
 } from './integration.types';
+import { ObjectStorageService } from './object-storage.service';
 
 interface KeycloakTokenResponse {
   access_token: string;
@@ -59,20 +63,18 @@ interface FineractSavingsAccountSummary {
   productId?: number;
   savingsProductId?: number;
 }
-interface RemoteEkycSessionResponse {
-  expiresAt: string;
-  referenceId: string;
-  sessionId: string;
+interface PythonOcrPayload {
+  result?: {
+    data?: Record<string, unknown>;
+    success?: boolean;
+  };
 }
-interface RemoteEkycOcrResponse {
-  citizenId: string;
-  dateOfBirth: string;
-  fullName: string;
-  gender: string;
-  issueDate: string;
-  issuePlace: string;
-  nationality: string;
-  permanentAddress: string;
+
+interface PythonLivenessPayload {
+  results?: {
+    face_matching?: { match_count?: number; matched?: boolean; total?: number };
+    liveness?: { is_live?: boolean };
+  };
 }
 
 @Injectable()
@@ -101,6 +103,23 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
     });
+  }
+
+  async resetPassword(userId: string, password: string): Promise<void> {
+    const response = await fetch(
+      `${this.adminBaseUrl()}/users/${encodeURIComponent(userId)}/reset-password`,
+      {
+        body: JSON.stringify({ temporary: false, type: 'password', value: password }),
+        headers: {
+          Authorization: `Bearer ${await this.adminToken()}`,
+          'Content-Type': 'application/json',
+        },
+        method: 'PUT',
+      },
+    );
+    if (!response.ok) {
+      throw this.unavailable('Không thể đặt lại mật khẩu Keycloak');
+    }
   }
 
   async logout(refreshToken: string): Promise<void> {
@@ -281,6 +300,90 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
   private realm(): string {
     return this.required('KEYCLOAK_REALM');
   }
+  private async requestMultipart<T>(
+    path: string,
+    field: string,
+    file: { body: Uint8Array; contentType: string },
+  ): Promise<T> {
+    return this.request<T>(path, () => {
+      const form = new FormData();
+      form.append(field, new Blob([Buffer.from(file.body)], { type: file.contentType }), `${field}.jpg`);
+      return form;
+    });
+  }
+
+  private async requestLiveness(
+    front: { body: Uint8Array; contentType: string },
+    selfie: { body: Uint8Array; contentType: string },
+  ): Promise<PythonLivenessPayload> {
+    return this.request<PythonLivenessPayload>('/ekyc/liveness', () => {
+      const form = new FormData();
+      form.append('frontID', new Blob([Buffer.from(front.body)], { type: front.contentType }), 'front.jpg');
+      form.append('portraitImages', new Blob([Buffer.from(selfie.body)], { type: selfie.contentType }), 'selfie.jpg');
+      return form;
+    });
+  }
+
+  private async request<T>(path: string, body: () => FormData): Promise<T> {
+    const timeout = Number(process.env.EKYC_REQUEST_TIMEOUT_MS ?? 90_000);
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      try {
+        const response = await fetch(
+          `${this.required('EKYC_BASE_URL').replace(/\/$/, '')}${path}`,
+          {
+            body: body(),
+            headers: { 'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY') },
+            method: 'POST',
+            signal: controller.signal,
+          },
+        );
+        if (response.ok) return (await response.json()) as T;
+        if (response.status < 500) this.rejected();
+      } catch {
+        if (attempt === 2) throw this.ekycUnavailableUnused();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw this.ekycUnavailableUnused();
+  }
+
+  private requireOcrData(payload: PythonOcrPayload): Record<string, unknown> {
+    if (!payload.result?.success || !payload.result.data) this.rejected();
+    return payload.result.data;
+  }
+
+  private requireText(data: Record<string, unknown>, key: string): string {
+    const value = data[key];
+    if (typeof value !== 'string' || !value.trim()) this.rejected();
+    return value.trim();
+  }
+
+  private parseDate(value: string): Date {
+    const normalized = /^\d{2}\/\d{2}\/\d{4}$/.test(value)
+      ? `${value.slice(6, 10)}-${value.slice(3, 5)}-${value.slice(0, 2)}`
+      : value;
+    const date = new Date(normalized);
+    if (Number.isNaN(date.getTime())) this.rejected();
+    return date;
+  }
+
+  private rejected(): never {
+    throw new BadRequestException({
+      error: 'EKYC_PROVIDER_REJECTED',
+      message: 'Dá»¯ liá»‡u eKYC khÃ´ng Ä‘áº¡t yÃªu cáº§u xÃ¡c minh',
+    });
+  }
+
+  private ekycUnavailableUnused(): ServiceUnavailableException {
+    return new ServiceUnavailableException({
+      error: 'EKYC_PROVIDER_UNAVAILABLE',
+      message: 'KhÃ´ng thá»ƒ káº¿t ná»‘i dá»‹ch vá»¥ eKYC ná»™i bá»™',
+    });
+  }
+
   private required(key: string): string {
     const value = process.env[key];
     if (!value) throw this.unavailable(`Thiếu cấu hình ${key}`);
@@ -298,7 +401,7 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
       return null;
     }
   }
-  private unavailable(message: string): ServiceUnavailableException {
+  private unavailable(message = 'External service is unavailable'): ServiceUnavailableException {
     return new ServiceUnavailableException({
       error: 'KEYCLOAK_UNAVAILABLE',
       message,
@@ -496,59 +599,69 @@ export class FineractHttpClient implements FineractClientApi {
 
 @Injectable()
 export class RemoteEkycProviderClient implements EkycProviderClient {
-  constructor(private readonly config: ConfigService) {}
-
-  async createVerificationSession(
-    userReference: string,
-  ): Promise<EkycProviderSession> {
-    const data = await this.request<RemoteEkycSessionResponse>('/v1/sessions', {
-      userReference,
-    });
-    return {
-      expiresAt: new Date(data.expiresAt),
-      providerReferenceId: data.referenceId,
-      providerSessionId: data.sessionId,
-    };
-  }
+  constructor(
+    private readonly config: ConfigService,
+    private readonly storage: ObjectStorageService,
+  ) {}
 
   async extractDocumentData(input: {
     backDocumentReference: string;
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData> {
-    const data = await this.request<RemoteEkycOcrResponse>('/v1/ocr', input);
+    const [front, back] = await Promise.all([
+      this.storage.readPrivateObject(input.frontDocumentReference),
+      this.storage.readPrivateObject(input.backDocumentReference),
+    ]);
+    const [frontResponse, backResponse] = await Promise.all([
+      this.requestMultipart<PythonOcrPayload>('/ekyc/frontID', 'frontID', front),
+      this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back),
+    ]);
+    const frontData = this.requireOcrData(frontResponse);
+    const backData = this.requireOcrData(backResponse);
     return {
-      citizenId: data.citizenId,
-      dateOfBirth: new Date(data.dateOfBirth),
-      fullName: data.fullName,
-      gender: data.gender,
-      issueDate: new Date(data.issueDate),
-      issuePlace: data.issuePlace,
-      nationality: data.nationality,
-      permanentAddress: data.permanentAddress,
+      citizenId: this.requireText(frontData, 'id_number'),
+      dateOfBirth: this.parseDate(this.requireText(frontData, 'date_of_birth')),
+      fullName: this.requireText(frontData, 'full_name'),
+      gender: this.requireText(frontData, 'gender'),
+      issueDate: this.parseDate(this.requireText(backData, 'issue_date')),
+      issuePlace: this.requireOneOf(backData, [
+        'issuing_authority',
+        'issuer',
+      ]),
+      nationality: this.requireText(frontData, 'nationality'),
+      permanentAddress: this.requireText(frontData, 'place_of_residence'),
     };
   }
 
   async submitLiveness(input: {
+    frontDocumentReference: string;
     providerSessionId: string;
     selfieReference: string;
   }): Promise<{ faceMatchScore: number; passed: boolean }> {
-    return this.request('/v1/liveness', input);
+    const [front, selfie] = await Promise.all([
+      this.storage.readPrivateObject(input.frontDocumentReference),
+      this.storage.readPrivateObject(input.selfieReference),
+    ]);
+    const result = await this.requestLiveness(front, selfie);
+    const matching = result.results?.face_matching;
+    const liveness = result.results?.liveness;
+    if (!matching || !liveness) this.rejected();
+    const total = matching.total ?? 0;
+    const matchCount = matching.match_count ?? 0;
+    return {
+      faceMatchScore: total > 0 ? (matchCount / total) * 100 : 0,
+      passed: matching.matched === true && liveness.is_live === true,
+    };
   }
 
-  async submitVerification(
-    providerSessionId: string,
-  ): Promise<'PENDING' | 'MANUAL_REVIEW'> {
-    return this.request('/v1/submissions', { providerSessionId });
-  }
-
-  private async request<T>(path: string, body: unknown): Promise<T> {
+  private async legacyRequest<T>(path: string, body: unknown): Promise<T> {
     const response = await fetch(
       `${this.required('EKYC_BASE_URL').replace(/\/$/, '')}${path}`,
       {
         body: JSON.stringify(body),
         headers: {
-          Authorization: `Bearer ${this.required('EKYC_API_KEY')}`,
+          'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY'),
           'Content-Type': 'application/json',
         },
         method: 'POST',
@@ -560,6 +673,85 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         message: 'Không thể kết nối nhà cung cấp eKYC',
       });
     return response.json() as Promise<T>;
+  }
+
+  private async requestMultipart<T>(
+    path: string,
+    field: string,
+    file: { body: Uint8Array; contentType: string },
+  ): Promise<T> {
+    return this.request<T>(path, () => {
+      const form = new FormData();
+      form.append(field, new Blob([Buffer.from(file.body)], { type: file.contentType }), `${field}.jpg`);
+      return form;
+    });
+  }
+
+  private async requestLiveness(
+    front: { body: Uint8Array; contentType: string },
+    selfie: { body: Uint8Array; contentType: string },
+  ): Promise<PythonLivenessPayload> {
+    return this.request<PythonLivenessPayload>('/ekyc/liveness', () => {
+      const form = new FormData();
+      form.append('frontID', new Blob([Buffer.from(front.body)], { type: front.contentType }), 'front.jpg');
+      form.append('portraitImages', new Blob([Buffer.from(selfie.body)], { type: selfie.contentType }), 'selfie.jpg');
+      return form;
+    });
+  }
+
+  private async request<T>(path: string, body: () => FormData): Promise<T> {
+    const timeout = Number(process.env.EKYC_REQUEST_TIMEOUT_MS ?? 90_000);
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      try {
+        const response = await fetch(
+          `${this.required('EKYC_BASE_URL').replace(/\/$/, '')}${path}`,
+          { body: body(), headers: { 'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY') }, method: 'POST', signal: controller.signal },
+        );
+        if (response.ok) return (await response.json()) as T;
+        if (response.status < 500) this.rejected();
+      } catch {
+        if (attempt === 2) throw this.unavailable();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw this.unavailable();
+  }
+
+  private requireOcrData(payload: PythonOcrPayload): Record<string, unknown> {
+    if (!payload.result?.success || !payload.result.data) this.rejected();
+    return payload.result.data;
+  }
+
+  private requireText(data: Record<string, unknown>, key: string): string {
+    const value = data[key];
+    if (typeof value !== 'string' || !value.trim()) this.rejected();
+    return value.trim();
+  }
+
+  private requireOneOf(data: Record<string, unknown>, keys: string[]): string {
+    for (const key of keys) {
+      const value = data[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    this.rejected();
+  }
+
+  private parseDate(value: string): Date {
+    const normalized = /^\d{2}\/\d{2}\/\d{4}$/.test(value) ? `${value.slice(6, 10)}-${value.slice(3, 5)}-${value.slice(0, 2)}` : value;
+    const date = new Date(normalized);
+    if (Number.isNaN(date.getTime())) this.rejected();
+    return date;
+  }
+
+  private rejected(): never {
+    throw new BadRequestException({ error: 'EKYC_PROVIDER_REJECTED', message: 'eKYC verification data was rejected' });
+  }
+
+  private unavailable(): ServiceUnavailableException {
+    return new ServiceUnavailableException({ error: 'EKYC_PROVIDER_UNAVAILABLE', message: 'Internal eKYC service is unavailable' });
   }
 
   private required(key: string): string {
