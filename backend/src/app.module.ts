@@ -16,6 +16,7 @@ import {
   seedConfig,
   validateEnv,
 } from '@config/index';
+import { LoggerModule } from '@common/logger';
 import { AuthModule } from '@modules/auth/auth.module';
 import { AuthorizationModule } from '@modules/authorization/authorization.module';
 import { HealthModule } from '@modules/health/health.module';
@@ -57,6 +58,7 @@ import { PaymentModule } from '@modules/payment/payment.module';
         uri: config.getOrThrow<string>('database.uri'),
       }),
     }),
+    LoggerModule,
     HealthModule,
     AuthorizationModule,
     UsersModule,

@@ -3,6 +3,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { createLogger } from '@common/logger';
 import { ConfigService } from '@nestjs/config';
 import {
   CreateFineractClientInput,
@@ -599,6 +600,8 @@ export class FineractHttpClient implements FineractClientApi {
 
 @Injectable()
 export class RemoteEkycProviderClient implements EkycProviderClient {
+  private readonly logger = createLogger(RemoteEkycProviderClient);
+
   constructor(
     private readonly config: ConfigService,
     private readonly storage: ObjectStorageService,
@@ -609,17 +612,26 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData> {
+    this.logger.log(
+      `[RemoteEkycProvider] Reading objects from storage. FrontRef: ${input.frontDocumentReference}, BackRef: ${input.backDocumentReference}`,
+    );
     const [front, back] = await Promise.all([
       this.storage.readPrivateObject(input.frontDocumentReference),
       this.storage.readPrivateObject(input.backDocumentReference),
     ]);
+    this.logger.log(
+      `[RemoteEkycProvider] Sending Front CCCD image to python eKYC service (/ekyc/frontID)...`,
+    );
     const [frontResponse, backResponse] = await Promise.all([
       this.requestMultipart<PythonOcrPayload>('/ekyc/frontID', 'frontID', front),
       this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back),
     ]);
+    this.logger.log(
+      `[RemoteEkycProvider] Front CCCD raw OCR response: ${JSON.stringify(frontResponse)}`,
+    );
     const frontData = this.extractOcrData(frontResponse);
     const backData = this.extractOcrData(backResponse);
-    return {
+    const extracted = {
       // Current Python eKYC returns a flat camelCase object for frontID and
       // { success, data } for backID.  Keep accepting the standard snake_case
       // shape too, so the adapter remains forward-compatible with a later
@@ -643,6 +655,10 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         'address',
       ]),
     };
+    this.logger.log(
+      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
+    );
+    return extracted;
   }
 
   async submitLiveness(input: {
@@ -712,17 +728,29 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
 
   private async request<T>(path: string, body: () => FormData): Promise<T> {
     const timeout = Number(process.env.EKYC_REQUEST_TIMEOUT_MS ?? 90_000);
+    const url = `${this.required('EKYC_BASE_URL').replace(/\/$/, '')}${path}`;
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
-        const response = await fetch(
-          `${this.required('EKYC_BASE_URL').replace(/\/$/, '')}${path}`,
-          { body: body(), headers: { 'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY') }, method: 'POST', signal: controller.signal },
-        );
+        const response = await fetch(url, {
+          body: body(),
+          headers: { 'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY') },
+          method: 'POST',
+          signal: controller.signal,
+        });
         if (response.ok) return (await response.json()) as T;
+        const errText = await response.text().catch(() => '');
+        this.logger.error(
+          `[RemoteEkycProvider] API request to ${url} failed with HTTP ${response.status}: ${errText}`,
+        );
         if (response.status < 500) this.rejected();
-      } catch {
+      } catch (err) {
+        if (err instanceof BadRequestException || err instanceof ServiceUnavailableException) throw err;
+        this.logger.error(
+          `[RemoteEkycProvider] Network/fetch error on ${url} (Attempt ${attempt}/2):`,
+          err instanceof Error ? err.stack : String(err),
+        );
         if (attempt === 2) throw this.unavailable();
       } finally {
         clearTimeout(timer);

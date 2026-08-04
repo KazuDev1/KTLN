@@ -7,13 +7,16 @@ import {
   Param,
   Post,
   Put,
+  Res,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
+import { createLogger } from '@common/logger';
 import { EkycService } from './ekyc.service';
 import {
   ConsentDto,
@@ -25,6 +28,8 @@ import {
 @ApiTags('eKYC')
 @Controller({ path: 'ekyc', version: '1' })
 export class EkycController {
+  private readonly logger = createLogger(EkycController);
+
   constructor(private readonly ekycService: EkycService) {}
 
   @Post('sessions') createSession(@CurrentUser() user: AuthenticatedUser) {
@@ -36,11 +41,47 @@ export class EkycController {
   @Get('profile') profile(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.getProfile(user.id);
   }
+  @Get('documents/front/content') async frontContent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+  ) {
+    const { body, contentType } = await this.ekycService.streamDocument(user.id, 'FRONT');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Length', body.byteLength);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('Content-Disposition', 'inline');
+    res.end(Buffer.from(body));
+  }
+  @Get('documents/back/content') async backContent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+  ) {
+    const { body, contentType } = await this.ekycService.streamDocument(user.id, 'BACK');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Length', body.byteLength);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('Content-Disposition', 'inline');
+    res.end(Buffer.from(body));
+  }
+  @Get('documents/selfie/content') async selfieContent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+  ) {
+    const { body, contentType } = await this.ekycService.streamDocument(user.id, 'SELFIE');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Length', body.byteLength);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('Content-Disposition', 'inline');
+    res.end(Buffer.from(body));
+  }
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   @Post('documents/front') front(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: Express.Multer.File,
   ) {
+    this.logger.log(
+      `[POST /ekyc/documents/front] User ${user.id} uploading front CCCD image: ${file?.originalname ?? 'unknown'} (${file?.size ?? 0} bytes, ${file?.mimetype ?? 'unknown'})`,
+    );
     return this.ekycService.uploadDocument(user.id, 'FRONT', file);
   }
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))

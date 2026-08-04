@@ -15,6 +15,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
 
+import { createLogger } from '@common/logger';
+
 const ALLOWED_IMAGE_TYPES = new Map([
   ['image/jpeg', 'jpg'],
   ['image/png', 'png'],
@@ -23,6 +25,7 @@ const ALLOWED_IMAGE_TYPES = new Map([
 
 @Injectable()
 export class ObjectStorageService implements OnModuleInit {
+  private readonly logger = createLogger(ObjectStorageService);
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly maxFileSize: number;
@@ -76,7 +79,8 @@ export class ObjectStorageService implements OnModuleInit {
           Metadata: { checksum, sessionid: input.sessionId, side: input.side, userid: input.userId },
         }),
       );
-    } catch {
+    } catch (error) {
+      this.logger.error(`[MinIO/S3 Storage] Failed to upload eKYC image (Bucket: ${this.bucket}, Key: ${objectKey}):`, error instanceof Error ? error.stack : String(error));
       throw this.unavailable();
     }
     return { checksum, contentType: input.file.mimetype, fileSize: input.file.size, objectKey };
@@ -92,6 +96,7 @@ export class ObjectStorageService implements OnModuleInit {
       };
     } catch (error) {
       if (error instanceof ServiceUnavailableException) throw error;
+      this.logger.error(`[MinIO/S3 Storage] Failed to read private eKYC object (Key: ${objectKey}):`, error instanceof Error ? error.stack : String(error));
       throw this.unavailable();
     }
   }

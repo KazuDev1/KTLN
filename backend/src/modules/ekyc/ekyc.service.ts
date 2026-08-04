@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { createLogger } from '@common/logger';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
@@ -45,6 +46,8 @@ const ACTIVE_SESSION_STATUSES: EkycStatus[] = [
 
 @Injectable()
 export class EkycService {
+  private readonly logger = createLogger(EkycService);
+
   constructor(
     private readonly config: ConfigService,
     private readonly transactions: TransactionManagerService,
@@ -128,6 +131,9 @@ export class EkycService {
     file: Express.Multer.File,
   ) {
     const session = await this.activeSession(userId);
+    this.logger.log(
+      `[eKYC ${side} Upload] User ${userId} starting upload. SessionId: ${session.id}, originalName: ${file?.originalname}, size: ${file?.size} bytes`,
+    );
     const stored = await this.storage.uploadEkycImage({
       file,
       sessionId: session.id,
@@ -153,6 +159,9 @@ export class EkycService {
       session.profileId,
       'SUCCESS',
     );
+    this.logger.log(
+      `[eKYC ${side} Upload] Success. SessionId: ${session.id}, storageReference: ${stored.objectKey}, checksum: ${stored.checksum}`,
+    );
     return {
       nextStep:
         side === 'FRONT'
@@ -172,16 +181,25 @@ export class EkycService {
     const front = documents.find((document) => document.side === 'FRONT');
     const back = documents.find((document) => document.side === 'BACK');
     if (!front || !back) {
+      this.logger.warn(
+        `[eKYC OCR] Missing documents for userId: ${userId}, session: ${session.id}. Front: ${Boolean(front)}, Back: ${Boolean(back)}`,
+      );
       throw new BadRequestException({
         error: 'EKYC_DOCUMENT_INVALID',
         message: 'Cần tải đủ mặt trước và mặt sau CCCD',
       });
     }
+    this.logger.log(
+      `[eKYC OCR] Starting OCR extraction for userId: ${userId}, session: ${session.id}, frontRef: ${front.storageReference}, backRef: ${back.storageReference}`,
+    );
     const result = await this.provider.extractDocumentData({
       backDocumentReference: back.storageReference,
       frontDocumentReference: front.storageReference,
       providerSessionId: session.providerSessionId,
     });
+    this.logger.log(
+      `[eKYC OCR Data Extracted] userId: ${userId}, name: "${result.fullName}", citizenId: "${result.citizenId}", dob: "${result.dateOfBirth?.toISOString()}"`,
+    );
     const profile = await this.profiles
       .findOneAndUpdate(
         { id: session.profileId },
@@ -347,7 +365,61 @@ export class EkycService {
   }
 
   async getProfile(userId: string) {
-    return this.safeProfile(await this.profileForUser(userId));
+    const profile = await this.profileForUser(userId);
+    const session = await this.sessions
+      .findOne({ profileId: profile.id })
+      .sort({ createdAt: -1 })
+      .exec();
+
+    let hasFrontDocument = false;
+    let hasBackDocument = false;
+    let hasSelfieDocument = false;
+
+    if (session) {
+      const documents = await this.documents
+        .find({ sessionId: session.id })
+        .select('side')
+        .exec();
+      for (const doc of documents) {
+        if (doc.side === 'FRONT') hasFrontDocument = true;
+        if (doc.side === 'BACK') hasBackDocument = true;
+        if (doc.side === 'SELFIE') hasSelfieDocument = true;
+      }
+    }
+
+    return {
+      ...this.safeProfile(profile),
+      hasBackDocument,
+      hasFrontDocument,
+      hasSelfieDocument,
+    };
+  }
+
+  async streamDocument(
+    userId: string,
+    side: 'FRONT' | 'BACK' | 'SELFIE',
+  ): Promise<{ body: Uint8Array; contentType: string }> {
+    const profile = await this.profileForUser(userId);
+    const session = await this.sessions
+      .findOne({ profileId: profile.id })
+      .sort({ createdAt: -1 })
+      .exec();
+    if (!session) {
+      throw this.sessionNotFound();
+    }
+    const doc = await this.documents
+      .findOne({ sessionId: session.id, side })
+      .exec();
+    if (!doc) {
+      throw new NotFoundException({
+        error: 'EKYC_DOCUMENT_NOT_FOUND',
+        message: `Không tìm thấy tài liệu eKYC phía ${side === 'FRONT' ? 'trước' : side === 'BACK' ? 'sau' : 'selfie'}`,
+      });
+    }
+    this.logger.log(
+      `[eKYC Stream] userId=${userId} side=${side} objectKey=${doc.storageReference}`,
+    );
+    return this.storage.readPrivateObject(doc.storageReference);
   }
 
   async adminList(status?: string) {
@@ -574,7 +646,7 @@ export class EkycService {
   }
 
   private maskCitizenId(value: string): string {
-    return `${'*'.repeat(Math.max(0, value.length - 4))}${value.slice(-4)}`;
+    return value;
   }
 
   private hashCitizenId(value: string): string {

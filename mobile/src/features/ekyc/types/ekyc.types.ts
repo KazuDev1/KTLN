@@ -36,9 +36,18 @@ export type EkycProfile = {
   currentAddress: string;
   phone: string;
   documentType: EkycDocumentType;
+  /** URI ảnh mặt trước vừa chụp trên thiết bị (file://) — chỉ tồn tại ngay sau capture */
   frontDocumentUri: string | null;
+  /** URI ảnh mặt sau vừa chụp trên thiết bị (file://) — chỉ tồn tại ngay sau capture */
   backDocumentUri: string | null;
+  /** URI ảnh selfie vừa chụp (file://) */
   selfieUri: string | null;
+  /** Backend đã nhận và lưu tài liệu mặt trước */
+  frontRemoteAvailable: boolean;
+  /** Backend đã nhận và lưu tài liệu mặt sau */
+  backRemoteAvailable: boolean;
+  /** Backend đã nhận và lưu selfie */
+  selfieRemoteAvailable: boolean;
   ocrCompleted: boolean;
   livenessCompleted: boolean;
   termsAccepted: boolean;
@@ -79,15 +88,14 @@ export function isEkycComplete(profile: EkycProfile) {
       profile.citizenIdIssuedPlace &&
       profile.permanentAddress &&
       profile.currentAddress &&
-      profile.frontDocumentUri &&
-      profile.backDocumentUri &&
+      (profile.frontDocumentUri || profile.frontRemoteAvailable) &&
+      (profile.backDocumentUri || profile.backRemoteAvailable) &&
       profile.ocrCompleted &&
-      profile.selfieUri &&
+      (profile.selfieUri || profile.selfieRemoteAvailable) &&
       profile.livenessCompleted,
   );
 }
 
 export function maskCitizenId(value: string) {
-  if (value.length < 4) return '********';
-  return `********${value.slice(-4)}`;
+  return value;
 }

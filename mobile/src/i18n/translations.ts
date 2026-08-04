@@ -64,6 +64,7 @@ export type TranslationKey =
   | 'tabs.home'
   | 'tabs.wallet'
   | 'tabs.transactions'
+  | 'tabs.ekyc'
   | 'tabs.profile'
   | 'home.title'
   | 'home.subtitle'
@@ -138,6 +139,7 @@ export const translations: Record<Locale, Record<TranslationKey, string>> = {
     'tabs.home': 'Home',
     'tabs.wallet': 'Funding',
     'tabs.transactions': 'Transactions',
+    'tabs.ekyc': 'eKYC',
     'tabs.profile': 'Profile',
     'home.title': 'Lending overview',
     'home.subtitle': 'Your active loans, investment opportunities, and repayment updates will appear here.',
@@ -211,6 +213,7 @@ export const translations: Record<Locale, Record<TranslationKey, string>> = {
     'tabs.home': 'Trang chủ',
     'tabs.wallet': 'Nguồn vốn',
     'tabs.transactions': 'Giao dịch',
+    'tabs.ekyc': 'eKYC',
     'tabs.profile': 'Hồ sơ',
     'home.title': 'Tổng quan vay vốn',
     'home.subtitle': 'Khoản vay đang hoạt động, cơ hội đầu tư và cập nhật thanh toán sẽ hiển thị tại đây.',
