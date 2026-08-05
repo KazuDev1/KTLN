@@ -27,4 +27,7 @@ export const accountSecurityApi = {
   changePassword: (input: { confirmPassword: string; currentPassword: string; newPassword: string }) => post<{ success: boolean }>('/api/v1/auth/change-password', input),
   getStatus: () => get<{ transactionPinConfigured: boolean }>('/api/v1/auth/security/status'),
   setTransactionPin: (input: { confirmPin: string; currentPassword: string; pin: string }) => post<{ success: boolean }>('/api/v1/auth/transaction-pin', input),
+  enrollBiometric: (input: { deviceId: string; deviceName?: string; platform?: string }) => post<{ biometricCredential: string }>('/api/v1/auth/biometric/enroll', input),
+  revokeBiometric: (input: { deviceId: string }) => post<{ success: boolean }>('/api/v1/auth/biometric/revoke', input),
+  logoutAll: () => post<{ success: boolean }>('/api/v1/auth/logout-all', {}),
 };

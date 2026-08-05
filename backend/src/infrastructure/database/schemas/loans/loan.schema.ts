@@ -1,0 +1,65 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { SchemaTypes, Types } from 'mongoose';
+import { LOAN_STATUSES } from '../database.enums';
+import type { LoanStatus } from '../database.enums';
+import { PublicDocument, configureSchema } from '../base/base.schema';
+
+@Schema({ collection: 'loans', timestamps: true })
+export class Loan extends PublicDocument {
+  @Prop({ index: true, required: true })
+  borrowerId!: string;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  amount!: Types.Decimal128;
+
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
+  fundedAmount!: Types.Decimal128;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  outstandingPrincipal!: Types.Decimal128;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  annualInterestRate!: Types.Decimal128;
+
+  @Prop({ required: true })
+  termMonths!: number;
+
+  @Prop({ required: true, trim: true })
+  purpose!: string;
+
+  @Prop({
+    default: 'DRAFT',
+    enum: LOAN_STATUSES,
+    index: true,
+    type: String,
+  })
+  status!: LoanStatus;
+
+  @Prop({ type: String })
+  fineractLoanId!: string | null;
+
+  @Prop({ default: null, type: String })
+  blockchainTxId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  submittedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  approvedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  settledAt!: Date | null;
+}
+export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
+LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
+LoanSchema.index({ status: 1, createdAt: -1 });
+LoanSchema.index(
+  { fineractLoanId: 1 },
+  {
+    partialFilterExpression: { fineractLoanId: { $type: 'string' } },
+    unique: true,
+  },
+);

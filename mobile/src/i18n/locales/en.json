@@ -1,0 +1,199 @@
+{
+  "app": {
+    "name": "P2P Lending"
+  },
+  "common": {
+    "loading": "Loading",
+    "back": "Back"
+  },
+  "auth": {
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Access your loans, investments, transactions, and account information securely.",
+      "phoneLabel": "Phone number",
+      "phonePlaceholder": "Enter your phone number",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "rememberMe": "Remember this device",
+      "forgotPassword": "Forgot password?",
+      "submit": "Log in",
+      "submitting": "Signing in",
+      "securityNote": "Protected by secure authentication",
+      "terms": "Terms",
+      "privacy": "Privacy",
+      "version": "Version 1.0.0",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "language": "Language",
+      "vietnamCode": "Vietnam",
+      "registerPrompt": "Don't have an account?",
+      "registerLink": "Create account"
+    },
+    "register": {
+      "title": "Create Account",
+      "subtitle": "Create your account to access P2P Lending services.",
+      "fullNameLabel": "Full Name",
+      "fullNamePlaceholder": "Enter your full name",
+      "phoneLabel": "Phone Number",
+      "phonePlaceholder": "Enter your phone number",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Create a password",
+      "confirmPasswordLabel": "Confirm Password",
+      "confirmPasswordPlaceholder": "Re-enter your password",
+      "termsPrefix": "I agree to the",
+      "terms": "Terms of Service",
+      "termsConnector": "and",
+      "privacy": "Privacy Policy",
+      "submit": "Create Account",
+      "submitting": "Creating account",
+      "signInPrompt": "Already have an account?",
+      "signInLink": "Sign In",
+      "back": "Back to sign in",
+      "success": "Your account has been created successfully."
+    },
+    "validation": {
+      "phoneRequired": "Phone number is required.",
+      "phoneInvalid": "Enter a valid Vietnamese mobile number.",
+      "fullNameRequired": "Full name is required.",
+      "fullNameMin": "Full name must contain at least 2 characters.",
+      "fullNameMax": "Full name must contain at most 100 characters.",
+      "passwordRequired": "Password is required.",
+      "passwordMin": "Password must contain at least 12 characters.",
+      "confirmPasswordRequired": "Please confirm your password.",
+      "passwordMismatch": "Passwords do not match.",
+      "termsRequired": "You must agree before creating an account."
+    },
+    "error": {
+      "invalidCredentials": "Phone number or password is incorrect.",
+      "inactiveUser": "This account is inactive. Please contact support.",
+      "network": "Unable to connect. Please check your connection and try again.",
+      "server": "The authentication service is unavailable. Please try again later.",
+      "unexpected": "Something went wrong. Please try again."
+    }
+  },
+  "tabs": {
+    "home": "Home",
+    "wallet": "Funding",
+    "transactions": "Transactions",
+    "ekyc": "eKYC",
+    "profile": "Profile"
+  },
+  "home": {
+    "title": "Lending overview",
+    "subtitle": "Your active loans, investment opportunities, and repayment updates will appear here."
+  },
+  "wallet": {
+    "title": "Funding",
+    "subtitle": "Funding sources, investment balances, and repayment activity are coming soon."
+  },
+  "transactions": {
+    "title": "Transactions",
+    "subtitle": "Track loans, investments, repayments, and funding movements in one place."
+  },
+  "profile": {
+    "title": "Profile",
+    "subtitle": "Manage account security and personal preferences."
+  },
+  "settings": {
+    "title": "App Settings",
+    "subtitle": "Customize appearance, security, and notifications",
+    "theme": {
+      "title": "Appearance",
+      "subtitle": "Choose light, dark, or system default",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "language": {
+      "title": "Language",
+      "subtitle": "Customize display language",
+      "vi": "Vietnamese",
+      "en": "English"
+    },
+    "securityAndAccount": {
+      "title": "Security & Account",
+      "subtitle": "Manage password and authentication",
+      "items": {
+        "securityAndPassword": "Security & Password",
+        "walletAndBank": "Wallet & Bank Accounts",
+        "ekyc": "Identity Verification (eKYC)"
+      }
+    },
+    "security": {
+      "title": "Account Security",
+      "subtitle": "Manage password, biometrics and access",
+      "passwordAndPin": {
+        "title": "Password & PIN",
+        "subtitle": "Manage account protection info",
+        "changePassword": "Change Login Password",
+        "transactionPin": "Set Transaction PIN"
+      },
+      "biometrics": {
+        "title": "Biometric Authentication",
+        "subtitle": "Use Fingerprint or FaceID",
+        "login": "Login with Fingerprint / Face ID",
+        "transaction": "Authenticate transactions with biometrics"
+      },
+      "devices": {
+        "title": "Device Management",
+        "subtitle": "Devices connected to account",
+        "currentDevice": "Current Device",
+        "active": "Active"
+      },
+      "changePassword": {
+        "title": "Change Login Password",
+        "headerSubtitle": "Use a strong password to protect your account",
+        "cardTitle": "Password Information",
+        "cardSubtitle": "New password must be at least 12 characters",
+        "currentPassword": "Current Password",
+        "currentPasswordPlaceholder": "Enter current password",
+        "newPassword": "New Password",
+        "newPasswordPlaceholder": "Enter at least 12 characters",
+        "confirmPassword": "Confirm New Password",
+        "confirmPasswordPlaceholder": "Re-enter new password",
+        "errorLength": "New password must contain at least 12 characters.",
+        "errorMismatch": "Passwords do not match.",
+        "errorSubmit": "Unable to change password.",
+        "submit": "Save Changes"
+      },
+      "transactionPin": {
+        "title": "Set Transaction PIN",
+        "headerSubtitle": "PIN is required to confirm transactions",
+        "cardTitle": "6-Digit PIN Information",
+        "cardSubtitle": "Do not use your birthday or easily guessable numbers",
+        "currentPassword": "Current Login Password",
+        "currentPasswordPlaceholder": "Enter login password",
+        "newPin": "New 6-Digit PIN",
+        "newPinPlaceholder": "Enter 6 digits",
+        "confirmPin": "Confirm 6-Digit PIN",
+        "confirmPinPlaceholder": "Re-enter 6 digits",
+        "errorLength": "PIN must be exactly 6 digits.",
+        "errorMismatch": "PINs do not match.",
+        "errorSubmit": "Unable to set PIN.",
+        "submit": "Set PIN"
+      }
+    },
+    "infoAndSupport": {
+      "title": "Information & Support",
+      "subtitle": "Help and terms of use",
+      "items": {
+        "terms": "Terms of Service",
+        "privacy": "Privacy Policy",
+        "risk": "Risk Disclosure"
+      }
+    },
+    "placeholders": {
+      "supportTitle": "Support",
+      "supportMsg": "Support channel is not yet connected to the API.",
+      "bankTitle": "Bank Accounts",
+      "bankMsg": "Bank account API is not yet available.",
+      "legalMsg": "Legal content will be provided from the admin source when configured.",
+      "languageTitle": "Language",
+      "languageMsg": "Language settings are not yet connected to user profile.",
+      "faqTitle": "FAQ",
+      "faqMsg": "FAQ is not yet connected to the content system.",
+      "contactTitle": "Contact Support",
+      "contactMsg": "Support requests are not ready because the API is not yet implemented."
+    }
+  }
+}

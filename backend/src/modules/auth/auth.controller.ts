@@ -13,6 +13,7 @@ import {
   PasswordResetRequestDto,
 } from './dto/password-reset.dto';
 import { ChangePasswordDto, SetTransactionPinDto } from './dto/account-security.dto';
+import { BiometricEnrollDto, BiometricLoginDto, BiometricRevokeDto } from './dto/biometric.dto';
 import { RegisterDto } from '@modules/p2p-auth/dto/register.dto';
 import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
 
@@ -99,6 +100,25 @@ export class AuthController {
   @ApiBearerAuth()
   setTransactionPin(@CurrentUser() user: AuthenticatedUser, @Body() input: SetTransactionPinDto) {
     return this.p2pAuthService.setTransactionPin(user.id, input);
+  }
+
+  @Post('biometric/enroll')
+  @ApiBearerAuth()
+  enrollBiometric(@CurrentUser() user: AuthenticatedUser, @Body() input: BiometricEnrollDto) {
+    return this.p2pAuthService.enrollBiometric(user.id, input);
+  }
+
+  @Public()
+  @Post('biometric/login')
+  @ApiOkResponse({ type: AuthTokenResponseDto })
+  loginBiometric(@Body() input: BiometricLoginDto) {
+    return this.p2pAuthService.biometricLogin(input);
+  }
+
+  @Post('biometric/revoke')
+  @ApiBearerAuth()
+  revokeBiometric(@CurrentUser() user: AuthenticatedUser, @Body() input: BiometricRevokeDto) {
+    return this.p2pAuthService.revokeBiometric(user.id, input);
   }
 
   @Get('me')

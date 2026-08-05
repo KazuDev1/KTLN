@@ -8,18 +8,18 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Connection, createConnection, Model } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { GlobalExceptionFilter } from '../src/common/filters/global-exception.filter';
-import { ResponseInterceptor } from '../src/common/interceptors/response.interceptor';
-import { Pbkdf2PasswordHasher } from '../src/common/utils/pbkdf2-password-hasher.service';
+import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
+import { ResponseInterceptor } from '@common/interceptors/response.interceptor';
+import { Pbkdf2PasswordHasher } from '@common/utils/pbkdf2-password-hasher.service';
 import {
   DATABASE_MODELS,
   PermissionDefinition,
   RefreshToken,
   RoleDefinition,
   User,
-} from '../src/infrastructure/database/schemas/database.schemas';
-import { seedAuthData } from '../src/infrastructure/database/seeds/auth.seed';
-import { AppModule } from '../src/app.module';
+} from '@infra/database/schemas/database.schemas';
+import { seedAuthData } from '@infra/database/seeds/auth.seed';
+import { AppModule } from '@app/app.module';
 
 const testDbName = `p2p_lending_e2e_${process.pid}`;
 

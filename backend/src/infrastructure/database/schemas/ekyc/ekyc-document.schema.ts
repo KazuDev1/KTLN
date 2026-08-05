@@ -1,0 +1,29 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { EKYC_DOCUMENT_SIDES } from '../database.enums';
+import type { EkycDocumentSide } from '../database.enums';
+import { PublicDocument, configureSchema } from '../base/base.schema';
+
+@Schema({ collection: 'ekyc_documents', timestamps: true })
+export class EkycDocument extends PublicDocument {
+  @Prop({ index: true, required: true })
+  sessionId!: string;
+
+  @Prop({ enum: EKYC_DOCUMENT_SIDES, required: true, type: String })
+  side!: EkycDocumentSide;
+
+  @Prop({ required: true })
+  storageReference!: string;
+
+  @Prop({ default: null, type: String })
+  checksum!: string | null;
+
+  @Prop({ default: null, type: String })
+  contentType!: string | null;
+
+  @Prop({ default: null, type: Number })
+  fileSize!: number | null;
+}
+export const EkycDocumentSchema = configureSchema(
+  SchemaFactory.createForClass(EkycDocument),
+);
+EkycDocumentSchema.index({ sessionId: 1, side: 1 }, { unique: true });

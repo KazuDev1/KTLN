@@ -74,7 +74,7 @@ export function LoginForm() {
     return () => { active = false; };
   }, []);
 
-  async function offerBiometricLogin(session: Awaited<ReturnType<typeof login.mutateAsync>>) {
+  async function offerBiometricLogin() {
     const status = await biometricAuth.getStatus();
     if (!status.available || status.enabled) return;
     Alert.alert(
@@ -84,7 +84,7 @@ export function LoginForm() {
         { style: 'cancel', text: 'Để sau' },
         {
           onPress: () => {
-            void biometricAuth.enable(session).then((enabled) => {
+            void biometricAuth.enroll().then((enabled) => {
               setBiometricEnabled(enabled);
             });
           },
@@ -112,8 +112,8 @@ export function LoginForm() {
   async function submit(values: LoginSubmitValues) {
     form.clearErrors('root');
     try {
-      const session = await login.mutateAsync(values);
-      void offerBiometricLogin(session);
+      await login.mutateAsync(values);
+      void offerBiometricLogin();
       router.replace('/home');
     } catch (error) {
       form.setError('root', { message: getLoginError(error) });

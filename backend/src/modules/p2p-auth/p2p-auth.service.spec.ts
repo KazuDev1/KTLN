@@ -10,6 +10,7 @@ import {
   P2pRefreshToken,
   P2pUser,
   RegistrationJob,
+  UserDevice,
 } from '@infra/database/schemas/database.schemas';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import type {
@@ -54,6 +55,7 @@ describe('P2pAuthService registration', () => {
       model<P2pDevelopmentCredential>(),
       model<P2pRefreshToken>(),
       model<AuditLog>(),
+      model<UserDevice>(),
       passwordHasher,
       identityProvider,
       fineractClient,

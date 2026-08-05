@@ -260,6 +260,13 @@ export const authService = {
     return session;
   },
 
+  async biometricLogin(input: { credential: string; deviceId: string }): Promise<AuthSession> {
+    const response = await post<ApiSession>('/api/v1/auth/biometric/login', input);
+    const session = toAuthSession(response);
+    await persistSession(session);
+    return session;
+  },
+
   async requestPasswordReset(phoneNumber: string): Promise<void> {
     await post('/api/v1/auth/password-reset/request', {
       phoneNumber: validatePhoneNumber(phoneNumber),
