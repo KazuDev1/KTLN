@@ -12,6 +12,7 @@ import {
   PasswordResetConfirmDto,
   PasswordResetRequestDto,
 } from './dto/password-reset.dto';
+import { ChangePasswordDto, SetTransactionPinDto } from './dto/account-security.dto';
 import { RegisterDto } from '@modules/p2p-auth/dto/register.dto';
 import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
 
@@ -80,6 +81,24 @@ export class AuthController {
   @ApiBearerAuth()
   logoutAll(@CurrentUser() user: AuthenticatedUser) {
     return this.p2pAuthService.logoutAll(user.id);
+  }
+
+  @Get('security/status')
+  @ApiBearerAuth()
+  securityStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.p2pAuthService.securityStatus(user.id);
+  }
+
+  @Post('change-password')
+  @ApiBearerAuth()
+  changePassword(@CurrentUser() user: AuthenticatedUser, @Body() input: ChangePasswordDto) {
+    return this.p2pAuthService.changePassword(user.id, input);
+  }
+
+  @Post('transaction-pin')
+  @ApiBearerAuth()
+  setTransactionPin(@CurrentUser() user: AuthenticatedUser, @Body() input: SetTransactionPinDto) {
+    return this.p2pAuthService.setTransactionPin(user.id, input);
   }
 
   @Get('me')

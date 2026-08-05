@@ -257,44 +257,89 @@ export class EkycService {
     return this.safeProfile(updated);
   }
 
-  async liveness(userId: string, file: Express.Multer.File) {
+  async liveness(userId: string, inputFiles: Express.Multer.File | Express.Multer.File[]) {
+    const files = Array.isArray(inputFiles) ? inputFiles : [inputFiles];
+    this.logger.log(`[eKYC liveness] userId=${userId} processing ${files.length} selfie image(s)`);
+    if (!files || !files.length) {
+      throw new BadRequestException({
+        error: 'EKYC_DOCUMENT_INVALID',
+        message: 'Cần tải ảnh khuôn mặt',
+      });
+    }
     const session = await this.activeSession(userId);
-    await this.uploadDocument(userId, 'SELFIE', file);
+    const additionalRefs: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const stored = await this.storage.uploadEkycImage({
+        file: files[i],
+        sessionId: session.id,
+        side: 'SELFIE',
+        userId,
+      });
+      additionalRefs.push(stored.objectKey);
+      if (i === 0) {
+        await this.documents.updateOne(
+          { sessionId: session.id, side: 'SELFIE' },
+          {
+            $set: {
+              checksum: stored.checksum,
+              contentType: stored.contentType,
+              fileSize: stored.fileSize,
+              storageReference: stored.objectKey,
+            },
+            $setOnInsert: { sessionId: session.id, side: 'SELFIE' },
+          },
+          { runValidators: true, upsert: true },
+        );
+      }
+    }
+
     const documents = await this.documents.find({ sessionId: session.id }).exec();
     const front = documents.find((document) => document.side === 'FRONT');
     const selfie = documents.find((document) => document.side === 'SELFIE');
     if (!front || !selfie) {
       throw new BadRequestException({
         error: 'EKYC_DOCUMENT_INVALID',
-        message: 'Cáº§n táº£i máº·t trÆ°á»›c CCCD vÃ  áº£nh khuÃ´n máº·t',
+        message: 'Cần tải mặt trước CCCD và ảnh khuôn mặt',
       });
     }
-    const result = await this.provider.submitLiveness({
-      frontDocumentReference: front.storageReference,
-      providerSessionId: session.providerSessionId,
-      selfieReference: selfie.storageReference,
-    });
-    if (!result.passed) {
-      throw new BadRequestException({
-        error: 'EKYC_SUBMISSION_INVALID',
-        message: 'Xác thực khuôn mặt không thành công',
-      });
-    }
+    const selfieReferences = additionalRefs.length ? additionalRefs : [selfie.storageReference];
+    const results = await Promise.all(
+      selfieReferences.map((selfieReference) =>
+        this.provider.submitLiveness({
+          frontDocumentReference: front.storageReference,
+          providerSessionId: session.providerSessionId,
+          selfieReference,
+        }),
+      ),
+    );
+    const failedImageIndices = results.flatMap((item, index) => (item.passed ? [] : [index]));
+    const result = {
+      faceMatchScore: results.reduce((sum, item) => sum + item.faceMatchScore, 0) / results.length,
+      failedImageIndices,
+      passed: results.every((item) => item.passed),
+    };
+    this.logger.log(
+      `[eKYC liveness] userId=${userId} passed=${result.passed} faceMatchScore=${result.faceMatchScore}`,
+    );
     const profile = await this.profiles
       .findOneAndUpdate(
         { id: session.profileId },
         {
           $set: {
             faceMatchScore: toDecimal128(result.faceMatchScore, 4),
-            livenessResult: true,
+            livenessResult: result.passed,
           },
         },
         { returnDocument: 'after' },
-      )
+    )
       .orFail()
       .exec();
-    await this.audit(userId, 'EKYC_LIVENESS_COMPLETED', profile.id, 'SUCCESS');
-    return { passed: true };
+    await this.audit(userId, 'EKYC_LIVENESS_COMPLETED', profile.id, result.passed ? 'SUCCESS' : 'FAILED');
+    return {
+      faceMatchScore: result.faceMatchScore,
+      failedImageIndices: result.failedImageIndices,
+      passed: result.passed,
+    };
   }
 
   async consent(userId: string, input: ConsentDto) {

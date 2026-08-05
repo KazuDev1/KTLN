@@ -1,0 +1,30 @@
+import { authenticatedRequest } from '@/services/api/authenticated-request';
+
+type Envelope<T> = { data?: T; error?: { code?: string; message?: string } | string; message?: string; success?: boolean };
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const response = await authenticatedRequest(path, {
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json' },
+    method: 'POST',
+  });
+  const payload = (await response.json().catch(() => ({}))) as Envelope<T>;
+  if (!response.ok || payload.success === false) {
+    const error = typeof payload.error === 'string' ? payload.error : payload.error?.message ?? payload.message;
+    throw new Error(error || 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.');
+  }
+  return (payload.data ?? payload) as T;
+}
+
+async function get<T>(path: string): Promise<T> {
+  const response = await authenticatedRequest(path);
+  const payload = (await response.json().catch(() => ({}))) as Envelope<T>;
+  if (!response.ok || payload.success === false) throw new Error('Không thể tải trạng thái bảo mật.');
+  return (payload.data ?? payload) as T;
+}
+
+export const accountSecurityApi = {
+  changePassword: (input: { confirmPassword: string; currentPassword: string; newPassword: string }) => post<{ success: boolean }>('/api/v1/auth/change-password', input),
+  getStatus: () => get<{ transactionPinConfigured: boolean }>('/api/v1/auth/security/status'),
+  setTransactionPin: (input: { confirmPin: string; currentPassword: string; pin: string }) => post<{ success: boolean }>('/api/v1/auth/transaction-pin', input),
+};

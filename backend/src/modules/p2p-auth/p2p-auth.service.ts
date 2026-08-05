@@ -39,6 +39,7 @@ import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
 import { P2pLoginDto } from './dto/p2p-login.dto';
 import { RegisterDto, RegistrationRole } from './dto/register.dto';
 import type { PasswordResetConfirmDto } from '@modules/auth/dto/password-reset.dto';
+import type { ChangePasswordDto, SetTransactionPinDto } from '@modules/auth/dto/account-security.dto';
 import { PermissionService } from './permission.service';
 import { assertValidTestRegistrationOtp } from './registration-otp.policy';
 
@@ -439,6 +440,44 @@ export class P2pAuthService {
     return { success: true };
   }
 
+  async securityStatus(userId: string) {
+    const user = await this.users.findOne({ id: userId }).select('+transactionPinHash').exec();
+    if (!user) throw this.invalidCredentials();
+    return { transactionPinConfigured: Boolean(user.transactionPinHash) };
+  }
+
+  async changePassword(userId: string, input: ChangePasswordDto) {
+    if (input.newPassword !== input.confirmPassword) {
+      throw new BadRequestException({ error: 'VALIDATION_ERROR', message: 'Mật khẩu xác nhận không khớp' });
+    }
+    const user = await this.requireCurrentPassword(userId, input.currentPassword);
+    if (this.usesDevelopmentIdentity()) {
+      await this.developmentCredentials.updateOne(
+        { userId },
+        { $set: { passwordHash: await this.passwordHasher.hash(input.newPassword) } },
+      );
+      await this.refreshTokens.updateMany({ revokedAt: null, userId }, { $set: { revokedAt: new Date() } });
+    } else {
+      if (!user.keycloakUserId) {
+        throw new ServiceUnavailableException({ error: 'PASSWORD_CHANGE_UNAVAILABLE', message: 'Tài khoản chưa được đồng bộ với Keycloak' });
+      }
+      await this.identityProvider.resetPassword(user.keycloakUserId, input.newPassword);
+      await this.identityProvider.logoutAllSessions(user.keycloakUserId);
+    }
+    await this.audit(userId, 'PASSWORD_CHANGED', 'P2P_USER', userId, 'SUCCESS');
+    return { success: true };
+  }
+
+  async setTransactionPin(userId: string, input: SetTransactionPinDto) {
+    if (input.pin !== input.confirmPin) {
+      throw new BadRequestException({ error: 'VALIDATION_ERROR', message: 'Mã PIN xác nhận không khớp' });
+    }
+    await this.requireCurrentPassword(userId, input.currentPassword);
+    await this.users.updateOne({ id: userId }, { $set: { transactionPinHash: await this.passwordHasher.hash(input.pin) } });
+    await this.audit(userId, 'TRANSACTION_PIN_SET', 'P2P_USER', userId, 'SUCCESS');
+    return { success: true };
+  }
+
   async login(input: P2pLoginDto) {
     const loginId = input.phoneNumber.trim();
     let phoneNumber: string | null = null;
@@ -753,6 +792,21 @@ export class P2pAuthService {
 
   private usesDevelopmentIdentity(): boolean {
     return this.config.get<string>('integrations.identityProvider') === 'development';
+  }
+
+  private async requireCurrentPassword(userId: string, password: string): Promise<P2pUser> {
+    const user = await this.users.findOne({ id: userId }).exec();
+    if (!user || !user.enabled || user.status !== 'ACTIVE') throw this.invalidCredentials();
+
+    if (this.usesDevelopmentIdentity()) {
+      const credential = await this.developmentCredentials.findOne({ userId }).select('+passwordHash').exec();
+      if (!credential || !(await this.passwordHasher.compare(password, credential.passwordHash))) throw this.invalidCredentials();
+      return user;
+    }
+
+    const tokens = await this.identityProvider.authenticateUser({ password, phoneNumber: user.phoneNumber });
+    if (!tokens || !user.keycloakUserId || tokens.subject !== user.keycloakUserId) throw this.invalidCredentials();
+    return user;
   }
 
   private calculateAge(dateOfBirth: Date): number {

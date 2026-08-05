@@ -101,7 +101,8 @@ function bufferToDataUrl(buffer: ArrayBuffer, contentType: string): string {
 
 export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(remoteAvailable && !localUri));
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
   const pulse = useRef(new Animated.Value(0.55)).current;
@@ -140,7 +141,8 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
     // Reset khi props thay đổi
     setDataUrl(null);
     setError(null);
-    setLoading(false);
+    setImageLoaded(false);
+    setLoading(Boolean(remoteAvailable && !localUri));
     return () => {
       mountedRef.current = false;
     };
@@ -157,11 +159,16 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
 
   if (displayUri) {
     return (
-      <Image
-        resizeMode="cover"
-        source={{ uri: displayUri }}
-        style={[styles.image, style]}
-      />
+      <View style={[styles.imageFrame, style]}>
+        <Image
+          onLoad={() => setImageLoaded(true)}
+          onLoadStart={() => setImageLoaded(false)}
+          resizeMode="cover"
+          source={{ uri: displayUri }}
+          style={[styles.image, { opacity: imageLoaded ? 1 : 0 }]}
+        />
+        {!imageLoaded ? <Animated.View style={[styles.thumbnailSkeleton, { opacity: pulse }]} /> : null}
+      </View>
     );
   }
 
@@ -224,10 +231,21 @@ const styles = StyleSheet.create({
     height: '100%',
     width: '100%',
   },
+  imageFrame: {
+    height: '100%',
+    overflow: 'hidden',
+    position: 'relative',
+    width: '100%',
+  },
   retryText: {
     color: '#7C3AED',
     fontSize: 12,
     marginTop: 4,
     textDecorationLine: 'underline',
+  },
+  thumbnailSkeleton: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(148,163,184,0.22)',
+    borderRadius: 8,
   },
 });

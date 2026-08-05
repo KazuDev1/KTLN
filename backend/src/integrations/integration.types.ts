@@ -95,7 +95,8 @@ export interface EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
     selfieReference: string;
-  }): Promise<{ faceMatchScore: number; passed: boolean }>;
+    selfieReferences?: string[];
+  }): Promise<{ faceMatchScore: number; passed: boolean; failedImageIndices?: number[] }>;
 }
 
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');

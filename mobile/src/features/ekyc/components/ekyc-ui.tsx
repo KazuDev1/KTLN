@@ -158,6 +158,8 @@ export function EkycStepTimeline({
       subtitle: frontDone ? 'Đã tải lên ảnh mặt trước' : 'Chụp hoặc tải ảnh mặt trước thẻ CCCD',
       title: 'Mặt trước CCCD',
       uri: frontUri,
+      remoteAvailable: Boolean(frontDone && !frontUri),
+      side: 'front' as const,
     },
     {
       done: Boolean(backDone),
@@ -166,6 +168,8 @@ export function EkycStepTimeline({
       subtitle: backDone ? 'Đã tải lên ảnh mặt sau' : 'Chụp mặt sau có mã vạch / mã QR chip',
       title: 'Mặt sau CCCD',
       uri: backUri,
+      remoteAvailable: Boolean(backDone && !backUri),
+      side: 'back' as const,
     },
     {
       done: Boolean(faceDone),
@@ -174,6 +178,8 @@ export function EkycStepTimeline({
       subtitle: faceDone ? 'Đã xác thực khuôn mặt' : 'Chụp selfie để đối chiếu với ảnh thẻ',
       title: 'Xác thực khuôn mặt',
       uri: faceUri,
+      remoteAvailable: Boolean(faceDone && !faceUri),
+      side: 'selfie' as const,
     },
   ];
 
@@ -199,9 +205,14 @@ export function EkycStepTimeline({
             ) : null}
           </View>
 
-          {step.uri ? (
+          {step.uri || step.remoteAvailable ? (
             <View style={styles.stepThumbWrapper}>
-              <Image source={{ uri: step.uri }} style={styles.stepThumbImage} />
+              <EkycAuthImage
+                localUri={step.uri ?? null}
+                remoteAvailable={step.remoteAvailable}
+                side={step.side}
+                style={styles.stepThumbImage}
+              />
               <View style={[styles.stepThumbBadge, { backgroundColor: theme.success }]}>
                 <Check color="#FFF" size={9} />
               </View>
@@ -644,7 +655,7 @@ export function RealtimeFaceDetectionCamera({
   loading,
   error,
 }: {
-  onCompleted: (photoUri: string) => void;
+  onCompleted: (photoUri: string, allUris?: string[]) => void;
   loading?: boolean;
   error?: string;
 }) {
@@ -655,12 +666,13 @@ export function RealtimeFaceDetectionCamera({
   const [started, setStarted] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const capturedPhotosRef = useRef<string[]>([]);
+  const isCapturingRef = useRef(false);
 
   const steps = [
     { instruction: 'Nhìn thẳng vào camera' },
     { instruction: 'Quay mặt nhẹ sang trái' },
     { instruction: 'Quay mặt nhẹ sang phải' },
-    { instruction: 'Chớp mắt một lần' },
   ];
 
   useEffect(() => {
@@ -676,8 +688,15 @@ export function RealtimeFaceDetectionCamera({
     }
   }, [started, pulseAnim]);
 
-  const handleCapture = useCallback(async () => {
-    if (!cameraRef.current) return;
+  const startVerification = useCallback(() => {
+    capturedPhotosRef.current = [];
+    isCapturingRef.current = false;
+    setCurrentStep(0);
+    setStarted(true);
+  }, []);
+
+  const handleManualCapture = useCallback(async () => {
+    if (!cameraRef.current || loading) return;
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.85 });
       if (photo?.uri) {
@@ -686,22 +705,50 @@ export function RealtimeFaceDetectionCamera({
     } catch {
       // ignore
     }
-  }, [onCompleted]);
+  }, [onCompleted, loading]);
 
   useEffect(() => {
-    if (!started) return;
-    const interval = setInterval(() => {
+    if (!started || loading) return;
+
+    const interval = setInterval(async () => {
+      if (isCapturingRef.current) return;
+      isCapturingRef.current = true;
+
+      // Take photo for current step (triggers camera shutter sound)
+      if (cameraRef.current) {
+        try {
+          const photo = await cameraRef.current.takePictureAsync({ quality: 0.85, skipProcessing: true });
+          if (photo?.uri) {
+            capturedPhotosRef.current.push(photo.uri);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       setCurrentStep((prev) => {
         if (prev < steps.length - 1) {
+          isCapturingRef.current = false;
           return prev + 1;
+        } else {
+          clearInterval(interval);
+          // Complete: Use straight-facing photo (step 1) or latest photo
+          const straightPhoto = capturedPhotosRef.current[0] || capturedPhotosRef.current[capturedPhotosRef.current.length - 1];
+          if (straightPhoto) {
+            const allPhotos = [...capturedPhotosRef.current];
+            setTimeout(() => {
+              onCompleted(straightPhoto, allPhotos);
+            }, 0);
+          } else {
+            isCapturingRef.current = false;
+          }
+          return prev;
         }
-        clearInterval(interval);
-        void handleCapture();
-        return prev;
       });
-    }, 1800);
+    }, 2500);
+
     return () => clearInterval(interval);
-  }, [started, steps.length, handleCapture]);
+  }, [started, loading, steps.length, onCompleted]);
 
   if (!permission) {
     return (
@@ -741,10 +788,6 @@ export function RealtimeFaceDetectionCamera({
         <AppText style={styles.center} variant="title">
           Xác thực khuôn mặt
         </AppText>
-        <AppText color="mutedForeground" style={styles.center} variant="body">
-          Hệ thống sẽ hướng dẫn bạn thực hiện các cử động nhẹ để xác thực liveness.
-        </AppText>
-
         <View style={[styles.requirementList, { backgroundColor: theme.input, borderColor: theme.border }]}>
           <View style={styles.requirementItem}>
             <Sun color={theme.primary} size={14} />
@@ -764,9 +807,31 @@ export function RealtimeFaceDetectionCamera({
               Giữ điện thoại ổn định ngang tầm mắt
             </AppText>
           </View>
+          <View style={styles.requirementItem}>
+            <Scan color={theme.primary} size={14} />
+            <AppText style={styles.grow} variant="caption">
+              Đặt khuôn mặt nằm giữa khung hình
+            </AppText>
+          </View>
+          <View style={styles.requirementItem}>
+            <User color={theme.primary} size={14} />
+            <AppText style={styles.grow} variant="caption">
+              Nhìn thẳng vào camera
+            </AppText>
+          </View>
+          <View style={styles.requirementItem}>
+            <Sun color={theme.primary} size={14} />
+            <AppText style={styles.grow} variant="caption">
+              Thực hiện cử động chậm theo hướng dẫn
+            </AppText>
+          </View>
         </View>
 
-        <AppButton onPress={() => setStarted(true)}>Tôi đã sẵn sàng</AppButton>
+        <View style={styles.startButtonWrap}>
+          <AppButton style={styles.startButton} onPress={startVerification}>
+            {error ? 'Bắt đầu chụp lại' : 'Bắt đầu'}
+          </AppButton>
+        </View>
       </View>
     );
   }
@@ -817,15 +882,12 @@ export function RealtimeFaceDetectionCamera({
         </View>
       ) : null}
 
-      <View style={styles.actionRow}>
-        <Pressable accessibilityRole="button" onPress={() => setStarted(false)} style={[styles.cancelBtn, { borderColor: theme.border }]}>
-          <AppText color="mutedForeground" variant="bodyStrong">
-            Dừng lại
-          </AppText>
-        </Pressable>
-
-        <AppButton loading={loading} onPress={handleCapture}>
-          Chụp thủ công
+      <View style={styles.startButtonWrap}>
+        <AppButton
+          disabled={loading}
+          onPress={() => setStarted(false)}
+        >
+          Dừng lại
         </AppButton>
       </View>
     </View>
@@ -979,8 +1041,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   heroGradient: {
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
     paddingBottom: 12,
     paddingHorizontal: 16,
     paddingTop: Platform.OS === 'ios' ? 8 : 12,
@@ -1382,6 +1442,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     paddingVertical: 12,
+    width: '100%',
+  },
+  startButton: {
+    flex: 1,
+  },
+  startButtonWrap: {
+    width: '100%',
   },
   circleOuter: {
     alignItems: 'center',

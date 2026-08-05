@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   UploadedFile,
+  UploadedFiles,
   Get,
   Headers,
   Param,
@@ -11,7 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { AnyFilesInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
@@ -100,12 +101,13 @@ export class EkycController {
   ) {
     return this.ekycService.updateProfile(user.id, input);
   }
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @UseInterceptors(AnyFilesInterceptor({ limits: { fileSize: 10 * 1024 * 1024 } }))
   @Post('selfie') selfie(
     @CurrentUser() user: AuthenticatedUser,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFiles() files: Express.Multer.File[],
   ) {
-    return this.ekycService.liveness(user.id, file);
+    this.logger.log(`[POST /ekyc/selfie] userId=${user.id} received ${files?.length ?? 0} selfie image(s)`);
+    return this.ekycService.liveness(user.id, files);
   }
   @Post('consent') consent(
     @CurrentUser() user: AuthenticatedUser,

@@ -5,6 +5,8 @@ import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import * as ImagePicker from 'expo-image-picker';
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
+type LivenessResult = { faceMatchScore: number; passed: boolean; failedImageIndices?: number[] };
+export type SelfieSubmission = { profile: EkycProfile; result: LivenessResult };
 
 type ApiProfile = {
   citizenId?: string | null;
@@ -175,6 +177,27 @@ export function getDocumentStreamPath(side: 'front' | 'back' | 'selfie'): string
   return `/api/v1/ekyc/documents/${side}/content`;
 }
 
+async function uploadImageUris(path: string, uris: string[]): Promise<LivenessResult> {
+  const form = new FormData();
+  uris.forEach((uri, idx) => {
+    form.append('file', {
+      name: `selfie_${idx + 1}.jpg`,
+      type: 'image/jpeg',
+      uri,
+    } as never);
+  });
+  try {
+    return await request<LivenessResult>(path, { body: form, method: 'POST' });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
+      await request('/api/v1/ekyc/sessions', { method: 'POST' });
+      return request<LivenessResult>(path, { body: form, method: 'POST' });
+    } else {
+      throw error;
+    }
+  }
+}
+
 export const ekycService = {
   getEkycStatus: (user: AuthUser) => profileFor(user),
 
@@ -219,11 +242,17 @@ export const ekycService = {
     );
   },
 
-  async submitSelfie(profile: EkycProfile): Promise<EkycProfile> {
-    const uri = await captureAndUpload('/api/v1/ekyc/selfie');
-    const updated: EkycProfile = { ...profile, selfieUri: uri, selfieRemoteAvailable: true };
+  async submitSelfie(profile: EkycProfile): Promise<SelfieSubmission> {
+    const uris = profile.selfieUris?.length
+      ? profile.selfieUris
+      : profile.selfieUri
+        ? [profile.selfieUri]
+        : [];
+    if (!uris.length) throw new Error('EKYC_SELFIE_REQUIRED');
+    const result = await uploadImageUris('/api/v1/ekyc/selfie', uris);
+    const updated: EkycProfile = { ...profile, selfieUri: uris[0], selfieRemoteAvailable: true };
     useEkycStore.getState().setProfile(updated);
-    return updated;
+    return { profile: updated, result };
   },
 
   async submitEkyc(profile: EkycProfile) {

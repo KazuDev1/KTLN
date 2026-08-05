@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight, CheckCircle2, Fingerprint, ShieldCheck, Smartphone } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { InfoCard } from '@/components/finance/finance-ui';
 import { AppActionSheet } from '@/components/ui/app-action-sheet';
@@ -57,12 +57,12 @@ function EkycLoading() {
   return <DocumentCaptureSkeleton />;
 }
 
-function DocumentFrontLoadingScreen({ title }: { title: string }) {
+function DocumentFrontLoadingScreen({ step, subtitle, title }: { step: EkycStep; subtitle: string; title: string }) {
   return (
     <EkycStepLayout
       scrollable={false}
-      step="document-front"
-      subtitle="Đang chuẩn bị màn hình chụp CCCD"
+      step={step}
+      subtitle={subtitle}
       title={title}
     >
       <DocumentCaptureSkeleton />
@@ -170,7 +170,7 @@ export function EkycDocumentFrontScreen() {
 }
 
 export function EkycDocumentBackScreen() {
-  return <DocumentCaptureScreen nextStep="ocr-processing" side="back" step="document-back" title="Mặt sau CCCD" />;
+  return <DocumentCaptureScreen nextStep="selfie-capture" side="back" step="document-back" title="Mặt sau CCCD" />;
 }
 
 function DocumentCaptureScreen({
@@ -189,16 +189,14 @@ function DocumentCaptureScreen({
   const [loading, setLoading] = useState(false);
   const [qualityReady, setQualityReady] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [showInitialSkeleton, setShowInitialSkeleton] = useState(side === 'front');
+  const [showInitialSkeleton, setShowInitialSkeleton] = useState(true);
   const [captureSourceSheetVisible, setCaptureSourceSheetVisible] = useState(false);
   const legacyOcrRefreshStarted = useRef(false);
 
   useEffect(() => {
-    if (side !== 'front') return;
-
     const timer = setTimeout(() => setShowInitialSkeleton(false), 650);
     return () => clearTimeout(timer);
-  }, [side]);
+  }, []);
 
   useEffect(() => {
     if (
@@ -218,13 +216,25 @@ function DocumentCaptureScreen({
       .catch(() => undefined);
   }, [setProfile, side, storedProfile]);
 
-  if (side === 'front' && showInitialSkeleton) {
-    return <DocumentFrontLoadingScreen title={title} />;
+  if (showInitialSkeleton) {
+    return (
+      <DocumentFrontLoadingScreen
+        step={step}
+        subtitle={side === 'front' ? 'Đang chuẩn bị màn hình chụp CCCD mặt trước' : 'Đang chuẩn bị màn hình chụp CCCD mặt sau'}
+        title={title}
+      />
+    );
   }
 
   return (
     <EkycRouteShell
-      loadingFallback={side === 'front' ? <DocumentFrontLoadingScreen title={title} /> : undefined}
+      loadingFallback={
+        <DocumentFrontLoadingScreen
+          step={step}
+          subtitle={side === 'front' ? 'Đang chuẩn bị màn hình chụp CCCD mặt trước' : 'Đang chuẩn bị màn hình chụp CCCD mặt sau'}
+          title={title}
+        />
+      }
     >
       {(profile) => {
         const uri = side === 'front' ? profile.frontDocumentUri : profile.backDocumentUri;
@@ -416,8 +426,8 @@ export function EkycReviewScreen() {
           key={`${profile.id}-${profile.ocrCompleted}`}
           onBack={() => router.replace(getStepRoute('document-back'))}
           onContinue={async (next) => {
-            await save(next, 'selfie-capture');
-            router.replace(getStepRoute('selfie-capture'));
+            await save(next, 'consent');
+            router.replace(getStepRoute('consent'));
           }}
           profile={profile}
         />
@@ -546,20 +556,34 @@ export function EkycSelfieCaptureScreen() {
   const { router, save, setProfile } = useEkycContext();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [preview, setPreview] = useState<{ passed: boolean; score: number | null; message?: string; uris: string[] } | null>(null);
 
-  const handleLivenessCompleted = async (profile: EkycProfile, photoUri: string) => {
+  const handleLivenessCompleted = async (profile: EkycProfile, photoUri: string, allUris?: string[]) => {
     setRunning(true);
     setError(undefined);
     try {
-      const selfieProfile = await ekycService.submitSelfie({
+      const submission = await ekycService.submitSelfie({
         ...profile,
         selfieUri: photoUri,
+        selfieUris: allUris || [photoUri],
       });
-      setProfile({ ...selfieProfile, livenessCompleted: true });
-      await save(selfieProfile, 'consent');
-      router.replace(getStepRoute('consent'));
+      const nextProfile = { ...submission.profile, livenessCompleted: submission.result.passed };
+      setProfile(nextProfile);
+      setPreview({
+        passed: submission.result.passed,
+        score: submission.result.faceMatchScore,
+        message: submission.result.passed
+          ? undefined
+          : `Ảnh không rõ: ${(submission.result.failedImageIndices ?? []).map((index) => ['Chính diện', 'Nghiêng trái', 'Nghiêng phải'][index] ?? `Ảnh ${index + 1}`).join(', ') || 'một hoặc nhiều ảnh'}.`,
+        uris: allUris?.length ? allUris : [photoUri],
+      });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Xác thực khuôn mặt không thành công. Vui lòng thử lại.');
+      setPreview({
+        message: 'Không thể kết nối máy chủ để đối chiếu. Vui lòng kiểm tra mạng và chụp lại.',
+        passed: false,
+        score: null,
+        uris: allUris?.length ? allUris : [photoUri],
+      });
     } finally {
       setRunning(false);
     }
@@ -569,12 +593,27 @@ export function EkycSelfieCaptureScreen() {
     <EkycRouteShell>
       {(profile) => (
         <EkycStepLayout
-          onBack={() => router.replace(getStepRoute('review'))}
+          onBack={() => router.replace(getStepRoute('document-back'))}
           step="selfie-capture"
-          subtitle="Quét khuôn mặt liveness real-time để đối chiếu với ảnh CCCD."
+          subtitle="Đưa khuôn mặt vào khung để xác thực."
           title="Xác thực khuôn mặt"
         >
-          {profile.livenessCompleted ? (
+          {preview ? (
+            <FaceLivenessPreview
+              message={preview.message}
+              passed={preview.passed}
+              score={preview.score}
+              uris={preview.uris}
+              onContinue={async () => {
+                await save({ ...profile, livenessCompleted: true }, 'ocr-processing');
+                router.replace(getStepRoute('ocr-processing'));
+              }}
+              onRetry={() => {
+                setError(undefined);
+                setPreview(null);
+              }}
+            />
+          ) : profile.livenessCompleted ? (
             <InfoCard>
               <VerificationStatusCard
                 message="Ảnh khuôn mặt đã được dịch vụ eKYC nội bộ đối chiếu thành công."
@@ -582,10 +621,10 @@ export function EkycSelfieCaptureScreen() {
                 tone="success"
               />
               <StepNavigationButtons
-                onBack={() => router.replace(getStepRoute('review'))}
+                onBack={() => router.replace(getStepRoute('document-back'))}
                 onContinue={async () => {
-                  await save(profile, 'consent');
-                  router.replace(getStepRoute('consent'));
+                  await save(profile, 'ocr-processing');
+                  router.replace(getStepRoute('ocr-processing'));
                 }}
               />
             </InfoCard>
@@ -593,12 +632,65 @@ export function EkycSelfieCaptureScreen() {
             <RealtimeFaceDetectionCamera
               error={error}
               loading={running}
-              onCompleted={(photoUri) => handleLivenessCompleted(profile, photoUri)}
+              onCompleted={(photoUri, allUris) => handleLivenessCompleted(profile, photoUri, allUris)}
             />
           )}
         </EkycStepLayout>
       )}
     </EkycRouteShell>
+  );
+}
+
+function FaceLivenessPreview({
+  passed,
+  score,
+  message,
+  uris,
+  onContinue,
+  onRetry,
+}: {
+  passed: boolean;
+  score: number | null;
+  message?: string;
+  uris: string[];
+  onContinue: () => void;
+  onRetry: () => void;
+}) {
+  const theme = useTheme();
+  const scoreText = score === null ? 'Chưa có kết quả' : `${Math.round(score)}%`;
+
+  return (
+    <View style={styles.livenessPreview}>
+      <View style={[styles.livenessResultCard, { backgroundColor: passed ? `${theme.success}12` : `${theme.destructive}12`, borderColor: passed ? theme.success : theme.destructive }]}>
+        <CheckCircle2 color={passed ? theme.success : theme.destructive} size={28} />
+        <View style={styles.livenessResultCopy}>
+          <AppText style={{ color: passed ? theme.success : theme.destructive }} variant="bodyStrong">
+            {passed ? 'Xác thực thành công' : 'Ảnh không rõ'}
+          </AppText>
+          <AppText color="mutedForeground" variant="caption">
+            {message ?? `Độ khớp khuôn mặt với CCCD: ${scoreText}`}
+          </AppText>
+        </View>
+      </View>
+
+      <AppText variant="bodyStrong">3 ảnh khuôn mặt đã chụp</AppText>
+      <View style={styles.livenessPhotoGrid}>
+        {uris.slice(0, 3).map((uri, index) => (
+          <View key={`${uri}-${index}`} style={[styles.livenessPhotoCard, { borderColor: theme.border }]}>
+            <Image source={{ uri }} style={styles.livenessPhoto} />
+            <AppText color="mutedForeground" style={styles.livenessPhotoLabel} variant="caption">
+              {['Chính diện', 'Nghiêng trái', 'Nghiêng phải'][index]}
+            </AppText>
+          </View>
+        ))}
+      </View>
+
+      {passed ? (
+        <AppButton onPress={onContinue}>Tiếp tục</AppButton>
+      ) : (
+        <AppButton onPress={onRetry}>Chụp lại</AppButton>
+      )}
+    </View>
   );
 }
 
@@ -848,6 +940,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: 8,
+  },
+  livenessPhoto: {
+    borderRadius: 10,
+    height: 118,
+    width: '100%',
+  },
+  livenessPhotoCard: {
+    borderRadius: 11,
+    borderWidth: 1,
+    flex: 1,
+    overflow: 'hidden',
+    padding: 3,
+  },
+  livenessPhotoGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  livenessPhotoLabel: {
+    fontSize: 10,
+    paddingVertical: 6,
+    textAlign: 'center',
+  },
+  livenessPreview: {
+    gap: 14,
+  },
+  livenessResultCard: {
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+  },
+  livenessResultCopy: {
+    flex: 1,
+    gap: 3,
   },
   loading: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   readLabel: { textTransform: 'uppercase' },

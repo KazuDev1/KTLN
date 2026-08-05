@@ -244,6 +244,9 @@ export class P2pUser extends PublicDocument {
   @Prop({ default: null, type: Date })
   lastLoginAt!: Date | null;
 
+  @Prop({ default: null, select: false, type: String })
+  transactionPinHash!: string | null;
+
   @Prop({ default: null, type: Date })
   deletedAt!: Date | null;
 

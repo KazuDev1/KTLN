@@ -42,6 +42,8 @@ export type EkycProfile = {
   backDocumentUri: string | null;
   /** URI ảnh selfie vừa chụp (file://) */
   selfieUri: string | null;
+  /** Danh sách 3 URI ảnh selfie chụp đủ 3 bước (file://) */
+  selfieUris?: string[] | null;
   /** Backend đã nhận và lưu tài liệu mặt trước */
   frontRemoteAvailable: boolean;
   /** Backend đã nhận và lưu tài liệu mặt sau */

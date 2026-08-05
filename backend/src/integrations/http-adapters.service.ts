@@ -73,8 +73,8 @@ interface PythonOcrPayload {
 
 interface PythonLivenessPayload {
   results?: {
-    face_matching?: { match_count?: number; matched?: boolean; total?: number };
-    liveness?: { is_live?: boolean };
+    face_matching?: boolean | { match_count?: number; matched?: boolean; total?: number };
+    liveness?: boolean | { is_live?: boolean };
   };
 }
 
@@ -665,20 +665,27 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
     selfieReference: string;
+    selfieReferences?: string[];
   }): Promise<{ faceMatchScore: number; passed: boolean }> {
-    const [front, selfie] = await Promise.all([
+    const refs = input.selfieReferences?.length
+      ? input.selfieReferences
+      : [input.selfieReference];
+
+    const [front, ...selfies] = await Promise.all([
       this.storage.readPrivateObject(input.frontDocumentReference),
-      this.storage.readPrivateObject(input.selfieReference),
+      ...refs.map((ref) => this.storage.readPrivateObject(ref)),
     ]);
-    const result = await this.requestLiveness(front, selfie);
+    const result = await this.requestLiveness(front, selfies);
     const matching = result.results?.face_matching;
     const liveness = result.results?.liveness;
     if (!matching || !liveness) this.rejected();
-    const total = matching.total ?? 0;
-    const matchCount = matching.match_count ?? 0;
+    const matchingPassed = typeof matching === 'boolean' ? matching : matching.matched === true;
+    const livenessPassed = typeof liveness === 'boolean' ? liveness : liveness.is_live === true;
+    const total = typeof matching === 'boolean' ? 1 : matching.total ?? 0;
+    const matchCount = typeof matching === 'boolean' ? (matching ? 1 : 0) : matching.match_count ?? 0;
     return {
-      faceMatchScore: total > 0 ? (matchCount / total) * 100 : 0,
-      passed: matching.matched === true && liveness.is_live === true,
+      faceMatchScore: total > 0 ? (matchCount / total) * 100 : matchingPassed ? 100 : 0,
+      passed: matchingPassed && livenessPassed,
     };
   }
 
@@ -716,12 +723,14 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
 
   private async requestLiveness(
     front: { body: Uint8Array; contentType: string },
-    selfie: { body: Uint8Array; contentType: string },
+    selfies: Array<{ body: Uint8Array; contentType: string }>,
   ): Promise<PythonLivenessPayload> {
     return this.request<PythonLivenessPayload>('/ekyc/liveness', () => {
       const form = new FormData();
       form.append('frontID', new Blob([Buffer.from(front.body)], { type: front.contentType }), 'front.jpg');
-      form.append('portraitImages', new Blob([Buffer.from(selfie.body)], { type: selfie.contentType }), 'selfie.jpg');
+      selfies.forEach((s, idx) => {
+        form.append('portraitImages', new Blob([Buffer.from(s.body)], { type: s.contentType }), `selfie_${idx + 1}.jpg`);
+      });
       return form;
     });
   }
