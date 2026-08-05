@@ -1,5 +1,8 @@
 import { Redirect } from 'expo-router';
 
-export default function HomeScreen() {
-  return <Redirect href="/home" />;
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+
+export default function IndexScreen() {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  return <Redirect href={isAuthenticated ? '/home' : '/login'} />;
 }

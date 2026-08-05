@@ -1,0 +1,6 @@
+# Fabric CA is deliberately not started in this first local-development bootstrap.
+# network/config/cryptogen.yaml produces disposable TLS/MSP material instead.
+# Keep this Compose extension point separate so Fabric CA can replace cryptogen
+# without changing peer, orderer, channel, chaincode, or gateway topology.
+name: p2p
+x-p2p-development-note: "Cryptogen only; do not use generated identities in production."

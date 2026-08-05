@@ -1,0 +1,37 @@
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { RequireApprovedEkyc } from '@common/decorators/require-approved-ekyc.decorator';
+import { Roles } from '@common/decorators/roles.decorator';
+import { P2pRole } from '@common/constants/role.constant';
+import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
+import { CreateLoanDto } from './dto/create-loan.dto';
+import { LoanService } from './loan.service';
+
+@ApiBearerAuth()
+@ApiTags('Loans')
+@Controller({ path: 'borrower/loans', version: '1' })
+export class LoanController {
+  constructor(private readonly service: LoanService) {}
+
+  @Get()
+  @Roles(P2pRole.BORROWER)
+  mine(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.listMine(user.id);
+  }
+
+  @Post()
+  @RequireApprovedEkyc()
+  @UseGuards(ApprovedEkycGuard)
+  @Roles(P2pRole.BORROWER)
+  create(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateLoanDto) {
+    return this.service.create(user.id, input);
+  }
+
+  @Get(':id/repayment-schedule')
+  @Roles(P2pRole.BORROWER)
+  schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.service.scheduleForBorrower(user.id, id);
+  }
+}

@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   ForbiddenException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'crypto';
 import { ErrorCode } from '@common/constants/error-code.constant';
@@ -16,6 +17,8 @@ import type { User } from '@modules/users/user.types';
 import { LoginDto } from './dto/login.dto';
 import { AuthTokenResponseDto } from './dto/auth-token-response.dto';
 import { TokenPayload } from './interfaces/token-payload.interface';
+import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.service';
+import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -24,13 +27,18 @@ const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 export class AuthService {
   constructor(
     private readonly jwtService: JwtService,
+    private readonly config: ConfigService,
+    private readonly keycloakAccessTokens: KeycloakAccessTokenService,
+    private readonly p2pAuthService: P2pAuthService,
     @Inject(PASSWORD_HASHER)
     private readonly passwordHasher: PasswordHasher,
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepository,
   ) {}
 
-  async login(input: LoginDto): Promise<AuthTokenResponseDto> {
+  async login(
+    input: LoginDto & { email: string },
+  ): Promise<AuthTokenResponseDto> {
     const user = await this.userRepository.findByEmail(input.email);
 
     if (!user) {
@@ -105,10 +113,17 @@ export class AuthService {
   }
 
   async validateAccessToken(token: string): Promise<TokenPayload> {
+    if (this.config.get<string>('integrations.identityProvider') === 'keycloak') {
+      const claims = await this.keycloakAccessTokens.verifyAccessToken(token);
+      return this.p2pAuthService.tokenPayloadForKeycloakSubject(claims.sub);
+    }
     try {
       const payload = await this.jwtService.verifyAsync<TokenPayload>(token);
 
-      if (payload.tokenType !== 'access') {
+      if (
+        payload.tokenType !== 'access' &&
+        payload.tokenType !== 'p2p_access'
+      ) {
         throw new Error('Invalid token type');
       }
 

@@ -10,14 +10,38 @@ export const appConfig = registerAs('app', () => ({
 
 export const authConfig = registerAs('auth', () => ({
   jwtSecret: process.env.JWT_SECRET ?? 'local-development-jwt-secret',
+  registrationTestOtp: process.env.REGISTRATION_TEST_OTP ?? '123456',
 }));
 
 export const databaseConfig = registerAs('database', () => ({
-  url: process.env.DATABASE_URL,
+  dbName: process.env.MONGODB_DB_NAME ?? 'p2p_lending',
+  uri: process.env.MONGODB_URI,
 }));
 
 export const seedConfig = registerAs('seed', () => ({
   adminEmail: process.env.SEED_ADMIN_EMAIL,
   adminName: process.env.SEED_ADMIN_NAME,
   adminPassword: process.env.SEED_ADMIN_PASSWORD,
+}));
+
+export const integrationsConfig = registerAs('integrations', () => ({
+  ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
+  fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
+  identityProvider: process.env.IDENTITY_PROVIDER ?? 'development',
+}));
+
+export const storageConfig = registerAs('storage', () => ({
+  accessKey: process.env.MINIO_ACCESS_KEY,
+  endpoint: process.env.MINIO_ENDPOINT,
+  ekycBucket: process.env.MINIO_EKYC_BUCKET ?? 'ekyc-private',
+  maxEkycFileSizeBytes: Number(process.env.EKYC_MAX_FILE_SIZE_BYTES ?? 10 * 1024 * 1024),
+  secretKey: process.env.MINIO_SECRET_KEY,
+  signedUrlTtlSeconds: Number(process.env.MINIO_SIGNED_URL_TTL_SECONDS ?? 300),
+}));
+
+export const firebaseConfig = registerAs('firebase', () => ({
+  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+  privateKey: process.env.FIREBASE_PRIVATE_KEY,
+  projectId: process.env.FIREBASE_PROJECT_ID,
+  serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH,
 }));

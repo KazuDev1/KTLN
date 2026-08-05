@@ -1,5 +1,3 @@
-import { ProfileScreen } from '@/features/profile/components/profile-screen';
+import { ProfileScreen } from '@/features/finance/components/account-screens';
 
-export default function ProfileRoute() {
-  return <ProfileScreen />;
-}
+export default function ProfileRoute() { return <ProfileScreen />; }

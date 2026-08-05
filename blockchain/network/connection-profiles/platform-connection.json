@@ -1,0 +1,7 @@
+{
+  "name": "p2p-platform",
+  "version": "1.0.0",
+  "client": { "organization": "PlatformOrg" },
+  "organizations": { "PlatformOrg": { "mspid": "PlatformOrgMSP", "peers": ["peer0.platform.p2p.local"] } },
+  "peers": { "peer0.platform.p2p.local": { "url": "grpcs://localhost:7051", "tlsCACerts": { "path": "../organizations/peerOrganizations/platform.p2p.local/peers/peer0.platform.p2p.local/tls/ca.crt" }, "grpcOptions": { "ssl-target-name-override": "peer0.platform.p2p.local" } } }
+}

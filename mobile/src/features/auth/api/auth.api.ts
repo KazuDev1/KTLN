@@ -1,39 +1,338 @@
-import { AuthError, AuthSession, LoginInput } from '@/features/auth/types/auth.types';
-import { normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
+import { secureTokenStorage } from '@/services/storage/secure-token-storage';
+import {
+  clearPendingVerification,
+  confirmPhoneVerification,
+  sendPhoneVerification,
+} from '@/features/auth/services/firebase-phone-auth';
+import type { PhoneVerificationConfirmation } from '@/features/auth/services/firebase-phone-auth.types';
+import {
+  AuthError,
+  AuthErrorCode,
+  AuthSession,
+  AuthUser,
+  LoginInput,
+  PasswordResetInput,
+  RegisterInput,
+} from '@/features/auth/types/auth.types';
+import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
-const DEV_PHONE = '0399614016';
-const DEV_PASSWORD = 'TestClient123@';
+const REQUEST_TIMEOUT_MS = 15_000;
+const AUTH_API_LOG_PREFIX = '[auth.api]';
 
-function wait(ms: number) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
+type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
+
+type ApiP2pUser = {
+  ekycStatus: string;
+  fullName: string;
+  id: string;
+  nextAction?: AuthUser['nextAction'];
+  permissions?: AuthUser['permissions'];
+  phoneNumber: string;
+  role?: string;
+  roles: string[];
+  status?: string;
+};
+
+type ApiSession = {
+  accessToken: string;
+  refreshToken: string;
+  user: ApiP2pUser;
+};
+
+type FirebaseLoginResponse = ApiSession | {
+  phoneNumber: string;
+  registrationRequired: true;
+};
+
+export type FirebaseAuthenticationResult =
+  | { phoneNumber: string; registrationRequired: true }
+  | { registrationRequired: false; session: AuthSession };
+
+function getApiBaseUrl() {
+  const value = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
+  if (!value) throw new AuthError('NETWORK_ERROR');
+  return value;
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  console.log(`${AUTH_API_LOG_PREFIX} request`, {
+    body: sanitizeForLog(body),
+    method: 'POST',
+    path,
+  });
+
+  try {
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
+      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      signal: controller.signal,
+    });
+    const payload = await response.json().catch(() => ({})) as ApiEnvelope<T>;
+
+    console.log(`${AUTH_API_LOG_PREFIX} response`, {
+      body: sanitizeForLog(payload),
+      method: 'POST',
+      ok: response.ok,
+      path,
+      status: response.status,
+    });
+
+    if (!response.ok || payload.success === false) {
+      const code = typeof payload.error === 'string' ? payload.error : payload.error?.code ?? 'SERVER_ERROR';
+      throw new AuthError(code as AuthErrorCode);
+    }
+
+    return payload.data ?? payload as T;
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    console.log(`${AUTH_API_LOG_PREFIX} network error`, {
+      error: error instanceof Error ? error.name : 'UnknownError',
+      method: 'POST',
+      path,
+    });
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new AuthError('REQUEST_TIMEOUT');
+    }
+    throw new AuthError('NETWORK_ERROR');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function sanitizeForLog(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((entry) => sanitizeForLog(entry));
+
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]): [string, unknown] => {
+    const normalizedKey = key.toLowerCase();
+    if (typeof entry === 'string' && normalizedKey.includes('phone')) return [key, maskPhoneNumber(entry)];
+    if (
+      typeof entry === 'string' &&
+      ['code', 'otp', 'password', 'secret', 'token'].some((secretKey) => normalizedKey.includes(secretKey))
+    ) return [key, maskSecret(entry)];
+    return [key, sanitizeForLog(entry)];
+  }));
+}
+
+function maskPhoneNumber(phoneNumber: string) {
+  if (phoneNumber.length <= 8) return phoneNumber;
+  return `${phoneNumber.slice(0, 5)}****${phoneNumber.slice(-3)}`;
+}
+
+function maskSecret(value: string) {
+  if (value.length <= 8) return '****';
+  return `${value.slice(0, 4)}****${value.slice(-4)}`;
+}
+
+function validatePhoneNumber(phoneNumber: string) {
+  if (!isVietnamMobileNumber(phoneNumber)) throw new AuthError('INVALID_PHONE_NUMBER');
+  return normalizePhoneNumber(phoneNumber);
+}
+
+function normalizeLoginIdentifier(value: string) {
+  const normalized = value.trim();
+  return isVietnamMobileNumber(normalized)
+    ? normalizePhoneNumber(normalized)
+    : normalized.toLowerCase();
+}
+
+function toAuthSession(response: ApiSession): AuthSession {
+  const roles = response.user.roles;
+  const role = response.user.role === 'INVESTOR'
+    || (!response.user.role && (roles.includes('INVESTOR') || roles.includes('LENDER')))
+    ? 'investor'
+    : 'borrower';
+
+  return {
+    accessToken: response.accessToken,
+    refreshToken: response.refreshToken,
+    user: {
+      ekycStatus: response.user.ekycStatus.toLowerCase() as AuthUser['ekycStatus'],
+      fullName: response.user.fullName,
+      id: response.user.id,
+      nextAction: response.user.nextAction,
+      permissions: response.user.permissions,
+      phoneNumber: response.user.phoneNumber,
+      role,
+      status: response.user.status,
+      verificationStatus: 'verified',
+    },
+  };
+}
+
+async function persistSession(session: AuthSession) {
+  await secureTokenStorage.saveSession({
+    accessToken: session.accessToken,
+    refreshToken: session.refreshToken,
+    userJson: JSON.stringify(session.user),
   });
 }
 
-export async function loginWithPassword(input: LoginInput): Promise<AuthSession> {
-  await wait(550);
+async function readStoredSession(): Promise<AuthSession | null> {
+  const [accessToken, refreshToken, userJson] = await Promise.all([
+    secureTokenStorage.getAccessToken(),
+    secureTokenStorage.getRefreshToken(),
+    secureTokenStorage.getUserJson(),
+  ]);
 
-  const phoneNumber = normalizePhoneNumber(input.phoneNumber);
+  if (!accessToken || !refreshToken || !userJson) return null;
 
-  if (phoneNumber === '0999999999') {
-    throw new AuthError('NETWORK_ERROR');
+  try {
+    const user = JSON.parse(userJson) as AuthUser;
+    if (!user.id || !user.phoneNumber || !user.fullName || !user.verificationStatus) return null;
+    return { accessToken, refreshToken, user };
+  } catch {
+    return null;
   }
-
-  if (phoneNumber === '0888888888') {
-    throw new AuthError('INACTIVE_USER');
-  }
-
-  if (__DEV__ && phoneNumber === DEV_PHONE && input.password === DEV_PASSWORD) {
-    return {
-      accessToken: `dev-access-token-${Date.now()}`,
-      refreshToken: `dev-refresh-token-${Date.now()}`,
-      user: {
-        id: 'dev-client-user',
-        phoneNumber,
-        displayName: 'Client Demo',
-      },
-    };
-  }
-
-  throw new AuthError('INVALID_CREDENTIALS');
 }
+
+async function exchangeFirebaseIdToken(idToken: string): Promise<FirebaseAuthenticationResult> {
+  const response = await post<FirebaseLoginResponse>('/api/v1/auth/firebase/login', { idToken });
+
+  if ('registrationRequired' in response && response.registrationRequired) {
+    return { phoneNumber: response.phoneNumber, registrationRequired: true };
+  }
+
+  const session = toAuthSession(response as ApiSession);
+  await persistSession(session);
+  return { registrationRequired: false, session };
+}
+
+export const authService = {
+  async sendPhoneVerification(phoneNumber: string): Promise<PhoneVerificationConfirmation> {
+    const normalizedPhone = validatePhoneNumber(phoneNumber);
+    console.log(`${AUTH_API_LOG_PREFIX} firebase phone verification requested`, { phoneNumber: maskPhoneNumber(normalizedPhone) });
+    return sendPhoneVerification(normalizedPhone);
+  },
+
+  async resendPhoneVerification(phoneNumber: string): Promise<PhoneVerificationConfirmation> {
+    return this.sendPhoneVerification(phoneNumber);
+  },
+
+  async sendRegistrationOtp(phoneNumber: string): Promise<void> {
+    validatePhoneNumber(phoneNumber);
+  },
+
+  async confirmRegistrationOtp(code: string): Promise<void> {
+    if (!/^\d{6}$/.test(code)) throw new AuthError('INVALID_OTP');
+  },
+
+  async confirmPhoneVerification(
+    confirmation: PhoneVerificationConfirmation,
+    code: string,
+  ): Promise<{ idToken: string }> {
+    if (!/^\d{6}$/.test(code)) throw new AuthError('INVALID_OTP');
+    return { idToken: await confirmPhoneVerification(confirmation, code) };
+  },
+
+  async completeFirebaseAuthentication(idToken: string): Promise<FirebaseAuthenticationResult> {
+    const result = await exchangeFirebaseIdToken(idToken);
+    if (!result.registrationRequired) {
+      await clearPendingVerification();
+    }
+    return result;
+  },
+
+  async completeRegistration(input: RegisterInput): Promise<void> {
+    await post('/api/v1/auth/register', {
+      acceptedPrivacyPolicy: input.acceptedTerms,
+      acceptedTerms: input.acceptedTerms,
+      confirmPassword: input.password,
+      fullName: input.fullName,
+      otpCode: input.otpCode,
+      password: input.password,
+      phoneNumber: input.phoneNumber,
+      role: input.role,
+    });
+  },
+
+  async login(input: LoginInput): Promise<AuthSession> {
+    const response = await post<ApiSession>('/api/v1/auth/login', {
+      password: input.password,
+      phoneNumber: normalizeLoginIdentifier(input.phoneNumber),
+    });
+    const session = toAuthSession(response);
+    await persistSession(session);
+    return session;
+  },
+
+  async requestPasswordReset(phoneNumber: string): Promise<void> {
+    await post('/api/v1/auth/password-reset/request', {
+      phoneNumber: validatePhoneNumber(phoneNumber),
+    });
+  },
+
+  async resetPassword(input: PasswordResetInput): Promise<void> {
+    await post('/api/v1/auth/password-reset/confirm', {
+      confirmPassword: input.password,
+      otpCode: input.otpCode,
+      password: input.password,
+      phoneNumber: validatePhoneNumber(input.phoneNumber),
+    });
+  },
+
+  async register(input: RegisterInput): Promise<void> {
+    await this.completeRegistration(input);
+  },
+
+  async restoreSession() {
+    const storedSession = await readStoredSession();
+    if (!storedSession) {
+      await secureTokenStorage.clearSession();
+      return null;
+    }
+
+    try {
+      return await this.refreshStoredSession(storedSession);
+    } catch (error) {
+      if (
+        error instanceof AuthError &&
+        ['NETWORK_ERROR', 'REQUEST_TIMEOUT'].includes(error.code)
+      ) {
+        return storedSession;
+      }
+      await secureTokenStorage.clearSession();
+      return null;
+    }
+  },
+
+  async refreshStoredSession(storedSession?: AuthSession): Promise<AuthSession> {
+    const currentSession = storedSession ?? (await readStoredSession());
+    if (!currentSession) throw new AuthError('INVALID_CREDENTIALS');
+
+    return this.refreshWithToken(currentSession.refreshToken);
+  },
+
+  async refreshWithToken(refreshToken: string): Promise<AuthSession> {
+    const response = await post<ApiSession>('/api/v1/auth/refresh', { refreshToken });
+    const session = toAuthSession(response);
+    await persistSession(session);
+    return session;
+  },
+
+  async logout() {
+    const refreshToken = await secureTokenStorage.getRefreshToken();
+    try {
+      if (refreshToken) {
+        await post('/api/v1/auth/logout', { refreshToken });
+      }
+    } catch {
+      // Local logout must still succeed if the backend is unavailable.
+    } finally {
+      await Promise.all([secureTokenStorage.clearSession(), clearPendingVerification()]);
+    }
+  },
+
+  async updateEkycStatus(status: AuthUser['ekycStatus']) {
+    const session = await readStoredSession();
+    if (!session) throw new AuthError('UNEXPECTED_ERROR');
+
+    const nextSession = { ...session, user: { ...session.user, ekycStatus: status } };
+    await persistSession(nextSession);
+    return nextSession;
+  },
+};

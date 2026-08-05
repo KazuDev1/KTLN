@@ -22,7 +22,10 @@ export function KeyboardAvoidingContainer({
         <ScrollView
           bounces={false}
           contentContainerStyle={[styles.content, contentContainerStyle]}
+          keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
+          removeClippedSubviews
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>

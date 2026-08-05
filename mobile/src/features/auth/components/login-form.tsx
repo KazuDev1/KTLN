@@ -1,151 +1,174 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Globe, ShieldCheck } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Fingerprint } from 'lucide-react-native';
 
-import { KeyboardAvoidingContainer } from '@/components/layouts/keyboard-avoiding-container';
-import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
-import { ErrorMessage } from '@/components/ui/error-message';
-import { PasswordInput } from '@/components/ui/password-input';
-import { PhoneInput } from '@/components/ui/phone-input';
+import {
+  AuthCard,
+  AuthCheckbox,
+  AuthHeader,
+  AuthLoginBrand,
+  AuthPasswordInput,
+  AuthPhoneInput,
+  AuthPrimaryButton,
+} from '@/features/auth/components/auth-ui';
 import { useLogin } from '@/features/auth/hooks/use-login';
-import { createLoginSchema, LoginFormValues, LoginSubmitValues } from '@/features/auth/schemas/login.schema';
-import { AuthError, AuthErrorCode } from '@/features/auth/types/auth.types';
-import { useTheme } from '@/hooks/use-theme';
-import { Locale } from '@/i18n/translations';
+import { biometricAuth } from '@/features/auth/services/biometric-auth';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { AuthError } from '@/features/auth/types/auth.types';
 import { useI18n } from '@/i18n/i18n-provider';
+import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';
+import {
+  createLoginSchema,
+  LoginFormValues,
+  LoginSubmitValues,
+} from '@/features/auth/schemas/login.schema';
 
-const DEV_DEFAULTS: LoginFormValues = {
-  phoneNumber: __DEV__ ? '0399614016' : '',
-  password: __DEV__ ? 'TestClient123@' : '',
+const DEFAULT_VALUES: LoginFormValues = {
+  password: 'TestClient123@',
+  phoneNumber: '0900000002',
 };
 
-function getAuthErrorCode(error: unknown): AuthErrorCode {
+function getLoginError(error: unknown) {
   if (error instanceof AuthError) {
-    return error.code;
+    if (error.code === 'INVALID_CREDENTIALS') return 'Tài khoản hoặc mật khẩu không chính xác.';
+    if (error.code === 'INACTIVE_USER') return 'Tài khoản hiện đang bị khóa.';
+    if (error.code === 'NETWORK_ERROR') return 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.';
+    if (error.code === 'REQUEST_TIMEOUT') return 'Kết nối quá thời gian. Vui lòng thử lại.';
   }
-
-  return 'UNEXPECTED_ERROR';
-}
-
-function authErrorToTranslationKey(code: AuthErrorCode) {
-  switch (code) {
-    case 'INVALID_CREDENTIALS':
-      return 'auth.error.invalidCredentials';
-    case 'INACTIVE_USER':
-      return 'auth.error.inactiveUser';
-    case 'NETWORK_ERROR':
-      return 'auth.error.network';
-    case 'SERVER_ERROR':
-      return 'auth.error.server';
-    case 'UNEXPECTED_ERROR':
-    default:
-      return 'auth.error.unexpected';
-  }
+  return 'Không thể đăng nhập lúc này. Vui lòng thử lại.';
 }
 
 export function LoginForm() {
-  const { locale, setLocale, t } = useI18n();
-  const theme = useTheme();
   const router = useRouter();
+  const theme = useTheme();
+  const { t } = useI18n();
   const login = useLogin();
-  const [authErrorCode, setAuthErrorCode] = useState<AuthErrorCode | null>(null);
+  const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
+  const passwordRef = useRef<TextInput>(null);
+  const [rememberMe, setRememberMe] = useState(false);
   const schema = useMemo(() => createLoginSchema(t), [t]);
-
   const form = useForm<LoginFormValues, unknown, LoginSubmitValues>({
-    defaultValues: DEV_DEFAULTS,
-    mode: 'onTouched',
+    defaultValues: DEFAULT_VALUES,
+    mode: 'onChange',
     resolver: zodResolver(schema),
   });
 
-  const isSubmitting = login.isPending || form.formState.isSubmitting;
-  const authError = authErrorCode ? t(authErrorToTranslationKey(authErrorCode)) : undefined;
+  useEffect(() => {
+    void form.trigger();
+  }, [form]);
 
-  async function onSubmit(values: LoginSubmitValues) {
-    setAuthErrorCode(null);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    biometricAuth.getStatus().then((status) => {
+      if (active) setBiometricEnabled(status.enabled);
+    }).catch(() => {
+      if (active) setBiometricEnabled(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function offerBiometricLogin(session: Awaited<ReturnType<typeof login.mutateAsync>>) {
+    const status = await biometricAuth.getStatus();
+    if (!status.available || status.enabled) return;
+    Alert.alert(
+      'Bật đăng nhập sinh trắc học?',
+      'Bạn có thể dùng vân tay hoặc khuôn mặt để đăng nhập nhanh ở những lần sau.',
+      [
+        { style: 'cancel', text: 'Để sau' },
+        {
+          onPress: () => {
+            void biometricAuth.enable(session).then((enabled) => {
+              setBiometricEnabled(enabled);
+            });
+          },
+          text: 'Bật',
+        },
+      ],
+    );
+  }
+
+  async function loginWithBiometrics() {
+    form.clearErrors('root');
     try {
-      await login.mutateAsync({
-        phoneNumber: values.phoneNumber,
-        password: values.password,
-      });
+      const session = await biometricAuth.login();
+      if (!session) {
+        form.setError('root', { message: 'Không thể đăng nhập bằng sinh trắc học. Vui lòng đăng nhập bằng mật khẩu.' });
+        return;
+      }
+      setAuthenticatedSession(session);
       router.replace('/home');
     } catch (error) {
-      setAuthErrorCode(getAuthErrorCode(error));
+      form.setError('root', { message: getLoginError(error) });
     }
   }
 
-  function toggleLocale() {
-    const nextLocale: Locale = locale === 'vi' ? 'en' : 'vi';
-    setLocale(nextLocale);
+  async function submit(values: LoginSubmitValues) {
+    form.clearErrors('root');
+    try {
+      const session = await login.mutateAsync(values);
+      void offerBiometricLogin(session);
+      router.replace('/home');
+    } catch (error) {
+      form.setError('root', { message: getLoginError(error) });
+    }
   }
 
+  const isSubmitting = form.formState.isSubmitting || login.isPending;
+
   return (
-    <KeyboardAvoidingContainer contentContainerStyle={styles.keyboardContent}>
-      <View style={[styles.card, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
-        <View style={styles.cardHeader}>
-          <View style={[styles.securityBadge, { backgroundColor: theme.input, borderColor: theme.border }]}>
-            <ShieldCheck color={theme.success} size={16} />
-            <AppText variant="caption" color="mutedForeground">
-              {t('auth.login.securityNote')}
-            </AppText>
+    <>
+      <AuthLoginBrand />
+      <AuthCard>
+        <AuthHeader
+          align="left"
+          subtitle="Chào mừng bạn quay trở lại!"
+          title="Đăng nhập"
+        />
+
+        {form.formState.errors.root?.message ? (
+          <View style={[styles.feedback, { backgroundColor: theme.input, borderColor: theme.destructive }]}>
+            <AppText color="destructive" variant="caption">{form.formState.errors.root.message}</AppText>
           </View>
+        ) : null}
 
-          <Pressable
-            accessibilityLabel={t('auth.login.language')}
-            accessibilityRole="button"
-            onPress={toggleLocale}
-            style={({ pressed }) => [
-              styles.languageButton,
-              { backgroundColor: theme.input, borderColor: theme.border, opacity: pressed ? 0.72 : 1 },
-            ]}>
-            <Globe color={theme.mutedForeground} size={16} />
-            <AppText variant="caption">{locale.toUpperCase()}</AppText>
-          </Pressable>
-        </View>
-
-        <View style={styles.titleGroup}>
-          <AppText variant="display">{t('auth.login.title')}</AppText>
-          <AppText variant="body" color="mutedForeground">
-            {t('auth.login.subtitle')}
-          </AppText>
-        </View>
-
-        <View style={styles.formFields}>
+        <View style={styles.fields}>
           <Controller
             control={form.control}
             name="phoneNumber"
             render={({ field, fieldState }) => (
-              <PhoneInput
-                accessibilityLabel={t('auth.login.phoneLabel')}
+              <AuthPhoneInput
                 editable={!isSubmitting}
                 error={fieldState.error?.message}
-                label={t('auth.login.phoneLabel')}
+                label="Số điện thoại"
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
-                placeholder={t('auth.login.phonePlaceholder')}
+                onSubmitEditing={() => passwordRef.current?.focus()}
+                placeholder="0900 000 000"
                 returnKeyType="next"
                 value={field.value}
               />
             )}
           />
-
           <Controller
             control={form.control}
             name="password"
             render={({ field, fieldState }) => (
-              <PasswordInput
-                accessibilityLabel={t('auth.login.passwordLabel')}
+              <AuthPasswordInput
+                ref={passwordRef}
                 editable={!isSubmitting}
                 error={fieldState.error?.message}
-                label={t('auth.login.passwordLabel')}
+                label="Mật khẩu"
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
-                placeholder={t('auth.login.passwordPlaceholder')}
+                onSubmitEditing={form.handleSubmit(submit)}
+                placeholder="Nhập mật khẩu"
                 returnKeyType="done"
                 value={field.value}
               />
@@ -153,100 +176,60 @@ export function LoginForm() {
           />
         </View>
 
-        <View style={styles.actionsRow}>
-          <Pressable accessibilityRole="button" disabled={isSubmitting} style={styles.textButton}>
-            <AppText variant="link" color="primary">
-              {t('auth.login.forgotPassword')}
-            </AppText>
+        <View style={styles.options}>
+          <AuthCheckbox
+            checked={rememberMe}
+            label="Ghi nhớ đăng nhập"
+            onPress={() => setRememberMe((value) => !value)}
+          />
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={10}
+            onPress={() => router.push('/forgot-password')}
+            style={styles.linkButton}>
+            <AppText color="primary" variant="link">Quên mật khẩu?</AppText>
           </Pressable>
         </View>
 
-        <ErrorMessage message={authError} />
-
-        <AppButton
-          accessibilityLabel={t('auth.login.submit')}
-          disabled={isSubmitting}
+        <AuthPrimaryButton
+          disabled={!form.formState.isValid || isSubmitting}
           loading={isSubmitting}
-          onPress={form.handleSubmit(onSubmit)}>
-          {isSubmitting ? t('auth.login.submitting') : t('auth.login.submit')}
-        </AppButton>
+          onPress={form.handleSubmit(submit)}>
+          {isSubmitting ? 'Đang đăng nhập' : 'Đăng nhập'}
+        </AuthPrimaryButton>
 
-        <View style={styles.footer}>
-          <AppText variant="caption" color="mutedForeground">
-            {t('auth.login.version')}
-          </AppText>
-          <View style={styles.footerLinks}>
-            <AppText variant="caption" color="mutedForeground">
-              {t('auth.login.privacy')}
-            </AppText>
-            <AppText variant="caption" color="mutedForeground">
-              {t('auth.login.terms')}
-            </AppText>
-          </View>
+        {biometricEnabled ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={isSubmitting}
+            onPress={loginWithBiometrics}
+            style={[styles.biometricButton, { borderColor: theme.border }]}
+          >
+            <Fingerprint color={theme.primary} size={18} />
+            <AppText color="primary" variant="link">Đăng nhập bằng sinh trắc học</AppText>
+          </Pressable>
+        ) : null}
+
+        <View style={styles.registerRow}>
+          <AppText color="mutedForeground" variant="caption">Chưa có tài khoản?</AppText>
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={10}
+            onPress={() => router.push('/register')}
+            style={styles.linkButton}>
+            <AppText color="primary" variant="link">Đăng ký ngay</AppText>
+          </Pressable>
         </View>
-      </View>
-    </KeyboardAvoidingContainer>
+      </AuthCard>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboardContent: {
-    justifyContent: 'center',
-  },
-  card: {
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    elevation: 16,
-    gap: spacing.lg,
-    padding: spacing.xl,
-  },
-  cardHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  securityBadge: {
-    alignItems: 'center',
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    flex: 1,
-    flexDirection: 'row',
-    gap: spacing.xs,
-    minHeight: 36,
-    paddingHorizontal: spacing.sm,
-  },
-  languageButton: {
-    alignItems: 'center',
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: spacing.xs,
-    minHeight: 36,
-    minWidth: 72,
-    paddingHorizontal: spacing.sm,
-  },
-  titleGroup: {
-    gap: spacing.xs,
-  },
-  formFields: {
-    gap: spacing.md,
-  },
-  actionsRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-  },
-  textButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  footer: {
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  footerLinks: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
+  feedback: { borderRadius: radii.md, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  biometricButton: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44 },
+  fields: { gap: spacing.sm },
+  options: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  linkButton: { justifyContent: 'center', minHeight: 44 },
+  registerRow: { alignItems: 'center', alignSelf: 'stretch', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', width: '100%' },
 });

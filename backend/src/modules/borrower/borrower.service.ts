@@ -1,0 +1,60 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { toDecimal128 } from '@common/utils/decimal.util';
+import {
+  BorrowerProfile,
+  P2pUser,
+} from '@infra/database/schemas/database.schemas';
+import { UpdateBorrowerProfileDto } from './dto/update-borrower-profile.dto';
+
+@Injectable()
+export class BorrowerService {
+  constructor(
+    @InjectModel(BorrowerProfile.name)
+    private readonly profiles: Model<BorrowerProfile>,
+    @InjectModel(P2pUser.name)
+    private readonly users: Model<P2pUser>,
+  ) {}
+
+  async getProfile(userId: string) {
+    const [profile, user] = await Promise.all([
+      this.profiles.findOne({ userId }).exec(),
+      this.users
+        .findOne({ id: userId })
+        .select('ekycStatus fullName phoneNumber status -_id')
+        .lean()
+        .exec(),
+    ]);
+    if (!profile) throw this.notFound();
+    return { ...profile.toJSON(), user };
+  }
+
+  async updateProfile(userId: string, input: UpdateBorrowerProfileDto) {
+    const update: Record<string, unknown> = {};
+    if (input.employmentStatus !== undefined) {
+      update.employmentStatus = input.employmentStatus;
+    }
+    if (input.employerName !== undefined)
+      update.employerName = input.employerName;
+    if (input.monthlyIncome !== undefined) {
+      update.monthlyIncome = toDecimal128(input.monthlyIncome);
+    }
+    const profile = await this.profiles
+      .findOneAndUpdate(
+        { userId },
+        { $set: update },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+    if (!profile) throw this.notFound();
+    return profile;
+  }
+
+  private notFound() {
+    return new NotFoundException({
+      error: 'BORROWER_PROFILE_NOT_FOUND',
+      message: 'Borrower profile was not found',
+    });
+  }
+}

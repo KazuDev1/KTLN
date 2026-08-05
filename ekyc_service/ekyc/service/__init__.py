@@ -1,1 +1,0 @@
-# eKYC Service layer

@@ -13,64 +13,18 @@ from facenet_pytorch import MTCNN
 from ekyc.service.face_check_service.face_matching_service import FaceVerifier
 from vietocr.tool.config import Cfg
 from vietocr.tool.predictor import Predictor
-from ekyc.common.functions import get_image, enhance_image_for_ocr, enhance_image_adaptive
-from ekyc.common.qr_decoder import QRDecoder
-from ekyc.common.card_config import (
-    NEW_FRONT_CONTENT_CLASSES,
-    NEW_BACK_CONTENT_CLASSES,
-    OLD_FRONT_CONTENT_CLASSES,
-    OLD_BACK_CONTENT_CLASSES,
-    FIELD_ENHANCEMENT_MAP,
-    OCR_SKIP_FIELDS,
-    FRONT_RESPONSE_FIELDS,
-    BACK_RESPONSE_FIELDS,
-)
+from ekyc.common.functions import get_image, enhance_image_for_ocr
 from ekyc.service.face_check_service.face_orientation import FaceOrientationDetector
+
 
 import gc
 import threading
 import os
-import logging
-
-logger = logging.getLogger(__name__)
-
-
-class YOLOv5Wrapper:
-    def __init__(self, ultralytics_model, conf=0.25):
-        self.model = ultralytics_model
-        self.conf = conf
-
-    def __call__(self, img, *args, **kwargs):
-        results = self.model(img, conf=self.conf, verbose=False)
-        class MockResult:
-            def __init__(self, pred_tensor):
-                self.pred = [pred_tensor]
-        pred_tensor = results[0].boxes.data
-        return MockResult(pred_tensor)
-
-
-def load_yolo_model(model_path, device, default_conf=0.25):
-    try:
-        model = yolov5.load(model_path, device=device)
-        model.conf = default_conf
-        logger.info(f"Loaded {model_path} as YOLOv5 model.")
-        return model
-    except Exception as e:
-        logger.info(f"Failed to load {model_path} as YOLOv5, trying Ultralytics. Error: {e}")
-        try:
-            model = ultralytics.YOLO(model_path)
-            wrapper = YOLOv5Wrapper(model, conf=default_conf)
-            logger.info(f"Loaded {model_path} as Ultralytics YOLO model (wrapped).")
-            return wrapper
-        except Exception as e2:
-            logger.error(f"Failed to load {model_path} with both YOLOv5 and Ultralytics. Error: {e2}")
-            raise e2
 
 
 class EKYCResource:
     """
     Singleton-like resource manager to load models once and share across requests.
-    Supports both old and new Vietnamese CCCD formats.
     """
     _instance = None
     _lock = threading.Lock()
@@ -86,670 +40,574 @@ class EKYCResource:
     def __init__(self):
         if self._initialized:
             return
-
+            
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        logger.info(f"Initializing EKYC resources on {self.device}...")
-
+        print(f"Initializing EKYC resources on {self.device}...")
+        
         # Thread locks for shared models
         self.lock = threading.Lock()
 
-        # =====================================================================
-        # Face Detector: YuNet (preferred) or MTCNN fallback
-        # =====================================================================
+        # Face Detector: Use YuNet if onnx file exists, otherwise fallback to MTCNN
         yunet_path = str(WEIGHTS_DIR / "face_detection_yunet_2023mar.onnx")
         if os.path.exists(yunet_path):
-            logger.info("Using YuNet face detector")
+            print("Using YuNet face detector")
             self.detector = cv.FaceDetectorYN.create(yunet_path, "", (320, 320))
             self.use_yunet = True
         else:
-            logger.info("YuNet weights not found, using MTCNN fallback")
+            print("YuNet weights not found, using MTCNN fallback")
             self.detector = MTCNN(device=self.device)
             self.use_yunet = False
 
-        # =====================================================================
-        # Face Verifier: ONNX INT8 (preferred) or PyTorch fallback
-        # =====================================================================
+        # Face Verifier: Use ONNX INT8 if exists (much lower RAM)
         vgg_onnx_path = str(WEIGHTS_DIR / "vggface2_int8.onnx")
         if not os.path.exists(vgg_onnx_path):
             vgg_onnx_path = None
 
         self.verifier = FaceVerifier(
-            device=self.device,
-            detector=self.detector if not self.use_yunet else None,
+            device=self.device, 
+            detector=self.detector if not self.use_yunet else None, 
             lock=self.lock,
             onnx_path=vgg_onnx_path
         )
         self.orientation_detector = FaceOrientationDetector()
 
-        # =====================================================================
-        # Confidence thresholds
-        # =====================================================================
         self.CONF_CONTENT_THRESHOLD = 0.75
-        self.CONF_CORNER_THRESHOLD = 0.6
+        
+        # YOLO models: Prefer ONNX for RAM efficiency & shared memory
+        corner_onnx = WEIGHTS_DIR / "corner.onnx"
+        self.CORNER_MODEL = ultralytics.YOLO(str(corner_onnx if corner_onnx.exists() else WEIGHTS_DIR / "corner.pt"))
+        
+        self.CORNER_BACK = yolov5.load(str(WEIGHTS_DIR / "corner_back.pt"))
+        self.CONTENT_MODEL = yolov5.load(str(WEIGHTS_DIR / "content.pt"))
+        
+        content_back_onnx = WEIGHTS_DIR / "content_back.onnx"
+        self.CONTENT_BACK = ultralytics.YOLO(str(content_back_onnx if content_back_onnx.exists() else WEIGHTS_DIR / "content_back.pt"))
+        
+        new_content_back_onnx = WEIGHTS_DIR / "new_content_back.onnx"
+        self.NEW_CONTENT_BACK = ultralytics.YOLO(str(new_content_back_onnx if new_content_back_onnx.exists() else WEIGHTS_DIR / "new_content_back.pt"))
+        
+        if self.device.type == 'cuda':
+            # Note: YOLO models in ONNX don't need .to(device).half() 
+            # as ONNX runtime handles the device mapping.
+            # Only apply to remaining PyTorch models
+            self.CONTENT_MODEL.half()
+            self.CORNER_BACK.half()
+            
+            # For ultralytics models still in .pt (if any)
+            if not corner_onnx.exists(): self.CORNER_MODEL.to(self.device).half()
+            if not content_back_onnx.exists(): self.CONTENT_BACK.to(self.device).half()
+            if not new_content_back_onnx.exists(): self.NEW_CONTENT_BACK.to(self.device).half()
 
-        # =====================================================================
-        # YOLO Models - Corner Detection (Front)
-        # =====================================================================
-        corner_front_path = str(WEIGHTS_DIR / "new_corner_front.pt")
-        if not os.path.exists(corner_front_path):
-            corner_front_path = str(WEIGHTS_DIR / "corner.pt")
-        if os.path.exists(corner_front_path):
-            logger.info(f"Loading corner front model: {corner_front_path}")
-            self.CORNER_FRONT = load_yolo_model(corner_front_path, device=self.device, default_conf=self.CONF_CORNER_THRESHOLD)
+        self.CONTENT_MODEL.conf = self.CONF_CONTENT_THRESHOLD
+
+        # Sử dụng vgg_transformer thay vì vgg_seq2seq để nhận dạng dấu tiếng Việt chính xác hơn
+        self.config = Cfg.load_config_from_name("vgg_transformer")
+        self.config["cnn"]["pretrained"] = False
+        self.config["device"] = self.device
+        self.config["predictor"]["beamsearch"] = True  # Beam search cho transformer
+        self.ocr_detector = Predictor(self.config)
+
+        # Anti-Spoofing Model (MiniFASNetV2) - Silent Liveness Detection
+        # Thử load ONNX trước, nếu không có thì dùng PyTorch
+        minifas_onnx = WEIGHTS_DIR / "MiniFASNetV2.onnx"
+        minifas_pth = WEIGHTS_DIR / "2.7_80x80_MiniFASNetV2.pth"
+        
+        if minifas_onnx.exists():
+            import onnxruntime as ort
+            self.spoof_session = ort.InferenceSession(str(minifas_onnx))
+            self.spoof_model = None
+            self.has_antispoof = True
+            self.antispoof_backend = "onnx"
+            print("Anti-Spoofing model (ONNX) loaded successfully")
+        elif minifas_pth.exists():
+            # Load PyTorch model
+            from ekyc.service.minifasnet import MiniFASNetV2
+            self.spoof_model = MiniFASNetV2()
+            state_dict = torch.load(str(minifas_pth), map_location=self.device)
+            # Remove 'module.' prefix if present
+            new_state_dict = {}
+            for k, v in state_dict.items():
+                name = k.replace("module.", "").replace(".model.", ".")
+                new_state_dict[name] = v
+            self.spoof_model.load_state_dict(new_state_dict)
+            self.spoof_model.to(self.device)
+            self.spoof_model.eval()
+            self.spoof_session = None
+            self.has_antispoof = True
+            self.antispoof_backend = "pytorch"
+            print("Anti-Spoofing model (PyTorch) loaded successfully")
         else:
-            logger.warning("No corner front model found!")
-            self.CORNER_FRONT = None
+            self.spoof_session = None
+            self.spoof_model = None
+            self.has_antispoof = False
+            self.antispoof_backend = None
+            print(f"WARNING: Anti-Spoofing model not found")
 
-        # =====================================================================
-        # YOLO Models - Corner Detection (Back)
-        # =====================================================================
-        corner_back_path = str(WEIGHTS_DIR / "new_corner_back.pt")
-        if not os.path.exists(corner_back_path):
-            corner_back_path = str(WEIGHTS_DIR / "corner_back.pt")
-        if os.path.exists(corner_back_path):
-            logger.info(f"Loading corner back model: {corner_back_path}")
-            self.CORNER_BACK = load_yolo_model(corner_back_path, device=self.device, default_conf=self.CONF_CORNER_THRESHOLD)
-        else:
-            logger.warning("No corner back model found!")
-            self.CORNER_BACK = None
-
-        # =====================================================================
-        # YOLO Models - Content Detection (Front) - NEW CCCD with more fields
-        # =====================================================================
-        content_front_path = str(WEIGHTS_DIR / "new_content_front.pt")
-        if not os.path.exists(content_front_path):
-            content_front_path = str(WEIGHTS_DIR / "content.pt")
-        if os.path.exists(content_front_path):
-            logger.info(f"Loading content front model: {content_front_path}")
-            self.CONTENT_FRONT = load_yolo_model(content_front_path, device=self.device, default_conf=self.CONF_CONTENT_THRESHOLD)
-        else:
-            logger.warning("No content front model found!")
-            self.CONTENT_FRONT = None
-
-        # =====================================================================
-        # YOLO Models - Content Detection (Back) - NEW CCCD with more fields
-        # =====================================================================
-        content_back_path = str(WEIGHTS_DIR / "new_content_back.pt")
-        if not os.path.exists(content_back_path):
-            content_back_path = str(WEIGHTS_DIR / "content_back.pt")
-            if not os.path.exists(content_back_path):
-                content_back_path = str(WEIGHTS_DIR / "new_content_back.pt")
-        if os.path.exists(content_back_path):
-            logger.info(f"Loading content back model: {content_back_path}")
-            self.CONTENT_BACK = load_yolo_model(content_back_path, device=self.device, default_conf=self.CONF_CONTENT_THRESHOLD)
-        else:
-            logger.warning("No content back model found!")
-            self.CONTENT_BACK = None
-
-        # =====================================================================
-        # VietOCR - Vietnamese text recognition
-        # =====================================================================
-        config = Cfg.load_config_from_name('vgg_transformer')
-        config['cnn']['pretrained'] = False
-        config['device'] = str(self.device)
-        config['predictor']['beamsearch'] = False
-        self.ocr_detector = Predictor(config)
-
-        # =====================================================================
-        # QR Code Decoder
-        # =====================================================================
-        self.qr_decoder = QRDecoder()
-
-        # =====================================================================
-        # Determine card version based on available models
-        # =====================================================================
-        self._detect_new_card_models()
+        # EKYC models are now loaded. 
+        # CAUTION: Do NOT run full inference (warm-up) in the Master process
+        # as it may cause Segfaults (code 139) after forking.
+        print("Models loaded in Master process for memory sharing.")
 
         self._initialized = True
-        logger.info("EKYC resources initialized successfully.")
-
-    def _detect_new_card_models(self):
-        """Check if new CCCD-specific models are available."""
-        new_front = os.path.exists(str(WEIGHTS_DIR / "new_content_front.pt"))
-        new_back = os.path.exists(str(WEIGHTS_DIR / "new_content_back.pt"))
-        self.has_new_card_models = new_front or new_back
-        if self.has_new_card_models:
-            logger.info("New CCCD 2024+ models detected.")
-        else:
-            logger.info("Using legacy CCCD models (compatible mode).")
 
 
 class EKYCService:
-    """
-    Main eKYC service supporting both old and new Vietnamese CCCD.
-    
-    New CCCD (2024+) front fields:
-        id_number, full_name, dob, gender, nationality,
-        place_of_origin, place_of_residence, expiry_date, portrait, card_type
-    
-    New CCCD (2024+) back fields:
-        personal_identification, issue_date, issuing_authority, expiry_date,
-        mrz, qr_code, fingerprint_left, fingerprint_right
-    """
-
     def __init__(self):
+        # Access shared resources
         self.res = EKYCResource()
-        logger.info("EKYCService initialized.")
 
     def _cleanup(self):
-        """Force garbage collection to free memory."""
+        """Force garbage collection and clear GPU cache."""
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-    # =========================================================================
-    # Corner Detection & Perspective Transform
-    # =========================================================================
-    def detect_corner_front(self, image_path):
-        """Detect 4 corners of front ID card and apply perspective transform."""
-        if self.res.CORNER_FRONT is None:
-            raise ValueError("Corner front model not loaded.")
-
-        img = Image.open(image_path).convert("RGB")
-        corner_preds = self.res.CORNER_FRONT(image_path).pred[0]
-
-        if corner_preds is None or corner_preds.size(0) < 4:
-            raise ValueError("Không phát hiện đủ 4 góc mặt trước CCCD.")
-
-        corner_boxes = corner_preds[:, :4].tolist()
-        corner_classes = corner_preds[:, 5].tolist()
-        ordered_boxes = utils.class_Order(corner_boxes, corner_classes)
-        center_points = list(map(utils.get_center_point, ordered_boxes))
-
-        aligned = utils.four_point_transform(img, np.asarray(center_points))
-        return Image.fromarray(aligned)
-
-    def detect_corner_back(self, image_path):
-        """Detect 4 corners of back ID card and apply perspective transform."""
-        if self.res.CORNER_BACK is None:
-            raise ValueError("Corner back model not loaded.")
-
-        img = Image.open(image_path).convert("RGB")
-        corner_preds = self.res.CORNER_BACK(image_path).pred[0]
-
-        if corner_preds is None or corner_preds.size(0) < 4:
-            raise ValueError("Không phát hiện đủ 4 góc mặt sau CCCD.")
-
-        corner_boxes = corner_preds[:, :4].tolist()
-        corner_classes = corner_preds[:, 5].tolist()
-        ordered_boxes = utils.class_Order(corner_boxes, corner_classes)
-        center_points = list(map(utils.get_center_point, ordered_boxes))
-
-        # Adjust bottom corners slightly for better alignment
-        c2, c3 = center_points[2], center_points[3]
-        center_points = [
-            center_points[0], center_points[1],
-            (c2[0], c2[1] + 30), (c3[0], c3[1] + 30)
-        ]
-
-        aligned = utils.four_point_transform(img, np.asarray(center_points))
-        return Image.fromarray(aligned)
-
-    # =========================================================================
-    # OCR Processing - Front Side (NEW CCCD with expanded fields)
-    # =========================================================================
-    def process_ocr(self, image_path):
-        """
-        Process OCR on front side of CCCD.
-        Supports both old and new CCCD formats.
-        
-        New CCCD returns: id_number, full_name, dob, gender, nationality,
-                          place_of_origin, place_of_residence, expiry_date
-        """
-        try:
-            aligned_img = self.detect_corner_front(image_path)
-            content_preds = self.res.CONTENT_FRONT(aligned_img).pred[0]
-
-            if content_preds is None or content_preds.size(0) == 0:
-                return {"success": False, "error": "Không phát hiện nội dung mặt trước."}
-
-            content_boxes = content_preds[:, :4].tolist()
-            content_classes = content_preds[:, 5].tolist()
-            content_confs = content_preds[:, 4].tolist()
-
-            # Apply NMS
-            boxes, classes = utils.non_max_suppression_fast(
-                np.array(content_boxes), content_classes, 0.7
-            )
-            boxes = utils.class_Order(boxes, classes)
-
-            # Determine card version based on number of detected classes
-            is_new_card = self._is_new_card_front(classes)
-            class_map = NEW_FRONT_CONTENT_CLASSES if is_new_card else OLD_FRONT_CONTENT_CLASSES
-
-            # OCR each detected field
-            aligned_np = np.array(aligned_img)
-            result = {}
-            fields_text = []
-
-            for i, (box, cls_id) in enumerate(zip(boxes, sorted(classes))):
-                field_name = class_map.get(int(cls_id), f"unknown_{int(cls_id)}")
-
-                # Skip non-OCR fields (portrait, etc.)
-                if field_name in OCR_SKIP_FIELDS:
-                    continue
-
-                left, top, right, bottom = map(int, box)
-
-                # Extend right boundary for address fields
-                enhancement_type = FIELD_ENHANCEMENT_MAP.get(field_name, 'general')
-                if enhancement_type == 'address':
-                    right += 100
-
-                crop = aligned_np[top:bottom, left:right]
-                if crop.size == 0:
-                    continue
-
-                # Apply field-specific enhancement
-                crop_enhanced = enhance_image_adaptive(crop, field_type=enhancement_type)
-                text = self.res.ocr_detector.predict(Image.fromarray(crop_enhanced))
-                result[field_name] = text.strip()
-                fields_text.append(text.strip())
-
-            # Handle multi-line place_of_residence
-            if 'place_of_residence_2' in result and 'place_of_residence' in result:
-                result['place_of_residence'] = (
-                    result['place_of_residence'] + ", " + result['place_of_residence_2']
-                )
-                del result['place_of_residence_2']
-
-            # Post-process fields
-            result = self._postprocess_front(result)
-
-            return {
-                "success": True,
-                "card_type": "new_cccd" if is_new_card else "old_cccd",
-                "data": result
-            }
-
-        except Exception as e:
-            logger.error(f"Error in process_ocr (front): {e}", exc_info=True)
-            return {"success": False, "error": str(e)}
-        finally:
-            self._cleanup()
-
-    # =========================================================================
-    # OCR Processing - Back Side (NEW CCCD with expanded fields)
-    # =========================================================================
-    def process_ocr_back(self, image_path):
-        """
-        Process OCR on back side of CCCD.
-        
-        New CCCD returns: personal_identification, issue_date, issuing_authority,
-                          expiry_date, qr_data (decoded), mrz_text
-        """
-        try:
-            aligned_img = self.detect_corner_back(image_path)
-            content_preds = self.res.CONTENT_BACK(aligned_img).pred[0]
-
-            if content_preds is None or content_preds.size(0) == 0:
-                return {"success": False, "error": "Không phát hiện nội dung mặt sau."}
-
-            content_boxes = content_preds[:, :4].tolist()
-            content_classes = content_preds[:, 5].tolist()
-
-            boxes, classes = utils.non_max_suppression_fast(
-                np.array(content_boxes), content_classes, 0.7
-            )
-            boxes = utils.class_Order(boxes, classes)
-
-            is_new_card = self._is_new_card_back(classes)
-            class_map = NEW_BACK_CONTENT_CLASSES if is_new_card else OLD_BACK_CONTENT_CLASSES
-
-            aligned_np = np.array(aligned_img)
-            result = {}
-
-            for i, (box, cls_id) in enumerate(zip(boxes, sorted(classes))):
-                field_name = class_map.get(int(cls_id), f"unknown_{int(cls_id)}")
-
-                left, top, right, bottom = map(int, box)
-                crop = aligned_np[top:bottom, left:right]
-                if crop.size == 0:
-                    continue
-
-                # Handle QR code separately
-                if field_name == 'qr_code':
-                    qr_result = self.res.qr_decoder.decode(crop)
-                    if qr_result:
-                        result['qr_data'] = qr_result
-                    continue
-
-                # Skip non-OCR fields
-                if field_name in OCR_SKIP_FIELDS:
-                    continue
-
-                # Handle MRZ separately (no Vietnamese OCR needed)
-                if field_name == 'mrz':
-                    crop_gray = cv.cvtColor(crop, cv.COLOR_RGB2GRAY) if len(crop.shape) == 3 else crop
-                    _, crop_bin = cv.threshold(crop_gray, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU)
-                    crop_enhanced = cv.cvtColor(crop_bin, cv.COLOR_GRAY2RGB)
-                    text = self.res.ocr_detector.predict(Image.fromarray(crop_enhanced))
-                    result['mrz'] = text.strip()
-                    continue
-
-                # Apply field-specific enhancement
-                enhancement_type = FIELD_ENHANCEMENT_MAP.get(field_name, 'general')
-                if enhancement_type == 'address':
-                    right += 80
-
-                crop = aligned_np[top:bottom, left:right]
-                crop_enhanced = enhance_image_adaptive(crop, field_type=enhancement_type)
-                text = self.res.ocr_detector.predict(Image.fromarray(crop_enhanced))
-                result[field_name] = text.strip()
-
-            # Handle multi-line address
-            if 'address_line_1' in result and 'address_line_2' in result:
-                result['address'] = result['address_line_1'] + ", " + result['address_line_2']
-                del result['address_line_1']
-                del result['address_line_2']
-            elif 'address_line_1' in result:
-                result['address'] = result['address_line_1']
-                del result['address_line_1']
-
-            result = self._postprocess_back(result)
-
-            return {
-                "success": True,
-                "card_type": "new_cccd" if is_new_card else "old_cccd",
-                "data": result
-            }
-
-        except Exception as e:
-            logger.error(f"Error in process_ocr_back: {e}", exc_info=True)
-            return {"success": False, "error": str(e)}
-        finally:
-            self._cleanup()
-
-    # =========================================================================
-    # QR Code Decoding (standalone endpoint)
-    # =========================================================================
-    def process_qr_decode(self, image_path):
-        """Decode QR code from an image (can be full card or cropped QR region)."""
-        try:
-            img = get_image(image_path)
-            result = self.res.qr_decoder.decode(img)
-            if result:
-                return {"success": True, "data": result}
-            return {"success": False, "error": "Không tìm thấy QR code."}
-        except Exception as e:
-            logger.error(f"Error in process_qr_decode: {e}", exc_info=True)
-            return {"success": False, "error": str(e)}
-
-    # =========================================================================
-    # Face Orientation Detection
-    # =========================================================================
-    def process_detection(self, image_path, expected='straight'):
-        """
-        Detect face orientation and compare with expected direction.
-        """
-        try:
-            img = get_image(image_path)
-
-            if self.res.use_yunet:
-                result = self._detect_orientation_yunet(img, expected)
-            else:
-                result = self._detect_orientation_mtcnn(img, expected)
-
-            return result
-        except Exception as e:
-            logger.error(f"Error in process_detection: {e}", exc_info=True)
-            return {"success": False, "error": str(e)}
-        finally:
-            self._cleanup()
-
-    def _detect_orientation_yunet(self, img, expected):
-        """Face orientation detection using YuNet."""
-        h, w = img.shape[:2]
-        self.res.detector.setInputSize((w, h))
-        _, faces = self.res.detector.detect(img)
-
-        if faces is None or len(faces) == 0:
-            return {"success": False, "error": "Không phát hiện khuôn mặt."}
-
-        face = faces[0]
-        landmarks = []
-        for i in range(5):
-            landmarks.append([face[4 + i * 2], face[5 + i * 2]])
-        landmarks = np.array(landmarks)
-
-        orientation = self.res.orientation_detector.detect(landmarks)
-
-        direction_map = {
-            'straight': 'front',
-            'front': 'front',
-            'left': 'left',
-            'right': 'right',
-        }
-        expected_mapped = direction_map.get(expected, expected)
-        matched = orientation == expected_mapped
-
-        return {
-            "success": True,
-            "detected": orientation,
-            "expected": expected,
-            "matched": matched
-        }
-
-    def _detect_orientation_mtcnn(self, img, expected):
-        """Face orientation detection using MTCNN."""
+    def _detect_faces(self, rgb_img):
+        """Thread-safe face detection wrapper supporting both MTCNN and YuNet."""
         with self.res.lock:
-            boxes, probs, landmarks = self.res.detector.detect(img, landmarks=True)
+            if self.res.use_yunet:
+                # YuNet expects BGR for internal processing if not specified, 
+                # but let's assume input is RGB and convert to BGR for YuNet
+                bgr = cv.cvtColor(rgb_img, cv.COLOR_RGB2BGR)
+                self.res.detector.setInputSize((bgr.shape[1], bgr.shape[0]))
+                _, faces = self.res.detector.detect(bgr)
+                
+                if faces is not None:
+                    # YuNet returns [x, y, w, h, x_re, y_re, x_le, y_le, x_nt, y_nt, x_ml, y_ml, x_mr, y_mr, score]
+                    # MTCNN orientation_detector expects 5 facial landmarks: 
+                    # [left_eye, right_eye, nose, left_mouth, right_mouth]
+                    
+                    # YuNet landmarks: 
+                    # Right Eye: [4, 5], Left Eye: [6, 7], Nose: [8, 9], Right Mouth: [10, 11], Left Mouth: [12, 13]
+                    # Note: YuNet uses right/left from viewer's perspective usually
+                    
+                    boxes = []
+                    landmarks = []
+                    for face in faces:
+                        x, y, w, h = face[:4].astype(int)
+                        boxes.append([x, y, x+w, y+h])
+                        
+                        # Mapping to MTCNN landmark format (eye_left, eye_right, nose, mouth_left, mouth_right)
+                        # Re-evaluating YuNet landmark order: 
+                        # face[4:14] are landmarks. Usually: re, le, nt, rm, lm
+                        lms = np.array([
+                            [face[6], face[7]], # Left eye
+                            [face[4], face[5]], # Right eye
+                            [face[8], face[9]], # Nose
+                            [face[12], face[13]], # Left mouth
+                            [face[10], face[11]]  # Right mouth
+                        ])
+                        landmarks.append(lms)
+                    return np.array(boxes), None, np.array(landmarks)
+                return None, None, None
+            else:
+                return self.res.detector.detect(rgb_img, landmarks=True)
 
-        if boxes is None or len(boxes) == 0:
-            return {"success": False, "error": "Không phát hiện khuôn mặt."}
+    def _preprocess_image(self, image_path, max_dim=1080):
+        """Read and resize image early to save memory."""
+        img = cv.imread(image_path)
+        if img is None:
+            return None
+        
+        h, w = img.shape[:2]
+        if max(h, w) > max_dim:
+            scale = max_dim / max(h, w)
+            img = cv.resize(img, (int(w * scale), int(h * scale)))
+        return img
 
-        lm = landmarks[0]
-        orientation = self.res.orientation_detector.detect(lm)
-
-        direction_map = {
-            'straight': 'front',
-            'front': 'front',
-            'left': 'left',
-            'right': 'right',
-        }
-        expected_mapped = direction_map.get(expected, expected)
-        matched = orientation == expected_mapped
-
-        return {
-            "success": True,
-            "detected": orientation,
-            "expected": expected,
-            "matched": matched
-        }
-
-    # =========================================================================
-    # Full eKYC Process (Face Matching + OCR)
-    # =========================================================================
-    def process_ekyc(self, portrait_paths, cccd_path):
-        """
-        Full eKYC process:
-        1. OCR front ID card
-        2. Extract face from ID card
-        3. Compare with portrait images
-        """
+    def process_detection(self, image_path, destination):
         try:
-            # Step 1: OCR
-            ocr_result = self.process_ocr(cccd_path)
+            print(f"Processing detection for: {destination}")
+            img = self._preprocess_image(image_path)
+            if img is None:
+                return {"success": False, "error": "Could not read image", "orientation": None}
+                
+            rgb = cv.cvtColor(img, cv.COLOR_BGR2RGB)
 
-            # Step 2: Face matching
-            cccd_img = get_image(cccd_path)
-            match_results = []
+            boxes, probs, landmarks = self._detect_faces(rgb)
+            if boxes is None or len(boxes) == 0:
+                return {"success": False, "error": "No face detected", "orientation": None}
 
-            for portrait_path in portrait_paths:
-                portrait_img = get_image(portrait_path)
-                is_match = self.res.verifier.verify(portrait_img, cccd_img)
-                match_results.append(bool(is_match))
-
-            # Majority vote
-            match_count = sum(match_results)
-            total = len(match_results)
-            face_matched = match_count > total / 2
-
-            return {
-                "ocr": ocr_result,
-                "face_matching": {
-                    "matched": face_matched,
-                    "match_count": match_count,
-                    "total": total,
-                    "details": match_results
-                }
-            }
-        except Exception as e:
-            logger.error(f"Error in process_ekyc: {e}", exc_info=True)
-            return {"error": str(e)}
-        finally:
-            self._cleanup()
-
-    # =========================================================================
-    # Hybrid Liveness Detection
-    # =========================================================================
-    def process_hybrid_liveness(self, portrait_paths, cccd_path):
-        """
-        Hybrid liveness detection:
-        1. Check face matching between portraits and ID card
-        2. Analyze motion variance across multiple portrait frames
-        3. Anti-spoofing score (if MiniFASNet model available)
-        """
-        try:
-            cccd_img = get_image(cccd_path)
-
-            match_results = []
-            orientations = []
-
-            for portrait_path in portrait_paths:
-                portrait_img = get_image(portrait_path)
-
-                # Face matching
-                is_match = self.res.verifier.verify(portrait_img, cccd_img)
-                match_results.append(bool(is_match))
-
-                # Orientation detection
-                if self.res.use_yunet:
-                    h, w = portrait_img.shape[:2]
-                    self.res.detector.setInputSize((w, h))
-                    _, faces = self.res.detector.detect(portrait_img)
-                    if faces is not None and len(faces) > 0:
-                        face = faces[0]
-                        lm = []
-                        for i in range(5):
-                            lm.append([face[4 + i * 2], face[5 + i * 2]])
-                        orientation = self.res.orientation_detector.detect(np.array(lm))
-                        orientations.append(orientation)
+            lm = landmarks[0]
+            try:
+                detected_orientation = self.res.orientation_detector.detect(lm)
+                orientation_map = {'front': 'center', 'left': 'left', 'right': 'right'}
+                mapped_orientation = orientation_map.get(detected_orientation, detected_orientation)
+                
+                if destination == 'up':
+                    match = detected_orientation == 'front'
                 else:
-                    with self.res.lock:
-                        boxes, probs, landmarks = self.res.detector.detect(
-                            portrait_img, landmarks=True
-                        )
-                    if landmarks is not None and len(landmarks) > 0:
-                        orientation = self.res.orientation_detector.detect(landmarks[0])
-                        orientations.append(orientation)
-
-            # Analyze results
-            match_count = sum(match_results)
-            total = len(match_results)
-            face_matched = match_count > total / 2
-
-            # Motion variance: check if orientations vary (liveness indicator)
-            unique_orientations = set(orientations)
-            motion_variance = len(unique_orientations) / max(len(orientations), 1)
+                    match = (mapped_orientation == destination)
+            except Exception as e:
+                print(f"Detection error: {e}")
+                detected_orientation = mapped_orientation = None
+                match = False
 
             return {
-                "face_matching": {
-                    "matched": face_matched,
-                    "match_count": match_count,
-                    "total": total,
-                },
-                "liveness": {
-                    "orientations": orientations,
-                    "unique_orientations": list(unique_orientations),
-                    "motion_variance": round(motion_variance, 3),
-                    "is_live": len(unique_orientations) >= 2 or (
-                        len(orientations) >= 1 and face_matched
-                    ),
-                }
+                "success": match,
+                "orientation": mapped_orientation,
+                "detected_raw": detected_orientation,
+                "expected": destination,
+                "message": f"Expected: {destination}, Got: {mapped_orientation}" if mapped_orientation else "Detection failed"
             }
-        except Exception as e:
-            logger.error(f"Error in process_hybrid_liveness: {e}", exc_info=True)
-            return {"error": str(e)}
         finally:
             self._cleanup()
 
-    # =========================================================================
-    # Card Version Detection Helpers
-    # =========================================================================
-    def _is_new_card_front(self, classes):
+    def process_ekyc(self, portrait_paths: list[str], cccd_path: str):
+        try:
+            best_face = None
+            max_box_area = 0
+
+            for img_path in portrait_paths:
+                frame = self._preprocess_image(img_path, max_dim=720) # Portrait can be smaller
+                if frame is None: continue
+
+                small_frame = cv.resize(frame, (640, 360))
+                rgb = cv.cvtColor(small_frame, cv.COLOR_BGR2RGB)
+
+                boxes, probs, landmarks = self._detect_faces(rgb)
+                if boxes is not None and len(boxes) > 0:
+                    x1, y1, x2, y2 = boxes[0].astype(int)
+                    box_area = (x2 - x1) * (y2 - y1)
+
+                    if box_area > max_box_area:
+                        scale_x, scale_y = frame.shape[1] / 640, frame.shape[0] / 360
+                        full_x1, full_y1 = int(x1 * scale_x), int(y1 * scale_y)
+                        full_x2, full_y2 = int(x2 * scale_x), int(y2 * scale_y)
+                        best_face = frame[full_y1:full_y2, full_x1:full_x2]
+                        max_box_area = box_area
+
+            if best_face is None or best_face.size == 0:
+                return {"success": False, "error": "Không phát hiện khuôn mặt trong ảnh gửi lên"}
+
+            best_face_rgb = cv.cvtColor(best_face, cv.COLOR_BGR2RGB)
+            cccd_image = self._preprocess_image(cccd_path)
+            if cccd_image is not None:
+                cccd_image = cv.cvtColor(cccd_image, cv.COLOR_BGR2RGB)
+                
+            match = self.res.verifier.verify(best_face_rgb, cccd_image, face1_extracted=True)
+
+            return {"success": True, "face_matching": bool(match)}
+        finally:
+            self._cleanup()
+
+    def check_antispoof(self, face_crop):
         """
-        Determine if front side is new CCCD based on detected class count.
-        New CCCD has classes for expiry_date (8), portrait (9), card_type (10).
+        Silent Anti-Spoofing: Phát hiện ảnh giả mạo (print attack, screen replay)
+        Input: face_crop - BGR image của khuôn mặt đã crop
+        Output: (is_real: bool, confidence: float)
         """
-        max_class = max(classes) if classes else 0
-        return max_class >= 8 or self.res.has_new_card_models
+        if not self.res.has_antispoof:
+            print("Warning: Anti-spoofing model not available, skipping check")
+            return True, 1.0  # Fallback: assume real
+        
+        try:
+            # Preprocessing theo chuẩn MiniFASNet (80x80 RGB)
+            resized = cv.resize(face_crop, (80, 80))
+            
+            if self.res.antispoof_backend == "onnx":
+                # ONNX Inference - normalize input
+                img = resized.astype(np.float32) / 255.0  # Normalize 0-1
+                img = img.transpose((2, 0, 1))  # HWC -> CHW
+                img = np.expand_dims(img, axis=0)
+                
+                input_name = self.res.spoof_session.get_inputs()[0].name
+                result = self.res.spoof_session.run(None, {input_name: img})
+                logits = result[0][0]
+                
+                # Apply softmax to convert logits to probabilities
+                exp_logits = np.exp(logits - np.max(logits))
+                probs = exp_logits / exp_logits.sum()
+                
+            elif self.res.antispoof_backend == "pytorch":
+                # PyTorch Inference
+                img = resized.astype(np.float32) / 255.0
+                img = img.transpose((2, 0, 1))  # HWC -> CHW
+                img_tensor = torch.from_numpy(img).unsqueeze(0).to(self.res.device)
+                
+                with torch.no_grad():
+                    logits = self.res.spoof_model(img_tensor)
+                    # Apply softmax to convert logits to probabilities
+                    probs = torch.softmax(logits, dim=1).cpu().numpy()[0]
+            else:
+                return True, 1.0
+            
+            # MiniFASNetV2 output 3 classes: [fake_print, fake_replay, real]
+            # Debug: in tất cả probabilities
+            print(f"Anti-spoof probs (all): {[f'{p:.3f}' for p in probs]}")
+            
+            # Dựa trên log: index 2 là "real" (0.994), index 0,1 là fake types
+            prob_class_0 = float(probs[0])  # fake_print
+            prob_class_1 = float(probs[1])  # fake_replay  
+            prob_class_2 = float(probs[2]) if len(probs) > 2 else 0.0  # real
+            
+            # Real = class 2, Fake = class 0 + class 1
+            prob_real = prob_class_2
+            prob_fake = prob_class_0 + prob_class_1
+            
+            # Threshold: prob_real phải là max và > 0.5
+            is_real = prob_real > prob_fake and prob_real > 0.5
+            
+            print(f"Anti-spoof ({self.res.antispoof_backend}): is_real={is_real}, prob_real={prob_real:.3f}, prob_fake={prob_fake:.3f}")
+            return is_real, prob_real
+            
+        except Exception as e:
+            print(f"Anti-spoof check error: {e}")
+            return True, 0.5  # Fallback on error
 
-    def _is_new_card_back(self, classes):
+    def check_motion(self, landmarks_list):
         """
-        Determine if back side is new CCCD based on detected class count.
-        New CCCD has classes for qr_code (5), fingerprints (6,7), etc.
+        Simple Motion Check: Phát hiện chuyển động vi mô (micro-movement)
+        Input: landmarks_list - List các landmarks từ nhiều frame
+        Output: (has_motion: bool, variance: float)
         """
-        max_class = max(classes) if classes else 0
-        return max_class >= 5 or self.res.has_new_card_models
+        if len(landmarks_list) < 3:
+            return True, 0.0  # Không đủ frame để check
+        
+        try:
+            # Tính variance của các điểm landmarks giữa các frame
+            all_landmarks = np.array(landmarks_list)  # Shape: (n_frames, 5, 2)
+            
+            # Tính độ lệch chuẩn cho mỗi điểm
+            variances = np.std(all_landmarks, axis=0)  # Shape: (5, 2)
+            avg_variance = np.mean(variances)
+            
+            # Ngưỡng: nếu variance quá nhỏ (< 0.5) => ảnh tĩnh
+            # Nếu variance tự nhiên (0.5 - 10) => người thật (do tay rung)
+            has_motion = avg_variance > 0.5
+            
+            print(f"Motion check: has_motion={has_motion}, avg_variance={avg_variance:.3f}")
+            return has_motion, float(avg_variance)
+            
+        except Exception as e:
+            print(f"Motion check error: {e}")
+            return True, 0.0
 
-    # =========================================================================
-    # Post-processing
-    # =========================================================================
-    def _postprocess_front(self, result):
-        """Post-process front OCR results: clean up common OCR errors."""
-        # Clean ID number: should be 12 digits
-        if 'id_number' in result:
-            result['id_number'] = re.sub(r'[^0-9]', '', result['id_number'])
+    def process_hybrid_liveness(self, portrait_paths: list[str], cccd_path: str):
+        """
+        Hybrid Liveness Detection: Kết hợp 3 layer
+        1. Anti-Spoofing (Silent)
+        2. Motion Check
+        3. Face Matching
+        """
+        try:
+            print(f"=== Hybrid Liveness Detection ===")
+            print(f"Processing {len(portrait_paths)} portrait images")
+            
+            face_crops = []
+            landmarks_list = []
+            best_face = None
+            max_box_area = 0
+            
+            # Detect faces và thu thập landmarks từ tất cả frames
+            for idx, img_path in enumerate(portrait_paths):
+                frame = self._preprocess_image(img_path, max_dim=720)
+                if frame is None:
+                    continue
+                
+                rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
+                boxes, probs, landmarks = self._detect_faces(rgb)
+                
+                if boxes is None or len(boxes) == 0:
+                    continue
+                
+                x1, y1, x2, y2 = boxes[0].astype(int)
+                face_crop = frame[max(0,y1):y2, max(0,x1):x2]
+                
+                if face_crop.size > 0:
+                    face_crops.append(face_crop)
+                    
+                    if landmarks is not None and len(landmarks) > 0:
+                        landmarks_list.append(landmarks[0])
+                    
+                    box_area = (x2 - x1) * (y2 - y1)
+                    if box_area > max_box_area:
+                        best_face = face_crop
+                        max_box_area = box_area
+            
+            if len(face_crops) == 0 or best_face is None:
+                return {
+                    "success": False, 
+                    "error": "Không phát hiện khuôn mặt trong ảnh",
+                    "liveness": False,
+                    "face_matching": False
+                }
+            
+            # Layer 1: Anti-Spoofing Check (trên frame tốt nhất)
+            is_real, spoof_confidence = self.check_antispoof(best_face)
+            if not is_real:
+                return {
+                    "success": False,
+                    "error": "Phát hiện ảnh giả mạo. Vui lòng sử dụng khuôn mặt thật.",
+                    "liveness": False,
+                    "spoof_score": spoof_confidence,
+                    "face_matching": False
+                }
+            
+            # Layer 2: Motion Check (nếu có đủ landmarks)
+            has_motion, motion_variance = self.check_motion(landmarks_list)
+            if len(landmarks_list) >= 3 and not has_motion:
+                print(f"Warning: Low motion detected (variance={motion_variance})")
+                # Không fail ngay, nhưng ghi nhận warning
+            
+            # Layer 3: Face Matching với CCCD
+            cccd_image = self._preprocess_image(cccd_path)
+            if cccd_image is None:
+                return {
+                    "success": False,
+                    "error": "Không thể đọc ảnh CCCD",
+                    "liveness": True,
+                    "face_matching": False
+                }
+            
+            cccd_rgb = cv.cvtColor(cccd_image, cv.COLOR_BGR2RGB)
+            best_face_rgb = cv.cvtColor(best_face, cv.COLOR_BGR2RGB)
+            
+            try:
+                match = self.res.verifier.verify(best_face_rgb, cccd_rgb, face1_extracted=True)
+            except Exception as e:
+                print(f"Face matching error: {e}")
+                return {
+                    "success": False,
+                    "error": f"Lỗi so khớp khuôn mặt: {str(e)}",
+                    "liveness": True,
+                    "face_matching": False
+                }
+            
+            result = {
+                "success": True,
+                "liveness": True,
+                "face_matching": bool(match),
+                "spoof_score": float(spoof_confidence),
+                "motion_variance": float(motion_variance) if len(landmarks_list) >= 3 else None,
+                "frames_processed": len(face_crops)
+            }
+            
+            print(f"Hybrid Liveness Result: {result}")
+            return result
+            
+        finally:
+            self._cleanup()
 
-        # Clean date fields: normalize to DD/MM/YYYY
-        for date_field in ['date_of_birth', 'expiry_date']:
-            if date_field in result:
-                result[date_field] = self._normalize_date(result[date_field])
+    def process_ocr_back(self, image_path):
+        try:
+            image = self._preprocess_image(image_path)
+            if image is None:
+                return {"success": False, "error": f"Không đọc được ảnh từ {image_path}"}
 
-        # Clean gender
-        if 'gender' in result:
-            gender = result['gender'].strip().lower()
-            if 'nam' in gender:
-                result['gender'] = 'Nam'
-            elif 'nữ' in gender or 'nu' in gender:
-                result['gender'] = 'Nữ'
+            new_results = self.res.NEW_CONTENT_BACK(image, verbose=False)[0]
+            new_class_names = {
+                0: 'Date of expirty', 1: 'Date of issue', 2: 'Place', 3: 'Place of birth',
+                4: 'address_1', 5: 'address_2', 6: 'bottom_left', 7: 'bottom_right',
+                8: 'cdate_of_birth', 9: 'cdate_of_expiry', 10: 'cdate_of_issue',
+                11: 'cplace_of_birth', 12: 'date_of_expiry', 13: 'date_of_issue',
+                14: 'place', 15: 'place_of_birth', 16: 'top_left', 17: 'top_right'
+            }
 
-        # Clean nationality
-        if 'nationality' in result:
-            nat = result['nationality'].strip()
-            if 'việt' in nat.lower() or 'viet' in nat.lower():
-                result['nationality'] = 'Việt Nam'
+            extracted_new = {}
+            found_issue_date = False
 
-        return result
+            for box in new_results.boxes:
+                if box.conf[0].item() < 0.6: continue
 
-    def _postprocess_back(self, result):
-        """Post-process back OCR results."""
-        for date_field in ['issue_date', 'expiry_date', 'date_of_birth_back']:
-            if date_field in result:
-                result[date_field] = self._normalize_date(result[date_field])
+                cls_id = int(box.cls[0].item())
+                label = new_class_names.get(cls_id, f"class_{cls_id}")
+                x1, y1, x2, y2 = map(int, box.xyxy[0])
+                crop = image[y1:y2, x1:x2]
+                
+                crop_enhanced = enhance_image_for_ocr(crop)
+                crop_pil = Image.fromarray(crop_enhanced)
 
-        return result
+                text = self.res.ocr_detector.predict(crop_pil).strip()
+                if text and len(text) >= 3:
+                    extracted_new[label] = text
+                    if label in ['cdate_of_issue', 'Date of issue']:
+                        found_issue_date = True
 
-    def _normalize_date(self, date_str):
-        """Normalize date string to DD/MM/YYYY format."""
-        if not date_str:
-            return date_str
+            if extracted_new and found_issue_date:
+                keys = ['address_1', 'address_2', 'cdate_of_issue', 'cdate_of_expiry', 'cplace_of_birth']
+                simplified = {k: extracted_new.get(k, "").split(":", 1)[-1].strip() if ":" in extracted_new.get(k, "") else extracted_new.get(k, "") for k in keys}
 
-        # Remove common OCR artifacts
-        cleaned = re.sub(r'[^0-9/\-.]', '', date_str)
+                return {
+                    "success": True,
+                    "version": "new",
+                    "data": {
+                        "address": simplified.get("address_1", "") + " " + simplified.get("address_2", ""),
+                        "issue_date": simplified.get("cdate_of_issue", ""),
+                        "expiry_date": simplified.get("cdate_of_expiry", ""),
+                        "place_of_birth": simplified.get("cplace_of_birth", "")
+                    }
+                }
 
-        # Try to parse common formats
-        # DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY
-        match = re.match(r'(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})', cleaned)
-        if match:
-            day, month, year = match.groups()
-            return f"{int(day):02d}/{int(month):02d}/{year}"
+            # Fallback to old model
+            old_results = self.res.CONTENT_BACK(image, verbose=False)[0]
+            old_class_names = {0: 'Issue_date', 1: 'Issuer', 2: 'MRZ', 3: 'Personal_identification', 4: 'fingerprint'}
 
-        # DDMMYYYY (no separator)
-        match = re.match(r'(\d{2})(\d{2})(\d{4})', cleaned)
-        if match:
-            day, month, year = match.groups()
-            return f"{day}/{month}/{year}"
+            for box in old_results.boxes:
+                if box.conf[0].item() < 0.6: continue
+                cls_id = int(box.cls[0].item())
+                if old_class_names.get(cls_id) == "Issue_date":
+                    x1, y1, x2, y2 = map(int, box.xyxy[0])
+                    crop = image[y1:y2, x1:x2]
+                    crop_enhanced = enhance_image_for_ocr(crop)
+                    text = self.res.ocr_detector.predict(Image.fromarray(crop_enhanced)).strip()
+                    date_match = re.search(r'(\d{2}[\/\-\.]\d{2}[\/\-\.]\d{4})', text)
+                    return {"success": True, "version": "old", "data": {"init_date": date_match.group(1) if date_match else text}}
 
-        return date_str  # Return original if can't parse
+            return {"success": False, "error": "Không phát hiện được thông tin mặt sau."}
+        finally:
+            self._cleanup()
+
+    def detect_corner(self, image_path: str):
+        # We don't read image here because detect_corner assumes image_path
+        # But for memory optimization, we should probably pass the decoded image
+        # Let's keep it for now as it uses PIL inside
+        img = Image.open(image_path).convert("RGB")
+        # Corner back uses yolov5 instance from resource
+        corner_preds = self.res.CORNER_BACK(image_path).pred[0]
+        if corner_preds is None or corner_preds.size(0) < 4:
+            raise ValueError("Không phát hiện đủ 4 góc.")
+
+        corner_boxes = corner_preds[:, :4].tolist()
+        corner_classes = corner_preds[:, 5].tolist()
+        ordered_boxes = utils.class_Order(corner_boxes, corner_classes)
+        center_points = list(map(utils.get_center_point, ordered_boxes))
+
+        c2, c3 = center_points[2], center_points[3]
+        center_points = [center_points[0], center_points[1], (c2[0], c2[1] + 30), (c3[0], c3[1] + 30)]
+
+        aligned = utils.four_point_transform(img, np.asarray(center_points))
+        return Image.fromarray(aligned)
+
+    def process_ocr(self, image_path):
+        try:
+            aligned_img = self.detect_corner(image_path)
+            content_preds = self.res.CONTENT_MODEL(aligned_img).pred[0]
+            if content_preds is None or content_preds.size(0) == 0:
+                return {"success": False, "error": "Không phát hiện nội dung."}
+
+            content_boxes = content_preds[:, :4].tolist()
+            content_classes = content_preds[:, 5].tolist()
+            boxes, classes = utils.non_max_suppression_fast(np.array(content_boxes), content_classes, 0.7)
+            boxes = utils.class_Order(boxes, classes)
+
+            fields = []
+            aligned_np = np.array(aligned_img)
+            for i, box in enumerate(boxes):
+                left, top, right, bottom = map(int, box)
+                if 5 < i < 9: right += 100
+                
+                crop = aligned_np[top:bottom, left:right]
+                if i > 0:
+                    crop_enhanced = enhance_image_for_ocr(crop)
+                    text = self.res.ocr_detector.predict(Image.fromarray(crop_enhanced))
+                    fields.append(text)
+
+            if 7 in content_classes and len(fields) >= 9:
+                fields = fields[:6] + [fields[6] + ", " + fields[7]] + [fields[8]]
+
+            field_names = ["idNumber", "fullName", "dob", "gender", "nationality", "birthplace", "address"] if len(fields) >= 7 else ["idNumber", "fullName", "gender", "nationality", "dob"]
+            return {k: v for k, v in zip(field_names, fields)}
+        finally:
+            self._cleanup()
+

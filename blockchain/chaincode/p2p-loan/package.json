@@ -1,0 +1,17 @@
+{
+  "name": "p2p-loan",
+  "version": "1.0.0",
+  "description": "Deterministic Hyperledger Fabric contract for P2P loan audit proofs",
+  "main": "index.js",
+  "scripts": {
+    "start": "fabric-chaincode-node start",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "dependencies": {
+    "fabric-contract-api": "^2.5.0",
+    "fabric-shim": "^2.5.0"
+  }
+}

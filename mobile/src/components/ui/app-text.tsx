@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { memo, ReactNode } from 'react';
 import { StyleSheet, Text, TextProps } from 'react-native';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
@@ -12,7 +12,7 @@ type AppTextProps = TextProps & {
   color?: ThemeColor;
 };
 
-export function AppText({ children, variant = 'body', color = 'foreground', style, ...props }: AppTextProps) {
+export const AppText = memo(function AppText({ children, variant = 'body', color = 'foreground', style, ...props }: AppTextProps) {
   const theme = useTheme();
 
   return (
@@ -20,7 +20,7 @@ export function AppText({ children, variant = 'body', color = 'foreground', styl
       {children}
     </Text>
   );
-}
+});
 
 const styles = StyleSheet.create({
   base: {

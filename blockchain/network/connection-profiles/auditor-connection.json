@@ -1,0 +1,7 @@
+{
+  "name": "p2p-auditor",
+  "version": "1.0.0",
+  "client": { "organization": "AuditorOrg" },
+  "organizations": { "AuditorOrg": { "mspid": "AuditorOrgMSP", "peers": ["peer0.auditor.p2p.local"] } },
+  "peers": { "peer0.auditor.p2p.local": { "url": "grpcs://localhost:8051", "tlsCACerts": { "path": "../organizations/peerOrganizations/auditor.p2p.local/peers/peer0.auditor.p2p.local/tls/ca.crt" }, "grpcOptions": { "ssl-target-name-override": "peer0.auditor.p2p.local" } } }
+}

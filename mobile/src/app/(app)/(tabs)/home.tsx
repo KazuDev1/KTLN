@@ -1,5 +1,3 @@
-import { HomeScreen } from '@/features/home/components/home-screen';
+import { HomeDashboardScreen } from '@/features/finance/components/tab-screens';
 
-export default function HomeRoute() {
-  return <HomeScreen />;
-}
+export default function HomeRoute() { return <HomeDashboardScreen />; }

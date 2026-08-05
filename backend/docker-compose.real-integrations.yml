@@ -1,0 +1,14 @@
+# Local verification only: avoids conflicting host ports and enables Fineract's
+# documented technical basic-auth endpoint for the backend provisioning adapter.
+# Do not use this override in production.
+services:
+  keycloak:
+    ports: !override
+      - "9002:8080"
+  fineract:
+    ports: !override
+      - "8082:8080"
+      - "8443:8443"
+    environment:
+      FINERACT_SECURITY_BASICAUTH_ENABLED: "true"
+      FINERACT_SECURITY_OAUTH_ENABLED: "false"

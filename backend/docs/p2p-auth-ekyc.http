@@ -1,0 +1,90 @@
+@baseUrl = http://localhost:3000/api/v1
+@accessToken = replace-after-firebase-login
+@refreshToken = replace-after-firebase-login
+@firebaseIdToken = paste-a-firebase-phone-auth-id-token
+
+### Exchange a Firebase Phone Authentication ID token for the local P2P session.
+POST {{baseUrl}}/auth/firebase/login
+Content-Type: application/json
+
+{
+  "idToken": "{{firebaseIdToken}}"
+}
+
+### Complete registration. The server verifies the Firebase ID token and never trusts a client phone number.
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "firebaseIdToken": "{{firebaseIdToken}}",
+  "password": "StrongPassword123!",
+  "confirmPassword": "StrongPassword123!",
+  "fullName": "Nguyen Van A",
+  "dateOfBirth": "1995-05-20",
+  "roles": ["BORROWER"],
+  "acceptedTerms": true,
+  "acceptedPrivacyPolicy": true,
+  "idempotencyKey": "register-nguyen-van-a-001"
+}
+
+### Exchange the same Firebase token again after registration to receive access and refresh tokens.
+POST {{baseUrl}}/auth/firebase/login
+Content-Type: application/json
+
+{
+  "idToken": "{{firebaseIdToken}}"
+}
+
+### Refresh rotating P2P session token
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshToken}}" }
+
+### Current profile
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{accessToken}}
+
+### Start eKYC
+POST {{baseUrl}}/ekyc/sessions
+Authorization: Bearer {{accessToken}}
+
+### Attach secure document references
+POST {{baseUrl}}/ekyc/documents/front
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "documentReference": "minio://private-ekyc/front-001.jpg" }
+
+### Attach the CCCD back reference
+POST {{baseUrl}}/ekyc/documents/back
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "documentReference": "minio://private-ekyc/back-001.jpg" }
+
+### Extract OCR data and correct only if required
+POST {{baseUrl}}/ekyc/ocr
+Authorization: Bearer {{accessToken}}
+
+PUT {{baseUrl}}/ekyc/profile
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "correctionReason": "OCR omitted apartment number", "currentAddress": "123 Nguyen Hue, Quan 1, Ho Chi Minh City" }
+
+### Capture selfie/liveness, record consent, and submit
+POST {{baseUrl}}/ekyc/liveness
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "documentReference": "minio://private-ekyc/selfie-001.jpg" }
+
+POST {{baseUrl}}/ekyc/consent
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "accepted": true }
+
+POST {{baseUrl}}/ekyc/submit
+Authorization: Bearer {{accessToken}}

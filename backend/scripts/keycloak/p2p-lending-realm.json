@@ -1,0 +1,37 @@
+{
+  "realm": "p2p-lending",
+  "enabled": true,
+  "displayName": "P2P Lending Development",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 1800,
+  "roles": {
+    "realm": [
+      { "name": "BORROWER" },
+      { "name": "INVESTOR" },
+      { "name": "LENDER" },
+      { "name": "ADMIN" },
+      { "name": "AUDITOR" },
+      { "name": "SUPPORT" },
+      { "name": "VERIFIED_USER" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "p2p-mobile",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8081/*"],
+      "webOrigins": ["http://localhost:8081"]
+    },
+    {
+      "clientId": "p2p-backend-admin",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ]
+}

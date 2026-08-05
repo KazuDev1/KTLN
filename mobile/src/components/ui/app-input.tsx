@@ -40,7 +40,7 @@ export function AppInput({ label, error, leftAccessory, rightAccessory, style, e
             setFocused(true);
             props.onFocus?.(event);
           }}
-          placeholderTextColor={theme.mutedForeground}
+          placeholderTextColor={theme.placeholder}
           selectionColor={theme.focusRing}
           style={[styles.input, { color: theme.inputForeground }, style]}
           {...props}

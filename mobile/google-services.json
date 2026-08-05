@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "360513363640",
+    "project_id": "modamint-new",
+    "storage_bucket": "modamint-new.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:360513363640:android:a45e10c65f0dc9b9de5e4d",
+        "android_client_info": {
+          "package_name": "com.p2plending.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBexPNLkvKHe5SLxZ2w67IMbqlSJhKsO40"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

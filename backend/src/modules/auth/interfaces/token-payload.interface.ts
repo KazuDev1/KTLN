@@ -1,10 +1,10 @@
-import { Permission } from '@common/constants/permission.constant';
-import { Role } from '@common/constants/role.constant';
-
 export interface TokenPayload {
-  email: string;
-  permissions: Permission[];
-  roles: Role[];
+  email?: string;
+  permissions?: string[];
+  phoneNumber?: string;
+  role?: string;
+  roles: string[];
+  status?: string;
   sub: string;
-  tokenType: 'access' | 'refresh';
+  tokenType: 'access' | 'refresh' | 'p2p_access' | 'p2p_refresh';
 }

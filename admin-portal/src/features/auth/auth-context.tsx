@@ -81,31 +81,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
       setIsLoading(true);
 
-      // Temporary local mock login for development testing
-      if (input.email === "admin@gmail.com" && input.password === "admin") {
-        const nextSession: AuthSession = {
-          accessToken: "mock-access-token",
-          expiresIn: 3600,
-          refreshToken: "mock-refresh-token",
-          user: {
-            id: "admin-id",
-            email: "admin@gmail.com",
-            permissions: [
-              "SYSTEM_CONFIG_MANAGE",
-              "USER_CREATE",
-              "USER_MANAGE",
-              "USER_READ",
-              "USER_UPDATE",
-            ],
-            roles: ["ADMIN", "SUPER_ADMIN"],
-          },
-        };
-        browserTokenStorage.set(nextSession, Boolean(options?.remember));
-        setSession(nextSession);
-        setIsLoading(false);
-        return;
-      }
-
       try {
         const response = await loginAdmin(input);
         const profile = await getCurrentUser(response.accessToken).catch(

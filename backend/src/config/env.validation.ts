@@ -2,7 +2,8 @@ type RawEnv = Record<string, unknown>;
 
 export interface EnvironmentVariables {
   CORS_ORIGIN?: string;
-  DATABASE_URL?: string;
+  MONGODB_DB_NAME?: string;
+  MONGODB_URI: string;
   JWT_SECRET?: string;
   NODE_ENV: 'development' | 'test' | 'staging' | 'production';
   PORT: number;
@@ -11,6 +12,20 @@ export interface EnvironmentVariables {
   SEED_ADMIN_PASSWORD?: string;
   SWAGGER_ENABLED?: string;
   SWAGGER_PATH?: string;
+  IDENTITY_PROVIDER?: string;
+  FINERACT_PROVIDER?: string;
+  EKYC_PROVIDER?: string;
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_CLIENT_EMAIL?: string;
+  FIREBASE_PRIVATE_KEY?: string;
+  FIREBASE_SERVICE_ACCOUNT_PATH?: string;
+  REGISTRATION_TEST_OTP?: string;
+  MINIO_ENDPOINT?: string;
+  MINIO_ACCESS_KEY?: string;
+  MINIO_SECRET_KEY?: string;
+  MINIO_EKYC_BUCKET?: string;
+  EKYC_INTERNAL_API_KEY?: string;
+  EKYC_BASE_URL?: string;
 }
 
 const validNodeEnvironments = [
@@ -28,13 +43,33 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const nodeEnv = readOptionalString(config.NODE_ENV) ?? 'development';
   const port = Number(config.PORT ?? 3000);
   const corsOrigin = readOptionalString(config.CORS_ORIGIN);
-  const databaseUrl = readOptionalString(config.DATABASE_URL);
+  const mongoDbName =
+    readOptionalString(config.MONGODB_DB_NAME) ?? 'p2p_lending';
+  const mongoDbUri = readOptionalString(config.MONGODB_URI);
   const swaggerEnabled = readOptionalString(config.SWAGGER_ENABLED);
   const swaggerPath = readOptionalString(config.SWAGGER_PATH);
   const jwtSecret = readOptionalString(config.JWT_SECRET);
   const seedAdminEmail = readOptionalString(config.SEED_ADMIN_EMAIL);
   const seedAdminName = readOptionalString(config.SEED_ADMIN_NAME);
   const seedAdminPassword = readOptionalString(config.SEED_ADMIN_PASSWORD);
+  const identityProvider =
+    readOptionalString(config.IDENTITY_PROVIDER) ?? 'development';
+  const fineractProvider =
+    readOptionalString(config.FINERACT_PROVIDER) ?? 'development';
+  const ekycProvider = readOptionalString(config.EKYC_PROVIDER) ?? 'remote';
+  const firebaseProjectId = readOptionalString(config.FIREBASE_PROJECT_ID);
+  const firebaseClientEmail = readOptionalString(config.FIREBASE_CLIENT_EMAIL);
+  const firebasePrivateKey = readOptionalString(config.FIREBASE_PRIVATE_KEY);
+  const firebaseServiceAccountPath = readOptionalString(
+    config.FIREBASE_SERVICE_ACCOUNT_PATH,
+  );
+  const registrationTestOtp = readOptionalString(config.REGISTRATION_TEST_OTP);
+  const minioEndpoint = readOptionalString(config.MINIO_ENDPOINT);
+  const minioAccessKey = readOptionalString(config.MINIO_ACCESS_KEY);
+  const minioSecretKey = readOptionalString(config.MINIO_SECRET_KEY);
+  const minioBucket = readOptionalString(config.MINIO_EKYC_BUCKET);
+  const ekycInternalApiKey = readOptionalString(config.EKYC_INTERNAL_API_KEY);
+  const ekycBaseUrl = readOptionalString(config.EKYC_BASE_URL);
 
   const errors: string[] = [];
 
@@ -64,8 +99,65 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push('JWT_SECRET is required in production');
   }
 
-  if (databaseUrl !== undefined && !databaseUrl.startsWith('postgresql://')) {
-    errors.push('DATABASE_URL must be a PostgreSQL connection string');
+  if (
+    registrationTestOtp !== undefined &&
+    !/^\d{6}$/.test(registrationTestOtp)
+  ) {
+    errors.push('REGISTRATION_TEST_OTP must contain exactly 6 digits');
+  }
+
+  if (nodeEnv === 'production' && identityProvider !== 'keycloak') {
+    errors.push('IDENTITY_PROVIDER must be keycloak in production');
+  }
+  if (nodeEnv === 'production' && fineractProvider !== 'fineract') {
+    errors.push('FINERACT_PROVIDER must be fineract in production');
+  }
+  if (ekycProvider !== 'remote') {
+    errors.push(
+      'EKYC_PROVIDER must be remote; simulated eKYC is not available at runtime',
+    );
+  }
+  if (nodeEnv === 'production') {
+    if (!firebaseProjectId)
+      errors.push('FIREBASE_PROJECT_ID is required in production');
+    if (Boolean(firebaseClientEmail) !== Boolean(firebasePrivateKey)) {
+      errors.push(
+        'FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY must be configured together',
+      );
+    }
+    if (
+      !firebaseServiceAccountPath &&
+      !firebaseClientEmail &&
+      !readOptionalString(config.GOOGLE_APPLICATION_CREDENTIALS)
+    ) {
+      errors.push('Firebase Admin credentials are required in production');
+    }
+  } else if (Boolean(firebaseClientEmail) !== Boolean(firebasePrivateKey)) {
+    errors.push(
+      'FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY must be configured together',
+    );
+  }
+
+  if (!mongoDbUri) {
+    errors.push('MONGODB_URI is required');
+  } else if (
+    !mongoDbUri.startsWith('mongodb://') &&
+    !mongoDbUri.startsWith('mongodb+srv://')
+  ) {
+    errors.push('MONGODB_URI must be a valid MongoDB connection string');
+  }
+
+  if (!/^[a-zA-Z0-9_-]+$/.test(mongoDbName)) {
+    errors.push('MONGODB_DB_NAME contains invalid characters');
+  }
+  if (!minioEndpoint || !minioAccessKey || !minioSecretKey || !minioBucket) {
+    errors.push('MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY and MINIO_EKYC_BUCKET are required');
+  }
+  if (!ekycInternalApiKey) {
+    errors.push('EKYC_INTERNAL_API_KEY is required');
+  }
+  if (!ekycBaseUrl || !/^https?:\/\//.test(ekycBaseUrl)) {
+    errors.push('EKYC_BASE_URL must be an HTTP(S) URL');
   }
 
   if (seedAdminEmail !== undefined && !seedAdminEmail.includes('@')) {
@@ -76,8 +168,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push('SEED_ADMIN_NAME must be at least 2 characters');
   }
 
-  if (seedAdminPassword !== undefined && seedAdminPassword.length < 8) {
-    errors.push('SEED_ADMIN_PASSWORD must be at least 8 characters');
+  if (
+    seedAdminPassword !== undefined &&
+    nodeEnv === 'production' &&
+    seedAdminPassword.length < 8
+  ) {
+    errors.push('SEED_ADMIN_PASSWORD must be at least 8 characters in production');
   }
 
   if (errors.length > 0) {
@@ -86,7 +182,8 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
 
   return {
     CORS_ORIGIN: corsOrigin,
-    DATABASE_URL: databaseUrl,
+    MONGODB_DB_NAME: mongoDbName,
+    MONGODB_URI: mongoDbUri as string,
     JWT_SECRET: jwtSecret,
     NODE_ENV: nodeEnv as EnvironmentVariables['NODE_ENV'],
     PORT: port,
@@ -95,5 +192,19 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SEED_ADMIN_PASSWORD: seedAdminPassword,
     SWAGGER_ENABLED: swaggerEnabled,
     SWAGGER_PATH: swaggerPath,
+    IDENTITY_PROVIDER: identityProvider,
+    FINERACT_PROVIDER: fineractProvider,
+    EKYC_PROVIDER: ekycProvider,
+    FIREBASE_PROJECT_ID: firebaseProjectId,
+    FIREBASE_CLIENT_EMAIL: firebaseClientEmail,
+    FIREBASE_PRIVATE_KEY: firebasePrivateKey,
+    FIREBASE_SERVICE_ACCOUNT_PATH: firebaseServiceAccountPath,
+    REGISTRATION_TEST_OTP: registrationTestOtp,
+    MINIO_ENDPOINT: minioEndpoint,
+    MINIO_ACCESS_KEY: minioAccessKey,
+    MINIO_SECRET_KEY: minioSecretKey,
+    MINIO_EKYC_BUCKET: minioBucket,
+    EKYC_INTERNAL_API_KEY: ekycInternalApiKey,
+    EKYC_BASE_URL: ekycBaseUrl,
   };
 }

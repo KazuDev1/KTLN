@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ErrorCode } from '@common/constants/error-code.constant';
-import { Role } from '@common/constants/role.constant';
+import { AuthorizationRole } from '@common/constants/role.constant';
 import { IS_PUBLIC_KEY } from '@common/decorators/public.decorator';
 import { ROLES_KEY } from '@common/decorators/roles.decorator';
 import { RequestWithUser } from '@common/interfaces/request-with-user.interface';
@@ -25,10 +25,10 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const requiredRoles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const requiredRoles = this.reflector.getAllAndOverride<AuthorizationRole[]>(
+      ROLES_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     if (!requiredRoles?.length) {
       return true;

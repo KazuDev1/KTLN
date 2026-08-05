@@ -1,8 +1,9 @@
 import { Eye, EyeOff, LockKeyhole } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppInput, AppInputProps } from '@/components/ui/app-input';
+import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -19,14 +20,15 @@ export function PasswordInput(props: PasswordInputProps) {
       autoComplete="password"
       leftAccessory={<LockKeyhole color={theme.mutedForeground} size={18} />}
       rightAccessory={
-        <Pressable
+        <AnimatedPressable
           accessibilityLabel={visible ? t('auth.login.hidePassword') : t('auth.login.showPassword')}
           accessibilityRole="button"
           hitSlop={10}
           onPress={() => setVisible((value) => !value)}
+          scaleTo={0.9}
           style={styles.iconButton}>
           <Icon color={theme.mutedForeground} size={20} />
-        </Pressable>
+        </AnimatedPressable>
       }
       secureTextEntry={!visible}
       textContentType="password"

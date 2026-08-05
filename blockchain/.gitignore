@@ -1,0 +1,10 @@
+# Generated development-network material. Never commit identities or keys.
+network/organizations/
+network/channel-artifacts/
+network/system-genesis-block/
+network/chaincode-packages/
+gateway/.env
+# Root .gitignore excludes generic bin/ directories; these are source scripts.
+!network/external-builder/
+!network/external-builder/bin/
+!network/external-builder/bin/*

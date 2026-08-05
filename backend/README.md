@@ -1,98 +1,105 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# P2P Lending Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS 11 and MongoDB backend for P2P registration, session management,
+eKYC, loans, investments and repayment orchestration. Apache Fineract keeps
+its own MariaDB/MySQL database and Hyperledger Fabric remains an independent
+immutable ledger.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Local MongoDB
 
-## Description
+MongoDB Compass is only a GUI. The backend needs a running MongoDB Server.
+The included Compose file starts MongoDB 7 as a one-node replica set so
+multi-document financial transactions work locally:
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ npm install
+```powershell
+docker compose up -d mongo mongo-init
+docker compose ps
 ```
 
-## Compile and run the project
+For a Windows MongoDB service installed outside Docker:
 
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+```powershell
+sc.exe query MongoDB
+net start MongoDB
 ```
 
-## Run tests
+Use this application connection string:
 
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+```text
+mongodb://127.0.0.1:27017/p2p_lending
 ```
 
-## Deployment
+In MongoDB Compass, connect to `mongodb://127.0.0.1:27017`, then open the
+`p2p_lending` database. Compass is never imported by the application.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Run
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+1. Copy `.env.example` to the untracked `.env` file.
+2. Start MongoDB with the Compose command above.
+3. Run `npm install`.
+4. Reset only application development data and create the three local P2P accounts:
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+   ```powershell
+   npm run db:reset-dev
+   npm run seed:dev-users
+   ```
+
+   Both commands refuse to run with `NODE_ENV=production`. The reset keeps
+   system collections such as roles and permissions, and removes only the
+   application collections listed by the script.
+5. Run `npm run start:dev`.
+6. Open Swagger at `http://localhost:3000/api/docs`.
+
+Verification commands:
+
+```powershell
+npm run lint
+npm run typecheck
+npm run test
+npm run test:e2e
+npm run build
+mongosh "mongodb://127.0.0.1:27017/p2p_lending"
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+`docs/p2p-auth-ekyc.http` contains the phone registration and eKYC flow.
 
-## Resources
+## Development accounts
 
-Check out a few resources that may come in handy when working with NestJS:
+`seed:dev-users` is idempotent and creates exactly these P2P accounts in the
+local development database: Admin (`0900000001` / `admin`), Borrower
+(`0900000002` / `TestClient123@`) and Investor (`0900000003` /
+`TestClient123@`). Their email addresses and passwords are configured by the
+`SEED_*` variables in `.env.example`; they are strictly local thesis
+credentials and must never be reused in production.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## PostgreSQL data migration
 
-## Support
+PostgreSQL is not used by the NestJS runtime. The `pg` development dependency
+exists only for the one-way migration tool. Set `POSTGRES_MIGRATION_URL` and
+`MONGODB_URI`, then run:
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```powershell
+npm run migrate:postgres-to-mongo -- --dry-run --batch-size=500
+npm run migrate:postgres-to-mongo -- --batch-size=500 --resume
+npm run migrate:validate
+```
 
-## Stay in touch
+To migrate or validate only one target, add `--collection=users`. The script
+upserts by the existing public UUID, preserves timestamps, embeds authorization
+relations, records `legacy_id_mappings`, reports progress and can be rerun.
+Errors and source/target counts appear in the final JSON summary without
+printing passwords, tokens or connection strings.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Before production cutover, keep the PostgreSQL backup read-only and run
+`--validate-only`. Rollback consists of stopping the new backend, restoring the
+previous release and pointing that previous release at the unchanged
+PostgreSQL backup. Do not attempt a reverse write migration after MongoDB has
+accepted production traffic.
 
-## License
+## Integration modes
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+`IDENTITY_PROVIDER=development` and `FINERACT_PROVIDER=development` are
+local-only adapters. eKYC uses the configured remote provider at runtime;
+there is no endpoint that fabricates an approval result. Production must use
+approved Keycloak, Fineract and eKYC credentials supplied through environment
+variables. No real credential belongs in this repository.
