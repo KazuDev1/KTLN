@@ -203,21 +203,25 @@ export function LoginForm() {
             accessibilityRole="button"
             disabled={isSubmitting}
             onPress={loginWithBiometrics}
-            style={[styles.biometricButton, { borderColor: theme.border }]}
+            style={[styles.biometricButton, { backgroundColor: theme.input, borderColor: theme.border }]}
           >
-            <Fingerprint color={theme.primary} size={18} />
-            <AppText color="primary" variant="link">Đăng nhập bằng sinh trắc học</AppText>
+            <View style={{ backgroundColor: '#EFF6FF', borderRadius: 8, padding: 6 }}>
+              <Fingerprint color="#2563EB" size={18} />
+            </View>
+            <AppText style={{ color: theme.primary, fontWeight: '600', fontSize: 13 }} variant="link">
+              Đăng nhập bằng Vân tay / Face ID
+            </AppText>
           </Pressable>
         ) : null}
 
         <View style={styles.registerRow}>
-          <AppText color="mutedForeground" variant="caption">Chưa có tài khoản?</AppText>
+          <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">Chưa có tài khoản?</AppText>
           <Pressable
             accessibilityRole="link"
             hitSlop={10}
             onPress={() => router.push('/register')}
             style={styles.linkButton}>
-            <AppText color="primary" variant="link">Đăng ký ngay</AppText>
+            <AppText color="primary" style={{ fontSize: 13, fontWeight: '700' }} variant="link">Đăng ký ngay</AppText>
           </Pressable>
         </View>
       </AuthCard>
@@ -227,9 +231,18 @@ export function LoginForm() {
 
 const styles = StyleSheet.create({
   feedback: { borderRadius: radii.md, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  biometricButton: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44 },
+  biometricButton: {
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: 16,
+  },
   fields: { gap: spacing.sm },
   options: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   linkButton: { justifyContent: 'center', minHeight: 44 },
-  registerRow: { alignItems: 'center', alignSelf: 'stretch', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', width: '100%' },
+  registerRow: { alignItems: 'center', alignSelf: 'stretch', flexDirection: 'row', gap: 6, justifyContent: 'center', width: '100%', marginTop: 4 },
 });

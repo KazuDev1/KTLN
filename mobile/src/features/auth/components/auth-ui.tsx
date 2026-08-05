@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Eye, EyeOff, LockKeyhole, Phone, ShieldCheck } from 'lucide-react-native';
 import {
@@ -109,31 +110,18 @@ export function AuthLoginBrand() {
 
   return (
     <View style={styles.loginBrand}>
-      <View style={[styles.loginBrandMark, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
-        <Svg height="60" viewBox="0 0 60 60" width="60">
-          <Defs>
-            <Path
-              d="M14 50C14 33 14 16 14 16C14 16 18 10 24 10C30 10 33 15 33 19C33 26 30 31 28 37L24 50H14Z"
-              fill={theme.primary}
-              id="leftStroke"
-            />
-          </Defs>
-          <Circle cx="18" cy="17" fill={theme.primary} opacity={0.88} r="5.4" />
-          <Circle cx="41" cy="17" fill={theme.primary} opacity={0.88} r="5.4" />
-          <Path
-            d="M14 48L20 24C21 20 24 16 28 16C32 16 36 20 38 25L46 48"
-            fill="none"
-            stroke={theme.primary}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="10"
-          />
-        </Svg>
-      </View>
+      <LinearGradient
+        colors={[theme.primary, `${theme.primary}D8`]}
+        end={{ x: 1, y: 1 }}
+        start={{ x: 0, y: 0 }}
+        style={styles.loginBrandMarkGradient}
+      >
+        <ShieldCheck color="#FFFFFF" size={30} strokeWidth={2.4} />
+      </LinearGradient>
       <View style={styles.loginBrandCopy}>
         <AppText style={styles.loginBrandTitle} variant="bodyStrong">P2P LENDING</AppText>
         <AppText color="mutedForeground" style={styles.loginBrandSubtitle} variant="caption">
-          Kết nối nhu cầu - Gia tăng giá trị
+          Kết nối nhu cầu — Gia tăng giá trị
         </AppText>
       </View>
     </View>
@@ -254,7 +242,7 @@ export const AuthPhoneInput = forwardRef<TextInput, Omit<AuthInputProps, 'icon'>
         icon={
           <View style={styles.phonePrefix}>
             <Phone color={theme.mutedForeground} size={18} />
-            <AppText variant="bodyStrong">+84</AppText>
+            <AppText style={{ fontSize: 14 }} variant="bodyStrong">+84</AppText>
             <View style={[styles.prefixDivider, { backgroundColor: theme.border }]} />
           </View>
         }
@@ -316,17 +304,24 @@ export function AuthPrimaryButton({
       accessibilityRole="button"
       disabled={isDisabled}
       onPress={onPress}
-      scaleTo={isDisabled ? 1 : 0.975}
-      style={[
-        styles.primaryButton,
-        {
-          backgroundColor: theme.primary,
-          opacity: isDisabled ? 0.55 : 1,
-          shadowColor: theme.primary,
-        },
-      ]}>
-      {loading ? <ActivityIndicator color={theme.primaryForeground} /> : null}
-      <AppText color="primaryForeground" style={styles.buttonText} variant="bodyStrong">{children}</AppText>
+      scaleTo={isDisabled ? 1 : 0.98}
+      style={{ width: '100%' }}
+    >
+      <LinearGradient
+        colors={isDisabled ? ['#9CA3AF', '#6B7280'] : [theme.primary, `${theme.primary}E0`]}
+        end={{ x: 1, y: 0 }}
+        start={{ x: 0, y: 0 }}
+        style={[
+          styles.primaryButtonGradient,
+          {
+            opacity: isDisabled ? 0.6 : 1,
+            shadowColor: theme.primary,
+          },
+        ]}
+      >
+        {loading ? <ActivityIndicator color="#FFFFFF" style={{ marginRight: 8 }} /> : null}
+        <AppText style={styles.buttonTextGradient}>{children}</AppText>
+      </LinearGradient>
     </AnimatedPressable>
   );
 }
@@ -376,20 +371,20 @@ const styles = StyleSheet.create({
   brandMark: { alignItems: 'center', borderRadius: 16, height: 50, justifyContent: 'center', width: 50 },
   brandName: { fontSize: 16 },
   card: {
-    borderRadius: 30,
+    borderRadius: 24,
     borderWidth: 1,
-    elevation: 12,
+    elevation: 8,
     gap: spacing.lg,
     paddingHorizontal: 22,
     paddingVertical: 24,
-    shadowOffset: { height: 14, width: 0 },
-    shadowOpacity: 0.28,
-    shadowRadius: 28,
+    shadowOffset: { height: 10, width: 0 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
   },
   header: { alignItems: 'center', gap: spacing.xs },
   headerCenter: { alignItems: 'center' },
   headerLeft: { alignItems: 'flex-start' },
-  title: { fontSize: 28, lineHeight: 34, textAlign: 'center' },
+  title: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
   titleLeft: { textAlign: 'left' },
   subtitle: { maxWidth: 320, textAlign: 'center' },
   subtitleLeft: { maxWidth: '100%', textAlign: 'left' },
@@ -403,26 +398,29 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 14,
   },
-  input: { flex: 1, fontSize: 15, fontWeight: '600', minHeight: 50, paddingVertical: 0 },
+  input: { flex: 1, fontSize: 14, fontWeight: '600', minHeight: 50, paddingVertical: 0 },
   error: { lineHeight: 16 },
   phonePrefix: { alignItems: 'center', flexDirection: 'row', gap: 8 },
   prefixDivider: { height: 24, marginHorizontal: 2, width: 1 },
-  eyeButton: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 40 },
-  primaryButton: {
+  eyeButton: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 40, marginRight: -6 },
+  primaryButtonGradient: {
     alignItems: 'center',
-    borderRadius: radii.md,
-    elevation: 8,
+    borderRadius: 14,
+    elevation: 4,
     flexDirection: 'row',
-    gap: spacing.sm,
+    height: 52,
     justifyContent: 'center',
-    minHeight: 52,
-    paddingHorizontal: spacing.lg,
-    shadowOffset: { height: 8, width: 0 },
-    shadowOpacity: 0.24,
-    shadowRadius: 18,
+    paddingHorizontal: 20,
+    shadowOffset: { height: 4, width: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
     width: '100%',
   },
-  buttonText: { fontSize: 15 },
+  buttonTextGradient: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
   checkboxRow: { alignItems: 'center', flexDirection: 'row', gap: 9, minHeight: 44 },
   checkbox: { alignItems: 'center', borderRadius: 7, borderWidth: 1.5, height: 20, justifyContent: 'center', width: 20 },
   checkmark: { fontSize: 12, fontWeight: '900', lineHeight: 14 },
@@ -436,20 +434,24 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
-  loginBrandMark: {
+  loginBrandMarkGradient: {
     alignItems: 'center',
-    borderRadius: 18,
-    borderWidth: 1,
-    height: 64,
+    borderRadius: 16,
+    elevation: 4,
+    height: 54,
     justifyContent: 'center',
-    overflow: 'hidden',
-    width: 64,
+    shadowColor: '#000',
+    shadowOffset: { height: 2, width: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    width: 54,
   },
   loginBrandCopy: {
     justifyContent: 'center',
   },
   loginBrandTitle: {
-    fontSize: 17,
+    fontSize: 18,
+    fontWeight: '800',
     letterSpacing: 0.4,
   },
   loginBrandSubtitle: {
