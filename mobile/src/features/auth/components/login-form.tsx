@@ -30,7 +30,7 @@ import {
 
 const DEFAULT_VALUES: LoginFormValues = {
   password: 'TestClient123@',
-  phoneNumber: '0900000002',
+  phoneNumber: '0900000004',
 };
 
 function getLoginError(error: unknown) {
