@@ -655,12 +655,12 @@ export function ProfileScreen() {
         contentContainerStyle={{
           paddingHorizontal: 12,
           paddingTop: 10,
-          paddingBottom: 24,
+          paddingBottom: 10,
           alignItems: 'center',
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+        <View style={{ width: '100%', maxWidth: 440, gap: 6 }}>
           {/* Card 1: Thông tin cá nhân */}
           <View
             style={{
@@ -668,7 +668,9 @@ export function ProfileScreen() {
               borderColor: theme.border,
               borderRadius: 16,
               borderWidth: 1,
-              padding: 16,
+              paddingHorizontal: 10,
+              paddingTop: 12,
+              paddingBottom: 4,
               width: '100%',
             }}
           >
@@ -731,19 +733,19 @@ export function ProfileScreen() {
                     alignItems: 'center',
                     flexDirection: 'row',
                     justifyContent: 'space-between',
-                    paddingVertical: 12,
+                    paddingVertical: 8,
                   }}
                 >
                   <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
                     {row.icon}
-                    <AppText color="mutedForeground" style={{ fontSize: 14 }} variant="body">
+                    <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="body">
                       {row.label}
                     </AppText>
                   </View>
                   <AppText
                     style={{
                       color: row.value === 'Chưa cập nhật' || row.value === 'Chưa liên kết' ? '#9CA3AF' : theme.foreground,
-                      fontSize: 14,
+                      fontSize: 12,
                       fontWeight: '600',
                       flex: 1,
                       textAlign: 'right',
@@ -775,7 +777,9 @@ export function ProfileScreen() {
               borderColor: theme.border,
               borderRadius: 16,
               borderWidth: 1,
-              padding: 16,
+              paddingHorizontal: 10,
+              paddingTop: 12,
+              paddingBottom: 4,
               width: '100%',
             }}
           >
@@ -826,13 +830,13 @@ export function ProfileScreen() {
                     alignItems: 'center',
                     flexDirection: 'row',
                     justifyContent: 'space-between',
-                    paddingVertical: 12,
+                    paddingVertical: 8,
                     opacity: pressed ? 0.75 : 1,
                   })}
                 >
                   <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
                     {row.icon}
-                    <AppText color="mutedForeground" style={{ fontSize: 14 }} variant="body">
+                    <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="body">
                       {row.label}
                     </AppText>
                   </View>
@@ -854,7 +858,7 @@ export function ProfileScreen() {
           {/* Logout Button */}
           <AppButton
             onPress={() => void logout()}
-            style={{ marginTop: 8, width: '100%' }}
+            style={{ width: '100%' }}
           >
             <View
               style={{
@@ -864,7 +868,7 @@ export function ProfileScreen() {
                 gap: 8,
               }}
             >
-              <AppText style={{ color: '#FFFFFF', fontWeight: '600' }} variant="bodyStrong">
+              <AppText style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }} variant="bodyStrong">
                 Đăng xuất
               </AppText>
               <LogOut color="#FFFFFF" size={18} />

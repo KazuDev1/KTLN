@@ -7,6 +7,9 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://172.16.130.32:3000"
+      },
       "android": {
         "buildType": "apk"
       },
@@ -14,6 +17,9 @@
     },
     "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://172.16.130.32:3000"
+      },
       "android": {
         "buildType": "apk"
       },
@@ -21,6 +27,9 @@
     },
     "production": {
       "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://172.16.130.32:3000"
+      },
       "channel": "production"
     }
   },
