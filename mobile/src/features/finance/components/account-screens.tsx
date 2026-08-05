@@ -1,21 +1,29 @@
 import {
+  ArrowDownLeft,
   ArrowLeft,
+  ArrowUpRight,
   Bell,
   Calendar,
   ChevronRight,
   CircleAlert,
   CircleDollarSign,
   Contact,
+  CreditCard,
+  Eye,
+  EyeOff,
   Fingerprint,
   Globe,
+  History,
   Home,
   IdCard,
   KeyRound,
+  Landmark,
   LockKeyhole,
   LogOut,
   MonitorCog,
   Moon,
   Phone,
+  Receipt,
   Settings,
   ShieldCheck,
   Smartphone,
@@ -51,7 +59,423 @@ function UnsupportedFeature({ title, message }: { title: string; message: string
 }
 
 export function WalletOverviewScreen() {
-  return <UnsupportedFeature message="Hệ thống chưa có API ví và nạp/rút tiền. Không hiển thị số dư ước lượng." title="Ví của tôi" />;
+  const router = useRouter();
+  const theme = useTheme();
+  const profile = useEkycStore((state) => state.profile);
+  const [showBalance, setShowBalance] = useState(true);
+  const paymentsResource = useFinanceResource(useCallback(() => financeApi.payments(), []));
+
+  const isVerified = profile?.status === 'approved';
+
+  const walletActions = [
+    {
+      icon: <ArrowDownLeft color="#10B981" size={22} />,
+      bgColor: '#D1FAE5',
+      label: 'Nạp tiền',
+      onPress: () => router.push('/wallet/deposit'),
+    },
+    {
+      icon: <ArrowUpRight color="#2563EB" size={22} />,
+      bgColor: '#DBEAFE',
+      label: 'Rút tiền',
+      onPress: () => router.push('/wallet/withdraw'),
+    },
+    {
+      icon: <CreditCard color="#8B5CF6" size={22} />,
+      bgColor: '#F3E8FF',
+      label: 'Ngân hàng',
+      onPress: () => router.push('/wallet/add-bank-account'),
+    },
+    {
+      icon: <History color="#F59E0B" size={22} />,
+      bgColor: '#FEF3C7',
+      label: 'Lịch sử',
+      onPress: () => router.push('/(app)/(tabs)/transactions'),
+    },
+  ];
+
+  const utilityRows = [
+    {
+      icon: <ArrowDownLeft color="#10B981" size={18} />,
+      label: 'Nạp tiền vào ví',
+      subtitle: 'Chuyển khoản ngân hàng hoặc qua cổng thanh toán',
+      onPress: () => router.push('/wallet/deposit'),
+    },
+    {
+      icon: <ArrowUpRight color="#2563EB" size={18} />,
+      label: 'Rút tiền về tài khoản',
+      subtitle: 'Rút tiền về tài khoản ngân hàng chính chủ',
+      onPress: () => router.push('/wallet/withdraw'),
+    },
+    {
+      icon: <Landmark color="#8B5CF6" size={18} />,
+      label: 'Tài khoản ngân hàng liên kết',
+      subtitle: 'Quản lý tài khoản nhận tiền rút',
+      onPress: () => router.push('/wallet/bank-accounts'),
+    },
+    {
+      icon: <ShieldCheck color="#6B7280" size={18} />,
+      label: 'Hạn mức giao dịch',
+      value: '100.000.000 ₫/ngày',
+    },
+  ];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <StatusBar style="light" />
+
+      <GradientHeader
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
+        subtitle="Quản lý số dư, nạp tiền và rút tiền về tài khoản"
+        title="Ví & Nạp/rút tiền"
+      />
+
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 12,
+          paddingTop: 10,
+          paddingBottom: 24,
+          alignItems: 'center',
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+          {/* Card 1: Thẻ tổng quan số dư (Wallet Hero Card) */}
+          <View
+            style={{
+              backgroundColor: theme.input,
+              borderColor: theme.border,
+              borderRadius: 16,
+              borderWidth: 1,
+              padding: 16,
+              width: '100%',
+            }}
+          >
+            {/* Header Row */}
+            <View
+              style={{
+                alignItems: 'center',
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                marginBottom: 12,
+              }}
+            >
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                <View
+                  style={{
+                    backgroundColor: '#EFF6FF',
+                    borderRadius: 10,
+                    marginRight: 12,
+                    padding: 8,
+                  }}
+                >
+                  <WalletCards color="#2563EB" size={20} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                    Ví thanh toán P2P
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
+                    Tài khoản khả dụng
+                  </AppText>
+                </View>
+              </View>
+              <View
+                style={{
+                  backgroundColor: isVerified ? '#10B98118' : '#F59E0B18',
+                  borderColor: isVerified ? '#10B981' : '#F59E0B',
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                }}
+              >
+                <AppText
+                  style={{ color: isVerified ? '#10B981' : '#F59E0B', fontSize: 11, fontWeight: '600' }}
+                  variant="caption"
+                >
+                  {isVerified ? 'Đã xác thực' : 'Chờ eKYC'}
+                </AppText>
+              </View>
+            </View>
+
+            {/* Solid separator */}
+            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 16 }} />
+
+            {/* Total Balance Area */}
+            <View style={{ alignItems: 'center', marginVertical: 4 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+                <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
+                  Tổng số dư khả dụng
+                </AppText>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => setShowBalance(!showBalance)}>
+                  {showBalance ? <Eye color="#6B7280" size={16} /> : <EyeOff color="#6B7280" size={16} />}
+                </TouchableOpacity>
+              </View>
+
+              <AppText style={{ color: theme.primary, fontSize: 30, fontWeight: '800', marginTop: 4 }}>
+                {showBalance ? '0 ₫' : '•••••••• ₫'}
+              </AppText>
+
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 16, marginTop: 12 }}>
+                <View style={{ alignItems: 'center' }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+                    Khả dụng
+                  </AppText>
+                  <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
+                    {showBalance ? '0 ₫' : '•••• ₫'}
+                  </AppText>
+                </View>
+                <View style={{ height: 20, width: 1, backgroundColor: theme.border }} />
+                <View style={{ alignItems: 'center' }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+                    Đang đầu tư
+                  </AppText>
+                  <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
+                    {showBalance ? '0 ₫' : '•••• ₫'}
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            {/* Dashed Separator */}
+            <View
+              style={{
+                borderBottomWidth: 1,
+                borderBottomColor: theme.border,
+                borderStyle: 'dashed',
+                marginVertical: 16,
+              }}
+            />
+
+            {/* Action Buttons Grid */}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+              {walletActions.map((action, idx) => (
+                <TouchableOpacity
+                  key={idx}
+                  activeOpacity={0.7}
+                  onPress={action.onPress}
+                  style={{ alignItems: 'center', gap: 6 }}
+                >
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      backgroundColor: action.bgColor,
+                      borderRadius: 14,
+                      height: 48,
+                      justifyContent: 'center',
+                      width: 48,
+                    }}
+                  >
+                    {action.icon}
+                  </View>
+                  <AppText style={{ fontSize: 12, fontWeight: '600' }} variant="caption">
+                    {action.label}
+                  </AppText>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          {/* Card 2: Tiện ích & Dịch vụ ví */}
+          <View
+            style={{
+              backgroundColor: theme.input,
+              borderColor: theme.border,
+              borderRadius: 16,
+              borderWidth: 1,
+              padding: 16,
+              width: '100%',
+            }}
+          >
+            {/* Header Row */}
+            <View
+              style={{
+                alignItems: 'center',
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                marginBottom: 12,
+              }}
+            >
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                <View
+                  style={{
+                    backgroundColor: '#EFF6FF',
+                    borderRadius: 10,
+                    marginRight: 12,
+                    padding: 8,
+                  }}
+                >
+                  <Settings color="#2563EB" size={20} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                    Dịch vụ & Tiện ích ví
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
+                    Nạp rút và quản lý tài khoản liên kết
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            {/* Solid separator */}
+            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
+
+            {/* Utility Rows */}
+            {utilityRows.map((row, index) => (
+              <View key={index}>
+                <TouchableOpacity
+                  activeOpacity={row.onPress ? 0.7 : 1}
+                  disabled={!row.onPress}
+                  onPress={row.onPress}
+                  style={{
+                    alignItems: 'center',
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    paddingVertical: 12,
+                  }}
+                >
+                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, flex: 1 }}>
+                    {row.icon}
+                    <View style={{ flex: 1 }}>
+                      <AppText style={{ fontSize: 14 }} variant="body">
+                        {row.label}
+                      </AppText>
+                      {row.subtitle ? (
+                        <AppText color="mutedForeground" style={{ fontSize: 11, marginTop: 1 }} variant="caption">
+                          {row.subtitle}
+                        </AppText>
+                      ) : null}
+                    </View>
+                  </View>
+                  {row.value ? (
+                    <AppText style={{ fontSize: 13, fontWeight: '600' }} variant="bodyStrong">
+                      {row.value}
+                    </AppText>
+                  ) : (
+                    <ChevronRight color="#9CA3AF" size={18} />
+                  )}
+                </TouchableOpacity>
+                {index < utilityRows.length - 1 ? (
+                  <View
+                    style={{
+                      borderBottomWidth: 1,
+                      borderBottomColor: theme.border,
+                      borderStyle: 'dashed',
+                    }}
+                  />
+                ) : null}
+              </View>
+            ))}
+          </View>
+
+          {/* Card 3: Lịch sử nạp/rút gần đây */}
+          <View
+            style={{
+              backgroundColor: theme.input,
+              borderColor: theme.border,
+              borderRadius: 16,
+              borderWidth: 1,
+              padding: 16,
+              width: '100%',
+            }}
+          >
+            {/* Header Row */}
+            <View
+              style={{
+                alignItems: 'center',
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                marginBottom: 12,
+              }}
+            >
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                <View
+                  style={{
+                    backgroundColor: '#EFF6FF',
+                    borderRadius: 10,
+                    marginRight: 12,
+                    padding: 8,
+                  }}
+                >
+                  <Receipt color="#2563EB" size={20} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                    Giao dịch gần đây
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
+                    Nhật ký nạp và rút tiền
+                  </AppText>
+                </View>
+              </View>
+              <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/(app)/(tabs)/transactions')}>
+                <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '600' }} variant="caption">
+                  Xem tất cả
+                </AppText>
+              </TouchableOpacity>
+            </View>
+
+            {/* Solid separator */}
+            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
+
+            {/* Payment List Content */}
+            {paymentsResource.loading ? (
+              <LoadingState />
+            ) : paymentsResource.error ? (
+              <ErrorState message={apiErrorMessage(paymentsResource.error)} onRetry={paymentsResource.reload} />
+            ) : paymentsResource.data?.length ? (
+              (() => {
+                const payments = paymentsResource.data;
+                return payments.slice(0, 5).map((payment, index) => (
+                  <View key={payment.id || index}>
+                    <View
+                      style={{
+                        alignItems: 'center',
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        paddingVertical: 12,
+                      }}
+                    >
+                      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                        <CircleDollarSign color="#2563EB" size={20} />
+                        <View>
+                          <AppText style={{ fontSize: 13, fontWeight: '600' }} variant="body">
+                            {payment.type}
+                          </AppText>
+                          <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+                            {new Date(payment.createdAt).toLocaleString('vi-VN')}
+                          </AppText>
+                        </View>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                          {formatSignedVnd(-Number(payment.amount))}
+                        </AppText>
+                        <StatusBadge label={payment.status} tone={payment.status === 'COMPLETED' ? 'success' : 'warning'} />
+                      </View>
+                    </View>
+                    {index < Math.min(payments.length, 5) - 1 ? (
+                      <View
+                        style={{
+                          borderBottomWidth: 1,
+                          borderBottomColor: theme.border,
+                          borderStyle: 'dashed',
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                ));
+              })()
+            ) : (
+              <EmptyState message="Bạn chưa thực hiện giao dịch nạp/rút nào." title="Chưa có giao dịch" />
+            )}
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
 }
 
 export function TransactionsScreen() {
@@ -64,7 +488,7 @@ export function NotificationsScreen() {
   return <AppScreen title="Thông báo" subtitle="Thông báo được tải từ API.">{resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : resource.data?.length ? resource.data.map((notification) => <InfoCard key={notification.id}><ListRow icon={Bell} subtitle={notification.body} title={notification.title} value={notification.readAt ? 'Đã đọc' : 'Mới'} /><AppText color="mutedForeground" variant="caption">{new Date(notification.createdAt).toLocaleString('vi-VN')}</AppText></InfoCard>) : <EmptyState message="Không có thông báo mới." title="Thông báo trống" />}</AppScreen>;
 }
 
-function GradientHeader({
+export function GradientHeader({
   title,
   subtitle,
   onBack,
