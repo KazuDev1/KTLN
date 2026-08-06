@@ -5,7 +5,15 @@ import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import * as ImagePicker from 'expo-image-picker';
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
-type LivenessResult = { faceMatchScore: number; passed: boolean; failedImageIndices?: number[] };
+export type LivenessResult = {
+  faceMatchScore: number;
+  faceMatched?: boolean;
+  failureReasons?: string[];
+  failedImageIndices?: number[];
+  livenessPassed?: boolean;
+  passed?: boolean;
+  verificationStatus?: 'failed' | 'success';
+};
 export type SelfieSubmission = { profile: EkycProfile; result: LivenessResult };
 
 type ApiProfile = {
@@ -22,8 +30,19 @@ type ApiProfile = {
   nationality?: string | null;
   permanentAddress?: string | null;
   rejectionReason?: string | null;
+  livenessPassed?: boolean;
   status: string;
 };
+
+/** The server response is the only authority for completing face verification. */
+export function isLivenessVerified(result: LivenessResult): boolean {
+  return (
+    result.verificationStatus === 'success' &&
+    result.passed === true &&
+    result.livenessPassed === true &&
+    result.faceMatched === true
+  );
+}
 
 function emptyProfile(user: AuthUser): EkycProfile {
   return {
@@ -74,7 +93,9 @@ function toIso(value: string | null | undefined): string {
 }
 
 function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfile): EkycProfile {
-  const base = current ?? emptyProfile(user);
+  // A profile in the in-memory store belongs to one account only. Never carry
+  // local document URIs or completion flags into a newly authenticated user.
+  const base = current?.userId === user.id ? current : emptyProfile(user);
   const status = mapStatus(source.status);
 
   // Preserve local URIs (file://) — these are authoritative for display right after capture.
@@ -86,9 +107,11 @@ function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfi
     frontDocumentUri: base.frontDocumentUri,
     selfieUri: base.selfieUri,
     // Remote availability — sourced from server truth
-    backRemoteAvailable: Boolean(base.backRemoteAvailable || source.hasBackDocument),
-    frontRemoteAvailable: Boolean(base.frontRemoteAvailable || source.hasFrontDocument),
-    selfieRemoteAvailable: Boolean(base.selfieRemoteAvailable || source.hasSelfieDocument),
+    backRemoteAvailable: source.hasBackDocument === true,
+    frontRemoteAvailable: source.hasFrontDocument === true,
+    selfieRemoteAvailable: source.hasSelfieDocument === true,
+    // Uploaded selfie files are not evidence of a completed face verification.
+    livenessCompleted: source.livenessPassed === true,
     // Text data from server
     citizenId: source.citizenId ?? '',
     citizenIdIssuedDate: toIso(source.issueDate),
@@ -122,6 +145,7 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     if (!permission.granted) throw new Error('CAMERA_PERMISSION_DENIED');
     result = await ImagePicker.launchCameraAsync({
       allowsEditing: false,
+      base64: true,
       cameraType: ImagePicker.CameraType.back,
       mediaTypes: ['images'],
       quality: 0.85,
@@ -131,12 +155,14 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     if (!permission.granted) throw new Error('GALLERY_PERMISSION_DENIED');
     result = await ImagePicker.launchImageLibraryAsync({
       allowsEditing: false,
+      base64: true,
       mediaTypes: ['images'],
       quality: 0.85,
     });
   }
   if (result.canceled || !result.assets[0]) throw new Error('EKYC_CAPTURE_CANCELLED');
   const asset = result.assets[0];
+  const side = path.endsWith('/front') ? 'front' : 'back';
   const form = new FormData();
   form.append('file', {
     name: asset.fileName ?? 'ekyc.jpg',
@@ -145,10 +171,20 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
   } as never);
   try {
     await request(path, { body: form, method: 'POST' });
+    console.log('[ekyc.document] upload completed', { side, transport: 'multipart' });
   } catch (error) {
     if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
       await request('/api/v1/ekyc/sessions', { method: 'POST' });
       await request(path, { body: form, method: 'POST' });
+    } else if (asset.base64 && error instanceof TypeError) {
+      // Android native fetch can reject multipart file:// bodies before they
+      // leave the device. Send JSON Base64 through the same authenticated API.
+      console.warn('[ekyc.document] multipart upload failed; retrying Base64', { side });
+      await request(`/api/v1/ekyc/documents/${side}/base64`, {
+        body: JSON.stringify({ image: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg' }),
+        method: 'POST',
+      });
+      console.log('[ekyc.document] upload completed', { side, transport: 'base64' });
     } else {
       throw error;
     }
@@ -157,7 +193,8 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
 }
 
 async function profileFor(user: AuthUser, current?: EkycProfile): Promise<EkycProfile> {
-  const existing = current ?? useEkycStore.getState().profile ?? undefined;
+  const stored = current ?? useEkycStore.getState().profile ?? undefined;
+  const existing = stored?.userId === user.id ? stored : undefined;
   try {
     return mergeApiProfile(user, await request<ApiProfile>('/api/v1/ekyc/profile'), existing);
   } catch (error) {
@@ -179,22 +216,82 @@ export function getDocumentStreamPath(side: 'front' | 'back' | 'selfie'): string
 
 async function uploadImageUris(path: string, uris: string[]): Promise<LivenessResult> {
   const form = new FormData();
-  uris.forEach((uri, idx) => {
-    form.append('file', {
-      name: `selfie_${idx + 1}.jpg`,
-      type: 'image/jpeg',
-      uri,
-    } as never);
+  console.log('[ekyc.liveness] upload started', {
+    photoCount: uris.length,
+    uriSchemes: uris.map((uri) => uri.split(':', 1)[0] || 'unknown'),
   });
   try {
-    return await request<LivenessResult>(path, { body: form, method: 'POST' });
+    for (const [index, uri] of uris.entries()) {
+      // Expo Camera returns file:// URIs. Converting them to Blobs avoids an
+      // Android native-fetch failure that can occur with URI object parts.
+      const fileResponse = await fetch(uri);
+      if (!fileResponse.ok) throw new Error(`SELFIE_FILE_UNREADABLE_${index + 1}`);
+      const source = await fileResponse.blob();
+      const blob = source.type === 'image/jpeg'
+        ? source
+        : new Blob([source], { type: 'image/jpeg' });
+      form.append('file', blob, `selfie_${index + 1}.jpg`);
+      console.log('[ekyc.liveness] selfie payload prepared', {
+        byteSize: blob.size,
+        index: index + 1,
+        mimeType: blob.type || 'image/jpeg',
+      });
+    }
+  } catch (error) {
+    console.warn('[ekyc.liveness] failed to prepare selfie payload', {
+      reason: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
+    });
+    throw error;
+  }
+  try {
+    const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
+    console.log('[ekyc.liveness] server response received', {
+      faceMatched: result.faceMatched === true,
+      livenessPassed: result.livenessPassed === true,
+      verificationStatus: result.verificationStatus ?? 'invalid',
+    });
+    return result;
   } catch (error) {
     if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
       await request('/api/v1/ekyc/sessions', { method: 'POST' });
-      return request<LivenessResult>(path, { body: form, method: 'POST' });
-    } else {
+      const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
+      console.log('[ekyc.liveness] server response received', {
+        faceMatched: result.faceMatched === true,
+        livenessPassed: result.livenessPassed === true,
+        verificationStatus: result.verificationStatus ?? 'invalid',
+      });
+      return result;
+    }
+    console.warn('[ekyc.liveness] upload failed', {
+      reason: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
+      stage: 'multipart-request',
+    });
+    throw error;
+  }
+}
+
+async function uploadSelfieBase64(images: string[]): Promise<LivenessResult> {
+  console.log('[ekyc.liveness] Base64 upload started', {
+    encodedByteSizes: images.map((image) => image.length),
+    photoCount: images.length,
+  });
+  const submit = () => request<LivenessResult>('/api/v1/ekyc/selfie/base64', {
+    body: JSON.stringify({ images }),
+    method: 'POST',
+  });
+
+  try {
+    return await submit();
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== 'EKYC_SESSION_NOT_FOUND') {
       throw error;
     }
+
+    // Sessions expire after a short period. Create a fresh session, then the
+    // backend safely reuses the account's stored front CCCD for face matching.
+    console.log('[ekyc.liveness] session expired; creating a new session and retrying');
+    await request('/api/v1/ekyc/sessions', { method: 'POST' });
+    return submit();
   }
 }
 
@@ -234,6 +331,22 @@ export const ekycService = {
     return updated;
   },
 
+  async extractFrontOcr(profile: EkycProfile) {
+    return mergeApiProfile(
+      { id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status },
+      await request<ApiProfile>('/api/v1/ekyc/ocr/front', { method: 'POST' }),
+      profile,
+    );
+  },
+
+  async extractBackOcr(profile: EkycProfile) {
+    return mergeApiProfile(
+      { id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status },
+      await request<ApiProfile>('/api/v1/ekyc/ocr/back', { method: 'POST' }),
+      profile,
+    );
+  },
+
   async extractDocumentData(profile: EkycProfile) {
     return mergeApiProfile(
       { id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status },
@@ -242,15 +355,22 @@ export const ekycService = {
     );
   },
 
-  async submitSelfie(profile: EkycProfile): Promise<SelfieSubmission> {
+  async submitSelfie(profile: EkycProfile, selfieBase64?: string[]): Promise<SelfieSubmission> {
     const uris = profile.selfieUris?.length
       ? profile.selfieUris
       : profile.selfieUri
         ? [profile.selfieUri]
         : [];
     if (!uris.length) throw new Error('EKYC_SELFIE_REQUIRED');
-    const result = await uploadImageUris('/api/v1/ekyc/selfie', uris);
-    const updated: EkycProfile = { ...profile, selfieUri: uris[0], selfieRemoteAvailable: true };
+    const result = selfieBase64?.length === uris.length
+      ? await uploadSelfieBase64(selfieBase64)
+      : await uploadImageUris('/api/v1/ekyc/selfie', uris);
+    const updated: EkycProfile = {
+      ...profile,
+      livenessCompleted: isLivenessVerified(result),
+      selfieUri: uris[0],
+      selfieRemoteAvailable: true,
+    };
     useEkycStore.getState().setProfile(updated);
     return { profile: updated, result };
   },

@@ -16,6 +16,8 @@ services:
       - OPENBLAS_NUM_THREADS=1
       - VECLIB_MAXIMUM_THREADS=1
       - NUMEXPR_NUM_THREADS=1
+      # Development-only threshold. Production keeps the model default (0.85).
+      - EKYC_FACE_MATCH_EUCLIDEAN_THRESHOLD=1.45
     volumes:
       - .:/app
       - ./ekyc/models/weights:/app/ekyc/models/weights:ro

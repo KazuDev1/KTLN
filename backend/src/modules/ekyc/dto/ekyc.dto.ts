@@ -1,5 +1,8 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsDate,
   IsOptional,
@@ -60,6 +63,24 @@ export class ProviderWebhookDto {
   @IsOptional()
   @IsString()
   rejectionCode?: string;
+}
+
+export class SelfieBase64Dto {
+  @IsArray()
+  @ArrayMinSize(3)
+  @ArrayMaxSize(3)
+  @IsString({ each: true })
+  @MaxLength(3_000_000, { each: true })
+  images!: string[];
+}
+
+export class DocumentBase64Dto {
+  @IsString()
+  @MaxLength(15_000_000)
+  image!: string;
+
+  @IsIn(['image/jpeg', 'image/png', 'image/webp'])
+  mimeType!: 'image/jpeg' | 'image/png' | 'image/webp';
 }
 
 export class EkycDecisionDto {

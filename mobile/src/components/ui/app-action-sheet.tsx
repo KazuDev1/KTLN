@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight, ShieldCheck, X } from 'lucide-react-native';
 import { ReactNode, useEffect, useRef } from 'react';
-import { Animated, Image, ImageSourcePropType, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Image, ImageSourcePropType, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -60,11 +60,48 @@ export function AppActionSheet({
     }).start();
   }, [translateY, visible]);
 
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return gestureState.dy > 10 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx);
+      },
+      onMoveShouldSetPanResponderCapture: (_, gestureState) => {
+        return gestureState.dy > 10 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx);
+      },
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dy > 0) {
+          translateY.setValue(gestureState.dy);
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dy > 150 || gestureState.vy > 1.2) {
+          Animated.timing(translateY, {
+            toValue: 520,
+            duration: 250,
+            useNativeDriver: true,
+          }).start(() => {
+            onClose();
+          });
+        } else {
+          Animated.spring(translateY, {
+            damping: 22,
+            mass: 0.82,
+            stiffness: 220,
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
   return (
-    <Modal animationType="fade" onRequestClose={onClose} statusBarTranslucent transparent visible={visible}>
+    <Modal animationType="fade" navigationBarTranslucent onRequestClose={onClose} statusBarTranslucent transparent visible={visible}>
       <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
         <Pressable accessibilityRole="button" onPress={onClose} style={StyleSheet.absoluteFill} />
         <Animated.View
+          {...panResponder.panHandlers}
           style={[
             styles.sheet,
             {
@@ -81,7 +118,7 @@ export function AppActionSheet({
                 {title}
               </AppText>
               {description ? (
-              <AppText color="mutedForeground" numberOfLines={1} style={styles.description} variant="body">
+                <AppText color="mutedForeground" numberOfLines={1} style={styles.description} variant="body">
                   {description}
                 </AppText>
               ) : null}
@@ -93,7 +130,7 @@ export function AppActionSheet({
               onPress={onClose}
               style={[styles.closeButton, { backgroundColor: theme.primaryLight, borderColor: `${theme.primary}24` }]}
             >
-              <X color={theme.primary} size={22} strokeWidth={2.5} />
+              <X color={theme.primary} size={18} strokeWidth={2.5} />
             </Pressable>
           </View>
 
@@ -137,9 +174,6 @@ export function AppActionSheet({
                       ) : null}
                     </View>
                     <Image accessibilityIgnoresInvertColors source={action.illustration} style={styles.illustration} />
-                    <View style={[styles.chevron, { backgroundColor: theme.surfaceElevated, borderColor: `${accent}20` }]}>
-                      <ChevronRight color={accent} size={21} strokeWidth={2.6} />
-                    </View>
                   </LinearGradient>
                 </AnimatedPressable>
               );
@@ -161,12 +195,6 @@ export function AppActionSheet({
               </View>
             </View>
           ) : null}
-
-          <Pressable accessibilityRole="button" onPress={onClose} style={[styles.cancel, { borderColor: theme.border }]}>
-            <AppText color="primary" style={styles.cancelLabel} variant="bodyStrong">
-              {cancelLabel}
-            </AppText>
-          </Pressable>
         </Animated.View>
       </View>
     </Modal>
@@ -178,32 +206,28 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
-    gap: spacing.md,
     maxWidth: 620,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     width: '100%',
   },
-  handle: { alignSelf: 'center', borderRadius: 999, height: 5, width: 48 },
-  header: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.xs },
-  headerCopy: { flex: 1, gap: 4, paddingTop: 4 },
-  title: { fontSize: 22, letterSpacing: -0.4 },
+  handle: { alignSelf: 'center', borderRadius: 999, height: 5, width: 48, marginBottom: 8 },
+  header: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.xs, marginBottom: 12 },
+  headerCopy: { flex: 1, gap: 4 },
+  title: { fontSize: 18, letterSpacing: -0.4 },
   description: { fontSize: 13, lineHeight: 18 },
-  closeButton: { alignItems: 'center', borderRadius: 22, borderWidth: 1, height: 44, justifyContent: 'center', width: 44 },
-  actions: { gap: spacing.sm },
-  action: { borderRadius: radii.lg, borderWidth: 1, overflow: 'hidden' },
-  actionGradient: { alignItems: 'center', flexDirection: 'row', height: 110, overflow: 'hidden', paddingLeft: spacing.md },
-  actionCopy: { flex: 1, gap: 4, maxWidth: '56%', zIndex: 1 },
+  closeButton: { alignItems: 'center', borderRadius: 16, borderWidth: 1, height: 32, justifyContent: 'center', width: 32 },
+  actions: { gap: 8, marginBottom: 8 },
+  action: { borderRadius: radii.md, borderWidth: 1, overflow: 'hidden' },
+  actionGradient: { alignItems: 'center', flexDirection: 'row', height: 106, overflow: 'hidden', paddingLeft: 16, justifyContent: 'space-between' },
+  actionCopy: { flex: 1, gap: 4, maxWidth: '60%', zIndex: 1 },
   actionLabel: { fontSize: 16, letterSpacing: -0.2 },
   actionDescription: { fontSize: 12, lineHeight: 17 },
   badge: { alignSelf: 'flex-start', borderRadius: 999, marginTop: 3, paddingHorizontal: 9, paddingVertical: 3 },
-  illustration: { height: 106, marginRight: -12, resizeMode: 'contain', width: 132 },
-  chevron: { alignItems: 'center', borderRadius: 22, borderWidth: 1, height: 44, justifyContent: 'center', marginRight: spacing.sm, width: 44, zIndex: 2 },
+  illustration: { height: 92, marginRight: -8, resizeMode: 'contain', width: 114 },
   securityNotice: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, padding: spacing.sm },
   securityIcon: { alignItems: 'center', borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
   securityCopy: { flex: 1, gap: 2 },
   securityTitle: { fontSize: 14 },
   securityDescription: { fontSize: 11, lineHeight: 16 },
-  cancel: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, minHeight: 50, justifyContent: 'center' },
-  cancelLabel: { fontSize: 16 },
 });

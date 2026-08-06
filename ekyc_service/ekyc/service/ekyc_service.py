@@ -395,6 +395,7 @@ class EKYCService:
             print(f"Processing {len(portrait_paths)} portrait images")
             
             face_crops = []
+            face_frames = []
             landmarks_list = []
             best_face = None
             max_box_area = 0
@@ -416,6 +417,7 @@ class EKYCService:
                 
                 if face_crop.size > 0:
                     face_crops.append(face_crop)
+                    face_frames.append(frame)
                     
                     if landmarks is not None and len(landmarks) > 0:
                         landmarks_list.append(landmarks[0])
@@ -461,10 +463,15 @@ class EKYCService:
                 }
             
             cccd_rgb = cv.cvtColor(cccd_image, cv.COLOR_BGR2RGB)
-            best_face_rgb = cv.cvtColor(best_face, cv.COLOR_BGR2RGB)
+            # Use the full straight-facing frame for both inputs. FaceVerifier
+            # then applies the same MTCNN detect/align pipeline to selfie and
+            # CCCD rather than comparing an unaligned YuNet crop to an aligned
+            # CCCD crop.
+            matching_frame = face_frames[0] if face_frames else best_face
+            matching_frame_rgb = cv.cvtColor(matching_frame, cv.COLOR_BGR2RGB)
             
             try:
-                match = self.res.verifier.verify(best_face_rgb, cccd_rgb, face1_extracted=True)
+                match = self.res.verifier.verify(matching_frame_rgb, cccd_rgb)
             except Exception as e:
                 print(f"Face matching error: {e}")
                 return {

@@ -91,12 +91,27 @@ export interface EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData>;
+  extractFrontDocumentData(input: {
+    frontDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>>;
+  extractBackDocumentData(input: {
+    backDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>>;
   submitLiveness(input: {
     frontDocumentReference: string;
     providerSessionId: string;
     selfieReference: string;
     selfieReferences?: string[];
-  }): Promise<{ faceMatchScore: number; passed: boolean; failedImageIndices?: number[] }>;
+  }): Promise<{
+    faceMatchScore: number;
+    faceMatched: boolean;
+    failureReason?: string;
+    livenessPassed: boolean;
+    passed: boolean;
+    failedImageIndices?: number[];
+  }>;
 }
 
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');

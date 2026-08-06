@@ -1507,16 +1507,19 @@ export function SecurityScreen() {
                     backgroundColor: '#EFF6FF',
                     borderRadius: 10,
                     marginRight: 12,
-                    padding: 8,
+                    padding: 4,
                   }}
                 >
-                  <LockKeyhole color="#2563EB" size={20} />
+                  <Image
+                    source={require('../../../../assets/illustrations/profile_settings_icon.png')}
+                    style={{ height: 26, width: 26 }}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
                     Mật khẩu & Mã PIN
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
                     Quản lý thông tin bảo vệ tài khoản
                   </AppText>
                 </View>
@@ -1796,7 +1799,7 @@ export function ChangePasswordScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+        <View style={{ width: '100%', maxWidth: 440, gap: 6 }}>
           {/* Card: Form đổi mật khẩu */}
           <View
             style={{
@@ -1804,7 +1807,9 @@ export function ChangePasswordScreen() {
               borderColor: theme.border,
               borderRadius: 16,
               borderWidth: 1,
-              padding: 16,
+              paddingHorizontal: 10,
+              paddingTop: 12,
+              paddingBottom: 10,
               width: '100%',
             }}
           >
@@ -1823,16 +1828,19 @@ export function ChangePasswordScreen() {
                     backgroundColor: '#EFF6FF',
                     borderRadius: 10,
                     marginRight: 12,
-                    padding: 8,
+                    padding: 4,
                   }}
                 >
-                  <LockKeyhole color="#2563EB" size={20} />
+                  <Image
+                    source={require('../../../../assets/illustrations/profile_settings_icon.png')}
+                    style={{ height: 26, width: 26 }}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
                     {t('settings.security.changePassword.cardTitle')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
                     {t('settings.security.changePassword.cardSubtitle')}
                   </AppText>
                 </View>
@@ -1849,6 +1857,7 @@ export function ChangePasswordScreen() {
                 onChangeText={setCurrentPassword}
                 placeholder={t('settings.security.changePassword.currentPasswordPlaceholder')}
                 secureTextEntry
+                style={{ fontSize: typography.fontSize.base }}
                 value={currentPassword}
               />
               <AppInput
@@ -1856,6 +1865,7 @@ export function ChangePasswordScreen() {
                 onChangeText={setNewPassword}
                 placeholder={t('settings.security.changePassword.newPasswordPlaceholder')}
                 secureTextEntry
+                style={{ fontSize: typography.fontSize.base }}
                 value={newPassword}
               />
               <AppInput
@@ -1863,6 +1873,7 @@ export function ChangePasswordScreen() {
                 onChangeText={setConfirmPassword}
                 placeholder={t('settings.security.changePassword.confirmPasswordPlaceholder')}
                 secureTextEntry
+                style={{ fontSize: typography.fontSize.base }}
                 value={confirmPassword}
               />
 
@@ -1889,7 +1900,6 @@ export function TransactionPinScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
-  const [currentPassword, setCurrentPassword] = useState('');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState<string>();
@@ -1901,7 +1911,7 @@ export function TransactionPinScreen() {
     setSaving(true);
     setError(undefined);
     try {
-      await accountSecurityApi.setTransactionPin({ confirmPin, currentPassword, pin });
+      await accountSecurityApi.setTransactionPin({ confirmPin, currentPassword: '', pin });
       router.back();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('settings.security.transactionPin.errorSubmit'));
@@ -1929,7 +1939,7 @@ export function TransactionPinScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+        <View style={{ width: '100%', maxWidth: 440, gap: 6 }}>
           {/* Card: Form thiết lập PIN */}
           <View
             style={{
@@ -1937,7 +1947,9 @@ export function TransactionPinScreen() {
               borderColor: theme.border,
               borderRadius: 16,
               borderWidth: 1,
-              padding: 16,
+              paddingHorizontal: 10,
+              paddingTop: 12,
+              paddingBottom: 10,
               width: '100%',
             }}
           >
@@ -1956,16 +1968,19 @@ export function TransactionPinScreen() {
                     backgroundColor: '#EFF6FF',
                     borderRadius: 10,
                     marginRight: 12,
-                    padding: 8,
+                    padding: 4,
                   }}
                 >
-                  <KeyRound color="#2563EB" size={20} />
+                  <Image
+                    source={require('../../../../assets/illustrations/profile_settings_icon.png')}
+                    style={{ height: 26, width: 26 }}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
                     {t('settings.security.transactionPin.cardTitle')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
                     {t('settings.security.transactionPin.cardSubtitle')}
                   </AppText>
                 </View>
@@ -1978,19 +1993,13 @@ export function TransactionPinScreen() {
             {/* Form Inputs */}
             <View style={{ gap: 12 }}>
               <AppInput
-                label={t('settings.security.transactionPin.currentPassword')}
-                onChangeText={setCurrentPassword}
-                placeholder={t('settings.security.transactionPin.currentPasswordPlaceholder')}
-                secureTextEntry
-                value={currentPassword}
-              />
-              <AppInput
                 keyboardType="number-pad"
                 label={t('settings.security.transactionPin.newPin')}
                 maxLength={6}
                 onChangeText={setPin}
                 placeholder={t('settings.security.transactionPin.newPinPlaceholder')}
                 secureTextEntry
+                style={{ fontSize: typography.fontSize.base }}
                 value={pin}
               />
               <AppInput
@@ -2000,13 +2009,14 @@ export function TransactionPinScreen() {
                 onChangeText={setConfirmPin}
                 placeholder={t('settings.security.transactionPin.confirmPinPlaceholder')}
                 secureTextEntry
+                style={{ fontSize: typography.fontSize.base }}
                 value={confirmPin}
               />
 
               <ErrorMessage message={error} />
 
               <AppButton
-                disabled={!currentPassword || pin.length !== 6 || confirmPin.length !== 6}
+                disabled={pin.length !== 6 || confirmPin.length !== 6}
                 loading={saving}
                 onPress={() => void submit()}
                 style={{ marginTop: 8 }}
@@ -2028,9 +2038,115 @@ export function BankAccountsScreen() {
   const { t } = useI18n();
   return <UnsupportedFeature message={t('settings.placeholders.bankMsg')} title={t('settings.placeholders.bankTitle')} />; 
 }
-export function LegalScreen({ title }: { title: string; kind: 'privacy' | 'terms' }) { 
+export function LegalScreen({ title, kind }: { title: string; kind: 'privacy' | 'terms' }) {
   const { t } = useI18n();
-  return <AppScreen title={title}><AppText color="mutedForeground" variant="body">{t('settings.placeholders.legalMsg')}</AppText></AppScreen>; 
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+
+  const termsContent = [
+    {
+      title: '1. Giới thiệu',
+      content: 'Chào mừng bạn đến với P2P Lending. Bằng việc đăng ký và sử dụng ứng dụng, bạn đồng ý tuân thủ và bị ràng buộc bởi các Điều khoản Sử dụng này.',
+    },
+    {
+      title: '2. Tài khoản & Bảo mật',
+      content: 'Bạn có trách nhiệm bảo mật thông tin tài khoản, mật khẩu và mã PIN giao dịch. Nền tảng sẽ không chịu trách nhiệm cho bất kỳ tổn thất nào phát sinh do việc bạn để lộ thông tin đăng nhập.',
+    },
+    {
+      title: '3. Quyền và Trách nhiệm',
+      content: 'P2P Lending hoạt động như một nền tảng công nghệ trung gian kết nối Người Vay và Nhà Đầu Tư. Chúng tôi không đảm bảo hoàn toàn về rủi ro vỡ nợ, mà chỉ cung cấp công cụ thẩm định và nhắc nhở thu hồi nợ.',
+    },
+    {
+      title: '4. Giải quyết tranh chấp',
+      content: 'Mọi tranh chấp phát sinh từ việc sử dụng ứng dụng hoặc các giao dịch vay vốn sẽ được ưu tiên giải quyết thông qua thương lượng hòa giải. Nếu không thành công, sự việc sẽ được đưa ra Tòa án nhân dân có thẩm quyền.',
+    },
+    {
+      title: '5. Sửa đổi điều khoản',
+      content: 'Chúng tôi có quyền sửa đổi Điều khoản Sử dụng này bất cứ lúc nào. Việc bạn tiếp tục sử dụng ứng dụng sau khi có thay đổi đồng nghĩa với việc bạn chấp nhận các điều khoản mới.',
+    },
+  ];
+
+  const privacyContent = [
+    {
+      title: '1. Thu thập dữ liệu',
+      content: 'Chúng tôi thu thập các thông tin cá nhân của bạn như CCCD, khuôn mặt (qua quá trình eKYC), số điện thoại và thông tin tài chính để thực hiện thẩm định rủi ro tín dụng.',
+    },
+    {
+      title: '2. Mục đích sử dụng',
+      content: 'Dữ liệu của bạn được sử dụng để xác minh danh tính, đánh giá điểm tín dụng, phòng chống gian lận và hỗ trợ kết nối với Nhà Đầu Tư phù hợp.',
+    },
+    {
+      title: '3. Bảo mật thông tin',
+      content: 'Chúng tôi cam kết bảo vệ dữ liệu cá nhân của bạn bằng các tiêu chuẩn mã hóa bảo mật cao nhất, và tuyệt đối không bán hoặc chia sẻ dữ liệu cho bên thứ ba vì mục đích tiếp thị.',
+    },
+    {
+      title: '4. Quyền của người dùng',
+      content: 'Bạn có quyền yêu cầu trích xuất dữ liệu, sửa đổi thông tin sai sót hoặc xóa vĩnh viễn tài khoản và dữ liệu cá nhân khỏi hệ thống của chúng tôi bất cứ lúc nào.',
+    },
+  ];
+
+  const content = kind === 'terms' ? termsContent : privacyContent;
+  const lastUpdated = kind === 'terms' ? '01/08/2026' : '05/08/2026';
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <StatusBar style="light" />
+
+      <GradientHeader
+        onBack={() => router.back()}
+        subtitle={`Cập nhật lần cuối: ${lastUpdated}`}
+        title={title}
+      />
+
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.lg,
+          paddingBottom: insets.bottom + spacing.xxxl,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Intro Banner */}
+        <View
+          style={{
+            backgroundColor: `${theme.primary}15`,
+            borderRadius: radii.lg,
+            padding: spacing.md,
+            marginBottom: spacing.xl,
+            borderLeftWidth: 4,
+            borderLeftColor: theme.primary,
+          }}
+        >
+          <AppText color="primary" style={{ fontSize: typography.fontSize.sm }} variant="bodyStrong">
+            Vui lòng đọc kỹ các điều khoản dưới đây trước khi sử dụng dịch vụ của chúng tôi.
+          </AppText>
+        </View>
+
+        {/* Sections */}
+        <View style={{ gap: spacing.xl }}>
+          {content.map((section, index) => (
+            <View key={index} style={{ gap: spacing.xs }}>
+              <AppText style={{ fontSize: 15, fontWeight: '700' }} variant="h4">
+                {section.title}
+              </AppText>
+              <AppText color="mutedForeground" style={{ fontSize: 12, lineHeight: 22, textAlign: 'justify' }} variant="body">
+                {section.content}
+              </AppText>
+            </View>
+          ))}
+        </View>
+
+        {/* Footer Note */}
+        <View style={{ marginTop: spacing.xxxl, alignItems: 'center', opacity: 0.5 }}>
+          <ShieldCheck color={theme.foreground} size={32} />
+          <AppText style={{ marginTop: spacing.sm, textAlign: 'center' }} variant="caption">
+            © 2026 P2P Lending.{'\n'}Bảo mật & An toàn tuyệt đối.
+          </AppText>
+        </View>
+      </ScrollView>
+    </View>
+  );
 }
 export function LanguageScreen() { 
   const { t } = useI18n();

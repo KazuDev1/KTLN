@@ -73,8 +73,10 @@ interface PythonOcrPayload {
 
 interface PythonLivenessPayload {
   results?: {
+    error?: string;
     face_matching?: boolean | { match_count?: number; matched?: boolean; total?: number };
     liveness?: boolean | { is_live?: boolean };
+    success?: boolean;
   };
 }
 
@@ -607,6 +609,76 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     private readonly storage: ObjectStorageService,
   ) {}
 
+  async extractFrontDocumentData(input: {
+    frontDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>> {
+    this.logger.log(
+      `[RemoteEkycProvider] Reading front object from storage. FrontRef: ${input.frontDocumentReference}`,
+    );
+    const front = await this.storage.readPrivateObject(input.frontDocumentReference);
+    
+    this.logger.log(
+      `[RemoteEkycProvider] Sending Front CCCD image to python eKYC service (/ekyc/frontID)...`,
+    );
+    const frontResponse = await this.requestMultipart<PythonOcrPayload>('/ekyc/frontID', 'frontID', front);
+    this.logger.log(
+      `[RemoteEkycProvider] Front CCCD raw OCR response: ${JSON.stringify(frontResponse)}`,
+    );
+    const frontData = this.extractOcrData(frontResponse);
+    
+    const extracted: Partial<ExtractedEkycData> = {
+      citizenId: this.optionalText(frontData, ['id_number', 'idNumber']),
+      dateOfBirth: this.parseOptionalDate(
+        this.optionalText(frontData, ['date_of_birth', 'dob']),
+      ),
+      fullName: this.optionalText(frontData, ['full_name', 'fullName']),
+      gender: this.optionalText(frontData, ['gender']),
+      nationality: this.optionalText(frontData, ['nationality']),
+      permanentAddress: this.optionalText(frontData, [
+        'place_of_residence',
+        'address',
+      ]),
+    };
+    this.logger.log(
+      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
+    );
+    return extracted;
+  }
+
+  async extractBackDocumentData(input: {
+    backDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>> {
+    this.logger.log(
+      `[RemoteEkycProvider] Reading back object from storage. BackRef: ${input.backDocumentReference}`,
+    );
+    const back = await this.storage.readPrivateObject(input.backDocumentReference);
+    
+    this.logger.log(
+      `[RemoteEkycProvider] Sending Back CCCD image to python eKYC service (/ekyc/backID)...`,
+    );
+    const backResponse = await this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back);
+    this.logger.log(
+      `[RemoteEkycProvider] Back CCCD raw OCR response: ${JSON.stringify(backResponse)}`,
+    );
+    const backData = this.extractOcrData(backResponse);
+    
+    const extracted: Partial<ExtractedEkycData> = {
+      issueDate: this.parseOptionalDate(
+        this.optionalText(backData, ['issue_date', 'init_date']),
+      ),
+      issuePlace: this.optionalText(backData, [
+        'issuing_authority',
+        'issuer',
+      ]),
+    };
+    this.logger.log(
+      `[RemoteEkycProvider] Extracted Back CCCD fields -> IssueDate: "${extracted.issueDate?.toISOString()}", IssuePlace: "${extracted.issuePlace}"`,
+    );
+    return extracted;
+  }
+
   async extractDocumentData(input: {
     backDocumentReference: string;
     frontDocumentReference: string;
@@ -666,7 +738,13 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     providerSessionId: string;
     selfieReference: string;
     selfieReferences?: string[];
-  }): Promise<{ faceMatchScore: number; passed: boolean }> {
+  }): Promise<{
+    faceMatchScore: number;
+    faceMatched: boolean;
+    failureReason?: string;
+    livenessPassed: boolean;
+    passed: boolean;
+  }> {
     const refs = input.selfieReferences?.length
       ? input.selfieReferences
       : [input.selfieReference];
@@ -678,13 +756,32 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     const result = await this.requestLiveness(front, selfies);
     const matching = result.results?.face_matching;
     const liveness = result.results?.liveness;
-    if (!matching || !liveness) this.rejected();
+    if (matching === undefined || liveness === undefined) {
+      this.logger.error(
+        `[RemoteEkycProvider] Invalid liveness response: hasResults=${Boolean(result.results)} ` +
+          `hasFaceMatching=${matching !== undefined} hasLiveness=${liveness !== undefined} ` +
+          `providerError=${result.results?.error ?? 'none'}`,
+      );
+      this.rejected();
+    }
     const matchingPassed = typeof matching === 'boolean' ? matching : matching.matched === true;
     const livenessPassed = typeof liveness === 'boolean' ? liveness : liveness.is_live === true;
     const total = typeof matching === 'boolean' ? 1 : matching.total ?? 0;
     const matchCount = typeof matching === 'boolean' ? (matching ? 1 : 0) : matching.match_count ?? 0;
+    const failureReason = !livenessPassed
+      ? result.results?.error ?? 'Không xác thực được tính sống động của khuôn mặt.'
+      : !matchingPassed
+        ? result.results?.error ?? 'Khuôn mặt chưa khớp với ảnh trên CCCD.'
+        : undefined;
+    this.logger.log(
+      `[RemoteEkycProvider] Liveness result livenessPassed=${livenessPassed} ` +
+        `faceMatched=${matchingPassed} portraitCount=${selfies.length}`,
+    );
     return {
       faceMatchScore: total > 0 ? (matchCount / total) * 100 : matchingPassed ? 100 : 0,
+      faceMatched: matchingPassed,
+      failureReason,
+      livenessPassed,
       passed: matchingPassed && livenessPassed,
     };
   }

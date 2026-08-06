@@ -141,7 +141,7 @@
         "active": "Đang hoạt động"
       },
       "changePassword": {
-        "title": "Đổi mật khẩu đăng nhập",
+        "title": "Đổi mật khẩu",
         "headerSubtitle": "Dùng mật khẩu mới mạnh để bảo vệ tài khoản",
         "cardTitle": "Thông tin mật khẩu",
         "cardSubtitle": "Mật khẩu mới cần tối thiểu 12 ký tự",

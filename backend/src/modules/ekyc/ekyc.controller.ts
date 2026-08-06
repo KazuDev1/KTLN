@@ -21,8 +21,10 @@ import { createLogger } from '@common/logger';
 import { EkycService } from './ekyc.service';
 import {
   ConsentDto,
+  DocumentBase64Dto,
   ProfileCorrectionDto,
   ProviderWebhookDto,
+  SelfieBase64Dto,
 } from './dto/ekyc.dto';
 
 @ApiBearerAuth()
@@ -92,6 +94,21 @@ export class EkycController {
   ) {
     return this.ekycService.uploadDocument(user.id, 'BACK', file);
   }
+  @Post('documents/:side/base64') documentBase64(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('side') side: 'front' | 'back',
+    @Body() input: DocumentBase64Dto,
+  ) {
+    const documentSide = side === 'front' ? 'FRONT' : 'BACK';
+    this.logger.log(`[POST /ekyc/documents/${side}/base64] userId=${user.id} received document image`);
+    return this.ekycService.uploadDocumentBase64(user.id, documentSide, input.image, input.mimeType);
+  }
+  @Post('ocr/front') ocrFront(@CurrentUser() user: AuthenticatedUser) {
+    return this.ekycService.extractOcrFront(user.id);
+  }
+  @Post('ocr/back') ocrBack(@CurrentUser() user: AuthenticatedUser) {
+    return this.ekycService.extractOcrBack(user.id);
+  }
   @Post('ocr') ocr(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.extractOcr(user.id);
   }
@@ -108,6 +125,13 @@ export class EkycController {
   ) {
     this.logger.log(`[POST /ekyc/selfie] userId=${user.id} received ${files?.length ?? 0} selfie image(s)`);
     return this.ekycService.liveness(user.id, files);
+  }
+  @Post('selfie/base64') selfieBase64(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: SelfieBase64Dto,
+  ) {
+    this.logger.log(`[POST /ekyc/selfie/base64] userId=${user.id} received ${input.images.length} selfie image(s)`);
+    return this.ekycService.livenessBase64(user.id, input.images);
   }
   @Post('consent') consent(
     @CurrentUser() user: AuthenticatedUser,

@@ -22,6 +22,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const currentUser = useAuthStore((state) => state.currentUser);
   const setHydratedSession = useAuthStore((state) => state.setHydratedSession);
   const isEkycHydrated = useEkycStore((state) => state.isHydrated);
+  const ekycProfile = useEkycStore((state) => state.profile);
   const setHydratedEkycProfile = useEkycStore((state) => state.setHydratedProfile);
   const clearEkyc = useEkycStore((state) => state.clear);
   const isAuthRoute = segments[0] === '(auth)';
@@ -57,6 +58,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return () => { mounted = false; };
     }
 
+    // Prevent a document preview from a previous account appearing while the
+    // new account's eKYC profile is still being fetched.
+    if (ekycProfile && ekycProfile.userId !== currentUser.id) {
+      clearEkyc();
+    }
+
     ekycService.getEkycStatus(currentUser).then((profile) => {
       if (mounted) setHydratedEkycProfile(profile);
     }).catch(() => {
@@ -64,7 +71,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     });
 
     return () => { mounted = false; };
-  }, [clearEkyc, currentUser, isHydrated, setHydratedEkycProfile]);
+  }, [clearEkyc, currentUser, ekycProfile, isHydrated, setHydratedEkycProfile]);
 
   useEffect(() => {
     if (!isHydrated || (isAuthenticated && !isEkycHydrated)) {

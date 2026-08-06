@@ -15,7 +15,6 @@ export type EkycStep =
   | 'introduction'
   | 'document-front'
   | 'document-back'
-  | 'ocr-processing'
   | 'review'
   | 'selfie-capture'
   | 'consent';
@@ -73,7 +72,6 @@ export const EKYC_STEPS: EkycStep[] = [
   'introduction',
   'document-front',
   'document-back',
-  'ocr-processing',
   'review',
   'selfie-capture',
   'consent',
