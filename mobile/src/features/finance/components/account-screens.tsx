@@ -667,7 +667,7 @@ export function ProfileScreen() {
     {
       icon: <Contact color="#6B7280" size={iconSizes.lg} />,
       label: 'Họ và tên',
-      value: profile?.fullName || currentUser?.fullName || 'Chưa cập nhật',
+      value: profile?.fullName || 'Chưa cập nhật',
     },
     {
       icon: <Phone color="#6B7280" size={iconSizes.lg} />,
@@ -677,7 +677,7 @@ export function ProfileScreen() {
     {
       icon: <IdCard color="#6B7280" size={iconSizes.lg} />,
       label: 'CMND/CCCD',
-      value: profile?.citizenId || 'Chưa liên kết',
+      value: profile?.citizenId || 'Chưa cập nhật',
     },
     {
       icon: <Calendar color="#6B7280" size={iconSizes.lg} />,

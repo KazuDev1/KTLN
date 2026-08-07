@@ -24,6 +24,8 @@ import {
   P2pUserDocument,
   RegistrationJob,
   UserDevice,
+  FineractClientMapping,
+  SavingsAccount,
 } from '@infra/database/schemas/database.schemas';
 import { P2pRoleCode } from '@infra/database/schemas/database.enums';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
@@ -69,6 +71,10 @@ export class P2pAuthService {
     private readonly auditLogs: Model<AuditLog>,
     @InjectModel(UserDevice.name)
     private readonly userDevices: Model<UserDevice>,
+    @InjectModel(FineractClientMapping.name)
+    private readonly fineractClients: Model<FineractClientMapping>,
+    @InjectModel(SavingsAccount.name)
+    private readonly savingsAccounts: Model<SavingsAccount>,
     @Inject(PASSWORD_HASHER) private readonly passwordHasher: PasswordHasher,
     @Inject(IDENTITY_PROVIDER)
     private readonly identityProvider: IdentityProviderClient,
@@ -185,14 +191,15 @@ export class P2pAuthService {
         ),
       ]);
 
-      const provisionedFineractClient = user.fineractClientId
+      const existingFineractClient = await this.fineractClients.findOne({ userId: user.id }).exec();
+      const provisionedFineractClient = existingFineractClient
         ? {
-            accountNo: user.fineractAccountNo ?? undefined,
-            activatedAt: user.fineractActivatedAt,
-            externalId: user.fineractExternalId ?? user.id,
-            id: user.fineractClientId,
-            officeId: user.fineractOfficeId,
-            status: user.fineractStatus,
+            accountNo: existingFineractClient.accountNo ?? undefined,
+            activatedAt: existingFineractClient.activatedAt,
+            externalId: existingFineractClient.externalId,
+            id: existingFineractClient.clientId,
+            officeId: existingFineractClient.officeId,
+            status: existingFineractClient.status,
           }
         : ((await this.fineractClient.findClientByExternalId(user.id)) ??
           (await this.fineractClient.createClient({
@@ -211,11 +218,11 @@ export class P2pAuthService {
             )),
           };
       const savingsProduct = await this.resolveSavingsProduct();
-      const savings = user.fineractSavingsAccountId
+      const existingSavings = await this.savingsAccounts.findOne({ userId: user.id }).exec();
+      const savings = existingSavings
         ? {
-            id: user.fineractSavingsAccountId,
-            productId:
-              user.fineractSavingsProductId ?? savingsProduct.id,
+            id: existingSavings.fineractSavingsAccountId,
+            productId: existingSavings.fineractProductId,
           }
         : ((await this.fineractClient.findSavingsAccount(
             fineract.id,
@@ -253,20 +260,46 @@ export class P2pAuthService {
             },
             { session },
           );
+
+          await this.fineractClients.updateOne(
+            { userId: user.id },
+            {
+              $set: {
+                accountNo: fineract.accountNo ?? null,
+                activatedAt: fineract.activatedAt ?? new Date(),
+                clientId: fineract.id,
+                externalId: fineract.externalId ?? user.id,
+                officeId: fineract.officeId ?? null,
+                status: fineract.status ?? 'ACTIVE',
+                syncStatus: 'SYNCED',
+                lastSyncedAt: new Date(),
+              },
+              $setOnInsert: { id: randomUUID() },
+            },
+            { session, upsert: true },
+          );
+
+          await this.savingsAccounts.updateOne(
+            { userId: user.id },
+            {
+              $set: {
+                fineractClientId: fineract.id,
+                fineractProductId: savings.productId,
+                fineractSavingsAccountId: savings.id,
+                status: 'ACTIVE',
+                activatedAt: new Date(),
+              },
+              $setOnInsert: { id: randomUUID() },
+            },
+            { session, upsert: true },
+          );
+
           return this.users
             .findOneAndUpdate(
               { id: user.id },
               {
                 $set: {
                   enabled: true,
-                  fineractAccountNo: fineract.accountNo ?? null,
-                  fineractActivatedAt: fineract.activatedAt ?? new Date(),
-                  fineractClientId: fineract.id,
-                  fineractExternalId: fineract.externalId ?? user.id,
-                  fineractOfficeId: fineract.officeId ?? null,
-                  fineractSavingsAccountId: savings.id,
-                  fineractSavingsProductId: savings.productId,
-                  fineractStatus: fineract.status ?? 'ACTIVE',
                   phoneVerified: true,
                   status: 'ACTIVE',
                 },
@@ -286,7 +319,7 @@ export class P2pAuthService {
         'SUCCESS',
         job.correlationId,
       );
-      return this.registrationResponse(updated);
+      return await this.registrationResponse(updated);
     } catch (error) {
       await this.registrationJobs.updateOne(
         { id: job.id },
@@ -789,11 +822,11 @@ export class P2pAuthService {
       refreshExpiresIn: REFRESH_TOKEN_TTL_SECONDS,
       refreshToken,
       tokenType: 'Bearer',
-      user: this.safeUser(user),
+      user: await this.safeUser(user),
     };
   }
 
-  private keycloakTokenResponse(
+  private async keycloakTokenResponse(
     user: P2pUserDocument,
     tokens: IdentityTokenSet,
   ) {
@@ -804,16 +837,25 @@ export class P2pAuthService {
       refreshExpiresIn: tokens.refreshExpiresIn,
       refreshToken: tokens.refreshToken,
       tokenType: tokens.tokenType,
-      user: this.safeUser(user),
+      user: await this.safeUser(user),
     };
   }
 
-  private safeUser(user: P2pUserDocument) {
+  private async safeUser(
+    user: P2pUserDocument,
+    fineractProvisioned?: boolean,
+    fineractSavingsProvisioned?: boolean,
+  ) {
+    const isFineractProvisioned =
+      fineractProvisioned ?? Boolean(await this.fineractClients.exists({ userId: user.id }));
+    const isSavingsProvisioned =
+      fineractSavingsProvisioned ?? Boolean(await this.savingsAccounts.exists({ userId: user.id }));
+    
     return {
       createdAt: user.createdAt,
       ekycStatus: user.ekycStatus,
-      fineractProvisioned: Boolean(user.fineractClientId),
-      fineractSavingsProvisioned: Boolean(user.fineractSavingsAccountId),
+      fineractProvisioned: isFineractProvisioned,
+      fineractSavingsProvisioned: isSavingsProvisioned,
       fullName: user.fullName,
       id: user.id,
       keycloakProvisioned: Boolean(user.keycloakUserId),
@@ -829,8 +871,8 @@ export class P2pAuthService {
     };
   }
 
-  private registrationResponse(user: P2pUserDocument) {
-    return { ...this.safeUser(user), createdAt: user.createdAt };
+  private async registrationResponse(user: P2pUserDocument) {
+    return { ...(await this.safeUser(user, true, true)), createdAt: user.createdAt };
   }
 
   private async verifyRefreshToken(

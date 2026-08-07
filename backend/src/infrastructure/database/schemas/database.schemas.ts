@@ -1,5 +1,6 @@
 import { User, UserSchema, P2pUser, P2pUserSchema, BorrowerProfile, BorrowerProfileSchema, InvestorProfile, InvestorProfileSchema } from './users';
 import { RoleDefinition, RoleDefinitionSchema, PermissionDefinition, PermissionDefinitionSchema, RefreshToken, RefreshTokenSchema, P2pRefreshToken, P2pRefreshTokenSchema, P2pDevelopmentCredential, P2pDevelopmentCredentialSchema, RegistrationJob, RegistrationJobSchema, UserDevice, UserDeviceSchema } from './auth';
+import { FineractClientMapping, FineractClientMappingSchema, SavingsAccount, SavingsAccountSchema } from './fineract';
 import { Loan, LoanSchema, Investment, InvestmentSchema, Contract, ContractSchema } from './loans';
 import { Payment, PaymentSchema } from './payments';
 import { EkycProfile, EkycProfileSchema, EkycSession, EkycSessionSchema, EkycDocument, EkycDocumentSchema, EkycWebhookEvent, EkycWebhookEventSchema } from './ekyc';
@@ -13,7 +14,7 @@ export * from './payments';
 export * from './ekyc';
 export * from './notifications';
 export * from './audit';
-
+export * from './fineract';
 export const DATABASE_MODELS = [
   { name: User.name, schema: UserSchema },
   { name: RoleDefinition.name, schema: RoleDefinitionSchema },
@@ -36,4 +37,6 @@ export const DATABASE_MODELS = [
   { name: EkycWebhookEvent.name, schema: EkycWebhookEventSchema },
   { name: UserDevice.name, schema: UserDeviceSchema },
   { name: AuditLog.name, schema: AuditLogSchema },
+  { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
+  { name: SavingsAccount.name, schema: SavingsAccountSchema },
 ];

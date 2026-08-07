@@ -57,30 +57,6 @@ export class P2pUser extends PublicDocument {
   @Prop({ type: String })
   keycloakUserId!: string | null;
 
-  @Prop({ type: String })
-  fineractClientId!: string | null;
-
-  @Prop({ default: null, type: String })
-  fineractAccountNo!: string | null;
-
-  @Prop({ default: null, type: Date })
-  fineractActivatedAt!: Date | null;
-
-  @Prop({ default: null, type: String })
-  fineractExternalId!: string | null;
-
-  @Prop({ default: null, type: Number })
-  fineractOfficeId!: number | null;
-
-  @Prop({ default: null, type: String })
-  fineractSavingsAccountId!: string | null;
-
-  @Prop({ default: null, type: String })
-  fineractSavingsProductId!: string | null;
-
-  @Prop({ default: null, type: String })
-  fineractStatus!: string | null;
-
   @Prop({
     default: 'NOT_STARTED',
     enum: EKYC_STATUSES,
@@ -138,13 +114,6 @@ P2pUserSchema.index(
   { keycloakUserId: 1 },
   {
     partialFilterExpression: { keycloakUserId: { $type: 'string' } },
-    unique: true,
-  },
-);
-P2pUserSchema.index(
-  { fineractClientId: 1 },
-  {
-    partialFilterExpression: { fineractClientId: { $type: 'string' } },
     unique: true,
   },
 );
