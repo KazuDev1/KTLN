@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, TextStyle, ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -13,9 +13,10 @@ type AppButtonProps = {
   loading?: boolean;
   accessibilityLabel?: string;
   style?: ViewStyle;
+  textStyle?: TextStyle;
 };
 
-export function AppButton({ children, onPress, disabled, loading, accessibilityLabel, style }: AppButtonProps) {
+export function AppButton({ children, onPress, disabled, loading, accessibilityLabel, style, textStyle }: AppButtonProps) {
   const theme = useTheme();
   const isDisabled = disabled || loading;
 
@@ -36,7 +37,7 @@ export function AppButton({ children, onPress, disabled, loading, accessibilityL
         style,
       ]}>
       {loading ? <ActivityIndicator color={theme.primaryForeground} /> : null}
-      <AppText variant="bodyStrong" color="primaryForeground">
+      <AppText variant="bodyStrong" color="primaryForeground" style={textStyle}>
         {children}
       </AppText>
     </AnimatedPressable>

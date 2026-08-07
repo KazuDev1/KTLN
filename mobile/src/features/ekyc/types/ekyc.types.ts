@@ -79,18 +79,8 @@ export const EKYC_STEPS: EkycStep[] = [
 
 export function isEkycComplete(profile: EkycProfile) {
   return Boolean(
-    profile.fullName &&
-      profile.dateOfBirth &&
-      profile.gender &&
-      profile.nationality &&
-      profile.citizenId &&
-      profile.citizenIdIssuedDate &&
-      profile.citizenIdIssuedPlace &&
-      profile.permanentAddress &&
-      profile.currentAddress &&
-      (profile.frontDocumentUri || profile.frontRemoteAvailable) &&
+    (profile.frontDocumentUri || profile.frontRemoteAvailable) &&
       (profile.backDocumentUri || profile.backRemoteAvailable) &&
-      profile.ocrCompleted &&
       (profile.selfieUri || profile.selfieRemoteAvailable) &&
       profile.livenessCompleted,
   );

@@ -1037,19 +1037,42 @@ export function StepNavigationButtons({
   return (
     <View style={styles.actionsRow}>
       {onBack ? (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onBack}
-          style={[styles.brightBackBtn, { backgroundColor: theme.input, borderColor: theme.border }]}
-        >
-          <ArrowLeft color={theme.foreground} size={16} />
-          <AppText color="foreground" variant="bodyStrong">
-            {backLabel}
-          </AppText>
-        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={onBack}
+            style={[
+              styles.brightBackBtn,
+              {
+                backgroundColor: theme.input,
+                borderColor: theme.border,
+                borderRadius: 14,
+                height: 48,
+                justifyContent: 'center',
+                paddingHorizontal: 4,
+              },
+            ]}
+          >
+            <ArrowLeft color={theme.foreground} size={14} />
+            <AppText
+              color="foreground"
+              numberOfLines={1}
+              style={{ flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' }}
+              variant="caption"
+            >
+              {backLabel}
+            </AppText>
+          </TouchableOpacity>
+        </View>
       ) : null}
       <View style={{ flex: 1 }}>
-        <AppButton disabled={disabled} loading={loading} onPress={onContinue}>
+        <AppButton
+          disabled={disabled}
+          loading={loading}
+          onPress={onContinue}
+          style={{ borderRadius: 14, height: 48, minHeight: 48, paddingHorizontal: 4 }}
+          textStyle={{ fontSize: 11, fontWeight: '600', textAlign: 'center' }}
+        >
           {continueLabel}
         </AppButton>
       </View>
@@ -1612,7 +1635,7 @@ const styles = StyleSheet.create({
   },
   brightBackBtn: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 6,
