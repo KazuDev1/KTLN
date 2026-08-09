@@ -7,13 +7,13 @@ export class FineractClientMapping extends PublicDocument {
   @Prop({ required: true, index: true, unique: true })
   userId!: string;
 
-  @Prop({ required: true, index: true })
+  @Prop({ required: true })
   clientId!: string;
 
   @Prop({ default: null, type: String })
   accountNo!: string | null;
 
-  @Prop({ required: true, index: true })
+  @Prop({ required: true })
   externalId!: string;
 
   @Prop({ default: null, type: Number })

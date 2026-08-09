@@ -37,7 +37,7 @@ export function AppButton({ children, onPress, disabled, loading, accessibilityL
         style,
       ]}>
       {loading ? <ActivityIndicator color={theme.primaryForeground} /> : null}
-      <AppText variant="bodyStrong" color="primaryForeground" style={textStyle}>
+      <AppText variant="bodyStrong" color="primaryForeground" style={[{ textAlign: 'center' }, textStyle]}>
         {children}
       </AppText>
     </AnimatedPressable>

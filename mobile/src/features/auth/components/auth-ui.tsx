@@ -106,18 +106,8 @@ export function AuthBrand() {
 }
 
 export function AuthLoginBrand() {
-  const theme = useTheme();
-
   return (
     <View style={styles.loginBrand}>
-      <LinearGradient
-        colors={[theme.primary, `${theme.primary}D8`]}
-        end={{ x: 1, y: 1 }}
-        start={{ x: 0, y: 0 }}
-        style={styles.loginBrandMarkGradient}
-      >
-        <ShieldCheck color="#FFFFFF" size={30} strokeWidth={2.4} />
-      </LinearGradient>
       <View style={styles.loginBrandCopy}>
         <AppText style={styles.loginBrandTitle} variant="bodyStrong">P2P LENDING</AppText>
         <AppText color="mutedForeground" style={styles.loginBrandSubtitle} variant="caption">
@@ -221,7 +211,7 @@ export const AuthInput = forwardRef<TextInput, AuthInputProps>(function AuthInpu
         />
         {rightAccessory}
       </View>
-      {error ? <AppText color="destructive" style={styles.error} variant="caption">{error}</AppText> : null}
+      {error ? <AppText color="destructive" numberOfLines={1} style={styles.error} variant="caption">{error}</AppText> : null}
     </View>
   );
 });
@@ -429,32 +419,23 @@ const styles = StyleSheet.create({
   footerText: { fontSize: 10, opacity: 0.72, textAlign: 'center' },
   loginBrand: {
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  loginBrandMarkGradient: {
-    alignItems: 'center',
-    borderRadius: 16,
-    elevation: 4,
-    height: 54,
+    alignSelf: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { height: 2, width: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    width: 54,
+    marginBottom: spacing.md,
+    width: '100%',
   },
   loginBrandCopy: {
+    alignItems: 'center',
     justifyContent: 'center',
   },
   loginBrandTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
     letterSpacing: 0.4,
+    textAlign: 'center',
   },
   loginBrandSubtitle: {
     marginTop: 2,
+    textAlign: 'center',
   },
 });

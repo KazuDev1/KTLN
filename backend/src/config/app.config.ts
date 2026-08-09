@@ -11,6 +11,7 @@ export const appConfig = registerAs('app', () => ({
 export const authConfig = registerAs('auth', () => ({
   jwtSecret: process.env.JWT_SECRET ?? 'local-development-jwt-secret',
   registrationTestOtp: process.env.REGISTRATION_TEST_OTP ?? '123456',
+  smartOtpEncryptionKey: process.env.SMART_OTP_ENCRYPTION_KEY,
 }));
 
 export const databaseConfig = registerAs('database', () => ({

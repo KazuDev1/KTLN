@@ -1,5 +1,5 @@
 import { User, UserSchema, P2pUser, P2pUserSchema, BorrowerProfile, BorrowerProfileSchema, InvestorProfile, InvestorProfileSchema } from './users';
-import { RoleDefinition, RoleDefinitionSchema, PermissionDefinition, PermissionDefinitionSchema, RefreshToken, RefreshTokenSchema, P2pRefreshToken, P2pRefreshTokenSchema, P2pDevelopmentCredential, P2pDevelopmentCredentialSchema, RegistrationJob, RegistrationJobSchema, UserDevice, UserDeviceSchema } from './auth';
+import { RoleDefinition, RoleDefinitionSchema, PermissionDefinition, PermissionDefinitionSchema, RefreshToken, RefreshTokenSchema, P2pRefreshToken, P2pRefreshTokenSchema, P2pDevelopmentCredential, P2pDevelopmentCredentialSchema, RegistrationJob, RegistrationJobSchema, UserDevice, UserDeviceSchema, SmartOtpCredential, SmartOtpCredentialSchema } from './auth';
 import { FineractClientMapping, FineractClientMappingSchema, SavingsAccount, SavingsAccountSchema } from './fineract';
 import { Loan, LoanSchema, Investment, InvestmentSchema, Contract, ContractSchema } from './loans';
 import { Payment, PaymentSchema } from './payments';
@@ -39,4 +39,5 @@ export const DATABASE_MODELS = [
   { name: AuditLog.name, schema: AuditLogSchema },
   { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
   { name: SavingsAccount.name, schema: SavingsAccountSchema },
+  { name: SmartOtpCredential.name, schema: SmartOtpCredentialSchema },
 ];

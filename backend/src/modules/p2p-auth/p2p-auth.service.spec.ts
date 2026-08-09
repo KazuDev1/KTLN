@@ -13,6 +13,7 @@ import {
   UserDevice,
   FineractClientMapping,
   SavingsAccount,
+  SmartOtpCredential,
 } from '@infra/database/schemas/database.schemas';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import type {
@@ -60,6 +61,7 @@ describe('P2pAuthService registration', () => {
       model<UserDevice>(),
       model<FineractClientMapping>(),
       model<SavingsAccount>(),
+      model<SmartOtpCredential>(),
       passwordHasher,
       identityProvider,
       fineractClient,

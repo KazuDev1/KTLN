@@ -1,11 +1,13 @@
 import { BriefcaseBusiness, HandCoins, TrendingUp } from 'lucide-react-native';
 import { Href, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import { AppScreen, EmptyState, ErrorState, InfoCard, ListRow, LoadingState, ProgressBar, SectionHeader, StatusBadge } from '@/components/finance/finance-ui';
+import { biometricAuth } from '@/features/auth/services/biometric-auth';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { ApiLoan, apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { fundingPercent, formatVnd } from '@/features/finance/utils/formatters';
@@ -35,7 +37,44 @@ function ResourceError({ error, reload }: { error: unknown; reload: () => void }
 
 export function HomeDashboardScreen() {
   const currentUser = useAuthStore((state) => state.currentUser);
-  return currentUser?.role === 'investor' ? <InvestorDashboardScreen /> : <BorrowerDashboardScreen />;
+  const [biometricModalVisible, setBiometricModalVisible] = useState(false);
+  const [biometricEnrolling, setBiometricEnrolling] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    biometricAuth.getStatus().then((status) => {
+      if (active && status.available && !status.enabled) {
+        setBiometricModalVisible(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleConfirmBiometricEnroll = async () => {
+    setBiometricEnrolling(true);
+    try {
+      await biometricAuth.enroll();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setBiometricEnrolling(false);
+      setBiometricModalVisible(false);
+    }
+  };
+
+  return (
+    <>
+      {currentUser?.role === 'investor' ? <InvestorDashboardScreen /> : <BorrowerDashboardScreen />}
+      <BiometricPromptModal
+        loading={biometricEnrolling}
+        onClose={() => setBiometricModalVisible(false)}
+        onConfirm={handleConfirmBiometricEnroll}
+        visible={biometricModalVisible}
+      />
+    </>
+  );
 }
 
 function InvestorDashboardScreen() {

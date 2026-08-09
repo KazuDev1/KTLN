@@ -55,6 +55,7 @@ import { useAppTheme, type ThemeMode } from '@/theme/theme-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 import { radii, spacing, typography, iconSizes } from '@/theme/tokens';
+import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
 
 function UnsupportedFeature({ title, message }: { title: string; message: string }) {
@@ -1424,6 +1425,9 @@ export function SecurityScreen() {
     });
   }, []);
 
+  const [biometricModalVisible, setBiometricModalVisible] = useState(false);
+  const [biometricEnrolling, setBiometricEnrolling] = useState(false);
+
   const toggleBiometricLogin = async (value: boolean) => {
     if (!isBiometricAvailable) {
       Alert.alert(
@@ -1434,15 +1438,23 @@ export function SecurityScreen() {
     }
 
     if (value) {
-      const success = await biometricAuth.enroll();
-      if (success) {
-        setIsBiometricLoginEnabled(true);
-      } else {
-        Alert.alert('Thất bại', 'Không thể bật đăng nhập sinh trắc học.');
-      }
+      setBiometricModalVisible(true);
     } else {
       await biometricAuth.revoke();
       setIsBiometricLoginEnabled(false);
+    }
+  };
+
+  const handleConfirmBiometricEnroll = async () => {
+    setBiometricEnrolling(true);
+    try {
+      const success = await biometricAuth.enroll();
+      if (success) {
+        setIsBiometricLoginEnabled(true);
+      }
+    } finally {
+      setBiometricEnrolling(false);
+      setBiometricModalVisible(false);
     }
   };
 
@@ -1456,6 +1468,11 @@ export function SecurityScreen() {
       icon: <KeyRound color="#6B7280" size={iconSizes.lg} />,
       label: t('settings.security.passwordAndPin.transactionPin'),
       onPress: () => router.push('/settings/transaction-pin'),
+    },
+    {
+      icon: <ShieldCheck color="#6B7280" size={iconSizes.lg} />,
+      label: 'Smart OTP',
+      onPress: () => router.push('/settings/smart-otp' as any),
     },
   ];
 
@@ -1750,6 +1767,13 @@ export function SecurityScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <BiometricPromptModal
+        loading={biometricEnrolling}
+        onClose={() => setBiometricModalVisible(false)}
+        onConfirm={handleConfirmBiometricEnroll}
+        visible={biometricModalVisible}
+      />
     </View>
   );
 }
@@ -2127,7 +2151,7 @@ export function LegalScreen({ title, kind }: { title: string; kind: 'privacy' | 
         <View style={{ gap: spacing.xl }}>
           {content.map((section, index) => (
             <View key={index} style={{ gap: spacing.xs }}>
-              <AppText style={{ fontSize: 15, fontWeight: '700' }} variant="h4">
+              <AppText style={{ fontSize: 15, fontWeight: '700' }} variant="bodyStrong">
                 {section.title}
               </AppText>
               <AppText color="mutedForeground" style={{ fontSize: 12, lineHeight: 22, textAlign: 'justify' }} variant="body">

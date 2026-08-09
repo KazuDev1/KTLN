@@ -20,6 +20,7 @@ export interface EnvironmentVariables {
   FIREBASE_PRIVATE_KEY?: string;
   FIREBASE_SERVICE_ACCOUNT_PATH?: string;
   REGISTRATION_TEST_OTP?: string;
+  SMART_OTP_ENCRYPTION_KEY?: string;
   MINIO_ENDPOINT?: string;
   MINIO_ACCESS_KEY?: string;
   MINIO_SECRET_KEY?: string;
@@ -64,6 +65,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     config.FIREBASE_SERVICE_ACCOUNT_PATH,
   );
   const registrationTestOtp = readOptionalString(config.REGISTRATION_TEST_OTP);
+  const smartOtpEncryptionKey = readOptionalString(config.SMART_OTP_ENCRYPTION_KEY);
   const minioEndpoint = readOptionalString(config.MINIO_ENDPOINT);
   const minioAccessKey = readOptionalString(config.MINIO_ACCESS_KEY);
   const minioSecretKey = readOptionalString(config.MINIO_SECRET_KEY);
@@ -104,6 +106,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     !/^\d{6}$/.test(registrationTestOtp)
   ) {
     errors.push('REGISTRATION_TEST_OTP must contain exactly 6 digits');
+  }
+
+  if (!smartOtpEncryptionKey) {
+    errors.push('SMART_OTP_ENCRYPTION_KEY is required');
+  } else if (!isValidAes256Key(smartOtpEncryptionKey)) {
+    errors.push('SMART_OTP_ENCRYPTION_KEY must be a canonical base64-encoded 32-byte key');
   }
 
   if (nodeEnv === 'production' && identityProvider !== 'keycloak') {
@@ -200,6 +208,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     FIREBASE_PRIVATE_KEY: firebasePrivateKey,
     FIREBASE_SERVICE_ACCOUNT_PATH: firebaseServiceAccountPath,
     REGISTRATION_TEST_OTP: registrationTestOtp,
+    SMART_OTP_ENCRYPTION_KEY: smartOtpEncryptionKey,
     MINIO_ENDPOINT: minioEndpoint,
     MINIO_ACCESS_KEY: minioAccessKey,
     MINIO_SECRET_KEY: minioSecretKey,
@@ -207,4 +216,11 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     EKYC_INTERNAL_API_KEY: ekycInternalApiKey,
     EKYC_BASE_URL: ekycBaseUrl,
   };
+}
+
+function isValidAes256Key(value: string): boolean {
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+    return false;
+  }
+  return Buffer.from(value, 'base64').length === 32;
 }

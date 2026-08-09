@@ -13,6 +13,7 @@ import {
   PasswordResetRequestDto,
 } from './dto/password-reset.dto';
 import { ChangePasswordDto, SetTransactionPinDto } from './dto/account-security.dto';
+import { ConfirmSmartOtpDto, VerifySmartOtpDto } from './dto/smart-otp.dto';
 import { BiometricEnrollDto, BiometricLoginDto, BiometricRevokeDto } from './dto/biometric.dto';
 import { RegisterDto } from '@modules/p2p-auth/dto/register.dto';
 import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
@@ -100,6 +101,36 @@ export class AuthController {
   @ApiBearerAuth()
   setTransactionPin(@CurrentUser() user: AuthenticatedUser, @Body() input: SetTransactionPinDto) {
     return this.p2pAuthService.setTransactionPin(user.id, input);
+  }
+
+  @Post('smart-otp/activate')
+  @ApiBearerAuth()
+  activateSmartOtp(@CurrentUser() user: AuthenticatedUser) {
+    return this.p2pAuthService.activateSmartOtp(user.id);
+  }
+
+  @Post('smart-otp/activate/confirm')
+  @ApiBearerAuth()
+  confirmSmartOtpActivation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: ConfirmSmartOtpDto,
+  ) {
+    return this.p2pAuthService.confirmSmartOtpActivation(user.id, input);
+  }
+
+  @Post('smart-otp/verify')
+  @ApiBearerAuth()
+  verifySmartOtp(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: VerifySmartOtpDto,
+  ) {
+    return this.p2pAuthService.verifySmartOtp(user.id, input);
+  }
+
+  @Post('smart-otp/disable')
+  @ApiBearerAuth()
+  disableSmartOtp(@CurrentUser() user: AuthenticatedUser) {
+    return this.p2pAuthService.disableSmartOtp(user.id);
   }
 
   @Post('biometric/enroll')

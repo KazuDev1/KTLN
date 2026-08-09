@@ -10,7 +10,7 @@ export class SavingsAccount extends PublicDocument {
   @Prop({ required: true, index: true })
   fineractClientId!: string;
 
-  @Prop({ required: true, index: true })
+  @Prop({ required: true })
   fineractSavingsAccountId!: string;
 
   @Prop({ required: true })

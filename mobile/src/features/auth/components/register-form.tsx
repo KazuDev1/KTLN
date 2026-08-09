@@ -30,9 +30,9 @@ import { radii, spacing } from '@/theme/tokens';
 const DEFAULT_VALUES: RegisterFormValues = {
   acceptedTerms: true,
   confirmPassword: 'TestClient123@',
-  fullName: 'Người dùng kiểm thử',
+  fullName: 'Nguyễn Quang Huy',
   password: 'TestClient123@',
-  phoneNumber: '0900000004',
+  phoneNumber: '0900000001',
 };
 
 export function RegisterForm({ role }: { role: RegistrationRole }) {
@@ -202,10 +202,16 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
       </AuthPrimaryButton>
 
       <View style={styles.signInRow}>
-        <AppText color="mutedForeground" variant="caption">Đã có tài khoản?</AppText>
-        <Pressable hitSlop={10} onPress={() => router.replace('/login')} style={styles.linkButton}>
-          <AppText color="primary" variant="link">Đăng nhập</AppText>
-        </Pressable>
+        <AppText style={{ textAlign: 'center', width: '100%' }}>
+          <AppText color="mutedForeground" variant="caption">Đã có tài khoản? </AppText>
+          <AppText
+            color="primary"
+            onPress={() => router.replace('/login')}
+            variant="link"
+          >
+            Đăng nhập
+          </AppText>
+        </AppText>
       </View>
 
       <View style={[styles.stepCorner, { backgroundColor: theme.input, borderColor: theme.border }]}>
@@ -238,7 +244,7 @@ const styles = StyleSheet.create({
   termsRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm, minHeight: 44 },
   checkbox: { alignItems: 'center', borderRadius: 7, borderWidth: 1.5, height: 20, justifyContent: 'center', marginTop: 1, width: 20 },
   termsText: { flex: 1 },
-  signInRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center' },
+  signInRow: { alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 44 },
   linkButton: { justifyContent: 'center', minHeight: 44 },
   stepCorner: {
     alignItems: 'center',
