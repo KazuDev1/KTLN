@@ -4,7 +4,7 @@ import {
   DEFAULT_REGISTRATION_TEST_OTP,
 } from './registration-otp.policy';
 
-describe('registration test OTP policy', () => {
+describe('customer registration test OTP policy', () => {
   it('accepts the default OTP outside production', () => {
     expect(() =>
       assertValidTestRegistrationOtp({

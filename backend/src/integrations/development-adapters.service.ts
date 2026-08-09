@@ -17,7 +17,7 @@ export class DevelopmentIdentityProviderClient implements IdentityProviderClient
   private readonly usersByPhone = new Map<string, IdentityUser>();
 
   authenticateUser(): Promise<IdentityTokenSet | null> {
-    // Development credentials are verified by P2pAuthService, never here.
+    // Development credentials are verified by AuthService, never here.
     return Promise.resolve(null);
   }
 
@@ -81,7 +81,9 @@ export class DevelopmentFineractClient implements FineractClientApi {
         return Promise.resolve(activated);
       }
     }
-    return Promise.reject(new Error('Development Fineract client was not found'));
+    return Promise.reject(
+      new Error('Development Fineract client was not found'),
+    );
   }
 
   createSavingsAccount(input: {

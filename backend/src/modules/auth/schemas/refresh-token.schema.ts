@@ -1,8 +1,11 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'refresh_tokens', timestamps: true })
-export class P2pRefreshToken extends PublicDocument {
+export class RefreshToken extends PublicDocument {
   @Prop({ index: true, required: true })
   userId!: string;
 
@@ -15,6 +18,7 @@ export class P2pRefreshToken extends PublicDocument {
   @Prop({ default: null, index: true, type: Date })
   revokedAt!: Date | null;
 }
-export const P2pRefreshTokenSchema = configureSchema(
-  SchemaFactory.createForClass(P2pRefreshToken),
+
+export const RefreshTokenSchema = configureSchema(
+  SchemaFactory.createForClass(RefreshToken),
 );

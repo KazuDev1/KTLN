@@ -9,7 +9,7 @@ import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.in
 import { LoanService } from '@modules/loan/loan.service';
 import { CreateInvestmentDto } from './dto/create-investment.dto';
 import { InvestmentService } from './investment.service';
-import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
+import { AuthService } from '@modules/auth/auth.service';
 
 @ApiBearerAuth()
 @ApiTags('Investments')
@@ -19,7 +19,7 @@ export class InvestmentController {
   constructor(
     private readonly investments: InvestmentService,
     private readonly loans: LoanService,
-    private readonly p2pAuthService: P2pAuthService,
+    private readonly authService: AuthService,
   ) {}
 
   @Get('loans')
@@ -39,7 +39,7 @@ export class InvestmentController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: CreateInvestmentDto,
   ) {
-    await this.p2pAuthService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
     return this.investments.create(user.id, input);
   }
 }

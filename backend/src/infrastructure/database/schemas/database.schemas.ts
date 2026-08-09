@@ -1,12 +1,62 @@
-import { User, UserSchema, P2pUser, P2pUserSchema, BorrowerProfile, BorrowerProfileSchema, InvestorProfile, InvestorProfileSchema } from './users';
-import { RoleDefinition, RoleDefinitionSchema, PermissionDefinition, PermissionDefinitionSchema, RefreshToken, RefreshTokenSchema, P2pRefreshToken, P2pRefreshTokenSchema, P2pDevelopmentCredential, P2pDevelopmentCredentialSchema, RegistrationJob, RegistrationJobSchema, UserDevice, UserDeviceSchema, SmartOtpCredential, SmartOtpCredentialSchema } from './auth';
-import { FineractClientMapping, FineractClientMappingSchema, SavingsAccount, SavingsAccountSchema } from './fineract';
-import { Loan, LoanSchema, Investment, InvestmentSchema, Contract, ContractSchema } from './loans';
+import { User, UserSchema } from '@modules/users/schemas/user.schema';
+import {
+  RefreshToken,
+  RefreshTokenSchema,
+} from '@modules/auth/schemas/refresh-token.schema';
+import {
+  BorrowerProfile,
+  BorrowerProfileSchema,
+  InvestorProfile,
+  InvestorProfileSchema,
+} from './users';
+import {
+  RoleDefinition,
+  RoleDefinitionSchema,
+  PermissionDefinition,
+  PermissionDefinitionSchema,
+  P2pDevelopmentCredential,
+  P2pDevelopmentCredentialSchema,
+  RegistrationJob,
+  RegistrationJobSchema,
+  UserDevice,
+  UserDeviceSchema,
+  SmartOtpCredential,
+  SmartOtpCredentialSchema,
+} from './auth';
+import {
+  FineractClientMapping,
+  FineractClientMappingSchema,
+  SavingsAccount,
+  SavingsAccountSchema,
+} from './fineract';
+import {
+  Loan,
+  LoanSchema,
+  Investment,
+  InvestmentSchema,
+  Contract,
+  ContractSchema,
+} from './loans';
 import { Payment, PaymentSchema } from './payments';
-import { EkycProfile, EkycProfileSchema, EkycSession, EkycSessionSchema, EkycDocument, EkycDocumentSchema, EkycWebhookEvent, EkycWebhookEventSchema } from './ekyc';
+import {
+  EkycProfile,
+  EkycProfileSchema,
+  EkycSession,
+  EkycSessionSchema,
+  EkycDocument,
+  EkycDocumentSchema,
+  EkycWebhookEvent,
+  EkycWebhookEventSchema,
+} from './ekyc';
 import { Notification, NotificationSchema } from './notifications';
 import { AuditLog, AuditLogSchema } from './audit';
 
+export { User, UserSchema } from '@modules/users/schemas/user.schema';
+export type { UserDocument } from '@modules/users/schemas/user.schema';
+export {
+  RefreshToken,
+  RefreshTokenSchema,
+} from '@modules/auth/schemas/refresh-token.schema';
 export * from './users';
 export * from './auth';
 export * from './loans';
@@ -20,7 +70,6 @@ export const DATABASE_MODELS = [
   { name: RoleDefinition.name, schema: RoleDefinitionSchema },
   { name: PermissionDefinition.name, schema: PermissionDefinitionSchema },
   { name: RefreshToken.name, schema: RefreshTokenSchema },
-  { name: P2pUser.name, schema: P2pUserSchema },
   { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
   { name: InvestorProfile.name, schema: InvestorProfileSchema },
   { name: Loan.name, schema: LoanSchema },
@@ -29,8 +78,10 @@ export const DATABASE_MODELS = [
   { name: Payment.name, schema: PaymentSchema },
   { name: Notification.name, schema: NotificationSchema },
   { name: RegistrationJob.name, schema: RegistrationJobSchema },
-  { name: P2pDevelopmentCredential.name, schema: P2pDevelopmentCredentialSchema },
-  { name: P2pRefreshToken.name, schema: P2pRefreshTokenSchema },
+  {
+    name: P2pDevelopmentCredential.name,
+    schema: P2pDevelopmentCredentialSchema,
+  },
   { name: EkycProfile.name, schema: EkycProfileSchema },
   { name: EkycSession.name, schema: EkycSessionSchema },
   { name: EkycDocument.name, schema: EkycDocumentSchema },

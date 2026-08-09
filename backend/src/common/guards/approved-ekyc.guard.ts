@@ -10,13 +10,13 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { REQUIRE_APPROVED_EKYC_KEY } from '@common/decorators/require-approved-ekyc.decorator';
 import { RequestWithUser } from '@common/interfaces/request-with-user.interface';
-import { P2pUser } from '@infra/database/schemas/database.schemas';
+import { User } from '@infra/database/schemas/database.schemas';
 
 @Injectable()
 export class ApprovedEkycGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    @InjectModel(P2pUser.name) private readonly users: Model<P2pUser>,
+    @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

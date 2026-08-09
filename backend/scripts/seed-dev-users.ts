@@ -9,8 +9,8 @@ import {
   InvestorProfileSchema,
   P2pDevelopmentCredential,
   P2pDevelopmentCredentialSchema,
-  P2pUser,
-  P2pUserSchema,
+  User,
+  UserSchema,
 } from '../src/infrastructure/database/schemas/database.schemas';
 
 function assertNonProduction(): void {
@@ -34,19 +34,28 @@ async function main(): Promise<void> {
   try {
     const result = await seedDevelopmentUsers(
       {
-        borrowerProfiles: connection.model(BorrowerProfile.name, BorrowerProfileSchema),
-        credentials: connection.model(P2pDevelopmentCredential.name, P2pDevelopmentCredentialSchema),
-        investorProfiles: connection.model(InvestorProfile.name, InvestorProfileSchema),
-        users: connection.model(P2pUser.name, P2pUserSchema),
+        borrowerProfiles: connection.model(
+          BorrowerProfile.name,
+          BorrowerProfileSchema,
+        ),
+        credentials: connection.model(
+          P2pDevelopmentCredential.name,
+          P2pDevelopmentCredentialSchema,
+        ),
+        investorProfiles: connection.model(
+          InvestorProfile.name,
+          InvestorProfileSchema,
+        ),
+        users: connection.model(User.name, UserSchema),
       },
       new Pbkdf2PasswordHasher(),
       {
-        adminEmail: process.env.SEED_ADMIN_EMAIL ?? 'admin@p2p.local',
-        adminPassword: process.env.SEED_ADMIN_PASSWORD ?? 'admin',
         borrowerEmail: process.env.SEED_BORROWER_EMAIL ?? 'borrower@p2p.local',
-        borrowerPassword: process.env.SEED_BORROWER_PASSWORD ?? 'TestClient123@',
+        borrowerPassword:
+          process.env.SEED_BORROWER_PASSWORD ?? 'TestClient123@',
         investorEmail: process.env.SEED_INVESTOR_EMAIL ?? 'investor@p2p.local',
-        investorPassword: process.env.SEED_INVESTOR_PASSWORD ?? 'TestClient123@',
+        investorPassword:
+          process.env.SEED_INVESTOR_PASSWORD ?? 'TestClient123@',
       },
     );
     console.info(`Development users seeded: ${result.createdOrUpdated}`);
@@ -56,6 +65,8 @@ async function main(): Promise<void> {
 }
 
 void main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : 'Development user seed failed');
+  console.error(
+    error instanceof Error ? error.message : 'Development user seed failed',
+  );
   process.exitCode = 1;
 });

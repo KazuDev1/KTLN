@@ -1,7 +1,7 @@
 import type { EkycStatus } from '@infra/database/schemas/database.enums';
 import { PermissionService } from './permission.service';
 
-describe('PermissionService', () => {
+describe('Customer PermissionService', () => {
   const service = new PermissionService();
 
   it.each<[EkycStatus, ReturnType<PermissionService['getNextAction']>]>([

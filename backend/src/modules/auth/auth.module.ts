@@ -1,18 +1,23 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { UsersModule } from '@modules/users/users.module';
-import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
-import { P2pAuthModule } from '@modules/p2p-auth/p2p-auth.module';
+import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
+import { PASSWORD_HASHER } from '@common/utils/password-hasher.interface';
+import { Pbkdf2PasswordHasher } from '@common/utils/pbkdf2-password-hasher.service';
+import { DatabaseModule } from '@infra/database/database.module';
 import { IntegrationsModule } from '@integrations/integrations.module';
+import { FirebaseModule } from '@modules/firebase/firebase.module';
+import { AuthController } from './auth.controller';
+import { DevelopmentAdminController } from './development-admin.controller';
+import { AuthService } from './auth.service';
+import { PermissionService } from './permission.service';
 
 @Module({
-  controllers: [AuthController],
-  exports: [AuthService, JwtModule],
+  controllers: [AuthController, DevelopmentAdminController],
+  exports: [ApprovedEkycGuard, AuthService, JwtModule, PermissionService],
   imports: [
-    UsersModule,
-    P2pAuthModule,
+    DatabaseModule,
+    FirebaseModule,
     IntegrationsModule.register(),
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -21,6 +26,12 @@ import { IntegrationsModule } from '@integrations/integrations.module';
       }),
     }),
   ],
-  providers: [AuthService],
+  providers: [
+    ApprovedEkycGuard,
+    AuthService,
+    PermissionService,
+    Pbkdf2PasswordHasher,
+    { provide: PASSWORD_HASHER, useExisting: Pbkdf2PasswordHasher },
+  ],
 })
 export class AuthModule {}

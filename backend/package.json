@@ -11,7 +11,6 @@
     "migrate:postgres-to-mongo": "ts-node -r tsconfig-paths/register scripts/migrate-postgres-to-mongo.ts",
     "migrate:collections": "ts-node -r tsconfig-paths/register scripts/migrate-p2p-collections.ts",
     "migrate:validate": "npm run migrate:postgres-to-mongo -- --validate-only",
-    "seed": "ts-node -r tsconfig-paths/register scripts/seed.ts",
     "seed:dev-users": "ts-node -r tsconfig-paths/register scripts/seed-dev-users.ts",
     "keycloak:realm": "powershell -NoProfile -ExecutionPolicy Bypass -File ./keycloak/import-p2p-lending-realm.ps1",
     "db:reset-dev": "ts-node -r tsconfig-paths/register scripts/reset-dev-db.ts",

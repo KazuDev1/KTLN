@@ -13,7 +13,6 @@ import {
   firebaseConfig,
   integrationsConfig,
   storageConfig,
-  seedConfig,
   validateEnv,
 } from '@config/index';
 import { LoggerModule } from '@common/logger';
@@ -42,7 +41,6 @@ import { PaymentModule } from '@modules/payment/payment.module';
         appConfig,
         authConfig,
         databaseConfig,
-        seedConfig,
         integrationsConfig,
         storageConfig,
         firebaseConfig,

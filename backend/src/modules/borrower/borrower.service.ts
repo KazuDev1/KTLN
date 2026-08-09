@@ -4,7 +4,7 @@ import { Model } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import {
   BorrowerProfile,
-  P2pUser,
+  User,
 } from '@infra/database/schemas/database.schemas';
 import { UpdateBorrowerProfileDto } from './dto/update-borrower-profile.dto';
 
@@ -13,8 +13,8 @@ export class BorrowerService {
   constructor(
     @InjectModel(BorrowerProfile.name)
     private readonly profiles: Model<BorrowerProfile>,
-    @InjectModel(P2pUser.name)
-    private readonly users: Model<P2pUser>,
+    @InjectModel(User.name)
+    private readonly users: Model<User>,
   ) {}
 
   async getProfile(userId: string) {

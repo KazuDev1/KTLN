@@ -8,7 +8,7 @@ import { P2pRole } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { CreateRepaymentDto } from './dto/create-repayment.dto';
 import { PaymentService } from './payment.service';
-import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
+import { AuthService } from '@modules/auth/auth.service';
 
 @ApiBearerAuth()
 @ApiTags('Payments')
@@ -16,7 +16,7 @@ import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
 export class PaymentController {
   constructor(
     private readonly service: PaymentService,
-    private readonly p2pAuthService: P2pAuthService,
+    private readonly authService: AuthService,
   ) {}
 
   @Get()
@@ -32,7 +32,7 @@ export class PaymentController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: CreateRepaymentDto,
   ) {
-    await this.p2pAuthService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
     return this.service.requestRepayment(user.id, input);
   }
 }

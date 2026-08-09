@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDate,
@@ -13,10 +14,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import {
-  P2P_ROLE_CODES,
-  P2pRoleCode,
-} from '@infra/database/schemas/database.enums';
+import type { CustomerRoleCode } from '@infra/database/schemas/database.enums';
 
 export enum RegistrationRole {
   BORROWER = 'BORROWER',
@@ -64,8 +62,9 @@ export class RegisterDto {
   @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
-  @IsIn(P2P_ROLE_CODES, { each: true })
-  roles?: P2pRoleCode[];
+  @ArrayMaxSize(1)
+  @IsIn(['BORROWER', 'INVESTOR', 'LENDER'], { each: true })
+  roles?: Array<CustomerRoleCode | 'LENDER'>;
 
   @IsBoolean()
   acceptedTerms!: boolean;

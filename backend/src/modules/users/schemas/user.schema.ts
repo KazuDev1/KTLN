@@ -1,22 +1,29 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
-import { P2P_USER_STATUSES, P2P_ROLE_CODES, EKYC_STATUSES } from '../database.enums';
-import type { P2pUserStatus, P2pRoleCode, EkycStatus } from '../database.enums';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import {
+  CUSTOMER_ROLE_CODES,
+  CUSTOMER_USER_STATUSES,
+  EKYC_STATUSES,
+} from '@infra/database/schemas/database.enums';
+import type {
+  CustomerRoleCode,
+  CustomerUserStatus,
+  EkycStatus,
+} from '@infra/database/schemas/database.enums';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'users', timestamps: true })
-export class P2pUser extends PublicDocument {
+export class User extends PublicDocument {
   @Prop({ lowercase: true, trim: true, type: String })
   username!: string | null;
 
   @Prop({ required: true, trim: true })
   phoneNumber!: string;
 
-  @Prop({
-    lowercase: true,
-    trim: true,
-    type: String,
-  })
+  @Prop({ lowercase: true, trim: true, type: String })
   email!: string | null;
 
   @Prop({ required: true, trim: true })
@@ -30,17 +37,17 @@ export class P2pUser extends PublicDocument {
 
   @Prop({
     default: 'PENDING_REGISTRATION',
-    enum: P2P_USER_STATUSES,
+    enum: CUSTOMER_USER_STATUSES,
     index: true,
     type: String,
   })
-  status!: P2pUserStatus;
+  status!: CustomerUserStatus;
 
-  @Prop({ default: 'BORROWER', enum: P2P_ROLE_CODES, type: String })
-  primaryRole!: P2pRoleCode;
+  @Prop({ default: 'BORROWER', enum: CUSTOMER_ROLE_CODES, type: String })
+  primaryRole!: CustomerRoleCode;
 
-  @Prop({ default: [], enum: P2P_ROLE_CODES, type: [String] })
-  roles!: P2pRoleCode[];
+  @Prop({ default: [], enum: CUSTOMER_ROLE_CODES, type: [String] })
+  roles!: CustomerRoleCode[];
 
   @Prop({ default: false })
   phoneVerified!: boolean;
@@ -77,40 +84,34 @@ export class P2pUser extends PublicDocument {
   @Prop({ default: 0 })
   version!: number;
 }
-export type P2pUserDocument = HydratedDocument<P2pUser>;
-export const P2pUserSchema = configureSchema(
-  SchemaFactory.createForClass(P2pUser),
-);
-P2pUserSchema.index({ createdAt: -1 });
-P2pUserSchema.index(
+
+export type UserDocument = HydratedDocument<User>;
+export const UserSchema = configureSchema(SchemaFactory.createForClass(User));
+
+UserSchema.index({ createdAt: -1 });
+UserSchema.index(
   { phoneNumber: 1 },
   {
     partialFilterExpression: { phoneNumber: { $type: 'string' } },
     unique: true,
   },
 );
-P2pUserSchema.index(
+UserSchema.index(
   { email: 1 },
-  {
-    partialFilterExpression: { email: { $type: 'string' } },
-    unique: true,
-  },
+  { partialFilterExpression: { email: { $type: 'string' } }, unique: true },
 );
-P2pUserSchema.index(
+UserSchema.index(
   { username: 1 },
-  {
-    partialFilterExpression: { username: { $type: 'string' } },
-    unique: true,
-  },
+  { partialFilterExpression: { username: { $type: 'string' } }, unique: true },
 );
-P2pUserSchema.index(
+UserSchema.index(
   { firebaseUid: 1 },
   {
     partialFilterExpression: { firebaseUid: { $type: 'string' } },
     unique: true,
   },
 );
-P2pUserSchema.index(
+UserSchema.index(
   { keycloakUserId: 1 },
   {
     partialFilterExpression: { keycloakUserId: { $type: 'string' } },

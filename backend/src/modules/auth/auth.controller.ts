@@ -12,101 +12,101 @@ import {
   PasswordResetConfirmDto,
   PasswordResetRequestDto,
 } from './dto/password-reset.dto';
-import { ChangePasswordDto, SetTransactionPinDto } from './dto/account-security.dto';
+import {
+  ChangePasswordDto,
+  SetTransactionPinDto,
+} from './dto/account-security.dto';
 import { ConfirmSmartOtpDto, VerifySmartOtpDto } from './dto/smart-otp.dto';
-import { BiometricEnrollDto, BiometricLoginDto, BiometricRevokeDto } from './dto/biometric.dto';
-import { RegisterDto } from '@modules/p2p-auth/dto/register.dto';
-import { P2pAuthService } from '@modules/p2p-auth/p2p-auth.service';
+import {
+  BiometricEnrollDto,
+  BiometricLoginDto,
+  BiometricRevokeDto,
+} from './dto/biometric.dto';
+import { RegisterDto } from './dto/register.dto';
 
 @ApiTags('Auth')
 @Controller({ path: 'auth', version: '1' })
 export class AuthController {
-  constructor(
-    private readonly authService: AuthService,
-    private readonly p2pAuthService: P2pAuthService,
-  ) {}
+  constructor(private readonly authService: AuthService) {}
 
   @Public()
   @Post('register')
   register(@Body() input: RegisterDto) {
-    return this.p2pAuthService.register(input);
+    return this.authService.register(input);
   }
 
   @Public()
   @Post('firebase/login')
   firebaseLogin(@Body() input: FirebaseLoginDto) {
-    return this.p2pAuthService.firebaseLogin(input.idToken);
+    return this.authService.firebaseLogin(input.idToken);
   }
 
   @Public()
   @Post('password-reset/request')
   requestPasswordReset(@Body() input: PasswordResetRequestDto) {
-    return this.p2pAuthService.requestPasswordReset(input.phoneNumber);
+    return this.authService.requestPasswordReset(input.phoneNumber);
   }
 
   @Public()
   @Post('password-reset/confirm')
   confirmPasswordReset(@Body() input: PasswordResetConfirmDto) {
-    return this.p2pAuthService.resetPassword(input);
+    return this.authService.resetPassword(input);
   }
 
   @Public()
   @Post('login')
   @ApiOkResponse({ type: AuthTokenResponseDto })
   login(@Body() input: LoginDto) {
-    return input.phoneNumber
-      ? this.p2pAuthService.login({
-          password: input.password,
-          phoneNumber: input.phoneNumber,
-        })
-      : this.authService.login(input as LoginDto & { email: string });
+    return this.authService.login(input);
   }
 
   @Public()
   @Post('refresh')
   @ApiOkResponse({ type: AuthTokenResponseDto })
-  async refresh(@Body() input: RefreshTokenDto) {
-    try {
-      return await this.p2pAuthService.refresh(input.refreshToken);
-    } catch {
-      return this.authService.refresh(input.refreshToken);
-    }
+  refresh(@Body() input: RefreshTokenDto) {
+    return this.authService.refresh(input.refreshToken);
   }
 
   @Public()
   @Post('logout')
   logout(@Body() input: RefreshTokenDto) {
-    return this.p2pAuthService.logout(input.refreshToken);
+    return this.authService.logout(input.refreshToken);
   }
 
   @Post('logout-all')
   @ApiBearerAuth()
   logoutAll(@CurrentUser() user: AuthenticatedUser) {
-    return this.p2pAuthService.logoutAll(user.id);
+    return this.authService.logoutAll(user.id);
   }
 
   @Get('security/status')
   @ApiBearerAuth()
   securityStatus(@CurrentUser() user: AuthenticatedUser) {
-    return this.p2pAuthService.securityStatus(user.id);
+    return this.authService.securityStatus(user.id);
   }
 
   @Post('change-password')
   @ApiBearerAuth()
-  changePassword(@CurrentUser() user: AuthenticatedUser, @Body() input: ChangePasswordDto) {
-    return this.p2pAuthService.changePassword(user.id, input);
+  changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user.id, input);
   }
 
   @Post('transaction-pin')
   @ApiBearerAuth()
-  setTransactionPin(@CurrentUser() user: AuthenticatedUser, @Body() input: SetTransactionPinDto) {
-    return this.p2pAuthService.setTransactionPin(user.id, input);
+  setTransactionPin(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: SetTransactionPinDto,
+  ) {
+    return this.authService.setTransactionPin(user.id, input);
   }
 
   @Post('smart-otp/activate')
   @ApiBearerAuth()
   activateSmartOtp(@CurrentUser() user: AuthenticatedUser) {
-    return this.p2pAuthService.activateSmartOtp(user.id);
+    return this.authService.activateSmartOtp(user.id);
   }
 
   @Post('smart-otp/activate/confirm')
@@ -115,7 +115,7 @@ export class AuthController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: ConfirmSmartOtpDto,
   ) {
-    return this.p2pAuthService.confirmSmartOtpActivation(user.id, input);
+    return this.authService.confirmSmartOtpActivation(user.id, input);
   }
 
   @Post('smart-otp/verify')
@@ -124,38 +124,44 @@ export class AuthController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: VerifySmartOtpDto,
   ) {
-    return this.p2pAuthService.verifySmartOtp(user.id, input);
+    return this.authService.verifySmartOtp(user.id, input);
   }
 
   @Post('smart-otp/disable')
   @ApiBearerAuth()
   disableSmartOtp(@CurrentUser() user: AuthenticatedUser) {
-    return this.p2pAuthService.disableSmartOtp(user.id);
+    return this.authService.disableSmartOtp(user.id);
   }
 
   @Post('biometric/enroll')
   @ApiBearerAuth()
-  enrollBiometric(@CurrentUser() user: AuthenticatedUser, @Body() input: BiometricEnrollDto) {
-    return this.p2pAuthService.enrollBiometric(user.id, input);
+  enrollBiometric(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: BiometricEnrollDto,
+  ) {
+    return this.authService.enrollBiometric(user.id, input);
   }
 
   @Public()
   @Post('biometric/login')
   @ApiOkResponse({ type: AuthTokenResponseDto })
   loginBiometric(@Body() input: BiometricLoginDto) {
-    return this.p2pAuthService.biometricLogin(input);
+    return this.authService.biometricLogin(input);
   }
 
   @Post('biometric/revoke')
   @ApiBearerAuth()
-  revokeBiometric(@CurrentUser() user: AuthenticatedUser, @Body() input: BiometricRevokeDto) {
-    return this.p2pAuthService.revokeBiometric(user.id, input);
+  revokeBiometric(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: BiometricRevokeDto,
+  ) {
+    return this.authService.revokeBiometric(user.id, input);
   }
 
   @Get('me')
   @ApiBearerAuth()
   @ApiOkResponse({ description: 'Returns current authenticated user payload.' })
   me(@CurrentUser() user: AuthenticatedUser | undefined) {
-    return user?.phoneNumber ? this.p2pAuthService.me(user.id) : user;
+    return user?.actorType === 'STAFF' ? user : this.authService.me(user!.id);
   }
 }

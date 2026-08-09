@@ -4,12 +4,10 @@ import {
   BorrowerProfile,
   InvestorProfile,
   P2pDevelopmentCredential,
-  P2pUser,
+  User,
 } from '../schemas/database.schemas';
 
 export type DevelopmentUserSeedConfig = {
-  adminEmail: string;
-  adminPassword: string;
   borrowerEmail: string;
   borrowerPassword: string;
   investorEmail: string;
@@ -20,7 +18,7 @@ export type DevelopmentUserSeedModels = {
   borrowerProfiles: Model<BorrowerProfile>;
   credentials: Model<P2pDevelopmentCredential>;
   investorProfiles: Model<InvestorProfile>;
-  users: Model<P2pUser>;
+  users: Model<User>;
 };
 
 type DevelopmentUser = {
@@ -28,7 +26,7 @@ type DevelopmentUser = {
   fullName: string;
   password: string;
   phoneNumber: string;
-  role: 'ADMIN' | 'BORROWER' | 'INVESTOR';
+  role: 'BORROWER' | 'INVESTOR';
   username: string;
 };
 
@@ -38,14 +36,6 @@ export async function seedDevelopmentUsers(
   config: DevelopmentUserSeedConfig,
 ): Promise<{ createdOrUpdated: number }> {
   const users: DevelopmentUser[] = [
-    {
-      email: config.adminEmail,
-      fullName: 'Fusion Dream Admin',
-      password: config.adminPassword,
-      phoneNumber: '+84900000001',
-      role: 'ADMIN',
-      username: 'admin',
-    },
     {
       email: config.borrowerEmail,
       fullName: 'Nguyễn Văn Người Vay',

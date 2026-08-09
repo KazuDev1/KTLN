@@ -1,6 +1,8 @@
 import { ConfigService } from '@nestjs/config';
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+// These unit tests inspect writes made to partial Mongoose model mocks.
 import { JwtService } from '@nestjs/jwt';
-import { HttpException, UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { Model } from 'mongoose';
 import { encryptAes256Gcm } from '@common/utils/aes-256-gcm';
@@ -12,18 +14,22 @@ import {
   FineractClientMapping,
   InvestorProfile,
   P2pDevelopmentCredential,
-  P2pRefreshToken,
-  P2pUser,
+  RefreshToken,
+  User,
   RegistrationJob,
   SavingsAccount,
   SmartOtpCredential,
   UserDevice,
 } from '@infra/database/schemas/database.schemas';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
-import type { FineractClientApi, IdentityProviderClient } from '@integrations/integration.types';
+import type {
+  FineractClientApi,
+  IdentityProviderClient,
+} from '@integrations/integration.types';
 import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
+import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.service';
 import { PermissionService } from './permission.service';
-import { P2pAuthService } from './p2p-auth.service';
+import { AuthService } from './auth.service';
 
 function model<T>(): Model<T> {
   return {} as Model<T>;
@@ -39,20 +45,27 @@ function query<T>(value: T) {
 function buildService(smartOtpCredentials: Partial<Model<SmartOtpCredential>>) {
   const key = randomBytes(32).toString('base64');
   const config = {
-    get: jest.fn((name: string) => (name === 'auth.smartOtpEncryptionKey' ? key : undefined)),
+    get: jest.fn((name: string) =>
+      name === 'auth.smartOtpEncryptionKey' ? key : undefined,
+    ),
   } as unknown as ConfigService;
-  const auditLogs = { create: jest.fn().mockResolvedValue(undefined) } as unknown as Model<AuditLog>;
-  const passwordHasher: PasswordHasher = { compare: jest.fn(), hash: jest.fn() };
-  const service = new P2pAuthService(
+  const auditLogs = {
+    create: jest.fn().mockResolvedValue(undefined),
+  } as unknown as Model<AuditLog>;
+  const passwordHasher: PasswordHasher = {
+    compare: jest.fn(),
+    hash: jest.fn(),
+  };
+  const service = new AuthService(
     config,
     new JwtService({ secret: 'test-secret' }),
     {} as TransactionManagerService,
-    model<P2pUser>(),
+    model<User>(),
     model<BorrowerProfile>(),
     model<InvestorProfile>(),
     model<RegistrationJob>(),
     model<P2pDevelopmentCredential>(),
-    model<P2pRefreshToken>(),
+    model<RefreshToken>(),
     auditLogs,
     model<UserDevice>(),
     model<FineractClientMapping>(),
@@ -63,18 +76,21 @@ function buildService(smartOtpCredentials: Partial<Model<SmartOtpCredential>>) {
     {} as FineractClientApi,
     new PermissionService(),
     {} as FirebaseAuthService,
+    {} as KeycloakAccessTokenService,
   );
   return { key, service, smartOtpCredentials };
 }
 
-describe('P2pAuthService Smart OTP', () => {
+describe('AuthService Smart OTP', () => {
   it('does not rotate an active credential through activation', async () => {
     const smartOtpCredentials = {
       findOne: jest.fn().mockReturnValue(query({ status: 'ACTIVE' })),
     };
     const { service } = buildService(smartOtpCredentials);
 
-    await expect(service.activateSmartOtp('user-1')).rejects.toMatchObject({ status: 409 });
+    await expect(service.activateSmartOtp('user-1')).rejects.toMatchObject({
+      status: 409,
+    });
   });
 
   it('creates a pending credential with encrypted secret and an activation binding', async () => {
@@ -111,16 +127,23 @@ describe('P2pAuthService Smart OTP', () => {
     } as SmartOtpCredential;
     const smartOtpCredentials = {
       findOne: jest.fn().mockReturnValue(query(credential)),
-      findOneAndUpdate: jest.fn().mockReturnValue(query({ ...credential, status: 'ACTIVE' })),
+      findOneAndUpdate: jest
+        .fn()
+        .mockReturnValue(query({ ...credential, status: 'ACTIVE' })),
     };
     const { service } = buildService(smartOtpCredentials);
     jest.spyOn((service as any).config, 'get').mockReturnValue(key);
 
-    await expect(service.confirmSmartOtpActivation('user-1', {
-      activationId: credential.activationId!,
-      otp: generateTotp(secret),
-    })).resolves.toEqual({ success: true });
-    expect(smartOtpCredentials.findOneAndUpdate.mock.calls[0][1].$set.lastUsedTimeStep).toEqual(expect.any(Number));
+    await expect(
+      service.confirmSmartOtpActivation('user-1', {
+        activationId: credential.activationId!,
+        otp: generateTotp(secret),
+      }),
+    ).resolves.toEqual({ success: true });
+    expect(
+      smartOtpCredentials.findOneAndUpdate.mock.calls[0][1].$set
+        .lastUsedTimeStep,
+    ).toEqual(expect.any(Number));
   });
 
   it('rejects replayed active OTPs even when the TOTP itself is valid', async () => {
@@ -144,8 +167,12 @@ describe('P2pAuthService Smart OTP', () => {
     const { service } = buildService(smartOtpCredentials);
     jest.spyOn((service as any).config, 'get').mockReturnValue(key);
 
-    await expect(service.verifySmartOtp('user-1', { otp: generateTotp(secret) })).rejects.toBeInstanceOf(UnauthorizedException);
-    expect(smartOtpCredentials.findOneAndUpdate.mock.calls[0][0].$or).toBeDefined();
+    await expect(
+      service.verifySmartOtp('user-1', { otp: generateTotp(secret) }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(
+      smartOtpCredentials.findOneAndUpdate.mock.calls[0][0].$or,
+    ).toBeDefined();
   });
 
   it('records an invalid OTP attempt without activating or accepting the credential', async () => {
@@ -157,7 +184,10 @@ describe('P2pAuthService Smart OTP', () => {
       id: 'credential-1',
       lockedUntil: null,
       period: 30,
-      secretEncrypted: encryptAes256Gcm('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', key),
+      secretEncrypted: encryptAes256Gcm(
+        'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        key,
+      ),
       status: 'ACTIVE',
       userId: 'user-1',
     } as SmartOtpCredential;
@@ -168,7 +198,9 @@ describe('P2pAuthService Smart OTP', () => {
     const { service } = buildService(smartOtpCredentials);
     jest.spyOn((service as any).config, 'get').mockReturnValue(key);
 
-    await expect(service.verifySmartOtp('user-1', { otp: '000000' })).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.verifySmartOtp('user-1', { otp: '000000' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(smartOtpCredentials.updateOne).toHaveBeenCalledWith(
       { id: 'credential-1', status: 'ACTIVE' },
       { $set: { failedAttempts: 1, lockedUntil: null } },
@@ -177,14 +209,18 @@ describe('P2pAuthService Smart OTP', () => {
 
   it('blocks verification while the credential is locked', async () => {
     const smartOtpCredentials = {
-      findOne: jest.fn().mockReturnValue(query({
-        lockedUntil: new Date(Date.now() + 60_000),
-        status: 'ACTIVE',
-      })),
+      findOne: jest.fn().mockReturnValue(
+        query({
+          lockedUntil: new Date(Date.now() + 60_000),
+          status: 'ACTIVE',
+        }),
+      ),
     };
     const { service } = buildService(smartOtpCredentials);
 
-    await expect(service.verifySmartOtp('user-1', { otp: '000000' })).rejects.toMatchObject<HttpException>({
+    await expect(
+      service.verifySmartOtp('user-1', { otp: '000000' }),
+    ).rejects.toMatchObject({
       status: 429,
     });
   });

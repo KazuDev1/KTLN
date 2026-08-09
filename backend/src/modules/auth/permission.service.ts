@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
+  CustomerRoleCode,
   EkycStatus,
-  P2pRoleCode,
 } from '@infra/database/schemas/database.enums';
 
-export type P2pNextAction =
+export type CustomerNextAction =
   | 'NONE'
   | 'START_EKYC'
   | 'CONTINUE_EKYC'
@@ -40,7 +40,7 @@ export type P2pPermission = (typeof P2pPermission)[keyof typeof P2pPermission];
 
 @Injectable()
 export class PermissionService {
-  getNextAction(status: EkycStatus): P2pNextAction {
+  getNextAction(status: EkycStatus): CustomerNextAction {
     switch (status) {
       case 'APPROVED':
         return 'NONE';
@@ -63,11 +63,11 @@ export class PermissionService {
 
   getPermissions(
     status: EkycStatus,
-    roles: P2pRoleCode[] = ['BORROWER', 'INVESTOR'],
+    roles: CustomerRoleCode[] = ['BORROWER', 'INVESTOR'],
   ): P2pFeaturePermissions {
     const hasApprovedIdentity = status === 'APPROVED';
     const isBorrower = roles.includes('BORROWER');
-    const isInvestor = roles.includes('INVESTOR') || roles.includes('LENDER');
+    const isInvestor = roles.includes('INVESTOR');
 
     return {
       canAccessMarketplace: isInvestor,
@@ -83,7 +83,7 @@ export class PermissionService {
 
   getGrantedPermissions(
     status: EkycStatus,
-    roles: P2pRoleCode[],
+    roles: CustomerRoleCode[],
   ): P2pPermission[] {
     const permissions: P2pPermission[] = [
       P2pPermission.CONTRACT_READ,
@@ -101,7 +101,7 @@ export class PermissionService {
         );
       }
     }
-    if (roles.includes('INVESTOR') || roles.includes('LENDER')) {
+    if (roles.includes('INVESTOR')) {
       permissions.push(
         P2pPermission.INVESTOR_PROFILE_READ,
         P2pPermission.INVESTOR_PROFILE_UPDATE,

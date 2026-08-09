@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
   InvestorProfile,
-  P2pUser,
+  User,
 } from '@infra/database/schemas/database.schemas';
 import { UpdateInvestorProfileDto } from './dto/update-investor-profile.dto';
 
@@ -12,8 +12,8 @@ export class InvestorService {
   constructor(
     @InjectModel(InvestorProfile.name)
     private readonly profiles: Model<InvestorProfile>,
-    @InjectModel(P2pUser.name)
-    private readonly users: Model<P2pUser>,
+    @InjectModel(User.name)
+    private readonly users: Model<User>,
   ) {}
 
   async getProfile(userId: string) {
