@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { View, ScrollView, Alert, AppState, Pressable, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ShieldCheck, ShieldAlert, KeyRound, Loader2, Copy, Check, Lock, Zap, Smartphone, Fingerprint } from 'lucide-react-native';
+import { ShieldCheck, ShieldAlert, KeyRound, Loader2, Copy, Check, Lock, Zap, Smartphone } from 'lucide-react-native';
 import * as OTPAuth from 'otpauth';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -690,4 +690,3 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
 });
-

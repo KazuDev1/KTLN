@@ -19,8 +19,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { secureTokenStorage } from '@/services/storage/secure-token-storage';
 import { getDocumentStreamPath } from '@/features/ekyc/api/ekyc.api';
+import { authenticatedRequest } from '@/services/api/authenticated-request';
 
 type Side = 'front' | 'back' | 'selfie';
 
@@ -33,54 +33,13 @@ type Props = {
   style?: ImageStyle;
 };
 
-function apiBaseUrl(): string {
-  return (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/$/, '');
-}
-
 /**
  * Fetch binary ảnh từ backend (với Bearer token) và trả về data URL base64.
- * Sử dụng base64 để tránh cần expo-file-system.
+ * Sử dụng interceptor chung để token refresh chỉ xảy ra tại một nơi.
  */
 async function fetchDocumentAsDataUrl(side: Side): Promise<string> {
   const path = getDocumentStreamPath(side);
-  const base = apiBaseUrl();
-  if (!base) throw new Error('API_BASE_URL_MISSING');
-
-  const accessToken = await secureTokenStorage.getAccessToken();
-  const response = await fetch(`${base}${path}`, {
-    headers: {
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
-    method: 'GET',
-  });
-
-  if (response.status === 401) {
-    // Thử refresh token một lần
-    const refreshToken = await secureTokenStorage.getRefreshToken();
-    if (refreshToken) {
-      const refreshRes = await fetch(`${base}/api/v1/auth/refresh`, {
-        body: JSON.stringify({ refreshToken }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      });
-      if (refreshRes.ok) {
-        const data = await refreshRes.json().catch(() => ({}));
-        const newToken = data?.data?.accessToken ?? data?.accessToken;
-        if (newToken) {
-          await secureTokenStorage.updateTokens(newToken, data?.data?.refreshToken ?? data?.refreshToken ?? refreshToken);
-          const retryRes = await fetch(`${base}${path}`, {
-            headers: { Authorization: `Bearer ${newToken}` },
-            method: 'GET',
-          });
-          if (!retryRes.ok) throw new Error(`HTTP_${retryRes.status}`);
-          const buf = await retryRes.arrayBuffer();
-          const contentType = retryRes.headers.get('Content-Type') ?? 'image/jpeg';
-          return bufferToDataUrl(buf, contentType);
-        }
-      }
-    }
-    throw new Error('AUTH_EXPIRED');
-  }
+  const response = await authenticatedRequest(path, { method: 'GET' });
 
   if (!response.ok) throw new Error(`HTTP_${response.status}`);
 

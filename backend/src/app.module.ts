@@ -17,9 +17,7 @@ import {
 } from '@config/index';
 import { LoggerModule } from '@common/logger';
 import { AuthModule } from '@modules/auth/auth.module';
-import { AuthorizationModule } from '@modules/authorization/authorization.module';
 import { HealthModule } from '@modules/health/health.module';
-import { UsersModule } from '@modules/users/users.module';
 import { EkycModule } from '@modules/ekyc/ekyc.module';
 import { AiCreditModule } from '@modules/ai-credit/ai-credit.module';
 import { BlockchainModule } from '@modules/blockchain/blockchain.module';
@@ -58,8 +56,6 @@ import { PaymentModule } from '@modules/payment/payment.module';
     }),
     LoggerModule,
     HealthModule,
-    AuthorizationModule,
-    UsersModule,
     AuthModule,
     EkycModule,
     BorrowerModule,

@@ -77,8 +77,7 @@ export const biometricAuth = {
         }),
       ]);
       return true;
-    } catch (error) {
-      console.error('Failed to enroll biometric', error);
+    } catch {
       return false;
     }
   },
@@ -99,7 +98,7 @@ export const biometricAuth = {
 
     try {
       return await authService.biometricLogin({ credential, deviceId });
-    } catch (error) {
+    } catch {
       // If server rejects (401), we assume credential revoked or expired. Disable locally.
       await this.disable();
       return null;
@@ -112,8 +111,7 @@ export const biometricAuth = {
       if (deviceId) {
         await accountSecurityApi.revokeBiometric({ deviceId });
       }
-    } catch (error) {
-      console.error('Failed to revoke biometric on server', error);
+    } catch {
       // Proceed to disable locally even if server call fails
     } finally {
       await this.disable();

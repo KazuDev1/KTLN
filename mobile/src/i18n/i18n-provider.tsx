@@ -2,12 +2,23 @@ import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
 
 import en from '@/i18n/locales/en.json';
 import vi from '@/i18n/locales/vi.json';
-import { Locale, TranslationKey, supportedLocales } from '@/i18n/types';
+import { Locale, TranslationKey } from '@/i18n/types';
 
 const translations = {
   en,
   vi,
 } as const;
+
+function getTranslationValue(translationsForLocale: unknown, key: TranslationKey): string | undefined {
+  let value: unknown = translationsForLocale;
+
+  for (const segment of key.split('.')) {
+    if (!value || typeof value !== 'object') return undefined;
+    value = (value as Record<string, unknown>)[segment];
+  }
+
+  return typeof value === 'string' ? value : undefined;
+}
 
 type I18nContextValue = {
   locale: Locale;
@@ -24,25 +35,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     () => ({
       locale,
       setLocale,
-      t: (key) => {
-        const keys = key.split('.');
-        
-        let current: any = translations[locale];
-        for (const k of keys) {
-          if (current === undefined || current === null) break;
-          current = current[k];
-        }
-        if (typeof current === 'string') {
-          return current;
-        }
-
-        let fallback: any = translations.en;
-        for (const k of keys) {
-          if (fallback === undefined || fallback === null) break;
-          fallback = fallback[k];
-        }
-        return typeof fallback === 'string' ? fallback : key;
-      },
+      t: (key) => getTranslationValue(translations[locale], key)
+        ?? getTranslationValue(translations.en, key)
+        ?? key,
     }),
     [locale],
   );
@@ -59,5 +54,3 @@ export function useI18n() {
 
   return context;
 }
-
-export { supportedLocales };

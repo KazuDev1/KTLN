@@ -4,6 +4,20 @@ import { authenticatedRequest } from '@/services/api/authenticated-request';
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
 
+export const financeConstraints = {
+  investmentMinimum: 100_000,
+  loanMaximum: 2_000_000_000,
+  loanMinimum: 1_000_000,
+  loanPurposeMinimumLength: 5,
+  repaymentMinimum: 1,
+  termMonthsMaximum: 60,
+  termMonthsMinimum: 1,
+} as const;
+
+export function isApiUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[345][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 export type ApiLoan = {
   amount: string;
   annualInterestRate: string;

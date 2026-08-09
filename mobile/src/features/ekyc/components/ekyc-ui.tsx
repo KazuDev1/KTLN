@@ -1,7 +1,6 @@
 import {
   ActivityIndicator,
   Animated,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,27 +14,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   Barcode,
   Calendar,
   Camera,
   Check,
   CheckCircle2,
-  ChevronLeft,
   Contact,
-  FileImage,
-  Fingerprint,
   Globe,
   Home,
   IdCard,
-  Info,
-  FileText,
   MapPin,
   RefreshCw,
   Scan,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Sun,
   User,
   Users,
@@ -50,18 +42,9 @@ import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
-import { EkycProfile, EkycStep, EKYC_STEPS } from '@/features/ekyc/types/ekyc.types';
+import { EkycProfile, EkycStep } from '@/features/ekyc/types/ekyc.types';
 import { useTheme } from '@/hooks/use-theme';
-import { maxFormWidth, radii, spacing } from '@/theme/tokens';
-
-const stepLabels: Record<EkycStep, string> = {
-  introduction: 'Giới thiệu',
-  'document-front': 'Mặt trước',
-  'document-back': 'Mặt sau',
-  review: 'Xác nhận',
-  'selfie-capture': 'Khuôn mặt',
-  consent: 'Đồng ý',
-};
+import { maxFormWidth } from '@/theme/tokens';
 
 export function EkycStepLayout({
   children,
@@ -718,18 +701,6 @@ export function RealtimeFaceDetectionCamera({
     }, 1200);
     return () => clearTimeout(fallback);
   }, [started, cameraReady]);
-
-  const handleManualCapture = useCallback(async () => {
-    if (!cameraRef.current || loading) return;
-    try {
-      const photo = await cameraRef.current.takePictureAsync({ base64: true, quality: 0.6, skipProcessing: false });
-      if (photo?.uri) {
-        onCompleted(photo.uri, [photo.uri], photo.base64 ? [photo.base64] : undefined);
-      }
-    } catch {
-      // ignore
-    }
-  }, [onCompleted, loading]);
 
   useEffect(() => {
     if (!started || loading) return;

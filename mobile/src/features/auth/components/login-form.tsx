@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Fingerprint } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -30,8 +30,8 @@ import {
 } from '@/features/auth/schemas/login.schema';
 
 const DEFAULT_VALUES: LoginFormValues = {
-  password: 'TestClient123@',
-  phoneNumber: '0900000001',
+  password: '',
+  phoneNumber: '',
 };
 
 function getLoginError(error: unknown) {
@@ -82,8 +82,8 @@ export function LoginForm() {
     try {
       const enabled = await biometricAuth.enroll();
       setBiometricEnabled(enabled);
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // Biometric enrollment is optional; the user can enable it later in settings.
     } finally {
       setBiometricEnrolling(false);
       setBiometricModalVisible(false);

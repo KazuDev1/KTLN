@@ -6,7 +6,14 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { AppScreen, EmptyState, ErrorState, InfoCard, ListRow, LoadingState, ProgressBar } from '@/components/finance/finance-ui';
-import { ApiLoan, apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
+import {
+  ApiLoan,
+  apiErrorMessage,
+  financeApi,
+  financeConstraints,
+  isApiUuid,
+  useFinanceResource,
+} from '@/features/finance/api/finance.api';
 import { fundingPercent, formatVnd } from '@/features/finance/utils/formatters';
 
 function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void }) {
@@ -39,8 +46,16 @@ export function LoanApplyScreen() {
   async function submit() {
     const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
     const numericTerm = Number(termMonths);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || purpose.trim().length < 2 || !Number.isInteger(numericTerm) || numericTerm <= 0) {
-      setError('Vui lòng nhập số tiền, mục đích và kỳ hạn hợp lệ.');
+    if (
+      !Number.isFinite(numericAmount) ||
+      numericAmount < financeConstraints.loanMinimum ||
+      numericAmount > financeConstraints.loanMaximum ||
+      purpose.trim().length < financeConstraints.loanPurposeMinimumLength ||
+      !Number.isInteger(numericTerm) ||
+      numericTerm < financeConstraints.termMonthsMinimum ||
+      numericTerm > financeConstraints.termMonthsMaximum
+    ) {
+      setError('Số tiền vay phải từ 1.000.000 đến 2.000.000.000 VNĐ, mục đích tối thiểu 5 ký tự và kỳ hạn từ 1 đến 60 tháng.');
       return;
     }
     setSubmitting(true); setError(undefined);
@@ -64,7 +79,7 @@ export function MakePaymentScreen() {
   async function submit() {
     if (!/^\d{6}$/.test(smartOtp)) { setMessage('Nhập Smart OTP gồm 6 chữ số.'); return; }
     const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
-    if (!loanId || !Number.isFinite(numericAmount) || numericAmount <= 0) { setMessage('Vui lòng nhập mã khoản vay và số tiền hợp lệ.'); return; }
+    if (!isApiUuid(loanId) || !Number.isFinite(numericAmount) || numericAmount < financeConstraints.repaymentMinimum) { setMessage('Vui lòng nhập mã khoản vay hợp lệ và số tiền thanh toán từ 1 VNĐ.'); return; }
     setSubmitting(true); setMessage(undefined);
     try { await financeApi.requestRepayment(loanId, numericAmount, smartOtp); setMessage('Yêu cầu thanh toán đã được gửi.'); }
     catch (reason) { setMessage(apiErrorMessage(reason)); }

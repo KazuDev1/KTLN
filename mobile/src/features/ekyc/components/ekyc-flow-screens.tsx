@@ -1,13 +1,12 @@
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowRight, Camera, CheckCircle2, Fingerprint, ShieldCheck, Smartphone } from 'lucide-react-native';
+import { Camera, CheckCircle2, Fingerprint, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { InfoCard } from '@/components/finance/finance-ui';
 import { AppActionSheet } from '@/components/ui/app-action-sheet';
 import { AppButton } from '@/components/ui/app-button';
-import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { authService } from '@/features/auth/services/auth.service';
@@ -19,10 +18,8 @@ import {
   ConsentCheckbox,
   DocumentCaptureFrame,
   DocumentCaptureSkeleton,
-  EkycProfileSummary,
   EkycStepLayout,
   EkycStepTimeline,
-  QualityCheckItem,
   RealtimeFaceDetectionCamera,
   RejectionReasonCard,
   StepNavigationButtons,
@@ -187,7 +184,6 @@ function DocumentCaptureScreen({
   const { router, save, setProfile } = useEkycContext();
   const storedProfile = useEkycStore((state) => state.profile);
   const [loading, setLoading] = useState(false);
-  const [qualityReady, setQualityReady] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [showInitialSkeleton, setShowInitialSkeleton] = useState(true);
   const [captureSourceSheetVisible, setCaptureSourceSheetVisible] = useState(false);
@@ -262,7 +258,6 @@ function DocumentCaptureScreen({
             }
 
             setProfile(captured);
-            setQualityReady(true);
           } catch (err: unknown) {
             if (err instanceof Error && err.message === 'EKYC_CAPTURE_CANCELLED') {
               return;

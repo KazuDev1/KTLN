@@ -5,7 +5,13 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { AppScreen, EmptyState, ErrorState, InfoCard, ListRow, LoadingState } from '@/components/finance/finance-ui';
-import { apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
+import {
+  apiErrorMessage,
+  financeApi,
+  financeConstraints,
+  isApiUuid,
+  useFinanceResource,
+} from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 
 export function InvestmentDetailScreen() {
@@ -28,7 +34,15 @@ export function InvestScreen() {
       return;
     }
     const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
-    if (!loanId || !Number.isFinite(numericAmount) || numericAmount <= 0) { setMessage('Số tiền đầu tư không hợp lệ.'); return; }
+    if (
+      !isApiUuid(loanId ?? '') ||
+      !Number.isFinite(numericAmount) ||
+      numericAmount < financeConstraints.investmentMinimum ||
+      numericAmount > financeConstraints.loanMaximum
+    ) {
+      setMessage('Mã khoản vay không hợp lệ hoặc số tiền đầu tư phải từ 100.000 đến 2.000.000.000 VNĐ.');
+      return;
+    }
     setSubmitting(true); setMessage(undefined);
     try { await financeApi.createInvestment(loanId, numericAmount, smartOtp); router.replace('/portfolio'); }
     catch (reason) { setMessage(apiErrorMessage(reason)); }

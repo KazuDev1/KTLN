@@ -62,7 +62,7 @@ async function sharedRefresh(): Promise<string | null> {
 }
 
 /**
- * Executes an authenticated P2P API request. A 401 triggers exactly one shared
+ * Executes an authenticated API request. A 401 triggers exactly one shared
  * refresh-token rotation, then retries the original request with the new bearer.
  */
 export async function authenticatedRequest(

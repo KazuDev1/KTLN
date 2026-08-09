@@ -28,7 +28,6 @@ import {
   ShieldCheck,
   Smartphone,
   Sun,
-  UserRound,
   Users,
   WalletCards,
 } from 'lucide-react-native';
@@ -38,7 +37,6 @@ import { Animated, Image, Pressable, ScrollView, StyleSheet, Switch, TouchableOp
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import * as LocalAuthentication from 'expo-local-authentication';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
@@ -633,7 +631,6 @@ export function ProfileSkeleton() {
 export function ProfileScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const currentUser = useAuthStore((state) => state.currentUser);
   const isAuthHydrated = useAuthStore((state) => state.isHydrated);
   const clearSession = useAuthStore((state) => state.clearSession);
@@ -984,7 +981,6 @@ export function ProfileScreen() {
 export function SettingsScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { mode, setMode } = useAppTheme();
   const { locale: language, setLocale: setLanguage, t } = useI18n();
 
@@ -1407,12 +1403,9 @@ export function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({});
-
 export function SecurityScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const [isBiometricLoginEnabled, setIsBiometricLoginEnabled] = useState(false);
   const [isBiometricAvailable, setIsBiometricAvailable] = useState(false);
@@ -1472,7 +1465,7 @@ export function SecurityScreen() {
     {
       icon: <ShieldCheck color="#6B7280" size={iconSizes.lg} />,
       label: 'Smart OTP',
-      onPress: () => router.push('/settings/smart-otp' as any),
+      onPress: () => router.push('/settings/smart-otp'),
     },
   ];
 
@@ -1781,7 +1774,6 @@ export function SecurityScreen() {
 export function ChangePasswordScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -1922,20 +1914,21 @@ export function ChangePasswordScreen() {
 export function TransactionPinScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
+  const [currentPassword, setCurrentPassword] = useState('');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
+    if (!currentPassword) return setError(t('settings.security.changePassword.currentPasswordPlaceholder'));
     if (!/^\d{6}$/.test(pin)) return setError(t('settings.security.transactionPin.errorLength'));
     if (pin !== confirmPin) return setError(t('settings.security.transactionPin.errorMismatch'));
     setSaving(true);
     setError(undefined);
     try {
-      await accountSecurityApi.setTransactionPin({ confirmPin, currentPassword: '', pin });
+      await accountSecurityApi.setTransactionPin({ confirmPin, currentPassword, pin });
       router.back();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('settings.security.transactionPin.errorSubmit'));
@@ -2017,6 +2010,14 @@ export function TransactionPinScreen() {
             {/* Form Inputs */}
             <View style={{ gap: 12 }}>
               <AppInput
+                label={t('settings.security.changePassword.currentPassword')}
+                onChangeText={setCurrentPassword}
+                placeholder={t('settings.security.changePassword.currentPasswordPlaceholder')}
+                secureTextEntry
+                style={{ fontSize: typography.fontSize.base }}
+                value={currentPassword}
+              />
+              <AppInput
                 keyboardType="number-pad"
                 label={t('settings.security.transactionPin.newPin')}
                 maxLength={6}
@@ -2040,7 +2041,7 @@ export function TransactionPinScreen() {
               <ErrorMessage message={error} />
 
               <AppButton
-                disabled={pin.length !== 6 || confirmPin.length !== 6}
+                disabled={!currentPassword || pin.length !== 6 || confirmPin.length !== 6}
                 loading={saving}
                 onPress={() => void submit()}
                 style={{ marginTop: 8 }}
@@ -2063,7 +2064,6 @@ export function BankAccountsScreen() {
   return <UnsupportedFeature message={t('settings.placeholders.bankMsg')} title={t('settings.placeholders.bankTitle')} />; 
 }
 export function LegalScreen({ title, kind }: { title: string; kind: 'privacy' | 'terms' }) {
-  const { t } = useI18n();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();

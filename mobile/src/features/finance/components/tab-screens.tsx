@@ -56,8 +56,8 @@ export function HomeDashboardScreen() {
     setBiometricEnrolling(true);
     try {
       await biometricAuth.enroll();
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // Enrollment is optional and can be retried from account security settings.
     } finally {
       setBiometricEnrolling(false);
       setBiometricModalVisible(false);

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ShieldCheck, CheckCircle2, CircleAlert, Fingerprint } from 'lucide-react-native';
+import { CheckCircle2, CircleAlert } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppScreen, InfoCard } from '@/components/finance/finance-ui';

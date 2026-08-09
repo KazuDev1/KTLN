@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, ShieldCheck, X } from 'lucide-react-native';
+import { ShieldCheck, X } from 'lucide-react-native';
 import { ReactNode, useEffect, useRef } from 'react';
 import { Animated, Image, ImageSourcePropType, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

@@ -169,6 +169,24 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     type: asset.mimeType ?? 'image/jpeg',
     uri: asset.uri,
   } as never);
+
+  const uploadBase64 = async () => {
+    const upload = () => request(`/api/v1/ekyc/documents/${side}/base64`, {
+      body: JSON.stringify({ image: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg' }),
+      method: 'POST',
+    });
+
+    try {
+      await upload();
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'EKYC_SESSION_NOT_FOUND') {
+        throw error;
+      }
+      await request('/api/v1/ekyc/sessions', { method: 'POST' });
+      await upload();
+    }
+  };
+
   try {
     await request(path, { body: form, method: 'POST' });
     console.log('[ekyc.document] upload completed', { side, transport: 'multipart' });
@@ -180,10 +198,7 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
       // Android native fetch can reject multipart file:// bodies before they
       // leave the device. Send JSON Base64 through the same authenticated API.
       console.warn('[ekyc.document] multipart upload failed; retrying Base64', { side });
-      await request(`/api/v1/ekyc/documents/${side}/base64`, {
-        body: JSON.stringify({ image: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg' }),
-        method: 'POST',
-      });
+      await uploadBase64();
       console.log('[ekyc.document] upload completed', { side, transport: 'base64' });
     } else {
       throw error;
