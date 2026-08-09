@@ -58,8 +58,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const financeApi = {
   borrowerLoans: () => request<ApiLoan[]>('/api/v1/borrower/loans'),
-  createInvestment: (loanId: string, amount: number) => request<ApiInvestment>('/api/v1/investor/investments', {
-    body: JSON.stringify({ amount, loanId }),
+  createInvestment: (loanId: string, amount: number, smartOtp: string) => request<ApiInvestment>('/api/v1/investor/investments', {
+    body: JSON.stringify({ amount, loanId, smartOtp }),
     method: 'POST',
   }),
   createLoan: (amount: number, purpose: string, termMonths: number) => request<ApiLoan>('/api/v1/borrower/loans', {
@@ -70,8 +70,8 @@ export const financeApi = {
   marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
   notifications: () => request<ApiNotification[]>('/api/v1/notifications'),
   payments: () => request<ApiPayment[]>('/api/v1/payments'),
-  requestRepayment: (loanId: string, amount: number) => request<ApiPayment>('/api/v1/payments/repayments', {
-    body: JSON.stringify({ amount, loanId }),
+  requestRepayment: (loanId: string, amount: number, smartOtp: string) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ amount, loanId, smartOtp }),
     method: 'POST',
   }),
 };
@@ -97,6 +97,9 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
 
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof FinanceApiError) {
+    if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
+    if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';
+    if (error.code === 'SMART_OTP_LOCKED') return 'Smart OTP đang tạm khóa do nhập sai quá nhiều lần.';
     if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     if (error.status === 403) return 'Tài khoản không có quyền xem dữ liệu này.';
     if (error.status === 0) return 'Chưa cấu hình địa chỉ API cho ứng dụng.';

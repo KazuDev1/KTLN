@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsUUID, Max, Min } from 'class-validator';
+import { IsNumber, IsString, IsUUID, Matches, Max, Min } from 'class-validator';
 
 export class CreateRepaymentDto {
   @Type(() => Number)
@@ -10,4 +10,8 @@ export class CreateRepaymentDto {
 
   @IsUUID()
   loanId!: string;
+
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Smart OTP must contain exactly 6 digits' })
+  smartOtp!: string;
 }

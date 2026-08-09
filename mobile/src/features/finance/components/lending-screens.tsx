@@ -58,15 +58,17 @@ export function RepaymentScheduleScreen() { return <AppScreen title="Lịch tr�
 export function MakePaymentScreen() {
   const [loanId, setLoanId] = useState('');
   const [amount, setAmount] = useState('');
+  const [smartOtp, setSmartOtp] = useState('');
   const [message, setMessage] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   async function submit() {
+    if (!/^\d{6}$/.test(smartOtp)) { setMessage('Nhập Smart OTP gồm 6 chữ số.'); return; }
     const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
     if (!loanId || !Number.isFinite(numericAmount) || numericAmount <= 0) { setMessage('Vui lòng nhập mã khoản vay và số tiền hợp lệ.'); return; }
     setSubmitting(true); setMessage(undefined);
-    try { await financeApi.requestRepayment(loanId, numericAmount); setMessage('Yêu cầu thanh toán đã được gửi.'); }
+    try { await financeApi.requestRepayment(loanId, numericAmount, smartOtp); setMessage('Yêu cầu thanh toán đã được gửi.'); }
     catch (reason) { setMessage(apiErrorMessage(reason)); }
     finally { setSubmitting(false); }
   }
-  return <AppScreen title="Thanh toán khoản vay"><InfoCard><AppInput label="Mã khoản vay" onChangeText={setLoanId} value={loanId} /><AppInput keyboardType="numeric" label="Số tiền thanh toán" onChangeText={setAmount} value={amount} />{message ? <AppText color="mutedForeground" variant="caption">{message}</AppText> : null}<AppButton disabled={submitting} loading={submitting} onPress={() => void submit()}>Gửi yêu cầu thanh toán</AppButton></InfoCard></AppScreen>;
+  return <AppScreen title="Thanh toán khoản vay"><InfoCard><AppInput label="Mã khoản vay" onChangeText={setLoanId} value={loanId} /><AppInput keyboardType="numeric" label="Số tiền thanh toán" onChangeText={setAmount} value={amount} /><AppInput keyboardType="number-pad" label="Smart OTP" maxLength={6} onChangeText={setSmartOtp} placeholder="Nhập 6 chữ số" value={smartOtp} />{message ? <AppText color="mutedForeground" variant="caption">{message}</AppText> : null}<AppButton disabled={submitting} loading={submitting} onPress={() => void submit()}>Gửi yêu cầu thanh toán</AppButton></InfoCard></AppScreen>;
 }
