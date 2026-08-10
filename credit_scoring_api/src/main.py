@@ -1,6 +1,11 @@
 from fastapi import FastAPI, HTTPException
-from app.schemas import CreditInput, CreditPredictionOutput
-from app.predictor import PredictorService
+
+try:
+    from .schemas import CreditInput, CreditPredictionOutput
+    from .predictor import PredictorService
+except ImportError:
+    from schemas import CreditInput, CreditPredictionOutput
+    from predictor import PredictorService
 
 app = FastAPI(
     title="P2P Lending Credit Scoring API",

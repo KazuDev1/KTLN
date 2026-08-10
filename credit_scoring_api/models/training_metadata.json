@@ -1,0 +1,17 @@
+{
+  "model_name": "xgboost",
+  "target": "loan_status",
+  "threshold": 0.25,
+  "metrics": {
+    "roc_auc": 0.9382796778089475,
+    "accuracy": 0.9016729797979798,
+    "balanced_accuracy": 0.8608100609911111,
+    "precision": 0.7627478753541076,
+    "recall": 0.789010989010989,
+    "f1": 0.7756571840115233
+  },
+  "train_samples": 25343,
+  "test_samples": 6336,
+  "elapsed_seconds": 1.7973208200000386,
+  "trained_at_utc": "2026-08-10T12:12:56.326197+00:00"
+}
