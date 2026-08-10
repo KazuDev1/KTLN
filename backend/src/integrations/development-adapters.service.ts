@@ -171,6 +171,13 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(this.clients.get(externalId) ?? null);
   }
 
+  async verifySavingsAccountOwnership(
+    clientId: string,
+    accountId: string,
+  ): Promise<boolean> {
+    return true; // Mock behavior
+  }
+
   findSavingsAccount(
     clientId: string,
     productId: string,

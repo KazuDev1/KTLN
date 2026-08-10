@@ -15,4 +15,8 @@ export class FineractService {
   listLoanProducts() {
     return this.client.listLoanProducts();
   }
+
+  verifySavingsAccountOwnership(clientId: string, accountId: string) {
+    return this.client.verifySavingsAccountOwnership(clientId, accountId);
+  }
 }

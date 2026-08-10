@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { decimalToSafeNumber, toDecimal128 } from '@common/utils/decimal.util';
@@ -21,17 +21,56 @@ export class LoanService {
     private readonly fineract: FineractService,
   ) { }
 
-  create(borrowerId: string, input: CreateLoanDto) {
+  async createDraft(borrowerId: string, input: CreateLoanDto) {
+    const eligibility = await this.checkEligibility(borrowerId);
+    if (!eligibility.eligible) {
+      throw new BadRequestException('Borrower is not eligible for a loan');
+    }
+
+    const products = await this.fineract.listLoanProducts();
+    const product = products.find((p) => String(p.id) === String(input.loanProductId));
+    if (!product || product.status !== 'loanProduct.active') {
+      throw new NotFoundException('Loan product not found or inactive');
+    }
+
+    if (input.amount < (product.minPrincipal ?? 0) || input.amount > (product.maxPrincipal ?? Infinity)) {
+      throw new BadRequestException('Loan amount is outside allowed limits');
+    }
+
+    if (input.termMonths < (product.minNumberOfRepayments ?? 0) || input.termMonths > (product.maxNumberOfRepayments ?? Infinity)) {
+      throw new BadRequestException('Loan term is outside allowed limits');
+    }
+
+    if (input.expectedDisbursementDate && new Date(input.expectedDisbursementDate) < new Date(new Date().setHours(0, 0, 0, 0))) {
+      throw new BadRequestException('Expected disbursement date cannot be in the past');
+    }
+
+    if (input.receivingAccountId) {
+      const client = await this.fineract.findClient(borrowerId);
+      if (!client) throw new BadRequestException('Fineract client not found');
+      
+      const ownsAccount = await this.fineract.verifySavingsAccountOwnership(String(client.id), input.receivingAccountId);
+      if (!ownsAccount) throw new BadRequestException('Receiving account is invalid or not owned by borrower');
+    }
+
     const amount = toDecimal128(input.amount);
+    
+    let annualRate = product.interestRatePerPeriod;
+    if (product.interestRateFrequencyType?.code === 'interest.month') {
+      annualRate *= 12;
+    }
+
     return this.loans.create({
       amount,
-      annualInterestRate: toDecimal128(0, 4),
+      annualInterestRate: toDecimal128(annualRate, 4),
       borrowerId,
       outstandingPrincipal: amount,
       purpose: input.purpose.trim(),
-      status: 'SUBMITTED',
-      submittedAt: new Date(),
+      status: 'DRAFT',
       termMonths: input.termMonths,
+      loanProductId: input.loanProductId,
+      expectedDisbursementDate: input.expectedDisbursementDate,
+      receivingAccountId: input.receivingAccountId,
     });
   }
 

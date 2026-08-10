@@ -1,27 +1,38 @@
 import { Type } from 'class-transformer';
 import {
+  IsDate,
   IsInt,
   IsNumber,
+  IsOptional,
   IsString,
-  Max,
   Min,
   MinLength,
 } from 'class-validator';
 
 export class CreateLoanDto {
   @Type(() => Number)
+  @IsInt()
+  loanProductId!: number;
+
+  @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(1_000_000)
-  @Max(2_000_000_000)
+  @Min(0) // actual validation against Fineract bounds happens in service
   amount!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  termMonths!: number;
 
   @IsString()
   @MinLength(5)
   purpose!: string;
 
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(60)
-  termMonths!: number;
+  @Type(() => Date)
+  @IsDate()
+  expectedDisbursementDate!: Date;
+
+  @IsString()
+  @IsOptional()
+  receivingAccountId?: string;
 }

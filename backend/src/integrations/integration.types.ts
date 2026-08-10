@@ -1,4 +1,4 @@
-export interface CreateIdentityUserInput {
+﻿export interface CreateIdentityUserInput {
   fullName: string;
   password: string;
   phoneNumber: string;
@@ -110,6 +110,7 @@ export interface FineractClientApi {
   }): Promise<FineractSavingsAccount>;
   createClient(input: CreateFineractClientInput): Promise<FineractClient>;
   findClientByExternalId(externalId: string): Promise<FineractClient | null>;
+  verifySavingsAccountOwnership(clientId: string, accountId: string): Promise<boolean>;
   findSavingsAccount(
     clientId: string,
     productId: string,
@@ -161,4 +162,5 @@ export interface EkycProviderClient {
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');
 export const FINERACT_CLIENT = Symbol('FINERACT_CLIENT');
 export const EKYC_PROVIDER = Symbol('EKYC_PROVIDER');
+
 

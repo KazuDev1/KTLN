@@ -35,12 +35,12 @@ export class LoanController {
     return this.service.listProducts(user.id);
   }
 
-  @Post()
+  @Post('draft')
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   @Roles(P2pRole.BORROWER)
-  create(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateLoanDto) {
-    return this.service.create(user.id, input);
+  createDraft(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateLoanDto) {
+    return this.service.createDraft(user.id, input);
   }
 
   @Get(':id/repayment-schedule')
@@ -49,3 +49,4 @@ export class LoanController {
     return this.service.scheduleForBorrower(user.id, id);
   }
 }
+

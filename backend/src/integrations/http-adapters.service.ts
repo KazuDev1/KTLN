@@ -526,6 +526,19 @@ export class FineractHttpClient implements FineractClientApi {
       : null;
   }
 
+  async verifySavingsAccountOwnership(
+    clientId: string,
+    accountId: string,
+  ): Promise<boolean> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) return false;
+    const account = (await response.json()) as FineractSavingsAccountSummary;
+    return String(account.clientId) === clientId;
+  }
+
   async findSavingsAccount(
     clientId: string,
     productId: string,

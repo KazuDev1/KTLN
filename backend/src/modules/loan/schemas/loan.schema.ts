@@ -27,6 +27,15 @@ export class Loan extends PublicDocument {
   @Prop({ required: true })
   termMonths!: number;
 
+  @Prop({ required: true, type: Number })
+  loanProductId!: number;
+
+  @Prop({ default: null, type: Date })
+  expectedDisbursementDate!: Date | null;
+
+  @Prop({ default: null, type: String })
+  receivingAccountId!: string | null;
+
   @Prop({ required: true, trim: true })
   purpose!: string;
 
@@ -63,3 +72,4 @@ LoanSchema.index(
     unique: true,
   },
 );
+

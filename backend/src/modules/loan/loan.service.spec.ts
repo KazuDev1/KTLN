@@ -1,11 +1,11 @@
-import { Test, TestingModule } from '@nestjs/testing';
+﻿import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { LoanService } from './loan.service';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { Loan } from './schemas/loan.schema';
 import { User } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
-import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { FineractService } from '@modules/fineract/fineract.service';
 
 describe('LoanService', () => {
@@ -90,7 +90,7 @@ describe('LoanService', () => {
       profileModel.exec.mockResolvedValue({ ...baseProfile });
     });
 
-    it('1. Borrower l?y du?c danh s�ch products + 2. Fineract product du?c mapping d�ng', async () => {
+    it('1. Borrower l?y du?c danh sÃ¡ch products + 2. Fineract product du?c mapping dÃºng', async () => {
       fineractService.listLoanProducts.mockResolvedValue([sampleFineractProduct]);
 
       const products = await service.listProducts('user-1');
@@ -102,7 +102,7 @@ describe('LoanService', () => {
       expect(p.shortName).toBe('SFP');
     });
 
-    it('3. principal min/default/max mapping d�ng', async () => {
+    it('3. principal min/default/max mapping dÃºng', async () => {
       fineractService.listLoanProducts.mockResolvedValue([sampleFineractProduct]);
       const products = await service.listProducts('user-1');
       
@@ -113,7 +113,7 @@ describe('LoanService', () => {
       });
     });
 
-    it('4. interest configuration mapping d�ng', async () => {
+    it('4. interest configuration mapping dÃºng', async () => {
       fineractService.listLoanProducts.mockResolvedValue([sampleFineractProduct]);
       const products = await service.listProducts('user-1');
       
@@ -125,7 +125,7 @@ describe('LoanService', () => {
       expect(products[0].interestFrequencyType).toBe('Per month');
     });
 
-    it('5. term configuration mapping d�ng', async () => {
+    it('5. term configuration mapping dÃºng', async () => {
       fineractService.listLoanProducts.mockResolvedValue([sampleFineractProduct]);
       const products = await service.listProducts('user-1');
       
@@ -137,7 +137,7 @@ describe('LoanService', () => {
       expect(products[0].termFrequencyType).toBe('Months');
     });
 
-    it('6. currency mapping d�ng', async () => {
+    it('6. currency mapping dÃºng', async () => {
       fineractService.listLoanProducts.mockResolvedValue([sampleFineractProduct]);
       const products = await service.listProducts('user-1');
       
@@ -148,7 +148,7 @@ describe('LoanService', () => {
       });
     });
 
-    it('7. repayment/amortization mapping d�ng n?u response expose', async () => {
+    it('7. repayment/amortization mapping dÃºng n?u response expose', async () => {
       fineractService.listLoanProducts.mockResolvedValue([sampleFineractProduct]);
       const products = await service.listProducts('user-1');
       
@@ -163,7 +163,7 @@ describe('LoanService', () => {
       expect(products).toEqual([]);
     });
 
-    it('9. Fineract unavailable -> proper upstream/system error, KH�NG fake []', async () => {
+    it('9. Fineract unavailable -> proper upstream/system error, KHÃ”NG fake []', async () => {
       fineractService.listLoanProducts.mockRejectedValue(new ServiceUnavailableException());
       await expect(service.listProducts('user-1')).rejects.toThrow(ServiceUnavailableException);
     });
@@ -177,12 +177,115 @@ describe('LoanService', () => {
       expect(fineractService.listLoanProducts).not.toHaveBeenCalled();
     });
 
-    it('11. Raw sensitive/internal Fineract fields -> kh�ng xu?t hi?n trong API response', async () => {
+    it('11. Raw sensitive/internal Fineract fields -> khÃ´ng xu?t hi?n trong API response', async () => {
       fineractService.listLoanProducts.mockResolvedValue([sampleFineractProduct]);
       const products = await service.listProducts('user-1');
       
       expect((products[0] as any).internalSecretFineractAccountingGLId).toBeUndefined();
       expect((products[0] as any).repaymentEvery).toBeUndefined(); // internal raw field omitted
+    });
+  });
+
+  describe('createDraft', () => {
+    const draftInput = {
+      loanProductId: 99,
+      amount: 15000,
+      termMonths: 12,
+      purpose: 'MEDICAL',
+      expectedDisbursementDate: new Date(new Date().getTime() + 86400000), // tomorrow
+      receivingAccountId: 'acc-123'
+    };
+    
+    let mockLoanModel: any;
+
+    beforeEach(() => {
+      userModel.exec.mockResolvedValue({ ...baseUser });
+      profileModel.exec.mockResolvedValue({ ...baseProfile });
+      
+      mockLoanModel = {
+        create: jest.fn().mockImplementation((data) => Promise.resolve({ _id: 'draft-1', ...data }))
+      };
+      (service as any).loans = mockLoanModel;
+      
+      fineractService.listLoanProducts.mockResolvedValue([{...sampleFineractProduct}]);
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: 1001, externalId: 'user-1' });
+      fineractService.verifySavingsAccountOwnership = jest.fn().mockResolvedValue(true);
+    });
+
+    it('1. Eligible borrower + valid product/input -> valid (DRAFT returned)', async () => {
+      const draft = await service.createDraft('user-1', draftInput as any);
+      expect(draft.status).toBe('DRAFT');
+      expect(draft.amount.toString()).toMatch(/15000/);
+      expect(draft.termMonths).toBe(12);
+      expect(draft.loanProductId).toBe(99);
+      expect(mockLoanModel.create).toHaveBeenCalled();
+    });
+
+    it('2. borrower no longer eligible -> rejected', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 200 }); // too low
+      await expect(service.createDraft('user-1', draftInput as any)).rejects.toThrow('Borrower is not eligible');
+    });
+
+    it('3. product does not exist -> rejected', async () => {
+      fineractService.listLoanProducts.mockResolvedValue([]);
+      await expect(service.createDraft('user-1', draftInput as any)).rejects.toThrow('Loan product not found or inactive');
+    });
+
+    it('4. Fineract unavailable -> upstream/system error', async () => {
+      fineractService.listLoanProducts.mockRejectedValue(new ServiceUnavailableException());
+      await expect(service.createDraft('user-1', draftInput as any)).rejects.toThrow(ServiceUnavailableException);
+    });
+
+    it('5. amount == min -> valid', async () => {
+      await service.createDraft('user-1', { ...draftInput, amount: 1000 } as any);
+      expect(mockLoanModel.create).toHaveBeenCalled();
+    });
+
+    it('6. amount == max -> valid', async () => {
+      await service.createDraft('user-1', { ...draftInput, amount: 50000 } as any);
+      expect(mockLoanModel.create).toHaveBeenCalled();
+    });
+
+    it('7. amount below min -> rejected', async () => {
+      await expect(service.createDraft('user-1', { ...draftInput, amount: 999 } as any)).rejects.toThrow('Loan amount is outside allowed limits');
+    });
+
+    it('8. amount above max -> rejected', async () => {
+      await expect(service.createDraft('user-1', { ...draftInput, amount: 50001 } as any)).rejects.toThrow('Loan amount is outside allowed limits');
+    });
+
+    it('9. valid term -> pass', async () => {
+      await service.createDraft('user-1', { ...draftInput, termMonths: 24 } as any);
+      expect(mockLoanModel.create).toHaveBeenCalled();
+    });
+
+    it('10. term below allowed min -> reject', async () => {
+      await expect(service.createDraft('user-1', { ...draftInput, termMonths: 5 } as any)).rejects.toThrow('Loan term is outside allowed limits');
+    });
+
+    it('11. term above allowed max -> reject', async () => {
+      await expect(service.createDraft('user-1', { ...draftInput, termMonths: 25 } as any)).rejects.toThrow('Loan term is outside allowed limits');
+    });
+
+    it('12. expected disbursement date past -> reject', async () => {
+      const pastDate = new Date(new Date().getTime() - 86400000 * 2);
+      await expect(service.createDraft('user-1', { ...draftInput, expectedDisbursementDate: pastDate } as any)).rejects.toThrow('Expected disbursement date cannot be in the past');
+    });
+
+    it('13. expected disbursement date future -> pass', async () => {
+      const draft = await service.createDraft('user-1', { ...draftInput, expectedDisbursementDate: new Date(new Date().getTime() + 86400000) } as any);
+      expect(draft.status).toBe('DRAFT');
+    });
+
+    it('14. receiving account belongs borrower -> pass', async () => {
+      const draft = await service.createDraft('user-1', { ...draftInput, receivingAccountId: 'valid-acc' } as any);
+      expect(draft.status).toBe('DRAFT');
+      expect(fineractService.verifySavingsAccountOwnership).toHaveBeenCalledWith('1001', 'valid-acc');
+    });
+
+    it('15. receiving account belongs other user -> reject', async () => {
+      fineractService.verifySavingsAccountOwnership.mockResolvedValue(false);
+      await expect(service.createDraft('user-1', { ...draftInput, receivingAccountId: 'other-acc' } as any)).rejects.toThrow('Receiving account is invalid or not owned by borrower');
     });
   });
 
@@ -310,3 +413,5 @@ describe('LoanService', () => {
     });
   });
 });
+
+
