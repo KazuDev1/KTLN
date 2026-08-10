@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { User } from '@modules/users/schemas/user.schema';
+import { BorrowerProfile } from './schemas/borrower-profile.schema';
 import { UpdateBorrowerProfileDto } from './dto/update-borrower-profile.dto';
 
 @Injectable()
@@ -55,4 +56,3 @@ export class BorrowerService {
     });
   }
 }
-import { BorrowerProfile } from './schemas/borrower-profile.schema';

@@ -260,15 +260,25 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return loan;
   }
 
-  async findLoanByExternalId(
-    externalId: string,
-  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number } } | null> {
+  async findLoanByExternalId(externalId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number };
+  } | null> {
     return this.loans.get(externalId) || null;
   }
 
-  async getLoan(
-    loanId: string,
-  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number } } | null> {
+  async getLoan(loanId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number };
+  } | null> {
     for (const loan of this.loans.values()) {
       if (String(loan.id) === loanId) return loan;
     }
@@ -278,7 +288,11 @@ export class DevelopmentFineractClient implements FineractClientApi {
   async approveLoan(loanId: string, input: any): Promise<any> {
     for (const [key, loan] of this.loans) {
       if (String(loan.id) === loanId) {
-        loan.status = { id: 200, code: 'loanStatusType.approved', value: 'Approved' };
+        loan.status = {
+          id: 200,
+          code: 'loanStatusType.approved',
+          value: 'Approved',
+        };
         loan.timeline = { ...loan.timeline, approvedOnDate: [2026, 8, 10] };
         this.loans.set(key, loan);
         return loan;
@@ -307,13 +321,20 @@ export class DevelopmentFineractClient implements FineractClientApi {
       id: 300,
       value: 'Active',
     };
-    target.timeline = { ...target.timeline, actualDisbursementDate: [2026, 8, 10] };
+    target.timeline = {
+      ...target.timeline,
+      actualDisbursementDate: [2026, 8, 10],
+    };
     return { loanId, resourceId: loanId };
   }
 
   async repayLoan(
     loanId: string,
-    input: { transactionDate: string; transactionAmount: number; externalId?: string },
+    input: {
+      transactionDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
   ): Promise<any> {
     let target: any = null;
     for (const loan of this.loans.values()) {

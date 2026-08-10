@@ -142,15 +142,31 @@ export interface FineractClientApi {
   createLoan(
     input: any,
   ): Promise<{ loanId: number; loanAccountNo: string; resourceId?: number }>;
-  findLoanByExternalId(
-    externalId: string,
-  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number; daysInArrears?: number }; repaymentSchedule?: FineractLoanSchedule } | null>;
-  getLoan(
-    loanId: string,
-  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number; daysInArrears?: number }; repaymentSchedule?: FineractLoanSchedule } | null>;
+  findLoanByExternalId(externalId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    repaymentSchedule?: FineractLoanSchedule;
+  } | null>;
+  getLoan(loanId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    repaymentSchedule?: FineractLoanSchedule;
+  } | null>;
   approveLoan(
     loanId: string,
-    input: { approvedOnDate: string; approvedLoanAmount: number; expectedDisbursementDate: string },
+    input: {
+      approvedOnDate: string;
+      approvedLoanAmount: number;
+      expectedDisbursementDate: string;
+    },
   ): Promise<any>;
   disburseLoan(
     loanId: string,
@@ -158,7 +174,11 @@ export interface FineractClientApi {
   ): Promise<any>;
   repayLoan(
     loanId: string,
-    input: { transactionDate: string; transactionAmount: number; externalId?: string },
+    input: {
+      transactionDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
   ): Promise<any>;
 }
 

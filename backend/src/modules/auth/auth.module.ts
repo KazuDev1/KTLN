@@ -37,6 +37,22 @@ import {
   RefreshToken,
   RefreshTokenSchema,
 } from './schemas/refresh-token.schema';
+import {
+  BorrowerProfile,
+  BorrowerProfileSchema,
+} from '../borrower/schemas/borrower-profile.schema';
+import {
+  InvestorProfile,
+  InvestorProfileSchema,
+} from '../investor/schemas/investor-profile.schema';
+import {
+  FineractClientMapping,
+  FineractClientMappingSchema,
+} from '../fineract/schemas/fineract-client.schema';
+import {
+  SavingsAccount,
+  SavingsAccountSchema,
+} from '../fineract/schemas/savings-account.schema';
 
 @Module({
   controllers: [AuthController, DevelopmentAdminController],
@@ -56,6 +72,10 @@ import {
       { name: RoleDefinition.name, schema: RoleDefinitionSchema },
       { name: PermissionDefinition.name, schema: PermissionDefinitionSchema },
       { name: RefreshToken.name, schema: RefreshTokenSchema },
+      { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
+      { name: InvestorProfile.name, schema: InvestorProfileSchema },
+      { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
+      { name: SavingsAccount.name, schema: SavingsAccountSchema },
     ]),
     JwtModule.registerAsync({
       inject: [ConfigService],

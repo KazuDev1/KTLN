@@ -1920,6 +1920,19 @@ export function TransactionPinScreen() {
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPin, setShowPin] = useState(false);
+  const [showConfirmPin, setShowConfirmPin] = useState(false);
+
+  const renderToggle = (visible: boolean, setVisible: (v: boolean) => void) => {
+    const Icon = visible ? EyeOff : Eye;
+    return (
+      <TouchableOpacity onPress={() => setVisible(!visible)} hitSlop={10} style={{ padding: 4 }}>
+        <Icon color={theme.mutedForeground} size={20} />
+      </TouchableOpacity>
+    );
+  };
 
   const submit = async () => {
     if (!currentPassword) return setError(t('settings.security.changePassword.currentPasswordPlaceholder'));
@@ -2013,7 +2026,8 @@ export function TransactionPinScreen() {
                 label={t('settings.security.changePassword.currentPassword')}
                 onChangeText={setCurrentPassword}
                 placeholder={t('settings.security.changePassword.currentPasswordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showPassword}
+                rightAccessory={renderToggle(showPassword, setShowPassword)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={currentPassword}
               />
@@ -2023,7 +2037,8 @@ export function TransactionPinScreen() {
                 maxLength={6}
                 onChangeText={setPin}
                 placeholder={t('settings.security.transactionPin.newPinPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showPin}
+                rightAccessory={renderToggle(showPin, setShowPin)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={pin}
               />
@@ -2033,7 +2048,8 @@ export function TransactionPinScreen() {
                 maxLength={6}
                 onChangeText={setConfirmPin}
                 placeholder={t('settings.security.transactionPin.confirmPinPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showConfirmPin}
+                rightAccessory={renderToggle(showConfirmPin, setShowConfirmPin)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={confirmPin}
               />

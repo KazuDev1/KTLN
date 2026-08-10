@@ -1,25 +1,58 @@
 import { useRouter } from 'expo-router';
-import { CheckCircle2, CircleAlert } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Contact,
+  Home,
+  IdCard,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+  XCircle,
+} from 'lucide-react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 
-import { AppScreen, InfoCard } from '@/components/finance/finance-ui';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
-import { VerificationStatusCard, RejectionReasonCard } from '@/features/ekyc/components/ekyc-ui';
+import { GradientHeader } from '@/features/finance/components/account-screens';
 import { EkycIntroductionScreen } from '@/features/ekyc/components/ekyc-flow-screens';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { getEkycRoute } from '@/features/ekyc/utils/ekyc-route';
 import { useTheme } from '@/hooks/use-theme';
-import { radii, spacing } from '@/theme/tokens';
-import { maskCitizenId } from '@/features/ekyc/types/ekyc.types';
+import { iconSizes, typography } from '@/theme/tokens';
+
+function formatGender(g?: string | null) {
+  if (!g) return 'Chưa cập nhật';
+  if (g === 'male' || g === 'MALE' || g === 'Nam') return 'Nam';
+  if (g === 'female' || g === 'FEMALE' || g === 'Nữ') return 'Nữ';
+  return g;
+}
+
+function formatDateTime(value?: string | Date | null) {
+  if (!value) return 'Vừa xong';
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return 'Vừa xong';
+
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+  const seconds = pad(date.getSeconds());
+  const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  const year = date.getFullYear();
+
+  return `${hours}:${minutes}:${seconds} - ${day}/${month}/${year}`;
+}
 
 export default function EkycTabRoute() {
   const router = useRouter();
   const theme = useTheme();
   const profile = useEkycStore((state) => state.profile);
   const currentUser = useAuthStore((state) => state.currentUser);
-  
+
   const status = profile?.status ?? currentUser?.ekycStatus ?? 'not_started';
 
   const handleStartVerification = () => {
@@ -38,95 +71,422 @@ export default function EkycTabRoute() {
 
   const renderContent = () => {
     switch (status) {
-      case 'approved':
+      case 'approved': {
+        const approvedRows = [
+          {
+            icon: <Contact color="#6B7280" size={iconSizes.lg} />,
+            label: 'Họ và tên',
+            value: profile?.fullName || currentUser?.fullName || 'Chưa cập nhật',
+          },
+          {
+            icon: <IdCard color="#6B7280" size={iconSizes.lg} />,
+            label: 'Số CCCD',
+            value: profile?.citizenId || 'Chưa cập nhật',
+          },
+          {
+            icon: <Calendar color="#6B7280" size={iconSizes.lg} />,
+            label: 'Ngày sinh',
+            value: profile?.dateOfBirth || 'Chưa cập nhật',
+          },
+          {
+            icon: <Users color="#6B7280" size={iconSizes.lg} />,
+            label: 'Giới tính',
+            value: formatGender(profile?.gender),
+          },
+          {
+            icon: <Home color="#6B7280" size={iconSizes.lg} />,
+            label: 'Địa chỉ thường trú',
+            value: profile?.permanentAddress || 'Chưa cập nhật',
+          },
+          {
+            icon: <Clock color="#6B7280" size={iconSizes.lg} />,
+            label: 'Ngày phê duyệt',
+            value: formatDateTime(profile?.reviewedAt || profile?.submittedAt),
+          },
+        ];
+
         return (
-          <View style={styles.container}>
-            <VerificationStatusCard
-              title="Xác minh thành công"
-              message="Tài khoản của bạn đã được xác minh danh tính thành công."
-              tone="success"
-            />
-            <InfoCard style={styles.card}>
-              <View style={styles.iconWrapSuccess}>
-                <CheckCircle2 color={theme.success} size={48} />
+          <View style={styles.cardContainer}>
+            {/* Top Success Banner */}
+            <View
+              style={{
+                alignItems: 'center',
+                backgroundColor: `${theme.success}15`,
+                borderColor: `${theme.success}40`,
+                borderRadius: 14,
+                borderWidth: 1,
+                flexDirection: 'row',
+                gap: 12,
+                padding: 12,
+                marginBottom: 4,
+              }}
+            >
+              <CheckCircle2 color={theme.success} size={24} />
+              <View style={{ flex: 1 }}>
+                <AppText style={{ color: theme.success, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  Xác minh thành công
+                </AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 1 }} variant="caption">
+                  Tài khoản của bạn đã được xác minh danh tính thành công.
+                </AppText>
               </View>
-              <View style={[styles.detailRow, { borderBottomColor: theme.divider }]}>
-                <AppText color="mutedForeground" variant="caption">Họ và tên</AppText>
-                <AppText variant="bodyStrong">{profile?.fullName || currentUser?.fullName || 'N/A'}</AppText>
+            </View>
+
+            {/* Main Info Card */}
+            <View
+              style={{
+                backgroundColor: theme.input,
+                borderColor: theme.border,
+                borderRadius: 16,
+                borderWidth: 1,
+                paddingHorizontal: 12,
+                paddingTop: 12,
+                paddingBottom: 4,
+                width: '100%',
+              }}
+            >
+              {/* Header Row */}
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  marginBottom: 12,
+                }}
+              >
+                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                  <View
+                    style={{
+                      backgroundColor: '#EFF6FF',
+                      borderRadius: 10,
+                      marginRight: 12,
+                      padding: 6,
+                    }}
+                  >
+                    <ShieldCheck color="#2563EB" size={20} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                      Thông tin định danh eKYC
+                    </AppText>
+                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                      Dữ liệu xác thực định danh cá nhân
+                    </AppText>
+                  </View>
+                </View>
+                <View
+                  style={{
+                    backgroundColor: `${theme.success}18`,
+                    borderColor: theme.success,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                  }}
+                >
+                  <AppText style={{ color: theme.success, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                    Đã xác thực
+                  </AppText>
+                </View>
               </View>
-              {profile?.citizenId ? (
-                <View style={[styles.detailRow, { borderBottomColor: theme.divider }]}>
-                  <AppText color="mutedForeground" variant="caption">Số CCCD</AppText>
-                  <AppText variant="bodyStrong">{maskCitizenId(profile.citizenId)}</AppText>
+
+              {/* Solid separator */}
+              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
+
+              {/* Rows */}
+              {approvedRows.map((row, index) => (
+                <View key={index}>
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      paddingVertical: 10,
+                    }}
+                  >
+                    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                      {row.icon}
+                      <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
+                        {row.label}
+                      </AppText>
+                    </View>
+                    <AppText
+                      style={{
+                        color: row.value === 'Chưa cập nhật' ? '#9CA3AF' : theme.foreground,
+                        fontSize: typography.fontSize.sm,
+                        fontWeight: '600',
+                        flex: 1,
+                        textAlign: 'right',
+                        marginLeft: 16,
+                      }}
+                      numberOfLines={2}
+                      variant="bodyStrong"
+                    >
+                      {row.value}
+                    </AppText>
+                  </View>
+                  {index < approvedRows.length - 1 ? (
+                    <View
+                      style={{
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.border,
+                        borderStyle: 'dashed',
+                      }}
+                    />
+                  ) : null}
                 </View>
-              ) : null}
-              {profile?.reviewedAt ? (
-                <View style={[styles.detailRow, { borderBottomColor: theme.divider }]}>
-                  <AppText color="mutedForeground" variant="caption">Ngày duyệt</AppText>
-                  <AppText variant="bodyStrong">{new Date(profile.reviewedAt).toLocaleDateString('vi-VN')}</AppText>
-                </View>
-              ) : null}
-            </InfoCard>
+              ))}
+            </View>
           </View>
         );
+      }
 
       case 'pending':
       case 'submitted':
-      case 'under_review':
+      case 'under_review': {
+        const pendingRows = [
+          {
+            icon: <Contact color="#6B7280" size={iconSizes.lg} />,
+            label: 'Họ và tên',
+            value: profile?.fullName || currentUser?.fullName || 'Chưa cập nhật',
+          },
+          {
+            icon: <IdCard color="#6B7280" size={iconSizes.lg} />,
+            label: 'Số CCCD',
+            value: profile?.citizenId || 'Chưa cập nhật',
+          },
+          {
+            icon: <Clock color="#6B7280" size={iconSizes.lg} />,
+            label: 'Thời gian gửi',
+            value: profile?.submittedAt
+              ? new Date(profile.submittedAt).toLocaleString('vi-VN')
+              : 'Vừa xong',
+          },
+        ];
+
         return (
-          <View style={styles.container}>
-            <VerificationStatusCard
-              title="Đang chờ duyệt"
-              message="Hồ sơ xác minh của bạn đang được xem xét."
-              tone="warning"
-            />
-            <InfoCard style={styles.card}>
-              <View style={styles.iconWrapPending}>
-                <CircleAlert color={theme.warning} size={48} />
+          <View style={styles.cardContainer}>
+            <View
+              style={{
+                alignItems: 'center',
+                backgroundColor: `${theme.warning}15`,
+                borderColor: `${theme.warning}40`,
+                borderRadius: 14,
+                borderWidth: 1,
+                flexDirection: 'row',
+                gap: 12,
+                padding: 12,
+                marginBottom: 4,
+              }}
+            >
+              <Clock color={theme.warning} size={24} />
+              <View style={{ flex: 1 }}>
+                <AppText style={{ color: theme.warning, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  Hồ sơ đang chờ duyệt
+                </AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 1 }} variant="caption">
+                  Hệ thống đang kiểm tra thông tin và đối chiếu khuôn mặt.
+                </AppText>
               </View>
-              <AppText style={styles.center} variant="bodyStrong">Hồ sơ đã được gửi thành công</AppText>
-              <AppText color="mutedForeground" style={styles.center} variant="body">
-                Hệ thống đang đối chiếu hình ảnh khuôn mặt và thông tin CCCD. Kết quả thường có trong vài phút.
-              </AppText>
+            </View>
+
+            <View
+              style={{
+                backgroundColor: theme.input,
+                borderColor: theme.border,
+                borderRadius: 16,
+                borderWidth: 1,
+                paddingHorizontal: 12,
+                paddingTop: 12,
+                paddingBottom: 12,
+                width: '100%',
+                gap: 12,
+              }}
+            >
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                  <View
+                    style={{
+                      backgroundColor: '#FEF3C7',
+                      borderRadius: 10,
+                      marginRight: 12,
+                      padding: 6,
+                    }}
+                  >
+                    <ShieldCheck color="#D97706" size={20} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                      Thông tin đăng ký xác minh
+                    </AppText>
+                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                      Hồ sơ đã gửi thành công
+                    </AppText>
+                  </View>
+                </View>
+                <View
+                  style={{
+                    backgroundColor: `${theme.warning}18`,
+                    borderColor: theme.warning,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                  }}
+                >
+                  <AppText style={{ color: theme.warning, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                    Đang chờ duyệt
+                  </AppText>
+                </View>
+              </View>
+
+              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
+
+              {pendingRows.map((row, index) => (
+                <View key={index}>
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      paddingVertical: 8,
+                    }}
+                  >
+                    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                      {row.icon}
+                      <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
+                        {row.label}
+                      </AppText>
+                    </View>
+                    <AppText
+                      style={{
+                        color: theme.foreground,
+                        fontSize: typography.fontSize.sm,
+                        fontWeight: '600',
+                        flex: 1,
+                        textAlign: 'right',
+                        marginLeft: 16,
+                      }}
+                      numberOfLines={1}
+                      variant="bodyStrong"
+                    >
+                      {row.value}
+                    </AppText>
+                  </View>
+                  {index < pendingRows.length - 1 ? (
+                    <View
+                      style={{
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.border,
+                        borderStyle: 'dashed',
+                      }}
+                    />
+                  ) : null}
+                </View>
+              ))}
+
               <AppButton onPress={handleStartVerification}>Kiểm tra chi tiết</AppButton>
-            </InfoCard>
+            </View>
           </View>
         );
+      }
 
       case 'rejected':
         return (
-          <View style={styles.container}>
-            <VerificationStatusCard
-              title="Xác minh thất bại"
-              message="Yêu cầu xác minh bị từ chối."
-              tone="danger"
-            />
-            {profile?.rejectionReason ? (
-              <RejectionReasonCard reason={profile.rejectionReason} />
-            ) : null}
-            <InfoCard style={styles.card}>
-              <AppText color="mutedForeground" style={styles.center} variant="body">
-                Vui lòng chuẩn bị giấy tờ CCCD rõ nét, không bị lóa sáng và chụp lại hình ảnh chân dung trùng khớp.
+          <View style={styles.cardContainer}>
+            <View
+              style={{
+                alignItems: 'center',
+                backgroundColor: `${theme.destructive}15`,
+                borderColor: `${theme.destructive}40`,
+                borderRadius: 14,
+                borderWidth: 1,
+                flexDirection: 'row',
+                gap: 12,
+                padding: 12,
+                marginBottom: 4,
+              }}
+            >
+              <XCircle color={theme.destructive} size={24} />
+              <View style={{ flex: 1 }}>
+                <AppText style={{ color: theme.destructive, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  Xác minh danh tính thất bại
+                </AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 1 }} variant="caption">
+                  {profile?.rejectionReason || 'Hình ảnh hoặc thông tin chưa hợp lệ. Vui lòng thử lại.'}
+                </AppText>
+              </View>
+            </View>
+
+            <View
+              style={{
+                backgroundColor: theme.input,
+                borderColor: theme.border,
+                borderRadius: 16,
+                borderWidth: 1,
+                paddingHorizontal: 12,
+                paddingTop: 12,
+                paddingBottom: 12,
+                width: '100%',
+                gap: 12,
+              }}
+            >
+              <AppText color="mutedForeground" style={{ fontSize: 13, textAlign: 'center' }} variant="body">
+                Vui lòng chuẩn bị giấy tờ CCCD rõ nét, không mờ nhòe hay lóa sáng để chụp lại.
               </AppText>
-              <AppButton onPress={handleStartVerification}>Xác minh lại</AppButton>
-            </InfoCard>
+              <AppButton onPress={handleStartVerification}>Thực hiện xác minh lại</AppButton>
+            </View>
           </View>
         );
 
       case 'expired':
         return (
-          <View style={styles.container}>
-            <VerificationStatusCard
-              title="Xác minh hết hạn"
-              message="Dữ liệu xác minh trước đó của bạn đã hết hiệu lực."
-              tone="warning"
-            />
-            <InfoCard style={styles.card}>
-              <AppText color="mutedForeground" style={styles.center} variant="body">
-                Vui lòng cập nhật hình ảnh chân dung và giấy tờ CCCD mới nhất để tiếp tục sử dụng dịch vụ.
-              </AppText>
+          <View style={styles.cardContainer}>
+            <View
+              style={{
+                alignItems: 'center',
+                backgroundColor: `${theme.warning}15`,
+                borderColor: `${theme.warning}40`,
+                borderRadius: 14,
+                borderWidth: 1,
+                flexDirection: 'row',
+                gap: 12,
+                padding: 12,
+                marginBottom: 4,
+              }}
+            >
+              <ShieldAlert color={theme.warning} size={24} />
+              <View style={{ flex: 1 }}>
+                <AppText style={{ color: theme.warning, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  Dữ liệu xác minh hết hạn
+                </AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 1 }} variant="caption">
+                  Vui lòng cập nhật hình ảnh CCCD và sinh trắc học mới.
+                </AppText>
+              </View>
+            </View>
+
+            <View
+              style={{
+                backgroundColor: theme.input,
+                borderColor: theme.border,
+                borderRadius: 16,
+                borderWidth: 1,
+                paddingHorizontal: 12,
+                paddingTop: 12,
+                paddingBottom: 12,
+                width: '100%',
+                gap: 12,
+              }}
+            >
               <AppButton onPress={handleStartVerification}>Bắt đầu xác minh lại</AppButton>
-            </InfoCard>
+            </View>
           </View>
         );
 
@@ -141,56 +501,34 @@ export default function EkycTabRoute() {
   }
 
   return (
-    <AppScreen title="Xác minh danh tính" subtitle="Quản lý thông tin định danh cá nhân">
-      {renderContent()}
-    </AppScreen>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <StatusBar style="light" />
+
+      <GradientHeader
+        subtitle="Quản lý thông tin định danh cá nhân và eKYC"
+        title="Xác minh danh tính"
+      />
+
+      <ScrollView
+        contentContainerStyle={{
+          alignItems: 'center',
+          paddingBottom: 24,
+          paddingHorizontal: 12,
+          paddingTop: 10,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+          {renderContent()}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: spacing.lg,
+  cardContainer: {
+    gap: 10,
     width: '100%',
-    alignSelf: 'center',
-  },
-  card: {
-    padding: spacing.xl,
-    gap: spacing.lg,
-    alignItems: 'center',
-  },
-  center: {
-    textAlign: 'center',
-  },
-  iconWrapSuccess: {
-    padding: spacing.md,
-    borderRadius: radii.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconWrapPending: {
-    padding: spacing.md,
-    borderRadius: radii.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconWrapStart: {
-    padding: spacing.md,
-    borderRadius: radii.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  benefits: {
-    alignSelf: 'stretch',
-    backgroundColor: 'transparent',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-  },
-  detailRow: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    paddingBottom: spacing.sm,
   },
 });

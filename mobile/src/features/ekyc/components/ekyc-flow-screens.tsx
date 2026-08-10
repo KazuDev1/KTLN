@@ -873,7 +873,7 @@ export function EkycConsentScreen() {
 }
 
 export function EkycSubmittingScreen() {
-  const { profile, router, setProfile } = useEkycContext();
+  const { profile, router, setProfile, syncAuthStatus } = useEkycContext();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
 
@@ -882,12 +882,13 @@ export function EkycSubmittingScreen() {
       try {
         const submitted = await ekycService.submitEkyc(current);
         setProfile(submitted);
-        router.replace('/(ekyc)/pending');
+        await syncAuthStatus(submitted.status);
+        router.replace('/home');
       } catch {
         setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
       }
     },
-    [router, setProfile],
+    [router, setProfile, syncAuthStatus],
   );
 
   useEffect(() => {
@@ -908,7 +909,8 @@ export function EkycSubmittingScreen() {
     try {
       const submitted = await ekycService.submitEkyc(current);
       setProfile(submitted);
-      router.replace('/(ekyc)/pending');
+      await syncAuthStatus(submitted.status);
+      router.replace('/home');
     } catch {
       setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
     }

@@ -2,6 +2,31 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { authenticatedRequest } from '@/services/api/authenticated-request';
 
+export type ApiLoanEligibility = {
+  eligible: boolean;
+  reasons: string[];
+};
+
+export type ApiContract = {
+  id: string;
+  contractNumber?: string;
+  loanId: string;
+  amount: string;
+  termMonths: number;
+  currency: string;
+  status: string;
+  signedAt?: string;
+  createdAt: string;
+};
+
+export type ApiOfficialRepaymentSchedule = {
+  principal: number;
+  totalInterest: number;
+  totalRepayment: number;
+  numberOfRepayments: number;
+  installments: ApiRepaymentPreviewInstallment[];
+};
+
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
 
 export const financeConstraints = {
@@ -61,13 +86,18 @@ export type CreateLoanDraftRequest = {
 };
 
 export type ApiLoan = {
-  amount: string;
-  annualInterestRate: string;
-  fundedAmount: string;
   id: string;
+  loanProductId: number;
+  amount: string;
+  fundedAmount: string;
+  outstandingPrincipal?: string;
+  termMonths: number;
+  annualInterestRate: string;
   purpose: string;
   status: string;
-  termMonths: number;
+  createdAt: string;
+  approvedAt?: string;
+  expectedDisbursementDate?: string;
 };
 
 export type ApiInvestment = {
@@ -113,6 +143,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const financeApi = {
+  checkEligibility: () => request<ApiLoanEligibility>('/api/v1/borrower/loans/eligibility'),
   borrowerLoans: () => request<ApiLoan[]>('/api/v1/borrower/loans'),
   createInvestment: (loanId: string, amount: number, smartOtp: string) => request<ApiInvestment>('/api/v1/investor/investments', {
     body: JSON.stringify({ amount, loanId, smartOtp }),
@@ -128,12 +159,21 @@ export const financeApi = {
     body: JSON.stringify({ previewFingerprint }),
     method: 'POST',
   }),
+  getContract: (loanId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract`),
+  createContract: (loanId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract`, {
+    method: 'POST',
+  }),
+  signContract: (loanId: string, smartOtp: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract/sign`, {
+    body: JSON.stringify({ smartOtp }),
+    method: 'POST',
+  }),
+  officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
   investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),
   marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
   notifications: () => request<ApiNotification[]>('/api/v1/notifications'),
   payments: () => request<ApiPayment[]>('/api/v1/payments'),
-  requestRepayment: (loanId: string, amount: number, smartOtp: string) => request<ApiPayment>('/api/v1/payments/repayments', {
-    body: JSON.stringify({ amount, loanId, smartOtp }),
+  requestRepayment: (loanId: string, amount: number, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ amount, loanId, smartOtp, idempotencyKey }),
     method: 'POST',
   }),
 };

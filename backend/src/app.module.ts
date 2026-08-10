@@ -57,6 +57,7 @@ import { PaymentModule } from '@modules/payment/payment.module';
     }),
     LoggerModule,
     HealthModule,
+    UsersModule,
     AuthModule,
     EkycModule,
     BorrowerModule,

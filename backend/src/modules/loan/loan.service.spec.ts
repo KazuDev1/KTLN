@@ -44,6 +44,11 @@ describe('LoanService', () => {
       findOne: jest.fn().mockReturnThis(),
       lean: jest.fn().mockReturnThis(),
       exec: jest.fn(),
+      create: jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) }),
+        ),
     };
 
     fineractService = {
@@ -82,14 +87,14 @@ describe('LoanService', () => {
     };
 
     paymentModel = {
-      findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
-      create: jest.fn().mockImplementation((data) => Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) })),
-    };
-
-    borrowerProfileModel = {
-      findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
-      create: jest.fn().mockImplementation((data) => Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) })),
-      exec: jest.fn(),
+      findOne: jest
+        .fn()
+        .mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+      create: jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) }),
+        ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -1005,7 +1010,7 @@ describe('LoanService', () => {
         interestRateFrequencyType: { id: 2, code: 'interest.month' },
         amortizationType: { id: 1, code: 'amortization.equal' },
         interestType: { id: 0, code: 'interest.decliningBalance' },
-        currency: { code: 'VND' }
+        currency: { code: 'VND' },
       };
 
       loanModel.findOne.mockReturnValue({
@@ -1134,7 +1139,7 @@ describe('LoanService', () => {
       // Simulate: Mongo = PROVISIONING, Fineract = EXISTS
       mockLoan.fineractProvisioningStatus = 'PROVISIONING';
       mockLoan.fineractProvisioningAttemptAt = new Date(Date.now() - 100000); // stale
-      
+
       fineractService.findLoanByExternalId = jest.fn().mockResolvedValue({
         id: 123,
         accountNo: 'LN-123',
@@ -1149,7 +1154,7 @@ describe('LoanService', () => {
       // Simulate: Mongo = PROVISIONING, Fineract = DOES NOT EXIST
       mockLoan.fineractProvisioningStatus = 'PROVISIONING';
       mockLoan.fineractProvisioningAttemptAt = new Date(Date.now() - 100000); // stale
-      
+
       fineractService.findLoanByExternalId = jest.fn().mockResolvedValue(null);
 
       const result = await service.provisionFineractLoan(loanId);
@@ -1161,11 +1166,11 @@ describe('LoanService', () => {
       fineractService.listLoanProducts.mockResolvedValue([
         {
           ...mockProduct,
-          currency: { code: 'USD' } // Changed in core!
+          currency: { code: 'USD' }, // Changed in core!
         },
       ]);
       await expect(service.provisionFineractLoan(loanId)).rejects.toThrow(
-        'Core product currency does not match accepted loan currency'
+        'Core product currency does not match accepted loan currency',
       );
     });
   });
@@ -1212,30 +1217,40 @@ describe('LoanService', () => {
       });
 
       fineractService.findClient = jest.fn().mockResolvedValue({ id: 100 });
-      fineractService.verifySavingsAccountOwnership = jest.fn().mockResolvedValue(true);
-      
+      fineractService.verifySavingsAccountOwnership = jest
+        .fn()
+        .mockResolvedValue(true);
+
       fineractService.getLoan = jest.fn().mockResolvedValue({
         id: 1,
         accountNo: 'LN-1',
         status: { code: 'loanStatusType.submitted.and.pending.approval' },
         principal: 5000000,
-        summary: { principalOutstanding: 5000000 }
+        summary: { principalOutstanding: 5000000 },
       });
 
-      fineractService.approveLoan = jest.fn().mockResolvedValue({ success: true });
-      fineractService.disburseLoan = jest.fn().mockResolvedValue({ success: true });
+      fineractService.approveLoan = jest
+        .fn()
+        .mockResolvedValue({ success: true });
+      fineractService.disburseLoan = jest
+        .fn()
+        .mockResolvedValue({ success: true });
     });
 
     it('1. missing Contract -> reject', async () => {
       contractModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(null),
       });
-      await expect(service.disburseFineractLoan(loanId, 'staff-1')).rejects.toThrow('An ACTIVE contract is required');
+      await expect(
+        service.disburseFineractLoan(loanId, 'staff-1'),
+      ).rejects.toThrow('An ACTIVE contract is required');
     });
 
     it('2. fundedAmount mismatch -> reject', async () => {
       mockLoan.fundedAmount = toDecimal128(4000000);
-      await expect(service.disburseFineractLoan(loanId, 'staff-1')).rejects.toThrow('Funding integrity check failed');
+      await expect(
+        service.disburseFineractLoan(loanId, 'staff-1'),
+      ).rejects.toThrow('Funding integrity check failed');
     });
 
     it('3. Fineract pending approval -> approve then disburse', async () => {
@@ -1249,9 +1264,10 @@ describe('LoanService', () => {
 
     it('4. Fineract already approved -> skip approve, disburse', async () => {
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.approved' },
-        summary: { principalOutstanding: 5000000 }
+        summary: { principalOutstanding: 5000000 },
       });
       await service.disburseFineractLoan(loanId, 'staff-1');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
@@ -1260,9 +1276,10 @@ describe('LoanService', () => {
 
     it('5. Fineract already disbursed -> reconcile only', async () => {
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 5000000 }
+        summary: { principalOutstanding: 5000000 },
       });
       await service.disburseFineractLoan(loanId, 'staff-1');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
@@ -1284,19 +1301,20 @@ describe('LoanService', () => {
             fineractDisbursementStatus: 'DISBURSING',
           }),
         });
-      await expect(service.disburseFineractLoan(loanId, 'staff-1')).rejects.toThrow(
-        'Loan is currently being disbursed by another process',
-      );
+      await expect(
+        service.disburseFineractLoan(loanId, 'staff-1'),
+      ).rejects.toThrow('Loan is currently being disbursed by another process');
     });
 
     it('7. stale DISBURSING recovers', async () => {
       mockLoan.fineractDisbursementStatus = 'DISBURSING';
       mockLoan.fineractDisbursementAttemptAt = new Date(Date.now() - 100000);
-      
+
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 5000000 }
+        summary: { principalOutstanding: 5000000 },
       });
 
       const result = await service.disburseFineractLoan(loanId, 'staff-1');
@@ -1306,11 +1324,14 @@ describe('LoanService', () => {
 
     it('8. missing Fineract outstanding does NOT silently use Loan.amount', async () => {
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: {} // Missing principalOutstanding
+        summary: {}, // Missing principalOutstanding
       });
-      await expect(service.disburseFineractLoan(loanId, 'staff-1')).rejects.toThrow('Fineract servicing outstanding is unavailable');
+      await expect(
+        service.disburseFineractLoan(loanId, 'staff-1'),
+      ).rejects.toThrow('Fineract servicing outstanding is unavailable');
     });
 
     it('9. post-payment mock outstanding decreases, original amount unchanged', async () => {
@@ -1319,13 +1340,14 @@ describe('LoanService', () => {
 
       // Core says outstanding is 4,000,000
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 4000000 }
+        summary: { principalOutstanding: 4000000 },
       });
-      
+
       const result = await service.disburseFineractLoan(loanId, 'staff-1');
-      
+
       expect(result.amount.toString()).toBe('5000000.00');
       expect(result.outstandingPrincipal.toString()).toBe('4000000.00');
     });
@@ -1360,10 +1382,12 @@ describe('LoanService', () => {
         id: 1,
         accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 3300000 }
+        summary: { principalOutstanding: 3300000 },
       });
 
-      fineractService.repayLoan = jest.fn().mockResolvedValue({ success: true });
+      fineractService.repayLoan = jest
+        .fn()
+        .mockResolvedValue({ success: true });
     });
 
     it('1. Payment Idempotency Test', async () => {
@@ -1371,24 +1395,34 @@ describe('LoanService', () => {
       paymentModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue({
           externalReference: 'ABC',
-          status: 'COMPLETED'
-        })
+          status: 'COMPLETED',
+        }),
       });
-      
-      const result = await service.repayFineractLoan(loanId, 'borrower-1', 1000000, 'ABC');
+
+      const result = await service.repayFineractLoan(
+        loanId,
+        'borrower-1',
+        1000000,
+        'ABC',
+      );
       expect(result.status).toBe('COMPLETED');
       expect(fineractService.repayLoan).not.toHaveBeenCalled(); // No second payment
     });
 
     it('2. Post-Payment Outstanding Test', async () => {
-      paymentModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+      paymentModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
 
       await service.repayFineractLoan(loanId, 'borrower-1', 1000000, 'XYZ');
-      
-      expect(fineractService.repayLoan).toHaveBeenCalledWith('core-loan-1', expect.objectContaining({
-        transactionAmount: 1000000,
-        externalId: 'XYZ'
-      }));
+
+      expect(fineractService.repayLoan).toHaveBeenCalledWith(
+        'core-loan-1',
+        expect.objectContaining({
+          transactionAmount: 1000000,
+          externalId: 'XYZ',
+        }),
+      );
 
       // Loan outstanding updated to 3,300,000, amount stays 5,000,000
       expect(mockLoan.amount.toString()).toBe('5000000.00'); // Assuming it was 5000000.00 Decimal128
@@ -1396,51 +1430,56 @@ describe('LoanService', () => {
     });
 
     it('3. Full Repayment Test', async () => {
-      paymentModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+      paymentModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
 
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.closed.obligations.met' },
-        summary: { principalOutstanding: 0 }
+        summary: { principalOutstanding: 0 },
       });
 
       await service.repayFineractLoan(loanId, 'borrower-1', 4000000, 'QWE');
-      
+
       expect(mockLoan.outstandingPrincipal.toString()).toBe('0.00');
       expect(mockLoan.status).toBe('REPAID');
     });
 
     it('4. OVERDUE test', async () => {
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.overdue' },
-        summary: { principalOutstanding: 4000000 }
+        summary: { principalOutstanding: 4000000 },
       });
 
       await service.syncLoanServicing(loanId);
-      
+
       expect(mockLoan.status).toBe('OVERDUE');
     });
 
     it('5. CURE test', async () => {
       mockLoan.status = 'OVERDUE';
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 3000000, daysInArrears: 0 }
+        summary: { principalOutstanding: 3000000, daysInArrears: 0 },
       });
-      
+
       const mockProfile = { debtGroup: 3, save: jest.fn() };
       profileModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockProfile)
+        exec: jest.fn().mockResolvedValue(mockProfile),
       });
-      
+
       loanModel.find.mockReturnValue({
-        exec: jest.fn().mockResolvedValue([{ fineractLoanId: 'core-loan-1' }])
+        exec: jest.fn().mockResolvedValue([{ fineractLoanId: 'core-loan-1' }]),
       });
 
       await service.syncLoanServicing(loanId);
-      
+
       expect(mockLoan.status).toBe('ACTIVE');
       expect(mockProfile.debtGroup).toBe(1); // Since daysInArrears = 0 => group 1
       expect(mockProfile.save).toHaveBeenCalled();
@@ -1449,16 +1488,18 @@ describe('LoanService', () => {
     it('6. MULTIPLE LOAN MAX DEBT GROUP', async () => {
       const mockProfile = { debtGroup: 1, save: jest.fn() };
       profileModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockProfile)
+        exec: jest.fn().mockResolvedValue(mockProfile),
       });
-      
+
       // Setup multiple active loans
       loanModel.find.mockReturnValue({
-        exec: jest.fn().mockResolvedValue([
-          { fineractLoanId: 'loan-A' },
-          { fineractLoanId: 'loan-B' },
-          { fineractLoanId: 'loan-C' }
-        ])
+        exec: jest
+          .fn()
+          .mockResolvedValue([
+            { fineractLoanId: 'loan-A' },
+            { fineractLoanId: 'loan-B' },
+            { fineractLoanId: 'loan-C' },
+          ]),
       });
 
       fineractService.getLoan.mockImplementation(async (fineractId: string) => {
@@ -1469,20 +1510,18 @@ describe('LoanService', () => {
       });
 
       await service.recalculateBorrowerDebtGroup('borrower-1');
-      
+
       expect(mockProfile.debtGroup).toBe(3); // Max is 3
     });
 
     it('7. DPD derived from repayment schedule when daysInArrears missing', async () => {
       const mockProfile = { debtGroup: 1, save: jest.fn() };
       profileModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockProfile)
+        exec: jest.fn().mockResolvedValue(mockProfile),
       });
-      
+
       loanModel.find.mockReturnValue({
-        exec: jest.fn().mockResolvedValue([
-          { fineractLoanId: 'loan-D' }
-        ])
+        exec: jest.fn().mockResolvedValue([{ fineractLoanId: 'loan-D' }]),
       });
 
       const today = new Date();
@@ -1492,16 +1531,20 @@ describe('LoanService', () => {
       fineractService.getLoan.mockResolvedValue({
         repaymentSchedule: {
           periods: [
-            { 
-              dueDate: [pastDate.getFullYear(), pastDate.getMonth() + 1, pastDate.getDate()],
-              totalOutstandingForPeriod: 1000 
-            }
-          ]
-        }
+            {
+              dueDate: [
+                pastDate.getFullYear(),
+                pastDate.getMonth() + 1,
+                pastDate.getDate(),
+              ],
+              totalOutstandingForPeriod: 1000,
+            },
+          ],
+        },
       });
 
       await service.recalculateBorrowerDebtGroup('borrower-1');
-      
+
       expect(mockProfile.debtGroup).toBe(2);
     });
   });

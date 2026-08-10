@@ -10,7 +10,10 @@ import {
   Contract,
   ContractSchema,
 } from '@modules/contract/schemas/contract.schema';
-import { Payment, PaymentSchema } from '@modules/payment/schemas/payment.schema';
+import {
+  Payment,
+  PaymentSchema,
+} from '@modules/payment/schemas/payment.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { IntegrationsModule } from '@integrations/integrations.module';

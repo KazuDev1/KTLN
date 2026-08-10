@@ -31,7 +31,12 @@ export class PaymentService {
       });
     }
 
-    const idempotencyKey = randomUUID();
-    return this.loanService.repayFineractLoan(loan.id, userId, input.amount, idempotencyKey);
+    const idempotencyKey = input.idempotencyKey || randomUUID();
+    return this.loanService.repayFineractLoan(
+      loan.id,
+      userId,
+      input.amount,
+      idempotencyKey,
+    );
   }
 }
