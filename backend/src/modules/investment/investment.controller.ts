@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -32,14 +32,15 @@ export class InvestmentController {
     return this.investments.listMine(user.id);
   }
 
-  @Post('investments')
+  @Post('loans/:loanId/investments')
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   async create(
     @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
     @Body() input: CreateInvestmentDto,
   ) {
     await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.investments.create(user.id, input);
+    return this.investments.create(user.id, loanId, input);
   }
 }

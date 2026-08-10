@@ -231,4 +231,109 @@ export class DevelopmentFineractClient implements FineractClientApi {
       periods: [],
     };
   }
+
+  private readonly loans = new Map<string, any>();
+  private nextLoanId = 1000;
+
+  async createLoan(
+    input: any,
+  ): Promise<{ loanId: number; loanAccountNo: string; resourceId?: number }> {
+    if (input.externalId && this.loans.has(input.externalId)) {
+      return this.loans.get(input.externalId);
+    }
+    const id = this.nextLoanId++;
+    const loan = {
+      loanId: id,
+      resourceId: id,
+      loanAccountNo: `LN-${id}`,
+      id,
+      accountNo: `LN-${id}`,
+      status: {
+        id: 100,
+        code: 'loanStatusType.submitted.and.pending.approval',
+        value: 'Submitted and pending approval',
+      },
+    };
+    if (input.externalId) {
+      this.loans.set(input.externalId, loan);
+    }
+    return loan;
+  }
+
+  async findLoanByExternalId(
+    externalId: string,
+  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number } } | null> {
+    return this.loans.get(externalId) || null;
+  }
+
+  async getLoan(
+    loanId: string,
+  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number } } | null> {
+    for (const loan of this.loans.values()) {
+      if (String(loan.id) === loanId) return loan;
+    }
+    return null;
+  }
+
+  async approveLoan(loanId: string, input: any): Promise<any> {
+    for (const [key, loan] of this.loans) {
+      if (String(loan.id) === loanId) {
+        loan.status = { id: 200, code: 'loanStatusType.approved', value: 'Approved' };
+        loan.timeline = { ...loan.timeline, approvedOnDate: [2026, 8, 10] };
+        this.loans.set(key, loan);
+        return loan;
+      }
+    }
+    throw new Error('Loan not found');
+  }
+
+  async disburseLoan(
+    loanId: string,
+    input: { actualDisbursementDate: string; transactionAmount: number },
+  ): Promise<any> {
+    let target: any = null;
+    for (const loan of this.loans.values()) {
+      if (String(loan.id) === loanId) {
+        target = loan;
+        break;
+      }
+    }
+    if (!target) {
+      throw new Error('Loan not found');
+    }
+
+    target.status = {
+      code: 'loanStatusType.active',
+      id: 300,
+      value: 'Active',
+    };
+    target.timeline = { ...target.timeline, actualDisbursementDate: [2026, 8, 10] };
+    return { loanId, resourceId: loanId };
+  }
+
+  async repayLoan(
+    loanId: string,
+    input: { transactionDate: string; transactionAmount: number; externalId?: string },
+  ): Promise<any> {
+    let target: any = null;
+    for (const loan of this.loans.values()) {
+      if (String(loan.id) === loanId) {
+        target = loan;
+        break;
+      }
+    }
+    if (!target) {
+      throw new Error('Loan not found');
+    }
+
+    if (target.summary && target.summary.principalOutstanding) {
+      target.summary.principalOutstanding -= input.transactionAmount;
+      if (target.summary.principalOutstanding <= 0) {
+        target.summary.principalOutstanding = 0;
+        target.status = { code: 'loanStatusType.closed.obligations.met' };
+      }
+    }
+
+    return { loanId, resourceId: Math.floor(Math.random() * 10000) };
+  }
 }

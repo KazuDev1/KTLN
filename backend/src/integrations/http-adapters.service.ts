@@ -643,6 +643,100 @@ export class FineractHttpClient implements FineractClientApi {
     );
   }
 
+  async createLoan(input: any): Promise<{ loanId: number; loanAccountNo: string; resourceId?: number }> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify(input),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw this.unavailable(`Cannot create Fineract loan. ${errorText}`);
+    }
+    return (await response.json()) as { loanId: number; loanAccountNo: string; resourceId?: number };
+  }
+
+  async findLoanByExternalId(externalId: string): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number } } | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans?externalId=${encodeURIComponent(externalId)}&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) {
+      throw this.unavailable('Cannot query Fineract loan');
+    }
+    const data = (await response.json()) as FineractListResponse<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number } }>;
+    return data.pageItems?.[0] ?? null;
+  }
+
+  async getLoan(loanId: string): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number; daysInArrears?: number }; repaymentSchedule?: any } | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?associations=repaymentSchedule&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) {
+      if (response.status === 404) return null;
+      throw this.unavailable('Cannot get Fineract loan details');
+    }
+    return (await response.json()) as { id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number; daysInArrears?: number }; repaymentSchedule?: any };
+  }
+
+  async approveLoan(loanId: string, input: { approvedOnDate: string; approvedLoanAmount: number; expectedDisbursementDate: string }): Promise<any> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?command=approve&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify({ ...input, dateFormat: 'dd MMMM yyyy', locale: 'en' }),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw this.unavailable(`Cannot approve Fineract loan. ${errorText}`);
+    }
+    return response.json();
+  }
+
+  async disburseLoan(loanId: string, input: { actualDisbursementDate: string; transactionAmount: number }): Promise<any> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?command=disburse&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify({
+          ...input,
+          dateFormat: 'dd MMMM yyyy',
+          locale: 'en',
+        }),
+      },
+    );
+    if (!response.ok) {
+      throw this.unavailable('Cannot disburse Fineract loan');
+    }
+    return response.json();
+  }
+
+  async repayLoan(loanId: string, input: { transactionDate: string; transactionAmount: number; externalId?: string }): Promise<any> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?command=repayment&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify({
+          ...input,
+          dateFormat: 'dd MMMM yyyy',
+          locale: 'en',
+        }),
+      },
+    );
+    if (!response.ok) {
+      throw this.unavailable('Cannot repay Fineract loan');
+    }
+    return response.json();
+  }
+
   private headers(): Record<string, string> {
     const credentials = Buffer.from(
       `${this.required('FINERACT_USERNAME')}:${this.required('FINERACT_PASSWORD')}`,

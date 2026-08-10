@@ -6,7 +6,23 @@
 - **Phương án A:** Phê duyệt trước -> Gọi vốn sau. Ưu điểm: Nhà đầu tư được thấy mức độ rủi ro đã qua thẩm định; Nhược điểm: Quyết định phê duyệt có thể bị hết hạn.
 - **Phương án B:** Gọi vốn trước -> Phê duyệt sau. Ưu điểm: Đánh giá được nhu cầu vốn trước khi tốn công thẩm định; Nhược điểm: Làm phức tạp hóa quy trình đặt chỗ vốn và hoàn vốn khi hồ sơ bị từ chối.
 **Khuyến nghị:** ĐỀ XUẤT (PROPOSED) chọn Phương án A.
-**Trạng thái:** ĐANG CHỜ QUYẾT ĐỊNH (OPEN).
+**Trạng thái:** ĐÃ QUYẾT ĐỊNH (DECIDED).
+
+**Quyết định:** APPROVAL_BEFORE_FUNDING
+**Luồng chuẩn:** `CREDIT_ASSESSMENT` -> `APPROVED` -> `FUNDING` -> `FUNDED`
+**Lý do:** Nhà đầu tư chỉ giải ngân/chọn lựa các khoản vay đã được phê duyệt, giảm thiểu rủi ro hoàn vốn nếu khoản vay bị từ chối sau này.
+
+## QUYẾT ĐỊNH 002 (`DECISION-002`) - Ánh xạ Số ngày quá hạn (DPD) sang Nhóm nợ
+**Ngữ cảnh:** Để đánh giá điều kiện vay (Phase 01) và mức độ rủi ro, hệ thống cần ánh xạ số ngày quá hạn (Days Past Due - DPD) từ Fineract sang Nhóm nợ (1-5).
+**Tầm quan trọng:** Bắt buộc đối với hệ thống chấm điểm và chặn vay (Phase 01).
+**Trạng thái:** TEMPORARY_DEV_DECISION (Cần sự xác nhận của business owner trước khi triển khai Production).
+**Quyết định tạm thời (DEV_DEBT_GROUP_POLICY):**
+- Nhóm 1: 0 - 9 ngày
+- Nhóm 2: 10 - 90 ngày
+- Nhóm 3: 91 - 180 ngày
+- Nhóm 4: 181 - 360 ngày
+- Nhóm 5: > 360 ngày
+**Lưu ý:** Nguồn DPD lấy từ Fineract. Ngày Business Date tạm thời dùng system date (local timezone). 
 
 ## Các Vấn đề cần quyết định khác (Remaining OPEN decisions)
 | Vấn đề | Tầm quan trọng | Lựa chọn A / Lựa chọn B | Đề xuất |

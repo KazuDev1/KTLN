@@ -50,9 +50,6 @@ export class Loan extends PublicDocument {
   })
   status!: LoanStatus;
 
-  @Prop({ type: String })
-  fineractLoanId!: string | null;
-
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;
 
@@ -64,6 +61,18 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   approvedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  approvedBy!: string | null;
+
+  @Prop({ default: null, type: Date })
+  rejectedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  rejectedBy!: string | null;
+
+  @Prop({ default: null, type: String })
+  rejectionReason!: string | null;
 
   @Prop({ default: null, type: Date })
   settledAt!: Date | null;
@@ -91,6 +100,50 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: String })
   currency!: string | null;
+
+  // AI Credit Scoring Fields
+  @Prop({ default: null, type: Number })
+  aiRiskScore!: number | null;
+
+  @Prop({ default: null, type: Number })
+  aiProbabilityOfDefault!: number | null;
+
+  @Prop({ default: null, type: String })
+  aiRiskLevel!: string | null;
+
+  @Prop({ default: null, type: String })
+  aiRecommendation!: string | null;
+
+  @Prop({ default: null, type: String })
+  aiModelVersion!: string | null;
+
+  @Prop({ default: null, type: Date })
+  aiScoredAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  aiScoringStatus!: string | null;
+
+  // Fineract Mapping
+  @Prop({ default: null, type: String })
+  fineractLoanId!: string | null;
+
+  @Prop({ default: null, type: String })
+  fineractLoanAccountNo!: string | null;
+
+  @Prop({ default: null, type: String })
+  fineractProvisioningStatus!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fineractProvisioningAttemptAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  fineractProvisionedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  fineractDisbursementStatus!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fineractDisbursementAttemptAt!: Date | null;
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });

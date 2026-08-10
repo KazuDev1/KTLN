@@ -4,8 +4,13 @@ import { DatabaseModule } from '@infra/database/database.module';
 import { Investment, InvestmentSchema } from './schemas/investment.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { LoanModule } from '@modules/loan/loan.module';
+import { FineractModule } from '@modules/fineract/fineract.module';
 import { InvestmentController } from './investment.controller';
 import { InvestmentService } from './investment.service';
+import {
+  AuditLog,
+  AuditLogSchema,
+} from '@infra/database/schemas/audit/audit-log.schema';
 
 @Module({
   controllers: [InvestmentController],
@@ -13,9 +18,11 @@ import { InvestmentService } from './investment.service';
   imports: [
     AuthModule,
     DatabaseModule,
+    FineractModule,
     LoanModule,
     MongooseModule.forFeature([
       { name: Investment.name, schema: InvestmentSchema },
+      { name: AuditLog.name, schema: AuditLogSchema },
     ]),
   ],
   providers: [InvestmentService],

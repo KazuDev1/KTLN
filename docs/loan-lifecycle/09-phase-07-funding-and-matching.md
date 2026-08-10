@@ -11,7 +11,7 @@ Quy tắc bắt buộc: Tổng số tiền huy động không bao giờ được
 Ở phiên bản hiện tại, hệ thống sử dụng một giao dịch (transaction) trên MongoDB kết hợp với cập nhật có điều kiện (conditional update) để đảm bảo không xảy ra tình trạng gọi lố vốn (overfunding) đối với các khoản vay đang ở trạng thái `APPROVED` hoặc `FUNDING`.
 
 ## Trạng thái, Dữ liệu và Hệ thống chịu trách nhiệm
-Nếu cấu hình hệ thống chọn phương án "Phê duyệt trước, Gọi vốn sau", khoản vay sẽ đi theo luồng trạng thái: `APPROVED` -> `FUNDING` -> `FUNDED`. 
+Theo quyết định `DECISION-001`, hệ thống đã chốt phương án "Phê duyệt trước, Gọi vốn sau", khoản vay sẽ đi theo luồng trạng thái: `APPROVED` -> `FUNDING` -> `FUNDED`. 
 
 MongoDB là hệ thống chịu trách nhiệm lưu trữ và quản lý trạng thái của quá trình gọi vốn và dữ liệu thị trường (marketplace workflow). Trong khi đó, Fineract mới là nơi quản lý dòng tiền thật đã được quyết toán (settled money). Cần lưu ý rằng: Tiền vốn đang ở trạng thái "ghép cặp" (MATCHED) hoặc "đặt chỗ" (RESERVED) trên hệ thống P2P không có nghĩa là số tiền đó đã được "quyết toán" (SETTLED) hay "cam kết không thể hoàn ngang" (COMMITTED) trên tài khoản.
 

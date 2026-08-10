@@ -11,6 +11,9 @@ import {
 } from './http-adapters.service';
 import { KeycloakAccessTokenService } from './keycloak-access-token.service';
 import { ObjectStorageService } from './object-storage.service';
+import { CREDIT_SCORING_PORT } from './credit-scoring.port';
+import { DevelopmentCreditScoringAdapter } from './development-credit-scoring.adapter';
+import { HttpCreditScoringAdapter } from './http-credit-scoring.adapter';
 import {
   EKYC_PROVIDER,
   FINERACT_CLIENT,
@@ -25,6 +28,7 @@ export class IntegrationsModule {
         IDENTITY_PROVIDER,
         FINERACT_CLIENT,
         EKYC_PROVIDER,
+        CREDIT_SCORING_PORT,
         KeycloakAccessTokenService,
         ObjectStorageService,
       ],
@@ -36,6 +40,8 @@ export class IntegrationsModule {
         KeycloakAccessTokenService,
         FineractHttpClient,
         RemoteEkycProviderClient,
+        DevelopmentCreditScoringAdapter,
+        HttpCreditScoringAdapter,
         ObjectStorageService,
         {
           inject: [
@@ -77,6 +83,23 @@ export class IntegrationsModule {
           inject: [RemoteEkycProviderClient],
           provide: EKYC_PROVIDER,
           useFactory: (remote: RemoteEkycProviderClient) => remote,
+        },
+        {
+          inject: [
+            ConfigService,
+            DevelopmentCreditScoringAdapter,
+            HttpCreditScoringAdapter,
+          ],
+          provide: CREDIT_SCORING_PORT,
+          useFactory: (
+            config: ConfigService,
+            dev: DevelopmentCreditScoringAdapter,
+            http: HttpCreditScoringAdapter,
+          ) => {
+            const isProd = config.get<string>('NODE_ENV') === 'production';
+            // Only allow dev adapter in non-production environments
+            return isProd ? http : dev;
+          },
         },
       ],
     };

@@ -23,4 +23,28 @@ export class FineractService {
   calculateLoanSchedule(input: any) {
     return this.client.calculateLoanSchedule(input);
   }
+
+  createLoan(input: any) {
+    return this.client.createLoan(input);
+  }
+
+  async findLoanByExternalId(externalId: string) {
+    return this.client.findLoanByExternalId(externalId);
+  }
+
+  async getLoan(loanId: string) {
+    return this.client.getLoan(loanId);
+  }
+
+  async approveLoan(loanId: string, input: any) {
+    return this.client.approveLoan(loanId, input);
+  }
+
+  async disburseLoan(loanId: string, input: any) {
+    return this.client.disburseLoan(loanId, input);
+  }
+
+  async repayLoan(loanId: string, input: any) {
+    return this.client.repayLoan(loanId, input);
+  }
 }

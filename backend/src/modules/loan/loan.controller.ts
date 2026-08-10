@@ -65,7 +65,7 @@ export class LoanController {
   @Get(':id/repayment-schedule')
   @Roles(P2pRole.BORROWER)
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.service.scheduleForBorrower(user.id, id);
+    return this.service.getOfficialRepaymentSchedule(id, user.id);
   }
 
   @Post(':id/submit')

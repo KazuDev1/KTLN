@@ -5,12 +5,15 @@ import { toDecimal128 } from '@common/utils/decimal.util';
 import { Payment } from './schemas/payment.schema';
 import { Loan } from '../loan/schemas/loan.schema';
 import { CreateRepaymentDto } from './dto/create-repayment.dto';
+import { LoanService } from '../loan/loan.service';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class PaymentService {
   constructor(
     @InjectModel(Payment.name) private readonly payments: Model<Payment>,
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
+    private readonly loanService: LoanService,
   ) {}
 
   listForUser(userId: string) {
@@ -27,12 +30,8 @@ export class PaymentService {
         message: 'Loan was not found',
       });
     }
-    return this.payments.create({
-      amount: toDecimal128(input.amount),
-      loanId: loan.id,
-      status: 'PENDING',
-      type: 'REPAYMENT',
-      userId,
-    });
+
+    const idempotencyKey = randomUUID();
+    return this.loanService.repayFineractLoan(loan.id, userId, input.amount, idempotencyKey);
   }
 }

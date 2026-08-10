@@ -6,22 +6,34 @@ import {
   BorrowerProfile,
   BorrowerProfileSchema,
 } from '../borrower/schemas/borrower-profile.schema';
+import {
+  Contract,
+  ContractSchema,
+} from '@modules/contract/schemas/contract.schema';
+import { Payment, PaymentSchema } from '@modules/payment/schemas/payment.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { FineractModule } from '@modules/fineract/fineract.module';
+import { IntegrationsModule } from '@integrations/integrations.module';
+import { NotificationModule } from '@modules/notification/notification.module';
 import { LoanController } from './loan.controller';
+import { StaffLoanController } from './staff-loan.controller';
 import { LoanService } from './loan.service';
 import { ReducingBalanceService } from './reducing-balance.service';
 
 @Module({
-  controllers: [LoanController],
+  controllers: [LoanController, StaffLoanController],
   exports: [LoanService, ReducingBalanceService],
   imports: [
     AuthModule,
     DatabaseModule,
     FineractModule,
+    NotificationModule,
+    IntegrationsModule.register(),
     MongooseModule.forFeature([
       { name: Loan.name, schema: LoanSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
+      { name: Contract.name, schema: ContractSchema },
+      { name: Payment.name, schema: PaymentSchema },
     ]),
   ],
   providers: [LoanService, ReducingBalanceService],

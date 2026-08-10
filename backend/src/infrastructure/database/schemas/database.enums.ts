@@ -67,6 +67,7 @@ export const LOAN_STATUSES = [
   'FUNDING',
   'FUNDED',
   'ACTIVE',
+  'OVERDUE',
   'REPAID',
   'SETTLED',
   'REJECTED',

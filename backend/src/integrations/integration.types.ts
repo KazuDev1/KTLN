@@ -139,6 +139,27 @@ export interface FineractClientApi {
   ): Promise<FineractSavingsAccount | null>;
   listSavingsProducts(): Promise<FineractSavingsProduct[]>;
   listLoanProducts(): Promise<FineractLoanProduct[]>;
+  createLoan(
+    input: any,
+  ): Promise<{ loanId: number; loanAccountNo: string; resourceId?: number }>;
+  findLoanByExternalId(
+    externalId: string,
+  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number; daysInArrears?: number }; repaymentSchedule?: FineractLoanSchedule } | null>;
+  getLoan(
+    loanId: string,
+  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number; daysInArrears?: number }; repaymentSchedule?: FineractLoanSchedule } | null>;
+  approveLoan(
+    loanId: string,
+    input: { approvedOnDate: string; approvedLoanAmount: number; expectedDisbursementDate: string },
+  ): Promise<any>;
+  disburseLoan(
+    loanId: string,
+    input: { actualDisbursementDate: string; transactionAmount: number },
+  ): Promise<any>;
+  repayLoan(
+    loanId: string,
+    input: { transactionDate: string; transactionAmount: number; externalId?: string },
+  ): Promise<any>;
 }
 
 export interface ExtractedEkycData {

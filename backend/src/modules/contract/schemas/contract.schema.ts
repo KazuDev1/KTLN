@@ -26,6 +26,12 @@ export class Contract extends PublicDocument {
   @Prop({ enum: CONTRACT_TYPES, required: true, type: String })
   type!: ContractType;
 
+  @Prop({ type: Object, default: {} })
+  termsSnapshot!: Record<string, any>;
+
+  @Prop({ type: Object, default: {} })
+  identitySnapshot!: Record<string, any>;
+
   @Prop({ default: 'PENDING', enum: CONTRACT_STATUSES, type: String })
   status!: ContractStatus;
 
@@ -42,3 +48,7 @@ export const ContractSchema = configureSchema(
   SchemaFactory.createForClass(Contract),
 );
 ContractSchema.index({ userId: 1, type: 1, createdAt: -1 });
+ContractSchema.index(
+  { loanId: 1 },
+  { unique: true, partialFilterExpression: { loanId: { $type: 'string' } } },
+);
