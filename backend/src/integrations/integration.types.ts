@@ -1,4 +1,4 @@
-﻿export interface CreateIdentityUserInput {
+export interface CreateIdentityUserInput {
   fullName: string;
   password: string;
   phoneNumber: string;
@@ -102,7 +102,26 @@ export interface FineractSavingsAccount {
   productId: string;
 }
 
+export interface FineractLoanSchedulePeriod {
+  period?: number;
+  dueDate?: number[];
+  principalDue?: number;
+  interestDue?: number;
+  feeChargesDue?: number;
+  penaltyChargesDue?: number;
+  totalDueForPeriod?: number;
+  totalOutstandingForPeriod?: number;
+}
+
+export interface FineractLoanSchedule {
+  totalPrincipalExpected?: number;
+  totalInterestCharged?: number;
+  totalRepaymentExpected?: number;
+  periods?: FineractLoanSchedulePeriod[];
+}
+
 export interface FineractClientApi {
+  calculateLoanSchedule(input: any): Promise<FineractLoanSchedule>;
   activateClient(clientId: string): Promise<FineractClient>;
   createSavingsAccount(input: {
     clientId: string;

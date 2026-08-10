@@ -13,6 +13,7 @@ import {
   FineractClient,
   FineractClientApi,
   FineractLoanProduct,
+  FineractLoanSchedule,
   FineractSavingsAccount,
   FineractSavingsProduct,
   IdentityProviderClient,
@@ -416,6 +417,22 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
 @Injectable()
 export class FineractHttpClient implements FineractClientApi {
   constructor(private readonly config: ConfigService) {}
+
+  async calculateLoanSchedule(input: any): Promise<FineractLoanSchedule> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans?command=calculateLoanSchedule&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify(input),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw this.unavailable(`Cannot calculate loan schedule. ${errorText}`);
+    }
+    return (await response.json()) as FineractLoanSchedule;
+  }
 
   async activateClient(clientId: string): Promise<FineractClient> {
     const response = await fetch(

@@ -1,22 +1,20 @@
-﻿/* eslint-disable @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/unbound-method */
+/* eslint-disable @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/unbound-method */
 // These unit tests exercise private registration helpers with partial Mongoose models.
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Model } from 'mongoose';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
-import {
-  AuditLog,
-  BorrowerProfile,
-  InvestorProfile,
-  P2pDevelopmentCredential,
-  RefreshToken,
-  User,
-  RegistrationJob,
-  UserDevice,
-  PermissionDefinition,
-  RoleDefinition,
-  SmartOtpCredential,
-} from '@infra/database/schemas/database.schemas';
+import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
+import { InvestorProfile } from '../investor/schemas/investor-profile.schema';
+import { P2pDevelopmentCredential } from './schemas/p2p-development-credential.schema';
+import { RefreshToken } from './schemas/refresh-token.schema';
+import { User } from '../users/schemas/user.schema';
+import { RegistrationJob } from './schemas/registration-job.schema';
+import { UserDevice } from './schemas/user-device.schema';
+import { PermissionDefinition } from './schemas/permission-definition.schema';
+import { RoleDefinition } from './schemas/role-definition.schema';
+import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
+import { AuditLog } from '@infra/database/schemas/database.schemas';
 import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';

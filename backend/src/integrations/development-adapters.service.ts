@@ -194,5 +194,13 @@ export class DevelopmentFineractClient implements FineractClientApi {
   listLoanProducts(): Promise<FineractLoanProduct[]> {
     return Promise.resolve(this.loanProducts);
   }
-}
 
+  async calculateLoanSchedule(input: any): Promise<any> {
+    return {
+      totalPrincipalExpected: input.principal,
+      totalInterestCharged: 0,
+      totalRepaymentExpected: input.principal,
+      periods: []
+    };
+  }
+}

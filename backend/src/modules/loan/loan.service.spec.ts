@@ -5,7 +5,7 @@ import { ReducingBalanceService } from './reducing-balance.service';
 import { Loan } from './schemas/loan.schema';
 import { User } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
-import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, ServiceUnavailableException, InternalServerErrorException } from '@nestjs/common';
 import { FineractService } from '@modules/fineract/fineract.service';
 
 describe('LoanService', () => {
@@ -286,6 +286,40 @@ describe('LoanService', () => {
     it('15. receiving account belongs other user -> reject', async () => {
       fineractService.verifySavingsAccountOwnership.mockResolvedValue(false);
       await expect(service.createDraft('user-1', { ...draftInput, receivingAccountId: 'other-acc' } as any)).rejects.toThrow('Receiving account is invalid or not owned by borrower');
+    });
+
+    it('16. missing minPrincipal -> LOAN_PRODUCT_CONFIGURATION_INVALID', async () => {
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct, minPrincipal: undefined }]);
+      await expect(service.createDraft('user-1', draftInput as any)).rejects.toThrow(InternalServerErrorException);
+    });
+
+    it('17. missing maxPrincipal -> LOAN_PRODUCT_CONFIGURATION_INVALID', async () => {
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct, maxPrincipal: undefined }]);
+      await expect(service.createDraft('user-1', draftInput as any)).rejects.toThrow(InternalServerErrorException);
+    });
+
+    it('18. malformed repaymentFrequencyType -> LOAN_PRODUCT_CONFIGURATION_INVALID', async () => {
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct, repaymentFrequencyType: { code: 'freq.weeks', value: 'Weeks' } as any }]);
+      await expect(service.createDraft('user-1', draftInput as any)).rejects.toThrow(InternalServerErrorException);
+    });
+
+    it('19. repayment every 2 months (valid term)', async () => {
+      // 12 months term, every 2 months => 6 repayments (valid since min=6, max=24)
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct, repaymentEvery: 2 }]);
+      const draft = await service.createDraft('user-1', { ...draftInput, termMonths: 12 } as any);
+      expect(mockLoanModel.create).toHaveBeenCalled();
+    });
+
+    it('20. invalid term (not multiple of repaymentEvery)', async () => {
+      // 13 months term, every 2 months => invalid
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct, repaymentEvery: 2 }]);
+      await expect(service.createDraft('user-1', { ...draftInput, termMonths: 13 } as any)).rejects.toThrow('Loan term is not a valid multiple of the repayment frequency');
+    });
+
+    it('21. valid derived term outside limits', async () => {
+      // 6 months term, every 2 months => 3 repayments (invalid since min=6)
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct, repaymentEvery: 2 }]);
+      await expect(service.createDraft('user-1', { ...draftInput, termMonths: 6 } as any)).rejects.toThrow('Loan term is outside allowed limits');
     });
   });
 

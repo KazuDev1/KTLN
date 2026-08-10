@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+﻿import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -10,6 +10,7 @@ import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
+import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
 
 @ApiBearerAuth()
 @ApiTags('Loans')
@@ -35,6 +36,12 @@ export class LoanController {
     return this.service.listProducts(user.id);
   }
 
+  @Get(':draftId/repayment-preview')
+  @Roles(P2pRole.BORROWER)
+  previewRepayment(@CurrentUser() user: AuthenticatedUser, @Param('draftId') draftId: string): Promise<RepaymentPreviewResponse> {
+    return this.service.previewRepayment(user.id, draftId);
+  }
+
   @Post('draft')
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
@@ -49,4 +56,5 @@ export class LoanController {
     return this.service.scheduleForBorrower(user.id, id);
   }
 }
+
 

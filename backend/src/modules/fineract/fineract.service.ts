@@ -19,4 +19,8 @@ export class FineractService {
   verifySavingsAccountOwnership(clientId: string, accountId: string) {
     return this.client.verifySavingsAccountOwnership(clientId, accountId);
   }
+
+  calculateLoanSchedule(input: any) {
+    return this.client.calculateLoanSchedule(input);
+  }
 }

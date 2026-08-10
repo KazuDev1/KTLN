@@ -1,4 +1,4 @@
-﻿import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
 // These unit tests inspect writes made to partial Mongoose model mocks.
 import { JwtService } from '@nestjs/jwt';
@@ -8,19 +8,17 @@ import { Model } from 'mongoose';
 import { encryptAes256Gcm } from '@common/utils/aes-256-gcm';
 import { generateTotp } from '@common/utils/totp';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
-import {
-  AuditLog,
-  BorrowerProfile,
-  InvestorProfile,
-  P2pDevelopmentCredential,
-  RefreshToken,
-  PermissionDefinition,
-  RoleDefinition,
-  User,
-  RegistrationJob,
-  SmartOtpCredential,
-  UserDevice,
-} from '@infra/database/schemas/database.schemas';
+import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
+import { InvestorProfile } from '../investor/schemas/investor-profile.schema';
+import { P2pDevelopmentCredential } from './schemas/p2p-development-credential.schema';
+import { RefreshToken } from './schemas/refresh-token.schema';
+import { User } from '../users/schemas/user.schema';
+import { RegistrationJob } from './schemas/registration-job.schema';
+import { UserDevice } from './schemas/user-device.schema';
+import { PermissionDefinition } from './schemas/permission-definition.schema';
+import { RoleDefinition } from './schemas/role-definition.schema';
+import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
+import { AuditLog } from '@infra/database/schemas/database.schemas';
 import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';

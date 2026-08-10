@@ -61,6 +61,27 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   settledAt!: Date | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  productInterestRatePerPeriod!: Types.Decimal128;
+
+  @Prop({ default: null, type: String })
+  productInterestRateFrequencyType!: string;
+
+  @Prop({ default: null, type: String })
+  productAmortizationType!: string;
+
+  @Prop({ default: null, type: String })
+  productInterestType!: string;
+
+  @Prop({ default: null, type: Number })
+  productRepaymentEvery!: number;
+
+  @Prop({ default: null, type: String })
+  productRepaymentFrequencyType!: string;
+
+  @Prop({ default: null, type: Number })
+  expectedNumberOfRepayments!: number;
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
@@ -72,4 +93,5 @@ LoanSchema.index(
     unique: true,
   },
 );
+
 

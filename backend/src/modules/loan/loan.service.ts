@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { decimalToSafeNumber, toDecimal128 } from '@common/utils/decimal.util';
@@ -7,6 +7,7 @@ import { CreateLoanDto } from './dto/create-loan.dto';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
+import { RepaymentPreviewResponse, RepaymentPreviewInstallmentDto } from './dto/repayment-preview.dto';
 import { User } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
 import { FineractService } from '@modules/fineract/fineract.service';
@@ -33,11 +34,30 @@ export class LoanService {
       throw new NotFoundException('Loan product not found or inactive');
     }
 
-    if (input.amount < (product.minPrincipal ?? 0) || input.amount > (product.maxPrincipal ?? Infinity)) {
+    if (product.minPrincipal == null || product.maxPrincipal == null) {
+      throw new InternalServerErrorException('LOAN_PRODUCT_CONFIGURATION_INVALID');
+    }
+
+    if (input.amount < product.minPrincipal || input.amount > product.maxPrincipal) {
       throw new BadRequestException('Loan amount is outside allowed limits');
     }
 
-    if (input.termMonths < (product.minNumberOfRepayments ?? 0) || input.termMonths > (product.maxNumberOfRepayments ?? Infinity)) {
+    if (product.repaymentFrequencyType?.code !== 'repaymentFrequency.periodMonths') {
+      throw new InternalServerErrorException('LOAN_PRODUCT_CONFIGURATION_INVALID');
+    }
+
+    if (input.termMonths % product.repaymentEvery !== 0) {
+      throw new BadRequestException('Loan term is not a valid multiple of the repayment frequency');
+    }
+    
+    const expectedNumberOfRepayments = input.termMonths / product.repaymentEvery;
+
+    if (
+      product.minNumberOfRepayments == null || 
+      product.maxNumberOfRepayments == null || 
+      expectedNumberOfRepayments < product.minNumberOfRepayments || 
+      expectedNumberOfRepayments > product.maxNumberOfRepayments
+    ) {
       throw new BadRequestException('Loan term is outside allowed limits');
     }
 
@@ -71,7 +91,84 @@ export class LoanService {
       loanProductId: input.loanProductId,
       expectedDisbursementDate: input.expectedDisbursementDate,
       receivingAccountId: input.receivingAccountId,
+      productInterestRatePerPeriod: toDecimal128(product.interestRatePerPeriod, 4),
+      productInterestRateFrequencyType: product.interestRateFrequencyType?.code ?? '',
+      productAmortizationType: product.amortizationType?.code ?? '',
+      productInterestType: product.interestType?.code ?? '',
+      productRepaymentEvery: product.repaymentEvery,
+      productRepaymentFrequencyType: product.repaymentFrequencyType.code,
+      expectedNumberOfRepayments,
     });
+  }
+
+  
+  async previewRepayment(borrowerId: string, draftId: string): Promise<RepaymentPreviewResponse> {
+    const loan = await this.loans.findOne({ _id: draftId, borrowerId });
+    if (!loan) throw new NotFoundException('Loan draft not found');
+    if (loan.status !== 'DRAFT') throw new BadRequestException('Can only preview DRAFT loans');
+
+    const client = await this.fineract.findClient(borrowerId);
+    if (!client) throw new BadRequestException('Fineract client not found');
+
+    const products = await this.fineract.listLoanProducts();
+    const product = products.find(p => String(p.id) === String(loan.loanProductId));
+    if (!product) throw new InternalServerErrorException('Loan product not found in Fineract');
+
+    const principal = Number(loan.amount.toString());
+    const expectedDisbursementDate = loan.expectedDisbursementDate 
+      ? new Date(loan.expectedDisbursementDate).toISOString().slice(0, 10) 
+      : new Date().toISOString().slice(0, 10);
+    const submittedOnDate = new Date().toISOString().slice(0, 10);
+
+    const scheduleResponse = await this.fineract.calculateLoanSchedule({
+      clientId: Number(client.id),
+      productId: Number(product.id),
+      principal: principal,
+      loanTermFrequency: loan.termMonths,
+      loanTermFrequencyType: 2, // 2 = Months
+      loanType: 'individual',
+      numberOfRepayments: loan.expectedNumberOfRepayments || product.numberOfRepayments,
+      repaymentEvery: product.repaymentEvery,
+      repaymentFrequencyType: product.repaymentFrequencyType?.id,
+      interestRatePerPeriod: product.interestRatePerPeriod,
+      amortizationType: product.amortizationType?.id,
+      interestType: product.interestType?.id,
+      interestCalculationPeriodType: 1, // Same as repayment period
+      transactionProcessingStrategyCode: '1',
+      expectedDisbursementDate,
+      submittedOnDate,
+      locale: 'en',
+      dateFormat: 'yyyy-MM-dd'
+    });
+
+    const installments = (scheduleResponse.periods || [])
+      .filter(p => p.period && p.period > 0)
+      .map(p => {
+        let dueDate = new Date(expectedDisbursementDate);
+        if (p.dueDate && p.dueDate.length >= 3) {
+          dueDate = new Date(Date.UTC(p.dueDate[0], p.dueDate[1] - 1, p.dueDate[2]));
+        }
+        return {
+          installmentNumber: p.period!,
+          dueDate,
+          principal: p.principalDue || 0,
+          interest: p.interestDue || 0,
+          total: p.totalDueForPeriod || 0
+        };
+      });
+
+    return {
+      draftId,
+      principal,
+      totalInterest: scheduleResponse.totalInterestCharged || 0,
+      totalRepayment: scheduleResponse.totalRepaymentExpected || 0,
+      numberOfRepayments: installments.length,
+      installments
+    };
+  }
+
+  private money(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
   async checkEligibility(borrowerId: string): Promise<LoanEligibilityResponse> {
@@ -195,3 +292,4 @@ export class LoanService {
     );
   }
 }
+

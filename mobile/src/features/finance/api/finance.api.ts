@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 
 import { authenticatedRequest } from '@/services/api/authenticated-request';
 
@@ -17,6 +17,47 @@ export const financeConstraints = {
 export function isApiUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[345][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
+
+export type ApiLoanProduct = {
+  id: number;
+  name: string;
+  shortName: string;
+  description?: string;
+  currency: { code: string; name: string; decimalPlaces: number };
+  principal: { default: number; min?: number; max?: number };
+  term: { default: number; min?: number; max?: number };
+  termFrequencyType: string;
+  interest: { default: number; min?: number; max?: number };
+  interestFrequencyType: string;
+  amortizationType: string;
+  interestType: string;
+};
+
+export type ApiRepaymentPreviewInstallment = {
+  installmentNumber: number;
+  dueDate: string;
+  principal: number;
+  interest: number;
+  total: number;
+};
+
+export type ApiRepaymentPreview = {
+  draftId: string;
+  principal: number;
+  totalInterest: number;
+  totalRepayment: number;
+  numberOfRepayments: number;
+  installments: ApiRepaymentPreviewInstallment[];
+};
+
+export type CreateLoanDraftRequest = {
+  loanProductId: number;
+  amount: number;
+  termMonths: number;
+  purpose: string;
+  expectedDisbursementDate: string;
+  receivingAccountId?: string;
+};
 
 export type ApiLoan = {
   amount: string;
@@ -76,10 +117,12 @@ export const financeApi = {
     body: JSON.stringify({ amount, loanId, smartOtp }),
     method: 'POST',
   }),
-  createLoan: (amount: number, purpose: string, termMonths: number) => request<ApiLoan>('/api/v1/borrower/loans', {
-    body: JSON.stringify({ amount, purpose, termMonths }),
+  createLoanDraft: (payload: CreateLoanDraftRequest) => request<ApiLoan>('/api/v1/borrower/loans/draft', {
+    body: JSON.stringify(payload),
     method: 'POST',
   }),
+  loanProducts: () => request<ApiLoanProduct[]>('/api/v1/borrower/loans/products'),
+  previewRepayment: (draftId: string) => request<ApiRepaymentPreview>(`/api/v1/borrower/loans/${draftId}/repayment-preview`),
   investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),
   marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
   notifications: () => request<ApiNotification[]>('/api/v1/notifications'),
@@ -111,12 +154,15 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
 
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof FinanceApiError) {
-    if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
-    if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';
-    if (error.code === 'SMART_OTP_LOCKED') return 'Smart OTP đang tạm khóa do nhập sai quá nhiều lần.';
-    if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
-    if (error.status === 403) return 'Tài khoản không có quyền xem dữ liệu này.';
-    if (error.status === 0) return 'Chưa cấu hình địa chỉ API cho ứng dụng.';
+    if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Báº¡n cáº§n kÃ­ch hoáº¡t Smart OTP trÆ°á»›c khi thá»±c hiá»‡n giao dá»‹ch.';
+    if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP khÃ´ng há»£p lá»‡, Ä‘Ã£ háº¿t háº¡n hoáº·c Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng.';
+    if (error.code === 'SMART_OTP_LOCKED') return 'Smart OTP Ä‘ang táº¡m khÃ³a do nháº­p sai quÃ¡ nhiá»u láº§n.';
+    if (error.status === 401) return 'PhiÃªn Ä‘Äƒng nháº­p Ä‘Ã£ háº¿t háº¡n. Vui lÃ²ng Ä‘Äƒng nháº­p láº¡i.';
+    if (error.status === 403) return 'TÃ i khoáº£n khÃ´ng cÃ³ quyá»n xem dá»¯ liá»‡u nÃ y.';
+    if (error.status === 0) return 'ChÆ°a cáº¥u hÃ¬nh Ä‘á»‹a chá»‰ API cho á»©ng dá»¥ng.';
   }
-  return 'Không thể kết nối máy chủ. Vui lòng thử lại.';
+  return 'KhÃ´ng thá»ƒ káº¿t ná»‘i mÃ¡y chá»§. Vui lÃ²ng thá»­ láº¡i.';
 }
+
+
+
