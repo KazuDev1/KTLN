@@ -8,6 +8,8 @@ import { P2pRole } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
+import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
+import { LoanProductResponse } from './dto/loan-product.dto';
 
 @ApiBearerAuth()
 @ApiTags('Loans')
@@ -19,6 +21,18 @@ export class LoanController {
   @Roles(P2pRole.BORROWER)
   mine(@CurrentUser() user: AuthenticatedUser) {
     return this.service.listMine(user.id);
+  }
+
+  @Get('eligibility')
+  @Roles(P2pRole.BORROWER)
+  checkEligibility(@CurrentUser() user: AuthenticatedUser): Promise<LoanEligibilityResponse> {
+    return this.service.checkEligibility(user.id);
+  }
+
+  @Get('products')
+  @Roles(P2pRole.BORROWER)
+  listProducts(@CurrentUser() user: AuthenticatedUser): Promise<LoanProductResponse[]> {
+    return this.service.listProducts(user.id);
   }
 
   @Post()

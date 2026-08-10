@@ -12,6 +12,7 @@ import {
   ExtractedEkycData,
   FineractClient,
   FineractClientApi,
+  FineractLoanProduct,
   FineractSavingsAccount,
   FineractSavingsProduct,
   IdentityProviderClient,
@@ -566,6 +567,17 @@ export class FineractHttpClient implements FineractClientApi {
         id: String(product.id),
         name: product.name ?? `Savings product ${product.id}`,
       }));
+  }
+
+  async listLoanProducts(): Promise<FineractLoanProduct[]> {
+    const response = await fetch(
+      `${this.baseUrl()}/loanproducts?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok)
+      throw this.unavailable('Không thể tải Fineract loan products');
+    const products = (await response.json()) as FineractLoanProduct[];
+    return products.filter((product) => product.status === 'loanProduct.active');
   }
 
   private headers(): Record<string, string> {

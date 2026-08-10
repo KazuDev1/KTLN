@@ -5,6 +5,7 @@ import {
   CreateIdentityUserInput,
   FineractClient,
   FineractClientApi,
+  FineractLoanProduct,
   FineractSavingsAccount,
   FineractSavingsProduct,
   IdentityProviderClient,
@@ -67,6 +68,52 @@ export class DevelopmentFineractClient implements FineractClientApi {
   private readonly savingsAccounts = new Map<string, FineractSavingsAccount>();
   private readonly savingsProducts: FineractSavingsProduct[] = [
     { id: 'dev-default-savings-product', name: 'Development Savings' },
+  ];
+  private readonly loanProducts: FineractLoanProduct[] = [
+    {
+      id: 1,
+      name: 'P2P Consumer Loan',
+      shortName: 'P2PC',
+      description: 'Personal consumer loan via P2P',
+      currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
+      principal: 10000000,
+      minPrincipal: 5000000,
+      maxPrincipal: 100000000,
+      numberOfRepayments: 12,
+      minNumberOfRepayments: 3,
+      maxNumberOfRepayments: 36,
+      repaymentEvery: 1,
+      repaymentFrequencyType: { id: 2, code: 'repaymentFrequency.month', value: 'Months' },
+      interestRatePerPeriod: 1.5,
+      minInterestRatePerPeriod: 1.0,
+      maxInterestRatePerPeriod: 3.0,
+      interestRateFrequencyType: { id: 2, code: 'interestRateFrequency.month', value: 'Per month' },
+      amortizationType: { id: 1, code: 'amortizationType.equal.installments', value: 'Equal installments' },
+      interestType: { id: 1, code: 'interestType.flat', value: 'Flat' },
+      status: 'loanProduct.active',
+    },
+    {
+      id: 2,
+      name: 'P2P Business Loan',
+      shortName: 'P2PB',
+      description: 'Small business loan via P2P',
+      currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
+      principal: 50000000,
+      minPrincipal: 20000000,
+      maxPrincipal: 500000000,
+      numberOfRepayments: 24,
+      minNumberOfRepayments: 6,
+      maxNumberOfRepayments: 60,
+      repaymentEvery: 1,
+      repaymentFrequencyType: { id: 2, code: 'repaymentFrequency.month', value: 'Months' },
+      interestRatePerPeriod: 1.2,
+      minInterestRatePerPeriod: 0.8,
+      maxInterestRatePerPeriod: 2.5,
+      interestRateFrequencyType: { id: 2, code: 'interestRateFrequency.month', value: 'Per month' },
+      amortizationType: { id: 1, code: 'amortizationType.equal.installments', value: 'Equal installments' },
+      interestType: { id: 0, code: 'interestType.declining.balance', value: 'Declining Balance' },
+      status: 'loanProduct.active',
+    }
   ];
 
   activateClient(clientId: string): Promise<FineractClient> {
@@ -136,4 +183,9 @@ export class DevelopmentFineractClient implements FineractClientApi {
   listSavingsProducts(): Promise<FineractSavingsProduct[]> {
     return Promise.resolve(this.savingsProducts);
   }
+
+  listLoanProducts(): Promise<FineractLoanProduct[]> {
+    return Promise.resolve(this.loanProducts);
+  }
 }
+

@@ -11,4 +11,8 @@ export class FineractService {
   findClient(userId: string) {
     return this.client.findClientByExternalId(userId);
   }
+
+  listLoanProducts() {
+    return this.client.listLoanProducts();
+  }
 }

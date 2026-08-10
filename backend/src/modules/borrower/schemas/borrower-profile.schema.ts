@@ -30,6 +30,9 @@ export class BorrowerProfile extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   creditScoreUpdatedAt!: Date | null;
+
+  @Prop({ default: null, type: Number })
+  debtGroup!: number | null;
 }
 export const BorrowerProfileSchema = configureSchema(
   SchemaFactory.createForClass(BorrowerProfile),

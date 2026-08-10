@@ -49,6 +49,49 @@ export interface FineractClient {
   status?: string | null;
 }
 
+export interface FineractLoanProduct {
+  id: number;
+  name: string;
+  shortName: string;
+  description?: string;
+  currency: {
+    code: string;
+    name: string;
+    decimalPlaces: number;
+  };
+  principal: number;
+  minPrincipal?: number;
+  maxPrincipal?: number;
+  numberOfRepayments: number;
+  minNumberOfRepayments?: number;
+  maxNumberOfRepayments?: number;
+  repaymentEvery: number;
+  repaymentFrequencyType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  interestRatePerPeriod: number;
+  minInterestRatePerPeriod?: number;
+  maxInterestRatePerPeriod?: number;
+  interestRateFrequencyType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  amortizationType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  interestType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  status: string;
+}
+
 export interface FineractSavingsProduct {
   id: string;
   name: string;
@@ -72,6 +115,7 @@ export interface FineractClientApi {
     productId: string,
   ): Promise<FineractSavingsAccount | null>;
   listSavingsProducts(): Promise<FineractSavingsProduct[]>;
+  listLoanProducts(): Promise<FineractLoanProduct[]>;
 }
 
 export interface ExtractedEkycData {
@@ -117,3 +161,4 @@ export interface EkycProviderClient {
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');
 export const FINERACT_CLIENT = Symbol('FINERACT_CLIENT');
 export const EKYC_PROVIDER = Symbol('EKYC_PROVIDER');
+
