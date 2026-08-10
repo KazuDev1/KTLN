@@ -1,6 +1,3 @@
-export const USER_STATUSES = ['ACTIVE', 'INACTIVE', 'LOCKED'] as const;
-export type UserStatus = (typeof USER_STATUSES)[number];
-
 export const ROLE_CODES = [
   'ACCOUNTANT',
   'ADMIN',
@@ -20,14 +17,14 @@ export const PERMISSION_CODES = [
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
-export const P2P_USER_STATUSES = [
+export const CUSTOMER_USER_STATUSES = [
   'PENDING_REGISTRATION',
   'ACTIVE',
   'SUSPENDED',
   'LOCKED',
   'DISABLED',
 ] as const;
-export type P2pUserStatus = (typeof P2P_USER_STATUSES)[number];
+export type CustomerUserStatus = (typeof CUSTOMER_USER_STATUSES)[number];
 
 export const P2P_ROLE_CODES = [
   'BORROWER',
@@ -38,6 +35,9 @@ export const P2P_ROLE_CODES = [
   'AUDITOR',
 ] as const;
 export type P2pRoleCode = (typeof P2P_ROLE_CODES)[number];
+
+export const CUSTOMER_ROLE_CODES = ['BORROWER', 'INVESTOR'] as const;
+export type CustomerRoleCode = (typeof CUSTOMER_ROLE_CODES)[number];
 
 export const EMPLOYMENT_STATUSES = [
   'EMPLOYED',
@@ -67,6 +67,7 @@ export const LOAN_STATUSES = [
   'FUNDING',
   'FUNDED',
   'ACTIVE',
+  'OVERDUE',
   'REPAID',
   'SETTLED',
   'REJECTED',
@@ -115,6 +116,8 @@ export const EKYC_STATUSES = [
   'NOT_STARTED',
   'IN_PROGRESS',
   'SUBMITTED',
+  'UNDER_REVIEW',
+  'NEEDS_UPDATE',
   'PENDING',
   'APPROVED',
   'REJECTED',

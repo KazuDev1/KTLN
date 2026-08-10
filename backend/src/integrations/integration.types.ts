@@ -10,10 +10,27 @@ export interface IdentityUser {
   phoneNumber: string;
 }
 
+export interface IdentityTokenSet {
+  accessToken: string;
+  expiresIn: number;
+  refreshExpiresIn: number;
+  refreshToken: string;
+  subject: string;
+  tokenType: string;
+}
+
 export interface IdentityProviderClient {
+  authenticateUser(input: {
+    password: string;
+    phoneNumber: string;
+  }): Promise<IdentityTokenSet | null>;
   createUser(input: CreateIdentityUserInput): Promise<IdentityUser>;
   disableUser(userId: string): Promise<void>;
   findUserByPhone(phoneNumber: string): Promise<IdentityUser | null>;
+  logout(refreshToken: string): Promise<void>;
+  logoutAllSessions(userId: string): Promise<void>;
+  refreshUserToken(refreshToken: string): Promise<IdentityTokenSet | null>;
+  resetPassword(userId: string, password: string): Promise<void>;
 }
 
 export interface CreateFineractClientInput {
@@ -24,48 +41,165 @@ export interface CreateFineractClientInput {
 }
 
 export interface FineractClient {
+  activatedAt?: Date | null;
   accountNo?: string;
+  externalId?: string;
   id: string;
+  officeId?: number | null;
+  status?: string | null;
+}
+
+export interface FineractLoanProduct {
+  id: number;
+  name: string;
+  shortName: string;
+  description?: string;
+  currency: {
+    code: string;
+    name: string;
+    decimalPlaces: number;
+  };
+  principal: number;
+  minPrincipal?: number;
+  maxPrincipal?: number;
+  numberOfRepayments: number;
+  minNumberOfRepayments?: number;
+  maxNumberOfRepayments?: number;
+  repaymentEvery: number;
+  repaymentFrequencyType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  interestRatePerPeriod: number;
+  minInterestRatePerPeriod?: number;
+  maxInterestRatePerPeriod?: number;
+  interestRateFrequencyType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  amortizationType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  interestType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  status: string;
+}
+
+export interface FineractSavingsProduct {
+  id: string;
+  name: string;
+}
+
+export interface FineractSavingsAccount {
+  id: string;
+  productId: string;
+}
+
+export interface FineractLoanSchedulePeriod {
+  period?: number;
+  dueDate?: number[];
+  principalDue?: number;
+  interestDue?: number;
+  feeChargesDue?: number;
+  penaltyChargesDue?: number;
+  totalDueForPeriod?: number;
+  totalOutstandingForPeriod?: number;
+}
+
+export interface FineractLoanSchedule {
+  totalPrincipalExpected?: number;
+  totalInterestCharged?: number;
+  totalRepaymentExpected?: number;
+  periods?: FineractLoanSchedulePeriod[];
 }
 
 export interface FineractClientApi {
+  calculateLoanSchedule(input: any): Promise<FineractLoanSchedule>;
+  activateClient(clientId: string): Promise<FineractClient>;
+  createSavingsAccount(input: {
+    clientId: string;
+    productId: string;
+  }): Promise<FineractSavingsAccount>;
   createClient(input: CreateFineractClientInput): Promise<FineractClient>;
   findClientByExternalId(externalId: string): Promise<FineractClient | null>;
-}
-
-export interface EkycProviderSession {
-  expiresAt: Date;
-  providerReferenceId: string;
-  providerSessionId: string;
+  verifySavingsAccountOwnership(
+    clientId: string,
+    accountId: string,
+  ): Promise<boolean>;
+  findSavingsAccount(
+    clientId: string,
+    productId: string,
+  ): Promise<FineractSavingsAccount | null>;
+  listSavingsProducts(): Promise<FineractSavingsProduct[]>;
+  listLoanProducts(): Promise<FineractLoanProduct[]>;
+  createLoan(
+    input: any,
+  ): Promise<{ loanId: number; loanAccountNo: string; resourceId?: number }>;
+  findLoanByExternalId(
+    externalId: string,
+  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number; daysInArrears?: number }; repaymentSchedule?: FineractLoanSchedule } | null>;
+  getLoan(
+    loanId: string,
+  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number; daysInArrears?: number }; repaymentSchedule?: FineractLoanSchedule } | null>;
+  approveLoan(
+    loanId: string,
+    input: { approvedOnDate: string; approvedLoanAmount: number; expectedDisbursementDate: string },
+  ): Promise<any>;
+  disburseLoan(
+    loanId: string,
+    input: { actualDisbursementDate: string; transactionAmount: number },
+  ): Promise<any>;
+  repayLoan(
+    loanId: string,
+    input: { transactionDate: string; transactionAmount: number; externalId?: string },
+  ): Promise<any>;
 }
 
 export interface ExtractedEkycData {
-  citizenId: string;
-  dateOfBirth: Date;
-  fullName: string;
-  gender: string;
-  issueDate: Date;
-  issuePlace: string;
-  nationality: string;
-  permanentAddress: string;
+  citizenId: string | null;
+  dateOfBirth: Date | null;
+  fullName: string | null;
+  gender: string | null;
+  issueDate: Date | null;
+  issuePlace: string | null;
+  nationality: string | null;
+  permanentAddress: string | null;
 }
 
 export interface EkycProviderClient {
-  createVerificationSession(
-    userReference: string,
-  ): Promise<EkycProviderSession>;
   extractDocumentData(input: {
     backDocumentReference: string;
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData>;
+  extractFrontDocumentData(input: {
+    frontDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>>;
+  extractBackDocumentData(input: {
+    backDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>>;
   submitLiveness(input: {
+    frontDocumentReference: string;
     providerSessionId: string;
     selfieReference: string;
-  }): Promise<{ faceMatchScore: number; passed: boolean }>;
-  submitVerification(
-    providerSessionId: string,
-  ): Promise<'PENDING' | 'MANUAL_REVIEW'>;
+    selfieReferences?: string[];
+  }): Promise<{
+    faceMatchScore: number;
+    faceMatched: boolean;
+    failureReason?: string;
+    livenessPassed: boolean;
+    passed: boolean;
+    failedImageIndices?: number[];
+  }>;
 }
 
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');

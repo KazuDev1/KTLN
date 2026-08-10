@@ -7,6 +7,7 @@ import { LoadingIndicator } from '@/components/ui/loading-indicator';
 import { authService } from '@/features/auth/services/auth.service';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { ekycService } from '@/features/ekyc/api/ekyc.api';
+import { DocumentCaptureSkeleton, EkycStepLayout } from '@/features/ekyc/components/ekyc-ui';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -21,9 +22,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const currentUser = useAuthStore((state) => state.currentUser);
   const setHydratedSession = useAuthStore((state) => state.setHydratedSession);
   const isEkycHydrated = useEkycStore((state) => state.isHydrated);
+  const ekycProfile = useEkycStore((state) => state.profile);
   const setHydratedEkycProfile = useEkycStore((state) => state.setHydratedProfile);
   const clearEkyc = useEkycStore((state) => state.clear);
   const isAuthRoute = segments[0] === '(auth)';
+  const isFrontDocumentRoute = segments[0] === '(ekyc)' && segments[1] === 'document-front';
 
   useEffect(() => {
     let mounted = true;
@@ -55,6 +58,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return () => { mounted = false; };
     }
 
+    // Prevent a document preview from a previous account appearing while the
+    // new account's eKYC profile is still being fetched.
+    if (ekycProfile && ekycProfile.userId !== currentUser.id) {
+      clearEkyc();
+    }
+
     ekycService.getEkycStatus(currentUser).then((profile) => {
       if (mounted) setHydratedEkycProfile(profile);
     }).catch(() => {
@@ -62,7 +71,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     });
 
     return () => { mounted = false; };
-  }, [clearEkyc, currentUser, isHydrated, setHydratedEkycProfile]);
+  }, [clearEkyc, currentUser, ekycProfile, isHydrated, setHydratedEkycProfile]);
 
   useEffect(() => {
     if (!isHydrated || (isAuthenticated && !isEkycHydrated)) {
@@ -80,7 +89,25 @@ export function AuthGate({ children }: { children: ReactNode }) {
     SplashScreen.hideAsync();
   }, [isAuthenticated, isAuthRoute, isEkycHydrated, isHydrated, router]);
 
+  useEffect(() => {
+    if (isAuthenticated && isHydrated && !isEkycHydrated && isFrontDocumentRoute) {
+      void SplashScreen.hideAsync();
+    }
+  }, [isAuthenticated, isEkycHydrated, isFrontDocumentRoute, isHydrated]);
+
   if (!isHydrated || (isAuthenticated && !isEkycHydrated)) {
+    if (isFrontDocumentRoute) {
+      return (
+        <EkycStepLayout
+          step="document-front"
+          subtitle="Đang chuẩn bị màn hình chụp CCCD"
+          title="Mặt trước CCCD"
+        >
+          <DocumentCaptureSkeleton />
+        </EkycStepLayout>
+      );
+    }
+
     return (
       <View style={[styles.loading, { backgroundColor: theme.background }]}>
         <LoadingIndicator label={t('common.loading')} />

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { BorrowerProfile } from '@infra/database/schemas/database.schemas';
+import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
 
 @Injectable()
 export class AiCreditService {

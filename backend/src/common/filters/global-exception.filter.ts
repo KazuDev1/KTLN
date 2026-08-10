@@ -42,6 +42,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       const message =
         exception instanceof Error ? exception.message : 'Unknown exception';
       this.logger.error(message);
+    } else {
+      this.logger.warn(
+        `[${request.method} ${request.url}] HTTP ${status}: ${JSON.stringify(body?.message ?? body ?? exceptionResponse)}`,
+      );
     }
 
     response.status(status).json({

@@ -1,4 +1,5 @@
-.PHONY: build up down logs shell clean
+
+.PHONY: build up down logs shell db-shell redis-shell clean
 
 # Build and start services
 build:
@@ -21,58 +22,66 @@ logs:
 	docker-compose logs -f
 
 logs-web:
-	docker-compose logs -f py-ekyc-service-new
+	docker-compose logs -f web
+
+logs-db:
+	docker-compose logs -f db
 
 # Shell access
 shell:
-	docker-compose exec py-ekyc-service-new bash
+	docker-compose exec web bash
+
+db-shell:
+	docker-compose exec db psql -U user -d flask_db
+
+redis-shell:
+	docker-compose exec redis redis-cli
 
 # Poetry commands in container
 poetry-install:
-	docker-compose exec py-ekyc-service-new poetry install
+	docker-compose exec web poetry install
 
 poetry-add:
-	docker-compose exec py-ekyc-service-new poetry add $(package)
+	docker-compose exec web poetry add $(package)
 
 poetry-add-dev:
-	docker-compose exec py-ekyc-service-new poetry add --group dev $(package)
+	docker-compose exec web poetry add --group dev $(package)
 
 poetry-update:
-	docker-compose exec py-ekyc-service-new poetry update
+	docker-compose exec web poetry update
 
 poetry-show:
-	docker-compose exec py-ekyc-service-new poetry show
+	docker-compose exec web poetry show
+
+# Database commands
+db-init:
+	docker-compose exec web poetry run flask db init
+
+db-migrate:
+	docker-compose exec web poetry run flask db migrate -m "$(message)"
+
+db-upgrade:
+	docker-compose exec web poetry run flask db upgrade
+
+db-downgrade:
+	docker-compose exec web poetry run flask db downgrade
 
 # Testing
 test:
-	docker-compose exec py-ekyc-service-new poetry run pytest
+	docker-compose exec web poetry run pytest
 
 test-coverage:
-	docker-compose exec py-ekyc-service-new poetry run pytest --cov=.
+	docker-compose exec web poetry run pytest --cov=.
 
 # Code quality
 lint:
-	docker-compose exec py-ekyc-service-new poetry run flake8 .
+	docker-compose exec web poetry run flake8 .
 
 format:
-	docker-compose exec py-ekyc-service-new poetry run black .
+	docker-compose exec web poetry run black .
 
-# Training commands
-train-corner-front:
-	python tools/training/train_corner_front.py
-
-train-corner-back:
-	python tools/training/train_corner_back.py
-
-train-content-front:
-	python tools/training/train_content_front.py
-
-train-content-back:
-	python tools/training/train_content_back.py
-
-# ONNX conversion
-convert-onnx:
-	python tools/convert_onnx.py --model $(model) --weights $(weights)
+type-check:
+	docker-compose exec web poetry run mypy .
 
 # Cleanup
 clean:
@@ -86,19 +95,15 @@ clean-all:
 # Help
 help:
 	@echo "Available commands:"
-	@echo "  build              - Build Docker images"
-	@echo "  up                 - Start services"
-	@echo "  up-d               - Start services in background"
-	@echo "  down               - Stop services"
-	@echo "  dev                - Start development environment"
-	@echo "  logs               - Show all logs"
-	@echo "  shell              - Access container shell"
-	@echo "  poetry-install     - Install dependencies"
-	@echo "  test               - Run tests"
-	@echo "  lint               - Run linting"
-	@echo "  train-corner-front - Train corner detection (front)"
-	@echo "  train-corner-back  - Train corner detection (back)"
-	@echo "  train-content-front- Train content detection (front)"
-	@echo "  train-content-back - Train content detection (back)"
-	@echo "  convert-onnx       - Convert model to ONNX"
-	@echo "  clean              - Clean up containers and volumes"
+	@echo "  build          - Build Docker images"
+	@echo "  up             - Start services"
+	@echo "  up-d           - Start services in background"
+	@echo "  down           - Stop services"
+	@echo "  dev            - Start development environment"
+	@echo "  logs           - Show all logs"
+	@echo "  shell          - Access web container shell"
+	@echo "  db-shell       - Access database shell"
+	@echo "  poetry-install - Install dependencies"
+	@echo "  test           - Run tests"
+	@echo "  lint           - Run linting"
+	@echo "  clean          - Clean up containers and volumes"

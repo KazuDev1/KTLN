@@ -6,19 +6,30 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "p2plending",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
     },
     "android": {
       "package": "com.p2plending.mobile",
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -35,7 +46,22 @@
         }
       ],
       "expo-secure-store",
+      "expo-local-authentication",
       "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép P2P Lending sử dụng camera để chụp ảnh eKYC."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Cho phép P2P Lending sử dụng camera để chụp ảnh eKYC.",
+          "photosPermission": false
+        }
+      ],
+      "./plugins/with-android-cleartext",
       "expo-font"
     ],
     "experiments": {
@@ -47,6 +73,12 @@
         "projectId": "c63b7f9e-0992-479a-9e3d-3f3e71bbfd2a"
       }
     },
-    "owner": "huy123az"
+    "owner": "huy123az",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c63b7f9e-0992-479a-9e3d-3f3e71bbfd2a"
+    }
   }
 }

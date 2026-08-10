@@ -12,13 +12,13 @@ import {
   databaseConfig,
   firebaseConfig,
   integrationsConfig,
-  seedConfig,
+  storageConfig,
   validateEnv,
 } from '@config/index';
-import { AuthModule } from '@modules/auth/auth.module';
-import { AuthorizationModule } from '@modules/authorization/authorization.module';
-import { HealthModule } from '@modules/health/health.module';
+import { LoggerModule } from '@common/logger';
 import { UsersModule } from '@modules/users/users.module';
+import { AuthModule } from '@modules/auth/auth.module';
+import { HealthModule } from '@modules/health/health.module';
 import { EkycModule } from '@modules/ekyc/ekyc.module';
 import { AiCreditModule } from '@modules/ai-credit/ai-credit.module';
 import { BlockchainModule } from '@modules/blockchain/blockchain.module';
@@ -40,8 +40,8 @@ import { PaymentModule } from '@modules/payment/payment.module';
         appConfig,
         authConfig,
         databaseConfig,
-        seedConfig,
         integrationsConfig,
+        storageConfig,
         firebaseConfig,
       ],
       validate: validateEnv,
@@ -55,9 +55,8 @@ import { PaymentModule } from '@modules/payment/payment.module';
         uri: config.getOrThrow<string>('database.uri'),
       }),
     }),
+    LoggerModule,
     HealthModule,
-    AuthorizationModule,
-    UsersModule,
     AuthModule,
     EkycModule,
     BorrowerModule,

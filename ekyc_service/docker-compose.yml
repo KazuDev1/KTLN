@@ -1,12 +1,12 @@
 version: "3.8"
 
 services:
-  py-ekyc-service-new:
+  py-ekyc-service:
     build: .
     ports:
-      - "8000:8000"
-    image: py-ekyc-service-new:latest
-    container_name: py-ekyc-service-new
+      - '8000:8000'
+    image: py-ekyc-service:latest
+    container_name: py-ekyc-service
     environment:
       - PYTORCH_NO_CUDA_MEMORY_CACHING=1
       - MALLOC_TRIM_THRESHOLD_=102400
@@ -16,11 +16,13 @@ services:
       - OPENBLAS_NUM_THREADS=1
       - VECLIB_MAXIMUM_THREADS=1
       - NUMEXPR_NUM_THREADS=1
+      # Development-only threshold. Production keeps the model default (0.85).
+      - EKYC_FACE_MATCH_EUCLIDEAN_THRESHOLD=1.45
     volumes:
       - .:/app
       - ./ekyc/models/weights:/app/ekyc/models/weights:ro
     deploy:
       resources:
         limits:
-          memory: 4096M
+          memory: 3600M
     restart: always

@@ -1,182 +1,413 @@
 import { AuthUser } from '@/features/auth/types/auth.types';
-import { secureTokenStorage } from '@/services/storage/secure-token-storage';
+import { authenticatedRequest } from '@/services/api/authenticated-request';
+import { EkycProfile, EkycStep } from '@/features/ekyc/types/ekyc.types';
+import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
+import * as ImagePicker from 'expo-image-picker';
 
-import { DocumentQualityResult, EkycProfile, EkycStatus, EkycStep } from '@/features/ekyc/types/ekyc.types';
+type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
+export type LivenessResult = {
+  faceMatchScore: number;
+  faceMatched?: boolean;
+  failureReasons?: string[];
+  failedImageIndices?: number[];
+  livenessPassed?: boolean;
+  passed?: boolean;
+  verificationStatus?: 'failed' | 'success';
+};
+export type SelfieSubmission = { profile: EkycProfile; result: LivenessResult };
 
-const DELAY_MS = 450;
+type ApiProfile = {
+  citizenId?: string | null;
+  currentAddress?: string | null;
+  dateOfBirth?: string | null;
+  fullName?: string | null;
+  gender?: string | null;
+  hasFrontDocument?: boolean;
+  hasBackDocument?: boolean;
+  hasSelfieDocument?: boolean;
+  issueDate?: string | null;
+  issuePlace?: string | null;
+  nationality?: string | null;
+  permanentAddress?: string | null;
+  rejectionReason?: string | null;
+  livenessPassed?: boolean;
+  status: string;
+};
 
-function wait(ms = DELAY_MS) {
-  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** The server response is the only authority for completing face verification. */
+export function isLivenessVerified(result: LivenessResult): boolean {
+  return (
+    result.verificationStatus === 'success' &&
+    result.passed === true &&
+    result.livenessPassed === true &&
+    result.faceMatched === true
+  );
 }
 
-function createProfile(user: AuthUser): EkycProfile {
+function emptyProfile(user: AuthUser): EkycProfile {
   return {
-    id: `ekyc-${user.id}`,
-    userId: user.id,
-    status: 'not_started',
-    currentStep: 'introduction',
-    fullName: user.fullName,
-    dateOfBirth: '',
-    gender: '',
-    nationality: 'Việt Nam',
+    backDocumentUri: null,
+    backRemoteAvailable: false,
     citizenId: '',
     citizenIdIssuedDate: '',
     citizenIdIssuedPlace: '',
-    permanentAddress: '',
     currentAddress: '',
-    phone: user.phoneNumber,
+    currentStep: 'introduction',
+    dataProcessingAccepted: false,
+    dateOfBirth: '',
     documentType: 'citizen_id_chip',
     frontDocumentUri: null,
-    backDocumentUri: null,
-    selfieUri: null,
-    ocrCompleted: false,
+    frontRemoteAvailable: false,
+    fullName: user.fullName,
+    gender: '',
+    id: user.id,
     livenessCompleted: false,
-    termsAccepted: false,
-    dataProcessingAccepted: false,
-    truthfulDeclarationAccepted: false,
-    submittedAt: null,
-    reviewedAt: null,
+    nationality: '',
+    ocrCompleted: false,
+    permanentAddress: '',
+    phone: user.phoneNumber,
     rejectionReason: null,
     retryCount: 0,
+    reviewedAt: null,
+    selfieRemoteAvailable: false,
+    selfieUri: null,
+    status: 'not_started',
+    submittedAt: null,
+    termsAccepted: false,
+    truthfulDeclarationAccepted: false,
+    userId: user.id,
   };
 }
 
-async function persist(profile: EkycProfile) {
-  await secureTokenStorage.saveEkycProfile(profile.userId, JSON.stringify(profile));
-  return profile;
+function mapStatus(status: string): EkycProfile['status'] {
+  const normalized = status.toLowerCase();
+  if (['manual_review', 'under_review'].includes(normalized)) return 'pending';
+  if (normalized === 'needs_update') return 'needs_update';
+  if (['not_started', 'in_progress', 'submitted', 'pending', 'approved', 'rejected', 'expired'].includes(normalized))
+    return normalized as EkycProfile['status'];
+  return 'not_started';
 }
 
-function normalizeSavedProfile(user: AuthUser, saved: Partial<EkycProfile>) {
-  const profile = { ...createProfile(user), ...saved, phone: user.phoneNumber };
-  const legacyStep = saved.currentStep as string | undefined;
+function toIso(value: string | null | undefined): string {
+  return value ? new Date(value).toISOString().slice(0, 10) : '';
+}
 
-  if (profile.status === 'in_progress') {
-    if (!profile.frontDocumentUri) profile.currentStep = 'document-front';
-    else if (!profile.backDocumentUri) profile.currentStep = 'document-back';
-    else if (!profile.ocrCompleted) profile.currentStep = 'ocr-processing';
-    else if (legacyStep === 'selfie-introduction') profile.currentStep = 'selfie-capture';
-    else if (!profile.selfieUri || !profile.livenessCompleted) profile.currentStep = 'selfie-capture';
-    else if (legacyStep === 'personal-information' || legacyStep === 'document-type') profile.currentStep = 'review';
+function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfile): EkycProfile {
+  // A profile in the in-memory store belongs to one account only. Never carry
+  // local document URIs or completion flags into a newly authenticated user.
+  const base = current?.userId === user.id ? current : emptyProfile(user);
+  const status = mapStatus(source.status);
+
+  // Preserve local URIs (file://) — these are authoritative for display right after capture.
+  // Remote availability flags come from server and are NOT overridden by local state.
+  return {
+    ...base,
+    // Local URIs stay as-is; they will be cleared only when user explicitly retakes or logs out.
+    backDocumentUri: base.backDocumentUri,
+    frontDocumentUri: base.frontDocumentUri,
+    selfieUri: base.selfieUri,
+    // Remote availability — sourced from server truth
+    backRemoteAvailable: source.hasBackDocument === true,
+    frontRemoteAvailable: source.hasFrontDocument === true,
+    selfieRemoteAvailable: source.hasSelfieDocument === true,
+    // Uploaded selfie files are not evidence of a completed face verification.
+    livenessCompleted: source.livenessPassed === true,
+    // Text data from server
+    citizenId: source.citizenId ?? '',
+    citizenIdIssuedDate: toIso(source.issueDate),
+    citizenIdIssuedPlace: source.issuePlace ?? '',
+    currentAddress: source.currentAddress ?? '',
+    fullName: source.fullName ?? base.fullName,
+    gender: source.gender ?? '',
+    nationality: source.nationality ?? '',
+    ocrCompleted: Boolean(source.fullName && source.citizenId),
+    permanentAddress: source.permanentAddress ?? '',
+    rejectionReason: source.rejectionReason ?? null,
+    status,
+    dateOfBirth: toIso(source.dateOfBirth),
+  };
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await authenticatedRequest(path, init);
+  const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
+  if (!response.ok || payload.success === false)
+    throw new Error(
+      typeof payload.error === 'string' ? payload.error : payload.error?.code ?? 'EKYC_REQUEST_FAILED',
+    );
+  return (payload.data ?? payload) as T;
+}
+
+async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'camera'): Promise<string> {
+  let result;
+  if (source === 'camera') {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) throw new Error('CAMERA_PERMISSION_DENIED');
+    result = await ImagePicker.launchCameraAsync({
+      allowsEditing: false,
+      base64: true,
+      cameraType: ImagePicker.CameraType.back,
+      mediaTypes: ['images'],
+      quality: 0.85,
+    });
+  } else {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) throw new Error('GALLERY_PERMISSION_DENIED');
+    result = await ImagePicker.launchImageLibraryAsync({
+      allowsEditing: false,
+      base64: true,
+      mediaTypes: ['images'],
+      quality: 0.85,
+    });
   }
+  if (result.canceled || !result.assets[0]) throw new Error('EKYC_CAPTURE_CANCELLED');
+  const asset = result.assets[0];
+  const side = path.endsWith('/front') ? 'front' : 'back';
+  const form = new FormData();
+  form.append('file', {
+    name: asset.fileName ?? 'ekyc.jpg',
+    type: asset.mimeType ?? 'image/jpeg',
+    uri: asset.uri,
+  } as never);
 
-  return profile;
-}
-
-function mockAssetUri(userId: string, side: 'front' | 'back' | 'selfie') {
-  return `mock://ekyc/${userId}/${side}-${Date.now()}`;
-}
-
-const successfulQualityCheck: DocumentQualityResult = {
-  documentDetected: true,
-  fourCornersVisible: true,
-  notBlurry: true,
-  noGlare: true,
-  textReadable: true,
-};
-
-export const ekycService = {
-  async getEkycStatus(user: AuthUser) {
-    const raw = await secureTokenStorage.getEkycProfile(user.id);
-    if (!raw) return createProfile(user);
+  const uploadBase64 = async () => {
+    const upload = () => request(`/api/v1/ekyc/documents/${side}/base64`, {
+      body: JSON.stringify({ image: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg' }),
+      method: 'POST',
+    });
 
     try {
-      const parsed = JSON.parse(raw) as Partial<EkycProfile>;
-      if (parsed.userId !== user.id || !parsed.status) return createProfile(user);
-      return normalizeSavedProfile(user, parsed);
-    } catch {
-      return createProfile(user);
+      await upload();
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'EKYC_SESSION_NOT_FOUND') {
+        throw error;
+      }
+      await request('/api/v1/ekyc/sessions', { method: 'POST' });
+      await upload();
     }
-  },
+  };
+
+  try {
+    await request(path, { body: form, method: 'POST' });
+    console.log('[ekyc.document] upload completed', { side, transport: 'multipart' });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
+      await request('/api/v1/ekyc/sessions', { method: 'POST' });
+      await request(path, { body: form, method: 'POST' });
+    } else if (asset.base64 && error instanceof TypeError) {
+      // Android native fetch can reject multipart file:// bodies before they
+      // leave the device. Send JSON Base64 through the same authenticated API.
+      console.warn('[ekyc.document] multipart upload failed; retrying Base64', { side });
+      await uploadBase64();
+      console.log('[ekyc.document] upload completed', { side, transport: 'base64' });
+    } else {
+      throw error;
+    }
+  }
+  return asset.uri;
+}
+
+async function profileFor(user: AuthUser, current?: EkycProfile): Promise<EkycProfile> {
+  const stored = current ?? useEkycStore.getState().profile ?? undefined;
+  const existing = stored?.userId === user.id ? stored : undefined;
+  try {
+    return mergeApiProfile(user, await request<ApiProfile>('/api/v1/ekyc/profile'), existing);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
+      await request('/api/v1/ekyc/sessions', { method: 'POST' });
+      return mergeApiProfile(user, await request<ApiProfile>('/api/v1/ekyc/profile'), existing);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Returns the API path to stream a document image through the backend.
+ * The caller should use authenticatedRequest() to fetch binary data.
+ */
+export function getDocumentStreamPath(side: 'front' | 'back' | 'selfie'): string {
+  return `/api/v1/ekyc/documents/${side}/content`;
+}
+
+async function uploadImageUris(path: string, uris: string[]): Promise<LivenessResult> {
+  const form = new FormData();
+  console.log('[ekyc.liveness] upload started', {
+    photoCount: uris.length,
+    uriSchemes: uris.map((uri) => uri.split(':', 1)[0] || 'unknown'),
+  });
+  try {
+    for (const [index, uri] of uris.entries()) {
+      // Expo Camera returns file:// URIs. Converting them to Blobs avoids an
+      // Android native-fetch failure that can occur with URI object parts.
+      const fileResponse = await fetch(uri);
+      if (!fileResponse.ok) throw new Error(`SELFIE_FILE_UNREADABLE_${index + 1}`);
+      const source = await fileResponse.blob();
+      const blob = source.type === 'image/jpeg'
+        ? source
+        : new Blob([source], { type: 'image/jpeg' });
+      form.append('file', blob, `selfie_${index + 1}.jpg`);
+      console.log('[ekyc.liveness] selfie payload prepared', {
+        byteSize: blob.size,
+        index: index + 1,
+        mimeType: blob.type || 'image/jpeg',
+      });
+    }
+  } catch (error) {
+    console.warn('[ekyc.liveness] failed to prepare selfie payload', {
+      reason: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
+    });
+    throw error;
+  }
+  try {
+    const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
+    console.log('[ekyc.liveness] server response received', {
+      faceMatched: result.faceMatched === true,
+      livenessPassed: result.livenessPassed === true,
+      verificationStatus: result.verificationStatus ?? 'invalid',
+    });
+    return result;
+  } catch (error) {
+    if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
+      await request('/api/v1/ekyc/sessions', { method: 'POST' });
+      const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
+      console.log('[ekyc.liveness] server response received', {
+        faceMatched: result.faceMatched === true,
+        livenessPassed: result.livenessPassed === true,
+        verificationStatus: result.verificationStatus ?? 'invalid',
+      });
+      return result;
+    }
+    console.warn('[ekyc.liveness] upload failed', {
+      reason: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
+      stage: 'multipart-request',
+    });
+    throw error;
+  }
+}
+
+async function uploadSelfieBase64(images: string[]): Promise<LivenessResult> {
+  console.log('[ekyc.liveness] Base64 upload started', {
+    encodedByteSizes: images.map((image) => image.length),
+    photoCount: images.length,
+  });
+  const submit = () => request<LivenessResult>('/api/v1/ekyc/selfie/base64', {
+    body: JSON.stringify({ images }),
+    method: 'POST',
+  });
+
+  try {
+    return await submit();
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== 'EKYC_SESSION_NOT_FOUND') {
+      throw error;
+    }
+
+    // Sessions expire after a short period. Create a fresh session, then the
+    // backend safely reuses the account's stored front CCCD for face matching.
+    console.log('[ekyc.liveness] session expired; creating a new session and retrying');
+    await request('/api/v1/ekyc/sessions', { method: 'POST' });
+    return submit();
+  }
+}
+
+export const ekycService = {
+  getEkycStatus: (user: AuthUser) => profileFor(user),
 
   async saveEkycDraft(profile: EkycProfile, currentStep?: EkycStep) {
-    await wait(180);
-    return persist({
-      ...profile,
-      currentStep: currentStep ?? profile.currentStep,
-      status: profile.status === 'not_started' ? 'in_progress' : profile.status,
-    });
+    if (profile.ocrCompleted && currentStep === 'selfie-capture') {
+      await request('/api/v1/ekyc/profile', {
+        body: JSON.stringify({
+          correctionReason: 'User confirmed or corrected OCR information',
+          currentAddress: profile.currentAddress,
+          dateOfBirth: profile.dateOfBirth,
+          fullName: profile.fullName,
+          permanentAddress: profile.permanentAddress,
+        }),
+        method: 'PUT',
+      });
+    }
+    const updated = { ...profile, currentStep: currentStep ?? profile.currentStep };
+    useEkycStore.getState().setProfile(updated);
+    return updated;
   },
 
-  async uploadDocumentFront(profile: EkycProfile) {
-    await wait();
-    return persist({ ...profile, frontDocumentUri: mockAssetUri(profile.userId, 'front'), status: 'in_progress' });
+  async uploadDocumentFront(profile: EkycProfile, source: 'camera' | 'gallery' = 'camera'): Promise<EkycProfile> {
+    const uri = await captureAndUpload('/api/v1/ekyc/documents/front', source);
+    // Store local URI for immediate display; mark remote as available after successful upload
+    const updated: EkycProfile = { ...profile, frontDocumentUri: uri, frontRemoteAvailable: true };
+    useEkycStore.getState().setProfile(updated);
+    return updated;
   },
 
-  async uploadDocumentBack(profile: EkycProfile) {
-    await wait();
-    return persist({ ...profile, backDocumentUri: mockAssetUri(profile.userId, 'back'), status: 'in_progress' });
+  async uploadDocumentBack(profile: EkycProfile, source: 'camera' | 'gallery' = 'camera'): Promise<EkycProfile> {
+    const uri = await captureAndUpload('/api/v1/ekyc/documents/back', source);
+    const updated: EkycProfile = { ...profile, backDocumentUri: uri, backRemoteAvailable: true };
+    useEkycStore.getState().setProfile(updated);
+    return updated;
   },
 
-  async runDocumentQualityCheck() {
-    await wait(600);
-    return successfulQualityCheck;
+  async extractFrontOcr(profile: EkycProfile) {
+    return mergeApiProfile(
+      { id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status },
+      await request<ApiProfile>('/api/v1/ekyc/ocr/front', { method: 'POST' }),
+      profile,
+    );
+  },
+
+  async extractBackOcr(profile: EkycProfile) {
+    return mergeApiProfile(
+      { id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status },
+      await request<ApiProfile>('/api/v1/ekyc/ocr/back', { method: 'POST' }),
+      profile,
+    );
   },
 
   async extractDocumentData(profile: EkycProfile) {
-    await wait(1_000);
-    // Development-only OCR fixture. A production OCR provider replaces this adapter.
-    return persist({
+    return mergeApiProfile(
+      { id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status },
+      await request<ApiProfile>('/api/v1/ekyc/ocr', { method: 'POST' }),
+      profile,
+    );
+  },
+
+  async submitSelfie(profile: EkycProfile, selfieBase64?: string[]): Promise<SelfieSubmission> {
+    const uris = profile.selfieUris?.length
+      ? profile.selfieUris
+      : profile.selfieUri
+        ? [profile.selfieUri]
+        : [];
+    if (!uris.length) throw new Error('EKYC_SELFIE_REQUIRED');
+    const result = selfieBase64?.length === uris.length
+      ? await uploadSelfieBase64(selfieBase64)
+      : await uploadImageUris('/api/v1/ekyc/selfie', uris);
+    const updated: EkycProfile = {
       ...profile,
-      fullName: profile.fullName || 'Nguyễn Quang Huy',
-      dateOfBirth: '16/07/2000',
-      gender: 'Nam',
-      nationality: 'Việt Nam',
-      citizenId: '079203001234',
-      citizenIdIssuedDate: '12/04/2021',
-      citizenIdIssuedPlace: 'Cục Cảnh sát QLHC về TTXH',
-      permanentAddress: 'Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh',
-      currentAddress: profile.currentAddress || 'Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh',
-      ocrCompleted: true,
-      status: 'in_progress',
-    });
-  },
-
-  async submitSelfie(profile: EkycProfile) {
-    await wait();
-    return persist({ ...profile, selfieUri: mockAssetUri(profile.userId, 'selfie'), status: 'in_progress' });
-  },
-
-  async runLivenessCheck() {
-    await wait(850);
-    return true;
+      livenessCompleted: isLivenessVerified(result),
+      selfieUri: uris[0],
+      selfieRemoteAvailable: true,
+    };
+    useEkycStore.getState().setProfile(updated);
+    return { profile: updated, result };
   },
 
   async submitEkyc(profile: EkycProfile) {
-    await wait(900);
-    return persist({
+    await request('/api/v1/ekyc/consent', { body: JSON.stringify({ accepted: true }), method: 'POST' });
+    const result = await request<{ status: string }>('/api/v1/ekyc/submit', { method: 'POST' });
+    return {
       ...profile,
-      status: 'pending',
+      currentStep: 'consent' as const,
+      status: mapStatus(result.status),
       submittedAt: new Date().toISOString(),
-      currentStep: 'consent',
-      rejectionReason: null,
-    });
+    };
   },
 
   async refreshEkycStatus(profile: EkycProfile) {
-    await wait(350);
-    return this.getEkycStatus({
-      id: profile.userId,
-      fullName: profile.fullName,
-      phoneNumber: profile.phone,
-      verificationStatus: 'verified',
-      role: 'borrower',
-      ekycStatus: profile.status,
-    });
-  },
-
-  async setDevelopmentStatus(profile: EkycProfile, status: Extract<EkycStatus, 'approved' | 'rejected' | 'pending'>) {
-    if (!__DEV__) return profile;
-    await wait(200);
-    return persist({
-      ...profile,
-      status,
-      reviewedAt: status === 'approved' || status === 'rejected' ? new Date().toISOString() : null,
-      rejectionReason: status === 'rejected' ? 'Ảnh giấy tờ chưa đủ rõ. Vui lòng chụp lại trong điều kiện đủ sáng.' : null,
-    });
+    const status = await request<{ status: string }>('/api/v1/ekyc/refresh-status', { method: 'POST' });
+    return { ...profile, status: mapStatus(status.status) };
   },
 
   async resetEkycFlow(user: AuthUser) {
-    await secureTokenStorage.clearEkycProfile(user.id);
-    return persist({ ...createProfile(user), retryCount: 1, status: 'in_progress' });
+    await request('/api/v1/ekyc/retry', { method: 'POST' });
+    return profileFor(user);
   },
 };

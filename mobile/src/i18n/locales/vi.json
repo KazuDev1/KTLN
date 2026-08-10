@@ -1,0 +1,199 @@
+{
+  "app": {
+    "name": "P2P Lending"
+  },
+  "common": {
+    "loading": "Đang tải",
+    "back": "Quay lại"
+  },
+  "auth": {
+    "login": {
+      "title": "Chào mừng trở lại",
+      "subtitle": "Truy cập khoản vay, khoản đầu tư, giao dịch và thông tin tài khoản một cách an toàn.",
+      "phoneLabel": "Số điện thoại",
+      "phonePlaceholder": "Nhập số điện thoại",
+      "passwordLabel": "Mật khẩu",
+      "passwordPlaceholder": "Nhập mật khẩu",
+      "rememberMe": "Ghi nhớ thiết bị này",
+      "forgotPassword": "Quên mật khẩu?",
+      "submit": "Đăng nhập",
+      "submitting": "Đang đăng nhập",
+      "securityNote": "Được bảo vệ bởi xác thực an toàn",
+      "terms": "Điều khoản",
+      "privacy": "Quyền riêng tư",
+      "version": "Phiên bản 1.0.0",
+      "showPassword": "Hiện mật khẩu",
+      "hidePassword": "Ẩn mật khẩu",
+      "language": "Ngôn ngữ",
+      "vietnamCode": "Việt Nam",
+      "registerPrompt": "Chưa có tài khoản?",
+      "registerLink": "Tạo tài khoản"
+    },
+    "register": {
+      "title": "Tạo tài khoản",
+      "subtitle": "Tạo tài khoản để sử dụng dịch vụ P2P Lending.",
+      "fullNameLabel": "Họ và tên",
+      "fullNamePlaceholder": "Nhập họ và tên",
+      "phoneLabel": "Số điện thoại",
+      "phonePlaceholder": "Nhập số điện thoại",
+      "passwordLabel": "Mật khẩu",
+      "passwordPlaceholder": "Tạo mật khẩu",
+      "confirmPasswordLabel": "Xác nhận mật khẩu",
+      "confirmPasswordPlaceholder": "Nhập lại mật khẩu",
+      "termsPrefix": "Tôi đồng ý với",
+      "terms": "Điều khoản dịch vụ",
+      "termsConnector": "và",
+      "privacy": "Chính sách quyền riêng tư",
+      "submit": "Tạo tài khoản",
+      "submitting": "Đang tạo tài khoản",
+      "signInPrompt": "Đã có tài khoản?",
+      "signInLink": "Đăng nhập",
+      "back": "Quay lại đăng nhập",
+      "success": "Tài khoản của bạn đã được tạo thành công."
+    },
+    "validation": {
+      "phoneRequired": "Vui lòng nhập số điện thoại.",
+      "phoneInvalid": "Số điện thoại không hợp lệ (gồm 10 chữ số).",
+      "fullNameRequired": "Vui lòng nhập họ và tên.",
+      "fullNameMin": "Họ và tên cần có ít nhất 2 ký tự.",
+      "fullNameMax": "Họ và tên không được vượt quá 100 ký tự.",
+      "passwordRequired": "Vui lòng nhập mật khẩu.",
+      "passwordMin": "Mật khẩu cần có ít nhất 12 ký tự.",
+      "confirmPasswordRequired": "Vui lòng xác nhận mật khẩu.",
+      "passwordMismatch": "Mật khẩu xác nhận không khớp.",
+      "termsRequired": "Bạn cần đồng ý trước khi tạo tài khoản."
+    },
+    "error": {
+      "invalidCredentials": "Số điện thoại hoặc mật khẩu không chính xác.",
+      "inactiveUser": "Tài khoản đang bị khóa hoặc chưa hoạt động. Vui lòng liên hệ hỗ trợ.",
+      "network": "Không thể kết nối. Vui lòng kiểm tra mạng và thử lại.",
+      "server": "Dịch vụ xác thực chưa sẵn sàng. Vui lòng thử lại sau.",
+      "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại."
+    }
+  },
+  "tabs": {
+    "home": "Trang chủ",
+    "wallet": "Nguồn vốn",
+    "transactions": "Giao dịch",
+    "ekyc": "eKYC",
+    "profile": "Hồ sơ"
+  },
+  "home": {
+    "title": "Tổng quan vay vốn",
+    "subtitle": "Khoản vay đang hoạt động, cơ hội đầu tư và cập nhật thanh toán sẽ hiển thị tại đây."
+  },
+  "wallet": {
+    "title": "Nguồn vốn",
+    "subtitle": "Nguồn vốn, số dư đầu tư và lịch sử thanh toán sẽ được bổ sung sau."
+  },
+  "transactions": {
+    "title": "Giao dịch",
+    "subtitle": "Theo dõi khoản vay, khoản đầu tư, thanh toán và dòng tiền tại một nơi."
+  },
+  "profile": {
+    "title": "Hồ sơ",
+    "subtitle": "Quản lý bảo mật tài khoản và tùy chọn cá nhân."
+  },
+  "settings": {
+    "title": "Cài đặt ứng dụng",
+    "subtitle": "Tùy chỉnh giao diện, bảo mật và thông báo",
+    "theme": {
+      "title": "Giao diện hiển thị",
+      "subtitle": "Tùy chỉnh chế độ sáng, tối hoặc theo hệ thống",
+      "light": "Sáng",
+      "dark": "Tối",
+      "system": "Hệ thống"
+    },
+    "language": {
+      "title": "Ngôn ngữ / Language",
+      "subtitle": "Tùy chỉnh ngôn ngữ hiển thị",
+      "vi": "Tiếng Việt",
+      "en": "Tiếng Anh"
+    },
+    "securityAndAccount": {
+      "title": "Bảo mật & Tài khoản",
+      "subtitle": "Quản lý mật khẩu và xác thực",
+      "items": {
+        "securityAndPassword": "Bảo mật & Mật khẩu",
+        "walletAndBank": "Ví & Tài khoản ngân hàng",
+        "ekyc": "Xác minh danh tính (eKYC)"
+      }
+    },
+    "security": {
+      "title": "Bảo mật tài khoản",
+      "subtitle": "Quản lý mật khẩu, sinh trắc học và truy cập",
+      "passwordAndPin": {
+        "title": "Mật khẩu & Mã PIN",
+        "subtitle": "Quản lý thông tin bảo vệ tài khoản",
+        "changePassword": "Đổi mật khẩu đăng nhập",
+        "transactionPin": "Thiết lập mã PIN giao dịch"
+      },
+      "biometrics": {
+        "title": "Xác thực sinh trắc học",
+        "subtitle": "Sử dụng Vân tay hoặc FaceID",
+        "login": "Đăng nhập bằng Vân tay / Face ID",
+        "transaction": "Xác thực giao dịch bằng sinh trắc học"
+      },
+      "devices": {
+        "title": "Quản lý thiết bị",
+        "subtitle": "Thiết bị đang kết nối tài khoản",
+        "currentDevice": "Thiết bị hiện tại",
+        "active": "Đang hoạt động"
+      },
+      "changePassword": {
+        "title": "Đổi mật khẩu",
+        "headerSubtitle": "Dùng mật khẩu mới mạnh để bảo vệ tài khoản",
+        "cardTitle": "Thông tin mật khẩu",
+        "cardSubtitle": "Mật khẩu mới cần tối thiểu 12 ký tự",
+        "currentPassword": "Mật khẩu hiện tại",
+        "currentPasswordPlaceholder": "Nhập mật khẩu hiện tại",
+        "newPassword": "Mật khẩu mới",
+        "newPasswordPlaceholder": "Nhập tối thiểu 12 ký tự",
+        "confirmPassword": "Xác nhận mật khẩu mới",
+        "confirmPasswordPlaceholder": "Nhập lại mật khẩu mới",
+        "errorLength": "Mật khẩu mới cần có ít nhất 12 ký tự.",
+        "errorMismatch": "Mật khẩu xác nhận không khớp.",
+        "errorSubmit": "Không thể đổi mật khẩu.",
+        "submit": "Lưu thay đổi"
+      },
+      "transactionPin": {
+        "title": "Thiết lập mã PIN giao dịch",
+        "headerSubtitle": "Mã PIN được yêu cầu khi xác nhận giao dịch",
+        "cardTitle": "Thông tin mã PIN 6 số",
+        "cardSubtitle": "Không dùng ngày sinh hoặc dãy số dễ đoán",
+        "currentPassword": "Mật khẩu đăng nhập hiện tại",
+        "currentPasswordPlaceholder": "Nhập mật khẩu đăng nhập",
+        "newPin": "Mã PIN 6 số mới",
+        "newPinPlaceholder": "Nhập 6 chữ số",
+        "confirmPin": "Xác nhận mã PIN 6 số",
+        "confirmPinPlaceholder": "Nhập lại 6 chữ số",
+        "errorLength": "Mã PIN gồm đúng 6 chữ số.",
+        "errorMismatch": "Mã PIN xác nhận không khớp.",
+        "errorSubmit": "Không thể thiết lập mã PIN.",
+        "submit": "Thiết lập mã PIN"
+      }
+    },
+    "infoAndSupport": {
+      "title": "Thông tin & Hỗ trợ",
+      "subtitle": "Trợ giúp và điều khoản sử dụng",
+      "items": {
+        "terms": "Điều khoản dịch vụ",
+        "privacy": "Chính sách bảo mật",
+        "risk": "Cảnh báo rủi ro"
+      }
+    },
+    "placeholders": {
+      "supportTitle": "Hỗ trợ",
+      "supportMsg": "Kênh hỗ trợ chưa được kết nối với API.",
+      "bankTitle": "Tài khoản ngân hàng",
+      "bankMsg": "Hệ thống chưa có API tài khoản ngân hàng.",
+      "legalMsg": "Nội dung pháp lý sẽ được cung cấp từ nguồn quản trị khi được cấu hình.",
+      "languageTitle": "Ngôn ngữ",
+      "languageMsg": "Thiết lập ngôn ngữ chưa được kết nối với hồ sơ người dùng.",
+      "faqTitle": "Câu hỏi thường gặp",
+      "faqMsg": "Câu hỏi thường gặp chưa được kết nối với hệ thống nội dung.",
+      "contactTitle": "Liên hệ hỗ trợ",
+      "contactMsg": "Gửi yêu cầu hỗ trợ chưa sẵn sàng vì API tương ứng chưa được triển khai."
+    }
+  }
+}

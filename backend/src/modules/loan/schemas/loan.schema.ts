@@ -1,0 +1,157 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { SchemaTypes, Types } from 'mongoose';
+import { LOAN_STATUSES } from '@infra/database/schemas/database.enums';
+import type { LoanStatus } from '@infra/database/schemas/database.enums';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
+
+@Schema({ collection: 'loans', timestamps: true })
+export class Loan extends PublicDocument {
+  @Prop({ index: true, required: true })
+  borrowerId!: string;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  amount!: Types.Decimal128;
+
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
+  fundedAmount!: Types.Decimal128;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  outstandingPrincipal!: Types.Decimal128;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  annualInterestRate!: Types.Decimal128;
+
+  @Prop({ required: true })
+  termMonths!: number;
+
+  @Prop({ required: true, type: Number })
+  loanProductId!: number;
+
+  @Prop({ default: null, type: Date })
+  expectedDisbursementDate!: Date | null;
+
+  @Prop({ default: null, type: String })
+  receivingAccountId!: string | null;
+
+  @Prop({ required: true, trim: true })
+  purpose!: string;
+
+  @Prop({
+    default: 'DRAFT',
+    enum: LOAN_STATUSES,
+    index: true,
+    type: String,
+  })
+  status!: LoanStatus;
+
+  @Prop({ default: null, type: String })
+  blockchainTxId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  submittedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  termsSnapshottedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  approvedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  approvedBy!: string | null;
+
+  @Prop({ default: null, type: Date })
+  rejectedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  rejectedBy!: string | null;
+
+  @Prop({ default: null, type: String })
+  rejectionReason!: string | null;
+
+  @Prop({ default: null, type: Date })
+  settledAt!: Date | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  productInterestRatePerPeriod!: Types.Decimal128;
+
+  @Prop({ default: null, type: String })
+  productInterestRateFrequencyType!: string;
+
+  @Prop({ default: null, type: String })
+  productAmortizationType!: string;
+
+  @Prop({ default: null, type: String })
+  productInterestType!: string;
+
+  @Prop({ default: null, type: Number })
+  productRepaymentEvery!: number;
+
+  @Prop({ default: null, type: String })
+  productRepaymentFrequencyType!: string;
+
+  @Prop({ default: null, type: Number })
+  expectedNumberOfRepayments!: number;
+
+  @Prop({ default: null, type: String })
+  currency!: string | null;
+
+  // AI Credit Scoring Fields
+  @Prop({ default: null, type: Number })
+  aiRiskScore!: number | null;
+
+  @Prop({ default: null, type: Number })
+  aiProbabilityOfDefault!: number | null;
+
+  @Prop({ default: null, type: String })
+  aiRiskLevel!: string | null;
+
+  @Prop({ default: null, type: String })
+  aiRecommendation!: string | null;
+
+  @Prop({ default: null, type: String })
+  aiModelVersion!: string | null;
+
+  @Prop({ default: null, type: Date })
+  aiScoredAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  aiScoringStatus!: string | null;
+
+  // Fineract Mapping
+  @Prop({ default: null, type: String })
+  fineractLoanId!: string | null;
+
+  @Prop({ default: null, type: String })
+  fineractLoanAccountNo!: string | null;
+
+  @Prop({ default: null, type: String })
+  fineractProvisioningStatus!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fineractProvisioningAttemptAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  fineractProvisionedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  fineractDisbursementStatus!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fineractDisbursementAttemptAt!: Date | null;
+}
+export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
+LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
+LoanSchema.index({ status: 1, createdAt: -1 });
+LoanSchema.index(
+  { fineractLoanId: 1 },
+  {
+    partialFilterExpression: { fineractLoanId: { $type: 'string' } },
+    unique: true,
+  },
+);

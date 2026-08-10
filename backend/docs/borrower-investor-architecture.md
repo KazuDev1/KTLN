@@ -4,7 +4,7 @@
 
 - Mobile exposed one registration form and always submitted both `BORROWER` and
   `LENDER`.
-- `p2p_users` stored shared identity and integration state, but did not own a
+- `users` stores shared identity and integration state, but does not own a
   primary business role.
 - There were no separate borrower/investor profile tables.
 - Authentication and eKYC were centralized and already reusable.
@@ -76,7 +76,7 @@ Investment 1 ─ * Contract
 P2pUser 1 ─── * Notification
 ```
 
-Shared identity, authentication and integration columns remain in `p2p_users`.
+Shared identity, authentication and integration columns remain in `users`.
 Borrower-only data (`employment_status`, `monthly_income`, `credit_score`) is in
 `borrower_profiles`. Investor-only data (`bank_account`, `risk_tolerance`,
 `investment_tier`) is in `investor_profiles`.

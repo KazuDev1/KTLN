@@ -38,3 +38,17 @@ export function maskPhoneNumber(value: string) {
 export function sanitizePhoneInput(value: string) {
   return value.replace(/[^\d\s]/g, '');
 }
+
+export function formatPhoneInputDisplay(value: string) {
+  const stripped = stripSeparators(value);
+
+  if (stripped.startsWith('+84')) {
+    return `0${stripped.slice(3)}`;
+  }
+
+  if (stripped.startsWith('84')) {
+    return `0${stripped.slice(2)}`;
+  }
+
+  return stripped;
+}

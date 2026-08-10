@@ -1,14 +1,41 @@
 import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
 import { DatabaseModule } from '@infra/database/database.module';
-import { P2pAuthModule } from '@modules/p2p-auth/p2p-auth.module';
+import { Loan, LoanSchema } from './schemas/loan.schema';
+import {
+  BorrowerProfile,
+  BorrowerProfileSchema,
+} from '../borrower/schemas/borrower-profile.schema';
+import {
+  Contract,
+  ContractSchema,
+} from '@modules/contract/schemas/contract.schema';
+import { Payment, PaymentSchema } from '@modules/payment/schemas/payment.schema';
+import { AuthModule } from '@modules/auth/auth.module';
+import { FineractModule } from '@modules/fineract/fineract.module';
+import { IntegrationsModule } from '@integrations/integrations.module';
+import { NotificationModule } from '@modules/notification/notification.module';
 import { LoanController } from './loan.controller';
+import { StaffLoanController } from './staff-loan.controller';
 import { LoanService } from './loan.service';
 import { ReducingBalanceService } from './reducing-balance.service';
 
 @Module({
-  controllers: [LoanController],
+  controllers: [LoanController, StaffLoanController],
   exports: [LoanService, ReducingBalanceService],
-  imports: [DatabaseModule, P2pAuthModule],
+  imports: [
+    AuthModule,
+    DatabaseModule,
+    FineractModule,
+    NotificationModule,
+    IntegrationsModule.register(),
+    MongooseModule.forFeature([
+      { name: Loan.name, schema: LoanSchema },
+      { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
+      { name: Contract.name, schema: ContractSchema },
+      { name: Payment.name, schema: PaymentSchema },
+    ]),
+  ],
   providers: [LoanService, ReducingBalanceService],
 })
 export class LoanModule {}

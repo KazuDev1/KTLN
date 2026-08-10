@@ -2,10 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
-import {
-  BorrowerProfile,
-  P2pUser,
-} from '@infra/database/schemas/database.schemas';
+import { User } from '@modules/users/schemas/user.schema';
 import { UpdateBorrowerProfileDto } from './dto/update-borrower-profile.dto';
 
 @Injectable()
@@ -13,8 +10,8 @@ export class BorrowerService {
   constructor(
     @InjectModel(BorrowerProfile.name)
     private readonly profiles: Model<BorrowerProfile>,
-    @InjectModel(P2pUser.name)
-    private readonly users: Model<P2pUser>,
+    @InjectModel(User.name)
+    private readonly users: Model<User>,
   ) {}
 
   async getProfile(userId: string) {
@@ -58,3 +55,4 @@ export class BorrowerService {
     });
   }
 }
+import { BorrowerProfile } from './schemas/borrower-profile.schema';

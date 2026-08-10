@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { TranslationKey } from '@/i18n/translations';
+import { TranslationKey } from '@/i18n/types';
 import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
 type Translate = (key: TranslationKey) => string;
@@ -15,8 +15,7 @@ export function createLoginSchema(t: Translate) {
       .transform(normalizePhoneNumber),
     password: z
       .string()
-      .min(1, t('auth.validation.passwordRequired'))
-      .min(12, t('auth.validation.passwordMin')),
+      .min(1, t('auth.validation.passwordRequired')),
   });
 }
 

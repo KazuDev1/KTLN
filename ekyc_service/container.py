@@ -13,7 +13,6 @@ class Container(containers.DeclarativeContainer):
         "ekyc.service",
     ])
     config = providers.Configuration()
-
     common_service = providers.Singleton(
         CommonService,
     )

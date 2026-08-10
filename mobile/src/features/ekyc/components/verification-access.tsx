@@ -49,12 +49,12 @@ export function VerificationRequiredModal({ onClose, profile, visible }: { onClo
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
         <View style={[styles.modal, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
           <View style={[styles.modalIcon, { backgroundColor: theme.input }]}><ShieldCheck color={theme.primary} size={28} /></View>
           <AppText style={styles.center} variant="title">Cần xác minh danh tính</AppText>
           <AppText color="mutedForeground" style={styles.center} variant="body">Hoàn tất eKYC trước khi sử dụng tính năng tài chính này. Thời gian ước tính 3-5 phút.</AppText>
-          <AppButton onPress={() => { onClose(); router.push(profile ? getEkycRoute(profile) : '/(ekyc)/introduction' as Href); }}>Xác minh ngay</AppButton>
+          <AppButton onPress={() => { onClose(); router.push(profile ? getEkycRoute(profile) : '/(app)/(tabs)/ekyc' as Href); }}>Xác minh ngay</AppButton>
           <Pressable accessibilityRole="button" onPress={onClose} style={styles.later}><AppText color="primary" variant="link">Để sau</AppText></Pressable>
         </View>
       </View>
@@ -70,7 +70,7 @@ export function FinancialAccessGate({ children, permission }: { children: ReactN
 
   if (permissions[permission]) return <>{children}</>;
 
-  return <AppScreen title="Xác minh danh tính"><InfoCard style={styles.routeBlocked}><ShieldCheck size={32} /><AppText style={styles.center} variant="title">Cần xác minh danh tính</AppText><AppText color="mutedForeground" style={styles.center} variant="body">Tính năng tài chính này sẽ khả dụng sau khi eKYC được phê duyệt.</AppText><AppButton onPress={() => router.push(profile ? getEkycRoute(profile) : '/(ekyc)/introduction' as Href)}>Xác minh ngay</AppButton></InfoCard></AppScreen>;
+  return <AppScreen title="Xác minh danh tính"><InfoCard style={styles.routeBlocked}><ShieldCheck size={32} /><AppText style={styles.center} variant="title">Cần xác minh danh tính</AppText><AppText color="mutedForeground" style={styles.center} variant="body">Tính năng tài chính này sẽ khả dụng sau khi eKYC được phê duyệt.</AppText><AppButton onPress={() => router.push(profile ? getEkycRoute(profile) : '/(app)/(tabs)/ekyc' as Href)}>Xác minh ngay</AppButton></InfoCard></AppScreen>;
 }
 
 const styles = StyleSheet.create({
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: spacing.xs },
   titleRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   detail: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  backdrop: { alignItems: 'center', backgroundColor: 'rgba(0, 0, 0, 0.56)', flex: 1, justifyContent: 'center', padding: spacing.lg },
+  backdrop: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: spacing.lg },
   modal: { borderRadius: radii.lg, borderWidth: 1, gap: spacing.md, maxWidth: 420, padding: spacing.xl, width: '100%' },
   modalIcon: { alignItems: 'center', alignSelf: 'center', borderRadius: 28, height: 56, justifyContent: 'center', width: 56 },
   center: { textAlign: 'center' },

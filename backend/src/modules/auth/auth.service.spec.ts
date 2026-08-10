@@ -1,169 +1,228 @@
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+/* eslint-disable @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/unbound-method */
+// These unit tests exercise private registration helpers with partial Mongoose models.
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Permission } from '@common/constants/permission.constant';
-import { Role } from '@common/constants/role.constant';
+import { Model } from 'mongoose';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
-import { InMemoryUserRepository } from '@modules/users/repositories/in-memory-user.repository';
+import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
+import { InvestorProfile } from '../investor/schemas/investor-profile.schema';
+import { P2pDevelopmentCredential } from './schemas/p2p-development-credential.schema';
+import { RefreshToken } from './schemas/refresh-token.schema';
+import { User } from '../users/schemas/user.schema';
+import { RegistrationJob } from './schemas/registration-job.schema';
+import { UserDevice } from './schemas/user-device.schema';
+import { PermissionDefinition } from './schemas/permission-definition.schema';
+import { RoleDefinition } from './schemas/role-definition.schema';
+import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
+import { AuditLog } from '@infra/database/schemas/database.schemas';
+import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
+import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
+import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
+import type {
+  FineractClientApi,
+  IdentityProviderClient,
+} from '@integrations/integration.types';
+import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
+import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.service';
+import { PermissionService } from './permission.service';
 import { AuthService } from './auth.service';
+import { RegistrationRole } from './dto/register.dto';
 
-class TestPasswordHasher implements PasswordHasher {
-  compare(plainText: string, passwordHash: string): Promise<boolean> {
-    return Promise.resolve(passwordHash === `hashed:${plainText}`);
-  }
-
-  hash(plainText: string): Promise<string> {
-    return Promise.resolve(`hashed:${plainText}`);
-  }
+function model<T>(): Model<T> {
+  return {} as Model<T>;
 }
 
-describe('AuthService', () => {
-  let authService: AuthService;
-  let passwordHasher: TestPasswordHasher;
-  let userRepository: InMemoryUserRepository;
+function createService(overrides?: {
+  borrowerProfiles?: Model<BorrowerProfile>;
+  configValues?: Record<string, unknown>;
+  investorProfiles?: Model<InvestorProfile>;
+  registrationJobs?: Model<RegistrationJob>;
+  transactions?: TransactionManagerService;
+  users?: Model<User>;
+}) {
+  const config = {
+    get: jest.fn((key: string) => {
+      const values: Record<string, unknown> = {
+        'app.environment': 'development',
+        'auth.devAdminLoginEnabled': false,
+        'auth.registrationTestOtp': '123456',
+        ...overrides?.configValues,
+      };
+      return values[key];
+    }),
+  } as unknown as ConfigService;
+  const passwordHasher: PasswordHasher = {
+    compare: jest.fn(),
+    hash: jest.fn(),
+  };
 
-  beforeEach(() => {
-    passwordHasher = new TestPasswordHasher();
-    userRepository = new InMemoryUserRepository();
-    authService = new AuthService(
-      new JwtService({ secret: 'test-secret' }),
-      passwordHasher,
-      userRepository,
+  return new AuthService(
+    config,
+    new JwtService({ secret: 'test-secret' }),
+    overrides?.transactions ?? ({} as TransactionManagerService),
+    overrides?.users ?? model<User>(),
+    overrides?.borrowerProfiles ?? model<BorrowerProfile>(),
+    overrides?.investorProfiles ?? model<InvestorProfile>(),
+    overrides?.registrationJobs ?? model<RegistrationJob>(),
+    model<P2pDevelopmentCredential>(),
+    model<RefreshToken>(),
+    model<AuditLog>(),
+    model<UserDevice>(),
+    model<FineractClientMapping>(),
+    model<SavingsAccount>(),
+    model<SmartOtpCredential>(),
+    passwordHasher,
+    {} as IdentityProviderClient,
+    {} as FineractClientApi,
+    new PermissionService(),
+    {} as FirebaseAuthService,
+    {} as KeycloakAccessTokenService,
+  );
+}
+
+const validRegistration = {
+  acceptedPrivacyPolicy: true,
+  acceptedTerms: true,
+  confirmPassword: 'Password123!',
+  fullName: 'Nguyen Van A',
+  otpCode: '123456',
+  password: 'Password123!',
+  phoneNumber: '0399614016',
+  role: RegistrationRole.BORROWER,
+};
+
+describe('AuthService registration', () => {
+  it('rejects an invalid development OTP before accessing persistence', async () => {
+    const service = createService();
+
+    await expect(
+      service.register({
+        ...validRegistration,
+        otpCode: '000000',
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('accepts OTP 123456 and proceeds to persistence', async () => {
+    const transactions = {
+      runInTransaction: jest
+        .fn()
+        .mockRejectedValue(new Error('persistence marker')),
+    } as unknown as TransactionManagerService;
+    const users = {
+      findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(null) })),
+    } as unknown as Model<User>;
+    const service = createService({ transactions, users });
+
+    await expect(service.register(validRegistration)).rejects.toThrow(
+      'persistence marker',
     );
+    expect(transactions.runInTransaction).toHaveBeenCalledTimes(1);
   });
 
-  async function createUser(overrides = {}) {
-    return userRepository.create({
-      email: 'user@example.com',
-      name: 'Test User',
-      passwordHash: await passwordHasher.hash('Password123!'),
-      permissions: [Permission.USER_READ],
-      roles: [Role.EMPLOYEE, Role.HR],
-      ...overrides,
+  it('keeps exactly one canonical public role through registration', () => {
+    const service = createService();
+    const resolveRoles = (input: object) =>
+      (service as any).resolveRegistrationRoles(input);
+
+    expect(resolveRoles({ role: RegistrationRole.BORROWER })).toEqual({
+      primaryRole: RegistrationRole.BORROWER,
+      roles: [RegistrationRole.BORROWER],
     });
-  }
-
-  it('logs in successfully', async () => {
-    await createUser();
-
-    const result = await authService.login({
-      email: 'user@example.com',
-      password: 'Password123!',
+    expect(resolveRoles({ role: RegistrationRole.INVESTOR })).toEqual({
+      primaryRole: RegistrationRole.INVESTOR,
+      roles: [RegistrationRole.INVESTOR],
     });
-
-    expect(result.accessToken).toEqual(expect.any(String));
-    expect(result.refreshToken).toEqual(expect.any(String));
-    expect(result.user.email).toBe('user@example.com');
+    expect(resolveRoles({ roles: ['LENDER'] })).toEqual({
+      primaryRole: RegistrationRole.INVESTOR,
+      roles: [RegistrationRole.INVESTOR],
+    });
+    expect(() => resolveRoles({ roles: ['ADMIN'] })).toThrow();
+    expect(() => resolveRoles({ roles: ['BORROWER', 'INVESTOR'] })).toThrow();
+    expect(() =>
+      resolveRoles({ role: RegistrationRole.BORROWER, roles: ['LENDER'] }),
+    ).toThrow();
   });
 
-  it('rejects wrong password', async () => {
-    await createUser();
+  it('creates only the profile associated with the canonical role', async () => {
+    const borrowerProfiles = {
+      updateOne: jest.fn().mockResolvedValue({}),
+    } as unknown as Model<BorrowerProfile>;
+    const investorProfiles = {
+      updateOne: jest.fn().mockResolvedValue({}),
+    } as unknown as Model<InvestorProfile>;
+    const service = createService({ borrowerProfiles, investorProfiles });
+
+    await (service as any).ensureRoleProfiles({} as never, 'user-id', [
+      RegistrationRole.BORROWER,
+    ]);
+    expect(borrowerProfiles.updateOne).toHaveBeenCalledTimes(1);
+    expect(investorProfiles.updateOne).not.toHaveBeenCalled();
+
+    await (service as any).ensureRoleProfiles({} as never, 'investor-id', [
+      RegistrationRole.INVESTOR,
+    ]);
+    expect(investorProfiles.updateOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an active account even when the request supplies an idempotency key', async () => {
+    const transactions = {
+      runInTransaction: jest.fn(),
+    } as unknown as TransactionManagerService;
+    const users = {
+      findOne: jest.fn(() => ({
+        exec: jest.fn().mockResolvedValue({ id: 'user-id', status: 'ACTIVE' }),
+      })),
+    } as unknown as Model<User>;
+    const registrationJobs = {
+      findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(null) })),
+    } as unknown as Model<RegistrationJob>;
+    const service = createService({ registrationJobs, transactions, users });
 
     await expect(
-      authService.login({
-        email: 'user@example.com',
-        password: 'WrongPassword123!',
+      service.register({
+        ...validRegistration,
+        idempotencyKey: 'retry-key-123',
       }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toMatchObject({ status: 409 });
+    expect(transactions.runInTransaction).not.toHaveBeenCalled();
   });
+});
 
-  it('rejects locked user', async () => {
-    await createUser({ status: 'LOCKED' });
-
-    await expect(
-      authService.login({
-        email: 'user@example.com',
-        password: 'Password123!',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('rejects inactive user', async () => {
-    await createUser({ status: 'INACTIVE' });
-
-    await expect(
-      authService.login({
-        email: 'user@example.com',
-        password: 'Password123!',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('refreshes with valid refresh token', async () => {
-    await createUser();
-    const loginResult = await authService.login({
-      email: 'user@example.com',
-      password: 'Password123!',
+describe('AuthService development admin login', () => {
+  it('issues a staff token without reading or writing customer users', async () => {
+    const users = {
+      create: jest.fn(),
+      findOne: jest.fn(),
+      updateOne: jest.fn(),
+    } as unknown as Model<User>;
+    const service = createService({
+      configValues: { 'auth.devAdminLoginEnabled': true },
+      users,
     });
 
-    const refreshResult = await authService.refresh(loginResult.refreshToken);
+    const result = await service.loginDevelopmentAdmin('admin', 'admin');
 
-    expect(refreshResult.accessToken).toEqual(expect.any(String));
-    expect(refreshResult.refreshToken).not.toBe(loginResult.refreshToken);
+    expect(result.actorType).toBe('STAFF');
+    expect(result.user).toMatchObject({
+      id: 'development-admin',
+      role: 'ADMIN',
+    });
+    expect(users.create).not.toHaveBeenCalled();
+    expect(users.findOne).not.toHaveBeenCalled();
+    expect(users.updateOne).not.toHaveBeenCalled();
   });
 
-  it('rejects a refresh token that was already rotated', async () => {
-    await createUser();
-    const loginResult = await authService.login({
-      email: 'user@example.com',
-      password: 'Password123!',
-    });
-
-    await authService.refresh(loginResult.refreshToken);
-
-    await expect(
-      authService.refresh(loginResult.refreshToken),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
-  });
-
-  it('rejects expired stored refresh token', async () => {
-    await createUser();
-    const loginResult = await authService.login({
-      email: 'user@example.com',
-      password: 'Password123!',
-    });
-    const user = await userRepository.findByEmail('user@example.com');
-
-    if (!user) {
-      throw new Error('Expected user to exist');
-    }
-
-    user.refreshTokens.forEach((token) => {
-      token.expiresAt = new Date(Date.now() - 1000);
+  it('rejects the development admin in production even when the flag is true', async () => {
+    const service = createService({
+      configValues: {
+        'app.environment': 'production',
+        'auth.devAdminLoginEnabled': true,
+      },
     });
 
     await expect(
-      authService.refresh(loginResult.refreshToken),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
-  });
-
-  it('rejects invalid refresh token', async () => {
-    await createUser();
-
-    await expect(
-      authService.refresh('invalid-refresh-token'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
-  });
-
-  it('supports user with multiple roles', async () => {
-    await createUser();
-
-    const result = await authService.login({
-      email: 'user@example.com',
-      password: 'Password123!',
-    });
-
-    expect(result.user.roles).toEqual([Role.EMPLOYEE, Role.HR]);
-  });
-
-  it('does not return password in auth response', async () => {
-    await createUser();
-
-    const result = await authService.login({
-      email: 'user@example.com',
-      password: 'Password123!',
-    });
-
-    expect(result.user).not.toHaveProperty('password');
-    expect(result.user).not.toHaveProperty('passwordHash');
+      service.loginDevelopmentAdmin('admin', 'admin'),
+    ).rejects.toMatchObject({ status: 403 });
   });
 });

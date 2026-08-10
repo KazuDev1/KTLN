@@ -4,6 +4,6 @@ export {
   databaseConfig,
   firebaseConfig,
   integrationsConfig,
-  seedConfig,
+  storageConfig,
 } from './app.config';
 export { validateEnv } from './env.validation';

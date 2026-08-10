@@ -8,7 +8,8 @@
     "read-loan": "node src/read-loan.js",
     "loan-history": "node src/get-loan-history.js",
     "verify-loan": "node src/verify-loan.js",
-    "approve-loan": "node src/update-loan-status.js"
+    "approve-loan": "node src/update-loan-status.js",
+    "serve": "node src/rest-server.js"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.12.2",

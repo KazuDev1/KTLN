@@ -40,12 +40,13 @@ export class JwtAuthGuard implements CanActivate {
     const payload = await this.authService.validateAccessToken(token);
 
     request.user = {
+      actorType: payload.actorType,
       email: payload.email,
       id: payload.sub,
       permissions: payload.permissions ?? [],
       phoneNumber: payload.phoneNumber,
       role: payload.role,
-      roles: payload.roles,
+      roles: payload.roles ?? [],
       status: payload.status,
     };
 

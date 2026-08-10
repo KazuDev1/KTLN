@@ -37,7 +37,16 @@ In MongoDB Compass, connect to `mongodb://127.0.0.1:27017`, then open the
 1. Copy `.env.example` to the untracked `.env` file.
 2. Start MongoDB with the Compose command above.
 3. Run `npm install`.
-4. Run the idempotent development seed with `npm run seed`.
+4. Reset only application development data and create the three local P2P accounts:
+
+   ```powershell
+   npm run db:reset-dev
+   npm run seed:dev-users
+   ```
+
+   Both commands refuse to run with `NODE_ENV=production`. The reset keeps
+   system collections such as roles and permissions, and removes only the
+   application collections listed by the script.
 5. Run `npm run start:dev`.
 6. Open Swagger at `http://localhost:3000/api/docs`.
 
@@ -53,6 +62,15 @@ mongosh "mongodb://127.0.0.1:27017/p2p_lending"
 ```
 
 `docs/p2p-auth-ekyc.http` contains the phone registration and eKYC flow.
+
+## Development accounts
+
+`seed:dev-users` is idempotent and creates exactly these P2P accounts in the
+local development database: Admin (`0900000001` / `admin`), Borrower
+(`0900000002` / `TestClient123@`) and Investor (`0900000003` /
+`TestClient123@`). Their email addresses and passwords are configured by the
+`SEED_*` variables in `.env.example`; they are strictly local thesis
+credentials and must never be reused in production.
 
 ## PostgreSQL data migration
 
@@ -80,7 +98,8 @@ accepted production traffic.
 
 ## Integration modes
 
-`IDENTITY_PROVIDER=development`, `FINERACT_PROVIDER=development`, and
-`EKYC_PROVIDER=mock` are local-only adapters. Production must use approved
-Keycloak, Fineract and eKYC credentials supplied through environment variables.
-No real credential belongs in this repository.
+`IDENTITY_PROVIDER=development` and `FINERACT_PROVIDER=development` are
+local-only adapters. eKYC uses the configured remote provider at runtime;
+there is no endpoint that fabricates an approval result. Production must use
+approved Keycloak, Fineract and eKYC credentials supplied through environment
+variables. No real credential belongs in this repository.

@@ -3,13 +3,17 @@ import { ConfigService } from '@nestjs/config';
 import {
   DevelopmentFineractClient,
   DevelopmentIdentityProviderClient,
-  MockEkycProviderClient,
 } from './development-adapters.service';
 import {
   FineractHttpClient,
   KeycloakIdentityProviderClient,
   RemoteEkycProviderClient,
 } from './http-adapters.service';
+import { KeycloakAccessTokenService } from './keycloak-access-token.service';
+import { ObjectStorageService } from './object-storage.service';
+import { CREDIT_SCORING_PORT } from './credit-scoring.port';
+import { DevelopmentCreditScoringAdapter } from './development-credit-scoring.adapter';
+import { HttpCreditScoringAdapter } from './http-credit-scoring.adapter';
 import {
   EKYC_PROVIDER,
   FINERACT_CLIENT,
@@ -20,15 +24,25 @@ import {
 export class IntegrationsModule {
   static register(): DynamicModule {
     return {
-      exports: [IDENTITY_PROVIDER, FINERACT_CLIENT, EKYC_PROVIDER],
+      exports: [
+        IDENTITY_PROVIDER,
+        FINERACT_CLIENT,
+        EKYC_PROVIDER,
+        CREDIT_SCORING_PORT,
+        KeycloakAccessTokenService,
+        ObjectStorageService,
+      ],
       module: IntegrationsModule,
       providers: [
         DevelopmentIdentityProviderClient,
         DevelopmentFineractClient,
-        MockEkycProviderClient,
         KeycloakIdentityProviderClient,
+        KeycloakAccessTokenService,
         FineractHttpClient,
         RemoteEkycProviderClient,
+        DevelopmentCreditScoringAdapter,
+        HttpCreditScoringAdapter,
+        ObjectStorageService,
         {
           inject: [
             ConfigService,
@@ -66,20 +80,25 @@ export class IntegrationsModule {
           },
         },
         {
+          inject: [RemoteEkycProviderClient],
+          provide: EKYC_PROVIDER,
+          useFactory: (remote: RemoteEkycProviderClient) => remote,
+        },
+        {
           inject: [
             ConfigService,
-            MockEkycProviderClient,
-            RemoteEkycProviderClient,
+            DevelopmentCreditScoringAdapter,
+            HttpCreditScoringAdapter,
           ],
-          provide: EKYC_PROVIDER,
+          provide: CREDIT_SCORING_PORT,
           useFactory: (
             config: ConfigService,
-            mock: MockEkycProviderClient,
-            remote: RemoteEkycProviderClient,
+            dev: DevelopmentCreditScoringAdapter,
+            http: HttpCreditScoringAdapter,
           ) => {
-            return config.get<string>('integrations.ekycProvider') === 'mock'
-              ? mock
-              : remote;
+            const isProd = config.get<string>('NODE_ENV') === 'production';
+            // Only allow dev adapter in non-production environments
+            return isProd ? http : dev;
           },
         },
       ],

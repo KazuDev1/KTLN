@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { TranslationKey } from '@/i18n/translations';
+import { TranslationKey } from '@/i18n/types';
 import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
 type Translate = (key: TranslationKey) => string;

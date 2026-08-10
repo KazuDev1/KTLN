@@ -16,7 +16,7 @@ export function AmountActionForm({ buttonLabel, helper, label = 'Số tiền', o
   const schema = useMemo(() => z.object({ amount: z.string().min(1, 'Vui lòng nhập số tiền.').refine((value) => Number(value.replace(/[^0-9]/g, '')) > 0, 'Số tiền phải lớn hơn 0.') }), []);
   const form = useForm<AmountFormValues>({ defaultValues: { amount: '' }, mode: 'onTouched', resolver: zodResolver(schema) });
   function submit(values: AmountFormValues) { onSubmit(Number(values.amount.replace(/[^0-9]/g, ''))); }
-  return <InfoCard><Controller control={form.control} name="amount" render={({ field, fieldState }) => <AppInput error={fieldState.error?.message} inputMode="numeric" keyboardType="numeric" label={label} onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Ví dụ: 5.000.000" value={field.value} />}/>{helper ? <AppText color="mutedForeground" variant="caption">{helper}</AppText> : null}<AppButton onPress={form.handleSubmit(submit)}>{buttonLabel}</AppButton></InfoCard>;
+  return <InfoCard><Controller control={form.control} name="amount" render={({ field, fieldState }) => <AppInput error={fieldState.error?.message} inputMode="numeric" keyboardType="numeric" label={label} onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Nhập số tiền" value={field.value} />}/>{helper ? <AppText color="mutedForeground" variant="caption">{helper}</AppText> : null}<AppButton onPress={form.handleSubmit(submit)}>{buttonLabel}</AppButton></InfoCard>;
 }
 
 type MessageFormValues = { message: string };

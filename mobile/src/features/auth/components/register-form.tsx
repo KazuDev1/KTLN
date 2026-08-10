@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { Check, UserRound } from 'lucide-react-native';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -16,11 +16,6 @@ import {
 } from '@/features/auth/components/auth-ui';
 import { authService } from '@/features/auth/api/auth.api';
 import {
-  MOCK_REGISTER_FULL_NAME,
-  MOCK_REGISTER_PASSWORD,
-  MOCK_REGISTER_PHONE_INPUT,
-} from '@/features/auth/constants/mock-auth';
-import {
   createRegisterSchema,
   RegisterFormValues,
   RegisterSubmitValues,
@@ -34,10 +29,10 @@ import { radii, spacing } from '@/theme/tokens';
 
 const DEFAULT_VALUES: RegisterFormValues = {
   acceptedTerms: true,
-  confirmPassword: MOCK_REGISTER_PASSWORD,
-  fullName: MOCK_REGISTER_FULL_NAME,
-  password: MOCK_REGISTER_PASSWORD,
-  phoneNumber: MOCK_REGISTER_PHONE_INPUT,
+  confirmPassword: 'TestClient123@',
+  fullName: 'Nguyễn Quang Huy',
+  password: 'TestClient123@',
+  phoneNumber: '0900000001',
 };
 
 export function RegisterForm({ role }: { role: RegistrationRole }) {
@@ -56,6 +51,9 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
     mode: 'onChange',
     resolver: zodResolver(schema),
   });
+  useEffect(() => {
+    void form.trigger();
+  }, [form]);
   const password = form.watch('password');
   const confirmPassword = form.watch('confirmPassword');
   const isSubmitting = form.formState.isSubmitting;
@@ -204,10 +202,16 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
       </AuthPrimaryButton>
 
       <View style={styles.signInRow}>
-        <AppText color="mutedForeground" variant="caption">Đã có tài khoản?</AppText>
-        <Pressable hitSlop={10} onPress={() => router.replace('/login')} style={styles.linkButton}>
-          <AppText color="primary" variant="link">Đăng nhập</AppText>
-        </Pressable>
+        <AppText style={{ textAlign: 'center', width: '100%' }}>
+          <AppText color="mutedForeground" variant="caption">Đã có tài khoản? </AppText>
+          <AppText
+            color="primary"
+            onPress={() => router.replace('/login')}
+            variant="link"
+          >
+            Đăng nhập
+          </AppText>
+        </AppText>
       </View>
 
       <View style={[styles.stepCorner, { backgroundColor: theme.input, borderColor: theme.border }]}>
@@ -240,7 +244,7 @@ const styles = StyleSheet.create({
   termsRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm, minHeight: 44 },
   checkbox: { alignItems: 'center', borderRadius: 7, borderWidth: 1.5, height: 20, justifyContent: 'center', marginTop: 1, width: 20 },
   termsText: { flex: 1 },
-  signInRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center' },
+  signInRow: { alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 44 },
   linkButton: { justifyContent: 'center', minHeight: 44 },
   stepCorner: {
     alignItems: 'center',

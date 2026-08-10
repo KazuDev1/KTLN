@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { authenticatedRequest } from '@/services/api/authenticated-request';
+
+type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
+
+export const financeConstraints = {
+  investmentMinimum: 100_000,
+  loanMaximum: 2_000_000_000,
+  loanMinimum: 1_000_000,
+  loanPurposeMinimumLength: 5,
+  repaymentMinimum: 1,
+  termMonthsMaximum: 60,
+  termMonthsMinimum: 1,
+} as const;
+
+export function isApiUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[345][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+export type ApiLoanProduct = {
+  id: number;
+  name: string;
+  shortName: string;
+  description?: string;
+  currency: { code: string; name: string; decimalPlaces: number };
+  principal: { default: number; min?: number; max?: number };
+  term: { default: number; min?: number; max?: number };
+  termFrequencyType: string;
+  interest: { default: number; min?: number; max?: number };
+  interestFrequencyType: string;
+  amortizationType: string;
+  interestType: string;
+};
+
+export type ApiRepaymentPreviewInstallment = {
+  installmentNumber: number;
+  dueDate: string;
+  principal: number;
+  interest: number;
+  total: number;
+};
+
+export type ApiRepaymentPreview = {
+  draftId: string;
+  principal: number;
+  totalInterest: number;
+  totalRepayment: number;
+  numberOfRepayments: number;
+  installments: ApiRepaymentPreviewInstallment[];
+  previewFingerprint: string;
+};
+
+export type CreateLoanDraftRequest = {
+  loanProductId: number;
+  amount: number;
+  termMonths: number;
+  purpose: string;
+  expectedDisbursementDate: string;
+  receivingAccountId?: string;
+};
+
+export type ApiLoan = {
+  amount: string;
+  annualInterestRate: string;
+  fundedAmount: string;
+  id: string;
+  purpose: string;
+  status: string;
+  termMonths: number;
+};
+
+export type ApiInvestment = {
+  amount: string;
+  id: string;
+  loan: ApiLoan | null;
+  loanId: string;
+  status: string;
+};
+
+export type ApiPayment = {
+  amount: string;
+  createdAt: string;
+  id: string;
+  loanId: string | null;
+  status: string;
+  type: string;
+};
+
+export type ApiNotification = {
+  body: string;
+  createdAt: string;
+  id: string;
+  readAt: string | null;
+  title: string;
+  type: string;
+};
+
+export class FinanceApiError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(code);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await authenticatedRequest(path, init);
+  const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
+  if (!response.ok || payload.success === false) {
+    const error = typeof payload.error === 'string' ? payload.error : payload.error?.code;
+    throw new FinanceApiError(response.status, error ?? 'REQUEST_FAILED');
+  }
+  return (payload.data ?? payload) as T;
+}
+
+export const financeApi = {
+  borrowerLoans: () => request<ApiLoan[]>('/api/v1/borrower/loans'),
+  createInvestment: (loanId: string, amount: number, smartOtp: string) => request<ApiInvestment>('/api/v1/investor/investments', {
+    body: JSON.stringify({ amount, loanId, smartOtp }),
+    method: 'POST',
+  }),
+  createLoanDraft: (payload: CreateLoanDraftRequest) => request<ApiLoan>('/api/v1/borrower/loans/draft', {
+    body: JSON.stringify(payload),
+    method: 'POST',
+  }),
+  loanProducts: () => request<ApiLoanProduct[]>('/api/v1/borrower/loans/products'),
+  previewRepayment: (draftId: string) => request<ApiRepaymentPreview>(`/api/v1/borrower/loans/${draftId}/repayment-preview`),
+  submitLoanDraft: (draftId: string, previewFingerprint: string) => request<ApiLoan>(`/api/v1/borrower/loans/${draftId}/submit`, {
+    body: JSON.stringify({ previewFingerprint }),
+    method: 'POST',
+  }),
+  investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),
+  marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
+  notifications: () => request<ApiNotification[]>('/api/v1/notifications'),
+  payments: () => request<ApiPayment[]>('/api/v1/payments'),
+  requestRepayment: (loanId: string, amount: number, smartOtp: string) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ amount, loanId, smartOtp }),
+    method: 'POST',
+  }),
+};
+
+export function useFinanceResource<T>(load: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
+  const reload = useCallback(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void load()
+      .then((value) => { if (active) setData(value); })
+      .catch((reason: unknown) => { if (active) setError(reason); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [load]);
+
+  useEffect(() => reload(), [reload]);
+  return { data, error, loading, reload };
+}
+
+export function apiErrorMessage(error: unknown): string {
+  if (error instanceof FinanceApiError) {
+    if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
+    if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';
+    if (error.code === 'SMART_OTP_LOCKED') return 'Smart OTP đang tạm khóa do nhập sai quá nhiều lần.';
+    if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    if (error.status === 403) return 'Tài khoản không có quyền xem dữ liệu này.';
+    if (error.status === 0) return 'Chưa cấu hình địa chỉ API cho ứng dụng.';
+  }
+  return 'Không thể kết nối máy chủ. Vui lòng thử lại.';
+}

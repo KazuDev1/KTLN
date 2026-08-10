@@ -27,7 +27,7 @@ export function AnimatedPressable({
   }));
 
   return (
-    <Animated.View style={animatedStyle}>
+    <Animated.View style={[{ width: '100%' }, animatedStyle]}>
       <Pressable
         {...props}
         disabled={disabled}

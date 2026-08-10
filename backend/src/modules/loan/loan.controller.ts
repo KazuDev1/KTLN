@@ -8,6 +8,11 @@ import { P2pRole } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
+import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
+import { LoanProductResponse } from './dto/loan-product.dto';
+import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
+
+import { SubmitLoanDto } from './dto/submit-loan.dto';
 
 @ApiBearerAuth()
 @ApiTags('Loans')
@@ -21,17 +26,55 @@ export class LoanController {
     return this.service.listMine(user.id);
   }
 
-  @Post()
+  @Get('eligibility')
+  @Roles(P2pRole.BORROWER)
+  checkEligibility(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<LoanEligibilityResponse> {
+    return this.service.checkEligibility(user.id);
+  }
+
+  @Get('products')
+  @Roles(P2pRole.BORROWER)
+  listProducts(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<LoanProductResponse[]> {
+    return this.service.listProducts(user.id);
+  }
+
+  @Get(':draftId/repayment-preview')
+  @Roles(P2pRole.BORROWER)
+  previewRepayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('draftId') draftId: string,
+  ): Promise<RepaymentPreviewResponse> {
+    return this.service.previewRepayment(user.id, draftId);
+  }
+
+  @Post('draft')
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   @Roles(P2pRole.BORROWER)
-  create(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateLoanDto) {
-    return this.service.create(user.id, input);
+  createDraft(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: CreateLoanDto,
+  ) {
+    return this.service.createDraft(user.id, input);
   }
 
   @Get(':id/repayment-schedule')
   @Roles(P2pRole.BORROWER)
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.service.scheduleForBorrower(user.id, id);
+    return this.service.getOfficialRepaymentSchedule(id, user.id);
+  }
+
+  @Post(':id/submit')
+  @Roles(P2pRole.BORROWER)
+  submitDraft(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() input: SubmitLoanDto,
+  ) {
+    return this.service.submitLoan(user.id, id, input);
   }
 }

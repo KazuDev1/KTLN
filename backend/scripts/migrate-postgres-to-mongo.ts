@@ -30,28 +30,54 @@ interface GenericDocument {
 }
 
 const TABLE_SPECS: TableSpec[] = [
-  { collection: 'permissions', model: 'PermissionDefinition', table: 'permissions' },
+  {
+    collection: 'permissions',
+    model: 'PermissionDefinition',
+    table: 'permissions',
+  },
   { collection: 'roles', model: 'RoleDefinition', table: 'roles' },
-  { collection: 'users', model: 'User', table: 'users' },
-  { collection: 'refresh_tokens', model: 'RefreshToken', table: 'refresh_tokens' },
-  { collection: 'p2p_users', model: 'P2pUser', table: 'p2p_users' },
-  { collection: 'borrower_profiles', model: 'BorrowerProfile', table: 'borrower_profiles' },
-  { collection: 'investor_profiles', model: 'InvestorProfile', table: 'investor_profiles' },
+  { collection: 'users', model: 'User', table: 'p2p_users' },
+  {
+    collection: 'borrower_profiles',
+    model: 'BorrowerProfile',
+    table: 'borrower_profiles',
+  },
+  {
+    collection: 'investor_profiles',
+    model: 'InvestorProfile',
+    table: 'investor_profiles',
+  },
   { collection: 'loans', model: 'Loan', table: 'loans' },
   { collection: 'investments', model: 'Investment', table: 'investments' },
   { collection: 'contracts', model: 'Contract', table: 'contracts' },
   { collection: 'payments', model: 'Payment', table: 'payments' },
-  { collection: 'notifications', model: 'Notification', table: 'notifications' },
-  { collection: 'registration_jobs', model: 'RegistrationJob', table: 'registration_jobs' },
   {
-    collection: 'p2p_development_credentials',
+    collection: 'notifications',
+    model: 'Notification',
+    table: 'notifications',
+  },
+  {
+    collection: 'registration_jobs',
+    model: 'RegistrationJob',
+    table: 'registration_jobs',
+  },
+  {
+    collection: 'development_credentials',
     model: 'P2pDevelopmentCredential',
     table: 'p2p_development_credentials',
   },
-  { collection: 'p2p_refresh_tokens', model: 'P2pRefreshToken', table: 'p2p_refresh_tokens' },
+  {
+    collection: 'refresh_tokens',
+    model: 'RefreshToken',
+    table: 'p2p_refresh_tokens',
+  },
   { collection: 'ekyc_profiles', model: 'EkycProfile', table: 'ekyc_profiles' },
   { collection: 'ekyc_sessions', model: 'EkycSession', table: 'ekyc_sessions' },
-  { collection: 'ekyc_documents', model: 'EkycDocument', table: 'ekyc_documents' },
+  {
+    collection: 'ekyc_documents',
+    model: 'EkycDocument',
+    table: 'ekyc_documents',
+  },
   {
     collection: 'ekyc_webhook_events',
     model: 'EkycWebhookEvent',
@@ -85,7 +111,9 @@ function parseOptions(argv: string[]): MigrationOptions {
 }
 
 function camelCase(value: string): string {
-  return value.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  return value.replace(/_([a-z])/g, (_, letter: string) =>
+    letter.toUpperCase(),
+  );
 }
 
 function transformRow(row: Record<string, unknown>): Record<string, unknown> {
@@ -246,7 +274,7 @@ async function applyEmbeddedAuthorization(
       await Promise.all(
         result.rows.map((row) =>
           models
-            .get('P2pUser')
+            .get('User')
             ?.updateOne({ id: row.id }, { $set: { roles: row.roles } }),
         ),
       );

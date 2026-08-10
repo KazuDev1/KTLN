@@ -20,7 +20,6 @@ package org.apache.fineract.infrastructure.hooks.processor;
 
 import static org.apache.fineract.infrastructure.hooks.api.HookApiConstants.elasticSearchTemplateName;
 import static org.apache.fineract.infrastructure.hooks.api.HookApiConstants.httpSMSTemplateName;
-import static org.apache.fineract.infrastructure.hooks.api.HookApiConstants.smsTemplateName;
 import static org.apache.fineract.infrastructure.hooks.api.HookApiConstants.webTemplateName;
 
 import lombok.RequiredArgsConstructor;
@@ -37,9 +36,7 @@ public class HookProcessorProvider {
     public HookProcessor getProcessor(final Hook hook) {
         HookProcessor processor;
         final String templateName = hook.getTemplate().getName();
-        if (templateName.equalsIgnoreCase(smsTemplateName)) {
-            processor = this.applicationContext.getBean("twilioHookProcessor", TwilioHookProcessor.class);
-        } else if (templateName.equals(webTemplateName)) {
+        if (templateName.equals(webTemplateName)) {
             processor = this.applicationContext.getBean("webHookProcessor", WebHookProcessor.class);
         } else if (templateName.equals(elasticSearchTemplateName)) {
             processor = this.applicationContext.getBean("elasticSearchHookProcessor", ElasticSearchHookProcessor.class);

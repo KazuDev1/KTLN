@@ -5,9 +5,18 @@ PACKAGE_HOST="${NETWORK_DIR}/chaincode-packages/${CC_NAME}.tar.gz"
 PACKAGE="/workspace/network/chaincode-packages/${CC_NAME}.tar.gz"
 POLICY="AND('PlatformOrgMSP.peer','AuditorOrgMSP.peer')"
 PACKAGE_DIR="${NETWORK_DIR}/chaincode-packages/${CC_NAME}-ccaas"
-if tools bash -c "source /workspace/network/scripts/lib.sh; setPeerPlatform; peer lifecycle chaincode querycommitted --channelID ${CHANNEL_NAME} --name ${CC_NAME}" >/dev/null 2>&1; then
-  log "${CC_NAME} definition is already committed; skipping lifecycle"
-  exit 0
+if committed_definition="$(tools bash -c "source /workspace/network/scripts/lib.sh; setPeerPlatform; peer lifecycle chaincode querycommitted --channelID ${CHANNEL_NAME} --name ${CC_NAME}" 2>/dev/null)"; then
+  committed_version="$(printf '%s\n' "${committed_definition}" | sed -n 's/.*Version: \([^,]*\),.*/\1/p' | head -n 1)"
+  committed_sequence="$(printf '%s\n' "${committed_definition}" | sed -n 's/.*Sequence: \([0-9][0-9]*\).*/\1/p' | head -n 1)"
+  if [[ "${committed_version}" == "${CC_VERSION}" && "${committed_sequence}" == "${CC_SEQUENCE}" ]]; then
+    log "${CC_NAME} ${CC_VERSION}/${CC_SEQUENCE} is already committed; skipping lifecycle"
+    exit 0
+  fi
+  [[ "${CC_SEQUENCE}" =~ ^[0-9]+$ && "${committed_sequence}" =~ ^[0-9]+$ && "${CC_SEQUENCE}" -gt "${committed_sequence}" ]] || {
+    log "Committed definition is ${committed_version:-unknown}/${committed_sequence:-unknown}. Set a higher CC_SEQUENCE and a new CC_VERSION to upgrade."
+    exit 1
+  }
+  log "Upgrading ${CC_NAME} from ${committed_version}/${committed_sequence} to ${CC_VERSION}/${CC_SEQUENCE}"
 fi
 log "Packaging ${CC_NAME} as Fabric CCaaS (required by Docker Engine API compatibility)"
 rm -rf "${PACKAGE_DIR}"

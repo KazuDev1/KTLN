@@ -5,31 +5,40 @@ import {
   sendPhoneVerification,
 } from '@/features/auth/services/firebase-phone-auth';
 import type { PhoneVerificationConfirmation } from '@/features/auth/services/firebase-phone-auth.types';
-import { AuthError, AuthErrorCode, AuthSession, AuthUser, LoginInput, RegisterInput } from '@/features/auth/types/auth.types';
+import {
+  AuthError,
+  AuthErrorCode,
+  AuthSession,
+  AuthUser,
+  LoginInput,
+  PasswordResetInput,
+  RegisterInput,
+} from '@/features/auth/types/auth.types';
 import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const AUTH_API_LOG_PREFIX = '[auth.api]';
-export const REGISTRATION_TEST_OTP = '123456';
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
 
-type ApiP2pUser = {
+type ApiCustomerRole = 'BORROWER' | 'INVESTOR';
+
+type ApiUser = {
   ekycStatus: string;
   fullName: string;
   id: string;
   nextAction?: AuthUser['nextAction'];
   permissions?: AuthUser['permissions'];
   phoneNumber: string;
-  role?: string;
-  roles: string[];
+  role?: ApiCustomerRole;
+  roles: ApiCustomerRole[];
   status?: string;
 };
 
 type ApiSession = {
   accessToken: string;
   refreshToken: string;
-  user: ApiP2pUser;
+  user: ApiUser;
 };
 
 type FirebaseLoginResponse = ApiSession | {
@@ -129,7 +138,7 @@ function validatePhoneNumber(phoneNumber: string) {
 function toAuthSession(response: ApiSession): AuthSession {
   const roles = response.user.roles;
   const role = response.user.role === 'INVESTOR'
-    || (!response.user.role && (roles.includes('INVESTOR') || roles.includes('LENDER')))
+    || (!response.user.role && roles.includes('INVESTOR'))
     ? 'investor'
     : 'borrower';
 
@@ -201,11 +210,10 @@ export const authService = {
 
   async sendRegistrationOtp(phoneNumber: string): Promise<void> {
     validatePhoneNumber(phoneNumber);
-    await new Promise<void>((resolve) => setTimeout(resolve, 150));
   },
 
   async confirmRegistrationOtp(code: string): Promise<void> {
-    if (code !== REGISTRATION_TEST_OTP) throw new AuthError('INVALID_OTP');
+    if (!/^\d{6}$/.test(code)) throw new AuthError('INVALID_OTP');
   },
 
   async confirmPhoneVerification(
@@ -247,6 +255,28 @@ export const authService = {
     return session;
   },
 
+  async biometricLogin(input: { credential: string; deviceId: string }): Promise<AuthSession> {
+    const response = await post<ApiSession>('/api/v1/auth/biometric/login', input);
+    const session = toAuthSession(response);
+    await persistSession(session);
+    return session;
+  },
+
+  async requestPasswordReset(phoneNumber: string): Promise<void> {
+    await post('/api/v1/auth/password-reset/request', {
+      phoneNumber: validatePhoneNumber(phoneNumber),
+    });
+  },
+
+  async resetPassword(input: PasswordResetInput): Promise<void> {
+    await post('/api/v1/auth/password-reset/confirm', {
+      confirmPassword: input.password,
+      otpCode: input.otpCode,
+      password: input.password,
+      phoneNumber: validatePhoneNumber(input.phoneNumber),
+    });
+  },
+
   async register(input: RegisterInput): Promise<void> {
     await this.completeRegistration(input);
   },
@@ -259,12 +289,7 @@ export const authService = {
     }
 
     try {
-      const response = await post<ApiSession>('/api/v1/auth/refresh', {
-        refreshToken: storedSession.refreshToken,
-      });
-      const refreshedSession = toAuthSession(response);
-      await persistSession(refreshedSession);
-      return refreshedSession;
+      return await this.refreshStoredSession(storedSession);
     } catch (error) {
       if (
         error instanceof AuthError &&
@@ -275,6 +300,20 @@ export const authService = {
       await secureTokenStorage.clearSession();
       return null;
     }
+  },
+
+  async refreshStoredSession(storedSession?: AuthSession): Promise<AuthSession> {
+    const currentSession = storedSession ?? (await readStoredSession());
+    if (!currentSession) throw new AuthError('INVALID_CREDENTIALS');
+
+    return this.refreshWithToken(currentSession.refreshToken);
+  },
+
+  async refreshWithToken(refreshToken: string): Promise<AuthSession> {
+    const response = await post<ApiSession>('/api/v1/auth/refresh', { refreshToken });
+    const session = toAuthSession(response);
+    await persistSession(session);
+    return session;
   },
 
   async logout() {

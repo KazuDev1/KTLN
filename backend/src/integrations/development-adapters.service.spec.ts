@@ -1,7 +1,6 @@
 import {
   DevelopmentFineractClient,
   DevelopmentIdentityProviderClient,
-  MockEkycProviderClient,
 } from './development-adapters.service';
 
 describe('development integration adapters', () => {
@@ -33,22 +32,5 @@ describe('development integration adapters', () => {
       phoneNumber: '+84399614016',
     });
     expect(secondClient.id).toBe(firstClient.id);
-  });
-
-  it('returns typed, non-sensitive mock OCR and liveness results', async () => {
-    const provider = new MockEkycProviderClient();
-    const session = await provider.createVerificationSession('user-1');
-    const extracted = await provider.extractDocumentData({
-      backDocumentReference: 'secure://back',
-      frontDocumentReference: 'secure://front',
-      providerSessionId: session.providerSessionId,
-    });
-    const liveness = await provider.submitLiveness({
-      providerSessionId: session.providerSessionId,
-      selfieReference: 'secure://selfie',
-    });
-
-    expect(extracted.fullName).toBe('NGUYEN VAN A');
-    expect(liveness).toEqual({ faceMatchScore: 0.98, passed: true });
   });
 });

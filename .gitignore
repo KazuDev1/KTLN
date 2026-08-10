@@ -48,6 +48,12 @@ datasets/
 weights/
 runs/
 
+# Private eKYC inputs and generated synthetic training artifacts.
+# Source CCCD photos must remain local and never enter source control.
+mobile/assets/images/cccd/
+ekyc_service/datasets/
+ekyc_service/.debug/
+
 # Secret
 .env
 .env.local

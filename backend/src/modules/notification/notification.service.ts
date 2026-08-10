@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { Notification } from '@infra/database/schemas/database.schemas';
+import { Notification } from './schemas/notification.schema';
 
 @Injectable()
 export class NotificationService {
@@ -12,6 +12,10 @@ export class NotificationService {
 
   list(userId: string) {
     return this.notifications.find({ userId }).sort({ createdAt: -1 }).exec();
+  }
+
+  async create(userId: string, title: string, body: string) {
+    return this.notifications.create({ body, title, userId });
   }
 
   async markRead(userId: string, id: string) {

@@ -7,9 +7,7 @@ export interface EnvironmentVariables {
   JWT_SECRET?: string;
   NODE_ENV: 'development' | 'test' | 'staging' | 'production';
   PORT: number;
-  SEED_ADMIN_EMAIL?: string;
-  SEED_ADMIN_NAME?: string;
-  SEED_ADMIN_PASSWORD?: string;
+  ENABLE_DEV_ADMIN_LOGIN?: string;
   SWAGGER_ENABLED?: string;
   SWAGGER_PATH?: string;
   IDENTITY_PROVIDER?: string;
@@ -20,6 +18,13 @@ export interface EnvironmentVariables {
   FIREBASE_PRIVATE_KEY?: string;
   FIREBASE_SERVICE_ACCOUNT_PATH?: string;
   REGISTRATION_TEST_OTP?: string;
+  SMART_OTP_ENCRYPTION_KEY?: string;
+  MINIO_ENDPOINT?: string;
+  MINIO_ACCESS_KEY?: string;
+  MINIO_SECRET_KEY?: string;
+  MINIO_EKYC_BUCKET?: string;
+  EKYC_INTERNAL_API_KEY?: string;
+  EKYC_BASE_URL?: string;
 }
 
 const validNodeEnvironments = [
@@ -43,14 +48,14 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const swaggerEnabled = readOptionalString(config.SWAGGER_ENABLED);
   const swaggerPath = readOptionalString(config.SWAGGER_PATH);
   const jwtSecret = readOptionalString(config.JWT_SECRET);
-  const seedAdminEmail = readOptionalString(config.SEED_ADMIN_EMAIL);
-  const seedAdminName = readOptionalString(config.SEED_ADMIN_NAME);
-  const seedAdminPassword = readOptionalString(config.SEED_ADMIN_PASSWORD);
+  const devAdminLoginEnabled = readOptionalString(
+    config.ENABLE_DEV_ADMIN_LOGIN,
+  );
   const identityProvider =
     readOptionalString(config.IDENTITY_PROVIDER) ?? 'development';
   const fineractProvider =
     readOptionalString(config.FINERACT_PROVIDER) ?? 'development';
-  const ekycProvider = readOptionalString(config.EKYC_PROVIDER) ?? 'mock';
+  const ekycProvider = readOptionalString(config.EKYC_PROVIDER) ?? 'remote';
   const firebaseProjectId = readOptionalString(config.FIREBASE_PROJECT_ID);
   const firebaseClientEmail = readOptionalString(config.FIREBASE_CLIENT_EMAIL);
   const firebasePrivateKey = readOptionalString(config.FIREBASE_PRIVATE_KEY);
@@ -58,6 +63,15 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     config.FIREBASE_SERVICE_ACCOUNT_PATH,
   );
   const registrationTestOtp = readOptionalString(config.REGISTRATION_TEST_OTP);
+  const smartOtpEncryptionKey = readOptionalString(
+    config.SMART_OTP_ENCRYPTION_KEY,
+  );
+  const minioEndpoint = readOptionalString(config.MINIO_ENDPOINT);
+  const minioAccessKey = readOptionalString(config.MINIO_ACCESS_KEY);
+  const minioSecretKey = readOptionalString(config.MINIO_SECRET_KEY);
+  const minioBucket = readOptionalString(config.MINIO_EKYC_BUCKET);
+  const ekycInternalApiKey = readOptionalString(config.EKYC_INTERNAL_API_KEY);
+  const ekycBaseUrl = readOptionalString(config.EKYC_BASE_URL);
 
   const errors: string[] = [];
 
@@ -88,10 +102,29 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   }
 
   if (
+    devAdminLoginEnabled !== undefined &&
+    devAdminLoginEnabled !== 'true' &&
+    devAdminLoginEnabled !== 'false'
+  ) {
+    errors.push('ENABLE_DEV_ADMIN_LOGIN must be either "true" or "false"');
+  }
+  if (nodeEnv === 'production' && devAdminLoginEnabled === 'true') {
+    errors.push('ENABLE_DEV_ADMIN_LOGIN must be false in production');
+  }
+
+  if (
     registrationTestOtp !== undefined &&
     !/^\d{6}$/.test(registrationTestOtp)
   ) {
     errors.push('REGISTRATION_TEST_OTP must contain exactly 6 digits');
+  }
+
+  if (!smartOtpEncryptionKey) {
+    errors.push('SMART_OTP_ENCRYPTION_KEY is required');
+  } else if (!isValidAes256Key(smartOtpEncryptionKey)) {
+    errors.push(
+      'SMART_OTP_ENCRYPTION_KEY must be a canonical base64-encoded 32-byte key',
+    );
   }
 
   if (nodeEnv === 'production' && identityProvider !== 'keycloak') {
@@ -100,8 +133,10 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (nodeEnv === 'production' && fineractProvider !== 'fineract') {
     errors.push('FINERACT_PROVIDER must be fineract in production');
   }
-  if (nodeEnv === 'production' && ekycProvider === 'mock') {
-    errors.push('EKYC_PROVIDER cannot be mock in production');
+  if (ekycProvider !== 'remote') {
+    errors.push(
+      'EKYC_PROVIDER must be remote; simulated eKYC is not available at runtime',
+    );
   }
   if (nodeEnv === 'production') {
     if (!firebaseProjectId)
@@ -136,17 +171,16 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (!/^[a-zA-Z0-9_-]+$/.test(mongoDbName)) {
     errors.push('MONGODB_DB_NAME contains invalid characters');
   }
-
-  if (seedAdminEmail !== undefined && !seedAdminEmail.includes('@')) {
-    errors.push('SEED_ADMIN_EMAIL must be a valid email address');
+  if (!minioEndpoint || !minioAccessKey || !minioSecretKey || !minioBucket) {
+    errors.push(
+      'MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY and MINIO_EKYC_BUCKET are required',
+    );
   }
-
-  if (seedAdminName !== undefined && seedAdminName.trim().length < 2) {
-    errors.push('SEED_ADMIN_NAME must be at least 2 characters');
+  if (!ekycInternalApiKey) {
+    errors.push('EKYC_INTERNAL_API_KEY is required');
   }
-
-  if (seedAdminPassword !== undefined && seedAdminPassword.length < 8) {
-    errors.push('SEED_ADMIN_PASSWORD must be at least 8 characters');
+  if (!ekycBaseUrl || !/^https?:\/\//.test(ekycBaseUrl)) {
+    errors.push('EKYC_BASE_URL must be an HTTP(S) URL');
   }
 
   if (errors.length > 0) {
@@ -160,9 +194,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     JWT_SECRET: jwtSecret,
     NODE_ENV: nodeEnv as EnvironmentVariables['NODE_ENV'],
     PORT: port,
-    SEED_ADMIN_EMAIL: seedAdminEmail,
-    SEED_ADMIN_NAME: seedAdminName,
-    SEED_ADMIN_PASSWORD: seedAdminPassword,
+    ENABLE_DEV_ADMIN_LOGIN: devAdminLoginEnabled,
     SWAGGER_ENABLED: swaggerEnabled,
     SWAGGER_PATH: swaggerPath,
     IDENTITY_PROVIDER: identityProvider,
@@ -173,5 +205,23 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     FIREBASE_PRIVATE_KEY: firebasePrivateKey,
     FIREBASE_SERVICE_ACCOUNT_PATH: firebaseServiceAccountPath,
     REGISTRATION_TEST_OTP: registrationTestOtp,
+    SMART_OTP_ENCRYPTION_KEY: smartOtpEncryptionKey,
+    MINIO_ENDPOINT: minioEndpoint,
+    MINIO_ACCESS_KEY: minioAccessKey,
+    MINIO_SECRET_KEY: minioSecretKey,
+    MINIO_EKYC_BUCKET: minioBucket,
+    EKYC_INTERNAL_API_KEY: ekycInternalApiKey,
+    EKYC_BASE_URL: ekycBaseUrl,
   };
+}
+
+function isValidAes256Key(value: string): boolean {
+  if (
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+      value,
+    )
+  ) {
+    return false;
+  }
+  return Buffer.from(value, 'base64').length === 32;
 }

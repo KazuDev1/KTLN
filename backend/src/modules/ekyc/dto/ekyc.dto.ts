@@ -1,8 +1,12 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsDate,
   IsOptional,
+  IsIn,
   IsString,
   MaxLength,
   MinLength,
@@ -46,11 +50,6 @@ export class ConsentDto {
   accepted!: boolean;
 }
 
-export class MockOutcomeDto {
-  @IsString()
-  outcome!: 'APPROVED' | 'REJECTED' | 'MANUAL_REVIEW';
-}
-
 export class ProviderWebhookDto {
   @IsString()
   eventId!: string;
@@ -64,4 +63,36 @@ export class ProviderWebhookDto {
   @IsOptional()
   @IsString()
   rejectionCode?: string;
+}
+
+export class SelfieBase64Dto {
+  @IsArray()
+  @ArrayMinSize(3)
+  @ArrayMaxSize(3)
+  @IsString({ each: true })
+  @MaxLength(3_000_000, { each: true })
+  images!: string[];
+}
+
+export class DocumentBase64Dto {
+  @IsString()
+  @MaxLength(15_000_000)
+  image!: string;
+
+  @IsIn(['image/jpeg', 'image/png', 'image/webp'])
+  mimeType!: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
+export class EkycDecisionDto {
+  @IsIn(['APPROVE', 'REJECT', 'REQUEST_UPDATE'])
+  action!: 'APPROVE' | 'REJECT' | 'REQUEST_UPDATE';
+
+  @IsString()
+  @MinLength(5)
+  @MaxLength(1000)
+  reason!: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  expectedVersion?: number;
 }
