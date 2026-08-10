@@ -16,7 +16,9 @@ describe('AES-256-GCM utility', () => {
   it('rejects tampered ciphertext and malformed keys', () => {
     const ciphertext = encryptAes256Gcm('secret', key);
     const [iv, encrypted, tag] = ciphertext.split(':');
-    expect(() => decryptAes256Gcm(`${iv}:${encrypted}:${tag.slice(0, -2)}AA`, key)).toThrow();
+    expect(() =>
+      decryptAes256Gcm(`${iv}:${encrypted}:${tag.slice(0, -2)}AA`, key),
+    ).toThrow();
     expect(() => encryptAes256Gcm('secret', 'not-base64')).toThrow();
   });
 });

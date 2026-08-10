@@ -1,6 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 const SMART_OTP_STATUSES = ['PENDING', 'ACTIVE', 'DISABLED'] as const;
 export type SmartOtpStatus = (typeof SMART_OTP_STATUSES)[number];

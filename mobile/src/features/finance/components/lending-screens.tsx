@@ -1,4 +1,4 @@
-﻿import { CircleDollarSign } from 'lucide-react-native';
+import { CircleDollarSign } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -22,7 +22,7 @@ import { fundingPercent, formatVnd } from '@/features/finance/utils/formatters';
 function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void }) {
   const amount = Number(loan.amount);
   const funded = Number(loan.fundedAmount);
-  return <InfoCard><ListRow icon={CircleDollarSign} subtitle={`Ká»³ háº¡n ${loan.termMonths} thÃ¡ng Â· ${loan.status}`} title={loan.purpose} value={formatVnd(amount)} /><ProgressBar value={fundingPercent(funded, amount)} /><AppText color="mutedForeground" variant="caption">ÄÃ£ huy Ä‘á»™ng {formatVnd(funded)}</AppText>{onInvest ? <AppButton onPress={onInvest}>Äáº§u tÆ° vÃ o khoáº£n vay</AppButton> : null}</InfoCard>;
+  return <InfoCard><ListRow icon={CircleDollarSign} subtitle={`Kỳ hạn ${loan.termMonths} tháng · ${loan.status}`} title={loan.purpose} value={formatVnd(amount)} /><ProgressBar value={fundingPercent(funded, amount)} /><AppText color="mutedForeground" variant="caption">Đã huy động {formatVnd(funded)}</AppText>{onInvest ? <AppButton onPress={onInvest}>Đầu tư vào khoản vay</AppButton> : null}</InfoCard>;
 }
 
 export function LoanDetailScreen() {
@@ -30,13 +30,13 @@ export function LoanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
   const loan = resource.data?.find((item) => item.id === id);
-  return <AppScreen backHref="/marketplace" title="Chi tiáº¿t khoáº£n vay">{resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : loan ? <LoanSummary loan={loan} onInvest={() => router.push(`/investments/invest?loanId=${loan.id}`)} /> : <EmptyState message="Khoáº£n vay khÃ´ng tá»“n táº¡i hoáº·c khÃ´ng cÃ²n má»Ÿ Ä‘á»ƒ Ä‘áº§u tÆ°." title="KhÃ´ng tÃ¬m tháº¥y khoáº£n vay" />}</AppScreen>;
+  return <AppScreen backHref="/marketplace" title="Chi tiết khoản vay">{resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : loan ? <LoanSummary loan={loan} onInvest={() => router.push(`/investments/invest?loanId=${loan.id}`)} /> : <EmptyState message="Khoản vay không tồn tại hoặc không còn mở để đầu tư." title="Không tìm thấy khoản vay" />}</AppScreen>;
 }
 
 export function MyLoansScreen() {
   const router = useRouter();
   const resource = useFinanceResource(useCallback(() => financeApi.borrowerLoans(), []));
-  return <AppScreen backHref="/home" title="Khoáº£n vay cá»§a tÃ´i">{resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : resource.data?.length ? resource.data.map((loan) => <LoanSummary key={loan.id} loan={loan} />) : <EmptyState actionLabel="ÄÄƒng kÃ½ vay" message="Báº¡n chÆ°a cÃ³ khoáº£n vay nÃ o." onAction={() => router.push('/loans/apply')} title="ChÆ°a cÃ³ khoáº£n vay" />}</AppScreen>;
+  return <AppScreen backHref="/home" title="Khoản vay của tôi">{resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : resource.data?.length ? resource.data.map((loan) => <LoanSummary key={loan.id} loan={loan} />) : <EmptyState actionLabel="Đăng ký vay" message="Bạn chưa có khoản vay nào." onAction={() => router.push('/loans/apply')} title="Chưa có khoản vay" />}</AppScreen>;
 }
 
 export function LoanApplyScreen() {
@@ -59,7 +59,7 @@ export function LoanApplyScreen() {
     const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
     const numericTerm = Number(termMonths);
     if (!Number.isFinite(numericAmount) || !Number.isInteger(numericTerm) || purpose.trim().length < 5) {
-      setError('Vui lA?ng nh?p s? ti?n, th?i h?n h?p l? vA  m?c `A-ch t?i thi?u 5 kA? t?.');
+      setError('Vui lòng nhập số tiền, thời hạn hợp lệ và mục đích tối thiểu 5 ký tự.');
       return;
     }
     setSubmitting(true); setError(undefined);
@@ -78,13 +78,13 @@ export function LoanApplyScreen() {
     finally { setSubmitting(false); }
   }
 
-  if (resource.loading) return <AppScreen title="?A?ng kA? vay v?n"><LoadingState /></AppScreen>;
-  if (resource.error) return <AppScreen title="?A?ng kA? vay v?n"><ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /></AppScreen>;
-  if (!resource.data || resource.data.length === 0) return <AppScreen title="?A?ng kA? vay v?n"><EmptyState message="Hi?n khA?ng cA? s?n ph?m vay nA o phA? h?p v?i b?n." title="KhA?ng cA? gA?i vay" /></AppScreen>;
+  if (resource.loading) return <AppScreen title="Đăng ký vay vốn"><LoadingState /></AppScreen>;
+  if (resource.error) return <AppScreen title="Đăng ký vay vốn"><ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /></AppScreen>;
+  if (!resource.data || resource.data.length === 0) return <AppScreen title="Đăng ký vay vốn"><EmptyState message="Hiện không có sản phẩm vay nào phù hợp với bạn." title="Không có gói vay" /></AppScreen>;
 
   if (!selectedProduct) {
     return (
-      <AppScreen backHref="/home" title="Ch?n gA?i vay">
+      <AppScreen backHref="/home" title="Chọn gói vay">
         {resource.data.map((p) => (
           <InfoCard key={p.id}>
             <ListRow icon={CircleDollarSign} title={p.name} subtitle={p.description || p.shortName} value="" />
@@ -92,7 +92,7 @@ export function LoanApplyScreen() {
               setSelectedProductId(p.id);
               setAmount(String(p.principal.default || ''));
               setTermMonths(String(p.term.default || ''));
-            }}>Ch?n vay gA?i nA y</AppButton>
+            }}>Chọn vay gói này</AppButton>
           </InfoCard>
         ))}
       </AppScreen>
@@ -100,24 +100,24 @@ export function LoanApplyScreen() {
   }
 
   return (
-    <AppScreen backHref="/home" title="?A?ng kA? vay v?n" subtitle={"S?n ph?m: " + selectedProduct.name}>
+    <AppScreen backHref="/home" title="Đăng ký vay vốn" subtitle={"Sản phẩm: " + selectedProduct.name}>
       <InfoCard>
-        <AppInput keyboardType="numeric" label="S? ti?n c?n vay" onChangeText={setAmount} placeholder="Nh?p s? ti?n" value={amount} />
-        <AppInput label="M?c `A-ch vay" onChangeText={setPurpose} placeholder="Nh?p m?c `A-ch vay" value={purpose} />
-        <AppInput keyboardType="numeric" label="K? h?n (thA?ng)" onChangeText={setTermMonths} value={termMonths} />
-        <AppInput label="NgA y gi? ki?n gi?i ngA?n (YYYY-MM-DD)" onChangeText={setExpectedDisbursementDate} value={expectedDisbursementDate} />
-        <AppInput label="TA i kho?n nh?n ti?n (TA?y ch?n)" onChangeText={setReceivingAccountId} placeholder="Nh?p Account ID ho?c `? tr?ng" value={receivingAccountId} />
+        <AppInput keyboardType="numeric" label="Số tiền cần vay" onChangeText={setAmount} placeholder="Nhập số tiền" value={amount} />
+        <AppInput label="Mục đích vay" onChangeText={setPurpose} placeholder="Nhập mục đích vay" value={purpose} />
+        <AppInput keyboardType="numeric" label="Kỳ hạn (tháng)" onChangeText={setTermMonths} value={termMonths} />
+        <AppInput label="Ngày dự kiến giải ngân (YYYY-MM-DD)" onChangeText={setExpectedDisbursementDate} value={expectedDisbursementDate} />
+        <AppInput label="Tài khoản nhận tiền (Tùy chọn)" onChangeText={setReceivingAccountId} placeholder="Nhập Account ID hoặc để trống" value={receivingAccountId} />
         {error ? <AppText color="destructive" variant="caption">{error}</AppText> : null}
-        <AppButton disabled={submitting} loading={submitting} onPress={() => void submit()}>T?o yA?u c?u vay (Draft)</AppButton>
-        <AppButton onPress={() => setSelectedProductId(undefined)}>Ch?n gA?i khA?c</AppButton>
+        <AppButton disabled={submitting} loading={submitting} onPress={() => void submit()}>Tạo yêu cầu vay (Draft)</AppButton>
+        <AppButton onPress={() => setSelectedProductId(undefined)}>Chọn gói khác</AppButton>
       </InfoCard>
     </AppScreen>
   );
 }
 
-export function LoanApplicationReviewScreen() { return <AppScreen title="Xem láº¡i há»“ sÆ¡"><EmptyState actionLabel="Quay láº¡i há»“ sÆ¡" message="Há»“ sÆ¡ chá»‰ Ä‘Æ°á»£c táº¡o sau khi báº¡n gá»­i Ä‘áº§y Ä‘á»§ thÃ´ng tin trÃªn biá»ƒu máº«u vay." onAction={() => undefined} title="ChÆ°a cÃ³ há»“ sÆ¡ nhÃ¡p" /></AppScreen>; }
-export function LoanApplicationSuccessScreen() { return <AppScreen title="Há»“ sÆ¡ vay"><EmptyState message="Tráº¡ng thÃ¡i há»“ sÆ¡ sáº½ hiá»ƒn thá»‹ trong danh sÃ¡ch khoáº£n vay sau khi API xá»­ lÃ½." title="Kiá»ƒm tra khoáº£n vay cá»§a báº¡n" /></AppScreen>; }
-export function RepaymentScheduleScreen() { return <AppScreen title="Lá»‹ch tráº£ ná»£"><EmptyState message="Chá»n má»™t khoáº£n vay Ä‘Ã£ Ä‘Æ°á»£c cáº¥p Ä‘á»ƒ xem lá»‹ch tráº£ ná»£ tá»« API." title="ChÆ°a cÃ³ lá»‹ch tráº£ ná»£" /></AppScreen>; }
+export function LoanApplicationReviewScreen() { return <AppScreen title="Xem lại hồ sơ"><EmptyState actionLabel="Quay lại hồ sơ" message="Hồ sơ chỉ được tạo sau khi bạn gửi đầy đủ thông tin trên biểu mẫu vay." onAction={() => undefined} title="Chưa có hồ sơ nháp" /></AppScreen>; }
+export function LoanApplicationSuccessScreen() { return <AppScreen title="Hồ sơ vay"><EmptyState message="Trạng thái hồ sơ sẽ hiển thị trong danh sách khoản vay sau khi API xử lý." title="Kiểm tra khoản vay của bạn" /></AppScreen>; }
+export function RepaymentScheduleScreen() { return <AppScreen title="Lịch trả nợ"><EmptyState message="Chọn một khoản vay đã được cấp để xem lịch trả nợ từ API." title="Chưa có lịch trả nợ" /></AppScreen>; }
 
 export function MakePaymentScreen() {
   const [loanId, setLoanId] = useState('');
@@ -126,64 +126,95 @@ export function MakePaymentScreen() {
   const [message, setMessage] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   async function submit() {
-    if (!/^\d{6}$/.test(smartOtp)) { setMessage('Nháº­p Smart OTP gá»“m 6 chá»¯ sá»‘.'); return; }
+    if (!/^\d{6}$/.test(smartOtp)) { setMessage('Nhập Smart OTP gồm 6 chữ số.'); return; }
     const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
-    if (!isApiUuid(loanId) || !Number.isFinite(numericAmount) || numericAmount < financeConstraints.repaymentMinimum) { setMessage('Vui lÃ²ng nháº­p mÃ£ khoáº£n vay há»£p lá»‡ vÃ  sá»‘ tiá»n thanh toÃ¡n tá»« 1 VNÄ.'); return; }
+    if (!isApiUuid(loanId) || !Number.isFinite(numericAmount) || numericAmount < financeConstraints.repaymentMinimum) { setMessage('Vui lòng nhập mã khoản vay hợp lệ và số tiền thanh toán từ 1 VNĐ.'); return; }
     setSubmitting(true); setMessage(undefined);
-    try { await financeApi.requestRepayment(loanId, numericAmount, smartOtp); setMessage('YÃªu cáº§u thanh toÃ¡n Ä‘Ã£ Ä‘Æ°á»£c gá»­i.'); }
+    try { await financeApi.requestRepayment(loanId, numericAmount, smartOtp); setMessage('Yêu cầu thanh toán đã được gửi.'); }
     catch (reason) { setMessage(apiErrorMessage(reason)); }
     finally { setSubmitting(false); }
   }
-  return <AppScreen title="Thanh toÃ¡n khoáº£n vay"><InfoCard><AppInput label="MÃ£ khoáº£n vay" onChangeText={setLoanId} value={loanId} /><AppInput keyboardType="numeric" label="Sá»‘ tiá»n thanh toÃ¡n" onChangeText={setAmount} value={amount} /><AppInput keyboardType="number-pad" label="Smart OTP" maxLength={6} onChangeText={setSmartOtp} placeholder="Nháº­p 6 chá»¯ sá»‘" value={smartOtp} />{message ? <AppText color="mutedForeground" variant="caption">{message}</AppText> : null}<AppButton disabled={submitting} loading={submitting} onPress={() => void submit()}>Gá»­i yÃªu cáº§u thanh toÃ¡n</AppButton></InfoCard></AppScreen>;
+  return <AppScreen title="Thanh toán khoản vay"><InfoCard><AppInput label="Mã khoản vay" onChangeText={setLoanId} value={loanId} /><AppInput keyboardType="numeric" label="Số tiền thanh toán" onChangeText={setAmount} value={amount} /><AppInput keyboardType="number-pad" label="Smart OTP" maxLength={6} onChangeText={setSmartOtp} placeholder="Nhập 6 chữ số" value={smartOtp} />{message ? <AppText color="mutedForeground" variant="caption">{message}</AppText> : null}<AppButton disabled={submitting} loading={submitting} onPress={() => void submit()}>Gửi yêu cầu thanh toán</AppButton></InfoCard></AppScreen>;
 }
 
 export function LoanPreviewScreen() {
   const router = useRouter();
   const { draftId } = useLocalSearchParams<{ draftId: string }>();
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string>();
   
   const resource = useFinanceResource(useCallback(() => {
     if (!draftId) return Promise.reject(new Error('Missing draft ID'));
     return financeApi.previewRepayment(draftId);
   }, [draftId]));
 
-  if (resource.loading) return <AppScreen title="Dá»± toÃ¡n khoáº£n vay"><LoadingState /></AppScreen>;
-  if (resource.error) return <AppScreen title="Dá»± toÃ¡n khoáº£n vay"><ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /></AppScreen>;
-  if (!resource.data) return <AppScreen title="Dá»± toÃ¡n khoáº£n vay"><EmptyState message="KhÃ´ng thá»ƒ táº£i dá»± toÃ¡n." title="Lá»—i" /></AppScreen>;
+  if (resource.loading) return <AppScreen title="Dự toán khoản vay"><LoadingState /></AppScreen>;
+  if (resource.error) return <AppScreen title="Dự toán khoản vay"><ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /></AppScreen>;
+  if (!resource.data) return <AppScreen title="Dự toán khoản vay"><EmptyState message="Không thể tải dự toán." title="Lỗi" /></AppScreen>;
 
   const preview = resource.data;
 
   return (
-    <AppScreen backHref="/loans/apply" title="Dá»± toÃ¡n khoáº£n vay" subtitle="ÄÃ¢y chá»‰ lÃ  lá»‹ch tráº£ ná»£ Æ°á»›c tÃ­nh">
+    <AppScreen backHref="/loans/apply" title="Dự toán khoản vay" subtitle="Đây chỉ là lịch trả nợ ước tính">
       <InfoCard>
-        <ListRow icon={CircleDollarSign} title="Sá»‘ tiá»n vay" value={formatVnd(preview.principal)} />
-        <ListRow icon={CircleDollarSign} title="Tá»•ng lÃ£i dá»± kiáº¿n" value={formatVnd(preview.totalInterest)} />
-        <ListRow icon={CircleDollarSign} title="Tá»•ng pháº£i tráº£" value={formatVnd(preview.totalRepayment)} />
+        <ListRow icon={CircleDollarSign} title="Số tiền vay" value={formatVnd(preview.principal)} />
+        <ListRow icon={CircleDollarSign} title="Tổng lãi dự kiến" value={formatVnd(preview.totalInterest)} />
+        <ListRow icon={CircleDollarSign} title="Tổng phải trả" value={formatVnd(preview.totalRepayment)} />
         <AppText color="mutedForeground" variant="caption" style={{ marginTop: 8 }}>
-          LÆ°u Ã½: Báº£ng tÃ­nh nÃ y dá»±a trÃªn cáº¥u hÃ¬nh sáº£n pháº©m hiá»‡n táº¡i vÃ  mang tÃ­nh cháº¥t Æ°á»›c tÃ­nh. Lá»‹ch tráº£ ná»£ chÃ­nh thá»©c sáº½ Ä‘Æ°á»£c táº¡o sau khi giáº£i ngÃ¢n.
+          Lưu ý: Bảng tính này dựa trên cấu hình sản phẩm hiện tại và mang tính chất ước tính. Lịch trả nợ chính thức sẽ được tạo sau khi giải ngân.
         </AppText>
       </InfoCard>
 
       <AppText variant="title" style={{ marginTop: 16, marginBottom: 8, paddingHorizontal: 16 }}>
-        Chi tiáº¿t cÃ¡c ká»³ (Tá»•ng: {preview.numberOfRepayments} ká»³)
+        Chi tiết các kỳ (Tổng: {preview.numberOfRepayments} kỳ)
       </AppText>
 
       {preview.installments.map((inst, idx) => (
         <InfoCard key={idx}>
           <ListRow 
             icon={CircleDollarSign} 
-            title={`Ká»³ ${inst.installmentNumber} - ${new Date(inst.dueDate).toLocaleDateString('vi-VN')}`} 
-            subtitle={`Gá»‘c: ${formatVnd(inst.principal)} | LÃ£i: ${formatVnd(inst.interest)}`}
+            title={`Kỳ ${inst.installmentNumber} - ${new Date(inst.dueDate).toLocaleDateString('vi-VN')}`} 
+            subtitle={`Gốc: ${formatVnd(inst.principal)} | Lãi: ${formatVnd(inst.interest)}`}
             value={formatVnd(inst.total)} 
           />
         </InfoCard>
       ))}
 
+      {submitError ? (
+        <View style={{ paddingHorizontal: 16 }}>
+          <AppText color="destructive" variant="caption">{submitError}</AppText>
+        </View>
+      ) : null}
+
       <View style={{ padding: 16 }}>
-        <AppButton onPress={() => router.push('/loans')} style={{ marginBottom: 8 }}>Vá» danh sÃ¡ch khoáº£n vay</AppButton>
-        <AppButton onPress={() => router.back()}>Quay láº¡i chá»‰nh sá»­a</AppButton>
+        <AppButton 
+          disabled={submitting} 
+          loading={submitting} 
+          onPress={async () => {
+            if (!draftId || !preview) return;
+            setSubmitting(true);
+            setSubmitError(undefined);
+            try {
+              await financeApi.submitLoanDraft(draftId, preview.previewFingerprint);
+              router.push('/loans');
+            } catch (reason: any) {
+              if (reason?.code === 'LOAN_PREVIEW_STALE') {
+                setSubmitError('Điều khoản sản phẩm đã thay đổi. Vui lòng xem lại lịch trả nợ dự kiến.');
+                resource.reload();
+              } else {
+                setSubmitError(apiErrorMessage(reason));
+              }
+            } finally {
+              setSubmitting(false);
+            }
+          }} 
+          style={{ marginBottom: 8 }}
+        >
+          Nộp yêu cầu vay
+        </AppButton>
+        <AppButton onPress={() => router.push('/loans')} style={{ marginBottom: 8 }}>Về danh sách khoản vay</AppButton>
+        <AppButton onPress={() => router.back()}>Quay lại chỉnh sửa</AppButton>
       </View>
     </AppScreen>
   );
 }
-
-

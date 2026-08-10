@@ -12,7 +12,7 @@ import { PaymentService } from './payment.service';
   imports: [
     AuthModule,
     DatabaseModule,
-    MongooseModule.forFeature([{ name: Payment.name, schema: PaymentSchema }])
+    MongooseModule.forFeature([{ name: Payment.name, schema: PaymentSchema }]),
   ],
   providers: [PaymentService],
 })

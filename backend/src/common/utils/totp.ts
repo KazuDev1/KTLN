@@ -51,18 +51,29 @@ export interface TotpOptions {
   period?: number;
 }
 
-const DEFAULTS: Required<TotpOptions> = { algorithm: 'SHA1', digits: 6, period: 30 };
+const DEFAULTS: Required<TotpOptions> = {
+  algorithm: 'SHA1',
+  digits: 6,
+  period: 30,
+};
 
 function hmacAlgorithm(algo: string): string {
   switch (algo) {
-    case 'SHA256': return 'sha256';
-    case 'SHA512': return 'sha512';
-    default: return 'sha1';
+    case 'SHA256':
+      return 'sha256';
+    case 'SHA512':
+      return 'sha512';
+    default:
+      return 'sha1';
   }
 }
 
 /** Generate TOTP code for a given time step. */
-function hotpCode(secretBase32: string, counter: number, options: Required<TotpOptions>): string {
+function hotpCode(
+  secretBase32: string,
+  counter: number,
+  options: Required<TotpOptions>,
+): string {
   const key = base32Decode(secretBase32);
   const counterBuffer = Buffer.alloc(8);
   for (let i = 7; i >= 0; i--) {
@@ -105,7 +116,11 @@ export function generateTotpAt(
   opts?: TotpOptions,
 ): string {
   const options = { ...DEFAULTS, ...opts };
-  return hotpCode(secretBase32, timeStepAt(timestampMs, options.period), options);
+  return hotpCode(
+    secretBase32,
+    timeStepAt(timestampMs, options.period),
+    options,
+  );
 }
 
 /**

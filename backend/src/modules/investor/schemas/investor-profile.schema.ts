@@ -1,7 +1,16 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { RISK_TOLERANCES, INVESTMENT_TIERS } from '@infra/database/schemas/database.enums';
-import type { RiskTolerance, InvestmentTier } from '@infra/database/schemas/database.enums';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  RISK_TOLERANCES,
+  INVESTMENT_TIERS,
+} from '@infra/database/schemas/database.enums';
+import type {
+  RiskTolerance,
+  InvestmentTier,
+} from '@infra/database/schemas/database.enums';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'investor_profiles', timestamps: true })
 export class InvestorProfile extends PublicDocument {

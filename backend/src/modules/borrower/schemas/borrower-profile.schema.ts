@@ -2,7 +2,10 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 import { EMPLOYMENT_STATUSES } from '@infra/database/schemas/database.enums';
 import type { EmploymentStatus } from '@infra/database/schemas/database.enums';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'borrower_profiles', timestamps: true })
 export class BorrowerProfile extends PublicDocument {

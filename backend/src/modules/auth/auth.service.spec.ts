@@ -226,4 +226,3 @@ describe('AuthService development admin login', () => {
     ).rejects.toMatchObject({ status: 403 });
   });
 });
-

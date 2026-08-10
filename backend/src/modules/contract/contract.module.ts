@@ -10,7 +10,9 @@ import { ContractService } from './contract.service';
   exports: [ContractService],
   imports: [
     DatabaseModule,
-    MongooseModule.forFeature([{ name: Contract.name, schema: ContractSchema }])
+    MongooseModule.forFeature([
+      { name: Contract.name, schema: ContractSchema },
+    ]),
   ],
   providers: [ContractService],
 })

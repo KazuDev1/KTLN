@@ -13,7 +13,9 @@ export function normalizeBson(value: unknown): unknown {
   return value;
 }
 
-export function configureSchema<T>(schema: MongooseSchema<T>): MongooseSchema<T> {
+export function configureSchema<T>(
+  schema: MongooseSchema<T>,
+): MongooseSchema<T> {
   schema.set('versionKey', false);
   schema.set('id', false);
   schema.set('toJSON', {

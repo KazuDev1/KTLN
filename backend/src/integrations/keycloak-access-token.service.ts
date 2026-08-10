@@ -25,7 +25,8 @@ export class KeycloakAccessTokenService {
     });
 
     const subject = typeof payload.sub === 'string' ? payload.sub : null;
-    const authorizedParty = typeof payload.azp === 'string' ? payload.azp : null;
+    const authorizedParty =
+      typeof payload.azp === 'string' ? payload.azp : null;
     if (!subject || authorizedParty !== this.required('KEYCLOAK_CLIENT_ID')) {
       throw new UnauthorizedException({
         error: 'AUTH_TOKEN_INVALID',

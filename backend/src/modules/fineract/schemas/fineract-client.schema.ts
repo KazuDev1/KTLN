@@ -1,6 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'fineract_clients', timestamps: true })
 export class FineractClientMapping extends PublicDocument {
@@ -32,7 +35,8 @@ export class FineractClientMapping extends PublicDocument {
   lastSyncedAt!: Date | null;
 }
 
-export type FineractClientMappingDocument = HydratedDocument<FineractClientMapping>;
+export type FineractClientMappingDocument =
+  HydratedDocument<FineractClientMapping>;
 export const FineractClientMappingSchema = configureSchema(
   SchemaFactory.createForClass(FineractClientMapping),
 );

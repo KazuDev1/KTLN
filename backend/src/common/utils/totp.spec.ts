@@ -17,7 +17,9 @@ describe('TOTP RFC 6238 compatibility', () => {
     [2_000_000_000, '69279037'],
     [20_000_000_000, '65353130'],
   ])('matches RFC 6238 SHA-1 vector at %d seconds', (seconds, expected) => {
-    expect(generateTotpAt(sha1Secret, seconds * 1000, { digits: 8 })).toBe(expected);
+    expect(generateTotpAt(sha1Secret, seconds * 1000, { digits: 8 })).toBe(
+      expected,
+    );
   });
 
   it('generates a 160-bit Base32 secret from CSPRNG bytes', () => {

@@ -3,7 +3,10 @@ import { randomUUID } from 'crypto';
 import { SchemaTypes, Types } from 'mongoose';
 import { EKYC_STATUSES } from '@infra/database/schemas/database.enums';
 import type { EkycStatus } from '@infra/database/schemas/database.enums';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'ekyc_profiles', timestamps: true })
 export class EkycProfile extends PublicDocument {

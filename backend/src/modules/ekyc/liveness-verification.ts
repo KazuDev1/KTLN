@@ -21,16 +21,21 @@ export function aggregateLivenessResults(
   results: ProviderLivenessResult[],
 ): LivenessVerificationResult {
   const hasResults = results.length > 0;
-  const livenessPassed = hasResults && results.every((item) => item.livenessPassed === true);
-  const faceMatched = hasResults && results.every((item) => item.faceMatched === true);
+  const livenessPassed =
+    hasResults && results.every((item) => item.livenessPassed === true);
+  const faceMatched =
+    hasResults && results.every((item) => item.faceMatched === true);
   const passed = livenessPassed && faceMatched;
 
   return {
     faceMatchScore: hasResults
-      ? results.reduce((sum, item) => sum + item.faceMatchScore, 0) / results.length
+      ? results.reduce((sum, item) => sum + item.faceMatchScore, 0) /
+        results.length
       : 0,
     faceMatched,
-    failureReasons: results.flatMap((item) => item.failureReason ? [item.failureReason] : []),
+    failureReasons: results.flatMap((item) =>
+      item.failureReason ? [item.failureReason] : [],
+    ),
     failedImageIndices: results.flatMap((item, index) =>
       item.livenessPassed === true && item.faceMatched === true ? [] : [index],
     ),

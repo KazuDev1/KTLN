@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { DatabaseModule } from '@infra/database/database.module';
-import { InvestorProfile, InvestorProfileSchema } from './schemas/investor-profile.schema';
+import {
+  InvestorProfile,
+  InvestorProfileSchema,
+} from './schemas/investor-profile.schema';
 import { InvestorController } from './investor.controller';
 import { InvestorService } from './investor.service';
 
@@ -10,7 +13,9 @@ import { InvestorService } from './investor.service';
   exports: [InvestorService],
   imports: [
     DatabaseModule,
-    MongooseModule.forFeature([{ name: InvestorProfile.name, schema: InvestorProfileSchema }])
+    MongooseModule.forFeature([
+      { name: InvestorProfile.name, schema: InvestorProfileSchema },
+    ]),
   ],
   providers: [InvestorService],
 })

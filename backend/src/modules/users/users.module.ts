@@ -4,7 +4,9 @@ import { User, UserSchema } from './schemas/user.schema';
 
 @Global()
 @Module({
-  imports: [MongooseModule.forFeature([{ name: User.name, schema: UserSchema }])],
+  imports: [
+    MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
+  ],
   exports: [MongooseModule],
 })
 export class UsersModule {}

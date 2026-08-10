@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -12,11 +12,13 @@ import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
 import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
 
+import { SubmitLoanDto } from './dto/submit-loan.dto';
+
 @ApiBearerAuth()
 @ApiTags('Loans')
 @Controller({ path: 'borrower/loans', version: '1' })
 export class LoanController {
-  constructor(private readonly service: LoanService) { }
+  constructor(private readonly service: LoanService) {}
 
   @Get()
   @Roles(P2pRole.BORROWER)
@@ -26,19 +28,26 @@ export class LoanController {
 
   @Get('eligibility')
   @Roles(P2pRole.BORROWER)
-  checkEligibility(@CurrentUser() user: AuthenticatedUser): Promise<LoanEligibilityResponse> {
+  checkEligibility(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<LoanEligibilityResponse> {
     return this.service.checkEligibility(user.id);
   }
 
   @Get('products')
   @Roles(P2pRole.BORROWER)
-  listProducts(@CurrentUser() user: AuthenticatedUser): Promise<LoanProductResponse[]> {
+  listProducts(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<LoanProductResponse[]> {
     return this.service.listProducts(user.id);
   }
 
   @Get(':draftId/repayment-preview')
   @Roles(P2pRole.BORROWER)
-  previewRepayment(@CurrentUser() user: AuthenticatedUser, @Param('draftId') draftId: string): Promise<RepaymentPreviewResponse> {
+  previewRepayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('draftId') draftId: string,
+  ): Promise<RepaymentPreviewResponse> {
     return this.service.previewRepayment(user.id, draftId);
   }
 
@@ -46,7 +55,10 @@ export class LoanController {
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   @Roles(P2pRole.BORROWER)
-  createDraft(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateLoanDto) {
+  createDraft(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: CreateLoanDto,
+  ) {
     return this.service.createDraft(user.id, input);
   }
 
@@ -55,6 +67,14 @@ export class LoanController {
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.service.scheduleForBorrower(user.id, id);
   }
+
+  @Post(':id/submit')
+  @Roles(P2pRole.BORROWER)
+  submitDraft(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() input: SubmitLoanDto,
+  ) {
+    return this.service.submitLoan(user.id, id, input);
+  }
 }
-
-

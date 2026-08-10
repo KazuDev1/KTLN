@@ -26,6 +26,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "verify:mongo-flow": "ts-node -r tsconfig-paths/register scripts/verify-mongo-flow.ts",
+    "fineract:bootstrap": "ts-node -r tsconfig-paths/register scripts/fineract/bootstrap-products.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

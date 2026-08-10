@@ -3,8 +3,14 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { DatabaseModule } from '@infra/database/database.module';
 import { EkycProfile, EkycProfileSchema } from './schemas/ekyc-profile.schema';
 import { EkycSession, EkycSessionSchema } from './schemas/ekyc-session.schema';
-import { EkycDocument, EkycDocumentSchema } from './schemas/ekyc-document.schema';
-import { EkycWebhookEvent, EkycWebhookEventSchema } from './schemas/ekyc-webhook-event.schema';
+import {
+  EkycDocument,
+  EkycDocumentSchema,
+} from './schemas/ekyc-document.schema';
+import {
+  EkycWebhookEvent,
+  EkycWebhookEventSchema,
+} from './schemas/ekyc-webhook-event.schema';
 import { IntegrationsModule } from '@integrations/integrations.module';
 import { NotificationModule } from '@modules/notification/notification.module';
 import { EkycController } from './ekyc.controller';

@@ -76,7 +76,8 @@ interface PythonOcrPayload {
 interface PythonLivenessPayload {
   results?: {
     error?: string;
-    face_matching?: boolean | { match_count?: number; matched?: boolean; total?: number };
+    face_matching?:
+      boolean | { match_count?: number; matched?: boolean; total?: number };
     liveness?: boolean | { is_live?: boolean };
     success?: boolean;
   };
@@ -114,7 +115,11 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
     const response = await fetch(
       `${this.adminBaseUrl()}/users/${encodeURIComponent(userId)}/reset-password`,
       {
-        body: JSON.stringify({ temporary: false, type: 'password', value: password }),
+        body: JSON.stringify({
+          temporary: false,
+          type: 'password',
+          value: password,
+        }),
         headers: {
           Authorization: `Bearer ${await this.adminToken()}`,
           'Content-Type': 'application/json',
@@ -155,7 +160,9 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
       },
     );
     if (!response.ok) {
-      throw this.unavailable('KhÃ´ng thá»ƒ Ä‘Äƒng xuáº¥t táº¥t cáº£ phiÃªn Keycloak');
+      throw this.unavailable(
+        'KhÃ´ng thá»ƒ Ä‘Äƒng xuáº¥t táº¥t cáº£ phiÃªn Keycloak',
+      );
     }
   }
 
@@ -312,7 +319,11 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
   ): Promise<T> {
     return this.request<T>(path, () => {
       const form = new FormData();
-      form.append(field, new Blob([Buffer.from(file.body)], { type: file.contentType }), `${field}.jpg`);
+      form.append(
+        field,
+        new Blob([Buffer.from(file.body)], { type: file.contentType }),
+        `${field}.jpg`,
+      );
       return form;
     });
   }
@@ -323,8 +334,16 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
   ): Promise<PythonLivenessPayload> {
     return this.request<PythonLivenessPayload>('/ekyc/liveness', () => {
       const form = new FormData();
-      form.append('frontID', new Blob([Buffer.from(front.body)], { type: front.contentType }), 'front.jpg');
-      form.append('portraitImages', new Blob([Buffer.from(selfie.body)], { type: selfie.contentType }), 'selfie.jpg');
+      form.append(
+        'frontID',
+        new Blob([Buffer.from(front.body)], { type: front.contentType }),
+        'front.jpg',
+      );
+      form.append(
+        'portraitImages',
+        new Blob([Buffer.from(selfie.body)], { type: selfie.contentType }),
+        'selfie.jpg',
+      );
       return form;
     });
   }
@@ -339,7 +358,9 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
           `${this.required('EKYC_BASE_URL').replace(/\/$/, '')}${path}`,
           {
             body: body(),
-            headers: { 'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY') },
+            headers: {
+              'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY'),
+            },
             method: 'POST',
             signal: controller.signal,
           },
@@ -406,7 +427,9 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
       return null;
     }
   }
-  private unavailable(message = 'External service is unavailable'): ServiceUnavailableException {
+  private unavailable(
+    message = 'External service is unavailable',
+  ): ServiceUnavailableException {
     return new ServiceUnavailableException({
       error: 'KEYCLOAK_UNAVAILABLE',
       message,
@@ -447,7 +470,8 @@ export class FineractHttpClient implements FineractClientApi {
         method: 'POST',
       },
     );
-    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ kích hoạt Fineract client');
+    if (!response.ok)
+      throw this.unavailable('KhÃ´ng thá»ƒ kích hoạt Fineract client');
     return {
       activatedAt: new Date(),
       id: clientId,
@@ -472,7 +496,8 @@ export class FineractHttpClient implements FineractClientApi {
         method: 'POST',
       },
     );
-    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ tạo Fineract savings account');
+    if (!response.ok)
+      throw this.unavailable('KhÃ´ng thá»ƒ tạo Fineract savings account');
     const created = (await response.json()) as FineractSavingsAccountResponse;
     const id = created.savingsId ?? created.resourceId;
     if (!id) throw this.unavailable('Fineract không trả về savings account ID');
@@ -527,7 +552,8 @@ export class FineractHttpClient implements FineractClientApi {
     );
     if (!response.ok)
       throw this.unavailable('Không thể truy vấn Fineract client');
-    const data = (await response.json()) as FineractListResponse<FineractClientSummary>;
+    const data =
+      (await response.json()) as FineractListResponse<FineractClientSummary>;
     const client = data.pageItems?.[0];
     return client
       ? {
@@ -538,7 +564,8 @@ export class FineractHttpClient implements FineractClientApi {
           externalId: client.externalId,
           id: String(client.id),
           officeId: client.officeId ?? null,
-          status: client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+          status:
+            client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
         }
       : null;
   }
@@ -566,7 +593,8 @@ export class FineractHttpClient implements FineractClientApi {
     );
     if (!response.ok)
       throw this.unavailable('KhÃ´ng thể truy vấn Fineract savings account');
-    const data = (await response.json()) as FineractListResponse<FineractSavingsAccountSummary>;
+    const data =
+      (await response.json()) as FineractListResponse<FineractSavingsAccountSummary>;
     const account = data.pageItems?.find(
       (item) =>
         String(item.clientId) === clientId &&
@@ -590,9 +618,12 @@ export class FineractHttpClient implements FineractClientApi {
     const data = (await response.json()) as
       | FineractSavingsProductSummary[]
       | FineractListResponse<FineractSavingsProductSummary>;
-    const products = Array.isArray(data) ? data : data.pageItems ?? [];
+    const products = Array.isArray(data) ? data : (data.pageItems ?? []);
     return products
-      .filter((product) => product.active !== false && product.status?.value !== 'Closed')
+      .filter(
+        (product) =>
+          product.active !== false && product.status?.value !== 'Closed',
+      )
       .map((product) => ({
         id: String(product.id),
         name: product.name ?? `Savings product ${product.id}`,
@@ -607,7 +638,9 @@ export class FineractHttpClient implements FineractClientApi {
     if (!response.ok)
       throw this.unavailable('Không thể tải Fineract loan products');
     const products = (await response.json()) as FineractLoanProduct[];
-    return products.filter((product) => product.status === 'loanProduct.active');
+    return products.filter(
+      (product) => product.status === 'loanProduct.active',
+    );
   }
 
   private headers(): Record<string, string> {
@@ -658,17 +691,23 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     this.logger.log(
       `[RemoteEkycProvider] Reading front object from storage. FrontRef: ${input.frontDocumentReference}`,
     );
-    const front = await this.storage.readPrivateObject(input.frontDocumentReference);
-    
+    const front = await this.storage.readPrivateObject(
+      input.frontDocumentReference,
+    );
+
     this.logger.log(
       `[RemoteEkycProvider] Sending Front CCCD image to python eKYC service (/ekyc/frontID)...`,
     );
-    const frontResponse = await this.requestMultipart<PythonOcrPayload>('/ekyc/frontID', 'frontID', front);
+    const frontResponse = await this.requestMultipart<PythonOcrPayload>(
+      '/ekyc/frontID',
+      'frontID',
+      front,
+    );
     this.logger.log(
       `[RemoteEkycProvider] Front CCCD raw OCR response: ${JSON.stringify(frontResponse)}`,
     );
     const frontData = this.extractOcrData(frontResponse);
-    
+
     const extracted: Partial<ExtractedEkycData> = {
       citizenId: this.optionalText(frontData, ['id_number', 'idNumber']),
       dateOfBirth: this.parseOptionalDate(
@@ -695,25 +734,28 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     this.logger.log(
       `[RemoteEkycProvider] Reading back object from storage. BackRef: ${input.backDocumentReference}`,
     );
-    const back = await this.storage.readPrivateObject(input.backDocumentReference);
-    
+    const back = await this.storage.readPrivateObject(
+      input.backDocumentReference,
+    );
+
     this.logger.log(
       `[RemoteEkycProvider] Sending Back CCCD image to python eKYC service (/ekyc/backID)...`,
     );
-    const backResponse = await this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back);
+    const backResponse = await this.requestMultipart<PythonOcrPayload>(
+      '/ekyc/backID',
+      'backID',
+      back,
+    );
     this.logger.log(
       `[RemoteEkycProvider] Back CCCD raw OCR response: ${JSON.stringify(backResponse)}`,
     );
     const backData = this.extractOcrData(backResponse);
-    
+
     const extracted: Partial<ExtractedEkycData> = {
       issueDate: this.parseOptionalDate(
         this.optionalText(backData, ['issue_date', 'init_date']),
       ),
-      issuePlace: this.optionalText(backData, [
-        'issuing_authority',
-        'issuer',
-      ]),
+      issuePlace: this.optionalText(backData, ['issuing_authority', 'issuer']),
     };
     this.logger.log(
       `[RemoteEkycProvider] Extracted Back CCCD fields -> IssueDate: "${extracted.issueDate?.toISOString()}", IssuePlace: "${extracted.issuePlace}"`,
@@ -737,7 +779,11 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       `[RemoteEkycProvider] Sending Front CCCD image to python eKYC service (/ekyc/frontID)...`,
     );
     const [frontResponse, backResponse] = await Promise.all([
-      this.requestMultipart<PythonOcrPayload>('/ekyc/frontID', 'frontID', front),
+      this.requestMultipart<PythonOcrPayload>(
+        '/ekyc/frontID',
+        'frontID',
+        front,
+      ),
       this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back),
     ]);
     this.logger.log(
@@ -759,10 +805,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       issueDate: this.parseOptionalDate(
         this.optionalText(backData, ['issue_date', 'init_date']),
       ),
-      issuePlace: this.optionalText(backData, [
-        'issuing_authority',
-        'issuer',
-      ]),
+      issuePlace: this.optionalText(backData, ['issuing_authority', 'issuer']),
       nationality: this.optionalText(frontData, ['nationality']),
       permanentAddress: this.optionalText(frontData, [
         'place_of_residence',
@@ -806,21 +849,30 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       );
       this.rejected();
     }
-    const matchingPassed = typeof matching === 'boolean' ? matching : matching.matched === true;
-    const livenessPassed = typeof liveness === 'boolean' ? liveness : liveness.is_live === true;
-    const total = typeof matching === 'boolean' ? 1 : matching.total ?? 0;
-    const matchCount = typeof matching === 'boolean' ? (matching ? 1 : 0) : matching.match_count ?? 0;
+    const matchingPassed =
+      typeof matching === 'boolean' ? matching : matching.matched === true;
+    const livenessPassed =
+      typeof liveness === 'boolean' ? liveness : liveness.is_live === true;
+    const total = typeof matching === 'boolean' ? 1 : (matching.total ?? 0);
+    const matchCount =
+      typeof matching === 'boolean'
+        ? matching
+          ? 1
+          : 0
+        : (matching.match_count ?? 0);
     const failureReason = !livenessPassed
-      ? result.results?.error ?? 'Không xác thực được tính sống động của khuôn mặt.'
+      ? (result.results?.error ??
+        'Không xác thực được tính sống động của khuôn mặt.')
       : !matchingPassed
-        ? result.results?.error ?? 'Khuôn mặt chưa khớp với ảnh trên CCCD.'
+        ? (result.results?.error ?? 'Khuôn mặt chưa khớp với ảnh trên CCCD.')
         : undefined;
     this.logger.log(
       `[RemoteEkycProvider] Liveness result livenessPassed=${livenessPassed} ` +
         `faceMatched=${matchingPassed} portraitCount=${selfies.length}`,
     );
     return {
-      faceMatchScore: total > 0 ? (matchCount / total) * 100 : matchingPassed ? 100 : 0,
+      faceMatchScore:
+        total > 0 ? (matchCount / total) * 100 : matchingPassed ? 100 : 0,
       faceMatched: matchingPassed,
       failureReason,
       livenessPassed,
@@ -855,7 +907,11 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
   ): Promise<T> {
     return this.request<T>(path, () => {
       const form = new FormData();
-      form.append(field, new Blob([Buffer.from(file.body)], { type: file.contentType }), `${field}.jpg`);
+      form.append(
+        field,
+        new Blob([Buffer.from(file.body)], { type: file.contentType }),
+        `${field}.jpg`,
+      );
       return form;
     });
   }
@@ -866,9 +922,17 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
   ): Promise<PythonLivenessPayload> {
     return this.request<PythonLivenessPayload>('/ekyc/liveness', () => {
       const form = new FormData();
-      form.append('frontID', new Blob([Buffer.from(front.body)], { type: front.contentType }), 'front.jpg');
+      form.append(
+        'frontID',
+        new Blob([Buffer.from(front.body)], { type: front.contentType }),
+        'front.jpg',
+      );
       selfies.forEach((s, idx) => {
-        form.append('portraitImages', new Blob([Buffer.from(s.body)], { type: s.contentType }), `selfie_${idx + 1}.jpg`);
+        form.append(
+          'portraitImages',
+          new Blob([Buffer.from(s.body)], { type: s.contentType }),
+          `selfie_${idx + 1}.jpg`,
+        );
       });
       return form;
     });
@@ -894,7 +958,11 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         );
         if (response.status < 500) this.rejected();
       } catch (err) {
-        if (err instanceof BadRequestException || err instanceof ServiceUnavailableException) throw err;
+        if (
+          err instanceof BadRequestException ||
+          err instanceof ServiceUnavailableException
+        )
+          throw err;
         this.logger.error(
           `[RemoteEkycProvider] Network/fetch error on ${url} (Attempt ${attempt}/2):`,
           err instanceof Error ? err.stack : String(err),
@@ -946,11 +1014,17 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
   }
 
   private rejected(): never {
-    throw new BadRequestException({ error: 'EKYC_PROVIDER_REJECTED', message: 'eKYC verification data was rejected' });
+    throw new BadRequestException({
+      error: 'EKYC_PROVIDER_REJECTED',
+      message: 'eKYC verification data was rejected',
+    });
   }
 
   private unavailable(): ServiceUnavailableException {
-    return new ServiceUnavailableException({ error: 'EKYC_PROVIDER_UNAVAILABLE', message: 'Internal eKYC service is unavailable' });
+    return new ServiceUnavailableException({
+      error: 'EKYC_PROVIDER_UNAVAILABLE',
+      message: 'Internal eKYC service is unavailable',
+    });
   }
 
   private required(key: string): string {

@@ -1,7 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { PERMISSION_CODES } from '@infra/database/schemas/database.enums';
 import type { PermissionCode } from '@infra/database/schemas/database.enums';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'permissions', timestamps: true })
 export class PermissionDefinition extends PublicDocument {

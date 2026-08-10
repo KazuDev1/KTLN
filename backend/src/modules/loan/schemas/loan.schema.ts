@@ -2,7 +2,10 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 import { LOAN_STATUSES } from '@infra/database/schemas/database.enums';
 import type { LoanStatus } from '@infra/database/schemas/database.enums';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
@@ -57,6 +60,9 @@ export class Loan extends PublicDocument {
   submittedAt!: Date | null;
 
   @Prop({ default: null, type: Date })
+  termsSnapshottedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
   approvedAt!: Date | null;
 
   @Prop({ default: null, type: Date })
@@ -82,6 +88,9 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: Number })
   expectedNumberOfRepayments!: number;
+
+  @Prop({ default: null, type: String })
+  currency!: string | null;
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
@@ -93,5 +102,3 @@ LoanSchema.index(
     unique: true,
   },
 );
-
-

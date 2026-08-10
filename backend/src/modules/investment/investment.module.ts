@@ -10,7 +10,14 @@ import { InvestmentService } from './investment.service';
 @Module({
   controllers: [InvestmentController],
   exports: [InvestmentService],
-  imports: [AuthModule, DatabaseModule, LoanModule, MongooseModule.forFeature([{ name: Investment.name, schema: InvestmentSchema }])],
+  imports: [
+    AuthModule,
+    DatabaseModule,
+    LoanModule,
+    MongooseModule.forFeature([
+      { name: Investment.name, schema: InvestmentSchema },
+    ]),
+  ],
   providers: [InvestmentService],
 })
 export class InvestmentModule {}

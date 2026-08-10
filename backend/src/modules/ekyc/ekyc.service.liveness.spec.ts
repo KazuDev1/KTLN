@@ -3,18 +3,29 @@ import { EkycService } from './ekyc.service';
 describe('EkycService.liveness', () => {
   it('clears a previous face-verification success before a provider network error', async () => {
     const profiles = {
-      findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ id: 'profile-1' }) }),
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ id: 'profile-1' }),
+      }),
       updateOne: jest.fn().mockResolvedValue({}),
     };
     const sessions = {
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([{ id: 'session-1' }, { id: 'previous-session' }]),
+          exec: jest
+            .fn()
+            .mockResolvedValue([
+              { id: 'session-1' },
+              { id: 'previous-session' },
+            ]),
         }),
       }),
       findOne: jest.fn().mockReturnValue({
         sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ id: 'session-1', profileId: 'profile-1', providerSessionId: 'provider-1' }),
+          exec: jest.fn().mockResolvedValue({
+            id: 'session-1',
+            profileId: 'profile-1',
+            providerSessionId: 'provider-1',
+          }),
         }),
       }),
     };
@@ -22,15 +33,25 @@ describe('EkycService.liveness', () => {
       find: jest.fn().mockReturnValue({
         sort: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue([
-            { sessionId: 'previous-session', side: 'FRONT', storageReference: 'front-object' },
-            { sessionId: 'session-1', side: 'SELFIE', storageReference: 'selfie-object' },
+            {
+              sessionId: 'previous-session',
+              side: 'FRONT',
+              storageReference: 'front-object',
+            },
+            {
+              sessionId: 'session-1',
+              side: 'SELFIE',
+              storageReference: 'selfie-object',
+            },
           ]),
         }),
       }),
       updateOne: jest.fn().mockResolvedValue({}),
     };
     const provider = {
-      submitLiveness: jest.fn().mockRejectedValue(new Error('NETWORK_REQUEST_FAILED')),
+      submitLiveness: jest
+        .fn()
+        .mockRejectedValue(new Error('NETWORK_REQUEST_FAILED')),
     };
     const storage = {
       uploadEkycImage: jest.fn().mockResolvedValue({

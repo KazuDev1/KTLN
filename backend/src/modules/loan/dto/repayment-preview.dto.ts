@@ -35,4 +35,9 @@ export class RepaymentPreviewResponse {
 
   @ApiProperty({ type: [RepaymentPreviewInstallmentDto] })
   installments!: RepaymentPreviewInstallmentDto[];
+
+  @ApiProperty({
+    description: 'Cryptographic hash representing the canonical schedule',
+  })
+  previewFingerprint!: string;
 }

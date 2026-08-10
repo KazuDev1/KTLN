@@ -83,13 +83,25 @@ export class DevelopmentFineractClient implements FineractClientApi {
       minNumberOfRepayments: 3,
       maxNumberOfRepayments: 36,
       repaymentEvery: 1,
-      repaymentFrequencyType: { id: 2, code: 'repaymentFrequency.month', value: 'Months' },
+      repaymentFrequencyType: {
+        id: 2,
+        code: 'repaymentFrequency.periodMonths',
+        value: 'Months',
+      },
       interestRatePerPeriod: 1.5,
       minInterestRatePerPeriod: 1.0,
       maxInterestRatePerPeriod: 3.0,
-      interestRateFrequencyType: { id: 2, code: 'interestRateFrequency.month', value: 'Per month' },
-      amortizationType: { id: 1, code: 'amortizationType.equal.installments', value: 'Equal installments' },
-      interestType: { id: 1, code: 'interestType.flat', value: 'Flat' },
+      interestRateFrequencyType: {
+        id: 2,
+        code: 'interestRateFrequency.periodMonths',
+        value: 'Per Month',
+      },
+      amortizationType: {
+        id: 1,
+        code: 'amortizationType.equal.installments',
+        value: 'Equal installments',
+      },
+      interestType: { id: 0, code: 'interestType.flat', value: 'Flat' },
       status: 'loanProduct.active',
     },
     {
@@ -105,15 +117,31 @@ export class DevelopmentFineractClient implements FineractClientApi {
       minNumberOfRepayments: 6,
       maxNumberOfRepayments: 60,
       repaymentEvery: 1,
-      repaymentFrequencyType: { id: 2, code: 'repaymentFrequency.month', value: 'Months' },
+      repaymentFrequencyType: {
+        id: 2,
+        code: 'repaymentFrequency.periodMonths',
+        value: 'Months',
+      },
       interestRatePerPeriod: 1.2,
       minInterestRatePerPeriod: 0.8,
       maxInterestRatePerPeriod: 2.5,
-      interestRateFrequencyType: { id: 2, code: 'interestRateFrequency.month', value: 'Per month' },
-      amortizationType: { id: 1, code: 'amortizationType.equal.installments', value: 'Equal installments' },
-      interestType: { id: 0, code: 'interestType.declining.balance', value: 'Declining Balance' },
+      interestRateFrequencyType: {
+        id: 2,
+        code: 'interestRateFrequency.periodMonths',
+        value: 'Per Month',
+      },
+      amortizationType: {
+        id: 1,
+        code: 'amortizationType.equal.installments',
+        value: 'Equal installments',
+      },
+      interestType: {
+        id: 0,
+        code: 'interestType.declining.balance',
+        value: 'Declining Balance',
+      },
       status: 'loanProduct.active',
-    }
+    },
   ];
 
   activateClient(clientId: string): Promise<FineractClient> {
@@ -200,7 +228,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
       totalPrincipalExpected: input.principal,
       totalInterestCharged: 0,
       totalRepaymentExpected: input.principal,
-      periods: []
+      periods: [],
     };
   }
 }
