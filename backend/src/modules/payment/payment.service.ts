@@ -2,7 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
-import { Loan, Payment } from '@infra/database/schemas/database.schemas';
+import { Payment } from './schemas/payment.schema';
+import { Loan } from '../loan/schemas/loan.schema';
 import { CreateRepaymentDto } from './dto/create-repayment.dto';
 
 @Injectable()

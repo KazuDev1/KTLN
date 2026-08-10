@@ -13,10 +13,12 @@ import {
   User,
   RegistrationJob,
   UserDevice,
-  FineractClientMapping,
-  SavingsAccount,
+  PermissionDefinition,
+  RoleDefinition,
   SmartOtpCredential,
 } from '@infra/database/schemas/database.schemas';
+import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
+import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import type {
   FineractClientApi,

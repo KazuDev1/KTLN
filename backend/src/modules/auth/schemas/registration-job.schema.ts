@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { REGISTRATION_PROVISIONING_STATUSES } from '../database.enums';
-import type { RegistrationProvisioningStatus } from '../database.enums';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import { REGISTRATION_PROVISIONING_STATUSES } from '@infra/database/schemas/database.enums';
+import type { RegistrationProvisioningStatus } from '@infra/database/schemas/database.enums';
+import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'registration_jobs', timestamps: true })
 export class RegistrationJob extends PublicDocument {

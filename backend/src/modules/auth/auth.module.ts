@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { PASSWORD_HASHER } from '@common/utils/password-hasher.interface';
@@ -11,6 +12,13 @@ import { AuthController } from './auth.controller';
 import { DevelopmentAdminController } from './development-admin.controller';
 import { AuthService } from './auth.service';
 import { PermissionService } from './permission.service';
+import { SmartOtpCredential, SmartOtpCredentialSchema } from './schemas/smart-otp-credential.schema';
+import { UserDevice, UserDeviceSchema } from './schemas/user-device.schema';
+import { RegistrationJob, RegistrationJobSchema } from './schemas/registration-job.schema';
+import { P2pDevelopmentCredential, P2pDevelopmentCredentialSchema } from './schemas/p2p-development-credential.schema';
+import { RoleDefinition, RoleDefinitionSchema } from './schemas/role-definition.schema';
+import { PermissionDefinition, PermissionDefinitionSchema } from './schemas/permission-definition.schema';
+import { RefreshToken, RefreshTokenSchema } from './schemas/refresh-token.schema';
 
 @Module({
   controllers: [AuthController, DevelopmentAdminController],
@@ -19,6 +27,15 @@ import { PermissionService } from './permission.service';
     DatabaseModule,
     FirebaseModule,
     IntegrationsModule.register(),
+    MongooseModule.forFeature([
+      { name: SmartOtpCredential.name, schema: SmartOtpCredentialSchema },
+      { name: UserDevice.name, schema: UserDeviceSchema },
+      { name: RegistrationJob.name, schema: RegistrationJobSchema },
+      { name: P2pDevelopmentCredential.name, schema: P2pDevelopmentCredentialSchema },
+      { name: RoleDefinition.name, schema: RoleDefinitionSchema },
+      { name: PermissionDefinition.name, schema: PermissionDefinitionSchema },
+      { name: RefreshToken.name, schema: RefreshTokenSchema },
+    ]),
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({

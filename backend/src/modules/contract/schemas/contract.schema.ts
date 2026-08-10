@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { CONTRACT_STATUSES, CONTRACT_TYPES } from '../database.enums';
-import type { ContractStatus, ContractType } from '../database.enums';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import { CONTRACT_STATUSES, CONTRACT_TYPES } from '@infra/database/schemas/database.enums';
+import type { ContractStatus, ContractType } from '@infra/database/schemas/database.enums';
+import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'contracts', timestamps: true })
 export class Contract extends PublicDocument {

@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Schema as MongooseSchema } from 'mongoose';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'notifications', timestamps: true })
 export class Notification extends PublicDocument {

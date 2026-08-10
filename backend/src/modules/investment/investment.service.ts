@@ -10,7 +10,8 @@ import {
   scaledIntegerToDecimal,
   toDecimal128,
 } from '@common/utils/decimal.util';
-import { Investment, Loan } from '@infra/database/schemas/database.schemas';
+import { Investment } from './schemas/investment.schema';
+import { Loan } from '../loan/schemas/loan.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import { CreateInvestmentDto } from './dto/create-investment.dto';
 

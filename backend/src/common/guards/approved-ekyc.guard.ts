@@ -10,7 +10,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { REQUIRE_APPROVED_EKYC_KEY } from '@common/decorators/require-approved-ekyc.decorator';
 import { RequestWithUser } from '@common/interfaces/request-with-user.interface';
-import { User } from '@infra/database/schemas/database.schemas';
+import { User } from '@modules/users/schemas/user.schema';
 
 @Injectable()
 export class ApprovedEkycGuard implements CanActivate {

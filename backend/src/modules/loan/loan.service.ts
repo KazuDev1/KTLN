@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { decimalToSafeNumber, toDecimal128 } from '@common/utils/decimal.util';
-import { Loan } from '@infra/database/schemas/database.schemas';
+import { Loan } from './schemas/loan.schema';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { ReducingBalanceService } from './reducing-balance.service';
 
@@ -11,7 +11,7 @@ export class LoanService {
   constructor(
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
     private readonly reducingBalance: ReducingBalanceService,
-  ) {}
+  ) { }
 
   create(borrowerId: string, input: CreateLoanDto) {
     const amount = toDecimal128(input.amount);

@@ -1,8 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import { PAYMENT_STATUSES, PAYMENT_TYPES } from '../database.enums';
-import type { PaymentStatus, PaymentType } from '../database.enums';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import { PAYMENT_STATUSES, PAYMENT_TYPES } from '@infra/database/schemas/database.enums';
+import type { PaymentStatus, PaymentType } from '@infra/database/schemas/database.enums';
+import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'payments', timestamps: true })
 export class Payment extends PublicDocument {

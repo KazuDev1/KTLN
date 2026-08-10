@@ -13,14 +13,12 @@ import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { randomUUID } from 'crypto';
 import { Model } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
-import {
-  AuditLog,
-  EkycDocument,
-  EkycProfile,
-  EkycSession,
-  EkycWebhookEvent,
-  User,
-} from '@infra/database/schemas/database.schemas';
+import { AuditLog } from '@infra/database/schemas/database.schemas';
+import { EkycDocument } from './schemas/ekyc-document.schema';
+import { EkycProfile } from './schemas/ekyc-profile.schema';
+import { EkycSession } from './schemas/ekyc-session.schema';
+import { EkycWebhookEvent } from './schemas/ekyc-webhook-event.schema';
+import { User } from '@modules/users/schemas/user.schema';
 import {
   EkycDocumentSide,
   EkycStatus,

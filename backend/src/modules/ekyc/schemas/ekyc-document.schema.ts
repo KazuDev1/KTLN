@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { EKYC_DOCUMENT_SIDES } from '../database.enums';
-import type { EkycDocumentSide } from '../database.enums';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import { EKYC_DOCUMENT_SIDES } from '@infra/database/schemas/database.enums';
+import type { EkycDocumentSide } from '@infra/database/schemas/database.enums';
+import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'ekyc_documents', timestamps: true })
 export class EkycDocument extends PublicDocument {

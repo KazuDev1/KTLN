@@ -1,11 +1,8 @@
 import { Model } from 'mongoose';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
-import {
-  BorrowerProfile,
-  InvestorProfile,
-  P2pDevelopmentCredential,
-  User,
-} from '../schemas/database.schemas';
+import { BorrowerProfile } from '../../../modules/borrower/schemas/borrower-profile.schema';
+import { InvestorProfile } from '../../../modules/investor/schemas/investor-profile.schema';
+import { User } from '@modules/users/schemas/user.schema';
 
 export type DevelopmentUserSeedConfig = {
   borrowerEmail: string;
@@ -126,3 +123,4 @@ export async function seedDevelopmentUsers(
 
   return { createdOrUpdated: users.length };
 }
+import { P2pDevelopmentCredential } from '../../../modules/auth/schemas/p2p-development-credential.schema';

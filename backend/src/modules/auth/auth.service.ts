@@ -17,20 +17,18 @@ import { ClientSession, Model } from 'mongoose';
 import { PASSWORD_HASHER } from '@common/utils/password-hasher.interface';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
 import { normalizeVietnamesePhoneNumber } from '@common/utils/phone-number.util';
-import {
-  AuditLog,
-  BorrowerProfile,
-  InvestorProfile,
-  P2pDevelopmentCredential,
-  RefreshToken,
-  User,
-  UserDocument,
-  RegistrationJob,
-  UserDevice,
-  FineractClientMapping,
-  SavingsAccount,
-  SmartOtpCredential,
-} from '@infra/database/schemas/database.schemas';
+import { AuditLog } from '@infra/database/schemas/database.schemas';
+import { RefreshToken } from './schemas/refresh-token.schema';
+import { User, UserDocument } from '@modules/users/schemas/user.schema';
+import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
+import { InvestorProfile } from '../investor/schemas/investor-profile.schema';
+import { P2pDevelopmentCredential } from './schemas/p2p-development-credential.schema';
+import { RegistrationJob } from './schemas/registration-job.schema';
+import { UserDevice } from './schemas/user-device.schema';
+import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
+import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
+import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
+import { RoleDefinition } from './schemas/role-definition.schema';
 import { CustomerRoleCode } from '@infra/database/schemas/database.enums';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import {

@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { ROLE_CODES, PERMISSION_CODES } from '../database.enums';
-import type { RoleCode, PermissionCode } from '../database.enums';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import { ROLE_CODES, PERMISSION_CODES } from '@infra/database/schemas/database.enums';
+import type { RoleCode, PermissionCode } from '@infra/database/schemas/database.enums';
+import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'roles', timestamps: true })
 export class RoleDefinition extends PublicDocument {

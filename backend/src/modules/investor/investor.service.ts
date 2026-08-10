@@ -1,10 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import {
-  InvestorProfile,
-  User,
-} from '@infra/database/schemas/database.schemas';
+import { User } from '@modules/users/schemas/user.schema';
 import { UpdateInvestorProfileDto } from './dto/update-investor-profile.dto';
 
 @Injectable()
@@ -51,3 +48,4 @@ export class InvestorService {
     });
   }
 }
+import { InvestorProfile } from './schemas/investor-profile.schema';

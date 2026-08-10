@@ -16,6 +16,7 @@ import {
   validateEnv,
 } from '@config/index';
 import { LoggerModule } from '@common/logger';
+import { UsersModule } from '@modules/users/users.module';
 import { AuthModule } from '@modules/auth/auth.module';
 import { HealthModule } from '@modules/health/health.module';
 import { EkycModule } from '@modules/ekyc/ekyc.module';

@@ -13,7 +13,7 @@ import { LoanService } from './loan.service';
 @ApiTags('Loans')
 @Controller({ path: 'borrower/loans', version: '1' })
 export class LoanController {
-  constructor(private readonly service: LoanService) {}
+  constructor(private readonly service: LoanService) { }
 
   @Get()
   @Roles(P2pRole.BORROWER)

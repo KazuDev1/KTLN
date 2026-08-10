@@ -11,16 +11,18 @@ import type { PasswordHasher } from '@common/utils/password-hasher.interface';
 import {
   AuditLog,
   BorrowerProfile,
-  FineractClientMapping,
   InvestorProfile,
   P2pDevelopmentCredential,
   RefreshToken,
+  PermissionDefinition,
+  RoleDefinition,
   User,
   RegistrationJob,
-  SavingsAccount,
   SmartOtpCredential,
   UserDevice,
 } from '@infra/database/schemas/database.schemas';
+import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
+import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import type {
   FineractClientApi,

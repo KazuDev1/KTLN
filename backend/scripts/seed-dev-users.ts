@@ -2,16 +2,10 @@ import 'dotenv/config';
 import { createConnection } from 'mongoose';
 import { Pbkdf2PasswordHasher } from '../src/common/utils/pbkdf2-password-hasher.service';
 import { seedDevelopmentUsers } from '../src/infrastructure/database/seeds/development-users.seed';
-import {
-  BorrowerProfile,
-  BorrowerProfileSchema,
-  InvestorProfile,
-  InvestorProfileSchema,
-  P2pDevelopmentCredential,
-  P2pDevelopmentCredentialSchema,
-  User,
-  UserSchema,
-} from '../src/infrastructure/database/schemas/database.schemas';
+import { P2pDevelopmentCredential, P2pDevelopmentCredentialSchema } from '../src/modules/auth/schemas/p2p-development-credential.schema';
+import { BorrowerProfile, BorrowerProfileSchema } from '../src/modules/borrower/schemas/borrower-profile.schema';
+import { InvestorProfile, InvestorProfileSchema } from '../src/modules/investor/schemas/investor-profile.schema';
+import { User, UserSchema } from '../src/modules/users/schemas/user.schema';
 
 function assertNonProduction(): void {
   if (process.env.NODE_ENV === 'production') {
@@ -34,19 +28,19 @@ async function main(): Promise<void> {
   try {
     const result = await seedDevelopmentUsers(
       {
-        borrowerProfiles: connection.model(
+        borrowerProfiles: connection.model<BorrowerProfile>(
           BorrowerProfile.name,
           BorrowerProfileSchema,
         ),
-        credentials: connection.model(
+        credentials: connection.model<P2pDevelopmentCredential>(
           P2pDevelopmentCredential.name,
           P2pDevelopmentCredentialSchema,
         ),
-        investorProfiles: connection.model(
+        investorProfiles: connection.model<InvestorProfile>(
           InvestorProfile.name,
           InvestorProfileSchema,
         ),
-        users: connection.model(User.name, UserSchema),
+        users: connection.model<User>(User.name, UserSchema),
       },
       new Pbkdf2PasswordHasher(),
       {

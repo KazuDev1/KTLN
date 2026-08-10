@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { configureSchema } from '../base/base.schema';
+import { configureSchema } from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'development_credentials', timestamps: true })
 export class P2pDevelopmentCredential {

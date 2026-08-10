@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { PublicDocument, configureSchema } from '../base/base.schema';
+import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'ekyc_webhook_events', timestamps: true })
 export class EkycWebhookEvent extends PublicDocument {
