@@ -190,10 +190,15 @@ export function LoanApplyScreen() {
 
   const amountOptions = useMemo(() => {
     if (!selectedProduct) return [];
-    const min = selectedProduct.principal.min || 0;
-    const max = selectedProduct.principal.max || 0;
-    const def = selectedProduct.principal.default;
-    const step = max > 100000000 ? 50000000 : max >= 50000000 ? 10000000 : max > 10000000 ? 5000000 : 1000000;
+    const min = selectedProduct.effectiveMinPrincipal;
+    const max = selectedProduct.effectiveMaxPrincipal;
+    const def = Math.min(
+      Math.max(selectedProduct.principal.default, min),
+      max,
+    );
+    const span = max - min;
+    const base = 10 ** Math.floor(Math.log10(Math.max(span / 10, 1)));
+    const step = Math.max(1, Math.ceil(span / (10 * base)) * base);
     const opts = [];
     for (let val = min; val <= max; val += step) {
       opts.push({ value: String(val), label: formatVnd(val) });
@@ -615,7 +620,7 @@ export function LoanApplyScreen() {
                       {t('finance.loanApply.limit' as any)}
                     </AppText>
                     <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
-                      {formatVnd(p.principal.min || 0)} - {formatVnd(p.principal.max || 0)}
+                      {formatVnd(p.effectiveMinPrincipal)} - {formatVnd(p.effectiveMaxPrincipal)}
                     </AppText>
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -639,9 +644,11 @@ export function LoanApplyScreen() {
                 </View>
 
                 <AppButton
+                  disabled={!p.eligibleForProduct}
                   onPress={() => {
+                    if (!p.eligibleForProduct) return;
                     setSelectedProductId(p.id);
-                    setAmount(String(p.principal.default || p.principal.min || ''));
+                    setAmount(String(Math.min(Math.max(p.principal.default, p.effectiveMinPrincipal), p.effectiveMaxPrincipal)));
                     setTermMonths(String(p.term.default || p.term.min || ''));
                     setRequestedInterestRate(String(p.interest.default || p.interest.min || ''));
                     const d = new Date();
@@ -649,7 +656,9 @@ export function LoanApplyScreen() {
                     setExpectedDisbursementDate(d.toISOString().split('T')[0]);
                   }}
                 >
-                  {t('finance.loanApply.chooseThisProduct' as any)}
+                  {p.eligibleForProduct
+                    ? t('finance.loanApply.chooseThisProduct' as any)
+                    : t('finance.loanApply.unavailableProduct' as any)}
                 </AppButton>
               </View>
             )})}
@@ -716,7 +725,7 @@ export function LoanApplyScreen() {
               value={purpose}
             />
             <FormSelect
-              helperText={`${t('finance.loanApply.form.limitHelper' as any)}: ${formatVnd(selectedProduct.principal.min || 0)} \u2013 ${formatVnd(selectedProduct.principal.max || 0)}`}
+              helperText={`${t('finance.loanApply.form.limitHelper' as any)}: ${formatVnd(selectedProduct.effectiveMinPrincipal)} \u2013 ${formatVnd(selectedProduct.effectiveMaxPrincipal)}`}
               label={t('finance.loanApply.form.amount' as any)}
               onSelect={setAmount}
               options={amountOptions}

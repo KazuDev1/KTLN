@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { LoanService } from './loan.service';
-import { MIN_LOAN_ELIGIBILITY_CREDIT_SCORE } from './loan.constants';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { Loan } from './schemas/loan.schema';
@@ -19,6 +18,7 @@ import { CREDIT_SCORING_PORT } from '@integrations/credit-scoring.port';
 import { NotificationService } from '@modules/notification/notification.service';
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { Payment } from '@modules/payment/schemas/payment.schema';
+import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -31,6 +31,7 @@ describe('LoanService', () => {
   let auditLogsModel: any;
   let notificationService: any;
   let paymentModel: any;
+  let creditScoreService: any;
 
   beforeEach(async () => {
     userModel = {
@@ -96,6 +97,14 @@ describe('LoanService', () => {
           Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) }),
         ),
     };
+    creditScoreService = {
+      getCreditProfile: jest.fn(async (userId: string) => {
+        const profile = await profileModel.findOne({ userId }).lean().exec();
+        const score = profile?.creditScore ?? 500;
+        const band = score >= 403 && score <= 706 && score !== 402 && score !== 707 ? { maxLoanAmount: score >= 645 ? 200000000 : score >= 606 ? 150000000 : score >= 572 ? 100000000 : score >= 545 ? 50000000 : score >= 480 ? 20000000 : score >= 455 ? 5000000 : 0 } : null;
+        return { score, band, maxLoanAmount: band?.maxLoanAmount ?? 0, debtGroup: profile?.debtGroup ?? null };
+      }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -116,6 +125,7 @@ describe('LoanService', () => {
         { provide: ReducingBalanceService, useValue: {} },
         { provide: FineractService, useValue: fineractService },
         { provide: NotificationService, useValue: notificationService },
+        { provide: CreditScoreService, useValue: creditScoreService },
       ],
     }).compile();
 
@@ -133,7 +143,7 @@ describe('LoanService', () => {
   const baseProfile = {
     userId: 'user-1',
     debtGroup: 1,
-    creditScore: MIN_LOAN_ELIGIBILITY_CREDIT_SCORE, // eligible
+    creditScore: 500, // default FAIR score
   };
 
   const sampleFineractProduct = {
@@ -142,9 +152,9 @@ describe('LoanService', () => {
     shortName: 'SFP',
     description: 'A sample product',
     currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
-    principal: 10000,
-    minPrincipal: 1000,
-    maxPrincipal: 50000,
+    principal: 10000000,
+    minPrincipal: 100000,
+    maxPrincipal: 50000000,
     numberOfRepayments: 12,
     minNumberOfRepayments: 6,
     maxNumberOfRepayments: 24,
@@ -175,7 +185,7 @@ describe('LoanService', () => {
   describe('listProducts', () => {
     beforeEach(() => {
       userModel.exec.mockResolvedValue({ ...baseUser });
-      profileModel.exec.mockResolvedValue({ ...baseProfile });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
     });
 
     it('1. Borrower l?y du?c danh sÃ¡ch products + 2. Fineract product du?c mapping dÃºng', async () => {
@@ -199,10 +209,78 @@ describe('LoanService', () => {
       const products = await service.listProducts('user-1');
 
       expect(products[0].principal).toEqual({
-        default: 10000,
-        min: 1000,
-        max: 50000,
+        default: 10000000,
+        min: 100000,
+        max: 50000000,
       });
+    });
+
+    it('returns effective limits without overwriting Fineract product limits', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
+      fineractService.listLoanProducts.mockResolvedValue([
+        {
+          ...sampleFineractProduct,
+          minPrincipal: 100000,
+          maxPrincipal: 100000000,
+        },
+        {
+          ...sampleFineractProduct,
+          id: 100,
+          shortName: 'HOME',
+          minPrincipal: 100000000,
+          maxPrincipal: 5000000000,
+        },
+      ]);
+
+      const [consumer, home] = await service.listProducts('user-1');
+      expect(consumer).toMatchObject({
+        minPrincipal: 100000,
+        maxPrincipal: 100000000,
+        borrowerMinPrincipal: 100000,
+        borrowerMaxPrincipal: 20000000,
+        effectiveMinPrincipal: 100000,
+        effectiveMaxPrincipal: 20000000,
+        eligibleForProduct: true,
+      });
+      expect(home).toMatchObject({
+        effectiveMinPrincipal: 100000000,
+        effectiveMaxPrincipal: 20000000,
+        eligibleForProduct: false,
+      });
+    });
+
+    it('uses internal creditScore 400, not an unrelated AI score of 450', async () => {
+      profileModel.exec.mockResolvedValue({
+        ...baseProfile,
+        creditScore: 500,
+        aiRiskScore: 450,
+      });
+      fineractService.listLoanProducts.mockResolvedValue([
+        {
+          ...sampleFineractProduct,
+          minPrincipal: 100000,
+          maxPrincipal: 100000000,
+        },
+      ]);
+
+      const [product] = await service.listProducts('user-1');
+      expect(product.borrowerMaxPrincipal).toBe(20000000);
+      expect(product.effectiveMaxPrincipal).toBe(20000000);
+    });
+
+    it('keeps the stricter Fineract product minimum and maximum', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
+      fineractService.listLoanProducts.mockResolvedValue([
+        {
+          ...sampleFineractProduct,
+          minPrincipal: 20000000,
+          maxPrincipal: 30000000,
+        },
+      ]);
+
+      const [product] = await service.listProducts('user-1');
+      expect(product.effectiveMinPrincipal).toBe(20000000);
+      expect(product.effectiveMaxPrincipal).toBe(30000000);
     });
 
     it('4. interest configuration mapping dÃºng', async () => {
@@ -297,7 +375,7 @@ describe('LoanService', () => {
   describe('createDraft', () => {
     const draftInput = {
       loanProductId: 99,
-      amount: 15000,
+      amount: 150000,
       termMonths: 12,
       requestedInterestRate: 1.5,
       purpose: 'MEDICAL',
@@ -309,7 +387,7 @@ describe('LoanService', () => {
 
     beforeEach(() => {
       userModel.exec.mockResolvedValue({ ...baseUser });
-      profileModel.exec.mockResolvedValue({ ...baseProfile });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
 
       mockLoanModel = {
         create: jest
@@ -340,14 +418,12 @@ describe('LoanService', () => {
       expect(mockLoanModel.create).toHaveBeenCalled();
     });
 
-    /*
     it('2. borrower no longer eligible -> rejected', async () => {
       profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 200 }); // too low
       await expect(
         service.createDraft('user-1', draftInput as any),
       ).rejects.toThrow('Borrower is not eligible');
     });
-    */
 
     it('3. product does not exist -> rejected', async () => {
       fineractService.listLoanProducts.mockResolvedValue([]);
@@ -368,7 +444,7 @@ describe('LoanService', () => {
     it('5. amount == min -> valid', async () => {
       await service.createDraft('user-1', {
         ...draftInput,
-        amount: 1000,
+        amount: 100000,
       });
       expect(mockLoanModel.create).toHaveBeenCalled();
     });
@@ -376,21 +452,40 @@ describe('LoanService', () => {
     it('6. amount == max -> valid', async () => {
       await service.createDraft('user-1', {
         ...draftInput,
-        amount: 50000,
+        amount: 50000000,
       });
       expect(mockLoanModel.create).toHaveBeenCalled();
     });
 
     it('7. amount below min -> rejected', async () => {
       await expect(
-        service.createDraft('user-1', { ...draftInput, amount: 999 } as any),
-      ).rejects.toThrow('Loan amount is outside allowed limits');
+        service.createDraft('user-1', { ...draftInput, amount: 99999 } as any),
+      ).rejects.toThrow('Loan amount exceeds the current P2P Credit Score limit.');
     });
 
     it('8. amount above max -> rejected', async () => {
       await expect(
-        service.createDraft('user-1', { ...draftInput, amount: 50001 } as any),
-      ).rejects.toThrow('Loan amount is outside allowed limits');
+        service.createDraft('user-1', {
+          ...draftInput,
+          amount: 50000001,
+        } as any),
+      ).rejects.toThrow('Loan amount exceeds the current P2P Credit Score limit.');
+    });
+
+    it('rejects a manually posted amount above the personalized limit', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
+      await expect(
+        service.createDraft('user-1', {
+          ...draftInput,
+          amount: 21000000,
+        } as any),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          error: 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT',
+          creditLimit: 20000000,
+          effectiveLimit: 20000000,
+        }),
+      });
     });
 
     it('9. valid term -> pass', async () => {
@@ -520,11 +615,11 @@ describe('LoanService', () => {
   });
 
   describe('checkEligibility', () => {
-    it(`1. BORROWER + VERIFIED + PIN + no severe debt + score >= ${MIN_LOAN_ELIGIBILITY_CREDIT_SCORE} => eligible`, async () => {
+    it('1. BORROWER + VERIFIED + PIN + no severe debt + valid score => eligible', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
       profileModel.exec.mockResolvedValue({
         ...baseProfile,
-        creditScore: MIN_LOAN_ELIGIBILITY_CREDIT_SCORE,
+        creditScore: 500,
       });
 
       const result = await service.checkEligibility('user-1');
@@ -532,24 +627,22 @@ describe('LoanService', () => {
       expect(result.reasons).toHaveLength(0);
     });
 
-    it('2. score = 322 => eligible', async () => {
+    it('2. score = 500 => eligible', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
-      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 322 });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
 
       const result = await service.checkEligibility('user-1');
       expect(result.eligible).toBe(true);
     });
 
-    /*
-    it('3. score = 321 => not eligible', async () => {
+    it('3. score = 454 => not eligible because the limit is zero', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
-      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 321 });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 454 });
 
       const result = await service.checkEligibility('user-1');
       expect(result.eligible).toBe(false);
-      expect(result.reasons).toContain('CREDIT_SCORE_TOO_LOW');
+      expect(result.reasons).toContain('CREDIT_SCORE_INSUFFICIENT');
     });
-    */
 
     it('4. INVESTOR => not eligible', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser, roles: ['INVESTOR'] });
@@ -581,7 +674,6 @@ describe('LoanService', () => {
       expect(result.reasons).toContain('TRANSACTION_PIN_NOT_CONFIGURED');
     });
 
-    /*
     it('7. current Debt Group 3 => not eligible', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
       profileModel.exec.mockResolvedValue({ ...baseProfile, debtGroup: 3 });
@@ -608,7 +700,6 @@ describe('LoanService', () => {
       expect(result.eligible).toBe(false);
       expect(result.reasons).toContain('SEVERE_DELINQUENCY');
     });
-    */
 
     it('10. current Debt Group 2 => does not trigger severe-debt block', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
@@ -619,7 +710,6 @@ describe('LoanService', () => {
       expect(result.reasons).not.toContain('SEVERE_DELINQUENCY');
     });
 
-    /*
     it('11. missing risk data => correct system/business behavior', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
       profileModel.exec.mockResolvedValue({ ...baseProfile, debtGroup: null });
@@ -629,7 +719,7 @@ describe('LoanService', () => {
       expect(result.reasons).toContain('RISK_DATA_UNAVAILABLE');
     });
 
-    it('12. missing credit score => correct behavior', async () => {
+    it('12. missing credit score defaults to the neutral score', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
       profileModel.exec.mockResolvedValue({
         ...baseProfile,
@@ -637,10 +727,8 @@ describe('LoanService', () => {
       });
 
       const result = await service.checkEligibility('user-1');
-      expect(result.eligible).toBe(false);
-      expect(result.reasons).toContain('CREDIT_SCORE_UNAVAILABLE');
+      expect(result.eligible).toBe(true);
     });
-    */
 
     it('13. disabled user => correct behavior if applicable', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser, status: 'BANNED' });
@@ -667,6 +755,14 @@ describe('LoanService', () => {
         eligible: true,
         reasons: [],
       });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
+      creditScoringPort.scoreLoan.mockResolvedValue({
+        score: 450,
+        probabilityOfDefault: 0.1,
+        riskLevel: 'LOW',
+        recommendation: 'REVIEW',
+        modelVersion: 'dev-mock-v1',
+      });
 
       loanModel.findOne.mockResolvedValue({
         _id: 'draft-1',
@@ -689,6 +785,8 @@ describe('LoanService', () => {
         {
           id: 1,
           status: 'loanProduct.active',
+          minPrincipal: 100000,
+          maxPrincipal: 100000000,
           interestRatePerPeriod: 1.5,
           minInterestRatePerPeriod: 1.0,
           maxInterestRatePerPeriod: 2.0,
@@ -737,6 +835,27 @@ describe('LoanService', () => {
           previewFingerprint: 'MOCK_FINGERPRINT',
         }),
       ).rejects.toThrow('Borrower is no longer eligible');
+    });
+
+    it('rejects a draft when the current borrower limit decreases before submit', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
+      loanModel.findOne.mockResolvedValue({
+        _id: 'draft-1', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        amount: 21000000, termMonths: 6, expectedNumberOfRepayments: 6,
+        expectedDisbursementDate: new Date(), receivingAccountId: 'acc-1', acceptedInterestRatePerPeriod: 1.5,
+      });
+
+      await expect(
+        service.submitLoan('user-1', 'draft-1', {
+          previewFingerprint: 'MOCK_FINGERPRINT',
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          error: 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT',
+          effectiveLimit: 20000000,
+        }),
+      });
+      expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
 
     it('should fail if preview is stale', async () => {
@@ -840,7 +959,7 @@ describe('LoanService', () => {
         lean: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue({
             userId: 'user-1',
-            creditScore: 322,
+            creditScore: 500,
           }),
         }),
       });
@@ -858,7 +977,7 @@ describe('LoanService', () => {
 
       // Verify port was called
       expect(creditScoringPort.scoreLoan).toHaveBeenCalledWith('draft-1', {
-        creditScore: 322,
+        creditScore: 500,
         amount: 10000000,
         termMonths: 12,
         purpose: 'Education',

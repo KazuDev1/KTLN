@@ -26,4 +26,5 @@ export class BorrowerController {
   ) {
     return this.service.updateProfile(user.id, input);
   }
+
 }

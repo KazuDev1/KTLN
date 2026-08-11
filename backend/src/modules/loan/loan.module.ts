@@ -22,6 +22,7 @@ import { LoanController } from './loan.controller';
 import { StaffLoanController } from './staff-loan.controller';
 import { LoanService } from './loan.service';
 import { ReducingBalanceService } from './reducing-balance.service';
+import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
 
 @Module({
   controllers: [LoanController, StaffLoanController],
@@ -32,6 +33,7 @@ import { ReducingBalanceService } from './reducing-balance.service';
     FineractModule,
     NotificationModule,
     IntegrationsModule.register(),
+    CreditScoreModule,
     MongooseModule.forFeature([
       { name: Loan.name, schema: LoanSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },

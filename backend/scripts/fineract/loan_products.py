@@ -18,7 +18,7 @@ LOAN_PRODUCTS = [
         "inMultiplesOf": 1,
         
         "principal": 20000000,
-        "minPrincipal": 5000000,
+        "minPrincipal": 100000,
         "maxPrincipal": 100000000,
         
         "numberOfRepayments": 12,

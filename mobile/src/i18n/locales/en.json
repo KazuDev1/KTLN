@@ -76,7 +76,26 @@
     "wallet": "Funding",
     "transactions": "Transactions",
     "ekyc": "eKYC",
-    "profile": "Profile"
+    "profile": "Profile",
+    "creditScore": "Credit Score"
+  },
+  "creditScore": {
+    "yourScore": "Your credit score",
+    "currentLimit": "Current borrowing limit",
+    "debtGroup": "Current debt group:",
+    "eligible": "Eligible to apply for a loan",
+    "ineligible": "Not currently eligible to apply for a new loan",
+    "nextBand": "Next band",
+    "pointsToNext": "Points needed",
+    "howUsed": "How is your credit score used?",
+    "explanation": "Your P2P Credit Score reflects your platform trust based on borrowing and repayment history.",
+    "disclaimer": "This is the platform's internal credit score, not an official CIC score.",
+    "bands": "Credit score bands",
+    "title": "Credit Score",
+    "subtitle": "Your current credit score",
+    "borrowingLimit": "Current Borrowing Limit",
+    "missing": "Credit score not available",
+    "minInfo": "P2P Credit Score ranges from 403 to 706"
   },
   "home": {
     "title": "Lending overview",
@@ -230,6 +249,7 @@
       "interestRate": "Interest Rate",
       "term": "Term",
       "chooseThisProduct": "Select this package",
+      "unavailableProduct": "You are not eligible for this product yet",
       "frequency": {
         "month": "month",
         "year": "year",

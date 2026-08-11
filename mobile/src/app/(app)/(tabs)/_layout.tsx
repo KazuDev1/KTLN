@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { BriefcaseBusiness, Compass, Home, ListChecks, ShieldCheck, UserRound } from 'lucide-react-native';
+import { BriefcaseBusiness, Compass, Home, ListChecks, ShieldCheck, UserRound, Gauge } from 'lucide-react-native';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -10,6 +10,7 @@ export default function AppTabsLayout() {
   const { t } = useI18n();
   const role = useAuthStore((state) => state.currentUser?.role);
   const isInvestor = role === 'investor';
+  const isBorrower = role === 'borrower';
 
   return (
     <Tabs
@@ -53,6 +54,15 @@ export default function AppTabsLayout() {
         options={{
           title: t('tabs.transactions'),
           tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="credit-score"
+        options={{
+          href: isBorrower ? '/credit-score' : null,
+          title: t('tabs.creditScore' as any) || 'Điểm tín dụng',
+          tabBarLabel: 'Tín dụng',
+          tabBarIcon: ({ color, size }) => <Gauge color={color} size={size} />,
         }}
       />
       <Tabs.Screen

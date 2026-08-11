@@ -41,6 +41,52 @@ export class LoanProductResponse {
   @ApiProperty()
   principal!: ValueConstraintDto;
 
+  @ApiProperty({
+    description: 'Absolute Fineract product minimum principal',
+    example: 100000,
+  })
+  minPrincipal!: number;
+
+  @ApiProperty({
+    description: 'Absolute Fineract product maximum principal',
+    example: 100000000,
+  })
+  maxPrincipal!: number;
+
+  @ApiProperty({
+    description:
+      'Minimum principal permitted by the current borrower DEV policy',
+    example: 100000,
+  })
+  borrowerMinPrincipal!: number;
+
+  @ApiProperty({
+    description:
+      'Maximum principal permitted by the current borrower DEV policy',
+    example: 5000000,
+  })
+  borrowerMaxPrincipal!: number;
+
+  @ApiProperty({
+    description:
+      'Minimum principal available after product and borrower limits are intersected',
+    example: 100000,
+  })
+  effectiveMinPrincipal!: number;
+
+  @ApiProperty({
+    description:
+      'Maximum principal available after product and borrower limits are intersected',
+    example: 5000000,
+  })
+  effectiveMaxPrincipal!: number;
+
+  @ApiProperty({
+    description:
+      'Whether the borrower has an available principal range for this product',
+  })
+  eligibleForProduct!: boolean;
+
   @ApiProperty()
   term!: ValueConstraintDto;
 

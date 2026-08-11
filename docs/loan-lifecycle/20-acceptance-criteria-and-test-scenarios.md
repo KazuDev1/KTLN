@@ -6,7 +6,7 @@
 | `AC-002` | Người vay chưa được duyệt eKYC | Bắt đầu hoặc nộp hồ sơ vay | Bị hệ thống chặn lại |
 | `AC-003` | Người vay chưa cài đặt mã PIN | Bắt đầu hoặc nộp hồ sơ vay | Bị hệ thống chặn lại |
 | `AC-004` | Người vay thuộc Nhóm nợ 3 trở lên | Bắt đầu hoặc nộp hồ sơ vay | Bị hệ thống chặn lại |
-| `AC-005` | Điểm tín dụng dưới 322 | Bắt đầu hoặc nộp hồ sơ vay | Bị hệ thống chặn lại |
+| `AC-005` | P2P Credit Score 403–454 (hạn mức 0) | Bắt đầu hoặc nộp hồ sơ vay | Bị hệ thống chặn lại |
 | `AC-006` | Sản phẩm vay không hoạt động/không hợp lệ | Xem trước hoặc nộp hồ sơ | Bị hệ thống từ chối |
 | `AC-007` | Số tiền hoặc kỳ hạn vượt quá giới hạn | Xem trước hoặc nộp hồ sơ | Báo lỗi thông tin trường dữ liệu |
 | `AC-008` | Bản nháp hợp lệ | Yêu cầu xem trước lịch trả nợ | Hiển thị bản dự kiến lịch trả nợ |

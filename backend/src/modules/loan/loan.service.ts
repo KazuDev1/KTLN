@@ -17,7 +17,6 @@ import { ReducingBalanceService } from './reducing-balance.service';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
 import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
-import { MIN_LOAN_ELIGIBILITY_CREDIT_SCORE } from './loan.constants';
 import * as crypto from 'crypto';
 import { User } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
@@ -28,6 +27,8 @@ import { NotificationService } from '@modules/notification/notification.service'
 import { Payment } from '@modules/payment/schemas/payment.schema';
 import { CREDIT_SCORING_PORT } from '@integrations/credit-scoring.port';
 import type { CreditScoringPort } from '@integrations/credit-scoring.port';
+import type { FineractLoanProduct } from '@integrations/integration.types';
+import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 
 const DEV_DEBT_GROUP_POLICY = {
   GROUP_1_MAX_DPD: 9,
@@ -99,7 +100,49 @@ export class LoanService {
     private readonly reducingBalance: ReducingBalanceService,
     private readonly fineract: FineractService,
     private readonly notifications: NotificationService,
+    private readonly creditScore: CreditScoreService,
   ) {}
+
+  private async getEffectiveBorrowingLimit(
+    borrowerId: string,
+    product: FineractLoanProduct,
+  ) {
+    if (product.minPrincipal == null || product.maxPrincipal == null) {
+      throw new InternalServerErrorException(
+        'LOAN_PRODUCT_CONFIGURATION_INVALID',
+      );
+    }
+
+    const creditProfile = await this.creditScore.getCreditProfile(borrowerId);
+    if (!creditProfile.band) throw new BadRequestException({ error: 'CREDIT_SCORE_INVALID', message: 'P2P Credit Score is outside the supported range.' });
+    const effectiveMinPrincipal = product.minPrincipal;
+    const effectiveMaxPrincipal = Math.min(product.maxPrincipal, creditProfile.maxLoanAmount);
+
+    return {
+      creditScore: creditProfile.score,
+      borrowerMinPrincipal: product.minPrincipal,
+      borrowerMaxPrincipal: creditProfile.maxLoanAmount,
+      effectiveMinPrincipal,
+      effectiveMaxPrincipal,
+      eligibleForProduct: effectiveMinPrincipal <= effectiveMaxPrincipal,
+    };
+  }
+
+  private throwAmountOutsideEligibleLimit(limit: {
+    creditScore: number;
+    borrowerMaxPrincipal: number;
+    effectiveMinPrincipal: number;
+    effectiveMaxPrincipal: number;
+  }, requestedAmount: number, productMaxPrincipal: number): never {
+    throw new BadRequestException({
+      error: 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT',
+      message: 'Loan amount exceeds the current P2P Credit Score limit.',
+      requestedAmount,
+      creditLimit: limit.borrowerMaxPrincipal,
+      productLimit: productMaxPrincipal,
+      effectiveLimit: limit.effectiveMaxPrincipal,
+    });
+  }
 
   async createDraft(borrowerId: string, input: CreateLoanDto) {
     const eligibility = await this.checkEligibility(borrowerId);
@@ -115,17 +158,16 @@ export class LoanService {
       throw new NotFoundException('Loan product not found or inactive');
     }
 
-    if (product.minPrincipal == null || product.maxPrincipal == null) {
-      throw new InternalServerErrorException(
-        'LOAN_PRODUCT_CONFIGURATION_INVALID',
-      );
-    }
-
+    const effectiveLimit = await this.getEffectiveBorrowingLimit(
+      borrowerId,
+      product,
+    );
     if (
-      input.amount < product.minPrincipal ||
-      input.amount > product.maxPrincipal
+      !effectiveLimit.eligibleForProduct ||
+      input.amount < effectiveLimit.effectiveMinPrincipal ||
+      input.amount > effectiveLimit.effectiveMaxPrincipal
     ) {
-      throw new BadRequestException('Loan amount is outside allowed limits');
+      this.throwAmountOutsideEligibleLimit(effectiveLimit, input.amount, product.maxPrincipal!);
     }
 
     if (
@@ -283,12 +325,16 @@ export class LoanService {
     }
 
     const principal = Number(loan.amount.toString());
-
+    const effectiveLimit = await this.getEffectiveBorrowingLimit(
+      borrowerId,
+      product,
+    );
     if (
-      principal < (product.minPrincipal || 0) ||
-      principal > (product.maxPrincipal || Infinity)
+      !effectiveLimit.eligibleForProduct ||
+      principal < effectiveLimit.effectiveMinPrincipal ||
+      principal > effectiveLimit.effectiveMaxPrincipal
     ) {
-      throw new BadRequestException('Amount is outside allowed product limits');
+      this.throwAmountOutsideEligibleLimit(effectiveLimit, principal, product.maxPrincipal!);
     }
 
     const acceptedRate = Number(loan.acceptedInterestRatePerPeriod.toString());
@@ -300,7 +346,8 @@ export class LoanService {
     ) {
       throw new BadRequestException({
         error: 'LOAN_PREVIEW_STALE',
-        message: 'Product interest rate limits have changed. Re-preview required.',
+        message:
+          'Product interest rate limits have changed. Re-preview required.',
       });
     }
 
@@ -424,10 +471,7 @@ export class LoanService {
           currency: product.currency?.code,
           annualInterestRate: toDecimal128(annualRate, 4),
           expectedNumberOfRepayments,
-          acceptedInterestRatePerPeriod: toDecimal128(
-            acceptedRate,
-            4,
-          ),
+          acceptedInterestRatePerPeriod: toDecimal128(acceptedRate, 4),
           productInterestRateFrequencyType:
             product.interestRateFrequencyType?.code ?? '',
           productAmortizationType: product.amortizationType?.code ?? '',
@@ -602,7 +646,9 @@ export class LoanService {
         loan.expectedNumberOfRepayments || product.numberOfRepayments,
       repaymentEvery: product.repaymentEvery,
       repaymentFrequencyType: product.repaymentFrequencyType?.id,
-      interestRatePerPeriod: Number(loan.acceptedInterestRatePerPeriod.toString()),
+      interestRatePerPeriod: Number(
+        loan.acceptedInterestRatePerPeriod.toString(),
+      ),
       amortizationType: product.amortizationType?.id,
       interestType: product.interestType?.id,
       interestCalculationPeriodType: 1, // Same as repayment period
@@ -641,7 +687,9 @@ export class LoanService {
         loan.expectedNumberOfRepayments || product.numberOfRepayments,
       repaymentEvery: product.repaymentEvery,
       repaymentFrequencyType: product.repaymentFrequencyType?.code,
-      interestRatePerPeriod: Number(loan.acceptedInterestRatePerPeriod.toString()),
+      interestRatePerPeriod: Number(
+        loan.acceptedInterestRatePerPeriod.toString(),
+      ),
       interestRateFrequencyType: product.interestRateFrequencyType?.code,
       interestType: product.interestType?.code,
       amortizationType: product.amortizationType?.code,
@@ -663,7 +711,9 @@ export class LoanService {
     return {
       draftId,
       principal,
-      acceptedInterestRatePerPeriod: Number(loan.acceptedInterestRatePerPeriod.toString()),
+      acceptedInterestRatePerPeriod: Number(
+        loan.acceptedInterestRatePerPeriod.toString(),
+      ),
       annualInterestRate: Number(loan.annualInterestRate.toString()),
       totalInterest: scheduleResponse.totalInterestCharged || 0,
       totalRepayment: scheduleResponse.totalRepaymentExpected || 0,
@@ -734,7 +784,6 @@ export class LoanService {
 
     // Debt Group 3+ / Severe current delinquency
     // TODO: Bỏ comment khi làm xong tính năng Credit Score / Risk Data
-    /*
     if (
       !profile ||
       profile.debtGroup === null ||
@@ -745,17 +794,12 @@ export class LoanService {
       reasons.push('SEVERE_DELINQUENCY');
     }
 
-    if (
-      !profile ||
-      profile.creditScore === null ||
-      profile.creditScore === undefined
-    ) {
-      reasons.push('CREDIT_SCORE_UNAVAILABLE');
-    } else if (profile.creditScore < MIN_LOAN_ELIGIBILITY_CREDIT_SCORE) {
-      reasons.push('CREDIT_SCORE_TOO_LOW');
+    if (!profile) reasons.push('CREDIT_SCORE_INVALID');
+    else {
+      const creditProfile = await this.creditScore.getCreditProfile(borrowerId);
+      if (!creditProfile.band) reasons.push('CREDIT_SCORE_INVALID');
+      else if (creditProfile.maxLoanAmount <= 0) reasons.push('CREDIT_SCORE_INSUFFICIENT');
     }
-    */
-
     return {
       eligible: reasons.length === 0,
       reasons,
@@ -770,33 +814,57 @@ export class LoanService {
       return [];
     }
 
+    const creditProfile = await this.creditScore.getCreditProfile(borrowerId);
+    if (!creditProfile.band) return [];
+
     const fineractProducts = await this.fineract.listLoanProducts();
-    return fineractProducts.map((p) => ({
-      id: p.id,
-      name: p.name,
-      shortName: p.shortName,
-      description: p.description,
-      currency: p.currency,
-      principal: {
-        default: p.principal,
-        min: p.minPrincipal,
-        max: p.maxPrincipal,
-      },
-      term: {
-        default: p.numberOfRepayments,
-        min: p.minNumberOfRepayments,
-        max: p.maxNumberOfRepayments,
-      },
-      termFrequencyType: p.repaymentFrequencyType.value,
-      interest: {
-        default: p.interestRatePerPeriod,
-        min: p.minInterestRatePerPeriod,
-        max: p.maxInterestRatePerPeriod,
-      },
-      interestFrequencyType: p.interestRateFrequencyType.value,
-      amortizationType: p.amortizationType.value,
-      interestType: p.interestType.value,
-    }));
+    return fineractProducts
+      .filter(
+        (p) =>
+          p.status === 'loanProduct.active' &&
+          p.minPrincipal != null &&
+          p.maxPrincipal != null,
+      )
+      .map((p) => {
+        const effectiveMinPrincipal = p.minPrincipal!;
+        const effectiveMaxPrincipal = Math.min(
+          p.maxPrincipal!,
+          creditProfile.maxLoanAmount,
+        );
+        return {
+          id: p.id,
+          name: p.name,
+          shortName: p.shortName,
+          description: p.description,
+          currency: p.currency,
+          principal: {
+            default: p.principal,
+            min: p.minPrincipal,
+            max: p.maxPrincipal,
+          },
+          minPrincipal: p.minPrincipal!,
+          maxPrincipal: p.maxPrincipal!,
+          borrowerMinPrincipal: p.minPrincipal!,
+          borrowerMaxPrincipal: creditProfile.maxLoanAmount,
+          effectiveMinPrincipal,
+          effectiveMaxPrincipal,
+          eligibleForProduct: effectiveMinPrincipal <= effectiveMaxPrincipal,
+          term: {
+            default: p.numberOfRepayments,
+            min: p.minNumberOfRepayments,
+            max: p.maxNumberOfRepayments,
+          },
+          termFrequencyType: p.repaymentFrequencyType.value,
+          interest: {
+            default: p.interestRatePerPeriod,
+            min: p.minInterestRatePerPeriod,
+            max: p.maxInterestRatePerPeriod,
+          },
+          interestFrequencyType: p.interestRateFrequencyType.value,
+          amortizationType: p.amortizationType.value,
+          interestType: p.interestType.value,
+        };
+      });
   }
 
   async provisionFineractLoan(loanId: string) {

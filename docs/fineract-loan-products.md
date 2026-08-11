@@ -8,7 +8,7 @@ The system supports the following 5 base products:
 
 | Product | Short Name | Min Principal | Max Principal | Term (Months) | Interest Range |
 |---|---|---:|---:|---:|---:|
-| P2P Consumer Loan | P2PC | 5,000,000 | 100,000,000 | 3 - 60 | 0.5% - 3.0% / month |
+| P2P Consumer Loan | P2PC | 100,000 | 100,000,000 | 3 - 60 | 0.5% - 3.0% / month |
 | P2P Salary Loan | P2PS | 5,000,000 | 200,000,000 | 3 - 84 | 0.4% - 2.5% / month |
 | P2P Home Loan | P2PH | 100,000,000 | 5,000,000,000 | 12 - 360 | 0.4% - 1.2% / month |
 | P2P Auto Loan | P2PA | 50,000,000 | 3,000,000,000 | 6 - 96 | 0.5% - 1.5% / month |
@@ -27,6 +27,29 @@ The purpose of a loan (e.g., Education, Medical, Shopping, Debt Repayment) is st
 In the P2P system, the borrower selects their desired interest rate during the loan request. 
 Therefore, the `minInterestRatePerPeriod` and `maxInterestRatePerPeriod` defined in these products act as boundaries. 
 The backend will validate the borrower's requested rate against these bounds before creating the loan account.
+
+## P2P Credit Score V1
+
+Fineract remains the canonical source for a product's absolute principal range.
+The backend intersects those product limits with the current
+`BorrowerProfile.creditScore` using the P2P Internal Business Policy V1; it never
+uses `Loan.aiRiskScore` for this purpose.
+
+| P2P Credit Score | Borrower maximum principal (VND) |
+|---:|---:|
+| 403–454 | 0 |
+| 455–479 | 5,000,000 |
+| 480–544 | 20,000,000 |
+| 545–571 | 50,000,000 |
+| 572–605 | 100,000,000 |
+| 606–644 | 150,000,000 |
+| 645–706 | 200,000,000 |
+
+For each product, the effective range is the Fineract product minimum through
+`min(product max, P2P Credit Score limit)`.
+There is no product availability when the effective minimum exceeds the
+effective maximum. This is a DEV / BUSINESS demonstration policy only; it is
+not a CIC or NHNN/SBV regulatory policy.
 
 ## Setup and Seeding
 

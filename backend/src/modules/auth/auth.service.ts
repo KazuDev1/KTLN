@@ -1600,7 +1600,7 @@ export class AuthService {
     if (roles.includes('BORROWER')) {
       await this.borrowerProfiles.updateOne(
         { userId },
-        { $setOnInsert: { id: randomUUID(), userId } },
+        { $setOnInsert: { id: randomUUID(), userId, creditScore: 500 } },
         { session, upsert: true },
       );
     }

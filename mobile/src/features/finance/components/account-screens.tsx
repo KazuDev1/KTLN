@@ -494,10 +494,14 @@ export function GradientHeader({
   title,
   subtitle,
   onBack,
+  rightIcon: RightIcon,
+  onRightPress,
 }: {
   title: string;
   subtitle: string;
   onBack?: () => void;
+  rightIcon?: any;
+  onRightPress?: () => void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -546,6 +550,23 @@ export function GradientHeader({
               {subtitle}
             </AppText>
           </View>
+
+          {RightIcon && onRightPress ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={onRightPress}
+              style={{
+                alignItems: 'center',
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                borderRadius: 18,
+                height: 36,
+                justifyContent: 'center',
+                width: 36,
+              }}
+            >
+              <RightIcon color="#FFFFFF" size={18} />
+            </TouchableOpacity>
+          ) : null}
         </View>
       </LinearGradient>
     </View>

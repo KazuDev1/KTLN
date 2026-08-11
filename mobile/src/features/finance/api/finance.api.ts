@@ -50,6 +50,13 @@ export type ApiLoanProduct = {
   description?: string;
   currency: { code: string; name: string; decimalPlaces: number };
   principal: { default: number; min?: number; max?: number };
+  minPrincipal: number;
+  maxPrincipal: number;
+  borrowerMinPrincipal: number;
+  borrowerMaxPrincipal: number;
+  effectiveMinPrincipal: number;
+  effectiveMaxPrincipal: number;
+  eligibleForProduct: boolean;
   term: { default: number; min?: number; max?: number };
   termFrequencyType: string;
   interest: { default: number; min?: number; max?: number };

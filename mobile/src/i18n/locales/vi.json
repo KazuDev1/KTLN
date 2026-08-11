@@ -76,7 +76,26 @@
     "wallet": "Nguồn vốn",
     "transactions": "Giao dịch",
     "ekyc": "eKYC",
-    "profile": "Hồ sơ"
+    "profile": "Tài khoản",
+    "creditScore": "Điểm tín dụng"
+  },
+  "creditScore": {
+    "yourScore": "Điểm tín dụng của bạn",
+    "currentLimit": "Hạn mức vay hiện tại",
+    "debtGroup": "Nhóm nợ hiện tại:",
+    "eligible": "Đủ điều kiện đăng ký khoản vay",
+    "ineligible": "Hiện chưa đủ điều kiện đăng ký khoản vay mới",
+    "nextBand": "Mức tiếp theo",
+    "pointsToNext": "Điểm cần thêm",
+    "howUsed": "Điểm tín dụng được sử dụng như thế nào?",
+    "explanation": "Điểm tín dụng P2P phản ánh mức độ tín nhiệm của bạn trên nền tảng dựa trên lịch sử vay và thanh toán.",
+    "disclaimer": "Đây là điểm tín dụng nội bộ của nền tảng và không phải điểm CIC chính thức.",
+    "bands": "Các mức điểm tín dụng",
+    "title": "Điểm tín dụng",
+    "subtitle": "Điểm tín dụng hiện tại của bạn",
+    "borrowingLimit": "Hạn mức vay hiện tại",
+    "missing": "Chưa có điểm tín dụng",
+    "minInfo": "P2P Credit Score từ 403 đến 706"
   },
   "home": {
     "title": "Tổng quan vay vốn",
@@ -230,6 +249,7 @@
       "interestRate": "Lãi suất",
       "term": "Kỳ hạn",
       "chooseThisProduct": "Chọn vay gói này",
+      "unavailableProduct": "Chưa đủ điều kiện cho sản phẩm này",
       "frequency": {
         "month": "tháng",
         "year": "năm",

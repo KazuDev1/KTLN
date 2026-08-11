@@ -49,6 +49,7 @@ export class BorrowerService {
     return profile;
   }
 
+
   private notFound() {
     return new NotFoundException({
       error: 'BORROWER_PROFILE_NOT_FOUND',
