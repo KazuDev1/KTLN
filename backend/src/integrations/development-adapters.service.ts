@@ -106,6 +106,32 @@ export class DevelopmentFineractClient implements FineractClientApi {
         code: 'interestType.declining.balance',
         value: 'Declining Balance',
       },
+      interestCalculationPeriodType: {
+        id: 1,
+        code: 'interestCalculationPeriodType.same.as.repayment.period',
+        value: 'Same as repayment period',
+      },
+      transactionProcessingStrategyCode: 'mifos-standard-strategy',
+      charges: [
+        {
+          id: 1,
+          name: 'P2P Platform Service Fee',
+          amount: 1,
+          currency: { code: 'VND' },
+          penalty: false,
+          chargeTimeType: {
+            id: 1,
+            code: 'chargeTimeType.disbursement',
+            value: 'Disbursement',
+          },
+          chargeCalculationType: {
+            id: 2,
+            code: 'chargeCalculationType.percent.of.amount',
+            value: 'Percentage of amount',
+          },
+          chargePaymentMode: { id: 0, code: 'chargepaymentmode.regular' },
+        },
+      ],
       status: 'loanProduct.active',
     },
   ];
@@ -201,10 +227,17 @@ export class DevelopmentFineractClient implements FineractClientApi {
   }
 
   async calculateLoanSchedule(input: any): Promise<any> {
+    const fee = (input.charges ?? []).reduce((total: number, charge: any) => {
+      if (Number(charge.chargeCalculationType) === 2) {
+        return total + Number(input.principal || 0) * Number(charge.amount || 0) / 100;
+      }
+      return total + Number(charge.amount || 0);
+    }, 0);
     return {
       totalPrincipalExpected: input.principal,
       totalInterestCharged: 0,
-      totalRepaymentExpected: input.principal,
+      totalFeeChargesCharged: fee,
+      totalRepaymentExpected: input.principal + fee,
       periods: [],
     };
   }

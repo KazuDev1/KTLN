@@ -80,6 +80,9 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
   acceptedInterestRatePerPeriod!: Types.Decimal128;
 
+  @Prop({ default: Types.Decimal128.fromString('0'), type: SchemaTypes.Decimal128 })
+  acceptedPlatformFee!: Types.Decimal128;
+
   @Prop({ default: null, type: String })
   productInterestRateFrequencyType!: string;
 

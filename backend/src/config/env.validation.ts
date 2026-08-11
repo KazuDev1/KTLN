@@ -12,6 +12,9 @@ export interface EnvironmentVariables {
   SWAGGER_PATH?: string;
   IDENTITY_PROVIDER?: string;
   FINERACT_PROVIDER?: string;
+  FINERACT_PLATFORM_FEE_CHARGE_ID?: string;
+  FINERACT_PLATFORM_FEE_RATE?: string;
+  FINERACT_PLATFORM_FEE_NAME?: string;
   EKYC_PROVIDER?: string;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_CLIENT_EMAIL?: string;
@@ -199,6 +202,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SWAGGER_PATH: swaggerPath,
     IDENTITY_PROVIDER: identityProvider,
     FINERACT_PROVIDER: fineractProvider,
+    FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(config.FINERACT_PLATFORM_FEE_CHARGE_ID),
+    FINERACT_PLATFORM_FEE_RATE: readOptionalString(config.FINERACT_PLATFORM_FEE_RATE),
+    FINERACT_PLATFORM_FEE_NAME: readOptionalString(config.FINERACT_PLATFORM_FEE_NAME),
     EKYC_PROVIDER: ekycProvider,
     FIREBASE_PROJECT_ID: firebaseProjectId,
     FIREBASE_CLIENT_EMAIL: firebaseClientEmail,

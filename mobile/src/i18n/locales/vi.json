@@ -274,6 +274,9 @@
       }
     },
     "loanPreview": {
+      "platformServiceFee": "Phí dịch vụ nền tảng",
+      "estimatedAtDisbursement": "Ước tính khi giải ngân",
+      "totalLoanCost": "Tổng chi phí khoản vay",
       "title": "Dự toán khoản vay",
       "subtitle": "Đây chỉ là lịch trả nợ ước tính",
       "loanOverview": "Tổng quan khoản vay",
@@ -283,6 +286,8 @@
       "loanAmount": "Số tiền vay",
       "interestRate": "Lãi suất",
       "nominalAnnualRate": "Lãi suất danh nghĩa",
+      "effectiveInterestRate": "Lãi suất thực tế",
+      "decliningBalanceNote": "Tính theo dư nợ giảm dần",
       "loanTerm": "Thời hạn",
       "interestCalculationMethod": "Phương thức tính lãi",
       "decliningBalance": "Dư nợ giảm dần",

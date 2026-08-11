@@ -65,16 +65,16 @@ function StyledRow({ icon, label, labelSubtitle, value, valueSubtitle, isLast, v
   return (
     <View>
       <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
-        <View style={{ flexDirection: 'row', gap: 10, flex: 1, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: 8, flex: 1, alignItems: 'center', marginRight: 8 }}>
           {icon}
           <View style={{ flex: 1 }}>
-            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
+            <AppText color="mutedForeground" numberOfLines={1} style={{ fontSize: typography.fontSize.sm }} variant="body">
               {label}
             </AppText>
             {labelSubtitle && <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, marginTop: 2 }}>{labelSubtitle}</AppText>}
           </View>
         </View>
-        <View style={{ alignItems: 'flex-end', marginLeft: 16, flex: 1 }}>
+        <View style={{ alignItems: 'flex-end' }}>
           <AppText style={[{ color: theme.foreground, fontSize: typography.fontSize.sm, fontWeight: '600', textAlign: 'right' }, valueStyle]} variant="bodyStrong">
             {value}
           </AppText>
@@ -187,6 +187,18 @@ export function LoanPreviewScreen() {
               />
             ) : null}
             <StyledRow 
+              icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
+              label={t('finance.loanPreview.effectiveInterestRate')}
+              value={`${
+                preview.principal > 0
+                  ? ((preview.totalInterest / preview.principal) * 100)
+                      .toFixed(2)
+                      .replace(/\.00$/, '')
+                  : 0
+              }%`} 
+              valueSubtitle={`(${preview.termMonths || preview.numberOfRepayments} ${t('finance.loanPreview.months')})`}
+            />
+            <StyledRow 
               icon={<Calendar color="#6B7280" size={iconSizes.lg} />} 
               label={t('finance.loanPreview.loanTerm')}
               value={`${preview.termMonths || preview.numberOfRepayments} ${t('finance.loanPreview.months')}`} 
@@ -214,6 +226,16 @@ export function LoanPreviewScreen() {
               label={t('finance.loanPreview.estimatedTotalInterest')}
               value={formatVnd(preview.totalInterest)} 
             />
+            <StyledRow
+              icon={<CreditCard color="#6B7280" size={iconSizes.lg} />}
+              label={t('finance.loanPreview.platformServiceFee')}
+              value={formatVnd(preview.platformFee ?? 0)}
+            />
+            <StyledRow
+              icon={<TrendingUp color="#6B7280" size={iconSizes.lg} />}
+              label={t('finance.loanPreview.totalLoanCost')}
+              value={formatVnd(preview.totalCost ?? preview.totalRepayment)}
+            />
             <StyledRow 
               icon={<CreditCard color="#6B7280" size={iconSizes.lg} />} 
               label={t('finance.loanPreview.estimatedTotalRepayment')}
@@ -221,13 +243,6 @@ export function LoanPreviewScreen() {
               valueStyle={{ fontWeight: '700', fontSize: typography.fontSize.base }}
               isLast
             />
-
-            <View style={{ backgroundColor: `${theme.warning}15`, padding: 10, borderRadius: 8, marginTop: 8, marginBottom: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-              <AlertCircle color={theme.warning} size={16} style={{ marginTop: 2 }} />
-              <AppText color="warning" variant="caption" style={{ flex: 1, fontSize: typography.fontSize.xs, lineHeight: 16 }}>
-                {t('finance.loanPreview.repaymentPreviewDisclaimer')}
-              </AppText>
-            </View>
           </StyledCard>
 
           <StyledCard 

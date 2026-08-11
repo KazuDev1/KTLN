@@ -180,6 +180,12 @@ describe('LoanService', () => {
       value: 'Equal installments',
     },
     interestType: { id: 1, code: 'interest.flat', value: 'Flat' },
+    interestCalculationPeriodType: {
+      id: 1,
+      code: 'interestCalculationPeriodType.same.as.repayment.period',
+      value: 'Same as repayment period',
+    },
+    transactionProcessingStrategyCode: 'mifos-standard-strategy',
     status: 'loanProduct.active',
     internalSecretFineractAccountingGLId: 'SECRET_GL_CODE_123', // should not leak
   };
@@ -814,8 +820,16 @@ describe('LoanService', () => {
             code: 'repaymentFrequency.periodMonths',
           },
           interestRateFrequencyType: {
+            id: 2,
             code: 'interestRateFrequency.periodMonths',
           },
+          amortizationType: { id: 1, code: 'amortization.equal' },
+          interestType: { id: 0, code: 'interest.decliningBalance' },
+          interestCalculationPeriodType: {
+            id: 1,
+            code: 'interestCalculationPeriodType.same.as.repayment.period',
+          },
+          transactionProcessingStrategyCode: 'mifos-standard-strategy',
         },
       ]);
       fineractService.calculateLoanSchedule = jest.fn().mockResolvedValue({
@@ -1136,6 +1150,114 @@ describe('LoanService', () => {
       expect(preview.draftId).toBe('682b84e8-7ca1-4313-ba05-8be42550f719');
       expect(fineractService.findClient).toHaveBeenCalledWith('user-1');
       expect(fineractService.calculateLoanSchedule.mock.calls[0][0].clientId).toBe(42);
+    });
+
+    it('uses Fineract fee fields once in preview totals and fingerprint', async () => {
+      loanModel.findOne.mockResolvedValue({
+        id: 'fee-preview', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        amount: toDecimal128(10_000_000), annualInterestRate: toDecimal128(18), acceptedInterestRatePerPeriod: toDecimal128(1.5),
+        termMonths: 12, expectedNumberOfRepayments: 12, expectedDisbursementDate: new Date('2026-08-12'),
+      });
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: '42', externalId: 'user-1' });
+      fineractService.listLoanProducts.mockResolvedValue([{
+        ...sampleFineractProduct,
+        id: 1,
+        charges: [{
+          id: 7,
+          name: 'P2P Platform Service Fee',
+          amount: 1,
+          penalty: false,
+          chargeTimeType: { id: 1, code: 'chargeTimeType.disbursement' },
+          chargeCalculationType: { id: 2, code: 'chargeCalculationType.percent.of.amount' },
+        }],
+      }]);
+      fineractService.calculateLoanSchedule.mockResolvedValue({
+        totalPrincipalExpected: 10_000_000,
+        totalInterestCharged: 1_000_000,
+        totalFeeChargesCharged: 100_000,
+        totalRepaymentExpected: 11_100_000,
+        periods: [],
+      });
+
+      const preview = await service.previewRepayment('user-1', 'fee-preview');
+      const request = fineractService.calculateLoanSchedule.mock.calls[0][0];
+
+      expect(request.charges).toEqual([expect.objectContaining({ chargeId: 7, amount: 1 })]);
+      expect(preview.platformFee).toBe(100_000);
+      expect(preview.totalFees).toBe(100_000);
+      expect(preview.totalCost).toBe(1_100_000);
+      expect(preview.totalRepayment).toBe(11_100_000);
+      expect(preview.totalRepayment).not.toBe(11_200_000);
+
+      fineractService.calculateLoanSchedule.mockResolvedValue({
+        totalPrincipalExpected: 10_000_000,
+        totalInterestCharged: 1_000_000,
+        totalFeeChargesCharged: 200_000,
+        totalRepaymentExpected: 11_200_000,
+        periods: [],
+      });
+      const changedPreview = await service.previewRepayment('user-1', 'fee-preview');
+      expect(changedPreview.previewFingerprint).not.toBe(preview.previewFingerprint);
+    });
+
+    it('uses identical canonical schedule input for preview and submit', async () => {
+      const loan = {
+        id: 'canonical-schedule',
+        _id: 'canonical-schedule',
+        borrowerId: 'user-1',
+        status: 'DRAFT',
+        loanProductId: 1,
+        amount: toDecimal128(10_000_000),
+        annualInterestRate: toDecimal128(18),
+        acceptedInterestRatePerPeriod: toDecimal128(1.5),
+        termMonths: 12,
+        expectedNumberOfRepayments: 12,
+        expectedDisbursementDate: new Date('2026-08-12'),
+      } as any;
+      const product = {
+        ...sampleFineractProduct,
+        id: 1,
+        transactionProcessingStrategyCode: 'mifos-standard-strategy',
+      };
+      const schedule = {
+        totalPrincipalExpected: 10_000_000,
+        totalInterestCharged: 1_000_000,
+        totalRepaymentExpected: 11_000_000,
+        periods: [],
+      };
+
+      loanModel.findOne.mockResolvedValue(loan);
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: '42' });
+      fineractService.listLoanProducts.mockResolvedValue([product]);
+      fineractService.calculateLoanSchedule.mockResolvedValue(schedule);
+      const preview = await service.previewRepayment('user-1', 'canonical-schedule');
+
+      jest.spyOn(service, 'checkEligibility').mockResolvedValue({
+        eligible: true,
+        reasons: [],
+      });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
+      loanModel.findOneAndUpdate.mockResolvedValue({
+        ...loan,
+        status: 'SUBMITTED',
+        submittedAt: new Date(),
+      });
+      jest.spyOn(service, 'executeAiScoring').mockResolvedValue(undefined);
+
+      await service.submitLoan('user-1', 'canonical-schedule', {
+        previewFingerprint: preview.previewFingerprint,
+      });
+
+      const calls = fineractService.calculateLoanSchedule.mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[0][0]).toEqual(calls[1][0]);
+      expect(calls[0][0]).toEqual(expect.objectContaining({
+        clientId: 42,
+        transactionProcessingStrategyCode: 'mifos-standard-strategy',
+        interestRateFrequencyType: 2,
+        interestRatePerPeriod: 1.5,
+        expectedDisbursementDate: '2026-08-12',
+      }));
     });
   });
 

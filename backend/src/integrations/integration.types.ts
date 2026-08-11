@@ -80,6 +80,11 @@ export interface FineractLoanProduct {
     code: string;
     value: string;
   };
+  interestCalculationPeriodType?: {
+    id: number;
+    code: string;
+    value: string;
+  };
   amortizationType: {
     id: number;
     code: string;
@@ -91,7 +96,20 @@ export interface FineractLoanProduct {
     value: string;
   };
   transactionProcessingStrategyCode?: string;
+  charges?: FineractLoanProductCharge[];
   status: string;
+}
+
+export interface FineractLoanProductCharge {
+  id: number;
+  name?: string;
+  amount?: number;
+  amountOrPercentage?: number;
+  currency?: { code?: string };
+  penalty?: boolean;
+  chargeTimeType?: { id?: number; code?: string; value?: string };
+  chargeCalculationType?: { id?: number; code?: string; value?: string };
+  chargePaymentMode?: { id?: number; code?: string; value?: string };
 }
 
 export interface FineractSavingsProduct {
@@ -118,6 +136,8 @@ export interface FineractLoanSchedulePeriod {
 export interface FineractLoanSchedule {
   totalPrincipalExpected?: number;
   totalInterestCharged?: number;
+  totalFeeChargesCharged?: number;
+  totalFeeChargesDue?: number;
   totalRepaymentExpected?: number;
   periods?: FineractLoanSchedulePeriod[];
 }

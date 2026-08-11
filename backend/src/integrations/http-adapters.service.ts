@@ -13,6 +13,7 @@ import {
   FineractClient,
   FineractClientApi,
   FineractLoanProduct,
+  FineractLoanProductCharge,
   FineractLoanSchedule,
   FineractSavingsAccount,
   FineractSavingsProduct,
@@ -440,6 +441,8 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
 
 @Injectable()
 export class FineractHttpClient implements FineractClientApi {
+  private readonly logger = createLogger(FineractHttpClient);
+
   constructor(private readonly config: ConfigService) {}
 
   async calculateLoanSchedule(input: any): Promise<FineractLoanSchedule> {
@@ -452,7 +455,41 @@ export class FineractHttpClient implements FineractClientApi {
       },
     );
     if (response.status === 400) {
-      await response.text().catch(() => '');
+      const errorText = await response.text().catch(() => '');
+      let errorBody: any = null;
+      try {
+        errorBody = errorText ? JSON.parse(errorText) : null;
+      } catch {
+        // Keep the mobile-facing error generic when Fineract returns HTML or
+        // another non-JSON response.
+      }
+      const rawErrors = Array.isArray(errorBody?.errors)
+        ? errorBody.errors
+        : [errorBody].filter(Boolean);
+      const diagnostics = rawErrors
+        .map((item: any) => ({
+          developerMessage:
+            typeof item?.developerMessage === 'string'
+              ? item.developerMessage.slice(0, 500)
+              : undefined,
+          parameterName:
+            typeof item?.parameterName === 'string'
+              ? item.parameterName.slice(0, 200)
+              : undefined,
+          defaultUserMessage:
+            typeof item?.defaultUserMessage === 'string'
+              ? item.defaultUserMessage.slice(0, 500)
+              : undefined,
+        }))
+        .filter(
+          (item: any) =>
+            item.developerMessage ||
+            item.parameterName ||
+            item.defaultUserMessage,
+        );
+      this.logger.error(
+        `[Fineract schedule validation] ${JSON.stringify({ diagnostics })}`,
+      );
       throw new BadRequestException({
         error: 'FINERACT_SCHEDULE_VALIDATION_FAILED',
         message: 'Core banking rejected the loan schedule parameters.',
@@ -685,9 +722,39 @@ export class FineractHttpClient implements FineractClientApi {
     if (!response.ok)
       throw this.unavailable('Không thể tải Fineract loan products');
     const products = (await response.json()) as FineractLoanProduct[];
-    return products.filter(
-      (product) => product.status === 'loanProduct.active',
+    const configuredChargeId = Number(
+      this.config.get<string>('FINERACT_PLATFORM_FEE_CHARGE_ID'),
     );
+    const configuredChargeRateValue = this.config.get<string>('FINERACT_PLATFORM_FEE_RATE');
+    const configuredChargeRate = configuredChargeRateValue?.trim()
+      ? Number(configuredChargeRateValue)
+      : 1;
+    const fallbackCharge = (product: FineractLoanProduct): FineractLoanProductCharge => ({
+      id: configuredChargeId,
+      name: this.config.get<string>('FINERACT_PLATFORM_FEE_NAME') ?? 'P2P Platform Service Fee',
+      amount: configuredChargeRate,
+      currency: { code: product.currency?.code },
+      penalty: false,
+      chargeTimeType: { id: 1, code: 'chargeTimeType.disbursement', value: 'Disbursement' },
+      chargeCalculationType: { id: 2, code: 'chargeCalculationType.percent.of.amount', value: 'Percentage of amount' },
+      chargePaymentMode: { id: 0, code: 'chargepaymentmode.regular', value: 'Regular' },
+    });
+    return products
+      .filter((product) => product.status === 'loanProduct.active')
+      .map((product) => {
+        const hasPlatformFee = (product.charges ?? []).some((charge) =>
+          charge.name?.toLowerCase().includes('platform service fee'),
+        );
+        if (
+          !hasPlatformFee &&
+          Number.isInteger(configuredChargeId) &&
+          configuredChargeId > 0 &&
+          /^P2P[A-Z]+$/.test(product.shortName)
+        ) {
+          return { ...product, charges: [...(product.charges ?? []), fallbackCharge(product)] };
+        }
+        return product;
+      });
   }
 
   async createLoan(

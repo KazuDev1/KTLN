@@ -63,6 +63,13 @@ export type ApiLoanProduct = {
   interestFrequencyType: string;
   amortizationType: string;
   interestType: string;
+  platformFee?: {
+    name: string;
+    calculationType: string;
+    rate: number;
+    chargeTime: string;
+    currency: string;
+  };
 };
 
 export type ApiRepaymentPreviewInstallment = {
@@ -76,12 +83,16 @@ export type ApiRepaymentPreviewInstallment = {
 export type ApiRepaymentPreview = {
   draftId: string;
   principal: number;
+  totalPrincipal: number;
   acceptedInterestRatePerPeriod: number;
   annualInterestRate: number;
   termMonths?: number;
   repaymentFrequencyType?: string;
   interestCalculationMethod?: string;
   totalInterest: number;
+  platformFee: number;
+  totalFees: number;
+  totalCost: number;
   totalRepayment: number;
   numberOfRepayments: number;
   installments: ApiRepaymentPreviewInstallment[];

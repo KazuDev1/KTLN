@@ -30,6 +30,8 @@
     "fineract:bootstrap": "ts-node -r tsconfig-paths/register scripts/fineract/bootstrap-products.ts",
     "fineract:seed:loans": "python scripts/fineract/seed_loan_products.py",
     "fineract:seed:loans:dry": "python scripts/fineract/seed_loan_products.py --dry-run",
+    "fineract:seed:charges": "python scripts/fineract/seed_charges.py",
+    "fineract:seed:charges:dry": "python scripts/fineract/seed_charges.py --dry-run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

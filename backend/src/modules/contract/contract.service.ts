@@ -105,6 +105,10 @@ export class ContractService {
         purpose: loan.purpose,
         expectedDisbursementDate: loan.expectedDisbursementDate,
         loanProductId: loan.loanProductId,
+        platformFee: loan.acceptedPlatformFee
+          ? Number(loan.acceptedPlatformFee.toString())
+          : 0,
+        platformFeeTiming: 'DISBURSEMENT',
       };
 
       // Calculate Deterministic Hash

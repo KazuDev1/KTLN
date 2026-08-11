@@ -27,7 +27,11 @@ import { NotificationService } from '@modules/notification/notification.service'
 import { Payment } from '@modules/payment/schemas/payment.schema';
 import { CREDIT_SCORING_PORT } from '@integrations/credit-scoring.port';
 import type { CreditScoringPort } from '@integrations/credit-scoring.port';
-import type { FineractLoanProduct } from '@integrations/integration.types';
+import type {
+  FineractClient,
+  FineractLoanProduct,
+  FineractLoanSchedule,
+} from '@integrations/integration.types';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 import { deriveExpectedDisbursementDate } from './loan-disbursement.policy';
 
@@ -96,6 +100,74 @@ function isMonthlyInterestFrequency(product: FineractLoanProduct): boolean {
   return code === 'interest.month' || code.endsWith('.months') || value.includes('month');
 }
 
+function scheduleFeeAmount(schedule: FineractLoanSchedule): number {
+  const summaryFees = [
+    schedule.totalFeeChargesCharged,
+    schedule.totalFeeChargesDue,
+  ]
+    .filter((value): value is number => value != null)
+    .map((value) => Number(value) || 0);
+  if (summaryFees.length > 0) {
+    return Math.max(...summaryFees);
+  }
+  return (schedule.periods ?? []).reduce(
+    (total, period) => total + Number(period.feeChargesDue ?? 0),
+    0,
+  );
+}
+
+function scheduleTotalRepayment(
+  schedule: FineractLoanSchedule,
+  principal: number,
+  interest: number,
+  fees: number,
+): number {
+  const base = principal + interest;
+  const expected = Number(schedule.totalRepaymentExpected ?? 0);
+  // Fineract normally includes disbursement fees in totalRepaymentExpected.
+  // If a connector returns the base total only, add the fee exactly once.
+  return expected >= base + fees - 0.01 ? expected : base + fees;
+}
+
+function productChargesForSchedule(product: FineractLoanProduct) {
+  return (product.charges ?? [])
+    .filter((charge) => charge.id != null && !charge.penalty)
+    .map((charge) => ({
+      chargeId: charge.id,
+      amount: Number(charge.amount ?? charge.amountOrPercentage ?? 0),
+      chargeTimeType: charge.chargeTimeType?.id,
+      chargeCalculationType: charge.chargeCalculationType?.id,
+      chargePaymentMode: charge.chargePaymentMode?.id,
+    }))
+    .filter(
+      (charge) =>
+        charge.chargeTimeType != null &&
+        charge.chargeCalculationType != null,
+    );
+}
+
+function platformFeeMetadata(product: FineractLoanProduct) {
+  const charge = (product.charges ?? []).find(
+    (item) =>
+      !item.penalty &&
+      item.name?.toLowerCase().includes('platform service fee'),
+  );
+  if (!charge) return undefined;
+  const calculationCode = charge.chargeCalculationType?.code?.toLowerCase() ?? '';
+  const timeCode = charge.chargeTimeType?.code?.toLowerCase() ?? '';
+  return {
+    name: charge.name ?? 'P2P Platform Service Fee',
+    calculationType: calculationCode.includes('percent.of.amount')
+      ? 'PERCENT_OF_AMOUNT'
+      : charge.chargeCalculationType?.code ?? 'PERCENT_OF_AMOUNT',
+    rate: Number(charge.amount ?? charge.amountOrPercentage ?? 0),
+    chargeTime: timeCode.includes('disbursement')
+      ? 'DISBURSEMENT'
+      : charge.chargeTimeType?.code ?? 'DISBURSEMENT',
+    currency: charge.currency?.code ?? product.currency?.code,
+  };
+}
+
 @Injectable()
 export class LoanService {
   private readonly logger = new Logger(LoanService.name);
@@ -115,6 +187,94 @@ export class LoanService {
     private readonly notifications: NotificationService,
     private readonly creditScore: CreditScoreService,
   ) {}
+
+  /**
+   * Build the complete calculateLoanSchedule request in one place.  Preview
+   * and submit must use byte-for-byte equivalent financial inputs; submit is
+   * only allowed to revalidate the same request before accepting the draft.
+   */
+  private buildFineractScheduleInput(
+    loan: Loan,
+    product: FineractLoanProduct,
+    client: FineractClient,
+  ) {
+    if (!client?.id) {
+      throw new BadRequestException('Fineract client not found');
+    }
+    if (!product.transactionProcessingStrategyCode) {
+      throw new InternalServerErrorException(
+        'LOAN_PRODUCT_CONFIGURATION_INVALID',
+      );
+    }
+    if (product.repaymentFrequencyType?.id == null ||
+        product.interestRateFrequencyType?.id == null ||
+        product.amortizationType?.id == null ||
+        product.interestType?.id == null ||
+        product.interestCalculationPeriodType?.id == null) {
+      throw new InternalServerErrorException(
+        'LOAN_PRODUCT_CONFIGURATION_INVALID',
+      );
+    }
+
+    const principal = Number(loan.amount.toString());
+    const acceptedRate = Number(loan.acceptedInterestRatePerPeriod.toString());
+    const expectedDisbursementDate = this.canonicalExpectedDisbursementDate(loan);
+    const submittedOnDate = this.canonicalSubmittedOnDate(expectedDisbursementDate);
+    const expectedNumberOfRepayments = isMonthlyRepaymentFrequency(product)
+      ? loan.termMonths / product.repaymentEvery
+      : product.numberOfRepayments;
+    if (!Number.isInteger(expectedNumberOfRepayments) || expectedNumberOfRepayments <= 0) {
+      throw new BadRequestException('Term is not a valid multiple of repaymentEvery');
+    }
+
+    const productCharges = productChargesForSchedule(product);
+    return {
+      clientId: Number(client.id),
+      productId: Number(product.id),
+      principal,
+      loanTermFrequency: loan.termMonths,
+      loanTermFrequencyType: 2,
+      loanType: 'individual',
+      numberOfRepayments: expectedNumberOfRepayments,
+      repaymentEvery: product.repaymentEvery,
+      repaymentFrequencyType: product.repaymentFrequencyType.id,
+      interestRatePerPeriod: acceptedRate,
+      interestRateFrequencyType: product.interestRateFrequencyType.id,
+      amortizationType: product.amortizationType.id,
+      interestType: product.interestType.id,
+      interestCalculationPeriodType: product.interestCalculationPeriodType.id,
+      transactionProcessingStrategyCode:
+        product.transactionProcessingStrategyCode,
+      expectedDisbursementDate,
+      submittedOnDate,
+      locale: 'en',
+      dateFormat: 'yyyy-MM-dd',
+      ...(productCharges.length ? { charges: productCharges } : {}),
+    };
+  }
+
+  private canonicalExpectedDisbursementDate(loan: Loan): string {
+    if (!loan.expectedDisbursementDate) {
+      throw new BadRequestException({
+        error: 'LOAN_EXPECTED_DISBURSEMENT_DATE_MISSING',
+        message: 'Loan draft has no backend-derived expected disbursement date.',
+      });
+    }
+    const date = new Date(loan.expectedDisbursementDate);
+    if (Number.isNaN(date.getTime())) {
+      throw new BadRequestException({
+        error: 'LOAN_EXPECTED_DISBURSEMENT_DATE_INVALID',
+        message: 'Loan draft has an invalid expected disbursement date.',
+      });
+    }
+    return date.toISOString().slice(0, 10);
+  }
+
+  private canonicalSubmittedOnDate(expectedDisbursementDate: string): string {
+    const date = new Date(`${expectedDisbursementDate}T00:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() - 1);
+    return date.toISOString().slice(0, 10);
+  }
 
   private async getEffectiveBorrowingLimit(
     borrowerId: string,
@@ -300,12 +460,10 @@ export class LoanService {
       throw new BadRequestException('Loan is not in DRAFT status');
     }
 
-    // 3. Re-validate Product. A client remains required only when an account
-    // ownership check is requested or when the loan is provisioned in core.
-    const client = loan.receivingAccountId
-      ? await this.fineract.findClient(borrowerId)
-      : null;
-    if (loan.receivingAccountId && !client) {
+    // 3. Resolve the canonical Fineract client for every schedule request.
+    // The Mongo borrower UUID is never a valid Fineract clientId.
+    const client = await this.fineract.findClient(borrowerId);
+    if (!client) {
       throw new BadRequestException('Fineract client not found');
     }
     const products = await this.fineract.listLoanProducts();
@@ -320,7 +478,6 @@ export class LoanService {
     }
 
     if (loan.receivingAccountId) {
-      if (!client) throw new BadRequestException('Fineract client not found');
       const ownsAccount = await this.fineract.verifySavingsAccountOwnership(
         String(client.id),
         loan.receivingAccountId,
@@ -382,31 +539,12 @@ export class LoanService {
       annualRate *= 12;
     }
 
-    const expectedDisbursementDate = loan.expectedDisbursementDate
-      ? new Date(loan.expectedDisbursementDate).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10);
-    const submittedOnDate = new Date().toISOString().slice(0, 10);
-
-    const scheduleResponse = await this.fineract.calculateLoanSchedule({
-      productId: Number(product.id),
-      principal: principal,
-      loanTermFrequency: loan.termMonths,
-      loanTermFrequencyType: 2,
-      loanType: 'individual',
-      numberOfRepayments: expectedNumberOfRepayments,
-      repaymentEvery: product.repaymentEvery,
-      repaymentFrequencyType: product.repaymentFrequencyType?.id,
-      interestRatePerPeriod: acceptedRate,
-      amortizationType: product.amortizationType?.id,
-      interestType: product.interestType?.id,
-      interestCalculationPeriodType: 1,
-      transactionProcessingStrategyCode:
-        product.transactionProcessingStrategyCode ?? 'mifos-standard-strategy',
-      expectedDisbursementDate,
-      submittedOnDate,
-      locale: 'en',
-      dateFormat: 'yyyy-MM-dd',
-    });
+    const scheduleInput = this.buildFineractScheduleInput(loan, product, client);
+    // Keep the validation above as an explicit submit-time guard, while the
+    // canonical builder remains the sole owner of the actual Fineract mapping.
+    expectedNumberOfRepayments = scheduleInput.numberOfRepayments;
+    const expectedDisbursementDate = scheduleInput.expectedDisbursementDate;
+    const scheduleResponse = await this.fineract.calculateLoanSchedule(scheduleInput);
 
     const installments = (scheduleResponse.periods || [])
       .filter((p) => p.period && p.period > 0)
@@ -449,8 +587,18 @@ export class LoanService {
       })),
       summary: {
         totalPrincipal: scheduleResponse.totalPrincipalExpected || 0,
-        totalInterest: scheduleResponse.totalInterestCharged || 0,
-        totalRepayment: scheduleResponse.totalRepaymentExpected || 0,
+        totalInterest: Number(scheduleResponse.totalInterestCharged || 0),
+        platformFee: scheduleFeeAmount(scheduleResponse),
+        totalFees: scheduleFeeAmount(scheduleResponse),
+        totalCost:
+          Number(scheduleResponse.totalInterestCharged || 0) +
+          scheduleFeeAmount(scheduleResponse),
+        totalRepayment: scheduleTotalRepayment(
+          scheduleResponse,
+          principal,
+          Number(scheduleResponse.totalInterestCharged || 0),
+          scheduleFeeAmount(scheduleResponse),
+        ),
       },
     };
 
@@ -464,8 +612,6 @@ export class LoanService {
           'Loan product terms have changed. Please review the new repayment schedule.',
       });
     }
-
-    const currentTotalRepayment = scheduleResponse.totalRepaymentExpected || 0;
 
     // 5. Update Loan to SUBMITTED
     const updated = await this.loans.findOneAndUpdate(
@@ -485,6 +631,7 @@ export class LoanService {
           productInterestType: product.interestType?.code ?? '',
           productRepaymentEvery: product.repaymentEvery,
           productRepaymentFrequencyType: product.repaymentFrequencyType.code,
+          acceptedPlatformFee: toDecimal128(scheduleFeeAmount(scheduleResponse), 4),
         },
       },
       { new: true },
@@ -635,39 +782,11 @@ export class LoanService {
       throw new InternalServerErrorException(
         'Loan product not found in Fineract',
       );
-
-
-    const principal = Number(loan.amount.toString());
-    const expectedDisbursementDate = loan.expectedDisbursementDate
-      ? new Date(loan.expectedDisbursementDate).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10);
-    const submittedOnDate = new Date().toISOString().slice(0, 10);
-
-    const scheduleResponse = await this.fineract.calculateLoanSchedule({
-      clientId: Number(client.id),
-      productId: Number(product.id),
-      principal: principal,
-      loanTermFrequency: loan.termMonths,
-      loanTermFrequencyType: 2, // 2 = Months
-      loanType: 'individual',
-      numberOfRepayments:
-        loan.expectedNumberOfRepayments || product.numberOfRepayments,
-      repaymentEvery: product.repaymentEvery,
-      repaymentFrequencyType: product.repaymentFrequencyType?.id,
-      interestRatePerPeriod: Number(
-        loan.acceptedInterestRatePerPeriod.toString(),
-      ),
-      interestRateFrequencyType: product.interestRateFrequencyType?.id,
-      amortizationType: product.amortizationType?.id,
-      interestType: product.interestType?.id,
-      interestCalculationPeriodType: 1, // Same as repayment period
-      transactionProcessingStrategyCode:
-        product.transactionProcessingStrategyCode ?? 'mifos-standard-strategy',
-      expectedDisbursementDate,
-      submittedOnDate,
-      locale: 'en',
-      dateFormat: 'yyyy-MM-dd',
-    });
+    const scheduleInput = this.buildFineractScheduleInput(loan, product, client);
+    const principal = scheduleInput.principal;
+    const expectedDisbursementDate = scheduleInput.expectedDisbursementDate;
+    const expectedNumberOfRepayments = scheduleInput.numberOfRepayments;
+    const scheduleResponse = await this.fineract.calculateLoanSchedule(scheduleInput);
 
     const installments = (scheduleResponse.periods || [])
       .filter((p) => p.period && p.period > 0)
@@ -687,19 +806,26 @@ export class LoanService {
         };
       });
 
+    const platformFee = scheduleFeeAmount(scheduleResponse);
+    const totalInterest = Number(scheduleResponse.totalInterestCharged || 0);
+    const totalRepayment = scheduleTotalRepayment(
+      scheduleResponse,
+      principal,
+      totalInterest,
+      platformFee,
+    );
+    const totalCost = totalInterest + platformFee;
+
     const fingerprintData = {
       draftId,
       loanProductId: product.id,
       principal,
       currency: product.currency?.code,
       termMonths: loan.termMonths,
-      expectedNumberOfRepayments:
-        loan.expectedNumberOfRepayments || product.numberOfRepayments,
+      expectedNumberOfRepayments,
       repaymentEvery: product.repaymentEvery,
       repaymentFrequencyType: product.repaymentFrequencyType?.code,
-      interestRatePerPeriod: Number(
-        loan.acceptedInterestRatePerPeriod.toString(),
-      ),
+      interestRatePerPeriod: scheduleInput.interestRatePerPeriod,
       interestRateFrequencyType: product.interestRateFrequencyType?.code,
       interestType: product.interestType?.code,
       amortizationType: product.amortizationType?.code,
@@ -713,8 +839,11 @@ export class LoanService {
       })),
       summary: {
         totalPrincipal: scheduleResponse.totalPrincipalExpected || 0,
-        totalInterest: scheduleResponse.totalInterestCharged || 0,
-        totalRepayment: scheduleResponse.totalRepaymentExpected || 0,
+        totalInterest,
+        platformFee,
+        totalFees: platformFee,
+        totalCost,
+        totalRepayment,
       },
     };
 
@@ -734,8 +863,12 @@ export class LoanService {
       termMonths: loan.termMonths,
       repaymentFrequencyType: product.repaymentFrequencyType?.code || 'MONTHS',
       interestCalculationMethod,
-      totalInterest: scheduleResponse.totalInterestCharged || 0,
-      totalRepayment: scheduleResponse.totalRepaymentExpected || 0,
+      totalPrincipal: Number(scheduleResponse.totalPrincipalExpected || principal),
+      totalInterest,
+      platformFee,
+      totalFees: platformFee,
+      totalCost,
+      totalRepayment,
       numberOfRepayments: installments.length,
       installments,
       previewFingerprint: this.generatePreviewFingerprint(fingerprintData),
@@ -883,6 +1016,7 @@ export class LoanService {
           interestFrequencyType: p.interestRateFrequencyType.value,
           amortizationType: p.amortizationType.value,
           interestType: p.interestType.value,
+          platformFee: platformFeeMetadata(p),
         };
       });
   }

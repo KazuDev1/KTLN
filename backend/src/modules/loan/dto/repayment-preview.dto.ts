@@ -24,6 +24,9 @@ export class RepaymentPreviewResponse {
   @ApiProperty()
   principal!: number;
 
+  @ApiProperty({ description: 'Principal used by the core schedule' })
+  totalPrincipal!: number;
+
   @ApiProperty()
   acceptedInterestRatePerPeriod!: number;
 
@@ -32,6 +35,15 @@ export class RepaymentPreviewResponse {
 
   @ApiProperty()
   totalInterest!: number;
+
+  @ApiProperty({ description: 'Platform service fee calculated by Fineract' })
+  platformFee!: number;
+
+  @ApiProperty({ description: 'All schedule fees calculated by Fineract' })
+  totalFees!: number;
+
+  @ApiProperty({ description: 'Total cost including principal, interest and fees' })
+  totalCost!: number;
 
   @ApiProperty()
   totalRepayment!: number;
