@@ -1,16 +1,19 @@
-import { Calendar, CircleDollarSign, AlertCircle } from 'lucide-react-native';
+import { Calendar, Landmark, AlertCircle, Percent, Banknote, CreditCard, TrendingUp, CircleAlert, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView, Image, TouchableOpacity } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
-import { AppScreen, EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
+import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
+import { GradientHeader } from '@/features/finance/components/account-screens';
 import { apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { typography, iconSizes } from '@/theme/tokens';
 
-function StyledCard({ title, subtitle, icon, children }: any) {
+function StyledCard({ title, subtitle, icon, children, rightAction, onHeaderPress }: any) {
   const theme = useTheme();
   return (
     <View
@@ -19,29 +22,39 @@ function StyledCard({ title, subtitle, icon, children }: any) {
         borderColor: theme.border,
         borderRadius: 16,
         borderWidth: 1,
-        paddingHorizontal: 12,
-        paddingTop: 14,
-        paddingBottom: 6,
-        marginBottom: 16,
+        paddingHorizontal: 10,
+        paddingTop: 12,
+        paddingBottom: children ? 4 : 12,
+        width: '100%',
       }}
     >
-      <View style={{ alignItems: 'center', flexDirection: 'row', marginBottom: 12 }}>
-        <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
+      <TouchableOpacity
+        activeOpacity={onHeaderPress ? 0.7 : 1}
+        disabled={!onHeaderPress}
+        onPress={onHeaderPress}
+        style={{ alignItems: 'center', flexDirection: 'row', marginBottom: children ? 12 : 0 }}
+      >
+        <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 4 }}>
           {icon}
         </View>
         <View style={{ flex: 1 }}>
-          <AppText style={{ fontSize: 16, fontWeight: '700' }} variant="bodyStrong">
+          <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
             {title}
           </AppText>
           {subtitle && (
-            <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
               {subtitle}
             </AppText>
           )}
         </View>
-      </View>
-      <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
-      {children}
+        {rightAction}
+      </TouchableOpacity>
+      {children ? (
+        <>
+          <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
+          <View>{children}</View>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -50,21 +63,21 @@ function StyledRow({ icon, label, labelSubtitle, value, valueSubtitle, isLast }:
   const theme = useTheme();
   return (
     <View>
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12 }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
         <View style={{ flexDirection: 'row', gap: 10, flex: 1, alignItems: 'center' }}>
           {icon}
-          <View style={{ flex: 1, justifyContent: 'center' }}>
-            <AppText color="mutedForeground" style={{ fontSize: 14 }} variant="body">
+          <View style={{ flex: 1 }}>
+            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
               {label}
             </AppText>
-            {labelSubtitle && <AppText color="mutedForeground" style={{ fontSize: 12, marginTop: 2 }}>{labelSubtitle}</AppText>}
+            {labelSubtitle && <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, marginTop: 2 }}>{labelSubtitle}</AppText>}
           </View>
         </View>
-        <View style={{ alignItems: 'flex-end', marginLeft: 16, justifyContent: 'center' }}>
-          <AppText style={{ color: theme.foreground, fontSize: 14, fontWeight: '600' }} variant="bodyStrong">
+        <View style={{ alignItems: 'flex-end', marginLeft: 16, flex: 1 }}>
+          <AppText style={{ color: theme.foreground, fontSize: typography.fontSize.sm, fontWeight: '600', textAlign: 'right' }} variant="bodyStrong">
             {value}
           </AppText>
-          {valueSubtitle && <AppText color="mutedForeground" style={{ fontSize: 12, marginTop: 2 }}>{valueSubtitle}</AppText>}
+          {valueSubtitle && <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, marginTop: 2, textAlign: 'right' }}>{valueSubtitle}</AppText>}
         </View>
       </View>
       {!isLast && <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed' }} />}
@@ -78,108 +91,223 @@ export function LoanPreviewScreen() {
   const { draftId } = useLocalSearchParams<{ draftId: string }>();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
+  const [isTableExpanded, setIsTableExpanded] = useState(true);
   
   const resource = useFinanceResource(useCallback(() => {
     if (!draftId) return Promise.reject(new Error('Missing draft ID'));
     return financeApi.previewRepayment(draftId);
   }, [draftId]));
 
-  if (resource.loading) return <AppScreen title="Dự toán khoản vay"><LoadingState /></AppScreen>;
-  if (resource.error) return <AppScreen title="Dự toán khoản vay"><ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /></AppScreen>;
-  if (!resource.data) return <AppScreen title="Dự toán khoản vay"><EmptyState message="Không thể tải dự toán." title="Lỗi" /></AppScreen>;
+  if (resource.loading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
+        <StatusBar style="light" />
+        <GradientHeader subtitle="Đây chỉ là lịch trả nợ ước tính" title="Dự toán khoản vay" onBack={() => router.back()} />
+        <LoadingState />
+      </View>
+    );
+  }
+  if (resource.error) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
+        <StatusBar style="light" />
+        <GradientHeader subtitle="Đây chỉ là lịch trả nợ ước tính" title="Dự toán khoản vay" onBack={() => router.back()} />
+        <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} />
+      </View>
+    );
+  }
+  if (!resource.data) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
+        <StatusBar style="light" />
+        <GradientHeader subtitle="Đây chỉ là lịch trả nợ ước tính" title="Dự toán khoản vay" onBack={() => router.back()} />
+        <EmptyState message="Không thể tải dự toán." title="Lỗi" />
+      </View>
+    );
+  }
 
   const preview = resource.data;
 
   return (
-    <AppScreen backHref="/loans/apply" title="Dự toán khoản vay" subtitle="Đây chỉ là lịch trả nợ ước tính">
-      <ScrollView contentContainerStyle={{ padding: 16 }} showsVerticalScrollIndicator={false}>
-        <StyledCard 
-          title="Tổng quan khoản vay" 
-          subtitle="Các thông tin cơ bản"
-          icon={<CircleDollarSign color="#2563EB" size={24} />}
-        >
-          <StyledRow 
-            icon={<CircleDollarSign color="#6B7280" size={20} />} 
-            label="Số tiền vay" 
-            value={formatVnd(preview.principal)} 
-          />
-          <StyledRow 
-            icon={<CircleDollarSign color="#6B7280" size={20} />} 
-            label="Lãi suất yêu cầu" 
-            value={`${preview.acceptedInterestRatePerPeriod}% / kỳ`} 
-          />
-          <StyledRow 
-            icon={<CircleDollarSign color="#6B7280" size={20} />} 
-            label="Tổng lãi dự kiến" 
-            value={formatVnd(preview.totalInterest)} 
-          />
-          <StyledRow 
-            icon={<CircleDollarSign color="#6B7280" size={20} />} 
-            label="Tổng phải trả" 
-            value={formatVnd(preview.totalRepayment)} 
-            isLast
-          />
-          <View style={{ backgroundColor: `${theme.warning}15`, padding: 12, borderRadius: 8, marginTop: 8, marginBottom: 8, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-            <AlertCircle color={theme.warning} size={18} style={{ marginTop: 2 }} />
-            <AppText color="warning" variant="caption" style={{ flex: 1, fontSize: 12, lineHeight: 18 }}>
-              Lưu ý: Bảng tính này dựa trên cấu hình sản phẩm hiện tại và mang tính chất ước tính. Lịch trả nợ chính thức sẽ được tạo sau khi giải ngân.
-            </AppText>
-          </View>
-        </StyledCard>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <StatusBar style="light" />
 
-        <StyledCard 
-          title={`Chi tiết ${preview.numberOfRepayments} kỳ`}
-          subtitle="Lịch thanh toán dự kiến"
-          icon={<Calendar color="#2563EB" size={24} />}
-        >
-          {preview.installments.map((inst, idx) => (
-            <StyledRow 
-              key={idx}
-              icon={<Calendar color="#6B7280" size={20} />}
-              label={`Kỳ ${inst.installmentNumber}`}
-              labelSubtitle={new Date(inst.dueDate).toLocaleDateString('vi-VN')}
-              value={formatVnd(inst.total)}
-              valueSubtitle={`Gốc: ${formatVnd(inst.principal)} | Lãi: ${formatVnd(inst.interest)}`}
-              isLast={idx === preview.installments.length - 1}
-            />
-          ))}
-        </StyledCard>
+      <GradientHeader
+        subtitle="Đây chỉ là lịch trả nợ ước tính"
+        title="Dự toán khoản vay"
+        onBack={() => router.back()}
+      />
 
-        {submitError ? (
-          <View style={{ marginBottom: 16 }}>
-            <AppText color="destructive" variant="caption">{submitError}</AppText>
-          </View>
-        ) : null}
-
-        <AppButton 
-          disabled={submitting} 
-          loading={submitting} 
-          onPress={async () => {
-            if (!draftId || !preview) return;
-            setSubmitting(true);
-            setSubmitError(undefined);
-            try {
-              await financeApi.submitLoanDraft(draftId, preview.previewFingerprint);
-              router.push('/loans');
-            } catch (reason: any) {
-              if (reason?.code === 'LOAN_PREVIEW_STALE') {
-                setSubmitError('Điều khoản sản phẩm đã thay đổi. Vui lòng xem lại lịch trả nợ dự kiến.');
-                resource.reload();
-              } else {
-                setSubmitError(apiErrorMessage(reason));
-              }
-            } finally {
-              setSubmitting(false);
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 12,
+          paddingTop: 10,
+          paddingBottom: 24,
+          alignItems: 'center',
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={{ width: '100%', maxWidth: 440, gap: 6 }}>
+          <StyledCard 
+            title="Tổng quan khoản vay" 
+            subtitle="Các thông tin cơ bản"
+            icon={
+              <Image
+                source={require('../../../../assets/illustrations/profile_user_icon.png')}
+                style={{ height: 26, width: 26 }}
+              />
             }
-          }} 
-          style={{ marginBottom: 12 }}
-        >
-          Nộp yêu cầu vay
-        </AppButton>
-        <AppButton variant="outline" onPress={() => router.back()} style={{ marginBottom: 24 }}>
-          Quay lại chỉnh sửa
-        </AppButton>
+          >
+            <StyledRow 
+              icon={<Banknote color="#6B7280" size={iconSizes.lg} />} 
+              label="Số tiền vay" 
+              value={formatVnd(preview.principal)} 
+            />
+            <StyledRow 
+              icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
+              label="Lãi suất yêu cầu" 
+              value={`${preview.acceptedInterestRatePerPeriod}% / kỳ`} 
+            />
+            {preview.annualInterestRate ? (
+              <StyledRow 
+                icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
+                label="Lãi suất năm" 
+                value={`${preview.annualInterestRate}% / năm`} 
+              />
+            ) : null}
+            <StyledRow 
+              icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
+              label="Tổng lãi suất toàn khóa" 
+              value={`${preview.principal > 0 ? ((preview.totalInterest / preview.principal) * 100).toFixed(2).replace(/\.00$/, '') : 0}% (${preview.numberOfRepayments} kỳ)`} 
+            />
+            <StyledRow 
+              icon={<TrendingUp color="#6B7280" size={iconSizes.lg} />} 
+              label="Tổng lãi dự kiến" 
+              value={formatVnd(preview.totalInterest)} 
+            />
+            <StyledRow 
+              icon={<CreditCard color="#6B7280" size={iconSizes.lg} />} 
+              label="Tổng phải trả" 
+              value={formatVnd(preview.totalRepayment)} 
+              isLast
+            />
+            <View style={{ backgroundColor: `${theme.warning}15`, padding: 10, borderRadius: 8, marginTop: 8, marginBottom: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+              <AlertCircle color={theme.warning} size={16} style={{ marginTop: 2 }} />
+              <AppText color="warning" variant="caption" style={{ flex: 1, fontSize: typography.fontSize.xs, lineHeight: 16 }}>
+                Bảng tính này dựa trên cấu hình sản phẩm hiện tại và mang tính chất ước tính. Lịch trả nợ chính thức sẽ được chốt sau khi giải ngân.
+              </AppText>
+            </View>
+          </StyledCard>
+
+          <StyledCard 
+            title={`Chi tiết ${preview.numberOfRepayments} kỳ`}
+            subtitle="Lịch thanh toán dự kiến"
+            icon={
+              <Image
+                source={require('../../../../assets/illustrations/profile_settings_icon.png')}
+                style={{ height: 26, width: 26 }}
+              />
+            }
+            onHeaderPress={() => setIsTableExpanded(!isTableExpanded)}
+            rightAction={
+              <View style={{ padding: 4 }}>
+                {isTableExpanded ? (
+                  <ChevronUp color="#6B7280" size={20} />
+                ) : (
+                  <ChevronDown color="#6B7280" size={20} />
+                )}
+              </View>
+            }
+          >
+            {isTableExpanded ? (
+              <>
+                {/* Table Header */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border, marginBottom: 2 }}>
+                  <AppText color="mutedForeground" style={{ width: 36, fontSize: typography.fontSize.xs, fontWeight: '700' }} variant="caption">
+                    KỲ
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs, fontWeight: '700' }} variant="caption">
+                    HẠN TRẢ
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs, fontWeight: '700', textAlign: 'right' }} variant="caption">
+                    GỐC
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs, fontWeight: '700', textAlign: 'right' }} variant="caption">
+                    LÃI
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ flex: 1.1, fontSize: typography.fontSize.xs, fontWeight: '700', textAlign: 'right' }} variant="caption">
+                    TỔNG
+                  </AppText>
+                </View>
+
+                {/* Table Rows */}
+                {preview.installments.map((inst, idx) => (
+                  <View key={idx}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+                      <AppText style={{ width: 36, fontSize: typography.fontSize.xs, fontWeight: '600', color: theme.foreground }}>
+                        {inst.installmentNumber}
+                      </AppText>
+
+                      <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs - 1 }}>
+                        {new Date(inst.dueDate).toLocaleDateString('vi-VN')}
+                      </AppText>
+
+                      <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs - 1, textAlign: 'right' }}>
+                        {formatVnd(inst.principal)}
+                      </AppText>
+
+                      <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs - 1, textAlign: 'right' }}>
+                        {formatVnd(inst.interest)}
+                      </AppText>
+
+                      <AppText style={{ flex: 1.1, fontSize: typography.fontSize.xs, fontWeight: '700', color: theme.foreground, textAlign: 'right' }}>
+                        {formatVnd(inst.total)}
+                      </AppText>
+                    </View>
+                    {idx < preview.installments.length - 1 && (
+                      <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed' }} />
+                    )}
+                  </View>
+                ))}
+              </>
+            ) : null}
+          </StyledCard>
+
+          {submitError ? (
+            <View style={{ backgroundColor: `${theme.destructive}15`, padding: 10, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+              <CircleAlert color={theme.destructive} size={16} />
+              <AppText color="destructive" variant="caption" style={{ flex: 1, fontSize: typography.fontSize.xs }}>{submitError}</AppText>
+            </View>
+          ) : null}
+
+          <View style={{ marginTop: 10 }}>
+            <AppButton 
+              disabled={submitting} 
+              loading={submitting} 
+              onPress={async () => {
+                if (!draftId || !preview) return;
+                setSubmitting(true);
+                setSubmitError(undefined);
+                try {
+                  await financeApi.submitLoanDraft(draftId, preview.previewFingerprint);
+                  router.push('/loans');
+                } catch (reason: any) {
+                  if (reason?.code === 'LOAN_PREVIEW_STALE') {
+                    setSubmitError('Điều khoản sản phẩm đã thay đổi. Vui lòng xem lại lịch trả nợ dự kiến.');
+                    resource.reload();
+                  } else {
+                    setSubmitError(apiErrorMessage(reason));
+                  }
+                } finally {
+                  setSubmitting(false);
+                }
+              }} 
+            >
+              Nộp yêu cầu vay
+            </AppButton>
+          </View>
+        </View>
       </ScrollView>
-    </AppScreen>
+    </View>
   );
 }

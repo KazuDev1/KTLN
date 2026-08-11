@@ -252,7 +252,7 @@ export class LoanService {
       annualInterestRate: toDecimal128(annualRate, 4),
       borrowerId,
       outstandingPrincipal: amount,
-      purpose: input.purpose.trim(),
+      purpose: input.purpose?.trim() || '',
       status: 'DRAFT',
       termMonths: input.termMonths,
       loanProductId: input.loanProductId,

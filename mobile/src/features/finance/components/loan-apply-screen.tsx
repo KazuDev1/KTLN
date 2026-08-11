@@ -514,8 +514,8 @@ export function LoanApplyScreen() {
     const numericAmount = Number(amount);
     const numericTerm = Number(termMonths);
     const numericInterest = Number(requestedInterestRate);
-    if (!Number.isFinite(numericAmount) || !Number.isInteger(numericTerm) || !Number.isFinite(numericInterest) || purpose.trim().length < 5) {
-      setError('Vui lòng kiểm tra lại thông tin, mục đích vay tối thiểu 5 ký tự.');
+    if (!Number.isFinite(numericAmount) || !Number.isInteger(numericTerm) || !Number.isFinite(numericInterest)) {
+      setError('Vui lòng kiểm tra lại thông tin.');
       return;
     }
 
