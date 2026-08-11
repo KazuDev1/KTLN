@@ -90,7 +90,6 @@ export type CreateLoanDraftRequest = {
   amount: number;
   termMonths: number;
   purpose: string;
-  expectedDisbursementDate: string;
   receivingAccountId?: string;
   requestedInterestRate: number;
 };
@@ -108,7 +107,6 @@ export type ApiLoan = {
   status: string;
   createdAt: string;
   approvedAt?: string;
-  expectedDisbursementDate?: string;
 };
 
 export type ApiInvestment = {

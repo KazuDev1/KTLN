@@ -29,6 +29,7 @@ import { CREDIT_SCORING_PORT } from '@integrations/credit-scoring.port';
 import type { CreditScoringPort } from '@integrations/credit-scoring.port';
 import type { FineractLoanProduct } from '@integrations/integration.types';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
+import { deriveExpectedDisbursementDate } from './loan-disbursement.policy';
 
 const DEV_DEBT_GROUP_POLICY = {
   GROUP_1_MAX_DPD: 9,
@@ -145,6 +146,7 @@ export class LoanService {
   }
 
   async createDraft(borrowerId: string, input: CreateLoanDto) {
+    const expectedDisbursementDate = deriveExpectedDisbursementDate();
     const eligibility = await this.checkEligibility(borrowerId);
     if (!eligibility.eligible) {
       throw new BadRequestException('Borrower is not eligible for a loan');
@@ -214,16 +216,6 @@ export class LoanService {
       throw new BadRequestException('Loan term is outside allowed limits');
     }
 
-    if (
-      input.expectedDisbursementDate &&
-      new Date(input.expectedDisbursementDate) <
-        new Date(new Date().setHours(0, 0, 0, 0))
-    ) {
-      throw new BadRequestException(
-        'Expected disbursement date cannot be in the past',
-      );
-    }
-
     if (input.receivingAccountId) {
       const client = await this.fineract.findClient(borrowerId);
       if (!client) throw new BadRequestException('Fineract client not found');
@@ -254,7 +246,7 @@ export class LoanService {
       status: 'DRAFT',
       termMonths: input.termMonths,
       loanProductId: input.loanProductId,
-      expectedDisbursementDate: input.expectedDisbursementDate,
+      expectedDisbursementDate,
       receivingAccountId: input.receivingAccountId,
       acceptedInterestRatePerPeriod: toDecimal128(
         input.requestedInterestRate,
@@ -785,9 +777,10 @@ export class LoanService {
     // Debt Group 3+ / Severe current delinquency
     if (!profile) {
       reasons.push('RISK_DATA_UNAVAILABLE');
+    } else if (profile.debtGroup === null || profile.debtGroup === undefined) {
+      reasons.push('RISK_DATA_UNAVAILABLE');
     } else {
-      const debtGroup = profile.debtGroup ?? 1;
-      if (debtGroup >= 3) {
+      if (profile.debtGroup >= 3) {
         reasons.push('SEVERE_DELINQUENCY');
       }
     }

@@ -1,6 +1,5 @@
 import { Type } from 'class-transformer';
 import {
-  IsDate,
   IsInt,
   IsNumber,
   IsOptional,
@@ -32,10 +31,6 @@ export class CreateLoanDto {
   @IsString()
   @MinLength(5)
   purpose!: string;
-
-  @Type(() => Date)
-  @IsDate()
-  expectedDisbursementDate!: Date;
 
   @IsString()
   @IsOptional()

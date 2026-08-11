@@ -1,3 +1,3 @@
-import { TransactionsScreen } from '@/features/finance/components/account-screens';
+import { TransactionsScreen } from '@/features/transactions/components/transactions-screen';
 
 export default function TransactionsRoute() { return <TransactionsScreen />; }

@@ -63,15 +63,15 @@ function FormSelect({ label, value, options, onSelect, placeholder, helperText }
         style={{
           flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
           backgroundColor: theme.input, borderColor: theme.border, borderWidth: 1,
-          borderRadius: 8, minHeight: 54, paddingHorizontal: spacing.md
+          borderRadius: 8, minHeight: 42, paddingHorizontal: 12
         }}
       >
-        <AppText style={{ fontSize: 16, color: selectedLabel ? theme.inputForeground : theme.placeholder, fontWeight: '600' }}>
+        <AppText style={{ fontSize: 13, color: selectedLabel ? theme.inputForeground : theme.placeholder, fontWeight: '600' }}>
           {selectedLabel || placeholder}
         </AppText>
-        <ChevronDown size={20} color={theme.mutedForeground} />
+        <ChevronDown size={18} color={theme.mutedForeground} />
       </TouchableOpacity>
-      {helperText ? <AppText color="mutedForeground" style={{ fontSize: 11, marginBottom: 8, marginTop: -4 }}>{helperText}</AppText> : null}
+      {helperText ? <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 0 }}>{helperText}</AppText> : null}
       
       <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setVisible(false)}>
@@ -100,7 +100,7 @@ function FormSelect({ label, value, options, onSelect, placeholder, helperText }
   );
 }
 
-function FormDatePicker({ label, value, onChange }: { label: string, value: string, onChange: (v: string) => void }) {
+/* legacy date control removed: {
   const options = useMemo(() => {
     return Array.from({ length: 30 }).map((_, i) => {
       const d = new Date();
@@ -114,7 +114,9 @@ function FormDatePicker({ label, value, onChange }: { label: string, value: stri
   return <FormSelect label={label} value={value} options={options} onSelect={onChange} placeholder="Chọn ngày" />;
 }
 
-function FormInput({ label, value, onChangeText, placeholder, ...props }: any) {
+} */
+
+function FormInput({ label, value, onChangeText, placeholder, suffix, ...props }: any) {
   const theme = useTheme();
   const [isFocused, setFocused] = useState(false);
   return (
@@ -124,7 +126,7 @@ function FormInput({ label, value, onChangeText, placeholder, ...props }: any) {
         style={{
           flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
           backgroundColor: theme.input, borderColor: isFocused ? theme.focusRing : theme.border, borderWidth: 1,
-          borderRadius: 8, minHeight: 54, paddingHorizontal: spacing.md
+          borderRadius: 8, minHeight: 42, paddingHorizontal: 12
         }}
       >
         <TextInput
@@ -133,12 +135,14 @@ function FormInput({ label, value, onChangeText, placeholder, ...props }: any) {
           onBlur={() => setFocused(false)}
           placeholderTextColor={theme.placeholder}
           selectionColor={theme.focusRing}
-          style={{ flex: 1, fontSize: 16, fontWeight: '600', minHeight: 50, paddingVertical: 0, color: theme.inputForeground }}
+          style={{ flex: 1, fontSize: 13, fontWeight: '600', minHeight: 40, paddingVertical: 0, color: theme.inputForeground }}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
         />
+        {suffix ? <AppText style={{ fontSize: 13, color: theme.mutedForeground, fontWeight: '600', marginLeft: 8 }}>{suffix}</AppText> : null}
       </View>
+      {props.helperText ? <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 0 }}>{props.helperText}</AppText> : null}
     </View>
   );
 }
@@ -179,9 +183,6 @@ export function LoanApplyScreen() {
   const [purpose, setPurpose] = useState('');
   const [termMonths, setTermMonths] = useState('');
   const [requestedInterestRate, setRequestedInterestRate] = useState('');
-  const [expectedDisbursementDate, setExpectedDisbursementDate] = useState(
-    () => new Date(Date.now() + 86400000).toISOString().split('T')[0],
-  );
   const [receivingAccountId, setReceivingAccountId] = useState('');
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -539,9 +540,6 @@ export function LoanApplyScreen() {
     try {
       const draft = await financeApi.createLoanDraft({
         amount: numericAmount,
-        expectedDisbursementDate: expectedDisbursementDate
-          ? new Date(expectedDisbursementDate).toISOString()
-          : new Date(Date.now() + 86400000).toISOString(),
         loanProductId: selectedProduct.id,
         purpose: purpose.trim(),
         termMonths: numericTerm,
@@ -620,7 +618,9 @@ export function LoanApplyScreen() {
                       {t('finance.loanApply.limit' as any)}
                     </AppText>
                     <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
-                      {formatVnd(p.effectiveMinPrincipal)} - {formatVnd(p.effectiveMaxPrincipal)}
+                      {p.eligibleForProduct
+                        ? `${formatVnd(p.effectiveMinPrincipal)} - ${formatVnd(p.effectiveMaxPrincipal)}`
+                        : `${formatVnd(p.principal.min ?? p.effectiveMinPrincipal)} - ${formatVnd(p.principal.max ?? p.effectiveMaxPrincipal)}`}
                     </AppText>
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -648,13 +648,12 @@ export function LoanApplyScreen() {
                   onPress={() => {
                     if (!p.eligibleForProduct) return;
                     setSelectedProductId(p.id);
-                    setAmount(String(Math.min(Math.max(p.principal.default, p.effectiveMinPrincipal), p.effectiveMaxPrincipal)));
+                    setAmount(String(p.effectiveMinPrincipal));
                     setTermMonths(String(p.term.default || p.term.min || ''));
                     setRequestedInterestRate(String(p.interest.default || p.interest.min || ''));
-                    const d = new Date();
-                    d.setDate(d.getDate() + 1);
-                    setExpectedDisbursementDate(d.toISOString().split('T')[0]);
                   }}
+                  style={{ width: '100%' }}
+                  textStyle={{ fontSize: 13, fontWeight: '600' }}
                 >
                   {p.eligibleForProduct
                     ? t('finance.loanApply.chooseThisProduct' as any)
@@ -697,8 +696,8 @@ export function LoanApplyScreen() {
               borderColor: theme.border,
               borderRadius: 16,
               borderWidth: 1,
-              padding: 14,
-              gap: 12,
+              padding: 12,
+              gap: 10,
               width: '100%',
             }}
           >
@@ -724,36 +723,33 @@ export function LoanApplyScreen() {
               placeholder={t('finance.loanApply.form.purposePlaceholder' as any)}
               value={purpose}
             />
-            <FormSelect
+            <FormInput
               helperText={`${t('finance.loanApply.form.limitHelper' as any)}: ${formatVnd(selectedProduct.effectiveMinPrincipal)} \u2013 ${formatVnd(selectedProduct.effectiveMaxPrincipal)}`}
+              keyboardType="numeric"
               label={t('finance.loanApply.form.amount' as any)}
-              onSelect={setAmount}
-              options={amountOptions}
-              placeholder="Chọn số tiền"
-              value={amount}
+              onChangeText={(t: string) => setAmount(t.replace(/[^0-9]/g, ''))}
+              placeholder="Nhập số tiền cần vay"
+              value={amount ? amount.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ''}
+              suffix="đ"
             />
-            <FormSelect
+            <FormInput
               helperText={`${t('finance.loanApply.form.termHelper' as any)}: ${selectedProduct.term.min} \u2013 ${selectedProduct.term.max} ${t(`finance.loanApply.frequency.${selectedProduct.termFrequencyType === 'Months' || selectedProduct.termFrequencyType === 'MONTHS' || selectedProduct.termFrequencyType === 'Per month' ? 'months' : (selectedProduct.termFrequencyType?.toLowerCase() || 'months')}` as any)}`}
+              keyboardType="numeric"
               label={t('finance.loanApply.form.term' as any)}
-              onSelect={setTermMonths}
-              options={termOptions}
-              placeholder="Chọn kỳ hạn"
+              onChangeText={(t: string) => setTermMonths(t.replace(/[^0-9]/g, ''))}
+              placeholder="Nhập kỳ hạn"
               value={termMonths}
+              suffix={t(`finance.loanApply.frequency.${selectedProduct.termFrequencyType === 'Months' || selectedProduct.termFrequencyType === 'MONTHS' || selectedProduct.termFrequencyType === 'Per month' ? 'months' : (selectedProduct.termFrequencyType?.toLowerCase() || 'months')}` as any)}
             />
-            <FormSelect
+            <FormInput
               helperText={`${t('finance.loanApply.form.interestHelper' as any)}: ${selectedProduct.interest.min}% \u2013 ${selectedProduct.interest.max}% / ${t(`finance.loanApply.frequency.${selectedProduct.interestFrequencyType === 'Months' || selectedProduct.interestFrequencyType === 'MONTHS' || selectedProduct.interestFrequencyType === 'Per month' ? 'month' : (selectedProduct.interestFrequencyType?.toLowerCase() || 'month')}` as any)}`}
+              keyboardType="numeric"
               label={t('finance.loanApply.form.interest' as any)}
-              onSelect={setRequestedInterestRate}
-              options={interestOptions}
-              placeholder="Chọn lãi suất"
+              onChangeText={(t: string) => setRequestedInterestRate(t.replace(/[^0-9.]/g, ''))}
+              placeholder="Nhập lãi suất"
               value={requestedInterestRate}
+              suffix={`% / ${t(`finance.loanApply.frequency.${selectedProduct.interestFrequencyType === 'Months' || selectedProduct.interestFrequencyType === 'MONTHS' || selectedProduct.interestFrequencyType === 'Per month' ? 'month' : (selectedProduct.interestFrequencyType?.toLowerCase() || 'month')}` as any)}`}
             />
-            <FormDatePicker
-              label={t('finance.loanApply.form.date' as any)}
-              onChange={setExpectedDisbursementDate}
-              value={expectedDisbursementDate}
-            />
-
             {error ? (
               <AppText color="destructive" style={{ fontSize: 12 }} variant="caption">
                 {error}

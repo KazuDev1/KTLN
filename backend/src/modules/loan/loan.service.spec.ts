@@ -43,6 +43,7 @@ describe('LoanService', () => {
 
     profileModel = {
       findOne: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
       lean: jest.fn().mockReturnThis(),
       exec: jest.fn(),
       create: jest
@@ -508,22 +509,13 @@ describe('LoanService', () => {
       ).rejects.toThrow('Loan term is outside allowed limits');
     });
 
-    it('12. expected disbursement date past -> reject', async () => {
-      const pastDate = new Date(new Date().getTime() - 86400000 * 2);
-      await expect(
-        service.createDraft('user-1', {
-          ...draftInput,
-          expectedDisbursementDate: pastDate,
-        } as any),
-      ).rejects.toThrow('Expected disbursement date cannot be in the past');
-    });
-
-    it('13. expected disbursement date future -> pass', async () => {
+    it('12. backend derives expected disbursement date and ignores client values', async () => {
       const draft = await service.createDraft('user-1', {
         ...draftInput,
-        expectedDisbursementDate: new Date(new Date().getTime() + 86400000),
-      });
+        expectedDisbursementDate: new Date('1999-01-01'),
+      } as any);
       expect(draft.status).toBe('DRAFT');
+      expect(draft.expectedDisbursementDate).not.toEqual(new Date('1999-01-01'));
     });
 
     it('14. receiving account belongs borrower -> pass', async () => {
