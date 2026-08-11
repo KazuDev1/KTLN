@@ -783,15 +783,13 @@ export class LoanService {
       .exec();
 
     // Debt Group 3+ / Severe current delinquency
-    // TODO: Bỏ comment khi làm xong tính năng Credit Score / Risk Data
-    if (
-      !profile ||
-      profile.debtGroup === null ||
-      profile.debtGroup === undefined
-    ) {
+    if (!profile) {
       reasons.push('RISK_DATA_UNAVAILABLE');
-    } else if (profile.debtGroup >= 3) {
-      reasons.push('SEVERE_DELINQUENCY');
+    } else {
+      const debtGroup = profile.debtGroup ?? 1;
+      if (debtGroup >= 3) {
+        reasons.push('SEVERE_DELINQUENCY');
+      }
     }
 
     if (!profile) reasons.push('CREDIT_SCORE_INVALID');

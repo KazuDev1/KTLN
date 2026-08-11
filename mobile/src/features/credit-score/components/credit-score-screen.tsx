@@ -58,16 +58,16 @@ export function CreditScoreScreen() {
                   <Gauge color={theme.primary} size={24} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 16, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
                     {t('creditScore.yourScore' as any)}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
                     Cập nhật mới nhất
                   </AppText>
                 </View>
               </View>
               <View style={{ backgroundColor: theme.primary + '15', borderColor: theme.primary + '30', borderRadius: 12, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 }}>
-                <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }} variant="caption">
+                <AppText style={{ color: theme.primary, fontSize: 11, fontWeight: '700' }} variant="caption">
                   {data.ratingLabel}
                 </AppText>
               </View>
@@ -78,10 +78,10 @@ export function CreditScoreScreen() {
             {/* Score Content */}
             <View style={{ alignItems: 'center', gap: 6, marginBottom: 20 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                <AppText style={{ color: theme.primary, fontSize: 40, lineHeight: 48, fontWeight: '800' }}>
+                <AppText style={{ color: theme.primary, fontSize: 32, lineHeight: 40, fontWeight: '800' }}>
                   {data.score}
                 </AppText>
-                <AppText style={{ fontSize: 16, fontWeight: '600', color: theme.mutedForeground }}>
+                <AppText style={{ fontSize: 14, fontWeight: '600', color: theme.mutedForeground }}>
                   / {data.maxScore}
                 </AppText>
               </View>
@@ -97,11 +97,11 @@ export function CreditScoreScreen() {
             {/* Limit Info */}
             <View style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <AppText color="mutedForeground" style={{ fontSize: 14 }}>{t('creditScore.currentLimit' as any)}</AppText>
-                <AppText style={{ fontSize: 16, fontWeight: '700' }}>{formatVnd(data.maxLoanAmount)}</AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 12 }}>{t('creditScore.currentLimit' as any)}</AppText>
+                <AppText style={{ fontSize: 13, fontWeight: '700' }}>{formatVnd(data.maxLoanAmount)}</AppText>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <AppText color="mutedForeground" style={{ fontSize: 13 }}>Trạng thái vay</AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 12 }}>Trạng thái vay</AppText>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1, justifyContent: 'flex-end' }}>
                   <EligibleIcon color={data.eligibleForNewLoan ? theme.primary : theme.destructive} size={14} />
                   <AppText numberOfLines={1} style={{ color: data.eligibleForNewLoan ? theme.primary : theme.destructive, fontWeight: '600', fontSize: 12, flexShrink: 1 }}>
@@ -132,10 +132,10 @@ export function CreditScoreScreen() {
                     <ShieldCheck color={theme.primary} size={24} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: 16, fontWeight: '700' }} variant="bodyStrong">
+                    <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
                       {t('creditScore.nextBand' as any)}
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
                       Mục tiêu thăng hạng
                     </AppText>
                   </View>
@@ -146,12 +146,12 @@ export function CreditScoreScreen() {
 
               <View style={{ gap: 12 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <AppText color="mutedForeground" style={{ fontSize: 14 }}>Điểm cần thêm</AppText>
-                  <AppText style={{ fontSize: 15, fontWeight: '600', color: theme.primary }}>+{data.nextBand.pointsRequired} điểm</AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }}>Điểm cần thêm</AppText>
+                  <AppText style={{ fontSize: 13, fontWeight: '600', color: theme.primary }}>+{data.nextBand.pointsRequired} điểm</AppText>
                 </View>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <AppText color="mutedForeground" style={{ fontSize: 14 }}>Hạn mức sẽ đạt</AppText>
-                  <AppText style={{ fontSize: 16, fontWeight: '700' }}>{formatVnd(data.nextBand.maxLoanAmount)}</AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }}>Hạn mức sẽ đạt</AppText>
+                  <AppText style={{ fontSize: 13, fontWeight: '700' }}>{formatVnd(data.nextBand.maxLoanAmount)}</AppText>
                 </View>
               </View>
             </View>

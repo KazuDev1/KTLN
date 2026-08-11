@@ -40,6 +40,7 @@ import { ApiLoan, apiErrorMessage, financeApi, useFinanceResource } from '@/feat
 import { fundingPercent, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { spacing } from '@/theme/tokens';
+import { useCreditScore } from '@/features/credit-score/api/credit-score.api';
 
 function LoanCard({ loan }: { loan: ApiLoan }) {
   const router = useRouter();
@@ -86,7 +87,11 @@ function LoanCard({ loan }: { loan: ApiLoan }) {
           {fundingPercent(fundedAmount, amount)}%
         </AppText>
       </View>
-      <AppButton onPress={() => router.push(`/loans/${loan.id}` as Href)}>
+      <AppButton
+        onPress={() => router.push(`/loans/${loan.id}` as Href)}
+        style={{ minHeight: 42 }}
+        textStyle={{ fontSize: 13, fontWeight: '600' }}
+      >
         Xem cơ hội đầu tư
       </AppButton>
     </View>
@@ -148,8 +153,6 @@ function HomeHeader({ title, subtitle }: { title: string; subtitle: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const profile = useEkycStore((state) => state.profile);
-  const isVerified = profile?.status === 'approved';
 
   return (
     <View style={{ width: '100%' }}>
@@ -166,37 +169,14 @@ function HomeHeader({ title, subtitle }: { title: string; subtitle: string }) {
       >
         <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
           <View style={{ flex: 1, marginRight: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <AppText style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }} variant="caption">
-                Xin chào 👋
-              </AppText>
-              <View
-                style={{
-                  backgroundColor: isVerified ? '#10B98130' : '#F59E0B30',
-                  borderColor: isVerified ? '#10B981' : '#F59E0B',
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  paddingHorizontal: 6,
-                  paddingVertical: 1,
-                }}
-              >
-                <AppText
-                  style={{ color: isVerified ? '#6EE7B7' : '#FDE68A', fontSize: 10, fontWeight: '700' }}
-                  variant="caption"
-                >
-                  {isVerified ? 'Đã eKYC' : 'Chờ eKYC'}
-                </AppText>
-              </View>
-            </View>
-
             <AppText
               numberOfLines={1}
-              style={{ color: '#FFFFFF', fontSize: 20, fontWeight: '800', marginTop: 2 }}
+              style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '700' }}
               variant="title"
             >
               {title}
             </AppText>
-            <AppText style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11.5, marginTop: 2 }} variant="caption">
+            <AppText style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 2 }} variant="caption">
               {subtitle}
             </AppText>
           </View>
@@ -206,14 +186,14 @@ function HomeHeader({ title, subtitle }: { title: string; subtitle: string }) {
             onPress={() => router.push('/notifications')}
             style={{
               alignItems: 'center',
-              backgroundColor: 'rgba(255,255,255,0.18)',
+              backgroundColor: 'rgba(255,255,255,0.2)',
               borderRadius: 20,
-              height: 40,
+              height: 38,
               justifyContent: 'center',
-              width: 40,
+              width: 38,
             }}
           >
-            <Bell color="#FFFFFF" size={20} />
+            <Bell color="#FFFFFF" size={18} />
           </TouchableOpacity>
         </View>
       </LinearGradient>
@@ -226,33 +206,7 @@ function BorrowerDashboardScreen() {
   const theme = useTheme();
   const loans = useFinanceResource(useCallback(() => financeApi.borrowerLoans(), []));
   const currentUser = useAuthStore((state) => state.currentUser);
-
-  const quickActions = [
-    {
-      icon: <CirclePlus color="#2563EB" size={22} />,
-      bgColor: '#DBEAFE',
-      label: 'Đăng ký vay',
-      onPress: () => router.push('/loans/apply'),
-    },
-    {
-      icon: <WalletCards color="#10B981" size={22} />,
-      bgColor: '#D1FAE5',
-      label: 'Ví & Nạp tiền',
-      onPress: () => router.push('/wallet'),
-    },
-    {
-      icon: <Receipt color="#8B5CF6" size={22} />,
-      bgColor: '#F3E8FF',
-      label: 'Khoản vay',
-      onPress: () => router.push('/loans'),
-    },
-    {
-      icon: <ShieldCheck color="#D97706" size={22} />,
-      bgColor: '#FEF3C7',
-      label: 'Xác minh eKYC',
-      onPress: () => router.push('/(app)/(tabs)/ekyc'),
-    },
-  ];
+  const { data: creditSummary } = useCreditScore();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -267,51 +221,12 @@ function BorrowerDashboardScreen() {
         contentContainerStyle={{
           alignItems: 'center',
           paddingBottom: 24,
-          paddingHorizontal: 12,
+          paddingHorizontal: 8,
           paddingTop: 10,
         }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-          {/* Quick Shortcuts Bar */}
-          <View
-            style={{
-              backgroundColor: theme.input,
-              borderColor: theme.border,
-              borderRadius: 16,
-              borderWidth: 1,
-              flexDirection: 'row',
-              justifyContent: 'space-around',
-              paddingVertical: 14,
-              width: '100%',
-            }}
-          >
-            {quickActions.map((action, idx) => (
-              <TouchableOpacity
-                key={idx}
-                activeOpacity={0.7}
-                onPress={action.onPress}
-                style={{ alignItems: 'center', gap: 6 }}
-              >
-                <View
-                  style={{
-                    alignItems: 'center',
-                    backgroundColor: action.bgColor,
-                    borderRadius: 14,
-                    height: 46,
-                    justifyContent: 'center',
-                    width: 46,
-                  }}
-                >
-                  {action.icon}
-                </View>
-                <AppText style={{ fontSize: 11.5, fontWeight: '600' }} variant="caption">
-                  {action.label}
-                </AppText>
-              </TouchableOpacity>
-            ))}
-          </View>
-
           {/* Card: Đăng ký vay vốn P2P */}
           <View
             style={{
@@ -319,29 +234,26 @@ function BorrowerDashboardScreen() {
               borderColor: theme.border,
               borderRadius: 16,
               borderWidth: 1,
-              padding: 14,
-              gap: 12,
+              paddingHorizontal: 12,
+              paddingTop: 12,
+              paddingBottom: 14,
+              gap: 10,
               width: '100%',
             }}
           >
-            {/* Card Header */}
-            <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-              <View
-                style={{
-                  backgroundColor: '#EFF6FF',
-                  borderRadius: 10,
-                  padding: 8,
-                }}
-              >
-                <Landmark color="#2563EB" size={20} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
-                  Vay vốn P2P linh hoạt
-                </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
-                  Lãi suất cạnh tranh, duyệt nhanh tự động
-                </AppText>
+            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                <View style={{ backgroundColor: theme.primary + '15', borderRadius: 10, marginRight: 10, padding: 5 }}>
+                  <Landmark color={theme.primary} size={20} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
+                    Vay vốn P2P linh hoạt
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
+                    {creditSummary?.ratingLabel ? `Điểm tín dụng: ${creditSummary.score} (${creditSummary.ratingLabel})` : 'Lãi suất cạnh tranh, duyệt nhanh tự động'}
+                  </AppText>
+                </View>
               </View>
             </View>
 
@@ -350,79 +262,41 @@ function BorrowerDashboardScreen() {
             {/* Feature Highlights Grid */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
               <View style={{ alignItems: 'center' }}>
-                <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
-                  Hạn mức tối đa
+                <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
+                  Hạn mức của bạn
                 </AppText>
-                <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '700', marginTop: 2 }}>
-                  100 Tr ₫
+                <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '700', marginTop: 2 }}>
+                  {creditSummary?.maxLoanAmount != null ? formatVnd(creditSummary.maxLoanAmount) : '...'}
                 </AppText>
               </View>
-              <View style={{ height: 24, width: 1, backgroundColor: theme.border }} />
+              <View style={{ height: 18, width: 1, backgroundColor: theme.border }} />
               <View style={{ alignItems: 'center' }}>
-                <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
                   Lãi suất từ
                 </AppText>
-                <AppText color="success" style={{ fontSize: 13, fontWeight: '700', marginTop: 2 }}>
+                <AppText color="success" style={{ fontSize: 12, fontWeight: '700', marginTop: 2 }}>
                   8.5%/năm
                 </AppText>
               </View>
-              <View style={{ height: 24, width: 1, backgroundColor: theme.border }} />
+              <View style={{ height: 18, width: 1, backgroundColor: theme.border }} />
               <View style={{ alignItems: 'center' }}>
-                <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
                   Thời gian duyệt
                 </AppText>
-                <AppText style={{ fontSize: 13, fontWeight: '700', marginTop: 2 }}>
+                <AppText style={{ fontSize: 12, fontWeight: '700', marginTop: 2 }}>
                   Tự động 24/7
                 </AppText>
               </View>
             </View>
 
-            <AppButton onPress={() => router.push('/loans/apply')}>
+            <AppButton
+              onPress={() => router.push('/loans/apply')}
+              style={{ width: '100%' }}
+              textStyle={{ fontSize: 13, fontWeight: '600' }}
+            >
               Đăng ký khoản vay mới
             </AppButton>
           </View>
-
-          {/* Section: Khoản vay của tôi */}
-          <SectionHeader
-            actionLabel="Tất cả"
-            onAction={() => router.push('/loans')}
-            title="Khoản vay của tôi"
-          />
-
-          {loans.loading ? (
-            <LoadingState />
-          ) : loans.error ? (
-            <ResourceError error={loans.error} reload={loans.reload} />
-          ) : loans.data?.length ? (
-            loans.data.slice(0, 3).map((loan) => (
-              <View
-                key={loan.id}
-                style={{
-                  backgroundColor: theme.input,
-                  borderColor: theme.border,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  padding: 12,
-                  width: '100%',
-                }}
-              >
-                <ListRow
-                  icon={HandCoins}
-                  onPress={() => router.push('/loans')}
-                  subtitle={`Kỳ hạn ${loan.termMonths} tháng • ${loan.status}`}
-                  title={loan.purpose}
-                  value={formatVnd(Number(loan.amount))}
-                />
-              </View>
-            ))
-          ) : (
-            <EmptyState
-              actionLabel="Đăng ký vay ngay"
-              message="Bạn chưa có khoản vay nào trên hệ thống."
-              onAction={() => router.push('/loans/apply')}
-              title="Chưa có khoản vay"
-            />
-          )}
         </View>
       </ScrollView>
     </View>
@@ -435,33 +309,6 @@ function InvestorDashboardScreen() {
   const marketplace = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
   const investments = useFinanceResource(useCallback(() => financeApi.investments(), []));
   const currentUser = useAuthStore((state) => state.currentUser);
-
-  const quickActions = [
-    {
-      icon: <Zap color="#2563EB" size={22} />,
-      bgColor: '#DBEAFE',
-      label: 'Khám phá vay',
-      onPress: () => router.push('/marketplace'),
-    },
-    {
-      icon: <WalletCards color="#10B981" size={22} />,
-      bgColor: '#D1FAE5',
-      label: 'Ví & Nạp tiền',
-      onPress: () => router.push('/wallet'),
-    },
-    {
-      icon: <BriefcaseBusiness color="#8B5CF6" size={22} />,
-      bgColor: '#F3E8FF',
-      label: 'Danh mục',
-      onPress: () => router.push('/portfolio'),
-    },
-    {
-      icon: <ShieldCheck color="#D97706" size={22} />,
-      bgColor: '#FEF3C7',
-      label: 'Xác minh eKYC',
-      onPress: () => router.push('/(app)/(tabs)/ekyc'),
-    },
-  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -482,97 +329,120 @@ function InvestorDashboardScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-          {/* Quick Shortcuts Bar */}
+          {/* Section: Khoản đầu tư của bạn */}
           <View
             style={{
               backgroundColor: theme.input,
               borderColor: theme.border,
               borderRadius: 16,
               borderWidth: 1,
-              flexDirection: 'row',
-              justifyContent: 'space-around',
-              paddingVertical: 14,
+              paddingHorizontal: 10,
+              paddingTop: 12,
+              paddingBottom: 14,
               width: '100%',
             }}
           >
-            {quickActions.map((action, idx) => (
-              <TouchableOpacity
-                key={idx}
-                activeOpacity={0.7}
-                onPress={action.onPress}
-                style={{ alignItems: 'center', gap: 6 }}
-              >
-                <View
-                  style={{
-                    alignItems: 'center',
-                    backgroundColor: action.bgColor,
-                    borderRadius: 14,
-                    height: 46,
-                    justifyContent: 'center',
-                    width: 46,
-                  }}
-                >
-                  {action.icon}
+            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                <View style={{ backgroundColor: theme.primary + '15', borderRadius: 10, marginRight: 12, padding: 6 }}>
+                  <BriefcaseBusiness color={theme.primary} size={24} />
                 </View>
-                <AppText style={{ fontSize: 11.5, fontWeight: '600' }} variant="caption">
-                  {action.label}
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: 16, fontWeight: '700' }} variant="bodyStrong">
+                    Khoản đầu tư của bạn
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
+                    Quản lý danh mục và lợi nhuận
+                  </AppText>
+                </View>
+              </View>
+              <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/portfolio')}>
+                <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '600' }} variant="caption">
+                  Tất cả {'>'}
                 </AppText>
               </TouchableOpacity>
-            ))}
+            </View>
+
+            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
+
+            {investments.loading ? (
+              <LoadingState />
+            ) : investments.error ? (
+              <ResourceError error={investments.error} reload={investments.reload} />
+            ) : investments.data?.length ? (
+              <View style={{ gap: 8 }}>
+                {investments.data
+                  .slice(0, 2)
+                  .map((item) => (
+                    <ListRow
+                      icon={TrendingUp}
+                      key={item.id}
+                      onPress={() => router.push(`/investments/${item.id}` as Href)}
+                      subtitle={item.loan?.purpose ?? item.loanId}
+                      title={formatVnd(Number(item.amount))}
+                      value={item.status}
+                    />
+                  ))}
+              </View>
+            ) : (
+              <EmptyState
+                actionLabel="Khám phá cơ hội ngay"
+                message="Bạn chưa thực hiện khoản đầu tư nào."
+                onAction={() => router.push('/marketplace')}
+                title="Chưa có khoản đầu tư"
+              />
+            )}
           </View>
 
-          {/* Section: Khoản đầu tư của bạn */}
-          <SectionHeader
-            actionLabel="Tất cả"
-            onAction={() => router.push('/portfolio')}
-            title="Khoản đầu tư của bạn"
-          />
-
-          {investments.loading ? (
-            <LoadingState />
-          ) : investments.error ? (
-            <ResourceError error={investments.error} reload={investments.reload} />
-          ) : investments.data?.length ? (
-            investments.data
-              .slice(0, 2)
-              .map((item) => (
-                <ListRow
-                  icon={TrendingUp}
-                  key={item.id}
-                  onPress={() => router.push(`/investments/${item.id}` as Href)}
-                  subtitle={item.loan?.purpose ?? item.loanId}
-                  title={formatVnd(Number(item.amount))}
-                  value={item.status}
-                />
-              ))
-          ) : (
-            <EmptyState
-              actionLabel="Khám phá cơ hội ngay"
-              message="Bạn chưa thực hiện khoản đầu tư nào."
-              onAction={() => router.push('/marketplace')}
-              title="Chưa có khoản đầu tư"
-            />
-          )}
-
           {/* Section: Cơ hội đang huy động */}
-          <SectionHeader
-            actionLabel="Tất cả"
-            onAction={() => router.push('/marketplace')}
-            title="Cơ hội đang huy động"
-          />
+          <View
+            style={{
+              backgroundColor: theme.input,
+              borderColor: theme.border,
+              borderRadius: 16,
+              borderWidth: 1,
+              paddingHorizontal: 10,
+              paddingTop: 12,
+              paddingBottom: 14,
+              width: '100%',
+            }}
+          >
+            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                <View style={{ backgroundColor: theme.primary + '15', borderRadius: 10, marginRight: 12, padding: 6 }}>
+                  <TrendingUp color={theme.primary} size={24} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: 16, fontWeight: '700' }} variant="bodyStrong">
+                    Cơ hội đang huy động
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
+                    Các khoản vay P2P mở gọi vốn
+                  </AppText>
+                </View>
+              </View>
+              <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/marketplace')}>
+                <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '600' }} variant="caption">
+                  Tất cả {'>'}
+                </AppText>
+              </TouchableOpacity>
+            </View>
 
-          {marketplace.loading ? (
-            <LoadingState />
-          ) : marketplace.error ? (
-            <ResourceError error={marketplace.error} reload={marketplace.reload} />
-          ) : marketplace.data?.length ? (
-            <LoanCard loan={marketplace.data[0]} />
-          ) : (
-            <EmptyState
-              message="Hiện chưa có khoản vay nào đang huy động vốn."
-              title="Chưa có cơ hội"
-            />
-          )}
+            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
+
+            {marketplace.loading ? (
+              <LoadingState />
+            ) : marketplace.error ? (
+              <ResourceError error={marketplace.error} reload={marketplace.reload} />
+            ) : marketplace.data?.length ? (
+              <LoanCard loan={marketplace.data[0]} />
+            ) : (
+              <EmptyState
+                message="Hiện chưa có khoản vay nào đang huy động vốn."
+                title="Chưa có cơ hội"
+              />
+            )}
+          </View>
         </View>
       </ScrollView>
     </View>

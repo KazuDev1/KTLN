@@ -46,10 +46,10 @@ export function CreditScoreInfoScreen() {
                   <BarChart2 color={theme.primary} size={24} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 16, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
                     {t('creditScore.bands' as any)}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
                     Các mốc điểm và xếp loại tương ứng
                   </AppText>
                 </View>
@@ -61,14 +61,14 @@ export function CreditScoreInfoScreen() {
             <View style={{ gap: 12 }}>
               {data?.bands.map((band) => (
                 <View key={band.rating} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}>
-                  <AppText style={{ color: band.rating === data.rating ? theme.primary : theme.mutedForeground, fontWeight: band.rating === data.rating ? '700' : '500', fontSize: 14 }}>
+                  <AppText style={{ color: band.rating === data.rating ? theme.primary : theme.mutedForeground, fontWeight: band.rating === data.rating ? '700' : '500', fontSize: 13 }}>
                     {band.minimumScore} – {band.maximumScore}
                   </AppText>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <AppText style={{ color: band.rating === data.rating ? theme.primary : theme.foreground, fontWeight: band.rating === data.rating ? '700' : '600', fontSize: 14 }}>
+                    <AppText style={{ color: band.rating === data.rating ? theme.primary : theme.foreground, fontWeight: band.rating === data.rating ? '700' : '600', fontSize: 13 }}>
                       {band.ratingLabel}
                     </AppText>
-                    <AppText style={{ color: theme.mutedForeground, fontSize: 12, marginTop: 2 }}>
+                    <AppText style={{ color: band.rating === data.rating ? theme.primary : theme.mutedForeground, fontSize: 11, marginTop: 2, fontWeight: band.rating === data.rating ? '600' : '400' }}>
                       Hạn mức: {band.maxLoanAmount != null ? formatVnd(band.maxLoanAmount) : '...'}
                     </AppText>
                   </View>
@@ -97,10 +97,10 @@ export function CreditScoreInfoScreen() {
                   <Info color={theme.primary} size={24} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 16, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
                     {t('creditScore.howUsed' as any)}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
                     Nguyên tắc và ý nghĩa
                   </AppText>
                 </View>
@@ -110,7 +110,7 @@ export function CreditScoreInfoScreen() {
             <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, marginBottom: 12 }} />
 
             <View style={{ gap: 8 }}>
-              <AppText color="mutedForeground" style={{ lineHeight: 20, fontSize: 14 }}>
+              <AppText color="mutedForeground" style={{ lineHeight: 20, fontSize: 13 }}>
                 {t('creditScore.explanation' as any)}
               </AppText>
               
