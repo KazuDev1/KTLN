@@ -39,6 +39,15 @@ export class RepaymentPreviewResponse {
   @ApiProperty()
   numberOfRepayments!: number;
 
+  @ApiProperty({ required: false })
+  termMonths?: number;
+
+  @ApiProperty({ required: false })
+  repaymentFrequencyType?: string;
+
+  @ApiProperty({ required: false })
+  interestCalculationMethod?: string;
+
   @ApiProperty({ type: [RepaymentPreviewInstallmentDto] })
   installments!: RepaymentPreviewInstallmentDto[];
 

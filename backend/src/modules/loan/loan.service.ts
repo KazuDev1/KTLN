@@ -636,6 +636,7 @@ export class LoanService {
         'Loan product not found in Fineract',
       );
 
+
     const principal = Number(loan.amount.toString());
     const expectedDisbursementDate = loan.expectedDisbursementDate
       ? new Date(loan.expectedDisbursementDate).toISOString().slice(0, 10)
@@ -717,6 +718,12 @@ export class LoanService {
       },
     };
 
+    const interestTypeCode = product.interestType?.code || loan.productInterestType || '';
+    let interestCalculationMethod = 'DECLINING_BALANCE';
+    if (interestTypeCode.toLowerCase().includes('flat')) {
+      interestCalculationMethod = 'FLAT';
+    }
+
     return {
       draftId,
       principal,
@@ -724,16 +731,15 @@ export class LoanService {
         loan.acceptedInterestRatePerPeriod.toString(),
       ),
       annualInterestRate: Number(loan.annualInterestRate.toString()),
+      termMonths: loan.termMonths,
+      repaymentFrequencyType: product.repaymentFrequencyType?.code || 'MONTHS',
+      interestCalculationMethod,
       totalInterest: scheduleResponse.totalInterestCharged || 0,
       totalRepayment: scheduleResponse.totalRepaymentExpected || 0,
       numberOfRepayments: installments.length,
       installments,
       previewFingerprint: this.generatePreviewFingerprint(fingerprintData),
     };
-  }
-
-  private money(value: number): number {
-    return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
   private generatePreviewFingerprint(data: any): string {

@@ -272,6 +272,28 @@
         "interestHelper": "Interest Range",
         "termHelper": "Allowed Terms"
       }
+    },
+    "loanPreview": {
+      "title": "Loan Estimate",
+      "subtitle": "Estimated repayment schedule only",
+      "loanOverview": "Loan Overview",
+      "basicInfo": "Basic information",
+      "loanInfoSection": "LOAN INFORMATION",
+      "estimatedCostSection": "ESTIMATED COSTS",
+      "loanAmount": "Loan amount",
+      "interestRate": "Interest rate",
+      "nominalAnnualRate": "Nominal annual rate",
+      "loanTerm": "Loan term",
+      "interestCalculationMethod": "Interest calculation",
+      "decliningBalance": "Declining balance",
+      "flat": "Flat rate",
+      "estimatedTotalInterest": "Estimated total interest",
+      "estimatedTotalRepayment": "Estimated total repayment",
+      "months": "months",
+      "perMonth": "month",
+      "perYear": "year",
+      "perPeriod": "period",
+      "repaymentPreviewDisclaimer": "This is an estimated repayment schedule based on current loan information. The official schedule is established upon disbursement."
     }
   }
 }

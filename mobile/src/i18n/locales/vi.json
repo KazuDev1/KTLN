@@ -272,6 +272,28 @@
         "interestHelper": "Khoảng lãi suất",
         "termHelper": "Kỳ hạn cho phép"
       }
+    },
+    "loanPreview": {
+      "title": "Dự toán khoản vay",
+      "subtitle": "Đây chỉ là lịch trả nợ ước tính",
+      "loanOverview": "Tổng quan khoản vay",
+      "basicInfo": "Các thông tin cơ bản",
+      "loanInfoSection": "THÔNG TIN KHOẢN VAY",
+      "estimatedCostSection": "CHI PHÍ DỰ KIẾN",
+      "loanAmount": "Số tiền vay",
+      "interestRate": "Lãi suất",
+      "nominalAnnualRate": "Lãi suất danh nghĩa",
+      "loanTerm": "Thời hạn",
+      "interestCalculationMethod": "Phương thức tính lãi",
+      "decliningBalance": "Dư nợ giảm dần",
+      "flat": "Lãi suất cố định (Flat)",
+      "estimatedTotalInterest": "Tổng tiền lãi dự kiến",
+      "estimatedTotalRepayment": "Tổng tiền phải trả",
+      "months": "tháng",
+      "perMonth": "tháng",
+      "perYear": "năm",
+      "perPeriod": "kỳ",
+      "repaymentPreviewDisclaimer": "Đây là lịch trả nợ ước tính dựa trên thông tin khoản vay hiện tại. Lịch trả nợ chính thức được xác lập sau khi khoản vay được giải ngân."
     }
   }
 }

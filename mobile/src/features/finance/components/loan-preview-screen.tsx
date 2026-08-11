@@ -11,6 +11,7 @@ import { GradientHeader } from '@/features/finance/components/account-screens';
 import { apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n/i18n-provider';
 import { typography, iconSizes } from '@/theme/tokens';
 
 function StyledCard({ title, subtitle, icon, children, rightAction, onHeaderPress }: any) {
@@ -59,7 +60,7 @@ function StyledCard({ title, subtitle, icon, children, rightAction, onHeaderPres
   );
 }
 
-function StyledRow({ icon, label, labelSubtitle, value, valueSubtitle, isLast }: any) {
+function StyledRow({ icon, label, labelSubtitle, value, valueSubtitle, isLast, valueStyle }: any) {
   const theme = useTheme();
   return (
     <View>
@@ -74,7 +75,7 @@ function StyledRow({ icon, label, labelSubtitle, value, valueSubtitle, isLast }:
           </View>
         </View>
         <View style={{ alignItems: 'flex-end', marginLeft: 16, flex: 1 }}>
-          <AppText style={{ color: theme.foreground, fontSize: typography.fontSize.sm, fontWeight: '600', textAlign: 'right' }} variant="bodyStrong">
+          <AppText style={[{ color: theme.foreground, fontSize: typography.fontSize.sm, fontWeight: '600', textAlign: 'right' }, valueStyle]} variant="bodyStrong">
             {value}
           </AppText>
           {valueSubtitle && <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, marginTop: 2, textAlign: 'right' }}>{valueSubtitle}</AppText>}
@@ -88,6 +89,7 @@ function StyledRow({ icon, label, labelSubtitle, value, valueSubtitle, isLast }:
 export function LoanPreviewScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { t } = useI18n();
   const { draftId } = useLocalSearchParams<{ draftId: string }>();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
@@ -102,7 +104,7 @@ export function LoanPreviewScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <StatusBar style="light" />
-        <GradientHeader subtitle="Đây chỉ là lịch trả nợ ước tính" title="Dự toán khoản vay" onBack={() => router.back()} />
+        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={t('finance.loanPreview.title')} onBack={() => router.back()} />
         <LoadingState />
       </View>
     );
@@ -111,7 +113,7 @@ export function LoanPreviewScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <StatusBar style="light" />
-        <GradientHeader subtitle="Đây chỉ là lịch trả nợ ước tính" title="Dự toán khoản vay" onBack={() => router.back()} />
+        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={t('finance.loanPreview.title')} onBack={() => router.back()} />
         <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} />
       </View>
     );
@@ -120,7 +122,7 @@ export function LoanPreviewScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <StatusBar style="light" />
-        <GradientHeader subtitle="Đây chỉ là lịch trả nợ ước tính" title="Dự toán khoản vay" onBack={() => router.back()} />
+        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={t('finance.loanPreview.title')} onBack={() => router.back()} />
         <EmptyState message="Không thể tải dự toán." title="Lỗi" />
       </View>
     );
@@ -133,8 +135,8 @@ export function LoanPreviewScreen() {
       <StatusBar style="light" />
 
       <GradientHeader
-        subtitle="Đây chỉ là lịch trả nợ ước tính"
-        title="Dự toán khoản vay"
+        subtitle={t('finance.loanPreview.subtitle')}
+        title={t('finance.loanPreview.title')}
         onBack={() => router.back()}
       />
 
@@ -149,8 +151,8 @@ export function LoanPreviewScreen() {
       >
         <View style={{ width: '100%', maxWidth: 440, gap: 6 }}>
           <StyledCard 
-            title="Tổng quan khoản vay" 
-            subtitle="Các thông tin cơ bản"
+            title={t('finance.loanPreview.loanOverview')}
+            subtitle={t('finance.loanPreview.basicInfo')}
             icon={
               <Image
                 source={require('../../../../assets/illustrations/profile_user_icon.png')}
@@ -158,43 +160,72 @@ export function LoanPreviewScreen() {
               />
             }
           >
+            {/* THÔNG TIN KHOẢN VAY */}
+            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '700', marginTop: 6, marginBottom: 4 }} variant="caption">
+              {t('finance.loanPreview.loanInfoSection')}
+            </AppText>
+
             <StyledRow 
               icon={<Banknote color="#6B7280" size={iconSizes.lg} />} 
-              label="Số tiền vay" 
+              label={t('finance.loanPreview.loanAmount')}
               value={formatVnd(preview.principal)} 
             />
             <StyledRow 
               icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
-              label="Lãi suất yêu cầu" 
-              value={`${preview.acceptedInterestRatePerPeriod}% / kỳ`} 
+              label={t('finance.loanPreview.interestRate')}
+              value={`${preview.acceptedInterestRatePerPeriod}% / ${
+                preview.repaymentFrequencyType === 'MONTHS' || !preview.repaymentFrequencyType
+                  ? t('finance.loanPreview.perMonth')
+                  : t('finance.loanPreview.perPeriod')
+              }`} 
             />
             {preview.annualInterestRate ? (
               <StyledRow 
                 icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
-                label="Lãi suất năm" 
-                value={`${preview.annualInterestRate}% / năm`} 
+                label={t('finance.loanPreview.nominalAnnualRate')}
+                value={`${preview.annualInterestRate}% / ${t('finance.loanPreview.perYear')}`} 
               />
             ) : null}
             <StyledRow 
-              icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
-              label="Tổng lãi suất toàn khóa" 
-              value={`${preview.principal > 0 ? ((preview.totalInterest / preview.principal) * 100).toFixed(2).replace(/\.00$/, '') : 0}% (${preview.numberOfRepayments} kỳ)`} 
+              icon={<Calendar color="#6B7280" size={iconSizes.lg} />} 
+              label={t('finance.loanPreview.loanTerm')}
+              value={`${preview.termMonths || preview.numberOfRepayments} ${t('finance.loanPreview.months')}`} 
             />
             <StyledRow 
+              icon={<Landmark color="#6B7280" size={iconSizes.lg} />} 
+              label={t('finance.loanPreview.interestCalculationMethod')}
+              value={
+                preview.interestCalculationMethod === 'FLAT'
+                  ? t('finance.loanPreview.flat')
+                  : t('finance.loanPreview.decliningBalance')
+              } 
+              isLast
+            />
+
+            <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed', marginVertical: 8 }} />
+
+            {/* CHI PHÍ DỰ KIẾN */}
+            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '700', marginBottom: 4 }} variant="caption">
+              {t('finance.loanPreview.estimatedCostSection')}
+            </AppText>
+
+            <StyledRow 
               icon={<TrendingUp color="#6B7280" size={iconSizes.lg} />} 
-              label="Tổng lãi dự kiến" 
+              label={t('finance.loanPreview.estimatedTotalInterest')}
               value={formatVnd(preview.totalInterest)} 
             />
             <StyledRow 
               icon={<CreditCard color="#6B7280" size={iconSizes.lg} />} 
-              label="Tổng phải trả" 
+              label={t('finance.loanPreview.estimatedTotalRepayment')}
               value={formatVnd(preview.totalRepayment)} 
+              valueStyle={{ fontWeight: '700', fontSize: typography.fontSize.base }}
               isLast
             />
+
             <View style={{ backgroundColor: `${theme.warning}15`, padding: 10, borderRadius: 8, marginTop: 8, marginBottom: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
               <AlertCircle color={theme.warning} size={16} style={{ marginTop: 2 }} />
               <AppText color="warning" variant="caption" style={{ flex: 1, fontSize: typography.fontSize.xs, lineHeight: 16 }}>
-                Bảng tính này dựa trên cấu hình sản phẩm hiện tại và mang tính chất ước tính. Lịch trả nợ chính thức sẽ được chốt sau khi giải ngân.
+                {t('finance.loanPreview.repaymentPreviewDisclaimer')}
               </AppText>
             </View>
           </StyledCard>

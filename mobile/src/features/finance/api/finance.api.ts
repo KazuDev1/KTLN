@@ -78,6 +78,9 @@ export type ApiRepaymentPreview = {
   principal: number;
   acceptedInterestRatePerPeriod: number;
   annualInterestRate: number;
+  termMonths?: number;
+  repaymentFrequencyType?: string;
+  interestCalculationMethod?: string;
   totalInterest: number;
   totalRepayment: number;
   numberOfRepayments: number;
