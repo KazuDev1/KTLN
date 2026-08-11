@@ -24,6 +24,11 @@ export class CreateLoanDto {
   @Min(1)
   termMonths!: number;
 
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0) // actual validation against Fineract bounds happens in service
+  requestedInterestRate!: number;
+
   @IsString()
   @MinLength(5)
   purpose!: string;

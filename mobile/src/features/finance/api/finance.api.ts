@@ -69,6 +69,8 @@ export type ApiRepaymentPreviewInstallment = {
 export type ApiRepaymentPreview = {
   draftId: string;
   principal: number;
+  acceptedInterestRatePerPeriod: number;
+  annualInterestRate: number;
   totalInterest: number;
   totalRepayment: number;
   numberOfRepayments: number;
@@ -83,6 +85,7 @@ export type CreateLoanDraftRequest = {
   purpose: string;
   expectedDisbursementDate: string;
   receivingAccountId?: string;
+  requestedInterestRate: number;
 };
 
 export type ApiLoan = {
@@ -93,6 +96,7 @@ export type ApiLoan = {
   outstandingPrincipal?: string;
   termMonths: number;
   annualInterestRate: string;
+  acceptedInterestRatePerPeriod?: number;
   purpose: string;
   status: string;
   createdAt: string;

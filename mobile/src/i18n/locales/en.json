@@ -195,5 +195,63 @@
       "contactTitle": "Contact Support",
       "contactMsg": "Support requests are not ready because the API is not yet implemented."
     }
+  },
+  "finance": {
+    "loanProducts": {
+      "P2PC": {
+        "name": "P2P Consumer Loan",
+        "description": "Flexible personal consumer loan for P2P lending"
+      },
+      "P2PS": {
+        "name": "P2P Salary Loan",
+        "description": "Unsecured salary-based personal loan"
+      },
+      "P2PH": {
+        "name": "P2P Home Loan",
+        "description": "Long-term housing purchase, construction, or renovation loan"
+      },
+      "P2PA": {
+        "name": "P2P Auto Loan",
+        "description": "Vehicle purchase financing"
+      },
+      "P2PB": {
+        "name": "P2P Business Loan",
+        "description": "Small business financing via P2P marketplace"
+      }
+    },
+    "loanApply": {
+      "headerTitle": "Loan Application",
+      "chooseProductSubtitle": "Choose a loan product that fits your needs",
+      "chooseProductHeader": "Select Loan Package",
+      "productSubtitlePrefix": "Product:",
+      "noProductsTitle": "No Loan Packages",
+      "noProductsMessage": "There are currently no suitable loan products for you.",
+      "limit": "Limit",
+      "interestRate": "Interest Rate",
+      "term": "Term",
+      "chooseThisProduct": "Select this package",
+      "frequency": {
+        "month": "month",
+        "year": "year",
+        "week": "week",
+        "day": "day",
+        "months": "months",
+        "years": "years",
+        "weeks": "weeks",
+        "days": "days"
+      },
+      "form": {
+        "amount": "Loan Amount",
+        "purpose": "Loan Purpose",
+        "purposePlaceholder": "Enter loan purpose",
+        "term": "Term",
+        "interest": "Requested Interest Rate",
+        "date": "Expected Disbursement Date",
+        "submit": "Submit Loan Request",
+        "limitHelper": "Limit",
+        "interestHelper": "Interest Range",
+        "termHelper": "Allowed Terms"
+      }
+    }
   }
 }

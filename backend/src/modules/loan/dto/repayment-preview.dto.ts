@@ -25,6 +25,12 @@ export class RepaymentPreviewResponse {
   principal!: number;
 
   @ApiProperty()
+  acceptedInterestRatePerPeriod!: number;
+
+  @ApiProperty()
+  annualInterestRate!: number;
+
+  @ApiProperty()
   totalInterest!: number;
 
   @ApiProperty()

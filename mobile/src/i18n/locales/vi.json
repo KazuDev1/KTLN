@@ -195,5 +195,63 @@
       "contactTitle": "Liên hệ hỗ trợ",
       "contactMsg": "Gửi yêu cầu hỗ trợ chưa sẵn sàng vì API tương ứng chưa được triển khai."
     }
+  },
+  "finance": {
+    "loanProducts": {
+      "P2PC": {
+        "name": "Vay tiêu dùng cá nhân",
+        "description": "Khoản vay linh hoạt phục vụ nhu cầu chi tiêu cá nhân"
+      },
+      "P2PS": {
+        "name": "Vay tín chấp theo lương",
+        "description": "Khoản vay tín chấp dành cho khách hàng có thu nhập từ lương"
+      },
+      "P2PH": {
+        "name": "Vay mua và sửa nhà",
+        "description": "Khoản vay dài hạn phục vụ mua, xây dựng hoặc sửa chữa nhà ở"
+      },
+      "P2PA": {
+        "name": "Vay mua ô tô",
+        "description": "Khoản vay phục vụ nhu cầu mua ô tô"
+      },
+      "P2PB": {
+        "name": "Vay sản xuất kinh doanh",
+        "description": "Khoản vay phục vụ nhu cầu sản xuất và kinh doanh"
+      }
+    },
+    "loanApply": {
+      "headerTitle": "Đăng ký vay vốn",
+      "chooseProductSubtitle": "Lựa chọn gói vay phù hợp với nhu cầu của bạn",
+      "chooseProductHeader": "Chọn gói vay",
+      "productSubtitlePrefix": "Sản phẩm:",
+      "noProductsTitle": "Không có gói vay",
+      "noProductsMessage": "Hiện không có sản phẩm vay nào phù hợp với bạn.",
+      "limit": "Hạn mức",
+      "interestRate": "Lãi suất",
+      "term": "Kỳ hạn",
+      "chooseThisProduct": "Chọn vay gói này",
+      "frequency": {
+        "month": "tháng",
+        "year": "năm",
+        "week": "tuần",
+        "day": "ngày",
+        "months": "tháng",
+        "years": "năm",
+        "weeks": "tuần",
+        "days": "ngày"
+      },
+      "form": {
+        "amount": "Số tiền cần vay (VNĐ)",
+        "purpose": "Mục đích vay",
+        "purposePlaceholder": "Nhập mục đích vay",
+        "term": "Kỳ hạn",
+        "interest": "Mức lãi suất yêu cầu",
+        "date": "Ngày dự kiến giải ngân",
+        "submit": "Tạo yêu cầu vay",
+        "limitHelper": "Hạn mức",
+        "interestHelper": "Khoảng lãi suất",
+        "termHelper": "Kỳ hạn cho phép"
+      }
+    }
   }
 }

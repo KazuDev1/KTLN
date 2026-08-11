@@ -72,8 +72,8 @@ export interface FineractLoanProduct {
     value: string;
   };
   interestRatePerPeriod: number;
-  minInterestRatePerPeriod?: number;
-  maxInterestRatePerPeriod?: number;
+  minInterestRatePerPeriod: number;
+  maxInterestRatePerPeriod: number;
   interestRateFrequencyType: {
     id: number;
     code: string;

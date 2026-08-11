@@ -30,6 +30,7 @@ export function LoanPreviewScreen() {
     <AppScreen backHref="/loans/apply" title="Dự toán khoản vay" subtitle="Đây chỉ là lịch trả nợ ước tính">
       <InfoCard>
         <ListRow icon={CircleDollarSign} title="Số tiền vay" value={formatVnd(preview.principal)} />
+        <ListRow icon={CircleDollarSign} title="Lãi suất yêu cầu" value={`${preview.acceptedInterestRatePerPeriod}% / kỳ`} />
         <ListRow icon={CircleDollarSign} title="Tổng lãi dự kiến" value={formatVnd(preview.totalInterest)} />
         <ListRow icon={CircleDollarSign} title="Tổng phải trả" value={formatVnd(preview.totalRepayment)} />
         <AppText color="mutedForeground" variant="caption" style={{ marginTop: 8 }}>

@@ -129,6 +129,24 @@ export class LoanService {
     }
 
     if (
+      product.minInterestRatePerPeriod == null ||
+      product.maxInterestRatePerPeriod == null ||
+      product.interestRatePerPeriod < product.minInterestRatePerPeriod ||
+      product.interestRatePerPeriod > product.maxInterestRatePerPeriod
+    ) {
+      throw new InternalServerErrorException(
+        'LOAN_PRODUCT_CONFIGURATION_INVALID',
+      );
+    }
+
+    if (
+      input.requestedInterestRate < product.minInterestRatePerPeriod ||
+      input.requestedInterestRate > product.maxInterestRatePerPeriod
+    ) {
+      throw new BadRequestException('LOAN_INTEREST_RATE_OUT_OF_RANGE');
+    }
+
+    if (
       product.repaymentFrequencyType?.code !== 'repaymentFrequency.periodMonths'
     ) {
       throw new InternalServerErrorException(
@@ -180,7 +198,7 @@ export class LoanService {
 
     const amount = toDecimal128(input.amount);
 
-    let annualRate = product.interestRatePerPeriod;
+    let annualRate = input.requestedInterestRate;
     if (product.interestRateFrequencyType?.code === 'interest.month') {
       annualRate *= 12;
     }
@@ -196,8 +214,8 @@ export class LoanService {
       loanProductId: input.loanProductId,
       expectedDisbursementDate: input.expectedDisbursementDate,
       receivingAccountId: input.receivingAccountId,
-      productInterestRatePerPeriod: toDecimal128(
-        product.interestRatePerPeriod,
+      acceptedInterestRatePerPeriod: toDecimal128(
+        input.requestedInterestRate,
         4,
       ),
       productInterestRateFrequencyType:
@@ -273,6 +291,19 @@ export class LoanService {
       throw new BadRequestException('Amount is outside allowed product limits');
     }
 
+    const acceptedRate = Number(loan.acceptedInterestRatePerPeriod.toString());
+    if (
+      product.minInterestRatePerPeriod == null ||
+      product.maxInterestRatePerPeriod == null ||
+      acceptedRate < product.minInterestRatePerPeriod ||
+      acceptedRate > product.maxInterestRatePerPeriod
+    ) {
+      throw new BadRequestException({
+        error: 'LOAN_PREVIEW_STALE',
+        message: 'Product interest rate limits have changed. Re-preview required.',
+      });
+    }
+
     let expectedNumberOfRepayments = product.numberOfRepayments;
     if (product.repaymentFrequencyType?.code === 'repaymentFrequency.month') {
       if (loan.termMonths % product.repaymentEvery !== 0) {
@@ -292,7 +323,7 @@ export class LoanService {
       throw new BadRequestException('Term is outside allowed product limits');
     }
 
-    let annualRate = product.interestRatePerPeriod;
+    let annualRate = acceptedRate;
     if (product.interestRateFrequencyType?.code === 'interest.month') {
       annualRate *= 12;
     }
@@ -312,7 +343,7 @@ export class LoanService {
       numberOfRepayments: expectedNumberOfRepayments,
       repaymentEvery: product.repaymentEvery,
       repaymentFrequencyType: product.repaymentFrequencyType?.id,
-      interestRatePerPeriod: product.interestRatePerPeriod,
+      interestRatePerPeriod: acceptedRate,
       amortizationType: product.amortizationType?.id,
       interestType: product.interestType?.id,
       interestCalculationPeriodType: 1,
@@ -350,7 +381,7 @@ export class LoanService {
       expectedNumberOfRepayments,
       repaymentEvery: product.repaymentEvery,
       repaymentFrequencyType: product.repaymentFrequencyType?.code,
-      interestRatePerPeriod: product.interestRatePerPeriod,
+      interestRatePerPeriod: acceptedRate,
       interestRateFrequencyType: product.interestRateFrequencyType?.code,
       interestType: product.interestType?.code,
       amortizationType: product.amortizationType?.code,
@@ -393,8 +424,8 @@ export class LoanService {
           currency: product.currency?.code,
           annualInterestRate: toDecimal128(annualRate, 4),
           expectedNumberOfRepayments,
-          productInterestRatePerPeriod: toDecimal128(
-            product.interestRatePerPeriod,
+          acceptedInterestRatePerPeriod: toDecimal128(
+            acceptedRate,
             4,
           ),
           productInterestRateFrequencyType:
@@ -571,7 +602,7 @@ export class LoanService {
         loan.expectedNumberOfRepayments || product.numberOfRepayments,
       repaymentEvery: product.repaymentEvery,
       repaymentFrequencyType: product.repaymentFrequencyType?.id,
-      interestRatePerPeriod: product.interestRatePerPeriod,
+      interestRatePerPeriod: Number(loan.acceptedInterestRatePerPeriod.toString()),
       amortizationType: product.amortizationType?.id,
       interestType: product.interestType?.id,
       interestCalculationPeriodType: 1, // Same as repayment period
@@ -610,7 +641,7 @@ export class LoanService {
         loan.expectedNumberOfRepayments || product.numberOfRepayments,
       repaymentEvery: product.repaymentEvery,
       repaymentFrequencyType: product.repaymentFrequencyType?.code,
-      interestRatePerPeriod: product.interestRatePerPeriod,
+      interestRatePerPeriod: Number(loan.acceptedInterestRatePerPeriod.toString()),
       interestRateFrequencyType: product.interestRateFrequencyType?.code,
       interestType: product.interestType?.code,
       amortizationType: product.amortizationType?.code,
@@ -632,6 +663,8 @@ export class LoanService {
     return {
       draftId,
       principal,
+      acceptedInterestRatePerPeriod: Number(loan.acceptedInterestRatePerPeriod.toString()),
+      annualInterestRate: Number(loan.annualInterestRate.toString()),
       totalInterest: scheduleResponse.totalInterestCharged || 0,
       totalRepayment: scheduleResponse.totalRepaymentExpected || 0,
       numberOfRepayments: installments.length,
@@ -947,7 +980,7 @@ export class LoanService {
         repaymentEvery: activeLoan.productRepaymentEvery,
         repaymentFrequencyType: product.repaymentFrequencyType.id,
         interestRatePerPeriod: Number(
-          activeLoan.productInterestRatePerPeriod?.toString() || 0,
+          activeLoan.acceptedInterestRatePerPeriod?.toString() || 0,
         ),
         interestRateFrequencyType: product.interestRateFrequencyType.id,
         amortizationType: product.amortizationType.id,
@@ -1604,7 +1637,7 @@ export class LoanService {
     const loans = await this.loans
       .find({ status: 'FUNDING' })
       .select(
-        'amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation expectedDisbursementDate createdAt',
+        'amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate',
       )
       .lean()
       .exec();
@@ -1621,6 +1654,12 @@ export class LoanService {
           fundedAmount,
           remainingAmount: amount - fundedAmount,
           fundingProgress: amount > 0 ? fundedAmount / amount : 0,
+          acceptedInterestRatePerPeriod: loan.acceptedInterestRatePerPeriod
+            ? Number(loan.acceptedInterestRatePerPeriod.toString())
+            : 0,
+          annualInterestRate: loan.annualInterestRate
+            ? Number(loan.annualInterestRate.toString())
+            : 0,
         };
       })
       .filter((loan) => loan.remainingAmount > 0);

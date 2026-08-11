@@ -78,7 +78,7 @@ export class Loan extends PublicDocument {
   settledAt!: Date | null;
 
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
-  productInterestRatePerPeriod!: Types.Decimal128;
+  acceptedInterestRatePerPeriod!: Types.Decimal128;
 
   @Prop({ default: null, type: String })
   productInterestRateFrequencyType!: string;

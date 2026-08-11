@@ -1781,6 +1781,19 @@ export function ChangePasswordScreen() {
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  const renderToggle = (visible: boolean, setVisible: (v: boolean) => void) => {
+    const Icon = visible ? EyeOff : Eye;
+    return (
+      <TouchableOpacity onPress={() => setVisible(!visible)} hitSlop={10} style={{ padding: 4 }}>
+        <Icon color={theme.mutedForeground} size={20} />
+      </TouchableOpacity>
+    );
+  };
+
   const submit = async () => {
     if (newPassword.length < 12) return setError(t('settings.security.changePassword.errorLength'));
     if (newPassword !== confirmPassword) return setError(t('settings.security.changePassword.errorMismatch'));
@@ -1872,7 +1885,8 @@ export function ChangePasswordScreen() {
                 label={t('settings.security.changePassword.currentPassword')}
                 onChangeText={setCurrentPassword}
                 placeholder={t('settings.security.changePassword.currentPasswordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showCurrent}
+                rightAccessory={renderToggle(showCurrent, setShowCurrent)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={currentPassword}
               />
@@ -1880,7 +1894,8 @@ export function ChangePasswordScreen() {
                 label={t('settings.security.changePassword.newPassword')}
                 onChangeText={setNewPassword}
                 placeholder={t('settings.security.changePassword.newPasswordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showNew}
+                rightAccessory={renderToggle(showNew, setShowNew)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={newPassword}
               />
@@ -1888,7 +1903,8 @@ export function ChangePasswordScreen() {
                 label={t('settings.security.changePassword.confirmPassword')}
                 onChangeText={setConfirmPassword}
                 placeholder={t('settings.security.changePassword.confirmPasswordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showConfirm}
+                rightAccessory={renderToggle(showConfirm, setShowConfirm)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={confirmPassword}
               />
