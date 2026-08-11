@@ -8,7 +8,7 @@ import {
   PiggyBank,
   ReceiptText,
 } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
@@ -113,8 +113,52 @@ const MOCK_TRANSACTIONS: Transaction[] = [
   },
 ];
 
+const TransactionSkeleton = ({ isLast }: { isLast: boolean }) => {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, justifyContent: 'center' }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
+        <View style={{ backgroundColor: theme.border, borderRadius: 10, width: 34, height: 34, opacity: 0.5 }} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <View style={{ backgroundColor: theme.border, height: 14, width: '60%', borderRadius: 4, opacity: 0.5 }} />
+            <View style={{ backgroundColor: theme.border, height: 14, width: '25%', borderRadius: 4, opacity: 0.5 }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
+            <View style={{ backgroundColor: theme.border, height: 10, width: '40%', borderRadius: 4, opacity: 0.5 }} />
+            <View style={{ backgroundColor: theme.border, height: 10, width: '35%', borderRadius: 4, opacity: 0.5 }} />
+          </View>
+          <View style={{ backgroundColor: theme.border, height: 12, width: '20%', borderRadius: 4, marginTop: 2, opacity: 0.5 }} />
+        </View>
+      </View>
+      {!isLast && (
+        <View
+          style={{
+            borderBottomWidth: 1,
+            borderBottomColor: theme.border,
+            marginTop: 12,
+            position: 'absolute',
+            bottom: 0,
+            left: -16,
+            right: -16,
+          }}
+        />
+      )}
+    </View>
+  );
+};
+
 export function TransactionsScreen() {
   const theme = useTheme();
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Simulate loading
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Filter logic
   const filteredTransactions = useMemo(() => {
@@ -166,78 +210,84 @@ export function TransactionsScreen() {
         }}
       >
         <View style={{ width: '100%', maxWidth: 440, flex: 1, paddingHorizontal: 16 }}>
-          {filteredTransactions.map((tx, index) => {
-            const d = new Date(tx.date);
-            const timeString = `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
-            
-            return (
-              <View key={tx.id} style={{ flex: 1, justifyContent: 'center' }}>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  style={{
-                    alignItems: 'center',
-                    flexDirection: 'row',
-                    gap: 12,
-                  }}
-                >
-                  <View
+          {isLoading ? (
+            Array.from({ length: 7 }).map((_, index) => (
+              <TransactionSkeleton key={index} isLast={index === 6} />
+            ))
+          ) : (
+            filteredTransactions.map((tx, index) => {
+              const d = new Date(tx.date);
+              const timeString = `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+              
+              return (
+                <View key={tx.id} style={{ flex: 1, justifyContent: 'center' }}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
                     style={{
-                      backgroundColor: '#EFF6FF',
-                      borderRadius: 10,
-                      padding: 8,
                       alignItems: 'center',
-                      justifyContent: 'center',
+                      flexDirection: 'row',
+                      gap: 12,
                     }}
                   >
-                    {renderIcon(tx.type)}
-                  </View>
-
-                  <View style={{ flex: 1, gap: 2 }}>
-                    {/* Row 1: Title and Amount */}
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <AppText style={{ flex: 1, fontSize: 14, fontWeight: '600', marginRight: 8 }} variant="bodyStrong">
-                        {tx.title}
-                      </AppText>
-                      {renderAmount(tx)}
-                    </View>
-                    
-                    {/* Row 2: Time and Balance */}
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
-                        {timeString} - {d.getDate().toString().padStart(2, '0')}/{(d.getMonth() + 1).toString().padStart(2, '0')}
-                      </AppText>
-                      <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
-                        Số dư: {formatVnd(tx.balanceAfterTx)}
-                      </AppText>
+                    <View
+                      style={{
+                        backgroundColor: '#EFF6FF',
+                        borderRadius: 10,
+                        padding: 8,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {renderIcon(tx.type)}
                     </View>
 
-                    {/* Row 3: Category Chip */}
-                    <View style={{ alignSelf: 'flex-start', backgroundColor: theme.border, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, marginTop: 0 }}>
-                      <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '600' }}>
-                        {tx.category}
-                      </AppText>
-                    </View>
-                  </View>
-                </TouchableOpacity>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      {/* Row 1: Title and Amount */}
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <AppText style={{ flex: 1, fontSize: 14, fontWeight: '600', marginRight: 8 }} variant="bodyStrong">
+                          {tx.title}
+                        </AppText>
+                        {renderAmount(tx)}
+                      </View>
+                      
+                      {/* Row 2: Time and Balance */}
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
+                          {timeString} - {d.getDate().toString().padStart(2, '0')}/{(d.getMonth() + 1).toString().padStart(2, '0')}
+                        </AppText>
+                        <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
+                          Số dư: {formatVnd(tx.balanceAfterTx)}
+                        </AppText>
+                      </View>
 
-                {index < filteredTransactions.length - 1 && (
-                  <View
-                    style={{
-                      borderBottomWidth: 1,
-                      borderBottomColor: theme.border,
-                      marginTop: 12,
-                      position: 'absolute',
-                      bottom: 0,
-                      left: -16, // Stretch out of the paddingHorizontal: 16
-                      right: -16,
-                    }}
-                  />
-                )}
-              </View>
-            );
-          })}
+                      {/* Row 3: Category Chip */}
+                      <View style={{ alignSelf: 'flex-start', backgroundColor: theme.border, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, marginTop: 0 }}>
+                        <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '600' }}>
+                          {tx.category}
+                        </AppText>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+
+                  {index < filteredTransactions.length - 1 && (
+                    <View
+                      style={{
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.border,
+                        marginTop: 12,
+                        position: 'absolute',
+                        bottom: 0,
+                        left: -16, // Stretch out of the paddingHorizontal: 16
+                        right: -16,
+                      }}
+                    />
+                  )}
+                </View>
+              );
+            })
+          )}
           
-          {filteredTransactions.length === 0 && (
+          {!isLoading && filteredTransactions.length === 0 && (
             <View style={{ padding: 32, alignItems: 'center', opacity: 0.5 }}>
               <Filter color={theme.mutedForeground} size={32} />
               <AppText style={{ marginTop: 12, fontSize: 14 }} color="mutedForeground">

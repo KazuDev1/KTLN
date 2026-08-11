@@ -35,6 +35,8 @@ export function useCreditScore() {
     setLoading(true);
     setError(null);
     try {
+      // Add artificial delay to demonstrate skeleton loader
+      await new Promise(resolve => setTimeout(resolve, 1500));
       const summary = await creditScoreApi.getSummary();
       setData(summary);
     } catch (err: any) {

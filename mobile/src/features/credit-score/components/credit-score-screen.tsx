@@ -10,6 +10,74 @@ import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
 import { useCreditScore } from '../api/credit-score.api';
 
+const CreditScoreSkeleton = () => {
+  const theme = useTheme();
+  return (
+    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40, alignItems: 'center' }}>
+      <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+        {/* Card 1 Skeleton */}
+        <View style={{ backgroundColor: theme.input, borderColor: theme.border, borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, paddingTop: 14, paddingBottom: 16, width: '100%' }}>
+          <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
+            <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+              <View style={{ backgroundColor: theme.border, borderRadius: 10, marginRight: 12, width: 36, height: 36, opacity: 0.5 }} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ backgroundColor: theme.border, height: 16, width: '50%', borderRadius: 4, opacity: 0.5 }} />
+                <View style={{ backgroundColor: theme.border, height: 12, width: '40%', borderRadius: 4, opacity: 0.5 }} />
+              </View>
+            </View>
+            <View style={{ backgroundColor: theme.border, borderRadius: 12, width: 60, height: 20, opacity: 0.5 }} />
+          </View>
+          <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, marginBottom: 16 }} />
+          <View style={{ alignItems: 'center', gap: 6, marginBottom: 20 }}>
+            <View style={{ backgroundColor: theme.border, height: 40, width: 100, borderRadius: 8, opacity: 0.5 }} />
+            <View style={{ width: '100%' }}>
+              <View style={{ backgroundColor: theme.border, height: 8, width: '100%', borderRadius: 4, opacity: 0.5, marginVertical: 6 }} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+                <View style={{ backgroundColor: theme.border, height: 12, width: 30, borderRadius: 4, opacity: 0.5 }} />
+                <View style={{ backgroundColor: theme.border, height: 12, width: 30, borderRadius: 4, opacity: 0.5 }} />
+              </View>
+            </View>
+          </View>
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ backgroundColor: theme.border, height: 14, width: 100, borderRadius: 4, opacity: 0.5 }} />
+              <View style={{ backgroundColor: theme.border, height: 14, width: 80, borderRadius: 4, opacity: 0.5 }} />
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ backgroundColor: theme.border, height: 14, width: 90, borderRadius: 4, opacity: 0.5 }} />
+              <View style={{ backgroundColor: theme.border, height: 14, width: 60, borderRadius: 4, opacity: 0.5 }} />
+            </View>
+          </View>
+        </View>
+
+        {/* Card 2 Skeleton */}
+        <View style={{ backgroundColor: theme.input, borderColor: theme.border, borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, paddingTop: 14, paddingBottom: 16, width: '100%' }}>
+          <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
+            <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+              <View style={{ backgroundColor: theme.border, borderRadius: 10, marginRight: 12, width: 36, height: 36, opacity: 0.5 }} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ backgroundColor: theme.border, height: 16, width: '50%', borderRadius: 4, opacity: 0.5 }} />
+                <View style={{ backgroundColor: theme.border, height: 12, width: '40%', borderRadius: 4, opacity: 0.5 }} />
+              </View>
+            </View>
+          </View>
+          <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, marginBottom: 12 }} />
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ backgroundColor: theme.border, height: 14, width: 100, borderRadius: 4, opacity: 0.5 }} />
+              <View style={{ backgroundColor: theme.border, height: 14, width: 70, borderRadius: 4, opacity: 0.5 }} />
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ backgroundColor: theme.border, height: 14, width: 110, borderRadius: 4, opacity: 0.5 }} />
+              <View style={{ backgroundColor: theme.border, height: 14, width: 90, borderRadius: 4, opacity: 0.5 }} />
+            </View>
+          </View>
+        </View>
+      </View>
+    </ScrollView>
+  );
+};
+
 export function CreditScoreScreen() {
   const theme = useTheme();
   const { t } = useI18n();
@@ -29,7 +97,7 @@ export function CreditScoreScreen() {
       />
       
       {loading && !data ? (
-        <View style={{ flex: 1, justifyContent: 'center' }}><LoadingState /></View>
+        <CreditScoreSkeleton />
       ) : error || !data ? (
         <View style={{ flex: 1, justifyContent: 'center' }}>
           <ErrorState message={error?.message ?? 'Không thể tải điểm tín dụng'} onRetry={refetch} />
