@@ -29,8 +29,8 @@ export class CreateLoanDto {
   requestedInterestRate!: number;
 
   @IsString()
-  @MinLength(5)
-  purpose!: string;
+  @IsOptional()
+  purpose?: string;
 
   @IsString()
   @IsOptional()

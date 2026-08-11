@@ -165,6 +165,17 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(this.clients.get(externalId) ?? null);
   }
 
+  getClientById(clientId: string): Promise<FineractClient | null> {
+    for (const client of this.clients.values()) {
+      if (client.id === clientId) return Promise.resolve(client);
+    }
+    return Promise.resolve(null);
+  }
+
+  findClientByPhoneNumber(_phoneNumber: string): Promise<FineractClient | null> {
+    return Promise.resolve(null);
+  }
+
   async verifySavingsAccountOwnership(
     clientId: string,
     accountId: string,

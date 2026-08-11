@@ -100,22 +100,6 @@ function FormSelect({ label, value, options, onSelect, placeholder, helperText }
   );
 }
 
-/* legacy date control removed: {
-  const options = useMemo(() => {
-    return Array.from({ length: 30 }).map((_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() + i + 1);
-      const iso = d.toISOString().split('T')[0];
-      const display = `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
-      return { value: iso, label: display };
-    });
-  }, []);
-  
-  return <FormSelect label={label} value={value} options={options} onSelect={onChange} placeholder="Chọn ngày" />;
-}
-
-} */
-
 function FormInput({ label, value, onChangeText, placeholder, suffix, ...props }: any) {
   const theme = useTheme();
   const [isFocused, setFocused] = useState(false);

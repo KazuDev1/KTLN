@@ -54,6 +54,7 @@ describe('LoanService', () => {
     };
 
     fineractService = {
+      calculateLoanSchedule: jest.fn(),
       listLoanProducts: jest.fn(),
       disburseLoan: jest.fn(),
     };
@@ -571,6 +572,21 @@ describe('LoanService', () => {
       ).rejects.toThrow(InternalServerErrorException);
     });
 
+    it('18b. Fineract months code from seeded products is accepted', async () => {
+      fineractService.listLoanProducts.mockResolvedValue([
+        {
+          ...sampleFineractProduct,
+          repaymentFrequencyType: {
+            id: 2,
+            code: 'repaymentFrequency.periodFrequencyType.months',
+            value: 'Months',
+          },
+        },
+      ]);
+      const draft = await service.createDraft('user-1', draftInput);
+      expect(draft.status).toBe('DRAFT');
+    });
+
     it('19. repayment every 2 months (valid term)', async () => {
       // 12 months term, every 2 months => 6 repayments (valid since min=6, max=24)
       fineractService.listLoanProducts.mockResolvedValue([
@@ -702,10 +718,20 @@ describe('LoanService', () => {
       expect(result.reasons).not.toContain('SEVERE_DELINQUENCY');
     });
 
-    it('11. missing risk data => correct system/business behavior', async () => {
+    it('11. new borrower without current debt treats missing debtGroup as clean baseline', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
       profileModel.exec.mockResolvedValue({ ...baseProfile, debtGroup: null });
+      loanModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
 
+      const result = await service.checkEligibility('user-1');
+      expect(result.eligible).toBe(true);
+      expect(result.reasons).not.toContain('RISK_DATA_UNAVAILABLE');
+    });
+
+    it('11b. active loan with missing debtGroup fails closed', async () => {
+      userModel.exec.mockResolvedValue({ ...baseUser });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, debtGroup: null });
+      loanModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
       const result = await service.checkEligibility('user-1');
       expect(result.eligible).toBe(false);
       expect(result.reasons).toContain('RISK_DATA_UNAVAILABLE');
@@ -1091,6 +1117,25 @@ describe('LoanService', () => {
       ).rejects.toThrow(
         'Loan is not eligible for approval or was concurrently modified.',
       );
+    });
+  });
+
+  describe('previewRepayment', () => {
+    it('resolves the Fineract client and includes its clientId in schedule requests', async () => {
+      loanModel.findOne.mockResolvedValue({
+        id: '682b84e8-7ca1-4313-ba05-8be42550f719', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        amount: toDecimal128(10_000_000), annualInterestRate: toDecimal128(18), acceptedInterestRatePerPeriod: toDecimal128(1.5),
+        termMonths: 12, expectedNumberOfRepayments: 12, expectedDisbursementDate: new Date('2026-08-12'),
+      });
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: '42', externalId: 'user-1' });
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct, id: 1 }]);
+      fineractService.calculateLoanSchedule.mockResolvedValue({ totalPrincipalExpected: 10_000_000, totalInterestCharged: 1_000_000, totalRepaymentExpected: 11_000_000, periods: [] });
+
+      const preview = await service.previewRepayment('user-1', '682b84e8-7ca1-4313-ba05-8be42550f719');
+
+      expect(preview.draftId).toBe('682b84e8-7ca1-4313-ba05-8be42550f719');
+      expect(fineractService.findClient).toHaveBeenCalledWith('user-1');
+      expect(fineractService.calculateLoanSchedule.mock.calls[0][0].clientId).toBe(42);
     });
   });
 

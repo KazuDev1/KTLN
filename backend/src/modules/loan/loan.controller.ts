@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -19,6 +20,12 @@ import { SubmitLoanDto } from './dto/submit-loan.dto';
 @Controller({ path: 'borrower/loans', version: '1' })
 export class LoanController {
   constructor(private readonly service: LoanService) {}
+
+  private assertPublicLoanId(id: string) {
+    if (!isUUID(id, '4')) {
+      throw new BadRequestException({ error: 'INVALID_LOAN_ID', message: 'Loan identifier is invalid.' });
+    }
+  }
 
   @Get()
   @Roles(P2pRole.BORROWER)
@@ -48,6 +55,7 @@ export class LoanController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('draftId') draftId: string,
   ): Promise<RepaymentPreviewResponse> {
+    this.assertPublicLoanId(draftId);
     return this.service.previewRepayment(user.id, draftId);
   }
 
@@ -75,6 +83,7 @@ export class LoanController {
     @Param('id') id: string,
     @Body() input: SubmitLoanDto,
   ) {
+    this.assertPublicLoanId(id);
     return this.service.submitLoan(user.id, id, input);
   }
 }

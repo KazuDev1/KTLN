@@ -17,7 +17,7 @@ export class Contract extends PublicDocument {
   @Prop({ index: true, required: true })
   userId!: string;
 
-  @Prop({ default: null, index: true, type: String })
+  @Prop({ default: null, type: String })
   loanId!: string | null;
 
   @Prop({ default: null, index: true, type: String })

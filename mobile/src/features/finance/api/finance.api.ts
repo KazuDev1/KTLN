@@ -27,7 +27,7 @@ export type ApiOfficialRepaymentSchedule = {
   installments: ApiRepaymentPreviewInstallment[];
 };
 
-type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; success?: boolean };
+type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
 
 export const financeConstraints = {
   investmentMinimum: 100_000,
@@ -145,7 +145,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedRequest(path, init);
   const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
   if (!response.ok || payload.success === false) {
-    const error = typeof payload.error === 'string' ? payload.error : payload.error?.code;
+    const error = typeof payload.error === 'string' ? payload.error : payload.error?.code ?? payload.message;
     throw new FinanceApiError(response.status, error ?? 'REQUEST_FAILED');
   }
   return (payload.data ?? payload) as T;
@@ -208,6 +208,8 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
 
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof FinanceApiError) {
+    if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
+    if (error.status >= 400) return 'The request could not be completed. Please check the details and try again.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
     if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';
     if (error.code === 'SMART_OTP_LOCKED') return 'Smart OTP đang tạm khóa do nhập sai quá nhiều lần.';

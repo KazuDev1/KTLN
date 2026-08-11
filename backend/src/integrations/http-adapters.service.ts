@@ -44,6 +44,7 @@ interface FineractClientSummary {
   activationDate?: string;
   externalId?: string;
   id: number;
+  mobileNo?: string;
   officeId?: number;
   status?: { value?: string };
 }
@@ -450,6 +451,13 @@ export class FineractHttpClient implements FineractClientApi {
         method: 'POST',
       },
     );
+    if (response.status === 400) {
+      await response.text().catch(() => '');
+      throw new BadRequestException({
+        error: 'FINERACT_SCHEDULE_VALIDATION_FAILED',
+        message: 'Core banking rejected the loan schedule parameters.',
+      });
+    }
     if (!response.ok) {
       const errorText = await response.text();
       throw this.unavailable(`Cannot calculate loan schedule. ${errorText}`);
@@ -564,10 +572,49 @@ export class FineractHttpClient implements FineractClientApi {
           externalId: client.externalId,
           id: String(client.id),
           officeId: client.officeId ?? null,
-          status:
+      status:
             client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+          phoneNumber: client.mobileNo,
         }
       : null;
+  }
+
+  async getClientById(clientId: string): Promise<FineractClient | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/clients/${encodeURIComponent(clientId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract client');
+    const client = (await response.json()) as FineractClientSummary;
+    return {
+      accountNo: client.accountNo,
+      activatedAt: client.activationDate ? new Date(client.activationDate) : null,
+      externalId: client.externalId,
+      id: String(client.id),
+      officeId: client.officeId ?? null,
+      status: client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+      phoneNumber: client.mobileNo,
+    };
+  }
+
+  async findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/clients?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract clients');
+    const data = (await response.json()) as FineractListResponse<FineractClientSummary>;
+    const client = data.pageItems?.find((item) => item.mobileNo === phoneNumber);
+    return client ? {
+      accountNo: client.accountNo,
+      activatedAt: client.activationDate ? new Date(client.activationDate) : null,
+      externalId: client.externalId,
+      id: String(client.id),
+      officeId: client.officeId ?? null,
+      phoneNumber: client.mobileNo,
+      status: client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+    } : null;
   }
 
   async verifySavingsAccountOwnership(

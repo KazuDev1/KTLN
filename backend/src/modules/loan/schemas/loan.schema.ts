@@ -39,7 +39,7 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   receivingAccountId!: string | null;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ default: '', trim: true, type: String })
   purpose!: string;
 
   @Prop({

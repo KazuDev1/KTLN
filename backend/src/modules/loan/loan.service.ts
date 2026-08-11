@@ -84,6 +84,18 @@ function calculateDaysPastDue(coreLoan: any): number {
   return 0;
 }
 
+function isMonthlyRepaymentFrequency(product: FineractLoanProduct): boolean {
+  const code = product.repaymentFrequencyType?.code?.toLowerCase() ?? '';
+  const value = product.repaymentFrequencyType?.value?.toLowerCase() ?? '';
+  return code === 'repaymentfrequency.periodmonths' || code === 'repaymentfrequency.month' || code.endsWith('.months') || value === 'months' || value === 'month';
+}
+
+function isMonthlyInterestFrequency(product: FineractLoanProduct): boolean {
+  const code = product.interestRateFrequencyType?.code?.toLowerCase() ?? '';
+  const value = product.interestRateFrequencyType?.value?.toLowerCase() ?? '';
+  return code === 'interest.month' || code.endsWith('.months') || value.includes('month');
+}
+
 @Injectable()
 export class LoanService {
   private readonly logger = new Logger(LoanService.name);
@@ -190,9 +202,7 @@ export class LoanService {
       throw new BadRequestException('LOAN_INTEREST_RATE_OUT_OF_RANGE');
     }
 
-    if (
-      product.repaymentFrequencyType?.code !== 'repaymentFrequency.periodMonths'
-    ) {
+    if (!isMonthlyRepaymentFrequency(product)) {
       throw new InternalServerErrorException(
         'LOAN_PRODUCT_CONFIGURATION_INVALID',
       );
@@ -233,7 +243,7 @@ export class LoanService {
     const amount = toDecimal128(input.amount);
 
     let annualRate = input.requestedInterestRate;
-    if (product.interestRateFrequencyType?.code === 'interest.month') {
+    if (isMonthlyInterestFrequency(product)) {
       annualRate *= 12;
     }
 
@@ -275,7 +285,7 @@ export class LoanService {
 
     // 2. Find Draft or already submitted loan for idempotency
     const loan = await this.loans.findOne({
-      _id: draftId,
+      id: draftId,
       borrowerId,
     });
     if (!loan) {
@@ -290,10 +300,14 @@ export class LoanService {
       throw new BadRequestException('Loan is not in DRAFT status');
     }
 
-    // 3. Find Fineract Client & Re-validate Product
-    const client = await this.fineract.findClient(borrowerId);
-    if (!client) throw new BadRequestException('Fineract client not found');
-
+    // 3. Re-validate Product. A client remains required only when an account
+    // ownership check is requested or when the loan is provisioned in core.
+    const client = loan.receivingAccountId
+      ? await this.fineract.findClient(borrowerId)
+      : null;
+    if (loan.receivingAccountId && !client) {
+      throw new BadRequestException('Fineract client not found');
+    }
     const products = await this.fineract.listLoanProducts();
     const product = products.find(
       (p) => String(p.id) === String(loan.loanProductId),
@@ -306,6 +320,7 @@ export class LoanService {
     }
 
     if (loan.receivingAccountId) {
+      if (!client) throw new BadRequestException('Fineract client not found');
       const ownsAccount = await this.fineract.verifySavingsAccountOwnership(
         String(client.id),
         loan.receivingAccountId,
@@ -344,7 +359,7 @@ export class LoanService {
     }
 
     let expectedNumberOfRepayments = product.numberOfRepayments;
-    if (product.repaymentFrequencyType?.code === 'repaymentFrequency.month') {
+    if (isMonthlyRepaymentFrequency(product)) {
       if (loan.termMonths % product.repaymentEvery !== 0) {
         throw new BadRequestException(
           'Term is not a multiple of repaymentEvery',
@@ -363,7 +378,7 @@ export class LoanService {
     }
 
     let annualRate = acceptedRate;
-    if (product.interestRateFrequencyType?.code === 'interest.month') {
+    if (isMonthlyInterestFrequency(product)) {
       annualRate *= 12;
     }
 
@@ -373,7 +388,6 @@ export class LoanService {
     const submittedOnDate = new Date().toISOString().slice(0, 10);
 
     const scheduleResponse = await this.fineract.calculateLoanSchedule({
-      clientId: Number(client.id),
       productId: Number(product.id),
       principal: principal,
       loanTermFrequency: loan.termMonths,
@@ -386,7 +400,8 @@ export class LoanService {
       amortizationType: product.amortizationType?.id,
       interestType: product.interestType?.id,
       interestCalculationPeriodType: 1,
-      transactionProcessingStrategyCode: '1',
+      transactionProcessingStrategyCode:
+        product.transactionProcessingStrategyCode ?? 'mifos-standard-strategy',
       expectedDisbursementDate,
       submittedOnDate,
       locale: 'en',
@@ -454,7 +469,7 @@ export class LoanService {
 
     // 5. Update Loan to SUBMITTED
     const updated = await this.loans.findOneAndUpdate(
-      { _id: draftId, status: 'DRAFT', borrowerId },
+      { id: draftId, status: 'DRAFT', borrowerId },
       {
         $set: {
           status: 'SUBMITTED',
@@ -604,7 +619,7 @@ export class LoanService {
     borrowerId: string,
     draftId: string,
   ): Promise<RepaymentPreviewResponse> {
-    const loan = await this.loans.findOne({ _id: draftId, borrowerId });
+    const loan = await this.loans.findOne({ id: draftId, borrowerId });
     if (!loan) throw new NotFoundException('Loan draft not found');
     if (loan.status !== 'DRAFT')
       throw new BadRequestException('Can only preview DRAFT loans');
@@ -641,10 +656,12 @@ export class LoanService {
       interestRatePerPeriod: Number(
         loan.acceptedInterestRatePerPeriod.toString(),
       ),
+      interestRateFrequencyType: product.interestRateFrequencyType?.id,
       amortizationType: product.amortizationType?.id,
       interestType: product.interestType?.id,
       interestCalculationPeriodType: 1, // Same as repayment period
-      transactionProcessingStrategyCode: '1',
+      transactionProcessingStrategyCode:
+        product.transactionProcessingStrategyCode ?? 'mifos-standard-strategy',
       expectedDisbursementDate,
       submittedOnDate,
       locale: 'en',
@@ -778,7 +795,13 @@ export class LoanService {
     if (!profile) {
       reasons.push('RISK_DATA_UNAVAILABLE');
     } else if (profile.debtGroup === null || profile.debtGroup === undefined) {
-      reasons.push('RISK_DATA_UNAVAILABLE');
+      // A borrower with no current obligations has a clean baseline (group 1).
+      // Only fail closed when an active/overdue loan exists but its servicing
+      // snapshot is missing.
+      const currentDebtCount = await this.loans
+        .countDocuments({ borrowerId, status: { $in: ['ACTIVE', 'OVERDUE'] } })
+        .exec();
+      if (Number(currentDebtCount) > 0) reasons.push('RISK_DATA_UNAVAILABLE');
     } else {
       if (profile.debtGroup >= 3) {
         reasons.push('SEVERE_DELINQUENCY');

@@ -47,6 +47,7 @@ export interface FineractClient {
   id: string;
   officeId?: number | null;
   status?: string | null;
+  phoneNumber?: string;
 }
 
 export interface FineractLoanProduct {
@@ -89,6 +90,7 @@ export interface FineractLoanProduct {
     code: string;
     value: string;
   };
+  transactionProcessingStrategyCode?: string;
   status: string;
 }
 
@@ -128,7 +130,9 @@ export interface FineractClientApi {
     productId: string;
   }): Promise<FineractSavingsAccount>;
   createClient(input: CreateFineractClientInput): Promise<FineractClient>;
+  getClientById(clientId: string): Promise<FineractClient | null>;
   findClientByExternalId(externalId: string): Promise<FineractClient | null>;
+  findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null>;
   verifySavingsAccountOwnership(
     clientId: string,
     accountId: string,

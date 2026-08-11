@@ -11,6 +11,7 @@ import {
   SavingsAccountSchema,
 } from './schemas/savings-account.schema';
 import { FineractService } from './fineract.service';
+import { User, UserSchema } from '@modules/users/schemas/user.schema';
 
 @Module({
   exports: [FineractService],
@@ -20,6 +21,7 @@ import { FineractService } from './fineract.service';
     MongooseModule.forFeature([
       { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
       { name: SavingsAccount.name, schema: SavingsAccountSchema },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
   providers: [FineractService],
