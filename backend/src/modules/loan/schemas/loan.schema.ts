@@ -63,6 +63,10 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   termsSnapshottedAt!: Date | null;
 
+  /** Canonical stateless preview fingerprint used to make final draft creation idempotent. */
+  @Prop({ default: null, index: true, type: String })
+  draftCreationFingerprint!: string | null;
+
   @Prop({ default: null, type: Date })
   approvedAt!: Date | null;
 
@@ -163,6 +167,13 @@ LoanSchema.index(
   { fineractLoanId: 1 },
   {
     partialFilterExpression: { fineractLoanId: { $type: 'string' } },
+    unique: true,
+  },
+);
+LoanSchema.index(
+  { borrowerId: 1, draftCreationFingerprint: 1 },
+  {
+    partialFilterExpression: { draftCreationFingerprint: { $type: 'string' } },
     unique: true,
   },
 );

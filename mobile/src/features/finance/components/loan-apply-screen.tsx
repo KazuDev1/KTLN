@@ -57,7 +57,7 @@ function FormSelect({ label, value, options, onSelect, placeholder, helperText }
 
   return (
     <View style={{ gap: spacing.xs }}>
-      <AppText style={{ fontSize: 11.5, fontWeight: '600', marginBottom: 2 }}>{label}</AppText>
+      <AppText style={{ color: theme.foreground, fontSize: 13, fontWeight: '700', marginBottom: 2 }}>{label}</AppText>
       <TouchableOpacity 
         onPress={() => setVisible(true)}
         style={{
@@ -66,7 +66,7 @@ function FormSelect({ label, value, options, onSelect, placeholder, helperText }
           borderRadius: 8, minHeight: 42, paddingHorizontal: 12
         }}
       >
-        <AppText style={{ fontSize: 13, color: selectedLabel ? theme.inputForeground : theme.placeholder, fontWeight: '600' }}>
+        <AppText style={{ fontSize: 12, color: selectedLabel ? theme.inputForeground : theme.placeholder, fontWeight: '400' }}>
           {selectedLabel || placeholder}
         </AppText>
         <ChevronDown size={18} color={theme.mutedForeground} />
@@ -105,7 +105,7 @@ function FormInput({ label, value, onChangeText, placeholder, suffix, ...props }
   const [isFocused, setFocused] = useState(false);
   return (
     <View style={{ gap: spacing.xs }}>
-      <AppText style={{ fontSize: 11.5, fontWeight: '600', marginBottom: 2 }}>{label}</AppText>
+      <AppText style={{ color: theme.foreground, fontSize: 13, fontWeight: '700', marginBottom: 2 }}>{label}</AppText>
       <View
         style={{
           flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -119,12 +119,12 @@ function FormInput({ label, value, onChangeText, placeholder, suffix, ...props }
           onBlur={() => setFocused(false)}
           placeholderTextColor={theme.placeholder}
           selectionColor={theme.focusRing}
-          style={{ flex: 1, fontSize: 13, fontWeight: '600', minHeight: 40, paddingVertical: 0, color: theme.inputForeground }}
+          style={{ flex: 1, fontSize: 12, fontWeight: '400', minHeight: 40, paddingVertical: 0, color: theme.inputForeground }}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
         />
-        {suffix ? <AppText style={{ fontSize: 13, color: theme.mutedForeground, fontWeight: '600', marginLeft: 8 }}>{suffix}</AppText> : null}
+        {suffix ? <AppText style={{ fontSize: 12, color: theme.mutedForeground, fontWeight: '400', marginLeft: 8 }}>{suffix}</AppText> : null}
       </View>
       {props.helperText ? <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 0 }}>{props.helperText}</AppText> : null}
     </View>
@@ -168,7 +168,6 @@ export function LoanApplyScreen() {
   const [termMonths, setTermMonths] = useState('');
   const [requestedInterestRate, setRequestedInterestRate] = useState('');
   const [error, setError] = useState<string>();
-  const [submitting, setSubmitting] = useState(false);
 
   const selectedProduct = productResource.data?.find((p) => p.id === selectedProductId);
 
@@ -508,7 +507,7 @@ export function LoanApplyScreen() {
 
 
 
-  async function submit() {
+  function openPreview() {
     if (!selectedProduct) return;
     const numericAmount = Number(amount);
     const numericTerm = Number(termMonths);
@@ -518,22 +517,17 @@ export function LoanApplyScreen() {
       return;
     }
 
-    setSubmitting(true);
     setError(undefined);
-    try {
-      const draft = await financeApi.createLoanDraft({
-        amount: numericAmount,
-        loanProductId: selectedProduct.id,
+    router.push({
+      pathname: '/loans/preview',
+      params: {
+        amount: String(numericAmount),
+        loanProductId: String(selectedProduct.id),
         purpose: purpose.trim(),
-        termMonths: numericTerm,
-        requestedInterestRate: numericInterest,
-      });
-      router.push(`/loans/preview?draftId=${draft.id}`);
-    } catch (reason) {
-      setError(apiErrorMessage(reason));
-    } finally {
-      setSubmitting(false);
-    }
+        requestedInterestRate: String(numericInterest),
+        termMonths: String(numericTerm),
+      },
+    });
   }
 
   // PRODUCT SELECTION STATE
@@ -739,8 +733,8 @@ export function LoanApplyScreen() {
               </AppText>
             ) : null}
 
-            <AppButton disabled={submitting} loading={submitting} onPress={() => void submit()} style={{ marginTop: 8 }}>
-              {t('finance.loanApply.form.submit' as any)}
+            <AppButton onPress={openPreview} style={{ marginTop: 8 }} textStyle={{ fontSize: 13 }}>
+              {t('finance.loanApply.form.preview' as any)}
             </AppButton>
           </View>
         </View>

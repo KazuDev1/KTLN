@@ -317,7 +317,13 @@ export class LoanService {
     });
   }
 
-  async createDraft(borrowerId: string, input: CreateLoanDto) {
+  private async validateLoanInput(
+    borrowerId: string,
+    input: CreateLoanDto,
+  ): Promise<{
+    product: FineractLoanProduct;
+    loanData: Record<string, any>;
+  }> {
     const expectedDisbursementDate = deriveExpectedDisbursementDate();
     const eligibility = await this.checkEligibility(borrowerId);
     if (!eligibility.eligible) {
@@ -408,29 +414,87 @@ export class LoanService {
       annualRate *= 12;
     }
 
-    return this.loans.create({
-      amount,
-      annualInterestRate: toDecimal128(annualRate, 4),
-      borrowerId,
-      outstandingPrincipal: amount,
-      purpose: input.purpose?.trim() || '',
-      status: 'DRAFT',
-      termMonths: input.termMonths,
-      loanProductId: input.loanProductId,
-      expectedDisbursementDate,
-      receivingAccountId: input.receivingAccountId,
-      acceptedInterestRatePerPeriod: toDecimal128(
-        input.requestedInterestRate,
-        4,
-      ),
-      productInterestRateFrequencyType:
-        product.interestRateFrequencyType?.code ?? '',
-      productAmortizationType: product.amortizationType?.code ?? '',
-      productInterestType: product.interestType?.code ?? '',
-      productRepaymentEvery: product.repaymentEvery,
-      productRepaymentFrequencyType: product.repaymentFrequencyType.code,
-      expectedNumberOfRepayments,
-    });
+    return {
+      product,
+      loanData: {
+        amount,
+        annualInterestRate: toDecimal128(annualRate, 4),
+        borrowerId,
+        outstandingPrincipal: amount,
+        purpose: input.purpose?.trim() || '',
+        status: 'DRAFT',
+        termMonths: input.termMonths,
+        loanProductId: input.loanProductId,
+        expectedDisbursementDate,
+        receivingAccountId: input.receivingAccountId,
+        acceptedInterestRatePerPeriod: toDecimal128(
+          input.requestedInterestRate,
+          4,
+        ),
+        productInterestRateFrequencyType:
+          product.interestRateFrequencyType?.code ?? '',
+        productAmortizationType: product.amortizationType?.code ?? '',
+        productInterestType: product.interestType?.code ?? '',
+        productRepaymentEvery: product.repaymentEvery,
+        productRepaymentFrequencyType: product.repaymentFrequencyType.code,
+        expectedNumberOfRepayments,
+        draftCreationFingerprint: input.previewFingerprint ?? null,
+      },
+    };
+  }
+
+  async createDraft(borrowerId: string, input: CreateLoanDto) {
+    const { product, loanData } = await this.validateLoanInput(borrowerId, input);
+
+    // A final submission may carry the stateless preview fingerprint. Validate
+    // it before persistence so stale/tampered previews never create a Loan.
+    if (input.previewFingerprint) {
+      const client = await this.fineract.findClient(borrowerId);
+      if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
+      const preview = await this.calculateRepaymentPreview(
+        loanData as Loan,
+        product,
+        client,
+        null,
+      );
+      if (preview.previewFingerprint !== input.previewFingerprint) {
+        throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
+      }
+    }
+
+    try {
+      return await this.loans.create(loanData);
+    } catch (error: any) {
+      // A retry after a successful request whose response was lost must return
+      // the original Loan rather than creating a second draft.
+      if (error?.code === 11000 && input.previewFingerprint) {
+        const existingQuery: any = this.loans.findOne({
+          borrowerId,
+          draftCreationFingerprint: input.previewFingerprint,
+        });
+        const existing = typeof existingQuery?.exec === 'function'
+          ? await existingQuery.exec()
+          : await existingQuery;
+        if (existing) return existing;
+      }
+      throw error;
+    }
+  }
+
+  async previewRepaymentFromInput(
+    borrowerId: string,
+    input: CreateLoanDto,
+  ): Promise<RepaymentPreviewResponse> {
+    const { product, loanData } = await this.validateLoanInput(borrowerId, input);
+    const client = await this.fineract.findClient(borrowerId);
+    if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
+
+    return this.calculateRepaymentPreview(
+      loanData as Loan,
+      product,
+      client,
+      null,
+    );
   }
 
   async submitLoan(borrowerId: string, draftId: string, input: SubmitLoanDto) {
@@ -597,9 +661,18 @@ export class LoanService {
     };
 
     const currentFingerprint = this.generatePreviewFingerprint(fingerprintData);
+    // Stateless previews intentionally have no draft id. Accept that form as
+    // well as the legacy draft-bound fingerprint for backwards compatibility.
+    const statelessFingerprint = this.generatePreviewFingerprint({
+      ...fingerprintData,
+      draftId: null,
+    });
 
     // 4. Staleness check
-    if (currentFingerprint !== input.previewFingerprint) {
+    if (
+      currentFingerprint !== input.previewFingerprint &&
+      statelessFingerprint !== input.previewFingerprint
+    ) {
       throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
     }
 
@@ -794,6 +867,15 @@ export class LoanService {
       throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, {
         message: 'Loan product not found in Fineract',
       });
+    return this.calculateRepaymentPreview(loan, product, client, draftId);
+  }
+
+  private async calculateRepaymentPreview(
+    loan: Loan,
+    product: FineractLoanProduct,
+    client: FineractClient,
+    draftId: string | null,
+  ): Promise<RepaymentPreviewResponse> {
     const scheduleInput = this.buildFineractScheduleInput(loan, product, client);
     const principal = scheduleInput.principal;
     const expectedDisbursementDate = scheduleInput.expectedDisbursementDate;

@@ -101,7 +101,7 @@ export type ApiRepaymentPreviewInstallment = {
 };
 
 export type ApiRepaymentPreview = {
-  draftId: string;
+  draftId?: string | null;
   principal: number;
   totalPrincipal: number;
   acceptedInterestRatePerPeriod: number;
@@ -125,6 +125,7 @@ export type CreateLoanDraftRequest = {
   termMonths: number;
   purpose: string;
   requestedInterestRate: number;
+  previewFingerprint?: string;
 };
 
 export type ApiLoan = {
@@ -203,6 +204,10 @@ export const financeApi = {
   }),
   loanProducts: () => request<ApiLoanProduct[]>('/api/v1/borrower/loans/products'),
   previewRepayment: (draftId: string) => request<ApiRepaymentPreview>(`/api/v1/borrower/loans/${draftId}/repayment-preview`),
+  previewRepaymentFromInput: (payload: Omit<CreateLoanDraftRequest, 'previewFingerprint'>) => request<ApiRepaymentPreview>('/api/v1/borrower/loans/repayment-preview', {
+    body: JSON.stringify(payload),
+    method: 'POST',
+  }),
   submitLoanDraft: (draftId: string, previewFingerprint: string) => request<ApiLoan>(`/api/v1/borrower/loans/${draftId}/submit`, {
     body: JSON.stringify({ previewFingerprint }),
     method: 'POST',
@@ -251,6 +256,7 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'BANK_SAVINGS_PRODUCT_NOT_FOUND') return 'Tài khoản HD Bank mô phỏng chưa sẵn sàng. Vui lòng thử lại sau.';
     if (error.code === 'BANK_ACCOUNT_ACTIVATION_FAILED' || error.code === 'BANK_ACCOUNT_LINK_FAILED') return 'Không thể liên kết tài khoản ngân hàng mô phỏng. Vui lòng thử lại.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
+    if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';
     if (error.status >= 400) return 'The request could not be completed. Please check the details and try again.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
     if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';

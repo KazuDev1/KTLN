@@ -310,6 +310,7 @@
         "interest": "Requested Interest Rate",
         "date": "Expected Disbursement Date",
         "submit": "Submit Loan Request",
+        "preview": "View estimate",
         "limitHelper": "Limit",
         "interestHelper": "Interest Range",
         "termHelper": "Allowed Terms"

@@ -69,10 +69,10 @@ function LoanSummary({ loan, onPress }: { loan: ApiLoan; onPress?: () => void })
   const statusColor = getStatusColor(loan.status, theme);
 
   return (
-    <View style={{ marginBottom: 16, width: '100%' }}>
+    <View style={{ marginBottom: 6, width: '100%' }}>
       <StyledCard
         title={loan.purpose || 'Khoản vay tiêu dùng'}
-        subtitle={`Mã HĐ: ${loan.id}`}
+        subtitle={`Mã hợp đồng: ${loan.id}`}
         icon={
           <Image
             source={require('../../../../assets/illustrations/profile_user_icon.png')}
@@ -147,9 +147,9 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
       ) : (
         <ScrollView
           contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 16,
-            paddingBottom: 40,
+            paddingHorizontal: 12,
+            paddingTop: 10,
+            paddingBottom: 20,
             alignItems: 'center',
           }}
           showsVerticalScrollIndicator={false}

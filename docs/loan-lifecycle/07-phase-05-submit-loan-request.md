@@ -6,12 +6,12 @@ Chuyển đổi một bản nháp hợp lệ thành một Yêu cầu vay (Loan R
 ## Điều kiện trước khi thực hiện, Dữ liệu đầu vào và Quy tắc nghiệp vụ
 Hệ thống sẽ thực hiện kiểm tra lại một lần nữa các điều kiện vay (Eligibility), trạng thái của Sản phẩm vay và báo giá mà người dùng đã chấp nhận. 
 
-Dữ liệu đầu vào mang theo mã tham chiếu của bản nháp, xác nhận đồng ý của người dùng và một khóa đảm bảo tính idempotent (idempotency key - tránh tạo trùng lặp giao dịch). 
+Dữ liệu đầu vào mang theo accepted input/preview fingerprint (đồng thời là khóa idempotency của lần materialize draft), xác nhận đồng ý của người dùng và một khóa đảm bảo tính idempotent (idempotency key - tránh tạo trùng lặp giao dịch). Backend phải revalidate lại eligibility, product, credit limit, debt group, amount, term và requested rate; không tin các tổng tiền, phí hoặc schedule do Mobile gửi.
 
 Hệ thống sẽ "chụp" và lưu cứng (snapshot) mã định danh sản phẩm, phiên bản, số tiền, kỳ hạn, mức lãi suất được áp dụng, các loại phí, chính sách phạt, phương thức trả nợ, các giả định của báo giá và thông tin tài khoản nhận tiền. Client (Mobile/Web) tuyệt đối không được phép tự thiết lập mã người vay (borrowerId), trạng thái khoản vay, điểm tín dụng, trạng thái huy động vốn hoặc các mã định danh của hệ thống Fineract.
 
 ## Trạng thái, Dữ liệu và Hệ thống chịu trách nhiệm
-Khoản vay sẽ chuyển từ trạng thái `DRAFT` sang `SUBMITTED`, sau đó sang `CREDIT_ASSESSMENT`. MongoDB chịu trách nhiệm lưu trữ hồ sơ vay, bản ghi tĩnh (snapshot) và quản lý hàng đợi gửi tin nhắn (outbox). 
+Sau khi các kiểm tra cuối cùng và fingerprint canonical hợp lệ, Backend mới tạo Loan ở trạng thái `DRAFT`; thao tác nộp hiện tại tiếp tục chuyển `DRAFT` sang `SUBMITTED`, sau đó sang `CREDIT_ASSESSMENT`. MongoDB chịu trách nhiệm lưu trữ hồ sơ vay, bản ghi tĩnh (snapshot) và quản lý hàng đợi gửi tin nhắn (outbox). Preview trước đó không tạo bản ghi.
 
 Tại giai đoạn này, hệ thống tuyệt đối không khởi tạo Tài khoản khoản vay (Loan Account) trên Fineract và không thực hiện việc "đặt chỗ" (reserve) nguồn vốn từ Nhà đầu tư. 
 
@@ -26,7 +26,7 @@ Nếu việc gọi sang dịch vụ AI bị lỗi, hệ thống phải đảm b�
 
 ## Thông báo, Nhật ký kiểm toán, Bảo mật và Điều kiện nghiệm thu
 - Gửi sự kiện hệ thống báo hiệu `LOAN_SUBMITTED`; ghi vết kiểm toán toàn bộ các điều khoản vay đã được "chụp" (snapshotted).
-- **Điều kiện nghiệm thu (Acceptance Criteria):** Các điều khoản vay bị khóa cố định không thể sửa đổi, hệ thống an toàn khi người dùng bấm thử lại (retry), và đảm bảo không tạo trùng lặp khoản vay, tài khoản hay sai sót trong gọi vốn.
+- **Điều kiện nghiệm thu (Acceptance Criteria):** Các điều khoản vay bị khóa cố định không thể sửa đổi; mở/refresh/back từ Preview không tạo Loan; fingerprint stale hoặc final validation fail không persist Loan không hợp lệ; Submit an toàn khi người dùng bấm thử lại (retry) và không tạo trùng lặp khoản vay, tài khoản hay sai sót trong gọi vốn.
 
 ## Thành phần phụ thuộc, Phạm vi và Các vấn đề cần quyết định
 - Phụ thuộc vào các Giai đoạn: Kiểm tra điều kiện vay, Sản phẩm vay, Bản nháp và Xem trước lịch trả nợ.

@@ -308,7 +308,8 @@
         "purposePlaceholder": "Nhập mục đích vay",
         "term": "Kỳ hạn",
         "interest": "Mức lãi suất yêu cầu",
-        "submit": "Tạo yêu cầu vay",
+        "submit": "Nộp yêu cầu vay",
+        "preview": "Xem dự toán",
         "limitHelper": "Hạn mức",
         "interestHelper": "Khoảng lãi suất",
         "termHelper": "Kỳ hạn cho phép"

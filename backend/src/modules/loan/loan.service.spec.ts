@@ -627,6 +627,43 @@ describe('LoanService', () => {
         service.createDraft('user-1', { ...draftInput, termMonths: 6 } as any),
       ).rejects.toThrow('Loan term is outside allowed limits');
     });
+
+    it('22. stale final preview is rejected before Mongo persistence', async () => {
+      fineractService.findClient = jest
+        .fn()
+        .mockResolvedValue({ id: 1001, externalId: 'user-1' });
+      jest
+        .spyOn(service as any, 'calculateRepaymentPreview')
+        .mockResolvedValue({ previewFingerprint: 'CANONICAL_FINGERPRINT' });
+
+      await expect(
+        service.createDraft('user-1', {
+          ...draftInput,
+          previewFingerprint: 'STALE_FINGERPRINT',
+        }),
+      ).rejects.toThrow('Loan product terms have changed');
+      expect(mockLoanModel.create).not.toHaveBeenCalled();
+    });
+
+    it('23. confirmed preview creates one idempotent draft with its fingerprint', async () => {
+      fineractService.findClient = jest
+        .fn()
+        .mockResolvedValue({ id: 1001, externalId: 'user-1' });
+      jest
+        .spyOn(service as any, 'calculateRepaymentPreview')
+        .mockResolvedValue({ previewFingerprint: 'CANONICAL_FINGERPRINT' });
+
+      const draft = await service.createDraft('user-1', {
+        ...draftInput,
+        previewFingerprint: 'CANONICAL_FINGERPRINT',
+      });
+
+      expect(draft.status).toBe('DRAFT');
+      expect(mockLoanModel.create).toHaveBeenCalledTimes(1);
+      expect(mockLoanModel.create.mock.calls[0][0].draftCreationFingerprint).toBe(
+        'CANONICAL_FINGERPRINT',
+      );
+    });
   });
 
   describe('checkEligibility', () => {
@@ -1134,6 +1171,34 @@ describe('LoanService', () => {
   });
 
   describe('previewRepayment', () => {
+    it('calculates a stateless preview without creating a Mongo Loan', async () => {
+      userModel.exec.mockResolvedValue({ ...baseUser });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: '42', externalId: 'user-1' });
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct }]);
+      fineractService.calculateLoanSchedule.mockResolvedValue({
+        totalPrincipalExpected: 10_000_000,
+        totalInterestCharged: 1_000_000,
+        totalRepaymentExpected: 11_000_000,
+        periods: [],
+      });
+
+      const preview = await service.previewRepaymentFromInput('user-1', {
+        loanProductId: 99,
+        amount: 10_000_000,
+        termMonths: 12,
+        requestedInterestRate: 1.5,
+        purpose: 'Education',
+      });
+
+      expect(preview.draftId).toBeNull();
+      expect(fineractService.calculateLoanSchedule).toHaveBeenCalledWith(
+        expect.objectContaining({ clientId: 42, productId: 99, principal: 10_000_000 }),
+      );
+      expect(loanModel.findOne).not.toHaveBeenCalled();
+      expect(loanModel.create).not.toHaveBeenCalled();
+    });
+
     it('resolves the Fineract client and includes its clientId in schedule requests', async () => {
       loanModel.findOne.mockResolvedValue({
         id: '682b84e8-7ca1-4313-ba05-8be42550f719', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,

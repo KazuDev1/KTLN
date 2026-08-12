@@ -35,4 +35,12 @@ export class CreateLoanDto {
   @IsString()
   @IsOptional()
   receivingAccountId?: string;
+
+  /**
+   * Optional canonical preview fingerprint accepted at final submission.
+   * Financial values are always re-derived by the backend.
+   */
+  @IsString()
+  @IsOptional()
+  previewFingerprint?: string;
 }

@@ -1,7 +1,7 @@
-import { Calendar, Landmark, AlertCircle, Percent, Banknote, CreditCard, TrendingUp, CircleAlert, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { Calendar, Landmark, Percent, Banknote, CreditCard, TrendingUp, CircleAlert, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { View, StyleSheet, ScrollView, Image, TouchableOpacity } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { View, ScrollView, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppButton } from '@/components/ui/app-button';
@@ -20,15 +20,51 @@ export function LoanPreviewScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { t } = useI18n();
-  const { draftId } = useLocalSearchParams<{ draftId: string }>();
+  const {
+    amount,
+    draftId,
+    loanProductId,
+    purpose,
+    requestedInterestRate,
+    termMonths,
+  } = useLocalSearchParams<{
+    amount?: string;
+    draftId?: string;
+    loanProductId?: string;
+    purpose?: string;
+    requestedInterestRate?: string;
+    termMonths?: string;
+  }>();
+  const previewInput = useMemo(() => {
+    if (!loanProductId || !amount || !termMonths || !requestedInterestRate) return null;
+    const parsed = {
+      amount: Number(amount),
+      loanProductId: Number(loanProductId),
+      purpose: purpose ?? '',
+      requestedInterestRate: Number(requestedInterestRate),
+      termMonths: Number(termMonths),
+    };
+    if (
+      !Number.isFinite(parsed.amount) ||
+      !Number.isInteger(parsed.loanProductId) ||
+      !Number.isInteger(parsed.termMonths) ||
+      !Number.isFinite(parsed.requestedInterestRate)
+    ) {
+      return null;
+    }
+    return parsed;
+  }, [amount, loanProductId, purpose, requestedInterestRate, termMonths]);
+  const normalizedDraftId = Array.isArray(draftId) ? draftId[0] : draftId;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
   const [isTableExpanded, setIsTableExpanded] = useState(true);
+  const submitLockRef = useRef(false);
   
   const resource = useFinanceResource(useCallback(() => {
-    if (!draftId) return Promise.reject(new Error('Missing draft ID'));
-    return financeApi.previewRepayment(draftId);
-  }, [draftId]));
+    if (normalizedDraftId) return financeApi.previewRepayment(normalizedDraftId);
+    if (!previewInput) return Promise.reject(new Error('Missing loan preview input'));
+    return financeApi.previewRepaymentFromInput(previewInput);
+  }, [normalizedDraftId, previewInput]));
 
   if (resource.loading) {
     return (
@@ -260,12 +296,22 @@ export function LoanPreviewScreen() {
               disabled={submitting} 
               loading={submitting} 
               onPress={async () => {
-                if (!draftId || !preview) return;
+                if (!preview || submitLockRef.current) return;
+                submitLockRef.current = true;
                 setSubmitting(true);
                 setSubmitError(undefined);
                 try {
-                  await financeApi.submitLoanDraft(draftId, preview.previewFingerprint);
-                  router.push('/loans');
+                  const draft = normalizedDraftId
+                    ? null
+                    : await financeApi.createLoanDraft({
+                        ...previewInput!,
+                        previewFingerprint: preview.previewFingerprint,
+                      });
+                  await financeApi.submitLoanDraft(
+                    draft?.id ?? normalizedDraftId!,
+                    preview.previewFingerprint,
+                  );
+                  router.replace('/(app)/(tabs)/loans');
                 } catch (reason: any) {
                   if (reason?.code === 'LOAN_PREVIEW_STALE') {
                     setSubmitError('Điều khoản sản phẩm đã thay đổi. Vui lòng xem lại lịch trả nợ dự kiến.');
@@ -274,9 +320,11 @@ export function LoanPreviewScreen() {
                     setSubmitError(apiErrorMessage(reason));
                   }
                 } finally {
+                  submitLockRef.current = false;
                   setSubmitting(false);
                 }
-              }} 
+              }}
+              textStyle={{ fontSize: 13 }}
             >
               Nộp yêu cầu vay
             </AppButton>

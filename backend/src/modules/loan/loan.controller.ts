@@ -11,7 +11,10 @@ import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
-import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
+import {
+  RepaymentPreviewRequestDto,
+  RepaymentPreviewResponse,
+} from './dto/repayment-preview.dto';
 
 import { SubmitLoanDto } from './dto/submit-loan.dto';
 import { AppException } from '@common/exceptions/app.exception';
@@ -51,6 +54,7 @@ export class LoanController {
     return this.service.listProducts(user.id);
   }
 
+  /** Legacy draft-bound preview retained for older clients; Mobile uses the stateless POST below. */
   @Get(':draftId/repayment-preview')
   @Roles(P2pRole.BORROWER)
   previewRepayment(
@@ -61,6 +65,15 @@ export class LoanController {
     return this.service.previewRepayment(user.id, draftId);
   }
 
+  @Post('repayment-preview')
+  @Roles(P2pRole.BORROWER)
+  previewRepaymentFromInput(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: RepaymentPreviewRequestDto,
+  ): Promise<RepaymentPreviewResponse> {
+    return this.service.previewRepaymentFromInput(user.id, input);
+  }
+
   @Post('draft')
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
@@ -69,6 +82,9 @@ export class LoanController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: CreateLoanDto,
   ) {
+    if (!input.previewFingerprint) {
+      throw new AppException(ErrorCode.LOAN_PREVIEW_REQUIRED);
+    }
     return this.service.createDraft(user.id, input);
   }
 

@@ -1,4 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CreateLoanDto } from './create-loan.dto';
+
+/** Stateless preview input. It calculates a schedule without persisting a Loan. */
+export class RepaymentPreviewRequestDto extends CreateLoanDto {}
 
 export class RepaymentPreviewInstallmentDto {
   @ApiProperty()
@@ -18,8 +22,8 @@ export class RepaymentPreviewInstallmentDto {
 }
 
 export class RepaymentPreviewResponse {
-  @ApiProperty()
-  draftId!: string;
+  @ApiProperty({ required: false, nullable: true })
+  draftId!: string | null;
 
   @ApiProperty()
   principal!: number;

@@ -53,7 +53,7 @@ export function BorrowerLoanDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const resource = useFinanceResource(useCallback(() => financeApi.borrowerLoans(), []));
-  
+
   if (resource.loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -62,7 +62,7 @@ export function BorrowerLoanDetailScreen() {
       </View>
     );
   }
-  
+
   if (resource.error) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -71,7 +71,7 @@ export function BorrowerLoanDetailScreen() {
       </View>
     );
   }
-  
+
   const loan = resource.data?.find((item) => item.id === id);
   if (!loan) {
     return (
@@ -92,24 +92,24 @@ export function BorrowerLoanDetailScreen() {
       <GradientHeader
         subtitle={`Ngày cập nhật: ${new Date().toLocaleDateString('vi-VN')}`}
         title="Chi tiết khoản vay"
-        onBack={() => router.push('/loans')}
+        onBack={() => router.push('/(app)/(tabs)/loans')}
         rightIcon={RefreshCw}
         onRightPress={() => resource.reload()}
       />
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 16,
+          paddingHorizontal: 12,
+          paddingTop: 10,
           paddingBottom: 160,
           alignItems: 'center',
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 440, gap: 16 }}>
+        <View style={{ width: '100%', maxWidth: 440, gap: 6 }}>
           <StyledCard
             title="Thông tin chung"
-            subtitle={`Mã HĐ: ${loan.id}`}
+            subtitle={`Mã hợp đồng: ${loan.id}`}
             icon={
               <Image
                 source={require('../../../../assets/illustrations/profile_settings_icon.png')}
@@ -142,7 +142,7 @@ export function BorrowerLoanDetailScreen() {
                 isLast={loan.status !== 'FUNDING'}
               />
             ) : null}
-            
+
             {/* Removed missing interestRate field */}
           </StyledCard>
 
@@ -175,13 +175,13 @@ export function BorrowerLoanDetailScreen() {
       </ScrollView>
 
       {/* Sticky Bottom Actions */}
-      <View style={{ 
-        position: 'absolute', 
-        bottom: 0, 
-        left: 0, 
-        right: 0, 
-        backgroundColor: theme.surface, 
-        borderTopWidth: 1, 
+      <View style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        backgroundColor: theme.surface,
+        borderTopWidth: 1,
         borderTopColor: theme.border,
         paddingHorizontal: 16,
         paddingTop: 16,
@@ -195,8 +195,8 @@ export function BorrowerLoanDetailScreen() {
         elevation: 10,
       }}>
         {loan.status === 'FUNDED' && (
-          <AppButton 
-            onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)} 
+          <AppButton
+            onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
             style={{ flex: 1, minHeight: 48 }}
           >
             Xem và Ký Hợp Đồng
@@ -205,15 +205,15 @@ export function BorrowerLoanDetailScreen() {
 
         {(loan.status === 'ACTIVE' || loan.status === 'OVERDUE') && (
           <>
-            <AppButton 
-              onPress={() => router.push(`/loans/repayment-schedule?loanId=${loan.id}`)} 
+            <AppButton
+              onPress={() => router.push(`/loans/repayment-schedule?loanId=${loan.id}`)}
               style={{ flex: 1, minHeight: 48, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.primary }}
               textStyle={{ color: theme.primary }}
             >
               Lịch Trả Nợ
             </AppButton>
-            <AppButton 
-              onPress={() => router.push(`/loans/make-payment?loanId=${loan.id}`)} 
+            <AppButton
+              onPress={() => router.push(`/loans/make-payment?loanId=${loan.id}`)}
               style={{ flex: 1, minHeight: 48 }}
             >
               Thanh Toán
