@@ -18,7 +18,12 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder
 
-from generate_charts import save_feature_importance
+from generate_charts import (
+    save_feature_importance,
+    save_roc_curve,
+    save_confusion_matrix,
+    save_grade_distribution,
+)
 from utils import pd_to_score, score_to_grade
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,11 +98,21 @@ def prepare_data():
 def train_and_save(name, model, X_train, y_train, X_test, y_test):
     started_at = time.perf_counter()
     model.fit(X_train, y_train)
+    # Generate and save charts
     save_feature_importance(model, name, CHARTS)
-    
+
     probability = model.predict_proba(X_test)[:, 1]
     prediction = (probability >= XGBOOST_THRESHOLD).astype(int)
+    save_roc_curve(y_test, probability, name, CHARTS)
+    
+    save_confusion_matrix(y_test, prediction, name, CHARTS)
+
+    scores = [pd_to_score(value) for value in probability]
+    grades_series = pd.Series([score_to_grade(score) for score in scores])
+    save_grade_distribution(grades_series, name, CHARTS)
+
     roc_auc = roc_auc_score(y_test, probability)
+    
     metrics = {
         "roc_auc": roc_auc,
         "accuracy": accuracy_score(y_test, prediction),

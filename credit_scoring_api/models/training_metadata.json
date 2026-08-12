@@ -12,6 +12,6 @@
   },
   "train_samples": 25343,
   "test_samples": 6336,
-  "elapsed_seconds": 1.7973208200000386,
-  "trained_at_utc": "2026-08-10T12:12:56.326197+00:00"
+  "elapsed_seconds": 4.0617691740000055,
+  "trained_at_utc": "2026-08-11T10:04:55.976022+00:00"
 }
