@@ -1,7 +1,5 @@
 import {
   Injectable,
-  ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -15,6 +13,8 @@ import {
 import { Auth, DecodedIdToken, getAuth } from 'firebase-admin/auth';
 import { readFileSync } from 'fs';
 import { normalizeVietnamesePhoneNumber } from '@common/utils/phone-number.util';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 export type FirebasePhoneIdentity = {
   authTime: number;
@@ -34,22 +34,16 @@ export class FirebaseAuthService {
       const decoded = await this.auth.verifyIdToken(idToken, true);
       return this.toPhoneIdentity(decoded);
     } catch (error) {
-      if (error instanceof ServiceUnavailableException) {
+      if (error instanceof AppException) {
         throw error;
       }
 
       const code = getFirebaseErrorCode(error);
       if (code.startsWith('app/') || code === 'auth/internal-error') {
-        throw new ServiceUnavailableException({
-          error: 'FIREBASE_UNAVAILABLE',
-          message: 'Firebase Authentication is unavailable',
-        });
+        throw new AppException(ErrorCode.FIREBASE_UNAVAILABLE);
       }
 
-      throw new UnauthorizedException({
-        error: 'FIREBASE_TOKEN_INVALID',
-        message: 'Firebase ID token is invalid or expired',
-      });
+      throw new AppException(ErrorCode.FIREBASE_TOKEN_INVALID);
     }
   }
 
@@ -70,17 +64,11 @@ export class FirebaseAuthService {
     );
 
     if (!projectId) {
-      throw new ServiceUnavailableException({
-        error: 'FIREBASE_UNAVAILABLE',
-        message: 'Firebase Authentication is not configured',
-      });
+      throw new AppException(ErrorCode.FIREBASE_UNAVAILABLE);
     }
 
     if (Boolean(clientEmail) !== Boolean(privateKey)) {
-      throw new ServiceUnavailableException({
-        error: 'FIREBASE_UNAVAILABLE',
-        message: 'Firebase service account configuration is incomplete',
-      });
+      throw new AppException(ErrorCode.FIREBASE_UNAVAILABLE);
     }
 
     return (
@@ -118,10 +106,7 @@ export class FirebaseAuthService {
         ) as ServiceAccount;
         return cert(serviceAccount);
       } catch {
-        throw new ServiceUnavailableException({
-          error: 'FIREBASE_UNAVAILABLE',
-          message: 'Firebase service account file cannot be loaded',
-        });
+        throw new AppException(ErrorCode.FIREBASE_UNAVAILABLE);
       }
     }
 
@@ -130,24 +115,15 @@ export class FirebaseAuthService {
 
   private toPhoneIdentity(decoded: DecodedIdToken): FirebasePhoneIdentity {
     if (!decoded.phone_number) {
-      throw new UnauthorizedException({
-        error: 'FIREBASE_PHONE_REQUIRED',
-        message: 'Firebase token does not contain a verified phone number',
-      });
+      throw new AppException(ErrorCode.FIREBASE_PHONE_REQUIRED);
     }
 
     if (!/^\+[1-9]\d{7,14}$/.test(decoded.phone_number)) {
-      throw new UnauthorizedException({
-        error: 'FIREBASE_PHONE_REQUIRED',
-        message: 'Firebase token contains an invalid phone number',
-      });
+      throw new AppException(ErrorCode.FIREBASE_PHONE_REQUIRED);
     }
 
     if (decoded.firebase.sign_in_provider !== 'phone') {
-      throw new UnauthorizedException({
-        error: 'FIREBASE_PHONE_REQUIRED',
-        message: 'Firebase token was not issued by phone authentication',
-      });
+      throw new AppException(ErrorCode.FIREBASE_PHONE_REQUIRED);
     }
 
     return {

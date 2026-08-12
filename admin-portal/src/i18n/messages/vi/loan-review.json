@@ -1,0 +1,72 @@
+{
+  "title": "Duyệt hồ sơ vay",
+  "description": "Rà soát kết quả AI và đưa ra quyết định cuối cùng của nhân viên.",
+  "detailTitle": "Rà soát hồ sơ vay",
+  "filters": {
+    "search": "Tìm theo mã khoản vay hoặc người vay",
+    "status": "Trạng thái",
+    "allStatuses": "Tất cả trạng thái",
+    "risk": "Rủi ro AI",
+    "allRisks": "Tất cả mức rủi ro",
+    "rating": "Xếp hạng tín dụng",
+    "allRatings": "Tất cả xếp hạng",
+    "apply": "Lọc",
+    "reset": "Đặt lại"
+  },
+  "status": {
+    "CREDIT_ASSESSMENT": "Chờ duyệt",
+    "APPROVED": "Đã duyệt",
+    "REJECTED": "Từ chối"
+  },
+  "columns": {
+    "loan": "Khoản vay",
+    "borrower": "Người vay",
+    "amount": "Số tiền",
+    "term": "Kỳ hạn",
+    "risk": "Rủi ro AI",
+    "status": "Trạng thái",
+    "submitted": "Ngày gửi",
+    "actions": "Thao tác"
+  },
+  "empty": "Không có hồ sơ phù hợp với bộ lọc.",
+  "loading": "Đang tải hồ sơ vay…",
+  "error": "Không thể tải danh sách hồ sơ vay.",
+  "notAllowed": "Tài khoản cần có vai trò nhân viên để thực hiện việc này.",
+  "detail": {
+    "borrower": "Người vay",
+    "identity": "Thông tin định danh an toàn và eKYC",
+    "terms": "Điều khoản vay đã chốt",
+    "assessment": "Đánh giá AI",
+    "creditProfile": "Hồ sơ tín dụng",
+    "schedule": "Lịch trả nợ xem trước từ Fineract",
+    "decision": "Quyết định",
+    "principal": "Gốc",
+    "interest": "Lãi",
+    "platformFee": "Phí nền tảng",
+    "totalRepayment": "Tổng phải trả",
+    "installment": "Kỳ",
+    "dueDate": "Ngày đến hạn",
+    "noSchedule": "Hồ sơ chưa có snapshot Fineract.",
+    "expectedDate": "Ngày dự kiến giải ngân (chỉ để lập kế hoạch)",
+    "actualDate": "Ngày giải ngân thực tế",
+    "actualDateValue": "Được Fineract cung cấp sau khi giải ngân"
+  },
+  "actions": {
+    "view": "Xem",
+    "approve": "Duyệt khoản vay",
+    "reject": "Từ chối khoản vay",
+    "approveDescription": "Ghi nhận quyết định duyệt của nhân viên. Funding và giải ngân là các bước riêng.",
+    "rejectDescription": "Nhập lý do rõ ràng. Người vay sẽ thấy quyết định sau khi làm mới.",
+    "reasonPlaceholder": "Lý do từ chối",
+    "confirmReject": "Xác nhận từ chối",
+    "cancel": "Hủy",
+    "successApprove": "Đã duyệt khoản vay.",
+    "successReject": "Đã từ chối khoản vay.",
+    "failure": "Không thể lưu quyết định. Hãy làm mới và thử lại."
+  },
+  "pagination": {
+    "summary": "Trang {page}/{totalPages} · {total} hồ sơ",
+    "previous": "Trước",
+    "next": "Sau"
+  }
+}

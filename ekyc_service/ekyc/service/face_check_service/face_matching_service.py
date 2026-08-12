@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -44,7 +46,9 @@ class FaceVerifier:
             "euclidean": euclidean_distance,
         }.get(distance_metric, euclidean_distance)
 
-        self.threshold = find_threshold(model_name=self.model_name, distance_metric=self.distance_metric)
+        default_threshold = find_threshold(model_name=self.model_name, distance_metric=self.distance_metric)
+        configured_threshold = os.getenv("EKYC_FACE_MATCH_EUCLIDEAN_THRESHOLD")
+        self.threshold = float(configured_threshold) if configured_threshold else default_threshold
 
     def verify(self, img1: np.ndarray, img2: np.ndarray, face1_extracted=False, face2_extracted=False):
         """
@@ -103,5 +107,10 @@ class FaceVerifier:
             result2 = F.normalize(self.verifier(face2), p=2, dim=1)
 
         dis = self.distance_func(result1, result2)
-
-        return dis < self.threshold
+        distance = float(dis.detach().cpu().item())
+        matched = distance < self.threshold
+        print(
+            f"Face matching: distance={distance:.6f}, threshold={self.threshold:.6f}, "
+            f"matched={matched}, model={self.model_name}, metric={self.distance_metric}"
+        )
+        return matched

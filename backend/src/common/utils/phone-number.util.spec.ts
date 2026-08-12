@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { normalizeVietnamesePhoneNumber } from './phone-number.util';
+import { AppException } from '@common/exceptions/app.exception';
 
 describe('normalizeVietnamesePhoneNumber', () => {
   it.each([
@@ -13,7 +14,7 @@ describe('normalizeVietnamesePhoneNumber', () => {
 
   it('rejects an invalid phone number', () => {
     expect(() => normalizeVietnamesePhoneNumber('012345')).toThrow(
-      BadRequestException,
+      AppException,
     );
   });
 });

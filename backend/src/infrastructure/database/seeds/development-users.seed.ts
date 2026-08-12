@@ -1,15 +1,10 @@
 import { Model } from 'mongoose';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
-import {
-  BorrowerProfile,
-  InvestorProfile,
-  P2pDevelopmentCredential,
-  P2pUser,
-} from '../schemas/database.schemas';
+import { BorrowerProfile } from '../../../modules/borrower/schemas/borrower-profile.schema';
+import { InvestorProfile } from '../../../modules/investor/schemas/investor-profile.schema';
+import { User } from '@modules/users/schemas/user.schema';
 
 export type DevelopmentUserSeedConfig = {
-  adminEmail: string;
-  adminPassword: string;
   borrowerEmail: string;
   borrowerPassword: string;
   investorEmail: string;
@@ -20,7 +15,7 @@ export type DevelopmentUserSeedModels = {
   borrowerProfiles: Model<BorrowerProfile>;
   credentials: Model<P2pDevelopmentCredential>;
   investorProfiles: Model<InvestorProfile>;
-  users: Model<P2pUser>;
+  users: Model<User>;
 };
 
 type DevelopmentUser = {
@@ -28,7 +23,7 @@ type DevelopmentUser = {
   fullName: string;
   password: string;
   phoneNumber: string;
-  role: 'ADMIN' | 'BORROWER' | 'INVESTOR';
+  role: 'BORROWER' | 'INVESTOR';
   username: string;
 };
 
@@ -38,14 +33,6 @@ export async function seedDevelopmentUsers(
   config: DevelopmentUserSeedConfig,
 ): Promise<{ createdOrUpdated: number }> {
   const users: DevelopmentUser[] = [
-    {
-      email: config.adminEmail,
-      fullName: 'Fusion Dream Admin',
-      password: config.adminPassword,
-      phoneNumber: '+84900000001',
-      role: 'ADMIN',
-      username: 'admin',
-    },
     {
       email: config.borrowerEmail,
       fullName: 'Nguyễn Văn Người Vay',
@@ -136,3 +123,4 @@ export async function seedDevelopmentUsers(
 
   return { createdOrUpdated: users.length };
 }
+import { P2pDevelopmentCredential } from '../../../modules/auth/schemas/p2p-development-credential.schema';

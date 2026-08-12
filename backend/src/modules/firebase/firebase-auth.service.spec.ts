@@ -5,6 +5,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { getAuth } from 'firebase-admin/auth';
 import { FirebaseAuthService } from './firebase-auth.service';
+import { AppException } from '@common/exceptions/app.exception';
 
 jest.mock('firebase-admin/app', () => ({
   applicationDefault: jest.fn(() => ({ type: 'application-default' })),
@@ -64,7 +65,7 @@ describe('FirebaseAuthService', () => {
 
     await expect(
       service.verifyFirebaseToken('id-token'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it('rejects a token issued by a provider other than phone', async () => {
@@ -77,7 +78,7 @@ describe('FirebaseAuthService', () => {
 
     await expect(
       service.verifyFirebaseToken('id-token'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it('rejects invalid and revoked tokens', async () => {
@@ -86,7 +87,7 @@ describe('FirebaseAuthService', () => {
 
     await expect(
       service.verifyFirebaseToken('revoked-token'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it('reports unavailable Firebase Admin credentials without exposing details', async () => {
@@ -95,6 +96,6 @@ describe('FirebaseAuthService', () => {
 
     await expect(
       service.verifyFirebaseToken('id-token'),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    ).rejects.toBeInstanceOf(AppException);
   });
 });

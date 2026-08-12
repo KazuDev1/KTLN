@@ -1,3 +1,5 @@
-import { AddBankAccountScreen } from '@/features/finance/components/wallet-flow-screens';
-import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
-export default function AddBankAccountRoute() { return <FinancialAccessGate permission="canLinkBank"><AddBankAccountScreen /></FinancialAccessGate>; }
+import { LinkedBankAccountScreen } from '@/features/finance/components/linked-bank-account-screen';
+
+export default function AddBankAccountRoute() {
+  return <LinkedBankAccountScreen />;
+}

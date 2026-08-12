@@ -1,9 +1,18 @@
-import { AppScreen, EmptyState } from '@/components/finance/finance-ui';
+import { LinkedBankAccountScreen } from '@/features/finance/components/linked-bank-account-screen';
 
-function Unavailable({ title }: { title: string }) {
-  return <AppScreen title={title}><EmptyState message="Chức năng này chưa có API backend nên không tạo dữ liệu giao dịch giả." title="Chức năng chưa khả dụng" /></AppScreen>;
+/**
+ * Compatibility route exports. Money movement is not implemented; all legacy
+ * wallet entry points now land on the linked simulated bank account screen.
+ */
+export function DepositScreen() {
+  return <LinkedBankAccountScreen />;
 }
 
-export function DepositScreen() { return <Unavailable title="Nạp tiền" />; }
-export function WithdrawScreen() { return <Unavailable title="Rút tiền" />; }
-export function AddBankAccountScreen() { return <Unavailable title="Thêm tài khoản ngân hàng" />; }
+export function WithdrawScreen() {
+  return <LinkedBankAccountScreen />;
+}
+
+export function AddBankAccountScreen() {
+  return <LinkedBankAccountScreen />;
+}
+

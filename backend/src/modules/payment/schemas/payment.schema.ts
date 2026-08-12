@@ -1,0 +1,73 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { SchemaTypes, Types } from 'mongoose';
+import {
+  PAYMENT_STATUSES,
+  PAYMENT_TYPES,
+} from '@infra/database/schemas/database.enums';
+import type {
+  PaymentStatus,
+  PaymentType,
+} from '@infra/database/schemas/database.enums';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
+
+@Schema({ collection: 'payments', timestamps: true })
+export class Payment extends PublicDocument {
+  @Prop({ index: true, required: true })
+  userId!: string;
+
+  @Prop({ default: null, index: true, type: String })
+  loanId!: string | null;
+
+  @Prop({ default: null, type: String })
+  investmentId!: string | null;
+
+  @Prop({ enum: PAYMENT_TYPES, required: true, type: String })
+  type!: PaymentType;
+
+  @Prop({
+    default: 'PENDING',
+    enum: PAYMENT_STATUSES,
+    index: true,
+    type: String,
+  })
+  status!: PaymentStatus;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  amount!: Types.Decimal128;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  principalAmount!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  interestAmount!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  penaltyAmount!: Types.Decimal128 | null;
+
+  @Prop({ type: String })
+  externalReference!: string | null;
+
+  @Prop({ default: null, type: String })
+  blockchainTxId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  dueAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  completedAt!: Date | null;
+}
+export const PaymentSchema = configureSchema(
+  SchemaFactory.createForClass(Payment),
+);
+PaymentSchema.index({ userId: 1, status: 1, createdAt: -1 });
+PaymentSchema.index({ loanId: 1, dueAt: 1 });
+PaymentSchema.index(
+  { externalReference: 1 },
+  {
+    partialFilterExpression: { externalReference: { $type: 'string' } },
+    unique: true,
+  },
+);

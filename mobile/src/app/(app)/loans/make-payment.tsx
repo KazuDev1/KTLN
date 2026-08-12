@@ -1,2 +1,1 @@
-import { MakePaymentScreen } from '@/features/finance/components/lending-screens';
-export default function MakePaymentRoute() { return <MakePaymentScreen />; }
+export { MakePaymentScreen as default } from '@/features/finance/components/make-payment-screen';

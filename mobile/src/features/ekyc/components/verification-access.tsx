@@ -54,7 +54,7 @@ export function VerificationRequiredModal({ onClose, profile, visible }: { onClo
           <View style={[styles.modalIcon, { backgroundColor: theme.input }]}><ShieldCheck color={theme.primary} size={28} /></View>
           <AppText style={styles.center} variant="title">Cần xác minh danh tính</AppText>
           <AppText color="mutedForeground" style={styles.center} variant="body">Hoàn tất eKYC trước khi sử dụng tính năng tài chính này. Thời gian ước tính 3-5 phút.</AppText>
-          <AppButton onPress={() => { onClose(); router.push(profile ? getEkycRoute(profile) : '/(app)/(tabs)/ekyc' as Href); }}>Xác minh ngay</AppButton>
+          <AppButton onPress={() => { onClose(); router.push(profile ? getEkycRoute(profile) : '/(app)/ekyc' as Href); }}>Xác minh ngay</AppButton>
           <Pressable accessibilityRole="button" onPress={onClose} style={styles.later}><AppText color="primary" variant="link">Để sau</AppText></Pressable>
         </View>
       </View>
@@ -70,7 +70,7 @@ export function FinancialAccessGate({ children, permission }: { children: ReactN
 
   if (permissions[permission]) return <>{children}</>;
 
-  return <AppScreen title="Xác minh danh tính"><InfoCard style={styles.routeBlocked}><ShieldCheck size={32} /><AppText style={styles.center} variant="title">Cần xác minh danh tính</AppText><AppText color="mutedForeground" style={styles.center} variant="body">Tính năng tài chính này sẽ khả dụng sau khi eKYC được phê duyệt.</AppText><AppButton onPress={() => router.push(profile ? getEkycRoute(profile) : '/(app)/(tabs)/ekyc' as Href)}>Xác minh ngay</AppButton></InfoCard></AppScreen>;
+  return <AppScreen title="Xác minh danh tính"><InfoCard style={styles.routeBlocked}><ShieldCheck size={32} /><AppText style={styles.center} variant="title">Cần xác minh danh tính</AppText><AppText color="mutedForeground" style={styles.center} variant="body">Tính năng tài chính này sẽ khả dụng sau khi eKYC được phê duyệt.</AppText><AppButton onPress={() => router.push(profile ? getEkycRoute(profile) : '/(app)/ekyc' as Href)}>Xác minh ngay</AppButton></InfoCard></AppScreen>;
 }
 
 const styles = StyleSheet.create({

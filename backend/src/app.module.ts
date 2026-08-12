@@ -13,14 +13,12 @@ import {
   firebaseConfig,
   integrationsConfig,
   storageConfig,
-  seedConfig,
   validateEnv,
 } from '@config/index';
 import { LoggerModule } from '@common/logger';
-import { AuthModule } from '@modules/auth/auth.module';
-import { AuthorizationModule } from '@modules/authorization/authorization.module';
-import { HealthModule } from '@modules/health/health.module';
 import { UsersModule } from '@modules/users/users.module';
+import { AuthModule } from '@modules/auth/auth.module';
+import { HealthModule } from '@modules/health/health.module';
 import { EkycModule } from '@modules/ekyc/ekyc.module';
 import { AiCreditModule } from '@modules/ai-credit/ai-credit.module';
 import { BlockchainModule } from '@modules/blockchain/blockchain.module';
@@ -32,6 +30,7 @@ import { InvestorModule } from '@modules/investor/investor.module';
 import { LoanModule } from '@modules/loan/loan.module';
 import { NotificationModule } from '@modules/notification/notification.module';
 import { PaymentModule } from '@modules/payment/payment.module';
+import { BankingModule } from '@modules/banking/banking.module';
 
 @Module({
   imports: [
@@ -42,7 +41,6 @@ import { PaymentModule } from '@modules/payment/payment.module';
         appConfig,
         authConfig,
         databaseConfig,
-        seedConfig,
         integrationsConfig,
         storageConfig,
         firebaseConfig,
@@ -60,7 +58,6 @@ import { PaymentModule } from '@modules/payment/payment.module';
     }),
     LoggerModule,
     HealthModule,
-    AuthorizationModule,
     UsersModule,
     AuthModule,
     EkycModule,
@@ -70,6 +67,7 @@ import { PaymentModule } from '@modules/payment/payment.module';
     InvestmentModule,
     ContractModule,
     PaymentModule,
+    BankingModule,
     NotificationModule,
     BlockchainModule,
     FineractModule,

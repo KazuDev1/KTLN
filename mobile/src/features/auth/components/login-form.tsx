@@ -2,10 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Fingerprint } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import {
   AuthCard,
   AuthCheckbox,
@@ -30,17 +31,17 @@ import {
 
 const DEFAULT_VALUES: LoginFormValues = {
   password: 'TestClient123@',
-  phoneNumber: '0900000002',
+  phoneNumber: '0900000001',
 };
 
 function getLoginError(error: unknown) {
   if (error instanceof AuthError) {
-    if (error.code === 'INVALID_CREDENTIALS') return 'Tài khoản hoặc mật khẩu không chính xác.';
-    if (error.code === 'INACTIVE_USER') return 'Tài khoản hiện đang bị khóa.';
-    if (error.code === 'NETWORK_ERROR') return 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.';
-    if (error.code === 'REQUEST_TIMEOUT') return 'Kết nối quá thời gian. Vui lòng thử lại.';
+    if (error.code === 'INVALID_CREDENTIALS') return 'Tài khoản hoặc mật khẩu không chính xác';
+    if (error.code === 'INACTIVE_USER') return 'Tài khoản hiện đang bị khóa';
+    if (error.code === 'NETWORK_ERROR') return 'Không thể kết nối máy chủ';
+    if (error.code === 'REQUEST_TIMEOUT') return 'Kết nối quá thời gian, thử lại sau';
   }
-  return 'Không thể đăng nhập lúc này. Vui lòng thử lại.';
+  return 'Đăng nhập thất bại, vui lòng thử lại';
 }
 
 export function LoginForm() {
@@ -51,6 +52,8 @@ export function LoginForm() {
   const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
   const passwordRef = useRef<TextInput>(null);
   const [rememberMe, setRememberMe] = useState(false);
+  const [biometricModalVisible, setBiometricModalVisible] = useState(false);
+  const [biometricEnrolling, setBiometricEnrolling] = useState(false);
   const schema = useMemo(() => createLoginSchema(t), [t]);
   const form = useForm<LoginFormValues, unknown, LoginSubmitValues>({
     defaultValues: DEFAULT_VALUES,
@@ -74,24 +77,23 @@ export function LoginForm() {
     return () => { active = false; };
   }, []);
 
-  async function offerBiometricLogin(session: Awaited<ReturnType<typeof login.mutateAsync>>) {
-    const status = await biometricAuth.getStatus();
-    if (!status.available || status.enabled) return;
-    Alert.alert(
-      'Bật đăng nhập sinh trắc học?',
-      'Bạn có thể dùng vân tay hoặc khuôn mặt để đăng nhập nhanh ở những lần sau.',
-      [
-        { style: 'cancel', text: 'Để sau' },
-        {
-          onPress: () => {
-            void biometricAuth.enable(session).then((enabled) => {
-              setBiometricEnabled(enabled);
-            });
-          },
-          text: 'Bật',
-        },
-      ],
-    );
+  async function handleConfirmBiometricEnroll() {
+    setBiometricEnrolling(true);
+    try {
+      const enabled = await biometricAuth.enroll();
+      setBiometricEnabled(enabled);
+    } catch {
+      // Biometric enrollment is optional; the user can enable it later in settings.
+    } finally {
+      setBiometricEnrolling(false);
+      setBiometricModalVisible(false);
+      router.replace('/home');
+    }
+  }
+
+  function handleCloseBiometricModal() {
+    setBiometricModalVisible(false);
+    router.replace('/home');
   }
 
   async function loginWithBiometrics() {
@@ -99,7 +101,7 @@ export function LoginForm() {
     try {
       const session = await biometricAuth.login();
       if (!session) {
-        form.setError('root', { message: 'Không thể đăng nhập bằng sinh trắc học. Vui lòng đăng nhập bằng mật khẩu.' });
+        form.setError('root', { message: 'Không thể đăng nhập bằng sinh trắc học.' });
         return;
       }
       setAuthenticatedSession(session);
@@ -112,9 +114,13 @@ export function LoginForm() {
   async function submit(values: LoginSubmitValues) {
     form.clearErrors('root');
     try {
-      const session = await login.mutateAsync(values);
-      void offerBiometricLogin(session);
-      router.replace('/home');
+      await login.mutateAsync(values);
+      const status = await biometricAuth.getStatus();
+      if (status.available && !status.enabled) {
+        setBiometricModalVisible(true);
+      } else {
+        router.replace('/home');
+      }
     } catch (error) {
       form.setError('root', { message: getLoginError(error) });
     }
@@ -131,12 +137,6 @@ export function LoginForm() {
           subtitle="Chào mừng bạn quay trở lại!"
           title="Đăng nhập"
         />
-
-        {form.formState.errors.root?.message ? (
-          <View style={[styles.feedback, { backgroundColor: theme.input, borderColor: theme.destructive }]}>
-            <AppText color="destructive" variant="caption">{form.formState.errors.root.message}</AppText>
-          </View>
-        ) : null}
 
         <View style={styles.fields}>
           <Controller
@@ -163,7 +163,7 @@ export function LoginForm() {
               <AuthPasswordInput
                 ref={passwordRef}
                 editable={!isSubmitting}
-                error={fieldState.error?.message}
+                error={fieldState.error?.message || form.formState.errors.root?.message}
                 label="Mật khẩu"
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
@@ -203,33 +203,58 @@ export function LoginForm() {
             accessibilityRole="button"
             disabled={isSubmitting}
             onPress={loginWithBiometrics}
-            style={[styles.biometricButton, { borderColor: theme.border }]}
+            style={[styles.biometricButton, { backgroundColor: theme.input, borderColor: theme.border }]}
           >
-            <Fingerprint color={theme.primary} size={18} />
-            <AppText color="primary" variant="link">Đăng nhập bằng sinh trắc học</AppText>
+            <View style={{ backgroundColor: '#EFF6FF', borderRadius: 8, padding: 6 }}>
+              <Fingerprint color="#2563EB" size={18} />
+            </View>
+            <AppText style={{ color: theme.primary, fontWeight: '600', fontSize: 13 }} variant="link">
+              Đăng nhập bằng Vân tay / Face ID
+            </AppText>
           </Pressable>
         ) : null}
 
         <View style={styles.registerRow}>
-          <AppText color="mutedForeground" variant="caption">Chưa có tài khoản?</AppText>
-          <Pressable
-            accessibilityRole="link"
-            hitSlop={10}
-            onPress={() => router.push('/register')}
-            style={styles.linkButton}>
-            <AppText color="primary" variant="link">Đăng ký ngay</AppText>
-          </Pressable>
+          <AppText style={{ textAlign: 'center', width: '100%' }}>
+            <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
+              Chưa có tài khoản?{' '}
+            </AppText>
+            <AppText
+              color="primary"
+              onPress={() => router.push('/register')}
+              style={{ fontSize: 13, fontWeight: '700' }}
+              variant="link"
+            >
+              Đăng ký ngay
+            </AppText>
+          </AppText>
         </View>
       </AuthCard>
+
+      <BiometricPromptModal
+        loading={biometricEnrolling}
+        onClose={handleCloseBiometricModal}
+        onConfirm={handleConfirmBiometricEnroll}
+        visible={biometricModalVisible}
+      />
     </>
   );
 }
 
 const styles = StyleSheet.create({
   feedback: { borderRadius: radii.md, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  biometricButton: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minHeight: 44 },
+  biometricButton: {
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: 16,
+  },
   fields: { gap: spacing.sm },
   options: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  linkButton: { justifyContent: 'center', minHeight: 44 },
-  registerRow: { alignItems: 'center', alignSelf: 'stretch', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', width: '100%' },
+  linkButton: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 4 },
+  registerRow: { alignItems: 'center', justifyContent: 'center', marginTop: 4, width: '100%', minHeight: 44 },
 });

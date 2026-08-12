@@ -6,6 +6,7 @@ import {
   Get,
   Headers,
   Param,
+  ParseEnumPipe,
   Post,
   Put,
   Res,
@@ -21,9 +22,16 @@ import { createLogger } from '@common/logger';
 import { EkycService } from './ekyc.service';
 import {
   ConsentDto,
+  DocumentBase64Dto,
   ProfileCorrectionDto,
   ProviderWebhookDto,
+  SelfieBase64Dto,
 } from './dto/ekyc.dto';
+
+enum EkycDocumentUploadSide {
+  FRONT = 'front',
+  BACK = 'back',
+}
 
 @ApiBearerAuth()
 @ApiTags('eKYC')
@@ -46,7 +54,10 @@ export class EkycController {
     @CurrentUser() user: AuthenticatedUser,
     @Res() res: Response,
   ) {
-    const { body, contentType } = await this.ekycService.streamDocument(user.id, 'FRONT');
+    const { body, contentType } = await this.ekycService.streamDocument(
+      user.id,
+      'FRONT',
+    );
     res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Length', body.byteLength);
     res.setHeader('Cache-Control', 'private, max-age=300');
@@ -57,7 +68,10 @@ export class EkycController {
     @CurrentUser() user: AuthenticatedUser,
     @Res() res: Response,
   ) {
-    const { body, contentType } = await this.ekycService.streamDocument(user.id, 'BACK');
+    const { body, contentType } = await this.ekycService.streamDocument(
+      user.id,
+      'BACK',
+    );
     res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Length', body.byteLength);
     res.setHeader('Cache-Control', 'private, max-age=300');
@@ -68,15 +82,21 @@ export class EkycController {
     @CurrentUser() user: AuthenticatedUser,
     @Res() res: Response,
   ) {
-    const { body, contentType } = await this.ekycService.streamDocument(user.id, 'SELFIE');
+    const { body, contentType } = await this.ekycService.streamDocument(
+      user.id,
+      'SELFIE',
+    );
     res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Length', body.byteLength);
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.setHeader('Content-Disposition', 'inline');
     res.end(Buffer.from(body));
   }
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
-  @Post('documents/front') front(
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
+  )
+  @Post('documents/front')
+  front(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: Express.Multer.File,
   ) {
@@ -85,12 +105,39 @@ export class EkycController {
     );
     return this.ekycService.uploadDocument(user.id, 'FRONT', file);
   }
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
-  @Post('documents/back') back(
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
+  )
+  @Post('documents/back')
+  back(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: Express.Multer.File,
   ) {
     return this.ekycService.uploadDocument(user.id, 'BACK', file);
+  }
+  @Post('documents/:side/base64') documentBase64(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('side', new ParseEnumPipe(EkycDocumentUploadSide))
+    side: EkycDocumentUploadSide,
+    @Body() input: DocumentBase64Dto,
+  ) {
+    const documentSide =
+      side === EkycDocumentUploadSide.FRONT ? 'FRONT' : 'BACK';
+    this.logger.log(
+      `[POST /ekyc/documents/${side}/base64] userId=${user.id} received document image`,
+    );
+    return this.ekycService.uploadDocumentBase64(
+      user.id,
+      documentSide,
+      input.image,
+      input.mimeType,
+    );
+  }
+  @Post('ocr/front') ocrFront(@CurrentUser() user: AuthenticatedUser) {
+    return this.ekycService.extractOcrFront(user.id);
+  }
+  @Post('ocr/back') ocrBack(@CurrentUser() user: AuthenticatedUser) {
+    return this.ekycService.extractOcrBack(user.id);
   }
   @Post('ocr') ocr(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.extractOcr(user.id);
@@ -101,13 +148,27 @@ export class EkycController {
   ) {
     return this.ekycService.updateProfile(user.id, input);
   }
-  @UseInterceptors(AnyFilesInterceptor({ limits: { fileSize: 10 * 1024 * 1024 } }))
-  @Post('selfie') selfie(
+  @UseInterceptors(
+    AnyFilesInterceptor({ limits: { fileSize: 10 * 1024 * 1024 } }),
+  )
+  @Post('selfie')
+  selfie(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFiles() files: Express.Multer.File[],
   ) {
-    this.logger.log(`[POST /ekyc/selfie] userId=${user.id} received ${files?.length ?? 0} selfie image(s)`);
+    this.logger.log(
+      `[POST /ekyc/selfie] userId=${user.id} received ${files?.length ?? 0} selfie image(s)`,
+    );
     return this.ekycService.liveness(user.id, files);
+  }
+  @Post('selfie/base64') selfieBase64(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: SelfieBase64Dto,
+  ) {
+    this.logger.log(
+      `[POST /ekyc/selfie/base64] userId=${user.id} received ${input.images.length} selfie image(s)`,
+    );
+    return this.ekycService.livenessBase64(user.id, input.images);
   }
   @Post('consent') consent(
     @CurrentUser() user: AuthenticatedUser,

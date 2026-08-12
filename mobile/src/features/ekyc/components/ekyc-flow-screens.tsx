@@ -1,27 +1,25 @@
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowRight, CheckCircle2, Fingerprint, ShieldCheck, Smartphone } from 'lucide-react-native';
+import { Camera, CheckCircle2, Fingerprint, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { InfoCard } from '@/components/finance/finance-ui';
 import { AppActionSheet } from '@/components/ui/app-action-sheet';
 import { AppButton } from '@/components/ui/app-button';
-import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { authService } from '@/features/auth/services/auth.service';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { ekycService } from '@/features/ekyc/api/ekyc.api';
+import { ekycService, isLivenessVerified } from '@/features/ekyc/api/ekyc.api';
+import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
 import {
   AiOcrPreviewCard,
   ConsentCheckbox,
   DocumentCaptureFrame,
   DocumentCaptureSkeleton,
-  EkycProfileSummary,
   EkycStepLayout,
   EkycStepTimeline,
-  QualityCheckItem,
   RealtimeFaceDetectionCamera,
   RejectionReasonCard,
   StepNavigationButtons,
@@ -30,7 +28,9 @@ import {
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { EkycProfile, EkycStatus, EkycStep, isEkycComplete } from '@/features/ekyc/types/ekyc.types';
 import { getEkycRoute, getStepRoute } from '@/features/ekyc/utils/ekyc-route';
+import { formatRelativeTime } from '@/features/ekyc/utils/format-relative-time';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n/i18n-provider';
 
 function useEkycContext() {
   const profile = useEkycStore((state) => state.profile);
@@ -78,7 +78,8 @@ function EkycRouteShell({
   loadingFallback?: ReactNode;
 }) {
   const profile = useEkycStore((state) => state.profile);
-  if (!profile) return <>{loadingFallback ?? <EkycLoading />}</>;
+  const currentUser = useAuthStore((state) => state.currentUser);
+  if (!profile || profile.userId !== currentUser?.id) return <>{loadingFallback ?? <EkycLoading />}</>;
   return <>{children(profile)}</>;
 }
 
@@ -99,10 +100,11 @@ export function EkycIntroductionScreen() {
     <EkycRouteShell>
       {(profile) => (
         <EkycStepLayout
+          onBack={() => router.back()}
+          scrollable={false}
           step="introduction"
           subtitle="Nâng cấp giới hạn giao dịch lên 500 triệu/tháng"
           title="Xác thực danh tính"
-          scrollable={false}
         >
           {/* Card 1: Quy trình xác thực eKYC */}
           <View style={[styles.infoCard, { backgroundColor: theme.input, borderColor: theme.border }]}>
@@ -121,11 +123,11 @@ export function EkycIntroductionScreen() {
 
           {/* Card 2: CÁC BƯỚC THỰC HIỆN */}
           <EkycStepTimeline
-            backDone={Boolean(profile.backDocumentUri || profile.backRemoteAvailable)}
+            backDone={profile.backRemoteAvailable}
             backUri={profile.backDocumentUri}
-            faceDone={Boolean(profile.selfieUri || profile.selfieRemoteAvailable)}
-            faceUri={profile.selfieUri}
-            frontDone={Boolean(profile.frontDocumentUri || profile.frontRemoteAvailable)}
+            faceDone={profile.livenessCompleted}
+            faceUri={profile.livenessCompleted ? profile.selfieUri : null}
+            frontDone={profile.frontRemoteAvailable}
             frontUri={profile.frontDocumentUri}
           />
 
@@ -144,11 +146,9 @@ export function EkycIntroductionScreen() {
               start={{ x: 0, y: 0 }}
               style={styles.ctaGradient}
             >
-              <Smartphone color="#FFFFFF" size={18} style={{ marginRight: 8 }} />
               <AppText style={styles.ctaText} variant="bodyStrong">
                 Bắt đầu xác thực eKYC
               </AppText>
-              <ArrowRight color="rgba(255,255,255,0.85)" size={16} style={{ marginLeft: 8 }} />
             </LinearGradient>
           </TouchableOpacity>
 
@@ -187,7 +187,6 @@ function DocumentCaptureScreen({
   const { router, save, setProfile } = useEkycContext();
   const storedProfile = useEkycStore((state) => state.profile);
   const [loading, setLoading] = useState(false);
-  const [qualityReady, setQualityReady] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [showInitialSkeleton, setShowInitialSkeleton] = useState(true);
   const [captureSourceSheetVisible, setCaptureSourceSheetVisible] = useState(false);
@@ -239,19 +238,29 @@ function DocumentCaptureScreen({
       {(profile) => {
         const uri = side === 'front' ? profile.frontDocumentUri : profile.backDocumentUri;
         const remoteAvailable = side === 'front' ? profile.frontRemoteAvailable : profile.backRemoteAvailable;
-        const documentAvailable = Boolean(uri || remoteAvailable);
+        // A file:// URI is only a local preview. The user may continue only
+        // after the backend confirms the document was stored successfully.
+        const documentAvailable = remoteAvailable;
         const previous = side === 'front' ? 'introduction' : 'document-front';
 
         const capture = async (source: 'camera' | 'gallery' = 'camera') => {
           setLoading(true);
           setError(undefined);
           try {
-            const captured =
+            let captured =
               side === 'front'
                 ? await ekycService.uploadDocumentFront(profile, source)
                 : await ekycService.uploadDocumentBack(profile, source);
+
             setProfile(captured);
-            setQualityReady(true);
+
+            if (side === 'front') {
+              captured = await ekycService.extractFrontOcr(captured);
+            } else {
+              captured = await ekycService.extractBackOcr(captured);
+            }
+
+            setProfile(captured);
           } catch (err: unknown) {
             if (err instanceof Error && err.message === 'EKYC_CAPTURE_CANCELLED') {
               return;
@@ -292,24 +301,23 @@ function DocumentCaptureScreen({
 
 
 
-              {profile.fullName || profile.citizenId ? (
-                <AiOcrPreviewCard
-                  compact
-                  side={side}
-                  title={side === 'front' ? 'Thông tin mặt trước' : 'Thông tin mặt sau'}
-                  data={{
-                    citizenIdIssuedDate: profile.citizenIdIssuedDate,
-                    citizenIdIssuedPlace: profile.citizenIdIssuedPlace,
-                    citizenId: profile.citizenId,
-                    currentAddress: profile.currentAddress,
-                    dateOfBirth: profile.dateOfBirth,
-                    fullName: profile.fullName,
-                    gender: profile.gender,
-                    nationality: profile.nationality,
-                    permanentAddress: profile.permanentAddress,
-                  }}
-                />
-              ) : null}
+              <AiOcrPreviewCard
+                compact
+                side={side}
+                loading={loading || (side === 'front' ? profile.frontRemoteAvailable && !profile.fullName : profile.backRemoteAvailable && !profile.citizenIdIssuedDate)}
+                title={side === 'front' ? 'Thông tin mặt trước' : 'Thông tin mặt sau'}
+                data={{
+                  citizenIdIssuedDate: profile.citizenIdIssuedDate,
+                  citizenIdIssuedPlace: profile.citizenIdIssuedPlace,
+                  citizenId: profile.citizenId,
+                  currentAddress: profile.currentAddress,
+                  dateOfBirth: profile.dateOfBirth,
+                  fullName: profile.fullName === 'Người dùng kiểm thử' ? null : profile.fullName,
+                  gender: profile.gender,
+                  nationality: profile.nationality,
+                  permanentAddress: profile.permanentAddress,
+                }}
+              />
 
               <StepNavigationButtons
                 continueLabel={side === 'back' ? 'Xác thực khuôn mặt' : 'Chụp mặt sau'}
@@ -323,14 +331,6 @@ function DocumentCaptureScreen({
             <AppActionSheet
               actions={[
                 {
-                  badge: 'Nhanh & tiện',
-                  description: 'Chụp bằng camera',
-                  id: 'camera',
-                  illustration: require('@/assets/illustrations/upload_camera.png'),
-                  label: 'Camera máy',
-                  onPress: () => void capture('camera'),
-                },
-                {
                   badge: 'Từ thư viện',
                   description: 'Chọn ảnh trong máy',
                   id: 'gallery',
@@ -338,6 +338,14 @@ function DocumentCaptureScreen({
                   label: 'Thư viện ảnh',
                   onPress: () => void capture('gallery'),
                   tone: 'warning',
+                },
+                {
+                  badge: 'Nhanh & tiện',
+                  description: 'Chụp bằng camera',
+                  id: 'camera',
+                  illustration: require('@/assets/illustrations/upload_camera.png'),
+                  label: 'Camera máy',
+                  onPress: () => void capture('camera'),
                 },
               ]}
               description="Tải ảnh CCCD an toàn"
@@ -398,7 +406,7 @@ export function EkycOcrProcessingScreen() {
   if (!profile) return <EkycLoading />;
   return (
     <EkycStepLayout
-      step="ocr-processing"
+      step="review"
       subtitle="Hệ thống AI đang đọc dữ liệu từ hai mặt CCCD."
       title="Đang trích xuất thông tin AI"
     >
@@ -424,7 +432,7 @@ export function EkycReviewScreen() {
       {(profile) => (
         <OcrReviewForm
           key={`${profile.id}-${profile.ocrCompleted}`}
-          onBack={() => router.replace(getStepRoute('document-back'))}
+          onBack={() => router.replace(getStepRoute('selfie-capture'))}
           onContinue={async (next) => {
             await save(next, 'consent');
             router.replace(getStepRoute('consent'));
@@ -442,105 +450,186 @@ function OcrReviewForm({
   onContinue,
 }: {
   profile: EkycProfile;
-  onBack: () => void;
+  onBack?: () => void;
   onContinue: (profile: EkycProfile) => Promise<void>;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [sameAsIdAddress, setSameAsIdAddress] = useState(profile.currentAddress === profile.permanentAddress);
-  const [values, setValues] = useState(() => ({
-    citizenId: profile.citizenId,
-    citizenIdIssuedDate: profile.citizenIdIssuedDate,
-    citizenIdIssuedPlace: profile.citizenIdIssuedPlace,
-    currentAddress: profile.currentAddress,
-    dateOfBirth: profile.dateOfBirth,
-    fullName: profile.fullName,
-    gender: profile.gender,
-    nationality: profile.nationality,
-    permanentAddress: profile.permanentAddress,
-  }));
+  const theme = useTheme();
   const [saving, setSaving] = useState(false);
+  const currentAddress = profile.currentAddress || profile.permanentAddress;
 
-  const update = (key: keyof typeof values, value: string) => setValues((current) => ({ ...current, [key]: value }));
   const canContinue = Boolean(
-    values.fullName.trim() &&
-      values.citizenId.length === 12 &&
-      values.permanentAddress.trim() &&
-      (sameAsIdAddress || values.currentAddress.trim()),
+    profile.fullName?.trim() &&
+    profile.citizenId?.length === 12 &&
+    profile.permanentAddress?.trim(),
   );
 
-  const field = (label: string, key: keyof typeof values, props?: { multiline?: boolean; keyboardType?: 'number-pad' }) =>
-    editing ? (
-      <AppInput
-        key={key}
-        keyboardType={props?.keyboardType}
-        label={label}
-        multiline={props?.multiline}
-        onChangeText={(value) => update(key, value)}
-        value={values[key]}
-      />
-    ) : (
-      <View key={key} style={styles.readRow}>
-        <AppText color="mutedForeground" style={styles.readLabel} variant="caption">
-          {label}
-        </AppText>
-        <AppText style={styles.readValue} variant="bodyStrong">
-          {values[key]}
-        </AppText>
-      </View>
-    );
+  const formatGender = (g?: string | null) => {
+    if (!g) return null;
+    if (g === 'male' || g === 'MALE' || g === 'Nam') return 'Nam';
+    if (g === 'female' || g === 'FEMALE' || g === 'Nữ') return 'Nữ';
+    return g;
+  };
+
+  const fields: { label: string; value?: string | null }[] = [
+    { label: 'Họ và tên', value: profile.fullName === 'Người dùng kiểm thử' ? null : profile.fullName },
+    { label: 'Ngày sinh', value: profile.dateOfBirth },
+    { label: 'Giới tính', value: formatGender(profile.gender) },
+    { label: 'Quốc tịch', value: profile.nationality || 'Việt Nam' },
+    { label: 'Số CCCD', value: profile.citizenId },
+    { label: 'Ngày cấp', value: profile.citizenIdIssuedDate },
+    { label: 'Nơi cấp', value: profile.citizenIdIssuedPlace },
+    { label: 'Địa chỉ thường trú', value: profile.permanentAddress },
+  ];
 
   return (
-    <EkycStepLayout step="review" subtitle="Thông tin dưới đây được trích xuất tự động từ CCCD." title="Xác nhận thông tin" onBack={onBack}>
-      <VerificationStatusCard
-        message="Hãy kiểm tra kỹ. Chỉ sửa thông tin nếu dữ liệu OCR chưa chính xác."
-        title="Đã trích xuất thông tin CCCD"
-        tone="success"
-      />
+    <EkycStepLayout
+      step="review"
+      subtitle="Kiểm tra lại thông tin đã xác thực."
+      title="Xác nhận thông tin"
+      onBack={onBack}
+    >
       <InfoCard>
-        <View style={styles.fields}>
-          {field('Họ và tên', 'fullName')}
-          {field('Ngày sinh', 'dateOfBirth')}
-          {field('Giới tính', 'gender')}
-          {field('Quốc tịch', 'nationality')}
-          {field('Số CCCD', 'citizenId', { keyboardType: 'number-pad' })}
-          {field('Ngày cấp', 'citizenIdIssuedDate')}
-          {field('Nơi cấp', 'citizenIdIssuedPlace')}
-          {field('Địa chỉ thường trú trên CCCD', 'permanentAddress', { multiline: true })}
+        <View style={styles.cardHeaderRow}>
+          <ShieldCheck color={theme.primary} size={18} />
+          <View style={{ flex: 1 }}>
+            <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+              Thông tin trích xuất eKYC
+            </AppText>
+            <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
+              Dữ liệu được xác minh tự động, không thể chỉnh sửa
+            </AppText>
+          </View>
         </View>
-        <Pressable accessibilityRole="button" onPress={() => setEditing((value) => !value)}>
-          <AppText color="primary" variant="link">
-            {editing ? 'Hoàn tất' : 'Thông tin OCR chưa đúng? Sửa thông tin'}
-          </AppText>
-        </Pressable>
+
+        <View style={styles.compactFieldsList}>
+          {fields.map((f, index) => {
+            const hasValue = Boolean(f.value && f.value.trim());
+            const displayValue = hasValue ? f.value!.trim() : 'Chưa cập nhật';
+            const isLast = index === fields.length - 1;
+
+            return (
+              <View key={f.label}>
+                <View style={styles.compactRow}>
+                  <AppText color="mutedForeground" style={styles.compactLabel} variant="caption">
+                    {f.label}
+                  </AppText>
+                  <AppText
+                    style={[
+                      styles.compactValue,
+                      { color: hasValue ? theme.foreground : theme.placeholder },
+                    ]}
+                    numberOfLines={2}
+                    variant="bodyStrong"
+                  >
+                    {displayValue}
+                  </AppText>
+                </View>
+                {!isLast ? (
+                  <View style={[styles.dashedDivider, { borderColor: theme.border }]} />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
       </InfoCard>
+
+      {/* Card 5 ảnh xác minh (2 CCCD + 3 Selfie Liveness) */}
       <InfoCard>
-        <AppText variant="bodyStrong">Địa chỉ hiện tại</AppText>
-        <AppText color="mutedForeground" variant="caption">
-          Chỉ cần nhập khi địa chỉ hiện tại khác địa chỉ trên CCCD.
+        <View style={styles.cardHeaderRow}>
+          <Camera color={theme.primary} size={18} />
+          <View style={{ flex: 1 }}>
+            <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+              Hình ảnh đã thu thập (5 ảnh)
+            </AppText>
+            <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
+              2 mặt CCCD và 3 góc chụp khuôn mặt
+            </AppText>
+          </View>
+        </View>
+
+        {/* Hàng 1: 2 ảnh CCCD */}
+        <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '700', marginTop: 4, marginBottom: 4, letterSpacing: 0.5 }} variant="caption">
+          GIẤY TỜ CCCD
         </AppText>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: sameAsIdAddress }} onPress={() => setSameAsIdAddress((value) => !value)}>
-          <AppText color="primary" variant="link">
-            {sameAsIdAddress ? '✓ ' : '○ '}Giống địa chỉ thường trú trên CCCD
-          </AppText>
-        </Pressable>
-        {!sameAsIdAddress ? (
-          <AppInput label="Địa chỉ hiện tại" multiline onChangeText={(value) => update('currentAddress', value)} value={values.currentAddress} />
-        ) : null}
-        <AppInput editable={false} label="Số điện thoại đã xác thực" value={profile.phone} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: theme.border, overflow: 'hidden', backgroundColor: theme.input, padding: 3 }}>
+            {profile.frontDocumentUri || profile.frontRemoteAvailable ? (
+              <EkycAuthImage
+                localUri={profile.frontDocumentUri}
+                remoteAvailable={profile.frontRemoteAvailable}
+                side="front"
+                style={{ width: '100%', height: 75, borderRadius: 8 }}
+              />
+            ) : (
+              <View style={{ width: '100%', height: 75, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(148,163,184,0.1)', borderRadius: 8 }}>
+                <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">Chưa có ảnh</AppText>
+              </View>
+            )}
+            <AppText color="mutedForeground" style={{ fontSize: 10, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
+              Mặt trước
+            </AppText>
+          </View>
+
+          <View style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: theme.border, overflow: 'hidden', backgroundColor: theme.input, padding: 3 }}>
+            {profile.backDocumentUri || profile.backRemoteAvailable ? (
+              <EkycAuthImage
+                localUri={profile.backDocumentUri}
+                remoteAvailable={profile.backRemoteAvailable}
+                side="back"
+                style={{ width: '100%', height: 75, borderRadius: 8 }}
+              />
+            ) : (
+              <View style={{ width: '100%', height: 75, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(148,163,184,0.1)', borderRadius: 8 }}>
+                <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">Chưa có ảnh</AppText>
+              </View>
+            )}
+            <AppText color="mutedForeground" style={{ fontSize: 10, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
+              Mặt sau
+            </AppText>
+          </View>
+        </View>
+
+        {/* Hàng 2: 3 ảnh khuôn mặt */}
+        <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '700', marginTop: 10, marginBottom: 4, letterSpacing: 0.5 }} variant="caption">
+          XÁC THỰC KHUÔN MẶT (LIVENESS)
+        </AppText>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {['Chính diện', 'Nghiêng trái', 'Nghiêng phải'].map((label, idx) => {
+            const localUri = profile.selfieUris?.[idx] || (idx === 0 ? profile.selfieUri : null);
+            const hasPhoto = Boolean(localUri || profile.selfieRemoteAvailable);
+            return (
+              <View key={label} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: theme.border, overflow: 'hidden', backgroundColor: theme.input, padding: 3 }}>
+                {hasPhoto ? (
+                  <EkycAuthImage
+                    localUri={localUri}
+                    remoteAvailable={profile.selfieRemoteAvailable}
+                    side="selfie"
+                    style={{ width: '100%', height: 70, borderRadius: 8 }}
+                  />
+                ) : (
+                  <View style={{ width: '100%', height: 70, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(148,163,184,0.1)', borderRadius: 8 }}>
+                    <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">Chưa có ảnh</AppText>
+                  </View>
+                )}
+                <AppText color="mutedForeground" style={{ fontSize: 10, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
+                  {label}
+                </AppText>
+              </View>
+            );
+          })}
+        </View>
       </InfoCard>
-      <EkycProfileSummary profile={{ ...profile, ...values, currentAddress: sameAsIdAddress ? values.permanentAddress : values.currentAddress }} />
+
       <StepNavigationButtons
         continueLabel="Xác nhận và tiếp tục"
         disabled={!canContinue}
         loading={saving}
-        onBack={onBack}
         onContinue={async () => {
           setSaving(true);
           try {
             await onContinue({
               ...profile,
-              ...values,
-              currentAddress: sameAsIdAddress ? values.permanentAddress : values.currentAddress,
+              currentAddress,
               ocrCompleted: true,
             });
           } finally {
@@ -553,36 +642,58 @@ function OcrReviewForm({
 }
 
 export function EkycSelfieCaptureScreen() {
+  const theme = useTheme();
   const { router, save, setProfile } = useEkycContext();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [preview, setPreview] = useState<{ passed: boolean; score: number | null; message?: string; uris: string[] } | null>(null);
+  const [preview, setPreview] = useState<{ failureTitle?: string; passed: boolean; score: number | null; message?: string; uris: string[] } | null>(null);
+  const [verifiedProfile, setVerifiedProfile] = useState<EkycProfile | null>(null);
 
-  const handleLivenessCompleted = async (profile: EkycProfile, photoUri: string, allUris?: string[]) => {
+  const handleLivenessCompleted = async (
+    profile: EkycProfile,
+    photoUri: string,
+    allUris?: string[],
+    allBase64?: string[],
+  ) => {
+    const capturedUris = allUris?.length ? allUris : [photoUri];
+    console.log('[ekyc.liveness] capture completed', { photoCount: capturedUris.length });
+    // Retaking a selfie invalidates an old result until this attempt is verified.
+    setProfile({ ...profile, livenessCompleted: false });
     setRunning(true);
     setError(undefined);
+    setVerifiedProfile(null);
     try {
-      const submission = await ekycService.submitSelfie({
-        ...profile,
-        selfieUri: photoUri,
-        selfieUris: allUris || [photoUri],
-      });
-      const nextProfile = { ...submission.profile, livenessCompleted: submission.result.passed };
+      const submission = await ekycService.submitSelfie(
+        { ...profile, selfieUri: photoUri, selfieUris: capturedUris },
+        allBase64,
+      );
+      const passed = isLivenessVerified(submission.result);
+      const nextProfile = { ...submission.profile, livenessCompleted: passed };
       setProfile(nextProfile);
+      console.log(`[ekyc.liveness] liveness ${submission.result.livenessPassed === true ? 'passed' : 'failed'}`);
+      console.log(`[ekyc.liveness] face matching ${submission.result.faceMatched === true ? 'passed' : 'failed'}`);
+      console.log(`[ekyc.liveness] verification completed status=${passed ? 'success' : 'failed'}`);
+      if (passed) setVerifiedProfile(nextProfile);
       setPreview({
-        passed: submission.result.passed,
+        failureTitle: passed ? undefined : 'Ảnh chưa đạt yêu cầu',
+        passed,
         score: submission.result.faceMatchScore,
-        message: submission.result.passed
+        message: passed
           ? undefined
-          : `Ảnh không rõ: ${(submission.result.failedImageIndices ?? []).map((index) => ['Chính diện', 'Nghiêng trái', 'Nghiêng phải'][index] ?? `Ảnh ${index + 1}`).join(', ') || 'một hoặc nhiều ảnh'}.`,
-        uris: allUris?.length ? allUris : [photoUri],
+          : submission.result.failureReasons?.[0] ?? `Ảnh chưa đạt yêu cầu: ${(submission.result.failedImageIndices ?? []).map((index) => ['Chính diện', 'Nghiêng trái', 'Nghiêng phải'][index] ?? `Ảnh ${index + 1}`).join(', ') || 'vui lòng chụp lại cả 3 ảnh'}.`,
+        uris: capturedUris,
       });
     } catch (err: unknown) {
+      setProfile({ ...profile, livenessCompleted: false });
+      console.warn('[ekyc.liveness] upload failed', {
+        reason: err instanceof Error ? err.message : 'UNKNOWN_ERROR',
+      });
       setPreview({
+        failureTitle: 'Không thể đối chiếu',
         message: 'Không thể kết nối máy chủ để đối chiếu. Vui lòng kiểm tra mạng và chụp lại.',
         passed: false,
         score: null,
-        uris: allUris?.length ? allUris : [photoUri],
+        uris: capturedUris,
       });
     } finally {
       setRunning(false);
@@ -593,46 +704,82 @@ export function EkycSelfieCaptureScreen() {
     <EkycRouteShell>
       {(profile) => (
         <EkycStepLayout
-          onBack={() => router.replace(getStepRoute('document-back'))}
+          onBack={() => {
+            if (!profile.livenessCompleted) setProfile({ ...profile, livenessCompleted: false });
+            router.replace(getStepRoute('document-back'));
+          }}
           step="selfie-capture"
-          subtitle="Đưa khuôn mặt vào khung để xác thực."
+          subtitle="Bước 3/3: Đưa khuôn mặt vào khung để xác thực."
           title="Xác thực khuôn mặt"
         >
           {preview ? (
             <FaceLivenessPreview
               message={preview.message}
+              failureTitle={preview.failureTitle}
               passed={preview.passed}
               score={preview.score}
               uris={preview.uris}
               onContinue={async () => {
-                await save({ ...profile, livenessCompleted: true }, 'ocr-processing');
-                router.replace(getStepRoute('ocr-processing'));
+                if (!verifiedProfile?.livenessCompleted) return;
+                await save(verifiedProfile, 'review');
+                router.replace(getStepRoute('review'));
               }}
               onRetry={() => {
                 setError(undefined);
                 setPreview(null);
+                setVerifiedProfile(null);
               }}
             />
           ) : profile.livenessCompleted ? (
             <InfoCard>
-              <VerificationStatusCard
-                message="Ảnh khuôn mặt đã được dịch vụ eKYC nội bộ đối chiếu thành công."
-                title="Đã xác thực khuôn mặt"
-                tone="success"
-              />
-              <StepNavigationButtons
-                onBack={() => router.replace(getStepRoute('document-back'))}
-                onContinue={async () => {
-                  await save(profile, 'ocr-processing');
-                  router.replace(getStepRoute('ocr-processing'));
-                }}
-              />
+              <View style={styles.cardHeaderRow}>
+                <Camera color={theme.primary} size={18} />
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                    Ảnh khuôn mặt vừa xác thực
+                  </AppText>
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                {['Chính diện', 'Nghiêng trái', 'Nghiêng phải'].map((label, idx) => {
+                  const localUri = profile.selfieUris?.[idx] || (idx === 0 ? profile.selfieUri : null);
+                  const hasPhoto = Boolean(localUri || profile.selfieRemoteAvailable);
+                  return (
+                    <View key={label} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: theme.border, overflow: 'hidden', backgroundColor: theme.input, padding: 3 }}>
+                      {hasPhoto ? (
+                        <EkycAuthImage
+                          localUri={localUri}
+                          remoteAvailable={profile.selfieRemoteAvailable}
+                          side="selfie"
+                          style={{ width: '100%', height: 90, borderRadius: 8 }}
+                        />
+                      ) : (
+                        <View style={{ width: '100%', height: 90, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(148,163,184,0.1)', borderRadius: 8 }}>
+                          <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">Chưa có ảnh</AppText>
+                        </View>
+                      )}
+                      <AppText color="mutedForeground" style={{ fontSize: 10, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
+                        {label}
+                      </AppText>
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={{ marginTop: 8 }}>
+                <StepNavigationButtons
+                  onBack={() => router.replace(getStepRoute('document-back'))}
+                  onContinue={async () => {
+                    await save(profile, 'review');
+                    router.replace(getStepRoute('review'));
+                  }}
+                />
+              </View>
             </InfoCard>
           ) : (
             <RealtimeFaceDetectionCamera
               error={error}
               loading={running}
-              onCompleted={(photoUri, allUris) => handleLivenessCompleted(profile, photoUri, allUris)}
+              onCompleted={(photoUri, allUris, allBase64) => handleLivenessCompleted(profile, photoUri, allUris, allBase64)}
             />
           )}
         </EkycStepLayout>
@@ -642,6 +789,7 @@ export function EkycSelfieCaptureScreen() {
 }
 
 function FaceLivenessPreview({
+  failureTitle,
   passed,
   score,
   message,
@@ -649,6 +797,7 @@ function FaceLivenessPreview({
   onContinue,
   onRetry,
 }: {
+  failureTitle?: string;
   passed: boolean;
   score: number | null;
   message?: string;
@@ -665,7 +814,7 @@ function FaceLivenessPreview({
         <CheckCircle2 color={passed ? theme.success : theme.destructive} size={28} />
         <View style={styles.livenessResultCopy}>
           <AppText style={{ color: passed ? theme.success : theme.destructive }} variant="bodyStrong">
-            {passed ? 'Xác thực thành công' : 'Ảnh không rõ'}
+            {passed ? 'Xác thực thành công' : failureTitle ?? 'Ảnh không rõ'}
           </AppText>
           <AppText color="mutedForeground" variant="caption">
             {message ?? `Độ khớp khuôn mặt với CCCD: ${scoreText}`}
@@ -713,9 +862,10 @@ export function EkycConsentScreen() {
               <ConsentCheckbox checked={profile.truthfulDeclarationAccepted} label="Tôi xác nhận thông tin đã cung cấp là trung thực và chính xác." onPress={() => update('truthfulDeclarationAccepted')} />
             </InfoCard>
             <StepNavigationButtons
+              backLabel="Quay lại màn hình chính"
               continueLabel="Gửi hồ sơ xác minh"
               disabled={!accepted || !isEkycComplete(profile)}
-              onBack={() => router.replace(getStepRoute('selfie-capture'))}
+              onBack={() => router.replace(getStepRoute('introduction'))}
               onContinue={() => router.replace('/(ekyc)/submitting')}
             />
           </EkycStepLayout>
@@ -726,7 +876,7 @@ export function EkycConsentScreen() {
 }
 
 export function EkycSubmittingScreen() {
-  const { profile, router, setProfile } = useEkycContext();
+  const { profile, router, setProfile, syncAuthStatus } = useEkycContext();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
 
@@ -735,12 +885,13 @@ export function EkycSubmittingScreen() {
       try {
         const submitted = await ekycService.submitEkyc(current);
         setProfile(submitted);
-        router.replace('/(ekyc)/pending');
+        await syncAuthStatus(submitted.status);
+        router.replace('/home');
       } catch {
         setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
       }
     },
-    [router, setProfile],
+    [router, setProfile, syncAuthStatus],
   );
 
   useEffect(() => {
@@ -761,7 +912,8 @@ export function EkycSubmittingScreen() {
     try {
       const submitted = await ekycService.submitEkyc(current);
       setProfile(submitted);
-      router.replace('/(ekyc)/pending');
+      await syncAuthStatus(submitted.status);
+      router.replace('/home');
     } catch {
       setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
     }
@@ -833,6 +985,7 @@ export function EkycPendingScreen() {
 
 export function EkycApprovedScreen() {
   const { profile, router, syncAuthStatus } = useEkycContext();
+  const { locale, t } = useI18n();
   if (!profile) return <EkycLoading />;
   return (
     <EkycStepLayout step="consent" title="Xác minh hoàn tất">
@@ -841,7 +994,16 @@ export function EkycApprovedScreen() {
         <CheckCircle2 size={42} />
         <AppText variant="bodyStrong">{profile.fullName}</AppText>
         <AppText color="mutedForeground" variant="caption">
-          Được duyệt lúc: {profile.reviewedAt ? new Date(profile.reviewedAt).toLocaleString('vi-VN') : 'Vừa xong'}
+          Được duyệt lúc: {formatRelativeTime(
+            profile.approvedAt,
+            {
+              hoursAgo: t('ekycDates.hoursAgo'),
+              justNow: t('ekycDates.justNow'),
+              minutesAgo: t('ekycDates.minutesAgo'),
+              unknown: t('ekycDates.unknown'),
+            },
+            locale,
+          )}
         </AppText>
       </InfoCard>
       <AppButton
@@ -908,7 +1070,33 @@ export function EkycSelfieIntroductionScreen() {
 }
 
 const styles = StyleSheet.create({
+  cardHeaderRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 4,
+  },
   center: { textAlign: 'center' },
+  compactFieldsList: {
+    marginTop: 2,
+  },
+  compactLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  compactRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  compactValue: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginLeft: 12,
+    textAlign: 'right',
+  },
   ctaGradient: {
     alignItems: 'center',
     borderRadius: 13,
@@ -918,13 +1106,17 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '600',
   },
   ctaWrapper: {
     borderRadius: 13,
     marginVertical: 2,
     overflow: 'hidden',
+  },
+  dashedDivider: {
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
   },
   fields: { gap: 10 },
   infoCard: {

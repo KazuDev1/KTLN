@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 export type BlockchainOperation =
   | 'CREATE_LOAN'
@@ -18,7 +20,9 @@ export type BlockchainOperation =
 export class BlockchainService {
   assertTransactionId(transactionId: string): string {
     if (!/^[A-Fa-f0-9]{32,128}$/.test(transactionId)) {
-      throw new Error('Invalid Hyperledger Fabric transaction ID');
+      throw new AppException(ErrorCode.INVALID_ID, {
+        message: 'Invalid Hyperledger Fabric transaction ID',
+      });
     }
     return transactionId;
   }

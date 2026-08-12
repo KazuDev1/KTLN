@@ -1,7 +1,6 @@
 import {
   ActivityIndicator,
   Animated,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,26 +14,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   Barcode,
   Calendar,
   Camera,
   Check,
   CheckCircle2,
-  ChevronLeft,
   Contact,
-  FileImage,
-  Fingerprint,
   Globe,
   Home,
   IdCard,
-  Info,
   MapPin,
   RefreshCw,
   Scan,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Sun,
   User,
   Users,
@@ -49,19 +42,9 @@ import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
-import { EkycProfile, EkycStep, EKYC_STEPS } from '@/features/ekyc/types/ekyc.types';
+import { EkycProfile, EkycStep } from '@/features/ekyc/types/ekyc.types';
 import { useTheme } from '@/hooks/use-theme';
-import { maxFormWidth, radii, spacing } from '@/theme/tokens';
-
-const stepLabels: Record<EkycStep, string> = {
-  introduction: 'Giới thiệu',
-  'document-front': 'Mặt trước',
-  'document-back': 'Mặt sau',
-  'ocr-processing': 'Trích xuất',
-  review: 'Xác nhận',
-  'selfie-capture': 'Khuôn mặt',
-  consent: 'Đồng ý',
-};
+import { maxFormWidth } from '@/theme/tokens';
 
 export function EkycStepLayout({
   children,
@@ -254,6 +237,7 @@ export function DocumentCaptureFrame({
 }) {
   const theme = useTheme();
   const hasImage = Boolean(uri || remoteAvailable);
+  const uploadConfirmed = remoteAvailable;
 
   return (
     <View style={styles.captureWrap}>
@@ -283,7 +267,7 @@ export function DocumentCaptureFrame({
               CCCD gắn chip còn hạn
             </AppText>
           </View>
-          {hasImage ? (
+          {uploadConfirmed ? (
             <View style={[styles.successBadge, { backgroundColor: `${theme.success}18`, borderColor: theme.success }]}>
               <Check color={theme.success} size={12} />
               <AppText style={{ color: theme.success }} variant="caption">
@@ -303,7 +287,37 @@ export function DocumentCaptureFrame({
             { borderColor: hasImage ? theme.success : theme.border },
           ]}
         >
-          {loading ? (
+          {hasImage ? (
+            <View style={[styles.imageWrapper, compact && styles.imageWrapperCompact]}>
+              <EkycAuthImage
+                localUri={uri}
+                remoteAvailable={remoteAvailable}
+                side={side === 'front' ? 'front' : 'back'}
+                style={styles.cardImage}
+              />
+              {loading ? (
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', zIndex: 10 }]}>
+                  <ActivityIndicator color={theme.primary} size="large" />
+                </View>
+              ) : (
+                <>
+                  <LinearGradient colors={['transparent', 'rgba(15,23,42,0.7)']} style={styles.imageOverlay}>
+                    <View style={styles.retakeRow}>
+                      <View style={styles.retakeBtn}>
+                        <RefreshCw color="#FFF" size={13} />
+                        <AppText style={styles.retakeBtnText} variant="caption">
+                          Chụp lại
+                        </AppText>
+                      </View>
+                    </View>
+                  </LinearGradient>
+                  <View style={[styles.imageSuccessBadge, { backgroundColor: theme.background }]}>
+                    <CheckCircle2 color={theme.success} size={18} />
+                  </View>
+                </>
+              )}
+            </View>
+          ) : loading ? (
             <View style={[styles.processingOverlay, { backgroundColor: theme.background }]}>
               <View style={styles.skeletonCaptureIcon} />
               <View style={styles.skeletonCaptureCopy}>
@@ -323,31 +337,7 @@ export function DocumentCaptureFrame({
                 />
               </View>
             </View>
-          ) : null}
-
-          {hasImage && !loading ? (
-            <View style={[styles.imageWrapper, compact && styles.imageWrapperCompact]}>
-              <EkycAuthImage
-                localUri={uri}
-                remoteAvailable={remoteAvailable}
-                side={side === 'front' ? 'front' : 'back'}
-                style={styles.cardImage}
-              />
-              <LinearGradient colors={['transparent', 'rgba(15,23,42,0.7)']} style={styles.imageOverlay}>
-                <View style={styles.retakeRow}>
-                  <View style={styles.retakeBtn}>
-                    <RefreshCw color="#FFF" size={13} />
-                    <AppText style={styles.retakeBtnText} variant="caption">
-                      Chụp lại
-                    </AppText>
-                  </View>
-                </View>
-              </LinearGradient>
-              <View style={[styles.imageSuccessBadge, { backgroundColor: theme.background }]}>
-                <CheckCircle2 color={theme.success} size={18} />
-              </View>
-            </View>
-          ) : !loading ? (
+          ) : (
             <View style={styles.placeholder}>
               <View style={[styles.placeholderIcon, { borderColor: `${theme.primary}40` }]}>
                 <IdCard color={theme.primary} size={26} />
@@ -367,7 +357,7 @@ export function DocumentCaptureFrame({
                 <View style={[styles.corner, styles.cornerBR, { borderColor: theme.primary }]} />
               </View>
             </View>
-          ) : null}
+          )}
         </Pressable>
       </View>
 
@@ -480,6 +470,7 @@ export function AiOcrPreviewCard({
   compact = false,
   side = 'front',
   title = 'Thông tin cá nhân',
+  loading = false,
 }: {
   data: {
     citizenId?: string | null;
@@ -495,10 +486,9 @@ export function AiOcrPreviewCard({
   compact?: boolean;
   side?: 'front' | 'back';
   title?: string;
+  loading?: boolean;
 }) {
   const theme = useTheme();
-  if (side === 'front' && !data.fullName && !data.citizenId) return null;
-  if (side === 'back' && !data.citizenIdIssuedDate && !data.citizenIdIssuedPlace && !data.permanentAddress) return null;
 
   const rows = side === 'back'
     ? [
@@ -511,11 +501,6 @@ export function AiOcrPreviewCard({
           icon: <MapPin color="#6B7280" size={18} />,
           label: 'Nơi cấp',
           value: data.citizenIdIssuedPlace || 'Chưa cập nhật',
-        },
-        {
-          icon: <Home color="#6B7280" size={18} />,
-          label: 'Địa chỉ thường trú',
-          value: data.permanentAddress || 'Chưa cập nhật',
         },
       ]
     : [
@@ -620,20 +605,24 @@ export function AiOcrPreviewCard({
                 {row.label}
               </AppText>
             </View>
-            <AppText
-              style={{
-                color: row.value === 'Chưa cập nhật' ? '#9CA3AF' : theme.foreground,
-                fontSize: compact ? 11 : 12.5,
-                fontWeight: '600',
-                flex: 1,
-                textAlign: 'right',
-                marginLeft: 16,
-              }}
-              numberOfLines={2}
-              variant="bodyStrong"
-            >
-              {row.value}
-            </AppText>
+            {loading ? (
+              <View style={{ backgroundColor: theme.border, borderRadius: 4, height: 16, width: index % 2 === 0 ? '60%' : '80%', alignSelf: 'flex-end', marginLeft: 16 }} />
+            ) : (
+              <AppText
+                style={{
+                  color: row.value === 'Chưa cập nhật' ? '#9CA3AF' : theme.foreground,
+                  fontSize: compact ? 11 : 12.5,
+                  fontWeight: '600',
+                  flex: 1,
+                  textAlign: 'right',
+                  marginLeft: 16,
+                }}
+                numberOfLines={2}
+                variant="bodyStrong"
+              >
+                {row.value}
+              </AppText>
+            )}
           </View>
           {index < rows.length - 1 ? (
             <View
@@ -655,7 +644,7 @@ export function RealtimeFaceDetectionCamera({
   loading,
   error,
 }: {
-  onCompleted: (photoUri: string, allUris?: string[]) => void;
+  onCompleted: (photoUri: string, allUris?: string[], allBase64?: string[]) => void;
   loading?: boolean;
   error?: string;
 }) {
@@ -664,10 +653,14 @@ export function RealtimeFaceDetectionCamera({
   const cameraRef = useRef<CameraView>(null);
 
   const [started, setStarted] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const capturedPhotosRef = useRef<string[]>([]);
+  const capturedPhotosBase64Ref = useRef<string[]>([]);
   const isCapturingRef = useRef(false);
+  const onCompletedRef = useRef(onCompleted);
+  onCompletedRef.current = onCompleted;
 
   const steps = [
     { instruction: 'Nhìn thẳng vào camera' },
@@ -690,65 +683,81 @@ export function RealtimeFaceDetectionCamera({
 
   const startVerification = useCallback(() => {
     capturedPhotosRef.current = [];
+    capturedPhotosBase64Ref.current = [];
     isCapturingRef.current = false;
+    setCameraReady(false);
     setCurrentStep(0);
     setStarted(true);
   }, []);
 
-  const handleManualCapture = useCallback(async () => {
-    if (!cameraRef.current || loading) return;
-    try {
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.85 });
-      if (photo?.uri) {
-        onCompleted(photo.uri);
-      }
-    } catch {
-      // ignore
-    }
-  }, [onCompleted, loading]);
+  useEffect(() => {
+    if (!started || cameraReady) return;
+
+    // Some Android CameraView builds render a preview without firing
+    // onCameraReady. Arm the retry-safe sequence after the preview mounts.
+    const fallback = setTimeout(() => {
+      console.log('[ekyc.liveness] camera-ready fallback armed');
+      setCameraReady(true);
+    }, 1200);
+    return () => clearTimeout(fallback);
+  }, [started, cameraReady]);
 
   useEffect(() => {
     if (!started || loading) return;
 
-    const interval = setInterval(async () => {
-      if (isCapturingRef.current) return;
-      isCapturingRef.current = true;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-      // Take photo for current step (triggers camera shutter sound)
-      if (cameraRef.current) {
-        try {
-          const photo = await cameraRef.current.takePictureAsync({ quality: 0.85, skipProcessing: true });
-          if (photo?.uri) {
-            capturedPhotosRef.current.push(photo.uri);
-          }
-        } catch {
-          // ignore
-        }
+    const schedule = (delay: number) => {
+      timer = setTimeout(() => void captureNext(), delay);
+    };
+
+    const captureNext = async () => {
+      if (cancelled || isCapturingRef.current) return;
+      const camera = cameraRef.current;
+      if (!camera) {
+        console.log('[ekyc.liveness] camera ref unavailable; retrying');
+        schedule(700);
+        return;
       }
 
-      setCurrentStep((prev) => {
-        if (prev < steps.length - 1) {
-          isCapturingRef.current = false;
-          return prev + 1;
-        } else {
-          clearInterval(interval);
-          // Complete: Use straight-facing photo (step 1) or latest photo
-          const straightPhoto = capturedPhotosRef.current[0] || capturedPhotosRef.current[capturedPhotosRef.current.length - 1];
-          if (straightPhoto) {
-            const allPhotos = [...capturedPhotosRef.current];
-            setTimeout(() => {
-              onCompleted(straightPhoto, allPhotos);
-            }, 0);
-          } else {
-            isCapturingRef.current = false;
-          }
-          return prev;
-        }
-      });
-    }, 2500);
+      isCapturingRef.current = true;
+      try {
+        const photo = await camera.takePictureAsync({ base64: true, quality: 0.85, skipProcessing: false });
+        if (!photo?.uri) throw new Error('CAMERA_EMPTY_PHOTO');
 
-    return () => clearInterval(interval);
-  }, [started, loading, steps.length, onCompleted]);
+        capturedPhotosRef.current.push(photo.uri);
+        if (photo.base64) capturedPhotosBase64Ref.current.push(photo.base64);
+        const photoCount = capturedPhotosRef.current.length;
+        console.log('[ekyc.liveness] capture step completed', { photoCount });
+
+        if (photoCount < steps.length) {
+          setCurrentStep(photoCount);
+          schedule(1800);
+          return;
+        }
+
+        const allPhotos = [...capturedPhotosRef.current];
+        const allBase64 = [...capturedPhotosBase64Ref.current];
+        console.log('[ekyc.liveness] capture completed', { photoCount: allPhotos.length });
+        onCompletedRef.current(allPhotos[0], allPhotos, allBase64);
+      } catch (captureError) {
+        console.warn('[ekyc.liveness] auto capture failed; retrying current step', {
+          reason: captureError instanceof Error ? captureError.message : 'UNKNOWN_ERROR',
+        });
+        schedule(700);
+      } finally {
+        isCapturingRef.current = false;
+      }
+    };
+
+    // The first attempt is intentionally delayed for the native preview mount.
+    schedule(1300);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [started, loading, steps.length]);
 
   if (!permission) {
     return (
@@ -836,7 +845,11 @@ export function RealtimeFaceDetectionCamera({
     );
   }
 
-  const progressPercent = Math.round(((currentStep + 1) / steps.length) * 100);
+  // currentStep is the zero-based instruction index. While the third image is
+  // uploading, loading represents the completed final capture.
+  const progressPercent = Math.round(
+    ((currentStep + (loading ? 1 : 0)) / steps.length) * 100,
+  );
 
   return (
     <View style={styles.detectionContainer}>
@@ -859,7 +872,15 @@ export function RealtimeFaceDetectionCamera({
 
       <View style={styles.cameraWrapper}>
         <Animated.View style={[styles.cameraCircle, { transform: [{ scale: pulseAnim }], borderColor: theme.primary }]}>
-          <CameraView facing="front" ref={cameraRef} style={styles.camera} />
+          <CameraView
+            facing="front"
+            onCameraReady={() => {
+              console.log('[ekyc.liveness] camera ready; auto capture armed');
+              setCameraReady(true);
+            }}
+            ref={cameraRef}
+            style={styles.camera}
+          />
           <View style={styles.cameraOverlay}>
             <View style={[styles.faceGuide, { borderColor: theme.primary }]} />
           </View>
@@ -987,19 +1008,42 @@ export function StepNavigationButtons({
   return (
     <View style={styles.actionsRow}>
       {onBack ? (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onBack}
-          style={[styles.brightBackBtn, { backgroundColor: theme.input, borderColor: theme.border }]}
-        >
-          <ArrowLeft color={theme.foreground} size={16} />
-          <AppText color="foreground" variant="bodyStrong">
-            {backLabel}
-          </AppText>
-        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={onBack}
+            style={[
+              styles.brightBackBtn,
+              {
+                backgroundColor: theme.input,
+                borderColor: theme.border,
+                borderRadius: 14,
+                height: 48,
+                justifyContent: 'center',
+                paddingHorizontal: 4,
+              },
+            ]}
+          >
+            <ArrowLeft color={theme.foreground} size={14} />
+            <AppText
+              color="foreground"
+              numberOfLines={1}
+              style={{ flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' }}
+              variant="caption"
+            >
+              {backLabel}
+            </AppText>
+          </TouchableOpacity>
+        </View>
       ) : null}
       <View style={{ flex: 1 }}>
-        <AppButton disabled={disabled} loading={loading} onPress={onContinue}>
+        <AppButton
+          disabled={disabled}
+          loading={loading}
+          onPress={onContinue}
+          style={{ borderRadius: 14, height: 48, minHeight: 48, paddingHorizontal: 4 }}
+          textStyle={{ fontSize: 11, fontWeight: '600', textAlign: 'center' }}
+        >
           {continueLabel}
         </AppButton>
       </View>
@@ -1562,7 +1606,7 @@ const styles = StyleSheet.create({
   },
   brightBackBtn: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 6,

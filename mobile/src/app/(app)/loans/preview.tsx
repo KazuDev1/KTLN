@@ -1,0 +1,1 @@
+export { LoanPreviewScreen as default } from '@/features/finance/components/loan-preview-screen';

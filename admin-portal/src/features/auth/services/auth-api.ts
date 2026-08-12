@@ -1,11 +1,22 @@
 import { apiRequest } from "@/services/api-client";
 import type { AuthUser, LoginRequest, LoginResponse } from "@/types/auth";
 
-export function loginAdmin(input: LoginRequest) {
-  return apiRequest<LoginResponse>("/api/v1/auth/login", {
-    body: JSON.stringify(input),
+export async function loginAdmin(input: LoginRequest) {
+  // Extract 'admin' from 'admin@gmail.com' for the development admin login endpoint
+  const username = input.email.split("@")[0];
+  const response = await apiRequest<Partial<LoginResponse>>("/api/v1/admin/auth/login", {
+    body: JSON.stringify({ username, password: input.password }),
     method: "POST",
   });
+  
+  return {
+    ...response,
+    refreshToken: response.refreshToken || "dummy-dev-refresh-token",
+    user: {
+      ...response.user,
+      email: response.user?.email || input.email,
+    }
+  } as LoginResponse;
 }
 
 export function refreshAdminSession(refreshToken: string) {

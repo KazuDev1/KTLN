@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -8,6 +9,16 @@ import { P2pRole } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
+import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
+import { LoanProductResponse } from './dto/loan-product.dto';
+import {
+  RepaymentPreviewRequestDto,
+  RepaymentPreviewResponse,
+} from './dto/repayment-preview.dto';
+
+import { SubmitLoanDto } from './dto/submit-loan.dto';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 @ApiBearerAuth()
 @ApiTags('Loans')
@@ -15,23 +26,82 @@ import { LoanService } from './loan.service';
 export class LoanController {
   constructor(private readonly service: LoanService) {}
 
+  private assertPublicLoanId(id: string) {
+    if (!isUUID(id, '4')) {
+      throw new AppException(ErrorCode.INVALID_LOAN_ID);
+    }
+  }
+
   @Get()
   @Roles(P2pRole.BORROWER)
   mine(@CurrentUser() user: AuthenticatedUser) {
     return this.service.listMine(user.id);
   }
 
-  @Post()
+  @Get('eligibility')
+  @Roles(P2pRole.BORROWER)
+  checkEligibility(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<LoanEligibilityResponse> {
+    return this.service.checkEligibility(user.id);
+  }
+
+  @Get('products')
+  @Roles(P2pRole.BORROWER)
+  listProducts(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<LoanProductResponse[]> {
+    return this.service.listProducts(user.id);
+  }
+
+  /** Legacy draft-bound preview retained for older clients; Mobile uses the stateless POST below. */
+  @Get(':draftId/repayment-preview')
+  @Roles(P2pRole.BORROWER)
+  previewRepayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('draftId') draftId: string,
+  ): Promise<RepaymentPreviewResponse> {
+    this.assertPublicLoanId(draftId);
+    return this.service.previewRepayment(user.id, draftId);
+  }
+
+  @Post('repayment-preview')
+  @Roles(P2pRole.BORROWER)
+  previewRepaymentFromInput(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: RepaymentPreviewRequestDto,
+  ): Promise<RepaymentPreviewResponse> {
+    return this.service.previewRepaymentFromInput(user.id, input);
+  }
+
+  @Post('draft')
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   @Roles(P2pRole.BORROWER)
-  create(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateLoanDto) {
-    return this.service.create(user.id, input);
+  createDraft(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: CreateLoanDto,
+  ) {
+    if (!input.previewFingerprint) {
+      throw new AppException(ErrorCode.LOAN_PREVIEW_REQUIRED);
+    }
+    return this.service.createDraft(user.id, input);
   }
 
   @Get(':id/repayment-schedule')
   @Roles(P2pRole.BORROWER)
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.service.scheduleForBorrower(user.id, id);
+    return this.service.getOfficialRepaymentSchedule(id, user.id);
+  }
+
+  @Post(':id/submit')
+  @Roles(P2pRole.BORROWER)
+  submitDraft(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() input: SubmitLoanDto,
+  ) {
+    this.assertPublicLoanId(id);
+    return this.service.submitLoan(user.id, id, input);
   }
 }

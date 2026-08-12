@@ -2,16 +2,10 @@ import 'dotenv/config';
 import { createConnection } from 'mongoose';
 import { Pbkdf2PasswordHasher } from '../src/common/utils/pbkdf2-password-hasher.service';
 import { seedDevelopmentUsers } from '../src/infrastructure/database/seeds/development-users.seed';
-import {
-  BorrowerProfile,
-  BorrowerProfileSchema,
-  InvestorProfile,
-  InvestorProfileSchema,
-  P2pDevelopmentCredential,
-  P2pDevelopmentCredentialSchema,
-  P2pUser,
-  P2pUserSchema,
-} from '../src/infrastructure/database/schemas/database.schemas';
+import { P2pDevelopmentCredential, P2pDevelopmentCredentialSchema } from '../src/modules/auth/schemas/p2p-development-credential.schema';
+import { BorrowerProfile, BorrowerProfileSchema } from '../src/modules/borrower/schemas/borrower-profile.schema';
+import { InvestorProfile, InvestorProfileSchema } from '../src/modules/investor/schemas/investor-profile.schema';
+import { User, UserSchema } from '../src/modules/users/schemas/user.schema';
 
 function assertNonProduction(): void {
   if (process.env.NODE_ENV === 'production') {
@@ -34,19 +28,28 @@ async function main(): Promise<void> {
   try {
     const result = await seedDevelopmentUsers(
       {
-        borrowerProfiles: connection.model(BorrowerProfile.name, BorrowerProfileSchema),
-        credentials: connection.model(P2pDevelopmentCredential.name, P2pDevelopmentCredentialSchema),
-        investorProfiles: connection.model(InvestorProfile.name, InvestorProfileSchema),
-        users: connection.model(P2pUser.name, P2pUserSchema),
+        borrowerProfiles: connection.model<BorrowerProfile>(
+          BorrowerProfile.name,
+          BorrowerProfileSchema,
+        ),
+        credentials: connection.model<P2pDevelopmentCredential>(
+          P2pDevelopmentCredential.name,
+          P2pDevelopmentCredentialSchema,
+        ),
+        investorProfiles: connection.model<InvestorProfile>(
+          InvestorProfile.name,
+          InvestorProfileSchema,
+        ),
+        users: connection.model<User>(User.name, UserSchema),
       },
       new Pbkdf2PasswordHasher(),
       {
-        adminEmail: process.env.SEED_ADMIN_EMAIL ?? 'admin@p2p.local',
-        adminPassword: process.env.SEED_ADMIN_PASSWORD ?? 'admin',
         borrowerEmail: process.env.SEED_BORROWER_EMAIL ?? 'borrower@p2p.local',
-        borrowerPassword: process.env.SEED_BORROWER_PASSWORD ?? 'TestClient123@',
+        borrowerPassword:
+          process.env.SEED_BORROWER_PASSWORD ?? 'TestClient123@',
         investorEmail: process.env.SEED_INVESTOR_EMAIL ?? 'investor@p2p.local',
-        investorPassword: process.env.SEED_INVESTOR_PASSWORD ?? 'TestClient123@',
+        investorPassword:
+          process.env.SEED_INVESTOR_PASSWORD ?? 'TestClient123@',
       },
     );
     console.info(`Development users seeded: ${result.createdOrUpdated}`);
@@ -56,6 +59,8 @@ async function main(): Promise<void> {
 }
 
 void main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : 'Development user seed failed');
+  console.error(
+    error instanceof Error ? error.message : 'Development user seed failed',
+  );
   process.exitCode = 1;
 });

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -9,6 +9,7 @@ import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.in
 import { LoanService } from '@modules/loan/loan.service';
 import { CreateInvestmentDto } from './dto/create-investment.dto';
 import { InvestmentService } from './investment.service';
+import { AuthService } from '@modules/auth/auth.service';
 
 @ApiBearerAuth()
 @ApiTags('Investments')
@@ -18,6 +19,7 @@ export class InvestmentController {
   constructor(
     private readonly investments: InvestmentService,
     private readonly loans: LoanService,
+    private readonly authService: AuthService,
   ) {}
 
   @Get('loans')
@@ -30,13 +32,15 @@ export class InvestmentController {
     return this.investments.listMine(user.id);
   }
 
-  @Post('investments')
+  @Post('loans/:loanId/investments')
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
-  create(
+  async create(
     @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
     @Body() input: CreateInvestmentDto,
   ) {
-    return this.investments.create(user.id, input);
+    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    return this.investments.create(user.id, loanId, input);
   }
 }

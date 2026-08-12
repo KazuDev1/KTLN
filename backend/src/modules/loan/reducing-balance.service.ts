@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 export type RepaymentScheduleItem = {
   closingPrincipal: number;
@@ -19,10 +21,7 @@ export class ReducingBalanceService {
     startDate = new Date(),
   ): RepaymentScheduleItem[] {
     if (principal <= 0 || annualRatePercent < 0 || termMonths <= 0) {
-      throw new BadRequestException({
-        error: 'INVALID_LOAN_TERMS',
-        message: 'Loan terms must be positive',
-      });
+      throw new AppException(ErrorCode.INVALID_LOAN_TERMS);
     }
     const monthlyRate = annualRatePercent / 100 / 12;
     const payment =

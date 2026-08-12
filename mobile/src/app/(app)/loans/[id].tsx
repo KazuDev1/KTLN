@@ -1,2 +1,1 @@
-import { LoanDetailScreen } from '@/features/finance/components/lending-screens';
-export default function LoanDetailRoute() { return <LoanDetailScreen />; }
+export { BorrowerLoanDetailScreen as default } from '@/features/finance/components/borrower-loan-detail-screen';

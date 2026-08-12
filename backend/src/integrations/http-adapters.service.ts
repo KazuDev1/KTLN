@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { createLogger } from '@common/logger';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -12,6 +8,9 @@ import {
   ExtractedEkycData,
   FineractClient,
   FineractClientApi,
+  FineractLoanProduct,
+  FineractLoanProductCharge,
+  FineractLoanSchedule,
   FineractSavingsAccount,
   FineractSavingsProduct,
   IdentityProviderClient,
@@ -19,6 +18,8 @@ import {
   IdentityUser,
 } from './integration.types';
 import { ObjectStorageService } from './object-storage.service';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 interface KeycloakTokenResponse {
   access_token: string;
@@ -42,6 +43,7 @@ interface FineractClientSummary {
   activationDate?: string;
   externalId?: string;
   id: number;
+  mobileNo?: string;
   officeId?: number;
   status?: { value?: string };
 }
@@ -50,8 +52,11 @@ interface FineractListResponse<T> {
 }
 interface FineractSavingsProductSummary {
   active?: boolean;
+  currencyCode?: string;
   id: number;
   name?: string;
+  shortName?: string;
+  currency?: { code?: string };
   status?: { value?: string };
 }
 interface FineractSavingsAccountResponse {
@@ -59,10 +64,17 @@ interface FineractSavingsAccountResponse {
   savingsId?: number;
 }
 interface FineractSavingsAccountSummary {
+  accountNo?: string;
+  active?: boolean;
+  availableBalance?: number;
+  balance?: number;
   clientId?: number;
+  currency?: { code?: string };
+  currencyCode?: string;
   id: number;
   productId?: number;
   savingsProductId?: number;
+  status?: { value?: string };
 }
 interface PythonOcrPayload {
   result?: Record<string, unknown> & {
@@ -73,8 +85,11 @@ interface PythonOcrPayload {
 
 interface PythonLivenessPayload {
   results?: {
-    face_matching?: boolean | { match_count?: number; matched?: boolean; total?: number };
+    error?: string;
+    face_matching?:
+      boolean | { match_count?: number; matched?: boolean; total?: number };
     liveness?: boolean | { is_live?: boolean };
+    success?: boolean;
   };
 }
 
@@ -110,7 +125,11 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
     const response = await fetch(
       `${this.adminBaseUrl()}/users/${encodeURIComponent(userId)}/reset-password`,
       {
-        body: JSON.stringify({ temporary: false, type: 'password', value: password }),
+        body: JSON.stringify({
+          temporary: false,
+          type: 'password',
+          value: password,
+        }),
         headers: {
           Authorization: `Bearer ${await this.adminToken()}`,
           'Content-Type': 'application/json',
@@ -151,7 +170,9 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
       },
     );
     if (!response.ok) {
-      throw this.unavailable('KhÃ´ng thá»ƒ Ä‘Äƒng xuáº¥t táº¥t cáº£ phiÃªn Keycloak');
+      throw this.unavailable(
+        'KhÃ´ng thá»ƒ Ä‘Äƒng xuáº¥t táº¥t cáº£ phiÃªn Keycloak',
+      );
     }
   }
 
@@ -308,7 +329,11 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
   ): Promise<T> {
     return this.request<T>(path, () => {
       const form = new FormData();
-      form.append(field, new Blob([Buffer.from(file.body)], { type: file.contentType }), `${field}.jpg`);
+      form.append(
+        field,
+        new Blob([Buffer.from(file.body)], { type: file.contentType }),
+        `${field}.jpg`,
+      );
       return form;
     });
   }
@@ -319,8 +344,16 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
   ): Promise<PythonLivenessPayload> {
     return this.request<PythonLivenessPayload>('/ekyc/liveness', () => {
       const form = new FormData();
-      form.append('frontID', new Blob([Buffer.from(front.body)], { type: front.contentType }), 'front.jpg');
-      form.append('portraitImages', new Blob([Buffer.from(selfie.body)], { type: selfie.contentType }), 'selfie.jpg');
+      form.append(
+        'frontID',
+        new Blob([Buffer.from(front.body)], { type: front.contentType }),
+        'front.jpg',
+      );
+      form.append(
+        'portraitImages',
+        new Blob([Buffer.from(selfie.body)], { type: selfie.contentType }),
+        'selfie.jpg',
+      );
       return form;
     });
   }
@@ -335,7 +368,9 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
           `${this.required('EKYC_BASE_URL').replace(/\/$/, '')}${path}`,
           {
             body: body(),
-            headers: { 'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY') },
+            headers: {
+              'X-EKYC-API-Key': this.required('EKYC_INTERNAL_API_KEY'),
+            },
             method: 'POST',
             signal: controller.signal,
           },
@@ -372,17 +407,11 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
   }
 
   private rejected(): never {
-    throw new BadRequestException({
-      error: 'EKYC_PROVIDER_REJECTED',
-      message: 'Dá»¯ liá»‡u eKYC khÃ´ng Ä‘áº¡t yÃªu cáº§u xÃ¡c minh',
-    });
+    throw new AppException(ErrorCode.EKYC_PROVIDER_REJECTED);
   }
 
-  private ekycUnavailableUnused(): ServiceUnavailableException {
-    return new ServiceUnavailableException({
-      error: 'EKYC_PROVIDER_UNAVAILABLE',
-      message: 'KhÃ´ng thá»ƒ káº¿t ná»‘i dá»‹ch vá»¥ eKYC ná»™i bá»™',
-    });
+  private ekycUnavailableUnused(): AppException {
+    return new AppException(ErrorCode.EKYC_PROVIDER_UNAVAILABLE);
   }
 
   private required(key: string): string {
@@ -402,17 +431,72 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
       return null;
     }
   }
-  private unavailable(message = 'External service is unavailable'): ServiceUnavailableException {
-    return new ServiceUnavailableException({
-      error: 'KEYCLOAK_UNAVAILABLE',
-      message,
-    });
+  private unavailable(
+    message = 'External service is unavailable',
+  ): AppException {
+    return new AppException(ErrorCode.KEYCLOAK_UNAVAILABLE, { message });
   }
 }
 
 @Injectable()
 export class FineractHttpClient implements FineractClientApi {
+  private readonly logger = createLogger(FineractHttpClient);
+
   constructor(private readonly config: ConfigService) {}
+
+  async calculateLoanSchedule(input: any): Promise<FineractLoanSchedule> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans?command=calculateLoanSchedule&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify(input),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (response.status === 400) {
+      const errorText = await response.text().catch(() => '');
+      let errorBody: any = null;
+      try {
+        errorBody = errorText ? JSON.parse(errorText) : null;
+      } catch {
+        // Keep the mobile-facing error generic when Fineract returns HTML or
+        // another non-JSON response.
+      }
+      const rawErrors = Array.isArray(errorBody?.errors)
+        ? errorBody.errors
+        : [errorBody].filter(Boolean);
+      const diagnostics = rawErrors
+        .map((item: any) => ({
+          developerMessage:
+            typeof item?.developerMessage === 'string'
+              ? item.developerMessage.slice(0, 500)
+              : undefined,
+          parameterName:
+            typeof item?.parameterName === 'string'
+              ? item.parameterName.slice(0, 200)
+              : undefined,
+          defaultUserMessage:
+            typeof item?.defaultUserMessage === 'string'
+              ? item.defaultUserMessage.slice(0, 500)
+              : undefined,
+        }))
+        .filter(
+          (item: any) =>
+            item.developerMessage ||
+            item.parameterName ||
+            item.defaultUserMessage,
+        );
+      this.logger.error(
+        `[Fineract schedule validation] ${JSON.stringify({ diagnostics })}`,
+      );
+      throw new AppException(ErrorCode.FINERACT_SCHEDULE_VALIDATION_FAILED);
+    }
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw this.unavailable(`Cannot calculate loan schedule. ${errorText}`);
+    }
+    return (await response.json()) as FineractLoanSchedule;
+  }
 
   async activateClient(clientId: string): Promise<FineractClient> {
     const response = await fetch(
@@ -427,7 +511,8 @@ export class FineractHttpClient implements FineractClientApi {
         method: 'POST',
       },
     );
-    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ kích hoạt Fineract client');
+    if (!response.ok)
+      throw this.unavailable('KhÃ´ng thá»ƒ kích hoạt Fineract client');
     return {
       activatedAt: new Date(),
       id: clientId,
@@ -452,11 +537,48 @@ export class FineractHttpClient implements FineractClientApi {
         method: 'POST',
       },
     );
-    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ tạo Fineract savings account');
+    if (!response.ok)
+      throw this.unavailable('KhÃ´ng thá»ƒ tạo Fineract savings account');
     const created = (await response.json()) as FineractSavingsAccountResponse;
     const id = created.savingsId ?? created.resourceId;
     if (!id) throw this.unavailable('Fineract không trả về savings account ID');
     return { id: String(id), productId: input.productId };
+  }
+
+  async approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=approve&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify({ approvedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) throw this.unavailable('Không thể approve Fineract savings account');
+    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
+  }
+
+  async activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=activate&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify({ activatedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) throw this.unavailable('Không thể activate Fineract savings account');
+    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
+  }
+
+  async getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw this.unavailable('Không thể truy vấn Fineract savings account');
+    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
   }
 
   async createClient(
@@ -507,7 +629,8 @@ export class FineractHttpClient implements FineractClientApi {
     );
     if (!response.ok)
       throw this.unavailable('Không thể truy vấn Fineract client');
-    const data = (await response.json()) as FineractListResponse<FineractClientSummary>;
+    const data =
+      (await response.json()) as FineractListResponse<FineractClientSummary>;
     const client = data.pageItems?.[0];
     return client
       ? {
@@ -518,9 +641,62 @@ export class FineractHttpClient implements FineractClientApi {
           externalId: client.externalId,
           id: String(client.id),
           officeId: client.officeId ?? null,
-          status: client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+      status:
+            client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+          phoneNumber: client.mobileNo,
         }
       : null;
+  }
+
+  async getClientById(clientId: string): Promise<FineractClient | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/clients/${encodeURIComponent(clientId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract client');
+    const client = (await response.json()) as FineractClientSummary;
+    return {
+      accountNo: client.accountNo,
+      activatedAt: client.activationDate ? new Date(client.activationDate) : null,
+      externalId: client.externalId,
+      id: String(client.id),
+      officeId: client.officeId ?? null,
+      status: client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+      phoneNumber: client.mobileNo,
+    };
+  }
+
+  async findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/clients?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract clients');
+    const data = (await response.json()) as FineractListResponse<FineractClientSummary>;
+    const client = data.pageItems?.find((item) => item.mobileNo === phoneNumber);
+    return client ? {
+      accountNo: client.accountNo,
+      activatedAt: client.activationDate ? new Date(client.activationDate) : null,
+      externalId: client.externalId,
+      id: String(client.id),
+      officeId: client.officeId ?? null,
+      phoneNumber: client.mobileNo,
+      status: client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+    } : null;
+  }
+
+  async verifySavingsAccountOwnership(
+    clientId: string,
+    accountId: string,
+  ): Promise<boolean> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) return false;
+    const account = (await response.json()) as FineractSavingsAccountSummary;
+    return String(account.clientId) === clientId;
   }
 
   async findSavingsAccount(
@@ -533,7 +709,8 @@ export class FineractHttpClient implements FineractClientApi {
     );
     if (!response.ok)
       throw this.unavailable('KhÃ´ng thể truy vấn Fineract savings account');
-    const data = (await response.json()) as FineractListResponse<FineractSavingsAccountSummary>;
+    const data =
+      (await response.json()) as FineractListResponse<FineractSavingsAccountSummary>;
     const account = data.pageItems?.find(
       (item) =>
         String(item.clientId) === clientId &&
@@ -541,8 +718,15 @@ export class FineractHttpClient implements FineractClientApi {
     );
     return account
       ? {
+          accountNo: account.accountNo,
+          active: account.active,
+          availableBalance: account.availableBalance,
+          balance: account.balance,
+          clientId: account.clientId ? String(account.clientId) : undefined,
           id: String(account.id),
           productId,
+          status: account.status?.value,
+          currencyCode: account.currency?.code ?? account.currencyCode,
         }
       : null;
   }
@@ -557,13 +741,230 @@ export class FineractHttpClient implements FineractClientApi {
     const data = (await response.json()) as
       | FineractSavingsProductSummary[]
       | FineractListResponse<FineractSavingsProductSummary>;
-    const products = Array.isArray(data) ? data : data.pageItems ?? [];
+    const products = Array.isArray(data) ? data : (data.pageItems ?? []);
     return products
-      .filter((product) => product.active !== false && product.status?.value !== 'Closed')
+      .filter(
+        (product) =>
+          product.active !== false && product.status?.value !== 'Closed',
+      )
       .map((product) => ({
+        active: product.active !== false && product.status?.value !== 'Closed',
+        currencyCode: product.currency?.code ?? product.currencyCode,
         id: String(product.id),
         name: product.name ?? `Savings product ${product.id}`,
+        shortName: product.shortName,
       }));
+  }
+
+  private mapSavingsAccount(
+    account: FineractSavingsAccountSummary,
+    fallbackId: string,
+  ): FineractSavingsAccount {
+    return {
+      accountNo: account.accountNo,
+      active: account.active,
+      availableBalance: account.availableBalance,
+      balance: account.balance,
+      clientId: account.clientId ? String(account.clientId) : undefined,
+      currencyCode: account.currency?.code ?? account.currencyCode,
+      id: String(account.id ?? fallbackId),
+      productId: String(account.productId ?? account.savingsProductId ?? ''),
+      status: account.status?.value,
+    };
+  }
+
+  async listLoanProducts(): Promise<FineractLoanProduct[]> {
+    const response = await fetch(
+      `${this.baseUrl()}/loanproducts?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok)
+      throw this.unavailable('Không thể tải Fineract loan products');
+    const products = (await response.json()) as FineractLoanProduct[];
+    const configuredChargeId = Number(
+      this.config.get<string>('FINERACT_PLATFORM_FEE_CHARGE_ID'),
+    );
+    const configuredChargeRateValue = this.config.get<string>('FINERACT_PLATFORM_FEE_RATE');
+    const configuredChargeRate = configuredChargeRateValue?.trim()
+      ? Number(configuredChargeRateValue)
+      : 1;
+    const fallbackCharge = (product: FineractLoanProduct): FineractLoanProductCharge => ({
+      id: configuredChargeId,
+      name: this.config.get<string>('FINERACT_PLATFORM_FEE_NAME') ?? 'P2P Platform Service Fee',
+      amount: configuredChargeRate,
+      currency: { code: product.currency?.code },
+      penalty: false,
+      chargeTimeType: { id: 1, code: 'chargeTimeType.disbursement', value: 'Disbursement' },
+      chargeCalculationType: { id: 2, code: 'chargeCalculationType.percent.of.amount', value: 'Percentage of amount' },
+      chargePaymentMode: { id: 0, code: 'chargepaymentmode.regular', value: 'Regular' },
+    });
+    return products
+      .filter((product) => product.status === 'loanProduct.active')
+      .map((product) => {
+        const hasPlatformFee = (product.charges ?? []).some((charge) =>
+          charge.name?.toLowerCase().includes('platform service fee'),
+        );
+        if (
+          !hasPlatformFee &&
+          Number.isInteger(configuredChargeId) &&
+          configuredChargeId > 0 &&
+          /^P2P[A-Z]+$/.test(product.shortName)
+        ) {
+          return { ...product, charges: [...(product.charges ?? []), fallbackCharge(product)] };
+        }
+        return product;
+      });
+  }
+
+  async createLoan(
+    input: any,
+  ): Promise<{ loanId: number; loanAccountNo: string; resourceId?: number }> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify(input),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw this.unavailable(`Cannot create Fineract loan. ${errorText}`);
+    }
+    return (await response.json()) as {
+      loanId: number;
+      loanAccountNo: string;
+      resourceId?: number;
+    };
+  }
+
+  async findLoanByExternalId(externalId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number };
+  } | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans?externalId=${encodeURIComponent(externalId)}&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) {
+      throw this.unavailable('Cannot query Fineract loan');
+    }
+    const data = (await response.json()) as FineractListResponse<{
+      id: number;
+      accountNo: string;
+      status: any;
+      principal?: number;
+      timeline?: any;
+      summary?: { principalOutstanding?: number };
+    }>;
+    return data.pageItems?.[0] ?? null;
+  }
+
+  async getLoan(loanId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    repaymentSchedule?: any;
+  } | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?associations=repaymentSchedule&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) {
+      if (response.status === 404) return null;
+      throw this.unavailable('Cannot get Fineract loan details');
+    }
+    return (await response.json()) as {
+      id: number;
+      accountNo: string;
+      status: any;
+      principal?: number;
+      timeline?: any;
+      summary?: { principalOutstanding?: number; daysInArrears?: number };
+      repaymentSchedule?: any;
+    };
+  }
+
+  async approveLoan(
+    loanId: string,
+    input: {
+      approvedOnDate: string;
+      approvedLoanAmount: number;
+      expectedDisbursementDate: string;
+    },
+  ): Promise<any> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?command=approve&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify({
+          ...input,
+          dateFormat: 'dd MMMM yyyy',
+          locale: 'en',
+        }),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw this.unavailable(`Cannot approve Fineract loan. ${errorText}`);
+    }
+    return response.json();
+  }
+
+  async disburseLoan(
+    loanId: string,
+    input: { actualDisbursementDate: string; transactionAmount: number },
+  ): Promise<any> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?command=disburse&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify({
+          ...input,
+          dateFormat: 'dd MMMM yyyy',
+          locale: 'en',
+        }),
+      },
+    );
+    if (!response.ok) {
+      throw this.unavailable('Cannot disburse Fineract loan');
+    }
+    return response.json();
+  }
+
+  async repayLoan(
+    loanId: string,
+    input: {
+      transactionDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
+  ): Promise<any> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?command=repayment&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify({
+          ...input,
+          dateFormat: 'dd MMMM yyyy',
+          locale: 'en',
+        }),
+      },
+    );
+    if (!response.ok) {
+      throw this.unavailable('Cannot repay Fineract loan');
+    }
+    return response.json();
   }
 
   private headers(): Record<string, string> {
@@ -590,11 +991,8 @@ export class FineractHttpClient implements FineractClientApi {
     if (!value) throw this.unavailable(`Thiếu cấu hình ${key}`);
     return value;
   }
-  private unavailable(message: string): ServiceUnavailableException {
-    return new ServiceUnavailableException({
-      error: 'FINERACT_UNAVAILABLE',
-      message,
-    });
+  private unavailable(message: string): AppException {
+    return new AppException(ErrorCode.FINERACT_UNAVAILABLE, { message });
   }
 }
 
@@ -606,6 +1004,85 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     private readonly config: ConfigService,
     private readonly storage: ObjectStorageService,
   ) {}
+
+  async extractFrontDocumentData(input: {
+    frontDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>> {
+    this.logger.log(
+      `[RemoteEkycProvider] Reading front object from storage. FrontRef: ${input.frontDocumentReference}`,
+    );
+    const front = await this.storage.readPrivateObject(
+      input.frontDocumentReference,
+    );
+
+    this.logger.log(
+      `[RemoteEkycProvider] Sending Front CCCD image to python eKYC service (/ekyc/frontID)...`,
+    );
+    const frontResponse = await this.requestMultipart<PythonOcrPayload>(
+      '/ekyc/frontID',
+      'frontID',
+      front,
+    );
+    this.logger.log(
+      `[RemoteEkycProvider] Front CCCD raw OCR response: ${JSON.stringify(frontResponse)}`,
+    );
+    const frontData = this.extractOcrData(frontResponse);
+
+    const extracted: Partial<ExtractedEkycData> = {
+      citizenId: this.optionalText(frontData, ['id_number', 'idNumber']),
+      dateOfBirth: this.parseOptionalDate(
+        this.optionalText(frontData, ['date_of_birth', 'dob']),
+      ),
+      fullName: this.optionalText(frontData, ['full_name', 'fullName']),
+      gender: this.optionalText(frontData, ['gender']),
+      nationality: this.optionalText(frontData, ['nationality']),
+      permanentAddress: this.optionalText(frontData, [
+        'place_of_residence',
+        'address',
+      ]),
+    };
+    this.logger.log(
+      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
+    );
+    return extracted;
+  }
+
+  async extractBackDocumentData(input: {
+    backDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>> {
+    this.logger.log(
+      `[RemoteEkycProvider] Reading back object from storage. BackRef: ${input.backDocumentReference}`,
+    );
+    const back = await this.storage.readPrivateObject(
+      input.backDocumentReference,
+    );
+
+    this.logger.log(
+      `[RemoteEkycProvider] Sending Back CCCD image to python eKYC service (/ekyc/backID)...`,
+    );
+    const backResponse = await this.requestMultipart<PythonOcrPayload>(
+      '/ekyc/backID',
+      'backID',
+      back,
+    );
+    this.logger.log(
+      `[RemoteEkycProvider] Back CCCD raw OCR response: ${JSON.stringify(backResponse)}`,
+    );
+    const backData = this.extractOcrData(backResponse);
+
+    const extracted: Partial<ExtractedEkycData> = {
+      issueDate: this.parseOptionalDate(
+        this.optionalText(backData, ['issue_date', 'init_date']),
+      ),
+      issuePlace: this.optionalText(backData, ['issuing_authority', 'issuer']),
+    };
+    this.logger.log(
+      `[RemoteEkycProvider] Extracted Back CCCD fields -> IssueDate: "${extracted.issueDate?.toISOString()}", IssuePlace: "${extracted.issuePlace}"`,
+    );
+    return extracted;
+  }
 
   async extractDocumentData(input: {
     backDocumentReference: string;
@@ -623,7 +1100,11 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       `[RemoteEkycProvider] Sending Front CCCD image to python eKYC service (/ekyc/frontID)...`,
     );
     const [frontResponse, backResponse] = await Promise.all([
-      this.requestMultipart<PythonOcrPayload>('/ekyc/frontID', 'frontID', front),
+      this.requestMultipart<PythonOcrPayload>(
+        '/ekyc/frontID',
+        'frontID',
+        front,
+      ),
       this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back),
     ]);
     this.logger.log(
@@ -645,10 +1126,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       issueDate: this.parseOptionalDate(
         this.optionalText(backData, ['issue_date', 'init_date']),
       ),
-      issuePlace: this.optionalText(backData, [
-        'issuing_authority',
-        'issuer',
-      ]),
+      issuePlace: this.optionalText(backData, ['issuing_authority', 'issuer']),
       nationality: this.optionalText(frontData, ['nationality']),
       permanentAddress: this.optionalText(frontData, [
         'place_of_residence',
@@ -666,7 +1144,13 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     providerSessionId: string;
     selfieReference: string;
     selfieReferences?: string[];
-  }): Promise<{ faceMatchScore: number; passed: boolean }> {
+  }): Promise<{
+    faceMatchScore: number;
+    faceMatched: boolean;
+    failureReason?: string;
+    livenessPassed: boolean;
+    passed: boolean;
+  }> {
     const refs = input.selfieReferences?.length
       ? input.selfieReferences
       : [input.selfieReference];
@@ -678,13 +1162,41 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     const result = await this.requestLiveness(front, selfies);
     const matching = result.results?.face_matching;
     const liveness = result.results?.liveness;
-    if (!matching || !liveness) this.rejected();
-    const matchingPassed = typeof matching === 'boolean' ? matching : matching.matched === true;
-    const livenessPassed = typeof liveness === 'boolean' ? liveness : liveness.is_live === true;
-    const total = typeof matching === 'boolean' ? 1 : matching.total ?? 0;
-    const matchCount = typeof matching === 'boolean' ? (matching ? 1 : 0) : matching.match_count ?? 0;
+    if (matching === undefined || liveness === undefined) {
+      this.logger.error(
+        `[RemoteEkycProvider] Invalid liveness response: hasResults=${Boolean(result.results)} ` +
+          `hasFaceMatching=${matching !== undefined} hasLiveness=${liveness !== undefined} ` +
+          `providerError=${result.results?.error ?? 'none'}`,
+      );
+      this.rejected();
+    }
+    const matchingPassed =
+      typeof matching === 'boolean' ? matching : matching.matched === true;
+    const livenessPassed =
+      typeof liveness === 'boolean' ? liveness : liveness.is_live === true;
+    const total = typeof matching === 'boolean' ? 1 : (matching.total ?? 0);
+    const matchCount =
+      typeof matching === 'boolean'
+        ? matching
+          ? 1
+          : 0
+        : (matching.match_count ?? 0);
+    const failureReason = !livenessPassed
+      ? (result.results?.error ??
+        'Không xác thực được tính sống động của khuôn mặt.')
+      : !matchingPassed
+        ? (result.results?.error ?? 'Khuôn mặt chưa khớp với ảnh trên CCCD.')
+        : undefined;
+    this.logger.log(
+      `[RemoteEkycProvider] Liveness result livenessPassed=${livenessPassed} ` +
+        `faceMatched=${matchingPassed} portraitCount=${selfies.length}`,
+    );
     return {
-      faceMatchScore: total > 0 ? (matchCount / total) * 100 : matchingPassed ? 100 : 0,
+      faceMatchScore:
+        total > 0 ? (matchCount / total) * 100 : matchingPassed ? 100 : 0,
+      faceMatched: matchingPassed,
+      failureReason,
+      livenessPassed,
       passed: matchingPassed && livenessPassed,
     };
   }
@@ -702,10 +1214,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       },
     );
     if (!response.ok)
-      throw new ServiceUnavailableException({
-        error: 'EKYC_PROVIDER_UNAVAILABLE',
-        message: 'Không thể kết nối nhà cung cấp eKYC',
-      });
+      throw new AppException(ErrorCode.EKYC_PROVIDER_UNAVAILABLE);
     return response.json() as Promise<T>;
   }
 
@@ -716,7 +1225,11 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
   ): Promise<T> {
     return this.request<T>(path, () => {
       const form = new FormData();
-      form.append(field, new Blob([Buffer.from(file.body)], { type: file.contentType }), `${field}.jpg`);
+      form.append(
+        field,
+        new Blob([Buffer.from(file.body)], { type: file.contentType }),
+        `${field}.jpg`,
+      );
       return form;
     });
   }
@@ -727,9 +1240,17 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
   ): Promise<PythonLivenessPayload> {
     return this.request<PythonLivenessPayload>('/ekyc/liveness', () => {
       const form = new FormData();
-      form.append('frontID', new Blob([Buffer.from(front.body)], { type: front.contentType }), 'front.jpg');
+      form.append(
+        'frontID',
+        new Blob([Buffer.from(front.body)], { type: front.contentType }),
+        'front.jpg',
+      );
       selfies.forEach((s, idx) => {
-        form.append('portraitImages', new Blob([Buffer.from(s.body)], { type: s.contentType }), `selfie_${idx + 1}.jpg`);
+        form.append(
+          'portraitImages',
+          new Blob([Buffer.from(s.body)], { type: s.contentType }),
+          `selfie_${idx + 1}.jpg`,
+        );
       });
       return form;
     });
@@ -755,7 +1276,10 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         );
         if (response.status < 500) this.rejected();
       } catch (err) {
-        if (err instanceof BadRequestException || err instanceof ServiceUnavailableException) throw err;
+        if (
+          err instanceof AppException
+        )
+          throw err;
         this.logger.error(
           `[RemoteEkycProvider] Network/fetch error on ${url} (Attempt ${attempt}/2):`,
           err instanceof Error ? err.stack : String(err),
@@ -807,20 +1331,20 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
   }
 
   private rejected(): never {
-    throw new BadRequestException({ error: 'EKYC_PROVIDER_REJECTED', message: 'eKYC verification data was rejected' });
+    throw new AppException(ErrorCode.EKYC_PROVIDER_REJECTED);
   }
 
-  private unavailable(): ServiceUnavailableException {
-    return new ServiceUnavailableException({ error: 'EKYC_PROVIDER_UNAVAILABLE', message: 'Internal eKYC service is unavailable' });
+  private unavailable(): AppException {
+    return new AppException(ErrorCode.EKYC_PROVIDER_UNAVAILABLE);
   }
 
   private required(key: string): string {
     const value = process.env[key];
-    if (!value)
-      throw new ServiceUnavailableException({
-        error: 'EKYC_PROVIDER_UNAVAILABLE',
+    if (!value) {
+      throw new AppException(ErrorCode.EKYC_PROVIDER_UNAVAILABLE, {
         message: `Thiếu cấu hình ${key}`,
       });
+    }
     return value;
   }
 }

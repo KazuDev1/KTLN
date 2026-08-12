@@ -7,7 +7,6 @@ export class AppLogger extends Logger {
   }
 
   setContext(context: string): this {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (this as any).context = context;
     return this;
   }
@@ -27,9 +26,15 @@ export class AppLogger extends Logger {
     this.log(`[${action}] SUCCESS${detailString}`);
   }
 
-  logFailure(action: string, error: unknown, details?: Record<string, unknown>): void {
+  logFailure(
+    action: string,
+    error: unknown,
+    details?: Record<string, unknown>,
+  ): void {
     const message = error instanceof Error ? error.message : String(error);
-    const detailString = details ? ` | Details: ${JSON.stringify(details)}` : '';
+    const detailString = details
+      ? ` | Details: ${JSON.stringify(details)}`
+      : '';
     this.warn(`[${action}] FAILED: ${message}${detailString}`);
   }
 }

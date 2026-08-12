@@ -1,2 +1,1 @@
-import { RepaymentScheduleScreen } from '@/features/finance/components/lending-screens';
-export default function RepaymentScheduleRoute() { return <RepaymentScheduleScreen />; }
+export { RepaymentScheduleScreen as default } from '@/features/finance/components/repayment-schedule-screen';

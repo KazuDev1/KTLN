@@ -1,0 +1,258 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { getModelToken } from '@nestjs/mongoose';
+import { InvestmentService } from './investment.service';
+import { Investment } from './schemas/investment.schema';
+import { Loan } from '../loan/schemas/loan.schema';
+import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
+import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
+import { FineractService } from '@modules/fineract/fineract.service';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { toDecimal128 } from '@common/utils/decimal.util';
+import { AppException } from '@common/exceptions/app.exception';
+
+describe('InvestmentService', () => {
+  let service: InvestmentService;
+  let investmentModel: any;
+  let loanModel: any;
+  let auditLogModel: any;
+  let fineractService: any;
+  let transactionsService: any;
+
+  beforeEach(async () => {
+    investmentModel = {
+      find: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([]),
+    };
+
+    // Setup investment constructor mock
+    const investmentInstance = {
+      save: jest.fn().mockResolvedValue(true),
+      id: 'inv-1',
+    };
+    const investmentConstructor = jest
+      .fn()
+      .mockImplementation(() => investmentInstance) as any;
+    Object.assign(investmentConstructor, investmentModel);
+    investmentModel = investmentConstructor;
+
+    loanModel = {
+      findById: jest.fn().mockReturnThis(),
+      findOne: jest.fn().mockReturnThis(),
+      findOneAndUpdate: jest.fn(),
+      session: jest.fn().mockReturnThis(),
+      exec: jest.fn(),
+      find: jest.fn().mockReturnThis(),
+    };
+
+    auditLogModel = {
+      create: jest.fn().mockResolvedValue(true),
+    };
+
+    fineractService = {
+      findClient: jest.fn().mockResolvedValue({ id: 'fineract-client-1' }),
+      verifySavingsAccountOwnership: jest.fn().mockResolvedValue(true),
+    };
+
+    transactionsService = {
+      runInTransaction: jest.fn().mockImplementation(async (cb) => {
+        return cb({});
+      }),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        InvestmentService,
+        { provide: getModelToken(Investment.name), useValue: investmentModel },
+        { provide: getModelToken(Loan.name), useValue: loanModel },
+        { provide: getModelToken(AuditLog.name), useValue: auditLogModel },
+        { provide: TransactionManagerService, useValue: transactionsService },
+        { provide: FineractService, useValue: fineractService },
+      ],
+    }).compile();
+
+    service = module.get<InvestmentService>(InvestmentService);
+  });
+
+  describe('Phase 07 - Funding & Matching', () => {
+    const loanId = 'loan-1';
+    const investorId = 'investor-1';
+    const borrowerId = 'borrower-1';
+
+    it('4. BORROWER cannot invest (blocked if investorId == borrowerId)', async () => {
+      loanModel.exec.mockResolvedValueOnce({
+        _id: loanId,
+        borrowerId: investorId, // Same ID
+        status: 'FUNDING',
+      });
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100000,
+          smartOtp: '123456',
+        }),
+      ).rejects.toThrow(AppException);
+    });
+
+    it('2. non-APPROVED cannot enter FUNDING (or must be FUNDING to invest)', async () => {
+      loanModel.exec.mockResolvedValueOnce({
+        _id: loanId,
+        borrowerId: borrowerId,
+        status: 'SUBMITTED', // Not FUNDING
+      });
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100000,
+          smartOtp: '123456',
+        }),
+      ).rejects.toThrow(AppException);
+    });
+
+    it('15. Investor account ownership checked', async () => {
+      loanModel.exec.mockResolvedValueOnce({
+        _id: loanId,
+        borrowerId: borrowerId,
+        status: 'FUNDING',
+        amount: toDecimal128(1000000),
+        fundedAmount: toDecimal128(0),
+      });
+
+      fineractService.verifySavingsAccountOwnership.mockResolvedValueOnce(
+        false,
+      );
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100000,
+          smartOtp: '123456',
+          sourceSavingsAccountId: 'invalid-acc',
+        }),
+      ).rejects.toThrow(AppException);
+    });
+
+    it('8. partial funding succeeds and 9. fundedAmount increments correctly', async () => {
+      loanModel.exec
+        .mockResolvedValueOnce({
+          _id: loanId,
+          id: loanId,
+          borrowerId: borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(0),
+        })
+        .mockResolvedValueOnce({
+          _id: loanId,
+          id: loanId,
+          borrowerId: borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(0),
+        });
+
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: loanId,
+        id: loanId,
+        fundedAmount: toDecimal128(200000),
+        status: 'FUNDING',
+      });
+
+      const res = await service.create(investorId, loanId, {
+        amount: 200000,
+        smartOtp: '123456',
+      });
+
+      expect(res).toBeDefined();
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.any(Object),
+        { $set: { fundedAmount: toDecimal128(200000), status: 'FUNDING' } },
+        expect.any(Object),
+      );
+    });
+
+    it('13. exact final funding -> FUNDED', async () => {
+      loanModel.exec
+        .mockResolvedValueOnce({
+          _id: loanId,
+          id: loanId,
+          borrowerId: borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(800000),
+        })
+        .mockResolvedValueOnce({
+          _id: loanId,
+          id: loanId,
+          borrowerId: borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(800000),
+        });
+
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: loanId,
+        id: loanId,
+        fundedAmount: toDecimal128(1000000),
+        status: 'FUNDED',
+      });
+
+      const res = await service.create(investorId, loanId, {
+        amount: 200000,
+        smartOtp: '123456',
+      });
+
+      expect(res).toBeDefined();
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.any(Object),
+        { $set: { fundedAmount: toDecimal128(1000000), status: 'FUNDED' } },
+        expect.any(Object),
+      );
+    });
+
+    it('7. amount > remaining rejected', async () => {
+      loanModel.exec
+        .mockResolvedValueOnce({
+          _id: loanId,
+          id: loanId,
+          borrowerId: borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(900000),
+        })
+        .mockResolvedValueOnce({
+          _id: loanId,
+          id: loanId,
+          borrowerId: borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(900000),
+        });
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 200000,
+          smartOtp: '123456',
+        }),
+      ).rejects.toThrow('Investment exceeds the remaining loan amount');
+    });
+
+    it('14. further investment after FUNDED rejected', async () => {
+      loanModel.exec.mockResolvedValueOnce({
+        _id: loanId,
+        id: loanId,
+        borrowerId: borrowerId,
+        status: 'FUNDED',
+        amount: toDecimal128(1000000),
+        fundedAmount: toDecimal128(1000000),
+      });
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100000,
+          smartOtp: '123456',
+        }),
+      ).rejects.toThrow('Loan is not open for funding (must be FUNDING)');
+    });
+  });
+});

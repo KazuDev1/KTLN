@@ -15,7 +15,6 @@ export type EkycStep =
   | 'introduction'
   | 'document-front'
   | 'document-back'
-  | 'ocr-processing'
   | 'review'
   | 'selfie-capture'
   | 'consent';
@@ -57,6 +56,7 @@ export type EkycProfile = {
   truthfulDeclarationAccepted: boolean;
   submittedAt: string | null;
   reviewedAt: string | null;
+  approvedAt: string | null;
   rejectionReason: string | null;
   retryCount: number;
 };
@@ -73,7 +73,6 @@ export const EKYC_STEPS: EkycStep[] = [
   'introduction',
   'document-front',
   'document-back',
-  'ocr-processing',
   'review',
   'selfie-capture',
   'consent',
@@ -81,18 +80,8 @@ export const EKYC_STEPS: EkycStep[] = [
 
 export function isEkycComplete(profile: EkycProfile) {
   return Boolean(
-    profile.fullName &&
-      profile.dateOfBirth &&
-      profile.gender &&
-      profile.nationality &&
-      profile.citizenId &&
-      profile.citizenIdIssuedDate &&
-      profile.citizenIdIssuedPlace &&
-      profile.permanentAddress &&
-      profile.currentAddress &&
-      (profile.frontDocumentUri || profile.frontRemoteAvailable) &&
+    (profile.frontDocumentUri || profile.frontRemoteAvailable) &&
       (profile.backDocumentUri || profile.backRemoteAvailable) &&
-      profile.ocrCompleted &&
       (profile.selfieUri || profile.selfieRemoteAvailable) &&
       profile.livenessCompleted,
   );

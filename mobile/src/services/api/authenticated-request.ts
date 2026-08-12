@@ -19,6 +19,20 @@ function apiBaseUrl(): string {
   return value;
 }
 
+function isFormDataBody(body: BodyInit | null | undefined): body is FormData {
+  if (!body || typeof FormData === 'undefined') return false;
+  const candidate = body as unknown as {
+    _parts?: unknown;
+    append?: unknown;
+    getParts?: unknown;
+  };
+  // React Native FormData can fail instanceof checks after Fast Refresh.
+  return body instanceof FormData ||
+    typeof candidate.getParts === 'function' ||
+    Array.isArray(candidate._parts) ||
+    (typeof candidate.append === 'function' && Object.prototype.toString.call(body) === '[object FormData]');
+}
+
 async function refreshAccessToken(): Promise<string | null> {
   const refreshToken = await secureTokenStorage.getRefreshToken();
   if (!refreshToken) return null;
@@ -48,7 +62,7 @@ async function sharedRefresh(): Promise<string | null> {
 }
 
 /**
- * Executes an authenticated P2P API request. A 401 triggers exactly one shared
+ * Executes an authenticated API request. A 401 triggers exactly one shared
  * refresh-token rotation, then retries the original request with the new bearer.
  */
 export async function authenticatedRequest(
@@ -56,17 +70,36 @@ export async function authenticatedRequest(
   init: RequestInit = {},
 ): Promise<Response> {
   const send = async (accessToken: string | null) => {
-    const isFormData =
-      typeof FormData !== 'undefined' && init.body instanceof FormData;
-    return fetch(`${apiBaseUrl()}${path}`, {
-      ...init,
-      headers: {
-        Accept: 'application/json',
-        ...(init.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        ...init.headers,
-      },
-    });
+    const formData = isFormDataBody(init.body);
+    const url = `${apiBaseUrl()}${path}`;
+    try {
+      const response = await fetch(url, {
+        ...init,
+        headers: {
+          Accept: 'application/json',
+          ...(init.body && !formData ? { 'Content-Type': 'application/json' } : {}),
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          ...init.headers,
+        },
+      });
+      if (path.includes('/ekyc/selfie')) {
+        console.log('[ekyc.liveness] transport response received', {
+          contentType: response.headers.get('content-type') ?? 'unknown',
+          status: response.status,
+          url,
+        });
+      }
+      return response;
+    } catch (error) {
+      console.warn('[api.transport] request failed before server response', {
+        bodyType: formData ? 'multipart/form-data' : typeof init.body,
+        error: error instanceof Error ? error.message : String(error),
+        method: init.method ?? 'GET',
+        path,
+        url,
+      });
+      throw error;
+    }
   };
 
   const firstResponse = await send(await secureTokenStorage.getAccessToken());

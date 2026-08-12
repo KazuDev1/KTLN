@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { config as loadEnvironment } from 'dotenv';
 import helmet from 'helmet';
+import { json, urlencoded } from 'express';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
@@ -29,7 +30,10 @@ async function bootstrap() {
   loadAndValidateEnvironment();
   // Delay module evaluation until configuration has been validated.
   const { AppModule } = await import('./app.module.js');
-  const app = await NestFactory.create(AppModule);
+  // Mobile selfie fallback sends three compact Base64 JPEGs as JSON.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  app.use(json({ limit: '10mb' }));
+  app.use(urlencoded({ extended: true, limit: '10mb' }));
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port', 3000);
   const corsOrigin = configService.get<string>('app.corsOrigin', '*');

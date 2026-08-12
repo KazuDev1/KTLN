@@ -1,0 +1,72 @@
+{
+  "title": "Loan review",
+  "description": "Review completed AI assessments and make the final staff decision.",
+  "detailTitle": "Loan application review",
+  "filters": {
+    "search": "Search by loan ID or borrower",
+    "status": "Status",
+    "allStatuses": "All statuses",
+    "risk": "AI risk",
+    "allRisks": "All risk levels",
+    "rating": "Credit rating",
+    "allRatings": "All ratings",
+    "apply": "Apply filters",
+    "reset": "Reset"
+  },
+  "status": {
+    "CREDIT_ASSESSMENT": "Awaiting review",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected"
+  },
+  "columns": {
+    "loan": "Loan",
+    "borrower": "Borrower",
+    "amount": "Amount",
+    "term": "Term",
+    "risk": "AI risk",
+    "status": "Status",
+    "submitted": "Submitted",
+    "actions": "Actions"
+  },
+  "empty": "No loan applications match the selected filters.",
+  "loading": "Loading loan applications…",
+  "error": "Unable to load loan applications.",
+  "notAllowed": "Your account can view this page only with a staff review role.",
+  "detail": {
+    "borrower": "Borrower",
+    "identity": "Safe identity and eKYC",
+    "terms": "Accepted loan terms",
+    "assessment": "AI assessment",
+    "creditProfile": "Credit profile",
+    "schedule": "Fineract repayment preview",
+    "decision": "Decision",
+    "principal": "Principal",
+    "interest": "Interest",
+    "platformFee": "Platform fee",
+    "totalRepayment": "Total repayment",
+    "installment": "Installment",
+    "dueDate": "Due date",
+    "noSchedule": "No Fineract snapshot is available for this application.",
+    "expectedDate": "Expected disbursement (planning only)",
+    "actualDate": "Actual disbursement",
+    "actualDateValue": "Provided by Fineract after disbursement"
+  },
+  "actions": {
+    "view": "View",
+    "approve": "Approve loan",
+    "reject": "Reject loan",
+    "approveDescription": "This records the final staff approval. Funding and disbursement remain separate steps.",
+    "rejectDescription": "Provide a clear reason. The borrower will see the decision after refresh.",
+    "reasonPlaceholder": "Reason for rejection",
+    "confirmReject": "Confirm rejection",
+    "cancel": "Cancel",
+    "successApprove": "Loan approved.",
+    "successReject": "Loan rejected.",
+    "failure": "The decision could not be saved. Refresh and try again."
+  },
+  "pagination": {
+    "summary": "Page {page} of {totalPages} · {total} applications",
+    "previous": "Previous",
+    "next": "Next"
+  }
+}

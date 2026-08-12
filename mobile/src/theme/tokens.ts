@@ -92,3 +92,30 @@ export const spacing = {
 } as const;
 
 export const maxFormWidth = 440;
+
+export const typography = {
+  fontSize: {
+    xs: 11,
+    sm: 12,
+    base: 13,
+    lg: 14,
+    xl: 13,
+    display: 24,
+  },
+  fontWeight: {
+    regular: '400',
+    medium: '500',
+    semiBold: '600',
+    bold: '700',
+    extraBold: '800',
+    black: '900',
+  },
+} as const;
+
+export const iconSizes = {
+  sm: 15,
+  base: 16,
+  lg: 18,
+  xl: 22,
+  xxl: 26,
+} as const;

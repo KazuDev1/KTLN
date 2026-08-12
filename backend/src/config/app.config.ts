@@ -9,19 +9,15 @@ export const appConfig = registerAs('app', () => ({
 }));
 
 export const authConfig = registerAs('auth', () => ({
+  devAdminLoginEnabled: process.env.ENABLE_DEV_ADMIN_LOGIN === 'true',
   jwtSecret: process.env.JWT_SECRET ?? 'local-development-jwt-secret',
   registrationTestOtp: process.env.REGISTRATION_TEST_OTP ?? '123456',
+  smartOtpEncryptionKey: process.env.SMART_OTP_ENCRYPTION_KEY,
 }));
 
 export const databaseConfig = registerAs('database', () => ({
   dbName: process.env.MONGODB_DB_NAME ?? 'p2p_lending',
   uri: process.env.MONGODB_URI,
-}));
-
-export const seedConfig = registerAs('seed', () => ({
-  adminEmail: process.env.SEED_ADMIN_EMAIL,
-  adminName: process.env.SEED_ADMIN_NAME,
-  adminPassword: process.env.SEED_ADMIN_PASSWORD,
 }));
 
 export const integrationsConfig = registerAs('integrations', () => ({
@@ -34,7 +30,9 @@ export const storageConfig = registerAs('storage', () => ({
   accessKey: process.env.MINIO_ACCESS_KEY,
   endpoint: process.env.MINIO_ENDPOINT,
   ekycBucket: process.env.MINIO_EKYC_BUCKET ?? 'ekyc-private',
-  maxEkycFileSizeBytes: Number(process.env.EKYC_MAX_FILE_SIZE_BYTES ?? 10 * 1024 * 1024),
+  maxEkycFileSizeBytes: Number(
+    process.env.EKYC_MAX_FILE_SIZE_BYTES ?? 10 * 1024 * 1024,
+  ),
   secretKey: process.env.MINIO_SECRET_KEY,
   signedUrlTtlSeconds: Number(process.env.MINIO_SIGNED_URL_TTL_SECONDS ?? 300),
 }));

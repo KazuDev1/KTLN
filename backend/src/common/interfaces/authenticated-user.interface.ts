@@ -1,4 +1,5 @@
 export interface AuthenticatedUser {
+  actorType?: 'CUSTOMER' | 'STAFF';
   email?: string;
   id: string;
   permissions: string[];

@@ -47,31 +47,176 @@ export interface FineractClient {
   id: string;
   officeId?: number | null;
   status?: string | null;
+  phoneNumber?: string;
+}
+
+export interface FineractLoanProduct {
+  id: number;
+  name: string;
+  shortName: string;
+  description?: string;
+  currency: {
+    code: string;
+    name: string;
+    decimalPlaces: number;
+  };
+  principal: number;
+  minPrincipal?: number;
+  maxPrincipal?: number;
+  numberOfRepayments: number;
+  minNumberOfRepayments?: number;
+  maxNumberOfRepayments?: number;
+  repaymentEvery: number;
+  repaymentFrequencyType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  interestRatePerPeriod: number;
+  minInterestRatePerPeriod: number;
+  maxInterestRatePerPeriod: number;
+  interestRateFrequencyType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  interestCalculationPeriodType?: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  amortizationType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  interestType: {
+    id: number;
+    code: string;
+    value: string;
+  };
+  transactionProcessingStrategyCode?: string;
+  charges?: FineractLoanProductCharge[];
+  status: string;
+}
+
+export interface FineractLoanProductCharge {
+  id: number;
+  name?: string;
+  amount?: number;
+  amountOrPercentage?: number;
+  currency?: { code?: string };
+  penalty?: boolean;
+  chargeTimeType?: { id?: number; code?: string; value?: string };
+  chargeCalculationType?: { id?: number; code?: string; value?: string };
+  chargePaymentMode?: { id?: number; code?: string; value?: string };
 }
 
 export interface FineractSavingsProduct {
   id: string;
   name: string;
+  shortName?: string;
+  currencyCode?: string;
+  active?: boolean;
 }
 
 export interface FineractSavingsAccount {
   id: string;
   productId: string;
+  clientId?: string;
+  accountNo?: string | null;
+  status?: string | null;
+  active?: boolean;
+  currencyCode?: string | null;
+  balance?: number;
+  availableBalance?: number;
+}
+
+export interface FineractLoanSchedulePeriod {
+  period?: number;
+  dueDate?: number[];
+  principalDue?: number;
+  interestDue?: number;
+  feeChargesDue?: number;
+  penaltyChargesDue?: number;
+  totalDueForPeriod?: number;
+  totalOutstandingForPeriod?: number;
+}
+
+export interface FineractLoanSchedule {
+  totalPrincipalExpected?: number;
+  totalInterestCharged?: number;
+  totalFeeChargesCharged?: number;
+  totalFeeChargesDue?: number;
+  totalRepaymentExpected?: number;
+  periods?: FineractLoanSchedulePeriod[];
 }
 
 export interface FineractClientApi {
+  calculateLoanSchedule(input: any): Promise<FineractLoanSchedule>;
   activateClient(clientId: string): Promise<FineractClient>;
   createSavingsAccount(input: {
     clientId: string;
     productId: string;
   }): Promise<FineractSavingsAccount>;
+  approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount>;
+  activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount>;
+  getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null>;
   createClient(input: CreateFineractClientInput): Promise<FineractClient>;
+  getClientById(clientId: string): Promise<FineractClient | null>;
   findClientByExternalId(externalId: string): Promise<FineractClient | null>;
+  findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null>;
+  verifySavingsAccountOwnership(
+    clientId: string,
+    accountId: string,
+  ): Promise<boolean>;
   findSavingsAccount(
     clientId: string,
     productId: string,
   ): Promise<FineractSavingsAccount | null>;
   listSavingsProducts(): Promise<FineractSavingsProduct[]>;
+  listLoanProducts(): Promise<FineractLoanProduct[]>;
+  createLoan(
+    input: any,
+  ): Promise<{ loanId: number; loanAccountNo: string; resourceId?: number }>;
+  findLoanByExternalId(externalId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    repaymentSchedule?: FineractLoanSchedule;
+  } | null>;
+  getLoan(loanId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    repaymentSchedule?: FineractLoanSchedule;
+  } | null>;
+  approveLoan(
+    loanId: string,
+    input: {
+      approvedOnDate: string;
+      approvedLoanAmount: number;
+      expectedDisbursementDate: string;
+    },
+  ): Promise<any>;
+  disburseLoan(
+    loanId: string,
+    input: { actualDisbursementDate: string; transactionAmount: number },
+  ): Promise<any>;
+  repayLoan(
+    loanId: string,
+    input: {
+      transactionDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
+  ): Promise<any>;
 }
 
 export interface ExtractedEkycData {
@@ -91,12 +236,27 @@ export interface EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData>;
+  extractFrontDocumentData(input: {
+    frontDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>>;
+  extractBackDocumentData(input: {
+    backDocumentReference: string;
+    providerSessionId: string;
+  }): Promise<Partial<ExtractedEkycData>>;
   submitLiveness(input: {
     frontDocumentReference: string;
     providerSessionId: string;
     selfieReference: string;
     selfieReferences?: string[];
-  }): Promise<{ faceMatchScore: number; passed: boolean; failedImageIndices?: number[] }>;
+  }): Promise<{
+    faceMatchScore: number;
+    faceMatched: boolean;
+    failureReason?: string;
+    livenessPassed: boolean;
+    passed: boolean;
+    failedImageIndices?: number[];
+  }>;
 }
 
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');

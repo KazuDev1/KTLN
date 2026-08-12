@@ -21,22 +21,24 @@ const AUTH_API_LOG_PREFIX = '[auth.api]';
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
 
-type ApiP2pUser = {
+type ApiCustomerRole = 'BORROWER' | 'INVESTOR';
+
+type ApiUser = {
   ekycStatus: string;
   fullName: string;
   id: string;
   nextAction?: AuthUser['nextAction'];
   permissions?: AuthUser['permissions'];
   phoneNumber: string;
-  role?: string;
-  roles: string[];
+  role?: ApiCustomerRole;
+  roles: ApiCustomerRole[];
   status?: string;
 };
 
 type ApiSession = {
   accessToken: string;
   refreshToken: string;
-  user: ApiP2pUser;
+  user: ApiUser;
 };
 
 type FirebaseLoginResponse = ApiSession | {
@@ -133,17 +135,10 @@ function validatePhoneNumber(phoneNumber: string) {
   return normalizePhoneNumber(phoneNumber);
 }
 
-function normalizeLoginIdentifier(value: string) {
-  const normalized = value.trim();
-  return isVietnamMobileNumber(normalized)
-    ? normalizePhoneNumber(normalized)
-    : normalized.toLowerCase();
-}
-
 function toAuthSession(response: ApiSession): AuthSession {
   const roles = response.user.roles;
   const role = response.user.role === 'INVESTOR'
-    || (!response.user.role && (roles.includes('INVESTOR') || roles.includes('LENDER')))
+    || (!response.user.role && roles.includes('INVESTOR'))
     ? 'investor'
     : 'borrower';
 
@@ -253,8 +248,15 @@ export const authService = {
   async login(input: LoginInput): Promise<AuthSession> {
     const response = await post<ApiSession>('/api/v1/auth/login', {
       password: input.password,
-      phoneNumber: normalizeLoginIdentifier(input.phoneNumber),
+      phoneNumber: validatePhoneNumber(input.phoneNumber),
     });
+    const session = toAuthSession(response);
+    await persistSession(session);
+    return session;
+  },
+
+  async biometricLogin(input: { credential: string; deviceId: string }): Promise<AuthSession> {
+    const response = await post<ApiSession>('/api/v1/auth/biometric/login', input);
     const session = toAuthSession(response);
     await persistSession(session);
     return session;
