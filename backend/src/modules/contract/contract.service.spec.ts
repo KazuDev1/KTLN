@@ -9,6 +9,7 @@ import { TransactionManagerService } from '@infra/database/transaction/transacti
 import { AuthService } from '@modules/auth/auth.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { toDecimal128 } from '@common/utils/decimal.util';
+import { AppException } from '@common/exceptions/app.exception';
 
 describe('ContractService', () => {
   let service: ContractService;
@@ -117,7 +118,7 @@ describe('ContractService', () => {
       });
 
       await expect(service.createForLoan(userId, loanId)).rejects.toThrow(
-        BadRequestException,
+        AppException,
       );
     });
 

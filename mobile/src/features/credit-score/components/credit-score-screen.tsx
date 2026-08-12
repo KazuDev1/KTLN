@@ -8,6 +8,7 @@ import { ErrorState, LoadingState, InfoCard, ProgressBar, StatCard } from '@/com
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
+import { CreditScoreGauge } from './credit-score-gauge';
 import { useCreditScore } from '../api/credit-score.api';
 
 const CreditScoreSkeleton = () => {
@@ -143,24 +144,12 @@ export function CreditScoreScreen() {
 
             <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, marginBottom: 16 }} />
 
-            {/* Score Content */}
-            <View style={{ alignItems: 'center', gap: 6, marginBottom: 20 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                <AppText style={{ color: theme.primary, fontSize: 32, lineHeight: 40, fontWeight: '800' }}>
-                  {data.score}
-                </AppText>
-                <AppText style={{ fontSize: 14, fontWeight: '600', color: theme.mutedForeground }}>
-                  / {data.maxScore}
-                </AppText>
-              </View>
-              <View style={{ width: '100%' }}>
-                <ProgressBar value={progress * 100} color={theme.primary} />
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">{data.minScore}</AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">{data.maxScore}</AppText>
-                </View>
-              </View>
-            </View>
+            {/* Score Gauge Component */}
+            <CreditScoreGauge
+              score={data.score}
+              minScore={data.minScore}
+              maxScore={data.maxScore}
+            />
 
             {/* Limit Info */}
             <View style={{ gap: 12 }}>

@@ -1,7 +1,6 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -10,6 +9,7 @@ import { AuthorizationRole } from '@common/constants/role.constant';
 import { IS_PUBLIC_KEY } from '@common/decorators/public.decorator';
 import { ROLES_KEY } from '@common/decorators/roles.decorator';
 import { RequestWithUser } from '@common/interfaces/request-with-user.interface';
+import { AppException } from '@common/exceptions/app.exception';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -39,10 +39,7 @@ export class RolesGuard implements CanActivate {
     const hasRole = requiredRoles.some((role) => userRoles.includes(role));
 
     if (!hasRole) {
-      throw new ForbiddenException({
-        error: ErrorCode.AUTHORIZATION_FORBIDDEN,
-        message: 'User does not have the required role',
-      });
+      throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
     }
 
     return true;

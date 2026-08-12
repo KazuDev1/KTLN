@@ -1,6 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 export interface KeycloakAccessTokenClaims {
   azp?: string;
@@ -18,20 +20,14 @@ export class KeycloakAccessTokenService {
       algorithms: ['RS256'],
       issuer: this.issuer(),
     }).catch(() => {
-      throw new UnauthorizedException({
-        error: 'AUTH_TOKEN_INVALID',
-        message: 'Keycloak access token is invalid',
-      });
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
     });
 
     const subject = typeof payload.sub === 'string' ? payload.sub : null;
     const authorizedParty =
       typeof payload.azp === 'string' ? payload.azp : null;
     if (!subject || authorizedParty !== this.required('KEYCLOAK_CLIENT_ID')) {
-      throw new UnauthorizedException({
-        error: 'AUTH_TOKEN_INVALID',
-        message: 'Keycloak access token is invalid',
-      });
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
     }
     return { azp: authorizedParty, sub: subject };
   }
@@ -53,7 +49,11 @@ export class KeycloakAccessTokenService {
 
   private required(key: string): string {
     const value = process.env[key];
-    if (!value) throw new Error(`Missing ${key}`);
+    if (!value) {
+      throw new AppException(ErrorCode.KEYCLOAK_UNAVAILABLE, {
+        message: `Missing ${key}`,
+      });
+    }
     return value;
   }
 }

@@ -1,9 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { InjectModel } from '@nestjs/mongoose';
@@ -11,6 +9,8 @@ import { Model } from 'mongoose';
 import { REQUIRE_APPROVED_EKYC_KEY } from '@common/decorators/require-approved-ekyc.decorator';
 import { RequestWithUser } from '@common/interfaces/request-with-user.interface';
 import { User } from '@modules/users/schemas/user.schema';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 @Injectable()
 export class ApprovedEkycGuard implements CanActivate {
@@ -28,10 +28,7 @@ export class ApprovedEkycGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest<RequestWithUser>();
     if (!request.user) {
-      throw new UnauthorizedException({
-        error: 'AUTH_TOKEN_INVALID',
-        message: 'Bearer token is required',
-      });
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
     }
     const user = await this.users
       .findOne({ id: request.user.id })
@@ -40,9 +37,6 @@ export class ApprovedEkycGuard implements CanActivate {
       .exec();
     if (user?.ekycStatus === 'APPROVED') return true;
 
-    throw new ForbiddenException({
-      error: 'EKYC_NOT_APPROVED',
-      message: 'Complete eKYC before using financial features',
-    });
+    throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
   }
 }

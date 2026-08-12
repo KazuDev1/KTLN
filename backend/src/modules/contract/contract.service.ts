@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Contract } from './schemas/contract.schema';
@@ -12,6 +8,8 @@ import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import { AuthService } from '@modules/auth/auth.service';
 import { createHash } from 'crypto';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 @Injectable()
 export class ContractService {
@@ -32,7 +30,7 @@ export class ContractService {
   async getByLoan(userId: string, loanId: string) {
     const contract = await this.contracts.findOne({ userId, loanId }).exec();
     if (!contract) {
-      throw new NotFoundException('Contract not found for this loan');
+      throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
     }
     return contract;
   }
@@ -45,28 +43,26 @@ export class ContractService {
         .session(session)
         .exec();
       if (!loan) {
-        throw new NotFoundException('Loan not found');
+        throw new AppException(ErrorCode.LOAN_NOT_FOUND);
       }
 
       // 2. Authorization
       if (loan.borrowerId !== userId) {
-        throw new BadRequestException(
-          'Not authorized to create contract for this loan',
-        );
+        throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN, {
+          message: 'Not authorized',
+        });
       }
 
       // 3. Status invariant: MUST be FUNDED
       if (loan.status !== 'FUNDED') {
-        throw new BadRequestException(
-          'Loan must be in FUNDED state to create a contract',
-        );
+        throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
       }
 
       // 4. Integrity invariant: fundedAmount == amount
       if (loan.fundedAmount.toString() !== loan.amount.toString()) {
-        throw new BadRequestException(
-          'Loan funding integrity error: fundedAmount does not match principal amount',
-        );
+        throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED, {
+          message: 'Loan funding integrity error',
+        });
       }
 
       // 5. Check if contract already exists (idempotency/unique per loan)
@@ -85,9 +81,7 @@ export class ContractService {
         .exec();
 
       if (!ekycProfile) {
-        throw new BadRequestException(
-          'Borrower identity profile is not approved or found',
-        );
+        throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
       }
 
       const identitySnapshot = {
@@ -181,14 +175,14 @@ export class ContractService {
         .exec();
 
       if (!contract) {
-        throw new NotFoundException('Contract not found for this loan');
+        throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
       }
 
       if (contract.status === 'ACTIVE') {
         return contract; // Idempotent success
       }
       if (contract.status !== 'PENDING') {
-        throw new BadRequestException('Contract is not in a signable state');
+        throw new AppException(ErrorCode.CONTRACT_NOT_SIGNABLE);
       }
 
       // 3. Mark as ACTIVE

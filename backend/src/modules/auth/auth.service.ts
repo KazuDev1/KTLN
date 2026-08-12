@@ -1,13 +1,6 @@
 import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
   Inject,
   Injectable,
-  ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -57,6 +50,8 @@ import { PermissionService } from './permission.service';
 import { assertValidTestRegistrationOtp } from './registration-otp.policy';
 import { decryptAes256Gcm, encryptAes256Gcm } from '@common/utils/aes-256-gcm';
 import { generateTotpSecret, verifyTotp } from '@common/utils/totp';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -116,25 +111,16 @@ export class AuthService {
       : null;
 
     if (existing && existing.status !== 'PENDING_REGISTRATION') {
-      throw new ConflictException({
-        error: 'PHONE_ALREADY_REGISTERED',
-        message: 'Phone number is already registered',
-      });
+      throw new AppException(ErrorCode.PHONE_ALREADY_REGISTERED);
     }
     if (existingJob?.status === 'COMPLETED') {
-      throw new ConflictException({
-        error: 'PHONE_ALREADY_REGISTERED',
-        message: 'Phone number is already registered',
-      });
+      throw new AppException(ErrorCode.PHONE_ALREADY_REGISTERED);
     }
     if (
       existingJob?.idempotencyKey &&
       existingJob.idempotencyKey !== input.idempotencyKey
     ) {
-      throw new ConflictException({
-        error: 'REGISTRATION_ALREADY_IN_PROGRESS',
-        message: 'Registration is already in progress for this phone number',
-      });
+      throw new AppException(ErrorCode.REGISTRATION_ALREADY_IN_PROGRESS);
     }
 
     let user: UserDocument;
@@ -168,10 +154,7 @@ export class AuthService {
       });
     } catch (error) {
       if (this.isDuplicateKeyError(error)) {
-        throw new ConflictException({
-          error: 'PHONE_ALREADY_REGISTERED',
-          message: 'Phone number is already registered',
-        });
+        throw new AppException(ErrorCode.PHONE_ALREADY_REGISTERED);
       }
       throw error;
     }
@@ -377,15 +360,11 @@ export class AuthService {
         job.correlationId,
       );
       if (
-        error instanceof BadRequestException ||
-        error instanceof ConflictException
+        error instanceof AppException
       ) {
         throw error;
       }
-      throw new ServiceUnavailableException({
-        error: 'REGISTRATION_PROVISIONING_FAILED',
-        message: 'Không thể hoàn tất đăng ký, vui lòng thử lại',
-      });
+      throw new AppException(ErrorCode.REGISTRATION_PROVISIONING_FAILED);
     }
   }
 
@@ -409,8 +388,7 @@ export class AuthService {
         phoneVerified: true,
       });
     } else if (user.firebaseUid && user.firebaseUid !== identity.firebaseUid) {
-      throw new UnauthorizedException({
-        error: 'FIREBASE_TOKEN_INVALID',
+      throw new AppException(ErrorCode.FIREBASE_TOKEN_INVALID, {
         message: 'Firebase user does not match this account',
       });
     } else if (!user.firebaseUid || !user.phoneVerified) {
@@ -462,8 +440,7 @@ export class AuthService {
 
   async resetPassword(input: PasswordResetConfirmDto) {
     if (input.password !== input.confirmPassword) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mật khẩu xác nhận không khớp',
       });
     }
@@ -496,10 +473,7 @@ export class AuthService {
       );
     } else {
       if (!user.keycloakUserId) {
-        throw new ServiceUnavailableException({
-          error: 'PASSWORD_RESET_UNAVAILABLE',
-          message: 'Tài khoản chưa được đồng bộ với Keycloak',
-        });
+        throw new AppException(ErrorCode.PASSWORD_RESET_UNAVAILABLE);
       }
       await this.identityProvider.resetPassword(
         user.keycloakUserId,
@@ -538,8 +512,7 @@ export class AuthService {
       .select('activationId status')
       .exec();
     if (existing?.status === 'ACTIVE') {
-      throw new ConflictException({
-        error: 'SMART_OTP_ALREADY_ACTIVE',
+      throw new AppException(ErrorCode.SMART_OTP_ALREADY_ACTIVE, {
         message:
           'Smart OTP is already active. Disable it before setting up a new credential.',
       });
@@ -579,10 +552,7 @@ export class AuthService {
         )
         .exec();
       if (!updated) {
-        throw new ConflictException({
-          error: 'SMART_OTP_ALREADY_ACTIVE',
-          message: 'Smart OTP is already active.',
-        });
+        throw new AppException(ErrorCode.SMART_OTP_ALREADY_ACTIVE);
       }
     } else {
       try {
@@ -597,10 +567,7 @@ export class AuthService {
         });
       } catch (error) {
         if (this.isDuplicateKeyError(error)) {
-          throw new ConflictException({
-            error: 'SMART_OTP_ACTIVATION_IN_PROGRESS',
-            message: 'Smart OTP activation is already in progress.',
-          });
+          throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_IN_PROGRESS);
         }
         throw error;
       }
@@ -622,10 +589,7 @@ export class AuthService {
       .select('+secretEncrypted')
       .exec();
     if (!credential) {
-      throw new BadRequestException({
-        error: 'SMART_OTP_ACTIVATION_INVALID',
-        message: 'Smart OTP activation is no longer valid.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_INVALID);
     }
     this.assertSmartOtpNotLocked(credential.lockedUntil);
 
@@ -647,10 +611,7 @@ export class AuthService {
         credential,
         'SMART_OTP_ACTIVATION_FAILED',
       );
-      throw new UnauthorizedException({
-        error: 'SMART_OTP_INVALID',
-        message: 'Invalid or expired Smart OTP.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_INVALID);
     }
 
     const activated = await this.smartOtpCredentials
@@ -671,10 +632,7 @@ export class AuthService {
       )
       .exec();
     if (!activated) {
-      throw new BadRequestException({
-        error: 'SMART_OTP_ACTIVATION_INVALID',
-        message: 'Smart OTP activation is no longer valid.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_INVALID);
     }
 
     await this.audit(
@@ -693,10 +651,7 @@ export class AuthService {
       .select('+secretEncrypted')
       .exec();
     if (!credential) {
-      throw new BadRequestException({
-        error: 'SMART_OTP_NOT_ACTIVE',
-        message: 'Smart OTP is not active.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_NOT_ACTIVE);
     }
     this.assertSmartOtpNotLocked(credential.lockedUntil);
 
@@ -718,10 +673,7 @@ export class AuthService {
         credential,
         'SMART_OTP_VERIFICATION_FAILED',
       );
-      throw new UnauthorizedException({
-        error: 'SMART_OTP_INVALID',
-        message: 'Invalid or expired Smart OTP.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_INVALID);
     }
 
     const accepted = await this.smartOtpCredentials
@@ -753,10 +705,7 @@ export class AuthService {
         userId,
         'FAILED',
       );
-      throw new UnauthorizedException({
-        error: 'SMART_OTP_REPLAYED',
-        message: 'This Smart OTP has already been used.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_REPLAYED);
     }
 
     await this.audit(
@@ -784,24 +733,14 @@ export class AuthService {
   private smartOtpEncryptionKey(): string {
     const key = this.config.get<string>('auth.smartOtpEncryptionKey');
     if (!key) {
-      throw new ServiceUnavailableException({
-        error: 'SMART_OTP_UNAVAILABLE',
-        message: 'Smart OTP is temporarily unavailable.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_UNAVAILABLE);
     }
     return key;
   }
 
   private assertSmartOtpNotLocked(lockedUntil: Date | null): void {
     if (lockedUntil && lockedUntil > new Date()) {
-      throw new HttpException(
-        {
-          error: 'SMART_OTP_LOCKED',
-          message:
-            'Too many invalid Smart OTP attempts. Please try again later.',
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      throw new AppException(ErrorCode.SMART_OTP_LOCKED);
     }
   }
 
@@ -842,8 +781,7 @@ export class AuthService {
 
   async changePassword(userId: string, input: ChangePasswordDto) {
     if (input.newPassword !== input.confirmPassword) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mật khẩu xác nhận không khớp',
       });
     }
@@ -866,10 +804,7 @@ export class AuthService {
       );
     } else {
       if (!user.keycloakUserId) {
-        throw new ServiceUnavailableException({
-          error: 'PASSWORD_CHANGE_UNAVAILABLE',
-          message: 'Tài khoản chưa được đồng bộ với Keycloak',
-        });
+        throw new AppException(ErrorCode.PASSWORD_CHANGE_UNAVAILABLE);
       }
       await this.identityProvider.resetPassword(
         user.keycloakUserId,
@@ -883,8 +818,7 @@ export class AuthService {
 
   async setTransactionPin(userId: string, input: SetTransactionPinDto) {
     if (input.pin !== input.confirmPin) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mã PIN xác nhận không khớp',
       });
     }
@@ -1003,10 +937,7 @@ export class AuthService {
       })
       .catch(() => null);
     if (!keycloakTokens) {
-      throw new ServiceUnavailableException({
-        error: 'BIOMETRIC_LOGIN_UNAVAILABLE',
-        message: 'Biometric login is temporarily unavailable',
-      });
+      throw new AppException(ErrorCode.BIOMETRIC_LOGIN_UNAVAILABLE);
     }
     return this.keycloakTokenResponse(user, keycloakTokens);
   }
@@ -1109,7 +1040,7 @@ export class AuthService {
         (payload.tokenType !== 'p2p_access' &&
           payload.tokenType !== 'staff_access')
       ) {
-        throw new Error('Invalid access token type');
+        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
       }
       return {
         actorType: payload.actorType ?? 'CUSTOMER',
@@ -1122,19 +1053,13 @@ export class AuthService {
         sub: payload.sub,
       };
     } catch {
-      throw new UnauthorizedException({
-        error: 'AUTH_TOKEN_INVALID',
-        message: 'Access token is invalid',
-      });
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
     }
   }
 
   async loginDevelopmentAdmin(username: string, password: string) {
     if (!this.isDevelopmentAdminLoginEnabled()) {
-      throw new ForbiddenException({
-        error: 'DEV_ADMIN_LOGIN_DISABLED',
-        message: 'Development admin login is disabled',
-      });
+      throw new AppException(ErrorCode.DEV_ADMIN_LOGIN_DISABLED);
     }
     if (username !== 'admin' || password !== 'admin') {
       throw this.invalidCredentials();
@@ -1258,10 +1183,7 @@ export class AuthService {
   async me(userId: string) {
     const user = await this.users.findOne({ id: userId }).exec();
     if (!user) {
-      throw new UnauthorizedException({
-        error: 'INVALID_TOKEN',
-        message: 'Token không hợp lệ',
-      });
+      throw new AppException(ErrorCode.INVALID_TOKEN);
     }
     return this.safeUser(user);
   }
@@ -1289,20 +1211,17 @@ export class AuthService {
 
   private validateRegistration(input: RegisterDto): void {
     if (input.password !== input.confirmPassword) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mật khẩu xác nhận không khớp',
       });
     }
     if (!input.acceptedTerms || !input.acceptedPrivacyPolicy) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Bạn phải đồng ý điều khoản và chính sách bảo mật',
       });
     }
     if (input.dateOfBirth && this.calculateAge(input.dateOfBirth) < 18) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Người dùng phải đủ 18 tuổi',
       });
     }
@@ -1413,7 +1332,7 @@ export class AuthService {
         tokenType: string;
       }>(token);
       if (payload.tokenType !== 'p2p_refresh') {
-        throw new Error('Wrong token type');
+        throw new AppException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID);
       }
       return payload;
     } catch {
@@ -1433,11 +1352,8 @@ export class AuthService {
     return null;
   }
 
-  private invalidCredentials(): UnauthorizedException {
-    return new UnauthorizedException({
-      error: 'INVALID_CREDENTIALS',
-      message: 'Thông tin đăng nhập không hợp lệ',
-    });
+  private invalidCredentials(): AppException {
+    return new AppException(ErrorCode.INVALID_CREDENTIALS);
   }
 
   private usesDevelopmentIdentity(): boolean {
@@ -1508,10 +1424,7 @@ export class AuthService {
     const products = await this.fineractClient.listSavingsProducts();
     const product = products[0];
     if (!product) {
-      throw new ServiceUnavailableException({
-        error: 'FINERACT_SAVINGS_PRODUCT_UNAVAILABLE',
-        message: 'Fineract chưa có savings product khả dụng',
-      });
+      throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
     }
     return product;
   }
@@ -1565,25 +1478,20 @@ export class AuthService {
     roles: CustomerRoleCode[];
   } {
     if (input.role && input.roles?.length) {
-      throw new BadRequestException({
-        error: 'INVALID_REGISTRATION_ROLE',
+      throw new AppException(ErrorCode.INVALID_REGISTRATION_ROLE, {
         message: 'Send either role or legacy roles, not both',
       });
     }
     if (input.role) return { primaryRole: input.role, roles: [input.role] };
     const legacyRoles = input.roles ?? [];
     if (legacyRoles.length !== 1) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Registration role is required',
       });
     }
     const legacyRole = legacyRoles[0];
     if (!['BORROWER', 'INVESTOR', 'LENDER'].includes(legacyRole)) {
-      throw new BadRequestException({
-        error: 'INVALID_REGISTRATION_ROLE',
-        message: 'Only BORROWER or INVESTOR registration is allowed',
-      });
+      throw new AppException(ErrorCode.INVALID_REGISTRATION_ROLE);
     }
     const primaryRole = this.canonicalRole(legacyRole) as RegistrationRole;
     return {

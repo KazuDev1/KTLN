@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 import {
   CreateFineractClientInput,
   CreateIdentityUserInput,
@@ -308,7 +310,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
         return loan;
       }
     }
-    throw new Error('Loan not found');
+    throw new AppException(ErrorCode.LOAN_NOT_FOUND);
   }
 
   async disburseLoan(
@@ -323,7 +325,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
       }
     }
     if (!target) {
-      throw new Error('Loan not found');
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
     target.status = {
@@ -354,7 +356,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
       }
     }
     if (!target) {
-      throw new Error('Loan not found');
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
     if (target.summary && target.summary.principalOutstanding) {

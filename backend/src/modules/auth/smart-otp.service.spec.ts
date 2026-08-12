@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 // These unit tests inspect writes made to partial Mongoose model mocks.
 import { JwtService } from '@nestjs/jwt';
 import { UnauthorizedException } from '@nestjs/common';
+import { AppException } from '@common/exceptions/app.exception';
 import { randomBytes } from 'crypto';
 import { Model } from 'mongoose';
 import { encryptAes256Gcm } from '@common/utils/aes-256-gcm';
@@ -169,7 +170,7 @@ describe('AuthService Smart OTP', () => {
 
     await expect(
       service.verifySmartOtp('user-1', { otp: generateTotp(secret) }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(AppException);
     expect(
       smartOtpCredentials.findOneAndUpdate.mock.calls[0][0].$or,
     ).toBeDefined();
@@ -200,7 +201,7 @@ describe('AuthService Smart OTP', () => {
 
     await expect(
       service.verifySmartOtp('user-1', { otp: '000000' }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(AppException);
     expect(smartOtpCredentials.updateOne).toHaveBeenCalledWith(
       { id: 'credential-1', status: 'ACTIVE' },
       { $set: { failedAttempts: 1, lockedUntil: null } },

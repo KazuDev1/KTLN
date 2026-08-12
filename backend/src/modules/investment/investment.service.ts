@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -16,6 +12,8 @@ import { TransactionManagerService } from '@infra/database/transaction/transacti
 import { CreateInvestmentDto } from './dto/create-investment.dto';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { FineractService } from '@modules/fineract/fineract.service';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 @Injectable()
 export class InvestmentService {
@@ -47,23 +45,23 @@ export class InvestmentService {
     // Basic verification without locking
     const initialLoan = await this.loans.findById(loanId).exec();
     if (!initialLoan) {
-      throw new NotFoundException('Loan was not found');
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
     if (initialLoan.borrowerId === investorId) {
-      throw new BadRequestException('Borrower cannot invest in their own loan');
+      throw new AppException(ErrorCode.INVESTOR_SELF_INVESTMENT);
     }
 
     if (!['FUNDING'].includes(initialLoan.status)) {
-      throw new BadRequestException(
-        'Loan is not open for funding (must be FUNDING)',
-      );
+      throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+        message: 'Loan is not open for funding (must be FUNDING)',
+      });
     }
 
     if (input.sourceSavingsAccountId) {
       const client = await this.fineract.findClient(investorId);
       if (!client) {
-        throw new BadRequestException('Investor Fineract client not found');
+        throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
       }
 
       const ownsAccount = await this.fineract.verifySavingsAccountOwnership(
@@ -71,9 +69,9 @@ export class InvestmentService {
         input.sourceSavingsAccountId,
       );
       if (!ownsAccount) {
-        throw new BadRequestException(
-          'Source savings account is invalid or not owned by investor',
-        );
+        throw new AppException(ErrorCode.LOAN_RECEIVING_ACCOUNT_INVALID, {
+          message: 'Investor savings account is not owned by investor',
+        });
       }
 
       // Optional: Check available balance
@@ -88,10 +86,12 @@ export class InvestmentService {
         .exec();
 
       if (!loan) {
-        throw new NotFoundException('Loan was not found');
+        throw new AppException(ErrorCode.LOAN_NOT_FOUND);
       }
       if (!['FUNDING'].includes(loan.status)) {
-        throw new BadRequestException('Loan is not open for funding');
+        throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+          message: 'Loan is not open for funding (must be FUNDING)',
+        });
       }
 
       const amount = toDecimal128(input.amount);
@@ -102,9 +102,9 @@ export class InvestmentService {
       const principalMinor = decimalToScaledInteger(loan.amount);
 
       if (fundedMinor + amountMinor > principalMinor) {
-        throw new BadRequestException(
-          'Investment exceeds the remaining loan amount',
-        );
+        throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED, {
+          message: 'Investment exceeds the remaining loan amount',
+        });
       }
 
       const newFundedMinor = fundedMinor + amountMinor;
@@ -127,9 +127,9 @@ export class InvestmentService {
       );
 
       if (!updatedLoan) {
-        throw new BadRequestException(
-          'Loan funding changed; retry the investment',
-        );
+        throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID, {
+          message: 'Loan funding changed; retry the investment',
+        });
       }
 
       const investment = new this.investments({

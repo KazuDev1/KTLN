@@ -8,11 +8,14 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { Error as MongooseError, mongo } from 'mongoose';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCatalog, ErrorCode } from '@common/constants/error-code.constant';
 
 interface ErrorResponseBody {
   error?: string;
   message?: string | string[];
   statusCode?: number;
+  code?: string;
 }
 
 @Catch()
@@ -25,8 +28,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const request = context.getRequest<Request>();
 
     const mongoStatus = this.mongoStatus(exception);
-    const status =
-      exception instanceof HttpException
+    const isAppException = exception instanceof AppException;
+    const status = isAppException
+      ? exception.getStatus()
+      : exception instanceof HttpException
         ? exception.getStatus()
         : (mongoStatus ?? HttpStatus.INTERNAL_SERVER_ERROR);
 
@@ -41,32 +46,49 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (!(exception instanceof HttpException)) {
       const message =
         exception instanceof Error ? exception.message : 'Unknown exception';
-      this.logger.error(message);
+      this.logger.error(
+        `[${request.method} ${request.url}] ${message}`,
+        exception instanceof Error ? exception.stack : undefined,
+      );
     } else {
       this.logger.warn(
         `[${request.method} ${request.url}] HTTP ${status}: ${JSON.stringify(body?.message ?? body ?? exceptionResponse)}`,
       );
     }
 
+    const errorCode = isAppException
+      ? exception.code
+      : body?.error ??
+        body?.code ??
+        this.mongoErrorCode(exception) ??
+        (exception instanceof HttpException
+          ? this.httpStatusCode(status)
+          : ErrorCatalog.INTERNAL_SERVER_ERROR.code);
+    const safeMessage = isAppException
+      ? body?.message
+      : exception instanceof HttpException
+        ? body?.message ??
+          (typeof exceptionResponse === 'string' ? exceptionResponse : undefined) ??
+          this.mongoMessage(exception)
+        : this.mongoMessage(exception);
+
     response.status(status).json({
       success: false,
       error: {
-        code:
-          body?.error ??
-          this.mongoErrorCode(exception) ??
-          HttpStatus[status] ??
-          'Error',
-        message:
-          body?.message ??
-          this.mongoMessage(exception) ??
-          (typeof exceptionResponse === 'string'
-            ? exceptionResponse
-            : 'Internal server error'),
+        code: errorCode,
+        message: safeMessage ?? ErrorCatalog.INTERNAL_SERVER_ERROR.message,
         statusCode: status,
       },
       timestamp: new Date().toISOString(),
       path: request.url,
     });
+  }
+
+  private httpStatusCode(status: number): string {
+    return (
+      (HttpStatus[status] as string | undefined) ??
+      ErrorCatalog.INTERNAL_SERVER_ERROR.code
+    );
   }
 
   private mongoStatus(exception: unknown): number | undefined {

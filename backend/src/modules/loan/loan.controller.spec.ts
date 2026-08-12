@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { LoanController } from './loan.controller';
+import { AppException } from '@common/exceptions/app.exception';
 
 describe('LoanController public loan id contract', () => {
   const service = { previewRepayment: jest.fn(), submitLoan: jest.fn() } as any;
@@ -7,7 +8,7 @@ describe('LoanController public loan id contract', () => {
   const user = { id: 'borrower-1' } as any;
 
   it('rejects a malformed loan id with 400', () => {
-    expect(() => controller.previewRepayment(user, 'not-a-loan-id')).toThrow(BadRequestException);
+    expect(() => controller.previewRepayment(user, 'not-a-loan-id')).toThrow(AppException);
     expect(service.previewRepayment).not.toHaveBeenCalled();
   });
 

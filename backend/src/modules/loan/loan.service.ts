@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  InternalServerErrorException,
-  Logger,
-  Inject,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger, Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { SubmitLoanDto } from './dto/submit-loan.dto';
@@ -34,6 +26,8 @@ import type {
 } from '@integrations/integration.types';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 import { deriveExpectedDisbursementDate } from './loan-disbursement.policy';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 const DEV_DEBT_GROUP_POLICY = {
   GROUP_1_MAX_DPD: 9,
@@ -199,21 +193,17 @@ export class LoanService {
     client: FineractClient,
   ) {
     if (!client?.id) {
-      throw new BadRequestException('Fineract client not found');
+      throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
     }
     if (!product.transactionProcessingStrategyCode) {
-      throw new InternalServerErrorException(
-        'LOAN_PRODUCT_CONFIGURATION_INVALID',
-      );
+      throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID);
     }
     if (product.repaymentFrequencyType?.id == null ||
         product.interestRateFrequencyType?.id == null ||
         product.amortizationType?.id == null ||
         product.interestType?.id == null ||
         product.interestCalculationPeriodType?.id == null) {
-      throw new InternalServerErrorException(
-        'LOAN_PRODUCT_CONFIGURATION_INVALID',
-      );
+      throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID);
     }
 
     const principal = Number(loan.amount.toString());
@@ -224,7 +214,9 @@ export class LoanService {
       ? loan.termMonths / product.repaymentEvery
       : product.numberOfRepayments;
     if (!Number.isInteger(expectedNumberOfRepayments) || expectedNumberOfRepayments <= 0) {
-      throw new BadRequestException('Term is not a valid multiple of repaymentEvery');
+      throw new AppException(ErrorCode.LOAN_TERM_INVALID, {
+        message: 'Term is not a valid multiple of repaymentEvery',
+      });
     }
 
     const productCharges = productChargesForSchedule(product);
@@ -255,17 +247,11 @@ export class LoanService {
 
   private canonicalExpectedDisbursementDate(loan: Loan): string {
     if (!loan.expectedDisbursementDate) {
-      throw new BadRequestException({
-        error: 'LOAN_EXPECTED_DISBURSEMENT_DATE_MISSING',
-        message: 'Loan draft has no backend-derived expected disbursement date.',
-      });
+      throw new AppException(ErrorCode.LOAN_EXPECTED_DISBURSEMENT_DATE_MISSING);
     }
     const date = new Date(loan.expectedDisbursementDate);
     if (Number.isNaN(date.getTime())) {
-      throw new BadRequestException({
-        error: 'LOAN_EXPECTED_DISBURSEMENT_DATE_INVALID',
-        message: 'Loan draft has an invalid expected disbursement date.',
-      });
+      throw new AppException(ErrorCode.LOAN_EXPECTED_DISBURSEMENT_DATE_INVALID);
     }
     return date.toISOString().slice(0, 10);
   }
@@ -281,13 +267,11 @@ export class LoanService {
     product: FineractLoanProduct,
   ) {
     if (product.minPrincipal == null || product.maxPrincipal == null) {
-      throw new InternalServerErrorException(
-        'LOAN_PRODUCT_CONFIGURATION_INVALID',
-      );
+      throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID);
     }
 
     const creditProfile = await this.creditScore.getCreditProfile(borrowerId);
-    if (!creditProfile.band) throw new BadRequestException({ error: 'CREDIT_SCORE_INVALID', message: 'P2P Credit Score is outside the supported range.' });
+    if (!creditProfile.band) throw new AppException(ErrorCode.CREDIT_SCORE_INVALID);
     const effectiveMinPrincipal = product.minPrincipal;
     const effectiveMaxPrincipal = Math.min(product.maxPrincipal, creditProfile.maxLoanAmount);
 
@@ -307,13 +291,13 @@ export class LoanService {
     effectiveMinPrincipal: number;
     effectiveMaxPrincipal: number;
   }, requestedAmount: number, productMaxPrincipal: number): never {
-    throw new BadRequestException({
-      error: 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT',
-      message: 'Loan amount exceeds the current P2P Credit Score limit.',
-      requestedAmount,
-      creditLimit: limit.borrowerMaxPrincipal,
-      productLimit: productMaxPrincipal,
-      effectiveLimit: limit.effectiveMaxPrincipal,
+    throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+      details: {
+        requestedAmount,
+        creditLimit: limit.borrowerMaxPrincipal,
+        productLimit: productMaxPrincipal,
+        effectiveLimit: limit.effectiveMaxPrincipal,
+      },
     });
   }
 
@@ -321,7 +305,10 @@ export class LoanService {
     const expectedDisbursementDate = deriveExpectedDisbursementDate();
     const eligibility = await this.checkEligibility(borrowerId);
     if (!eligibility.eligible) {
-      throw new BadRequestException('Borrower is not eligible for a loan');
+      throw new AppException(ErrorCode.ELIGIBILITY_CHANGED, {
+        message: 'Borrower is not eligible for a loan',
+        details: { reasons: eligibility.reasons },
+      });
     }
 
     const products = await this.fineract.listLoanProducts();
@@ -329,7 +316,9 @@ export class LoanService {
       (p) => String(p.id) === String(input.loanProductId),
     );
     if (!product || product.status !== 'loanProduct.active') {
-      throw new NotFoundException('Loan product not found or inactive');
+      throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, {
+        message: 'Loan product not found or inactive',
+      });
     }
 
     const effectiveLimit = await this.getEffectiveBorrowingLimit(
@@ -350,28 +339,24 @@ export class LoanService {
       product.interestRatePerPeriod < product.minInterestRatePerPeriod ||
       product.interestRatePerPeriod > product.maxInterestRatePerPeriod
     ) {
-      throw new InternalServerErrorException(
-        'LOAN_PRODUCT_CONFIGURATION_INVALID',
-      );
+      throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID);
     }
 
     if (
       input.requestedInterestRate < product.minInterestRatePerPeriod ||
       input.requestedInterestRate > product.maxInterestRatePerPeriod
     ) {
-      throw new BadRequestException('LOAN_INTEREST_RATE_OUT_OF_RANGE');
+      throw new AppException(ErrorCode.LOAN_INTEREST_RATE_OUT_OF_RANGE);
     }
 
     if (!isMonthlyRepaymentFrequency(product)) {
-      throw new InternalServerErrorException(
-        'LOAN_PRODUCT_CONFIGURATION_INVALID',
-      );
+      throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID);
     }
 
     if (input.termMonths % product.repaymentEvery !== 0) {
-      throw new BadRequestException(
-        'Loan term is not a valid multiple of the repayment frequency',
-      );
+      throw new AppException(ErrorCode.LOAN_TERM_INVALID, {
+        message: 'Loan term is not a valid multiple of the repayment frequency',
+      });
     }
 
     const expectedNumberOfRepayments =
@@ -383,21 +368,21 @@ export class LoanService {
       expectedNumberOfRepayments < product.minNumberOfRepayments ||
       expectedNumberOfRepayments > product.maxNumberOfRepayments
     ) {
-      throw new BadRequestException('Loan term is outside allowed limits');
+      throw new AppException(ErrorCode.LOAN_TERM_INVALID, {
+        message: 'Loan term is outside allowed limits',
+      });
     }
 
     if (input.receivingAccountId) {
       const client = await this.fineract.findClient(borrowerId);
-      if (!client) throw new BadRequestException('Fineract client not found');
+      if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
 
       const ownsAccount = await this.fineract.verifySavingsAccountOwnership(
         String(client.id),
         input.receivingAccountId,
       );
       if (!ownsAccount)
-        throw new BadRequestException(
-          'Receiving account is invalid or not owned by borrower',
-        );
+        throw new AppException(ErrorCode.LOAN_RECEIVING_ACCOUNT_INVALID);
     }
 
     const amount = toDecimal128(input.amount);
@@ -436,10 +421,8 @@ export class LoanService {
     // 1. Re-check eligibility
     const eligibility = await this.checkEligibility(borrowerId);
     if (!eligibility.eligible) {
-      throw new BadRequestException({
-        error: 'ELIGIBILITY_CHANGED',
-        message: 'Borrower is no longer eligible',
-        reasons: eligibility.reasons,
+      throw new AppException(ErrorCode.ELIGIBILITY_CHANGED, {
+        details: { reasons: eligibility.reasons },
       });
     }
 
@@ -449,7 +432,7 @@ export class LoanService {
       borrowerId,
     });
     if (!loan) {
-      throw new NotFoundException('Loan not found');
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
     if (loan.status === 'SUBMITTED') {
@@ -457,24 +440,21 @@ export class LoanService {
     }
 
     if (loan.status !== 'DRAFT') {
-      throw new BadRequestException('Loan is not in DRAFT status');
+      throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     }
 
     // 3. Resolve the canonical Fineract client for every schedule request.
     // The Mongo borrower UUID is never a valid Fineract clientId.
     const client = await this.fineract.findClient(borrowerId);
     if (!client) {
-      throw new BadRequestException('Fineract client not found');
+      throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
     }
     const products = await this.fineract.listLoanProducts();
     const product = products.find(
       (p) => String(p.id) === String(loan.loanProductId),
     );
     if (!product || product.status !== 'loanProduct.active') {
-      throw new BadRequestException({
-        error: 'PRODUCT_UNAVAILABLE',
-        message: 'Loan product is no longer active or available',
-      });
+      throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE);
     }
 
     if (loan.receivingAccountId) {
@@ -483,9 +463,7 @@ export class LoanService {
         loan.receivingAccountId,
       );
       if (!ownsAccount)
-        throw new BadRequestException(
-          'Receiving account is invalid or not owned by borrower',
-        );
+        throw new AppException(ErrorCode.LOAN_RECEIVING_ACCOUNT_INVALID);
     }
 
     const principal = Number(loan.amount.toString());
@@ -508,19 +486,17 @@ export class LoanService {
       acceptedRate < product.minInterestRatePerPeriod ||
       acceptedRate > product.maxInterestRatePerPeriod
     ) {
-      throw new BadRequestException({
-        error: 'LOAN_PREVIEW_STALE',
-        message:
-          'Product interest rate limits have changed. Re-preview required.',
+      throw new AppException(ErrorCode.LOAN_PREVIEW_STALE, {
+        message: 'Product interest rate limits have changed. Re-preview required.',
       });
     }
 
     let expectedNumberOfRepayments = product.numberOfRepayments;
     if (isMonthlyRepaymentFrequency(product)) {
       if (loan.termMonths % product.repaymentEvery !== 0) {
-        throw new BadRequestException(
-          'Term is not a multiple of repaymentEvery',
-        );
+        throw new AppException(ErrorCode.LOAN_TERM_INVALID, {
+          message: 'Term is not a multiple of repaymentEvery',
+        });
       }
       expectedNumberOfRepayments = loan.termMonths / product.repaymentEvery;
     }
@@ -531,7 +507,9 @@ export class LoanService {
       (product.minNumberOfRepayments &&
         loan.termMonths < product.minNumberOfRepayments)
     ) {
-      throw new BadRequestException('Term is outside allowed product limits');
+      throw new AppException(ErrorCode.LOAN_TERM_INVALID, {
+        message: 'Term is outside allowed product limits',
+      });
     }
 
     let annualRate = acceptedRate;
@@ -606,11 +584,7 @@ export class LoanService {
 
     // 4. Staleness check
     if (currentFingerprint !== input.previewFingerprint) {
-      throw new BadRequestException({
-        error: 'LOAN_PREVIEW_STALE',
-        message:
-          'Loan product terms have changed. Please review the new repayment schedule.',
-      });
+      throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
     }
 
     // 5. Update Loan to SUBMITTED
@@ -638,9 +612,7 @@ export class LoanService {
     );
 
     if (!updated) {
-      throw new BadRequestException(
-        'Failed to submit loan. It may have been concurrently modified.',
-      );
+      throw new AppException(ErrorCode.LOAN_SUBMISSION_FAILED);
     }
 
     // 6. Record Audit Event
@@ -767,21 +739,21 @@ export class LoanService {
     draftId: string,
   ): Promise<RepaymentPreviewResponse> {
     const loan = await this.loans.findOne({ id: draftId, borrowerId });
-    if (!loan) throw new NotFoundException('Loan draft not found');
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND, { message: 'Loan draft not found' });
     if (loan.status !== 'DRAFT')
-      throw new BadRequestException('Can only preview DRAFT loans');
+      throw new AppException(ErrorCode.LOAN_NOT_DRAFT, { message: 'Can only preview DRAFT loans' });
 
     const client = await this.fineract.findClient(borrowerId);
-    if (!client) throw new BadRequestException('Fineract client not found');
+    if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
 
     const products = await this.fineract.listLoanProducts();
     const product = products.find(
       (p) => String(p.id) === String(loan.loanProductId),
     );
     if (!product)
-      throw new InternalServerErrorException(
-        'Loan product not found in Fineract',
-      );
+      throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, {
+        message: 'Loan product not found in Fineract',
+      });
     const scheduleInput = this.buildFineractScheduleInput(loan, product, client);
     const principal = scheduleInput.principal;
     const expectedDisbursementDate = scheduleInput.expectedDisbursementDate;
@@ -903,10 +875,7 @@ export class LoanService {
       .lean()
       .exec();
     if (!user) {
-      throw new NotFoundException({
-        error: 'USER_NOT_FOUND',
-        message: 'User was not found',
-      });
+      throw new AppException(ErrorCode.USER_NOT_FOUND);
     }
 
     if (!user.roles.includes('BORROWER')) {
@@ -1023,16 +992,16 @@ export class LoanService {
 
   async provisionFineractLoan(loanId: string) {
     const loan = await this.loans.findOne({ _id: loanId }).exec();
-    if (!loan) throw new NotFoundException('Loan not found');
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
     if (loan.status !== 'FUNDED') {
-      throw new BadRequestException(
-        'Loan must be in FUNDED state to provision',
-      );
+      throw new AppException(ErrorCode.LOAN_NOT_FUNDED, {
+        message: 'Loan must be in FUNDED state to provision',
+      });
     }
 
     if (loan.fundedAmount.toString() !== loan.amount.toString()) {
-      throw new BadRequestException('Funding integrity check failed');
+      throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
 
     // Contract must be ACTIVE
@@ -1040,9 +1009,9 @@ export class LoanService {
       .findOne({ loanId: String(loan._id), type: 'LOAN' })
       .exec();
     if (!contract || contract.status !== 'ACTIVE') {
-      throw new BadRequestException(
-        'An ACTIVE contract is required before provisioning',
-      );
+      throw new AppException(ErrorCode.CONTRACT_STATE_INVALID, {
+        message: 'An ACTIVE contract is required before provisioning',
+      });
     }
 
     // Idempotency check in our DB
@@ -1091,13 +1060,13 @@ export class LoanService {
         currentLoan &&
         currentLoan.fineractProvisioningStatus === 'PROVISIONING'
       ) {
-        throw new BadRequestException(
-          'Loan is currently being provisioned by another process',
-        );
+        throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+          message: 'Loan is currently being provisioned by another process',
+        });
       }
-      throw new BadRequestException(
-        'Loan cannot be provisioned due to invalid state',
-      );
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Loan cannot be provisioned due to invalid state',
+      });
     }
 
     // Use lockedLoan for the rest of the flow
@@ -1111,9 +1080,9 @@ export class LoanService {
       // Release lock
       activeLoan.fineractProvisioningStatus = 'FAILED';
       await activeLoan.save();
-      throw new BadRequestException(
-        'Borrower does not have a linked Fineract Client',
-      );
+      throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND, {
+        message: 'Borrower does not have a linked Fineract Client',
+      });
     }
 
     const externalId = `p2p-loan-${String(activeLoan._id)}`;
@@ -1136,18 +1105,18 @@ export class LoanService {
         // Release lock
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
-        throw new InternalServerErrorException(
-          'Accepted loan product no longer exists in Fineract core',
-        );
+        throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
+          message: 'Accepted loan product no longer exists in Fineract core',
+        });
       }
 
       // 13. ACCEPTED CURRENCY check
       if (product.currency?.code !== activeLoan.currency) {
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
-        throw new BadRequestException(
-          'Core product currency does not match accepted loan currency',
-        );
+        throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+          message: 'Core product currency does not match accepted loan currency',
+        });
       }
 
       if (
@@ -1161,9 +1130,9 @@ export class LoanService {
         // Release lock
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
-        throw new BadRequestException(
-          'Core product terms have changed incompatibly. Cannot provision accepted terms.',
-        );
+        throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+          message: 'Core product terms have changed incompatibly. Cannot provision accepted terms.',
+        });
       }
 
       // Format dates
@@ -1239,9 +1208,9 @@ export class LoanService {
             metadata: { error: err.message },
           },
         ]);
-        throw new InternalServerErrorException(
-          'Failed to provision loan in Fineract core',
-        );
+        throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
+          message: 'Failed to provision loan in Fineract core',
+        });
       }
     }
 
@@ -1274,31 +1243,31 @@ export class LoanService {
 
   async disburseFineractLoan(loanId: string, staffUserId: string) {
     const loan = await this.loans.findOne({ _id: loanId }).exec();
-    if (!loan) throw new NotFoundException('Loan not found');
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
     if (loan.status !== 'FUNDED') {
-      throw new BadRequestException('Loan must be in FUNDED state to disburse');
+      throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
     }
     if (loan.fundedAmount.toString() !== loan.amount.toString()) {
-      throw new BadRequestException('Funding integrity check failed');
+      throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
 
     const contract = await this.contracts
       .findOne({ loanId: String(loan._id), type: 'LOAN' })
       .exec();
     if (!contract || contract.status !== 'ACTIVE') {
-      throw new BadRequestException(
-        'An ACTIVE contract is required before disbursement',
-      );
+      throw new AppException(ErrorCode.CONTRACT_STATE_INVALID, {
+        message: 'An ACTIVE contract is required before disbursement',
+      });
     }
 
     if (
       !loan.fineractLoanId ||
       loan.fineractProvisioningStatus !== 'PROVISIONED'
     ) {
-      throw new BadRequestException(
-        'Loan must be successfully provisioned in Fineract core first',
-      );
+      throw new AppException(ErrorCode.LOAN_NOT_PROVISIONED, {
+        message: 'Loan must be successfully provisioned in Fineract core first',
+      });
     }
 
     if (loan.fineractDisbursementStatus === 'DISBURSED') {
@@ -1337,13 +1306,13 @@ export class LoanService {
         currentLoan &&
         currentLoan.fineractDisbursementStatus === 'DISBURSING'
       ) {
-        throw new BadRequestException(
-          'Loan is currently being disbursed by another process',
-        );
+        throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+          message: 'Loan is currently being disbursed by another process',
+        });
       }
-      throw new BadRequestException(
-        'Loan cannot be disbursed due to invalid state',
-      );
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Loan cannot be disbursed due to invalid state',
+      });
     }
     const activeLoan = lockedLoan;
 
@@ -1352,7 +1321,7 @@ export class LoanService {
       if (!client) {
         activeLoan.fineractDisbursementStatus = 'FAILED';
         await activeLoan.save();
-        throw new BadRequestException('Fineract client not found');
+        throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
       }
 
       const ownsAccount = await this.fineract.verifySavingsAccountOwnership(
@@ -1362,9 +1331,7 @@ export class LoanService {
       if (!ownsAccount) {
         activeLoan.fineractDisbursementStatus = 'FAILED';
         await activeLoan.save();
-        throw new BadRequestException(
-          'Receiving account is invalid or not owned by borrower',
-        );
+        throw new AppException(ErrorCode.LOAN_RECEIVING_ACCOUNT_INVALID);
       }
     }
 
@@ -1374,17 +1341,17 @@ export class LoanService {
     } catch (e) {
       activeLoan.fineractDisbursementStatus = 'FAILED';
       await activeLoan.save();
-      throw new ServiceUnavailableException(
-        'Cannot verify loan status in core banking',
-      );
+      throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
+        message: 'Cannot verify loan status in core banking',
+      });
     }
 
     if (!coreLoan) {
       activeLoan.fineractDisbursementStatus = 'FAILED';
       await activeLoan.save();
-      throw new InternalServerErrorException(
-        'Core loan not found for mapped ID',
-      );
+      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
+        message: 'Core loan not found for mapped ID',
+      });
     }
 
     const statusCode = coreLoan.status?.code;
@@ -1396,7 +1363,7 @@ export class LoanService {
     ) {
       activeLoan.fineractDisbursementStatus = 'FAILED';
       await activeLoan.save();
-      throw new BadRequestException('CORE_LOAN_STATE_INVALID');
+      throw new AppException(ErrorCode.CORE_LOAN_STATE_INVALID);
     }
 
     const formatDate = (d: Date) => {
@@ -1475,9 +1442,9 @@ export class LoanService {
           metadata: { error: err.message },
         },
       ]);
-      throw new InternalServerErrorException(
-        'Disbursement failed in Fineract core',
-      );
+      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
+        message: 'Disbursement failed in Fineract core',
+      });
     }
 
     let finalCoreLoan: any = null;
@@ -1486,17 +1453,17 @@ export class LoanService {
     } catch (e) {
       activeLoan.fineractDisbursementStatus = 'FAILED';
       await activeLoan.save();
-      throw new ServiceUnavailableException(
-        'Cannot verify final loan status in core banking after disbursement',
-      );
+      throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
+        message: 'Cannot verify final loan status in core banking after disbursement',
+      });
     }
 
     if (!finalCoreLoan || finalCoreLoan.summary?.principalOutstanding == null) {
       activeLoan.fineractDisbursementStatus = 'FAILED';
       await activeLoan.save();
-      throw new InternalServerErrorException(
-        'Fineract servicing outstanding is unavailable',
-      );
+      throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
+        message: 'Fineract servicing outstanding is unavailable',
+      });
     }
 
     activeLoan.status = 'ACTIVE';
@@ -1537,7 +1504,7 @@ export class LoanService {
   async getOfficialRepaymentSchedule(loanId: string, borrowerId: string) {
     const loan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
     if (!loan) {
-      throw new NotFoundException('Loan not found');
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
     if (
       loan.status !== 'ACTIVE' &&
@@ -1545,12 +1512,12 @@ export class LoanService {
       loan.status !== 'REPAID' &&
       loan.status !== 'SETTLED'
     ) {
-      throw new BadRequestException(
-        'Loan is not active. No official schedule available.',
-      );
+      throw new AppException(ErrorCode.LOAN_NOT_ACTIVE, {
+        message: 'Loan is not active. No official schedule available.',
+      });
     }
     if (!loan.fineractLoanId) {
-      throw new BadRequestException('Loan is not provisioned in core banking.');
+      throw new AppException(ErrorCode.LOAN_NOT_PROVISIONED);
     }
 
     try {
@@ -1560,9 +1527,9 @@ export class LoanService {
       }
       return coreLoan;
     } catch (e) {
-      throw new ServiceUnavailableException(
-        'Cannot fetch official schedule from core banking',
-      );
+      throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
+        message: 'Cannot fetch official schedule from core banking',
+      });
     }
   }
 
@@ -1650,13 +1617,13 @@ export class LoanService {
   ) {
     const loan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
     if (!loan) {
-      throw new NotFoundException('Loan not found');
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
     if (loan.status !== 'ACTIVE' && loan.status !== 'OVERDUE') {
-      throw new BadRequestException('Loan is not active');
+      throw new AppException(ErrorCode.LOAN_NOT_ACTIVE);
     }
     if (!loan.fineractLoanId) {
-      throw new BadRequestException('Loan is not provisioned in core banking.');
+      throw new AppException(ErrorCode.LOAN_NOT_PROVISIONED);
     }
 
     let payment = await this.payments
@@ -1712,19 +1679,16 @@ export class LoanService {
       this.logger.error(`Repayment failed for ${loanId}`, e);
       payment.status = 'FAILED';
       await payment.save();
-      throw new InternalServerErrorException(
-        'Repayment transaction failed in core banking',
-      );
+      throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
+        message: 'Repayment transaction failed in core banking',
+      });
     }
   }
 
   async scheduleForBorrower(borrowerId: string, loanId: string) {
     const loan = await this.loans.findOne({ borrowerId, id: loanId }).exec();
     if (!loan) {
-      throw new NotFoundException({
-        error: 'LOAN_NOT_FOUND',
-        message: 'Loan was not found',
-      });
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
     return this.reducingBalance.calculate(
       decimalToSafeNumber(loan.amount),
@@ -1762,9 +1726,9 @@ export class LoanService {
     );
 
     if (!loan) {
-      throw new BadRequestException(
-        'Loan is not eligible for approval or was concurrently modified.',
-      );
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Loan is not eligible for approval or was concurrently modified.',
+      });
     }
 
     await this.auditLogs.create({
@@ -1784,7 +1748,9 @@ export class LoanService {
 
   async rejectLoan(loanId: string, reviewerId: string, reason: string) {
     if (!reason || reason.trim().length === 0) {
-      throw new BadRequestException('Rejection reason is required.');
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: 'Rejection reason is required.',
+      });
     }
 
     const loan = await this.loans.findOneAndUpdate(
@@ -1805,9 +1771,9 @@ export class LoanService {
     );
 
     if (!loan) {
-      throw new BadRequestException(
-        'Loan is not eligible for rejection or was concurrently modified.',
-      );
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Loan is not eligible for rejection or was concurrently modified.',
+      });
     }
 
     await this.auditLogs.create({
@@ -1839,9 +1805,9 @@ export class LoanService {
     );
 
     if (!loan) {
-      throw new BadRequestException(
-        'Loan is not eligible for funding (must be APPROVED).',
-      );
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Loan is not eligible for funding (must be APPROVED).',
+      });
     }
 
     await this.auditLogs.create({

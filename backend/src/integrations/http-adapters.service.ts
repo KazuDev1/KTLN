@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { createLogger } from '@common/logger';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -22,6 +18,8 @@ import {
   IdentityUser,
 } from './integration.types';
 import { ObjectStorageService } from './object-storage.service';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 interface KeycloakTokenResponse {
   access_token: string;
@@ -399,17 +397,11 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
   }
 
   private rejected(): never {
-    throw new BadRequestException({
-      error: 'EKYC_PROVIDER_REJECTED',
-      message: 'Dá»¯ liá»‡u eKYC khÃ´ng Ä‘áº¡t yÃªu cáº§u xÃ¡c minh',
-    });
+    throw new AppException(ErrorCode.EKYC_PROVIDER_REJECTED);
   }
 
-  private ekycUnavailableUnused(): ServiceUnavailableException {
-    return new ServiceUnavailableException({
-      error: 'EKYC_PROVIDER_UNAVAILABLE',
-      message: 'KhÃ´ng thá»ƒ káº¿t ná»‘i dá»‹ch vá»¥ eKYC ná»™i bá»™',
-    });
+  private ekycUnavailableUnused(): AppException {
+    return new AppException(ErrorCode.EKYC_PROVIDER_UNAVAILABLE);
   }
 
   private required(key: string): string {
@@ -431,11 +423,8 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
   }
   private unavailable(
     message = 'External service is unavailable',
-  ): ServiceUnavailableException {
-    return new ServiceUnavailableException({
-      error: 'KEYCLOAK_UNAVAILABLE',
-      message,
-    });
+  ): AppException {
+    return new AppException(ErrorCode.KEYCLOAK_UNAVAILABLE, { message });
   }
 }
 
@@ -490,10 +479,7 @@ export class FineractHttpClient implements FineractClientApi {
       this.logger.error(
         `[Fineract schedule validation] ${JSON.stringify({ diagnostics })}`,
       );
-      throw new BadRequestException({
-        error: 'FINERACT_SCHEDULE_VALIDATION_FAILED',
-        message: 'Core banking rejected the loan schedule parameters.',
-      });
+      throw new AppException(ErrorCode.FINERACT_SCHEDULE_VALIDATION_FAILED);
     }
     if (!response.ok) {
       const errorText = await response.text();
@@ -932,11 +918,8 @@ export class FineractHttpClient implements FineractClientApi {
     if (!value) throw this.unavailable(`Thiếu cấu hình ${key}`);
     return value;
   }
-  private unavailable(message: string): ServiceUnavailableException {
-    return new ServiceUnavailableException({
-      error: 'FINERACT_UNAVAILABLE',
-      message,
-    });
+  private unavailable(message: string): AppException {
+    return new AppException(ErrorCode.FINERACT_UNAVAILABLE, { message });
   }
 }
 
@@ -1158,10 +1141,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       },
     );
     if (!response.ok)
-      throw new ServiceUnavailableException({
-        error: 'EKYC_PROVIDER_UNAVAILABLE',
-        message: 'Không thể kết nối nhà cung cấp eKYC',
-      });
+      throw new AppException(ErrorCode.EKYC_PROVIDER_UNAVAILABLE);
     return response.json() as Promise<T>;
   }
 
@@ -1224,8 +1204,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         if (response.status < 500) this.rejected();
       } catch (err) {
         if (
-          err instanceof BadRequestException ||
-          err instanceof ServiceUnavailableException
+          err instanceof AppException
         )
           throw err;
         this.logger.error(
@@ -1279,26 +1258,21 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
   }
 
   private rejected(): never {
-    throw new BadRequestException({
-      error: 'EKYC_PROVIDER_REJECTED',
-      message: 'eKYC verification data was rejected',
-    });
+    throw new AppException(ErrorCode.EKYC_PROVIDER_REJECTED);
   }
 
-  private unavailable(): ServiceUnavailableException {
-    return new ServiceUnavailableException({
-      error: 'EKYC_PROVIDER_UNAVAILABLE',
-      message: 'Internal eKYC service is unavailable',
-    });
+  private unavailable(): AppException {
+    return new AppException(ErrorCode.EKYC_PROVIDER_UNAVAILABLE);
   }
 
   private required(key: string): string {
     const value = process.env[key];
-    if (!value)
-      throw new ServiceUnavailableException({
-        error: 'EKYC_PROVIDER_UNAVAILABLE',
+    if (!value) {
+      throw new AppException(ErrorCode.EKYC_PROVIDER_UNAVAILABLE, {
         message: `Thiếu cấu hình ${key}`,
       });
+    }
     return value;
   }
 }
+

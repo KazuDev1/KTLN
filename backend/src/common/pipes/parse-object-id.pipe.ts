@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
+import { Injectable, PipeTransform } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 @Injectable()
 export class ParseObjectIdPipe implements PipeTransform<
@@ -8,10 +10,7 @@ export class ParseObjectIdPipe implements PipeTransform<
 > {
   transform(value: string): Types.ObjectId {
     if (!Types.ObjectId.isValid(value)) {
-      throw new BadRequestException({
-        error: 'INVALID_OBJECT_ID',
-        message: 'MongoDB ObjectId is invalid',
-      });
+      throw new AppException(ErrorCode.INVALID_OBJECT_ID);
     }
     return new Types.ObjectId(value);
   }

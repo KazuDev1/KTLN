@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -14,6 +14,8 @@ import { LoanProductResponse } from './dto/loan-product.dto';
 import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
 
 import { SubmitLoanDto } from './dto/submit-loan.dto';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 @ApiBearerAuth()
 @ApiTags('Loans')
@@ -23,7 +25,7 @@ export class LoanController {
 
   private assertPublicLoanId(id: string) {
     if (!isUUID(id, '4')) {
-      throw new BadRequestException({ error: 'INVALID_LOAN_ID', message: 'Loan identifier is invalid.' });
+      throw new AppException(ErrorCode.INVALID_LOAN_ID);
     }
   }
 

@@ -9,6 +9,7 @@ import { FineractService } from '@modules/fineract/fineract.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
+import { AppException } from '@common/exceptions/app.exception';
 
 describe('InvestmentService', () => {
   let service: InvestmentService;
@@ -91,7 +92,7 @@ describe('InvestmentService', () => {
           amount: 100000,
           smartOtp: '123456',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(AppException);
     });
 
     it('2. non-APPROVED cannot enter FUNDING (or must be FUNDING to invest)', async () => {
@@ -106,7 +107,7 @@ describe('InvestmentService', () => {
           amount: 100000,
           smartOtp: '123456',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(AppException);
     });
 
     it('15. Investor account ownership checked', async () => {
@@ -128,7 +129,7 @@ describe('InvestmentService', () => {
           smartOtp: '123456',
           sourceSavingsAccountId: 'invalid-acc',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(AppException);
     });
 
     it('8. partial funding succeeds and 9. fundedAmount increments correctly', async () => {

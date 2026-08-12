@@ -1,4 +1,5 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { AppException } from '@common/exceptions/app.exception';
 import { Reflector } from '@nestjs/core';
 import { Permission } from '@common/constants/permission.constant';
 import { Role } from '@common/constants/role.constant';
@@ -52,7 +53,7 @@ describe('Authentication and authorization guards', () => {
           roles: [Role.EMPLOYEE],
         }),
       ),
-    ).toThrow(ForbiddenException);
+    ).toThrow(AppException);
   });
 
   it('rejects API requiring permission when user lacks permission', () => {
@@ -70,6 +71,6 @@ describe('Authentication and authorization guards', () => {
           roles: [Role.ADMIN],
         }),
       ),
-    ).toThrow(ForbiddenException);
+    ).toThrow(AppException);
   });
 });

@@ -19,6 +19,7 @@ import { NotificationService } from '@modules/notification/notification.service'
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { Payment } from '@modules/payment/schemas/payment.schema';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
+import { AppException } from '@common/exceptions/app.exception';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -554,7 +555,7 @@ describe('LoanService', () => {
       ]);
       await expect(
         service.createDraft('user-1', draftInput as any),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(AppException);
     });
 
     it('17. missing maxPrincipal -> LOAN_PRODUCT_CONFIGURATION_INVALID', async () => {
@@ -563,7 +564,7 @@ describe('LoanService', () => {
       ]);
       await expect(
         service.createDraft('user-1', draftInput as any),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(AppException);
     });
 
     it('18. malformed repaymentFrequencyType -> LOAN_PRODUCT_CONFIGURATION_INVALID', async () => {
@@ -575,7 +576,7 @@ describe('LoanService', () => {
       ]);
       await expect(
         service.createDraft('user-1', draftInput as any),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(AppException);
     });
 
     it('18b. Fineract months code from seeded products is accepted', async () => {
@@ -763,11 +764,11 @@ describe('LoanService', () => {
       expect(result.reasons).toContain('ACCOUNT_NOT_ACTIVE');
     });
 
-    it('14. user not found throws NotFoundException', async () => {
+    it('14. user not found throws AppException', async () => {
       userModel.exec.mockResolvedValue(null);
 
       await expect(service.checkEligibility('user-1')).rejects.toThrow(
-        NotFoundException,
+        AppException,
       );
     });
   });

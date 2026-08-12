@@ -6,16 +6,13 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import {
-  BadRequestException,
-  Injectable,
-  OnModuleInit,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
 
 import { createLogger } from '@common/logger';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 const ALLOWED_IMAGE_TYPES = new Map([
   ['image/jpeg', 'jpg'],
@@ -125,7 +122,7 @@ export class ObjectStorageService implements OnModuleInit {
         contentType: result.ContentType ?? 'application/octet-stream',
       };
     } catch (error) {
-      if (error instanceof ServiceUnavailableException) throw error;
+      if (error instanceof AppException) throw error;
       this.logger.error(
         `[MinIO/S3 Storage] Failed to read private eKYC object (Key: ${objectKey}):`,
         error instanceof Error ? error.stack : String(error),
@@ -154,10 +151,7 @@ export class ObjectStorageService implements OnModuleInit {
       file.size > this.maxFileSize ||
       !this.hasExpectedMagicBytes(file.buffer, file.mimetype)
     ) {
-      throw new BadRequestException({
-        error: 'EKYC_FILE_INVALID',
-        message: 'Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP hợp lệ, tối đa 10MB',
-      });
+      throw new AppException(ErrorCode.EKYC_FILE_INVALID);
     }
     return extension;
   }
@@ -204,10 +198,8 @@ export class ObjectStorageService implements OnModuleInit {
     );
   }
 
-  private unavailable(): ServiceUnavailableException {
-    return new ServiceUnavailableException({
-      error: 'EKYC_STORAGE_UNAVAILABLE',
-      message: 'Không thể truy cập kho lưu trữ eKYC riêng tư',
-    });
+  private unavailable(): AppException {
+    return new AppException(ErrorCode.EKYC_STORAGE_UNAVAILABLE);
   }
 }
+
