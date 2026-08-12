@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { BriefcaseBusiness, Compass, Home, ListChecks, UserRound, Gauge, HandCoins } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -19,16 +20,24 @@ function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }:
   const pressAnim = useRef(new Animated.Value(0)).current;
   const isSelected = props.accessibilityState?.selected === true;
 
+  const activeOpacityAnim = useRef(new Animated.Value(isSelected ? 1 : 0)).current;
   const activeScaleAnim = useRef(new Animated.Value(isSelected ? 1.04 : 1.0)).current;
 
   React.useEffect(() => {
-    Animated.spring(activeScaleAnim, {
-      toValue: isSelected ? 1.04 : 1.0,
-      friction: 7,
-      tension: 120,
-      useNativeDriver: true,
-    }).start();
-  }, [isSelected, activeScaleAnim]);
+    Animated.parallel([
+      Animated.timing(activeOpacityAnim, {
+        toValue: isSelected ? 1 : 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.spring(activeScaleAnim, {
+        toValue: isSelected ? 1.04 : 1.0,
+        friction: 7,
+        tension: 120,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [isSelected, activeOpacityAnim, activeScaleAnim]);
 
   const handlePressIn = (e: any) => {
     props.onPressIn?.(e);
@@ -48,18 +57,28 @@ function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }:
     }).start();
   };
 
-  const haloOpacity = pressAnim;
+  const haloOpacity = Animated.add(
+    activeOpacityAnim,
+    pressAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, 0.6],
+    }),
+  ).interpolate({
+    inputRange: [0, 1, 1.6],
+    outputRange: [0, 1, 1],
+  });
+
   const haloScale = pressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.85, 1.0],
+    outputRange: [1.0, 1.08],
   });
 
   const pressScale = pressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1.0, 0.93],
+    outputRange: [1.0, 0.94],
   });
 
-  const haloBgColor = `${theme.primary}18`;
+  const haloBgColor = `${theme.primary}38`;
 
   return (
     <Pressable
@@ -69,23 +88,33 @@ function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }:
       onPress={onPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      style={[style, styles.tabPressable]}
+      style={[
+        style,
+        styles.tabPressable,
+        { paddingTop: 0, paddingBottom: 0, marginTop: 0, marginBottom: 0 },
+      ]}
     >
       <View style={styles.tabContentWrap}>
-        {/* Soft Circular / Oval Halo behind Icon only */}
+        {/* Soft Dome / Bubble Halo behind Icon + Label - Flat Top y=0, Deep Curved Dome Bottom */}
         <Animated.View
           pointerEvents="none"
           style={[
             styles.circularHalo,
             {
-              backgroundColor: haloBgColor,
               opacity: haloOpacity,
               transform: [{ scale: haloScale }],
             },
           ]}
-        />
+        >
+          <Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 60" width="100%">
+            <Path
+              d="M 0,0 L 100,0 L 100,20 C 100,52 75,60 50,60 C 25,60 0,52 0,20 Z"
+              fill={haloBgColor}
+            />
+          </Svg>
+        </Animated.View>
 
-        {/* Tab Icon + Label with smooth press scale (1 -> 0.93) & active scale (1.04) */}
+        {/* Tab Icon + Label with smooth press scale (1 -> 0.94) & active scale (1.04) */}
         <Animated.View
           style={[
             styles.childrenWrap,
@@ -194,22 +223,34 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    paddingTop: 0,
+    paddingBottom: 0,
+    marginTop: 0,
+    marginBottom: 0,
   },
   tabContentWrap: {
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     width: '100%',
+    height: '100%',
+    paddingTop: 0,
+    paddingBottom: 0,
+    overflow: 'hidden',
   },
   circularHalo: {
     position: 'absolute',
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    top: -2,
+    top: -10,
+    bottom: 0,
+    left: '2%',
+    right: '2%',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   childrenWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 1,
   },
 });
