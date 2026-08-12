@@ -72,9 +72,9 @@ export class DevelopmentFineractClient implements FineractClientApi {
     {
       active: true,
       currencyCode: 'VND',
-      id: 'dev-hdbpay-vnd',
+      id: 'dev-hdbp-vnd',
       name: 'HD Bank Payment Account',
-      shortName: 'HDBPAY',
+      shortName: 'HDBP',
     },
   ];
   private readonly loanProducts: FineractLoanProduct[] = [

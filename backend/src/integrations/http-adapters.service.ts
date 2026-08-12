@@ -562,7 +562,7 @@ export class FineractHttpClient implements FineractClientApi {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=activate&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
-        body: JSON.stringify({ activationDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
+        body: JSON.stringify({ activatedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
         headers: this.headers(),
         method: 'POST',
       },

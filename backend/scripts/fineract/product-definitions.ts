@@ -16,7 +16,7 @@
 
 export const SIMULATED_BANK_SAVINGS_PRODUCT = {
   name: 'HD Bank Payment Account',
-  shortName: 'HDBPAY',
+  shortName: 'HDBP',
   description:
     'Simulated HD Bank payment account for P2P users (DEV only)',
   currencyCode: 'VND',

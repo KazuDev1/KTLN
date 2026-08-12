@@ -3,7 +3,7 @@ export const SIMULATED_BANK = {
   name: 'HD Bank',
   simulated: true,
   provider: 'FINERACT_SIMULATION',
-  productShortName: 'HDBPAY',
+  productShortName: 'HDBP',
   currency: 'VND',
 } as const;
 

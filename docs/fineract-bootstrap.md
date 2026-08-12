@@ -8,7 +8,7 @@ After running this script, the Fineract tenant will have:
 
 | Type | Product Name | ShortName | Purpose |
 |---|---|---|---|
-| **Savings** | HD Bank Payment Account | HDBPAY | Simulated VND payment account |
+| **Savings** | HD Bank Payment Account | HDBP | Simulated VND payment account |
 | **Loan** | P2P Consumer Loan | P2PC | All consumer loan purposes (EDUCATION, MEDICAL, etc.) |
 
 ## Prerequisites
@@ -132,7 +132,7 @@ system does not connect to HD Bank, Open Banking, MoMo, or any real bank API.
 Fineract is the simulated core banking system.
 
 The account-linking flow resolves the savings product by the deterministic
-short name `HDBPAY` and currency `VND`. It never selects the first product
+short name `HDBP` and currency `VND`. It never selects the first product
 returned by Fineract. Seed it idempotently with:
 
 ```bash

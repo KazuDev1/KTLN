@@ -17,7 +17,8 @@ import {
 describe('Product Definitions', () => {
   it('defines the simulated HD Bank VND product with a stable short name', () => {
     expect(SIMULATED_BANK_SAVINGS_PRODUCT.name).toBe('HD Bank Payment Account');
-    expect(SIMULATED_BANK_SAVINGS_PRODUCT.shortName).toBe('HDBPAY');
+    expect(SIMULATED_BANK_SAVINGS_PRODUCT.shortName).toBe('HDBP');
+    expect(SIMULATED_BANK_SAVINGS_PRODUCT.shortName.length).toBeLessThanOrEqual(4);
     expect(SIMULATED_BANK_SAVINGS_PRODUCT.currencyCode).toBe('VND');
   });
 
@@ -179,4 +180,3 @@ describe('Idempotency Logic', () => {
 
 
 });
-
