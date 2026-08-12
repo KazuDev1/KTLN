@@ -137,8 +137,7 @@ export default function AppTabsLayout() {
         name="credit-score"
         options={{
           href: isBorrower ? '/credit-score' : null,
-          title: t('tabs.creditScore' as any) || 'Điểm tín dụng',
-          tabBarLabel: 'Tín dụng',
+          title: 'Tín dụng',
           tabBarIcon: ({ color, size }) => <Gauge color={color} size={size} />,
         }}
       />
@@ -175,10 +174,10 @@ const styles = StyleSheet.create({
   circularHalo: {
     alignSelf: 'center',
     borderRadius: 999,
-    height: 44,
+    height: 48,
     position: 'absolute',
-    top: -5,
-    width: 72,
+    top: -7,
+    width: 84,
   },
   childrenWrap: {
     alignItems: 'center',
