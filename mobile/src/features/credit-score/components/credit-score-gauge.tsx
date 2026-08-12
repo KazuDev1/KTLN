@@ -1,9 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Animated, Easing } from 'react-native';
-import Svg, { Path, Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { useIsFocused } from '@react-navigation/native';
+
 import { AppText } from '@/components/ui/app-text';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+let isReducedMotionGlobal = false;
+AccessibilityInfo.isReduceMotionEnabled()
+  .then((enabled) => {
+    isReducedMotionGlobal = enabled;
+  })
+  .catch(() => {});
 
 interface CreditScoreGaugeProps {
   score: number;
@@ -12,6 +21,7 @@ interface CreditScoreGaugeProps {
 }
 
 export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGaugeProps) {
+  const isFocused = useIsFocused();
   const animatedValue = useRef(new Animated.Value(0)).current;
   const [displayScore, setDisplayScore] = useState(minScore);
 
@@ -28,18 +38,20 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
   const radius = 95;
 
   // 3. Gauge Arc Geometry: 220 degree arc centered vertically at Top (0deg)
-  // Start: -110deg (bottom-left), End: +110deg (bottom-right)
   const startAngle = -110;
   const endAngle = 110;
   const totalAngle = endAngle - startAngle; // 220 deg
 
-  const polarToCartesian = (angleInDegrees: number) => {
-    const angleInRadians = (angleInDegrees * Math.PI) / 180.0;
-    return {
-      x: cx + radius * Math.sin(angleInRadians),
-      y: cy - radius * Math.cos(angleInRadians),
-    };
-  };
+  const polarToCartesian = useCallback(
+    (angleInDegrees: number) => {
+      const angleInRadians = (angleInDegrees * Math.PI) / 180.0;
+      return {
+        x: cx + radius * Math.sin(angleInRadians),
+        y: cy - radius * Math.cos(angleInRadians),
+      };
+    },
+    [cx, cy, radius],
+  );
 
   const createArcPath = (start: number, end: number) => {
     const startPt = polarToCartesian(start);
@@ -52,45 +64,64 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
   const arcLength = (totalAngle / 360) * (2 * Math.PI * radius);
 
   // 4. Dynamic Indicator Marker Position on Arc Stroke
-  const [indicatorPos, setIndicatorPos] = useState(polarToCartesian(startAngle));
+  const [indicatorPos, setIndicatorPos] = useState(() => polarToCartesian(startAngle));
 
   useEffect(() => {
-    animatedValue.setValue(0);
-    const anim = Animated.timing(animatedValue, {
-      toValue: 1, // Animate from 0 to 1 for normalized interpolation
-      duration: 1200,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    });
+    if (!isFocused) return;
 
-    const listenerId = animatedValue.addListener(({ value }) => {
-      // Synchronized Counter Animation
-      const currentScore = Math.round(minScore + value * (score - minScore));
-      setDisplayScore(currentScore);
+    let listenerId: string | undefined;
+    let anim: Animated.CompositeAnimation | undefined;
 
-      // Synchronized Marker Position Animation directly on SVG Arc path
-      const currentAngle = startAngle + value * (targetRatio * totalAngle);
-      setIndicatorPos(polarToCartesian(currentAngle));
-    });
+    if (isReducedMotionGlobal) {
+      animatedValue.setValue(1);
+      setDisplayScore(score);
+      setIndicatorPos(polarToCartesian(startAngle + targetRatio * totalAngle));
+    } else {
+      animatedValue.setValue(0);
+      setDisplayScore(minScore);
+      setIndicatorPos(polarToCartesian(startAngle));
 
-    anim.start();
+      listenerId = animatedValue.addListener(({ value }) => {
+        // Synchronized Counter Animation
+        const currentScore = Math.round(minScore + value * (score - minScore));
+        setDisplayScore(currentScore);
+
+        // Synchronized Marker Position Animation directly on SVG Arc path
+        const currentAngle = startAngle + value * (targetRatio * totalAngle);
+        setIndicatorPos(polarToCartesian(currentAngle));
+      });
+
+      anim = Animated.timing(animatedValue, {
+        toValue: 1,
+        duration: 900,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      });
+
+      anim.start();
+    }
 
     return () => {
-      animatedValue.removeListener(listenerId);
+      if (anim) {
+        anim.stop();
+      }
+      if (listenerId) {
+        animatedValue.removeListener(listenerId);
+      }
     };
-  }, [score, minScore, maxScore, targetRatio]);
+  }, [isFocused, score, minScore, maxScore, targetRatio, startAngle, totalAngle, animatedValue, polarToCartesian]);
 
   return (
     <View style={styles.outerContainer}>
       <View style={styles.gaugeWrapper}>
         {/* Layer 1 & 2: SVG Arc Layer & Marker Layer */}
         <Svg
-          width="100%"
           height="100%"
           viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
+          width="100%"
         >
           <Defs>
-            <LinearGradient id="creditScoreGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <LinearGradient id="creditScoreGradient" x1="0%" x2="100%" y1="0%" y2="0%">
               <Stop offset="0%" stopColor="#8B5CF6" />
               <Stop offset="50%" stopColor="#6D3CFF" />
               <Stop offset="100%" stopColor="#4F46E5" />
@@ -102,8 +133,8 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             d={arcPath}
             fill="none"
             stroke="#E9E6F8"
-            strokeWidth={strokeWidth}
             strokeLinecap="round"
+            strokeWidth={strokeWidth}
           />
 
           {/* Active Progress Arc */}
@@ -111,27 +142,27 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             d={arcPath}
             fill="none"
             stroke="url(#creditScoreGradient)"
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
             strokeDasharray={`${arcLength}, ${arcLength}`}
             strokeDashoffset={animatedValue.interpolate({
               inputRange: [0, 1],
               outputRange: [arcLength, arcLength * (1 - targetRatio)],
             })}
+            strokeLinecap="round"
+            strokeWidth={strokeWidth}
           />
 
           {/* Marker Circle Dot on Arc (100% Synchronized with progress arc tip) */}
           <Circle
             cx={indicatorPos.x}
             cy={indicatorPos.y}
-            r={7.5}
             fill="#FFFFFF"
+            r={7.5}
             stroke="#6D3CFF"
             strokeWidth={2.5}
           />
         </Svg>
 
-        {/* Layer 3: Center Overlay Content (Safe zone below arc top) */}
+        {/* Layer 3: Center Overlay Content */}
         <View style={styles.centerContentOverlay}>
           <AppText style={styles.subTitleText}>
             ĐIỂM HIỆN TẠI

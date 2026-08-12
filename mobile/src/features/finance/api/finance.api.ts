@@ -11,6 +11,7 @@ export type ApiBankAccount = {
   id: string;
   bankCode: string;
   bankName: string;
+  accountNo?: string;
   accountNoMasked: string;
   currency: string;
   status: string;

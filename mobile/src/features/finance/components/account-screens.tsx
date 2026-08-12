@@ -27,7 +27,7 @@ import {
   WalletCards,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Switch, TouchableOpacity, View, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,6 +50,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { radii, spacing, typography, iconSizes } from '@/theme/tokens';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
+import { getCurrentDeviceInfo } from '@/features/auth/utils/device-info';
 import { LinkedBankAccountScreen } from '@/features/finance/components/linked-bank-account-screen';
 
 function UnsupportedFeature({ title, message }: { title: string; message: string }) {
@@ -229,6 +230,25 @@ export function ProfileSkeleton() {
   );
 }
 
+function formatDob(dateStr?: string | null): string {
+  if (!dateStr) return 'Chưa cập nhật';
+  const trimmed = dateStr.trim();
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return trimmed;
+  const matchIso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, yyyy, mm, dd] = matchIso;
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  const d = new Date(trimmed);
+  if (!isNaN(d.getTime())) {
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  return trimmed;
+}
+
 export function ProfileScreen() {
   const router = useRouter();
   const theme = useTheme();
@@ -238,6 +258,19 @@ export function ProfileScreen() {
   const clearSession = useAuthStore((state) => state.clearSession);
   const profile = useEkycStore((state) => state.profile);
   const isEkycHydrated = useEkycStore((state) => state.isHydrated);
+
+  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.3, duration: 600, useNativeDriver: true }),
+      ]),
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [pulseAnim]);
 
   async function logout() {
     await authService.logout();
@@ -268,21 +301,29 @@ export function ProfileScreen() {
       icon: <Contact color="#6B7280" size={iconSizes.lg} />,
       label: 'Họ và tên',
       value: profile?.fullName || 'Chưa cập nhật',
+      skeletonWidth: 150,
+      isMultiline: false,
     },
     {
       icon: <Phone color="#6B7280" size={iconSizes.lg} />,
       label: 'Số điện thoại',
       value: currentUser?.phoneNumber || 'Chưa cập nhật',
+      skeletonWidth: 120,
+      isMultiline: false,
     },
     {
       icon: <IdCard color="#6B7280" size={iconSizes.lg} />,
       label: 'CMND/CCCD',
       value: profile?.citizenId || 'Chưa cập nhật',
+      skeletonWidth: 120,
+      isMultiline: false,
     },
     {
       icon: <Calendar color="#6B7280" size={iconSizes.lg} />,
       label: 'Ngày sinh',
-      value: profile?.dateOfBirth || 'Chưa cập nhật',
+      value: formatDob(profile?.dateOfBirth),
+      skeletonWidth: 90,
+      isMultiline: false,
     },
     {
       icon: <Users color="#6B7280" size={iconSizes.lg} />,
@@ -292,11 +333,15 @@ export function ProfileScreen() {
           ? 'Nam'
           : 'Nữ'
         : 'Chưa cập nhật',
+      skeletonWidth: 50,
+      isMultiline: false,
     },
     {
       icon: <Home color="#6B7280" size={iconSizes.lg} />,
       label: 'Địa chỉ thường trú',
       value: profile?.permanentAddress || 'Chưa cập nhật',
+      skeletonWidth: 180,
+      isMultiline: true,
     },
   ];
 
@@ -332,15 +377,7 @@ export function ProfileScreen() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (!isAuthHydrated || !isEkycHydrated || isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style="light" />
-        <GradientHeader subtitle="Quản lý thông tin tài khoản và xác minh eKYC" title="Hồ sơ cá nhân" />
-        <ProfileSkeleton />
-      </View>
-    );
-  }
+  const isDataLoading = !isAuthHydrated || !isEkycHydrated || isLoading;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -406,20 +443,34 @@ export function ProfileScreen() {
                   </AppText>
                 </View>
               </View>
-              <View
-                style={{
-                  backgroundColor: `${ekycStatusColor}18`,
-                  borderColor: ekycStatusColor,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                }}
-              >
-                <AppText style={{ color: ekycStatusColor, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
-                  {ekycStatusText}
-                </AppText>
-              </View>
+
+              {/* Status Badge or Skeleton */}
+              {isDataLoading ? (
+                <Animated.View
+                  style={{
+                    backgroundColor: theme.border,
+                    borderRadius: 12,
+                    height: 24,
+                    opacity: pulseAnim,
+                    width: 84,
+                  }}
+                />
+              ) : (
+                <View
+                  style={{
+                    backgroundColor: `${ekycStatusColor}18`,
+                    borderColor: ekycStatusColor,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                  }}
+                >
+                  <AppText style={{ color: ekycStatusColor, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                    {ekycStatusText}
+                  </AppText>
+                </View>
+              )}
             </View>
 
             {/* Solid separator below header */}
@@ -442,20 +493,58 @@ export function ProfileScreen() {
                       {row.label}
                     </AppText>
                   </View>
-                  <AppText
-                    style={{
-                      color: row.value === 'Chưa cập nhật' || row.value === 'Chưa liên kết' ? '#9CA3AF' : theme.foreground,
-                      fontSize: typography.fontSize.sm,
-                      fontWeight: '600',
-                      flex: 1,
-                      textAlign: 'right',
-                      marginLeft: 16,
-                    }}
-                    numberOfLines={2}
-                    variant="bodyStrong"
-                  >
-                    {row.value}
-                  </AppText>
+
+                  {/* Value or Data-Only Skeleton */}
+                  {isDataLoading ? (
+                    row.isMultiline ? (
+                      <View style={{ alignItems: 'flex-end', gap: 4, marginLeft: 16 }}>
+                        <Animated.View
+                          style={{
+                            backgroundColor: theme.border,
+                            borderRadius: 7,
+                            height: 14,
+                            opacity: pulseAnim,
+                            width: 170,
+                          }}
+                        />
+                        <Animated.View
+                          style={{
+                            backgroundColor: theme.border,
+                            borderRadius: 7,
+                            height: 14,
+                            opacity: pulseAnim,
+                            width: 100,
+                          }}
+                        />
+                      </View>
+                    ) : (
+                      <Animated.View
+                        style={{
+                          backgroundColor: theme.border,
+                          borderRadius: 8,
+                          height: 16,
+                          marginLeft: 16,
+                          opacity: pulseAnim,
+                          width: row.skeletonWidth,
+                        }}
+                      />
+                    )
+                  ) : (
+                    <AppText
+                      style={{
+                        color: row.value === 'Chưa cập nhật' || row.value === 'Chưa liên kết' ? '#9CA3AF' : theme.foreground,
+                        fontSize: typography.fontSize.sm,
+                        fontWeight: '600',
+                        flex: 1,
+                        textAlign: 'right',
+                        marginLeft: 16,
+                      }}
+                      numberOfLines={2}
+                      variant="bodyStrong"
+                    >
+                      {row.value}
+                    </AppText>
+                  )}
                 </View>
                 {index < infoRows.length - 1 ? (
                   <View
@@ -1009,6 +1098,11 @@ export function SecurityScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { t } = useI18n();
+  const currentDevice = getCurrentDeviceInfo({
+    android: t('settings.security.devices.fallbackAndroid'),
+    ios: t('settings.security.devices.fallbackIos'),
+    unknown: t('settings.security.devices.fallbackUnknown'),
+  });
   const [isBiometricLoginEnabled, setIsBiometricLoginEnabled] = useState(false);
   const [isBiometricAvailable, setIsBiometricAvailable] = useState(false);
   const [biometricTx, setBiometricTx] = useState(false);
@@ -1338,11 +1432,19 @@ export function SecurityScreen() {
                 paddingVertical: 8,
               }}
             >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 10 }}>
                 <Smartphone color="#6B7280" size={iconSizes.lg} />
-                <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
-                  {t('settings.security.devices.currentDevice')}
-                </AppText>
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: typography.fontSize.sm, fontWeight: '600' }} variant="bodyStrong">
+                    {currentDevice.displayName}
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
+                    {[currentDevice.osName, currentDevice.osVersion].filter(Boolean).join(' ')}
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
+                    {t('settings.security.devices.thisDevice')}
+                  </AppText>
+                </View>
               </View>
               <View
                 style={{

@@ -28,7 +28,9 @@ import {
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { EkycProfile, EkycStatus, EkycStep, isEkycComplete } from '@/features/ekyc/types/ekyc.types';
 import { getEkycRoute, getStepRoute } from '@/features/ekyc/utils/ekyc-route';
+import { formatRelativeTime } from '@/features/ekyc/utils/format-relative-time';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n/i18n-provider';
 
 function useEkycContext() {
   const profile = useEkycStore((state) => state.profile);
@@ -982,6 +984,7 @@ export function EkycPendingScreen() {
 
 export function EkycApprovedScreen() {
   const { profile, router, syncAuthStatus } = useEkycContext();
+  const { locale, t } = useI18n();
   if (!profile) return <EkycLoading />;
   return (
     <EkycStepLayout step="consent" title="Xác minh hoàn tất">
@@ -990,7 +993,16 @@ export function EkycApprovedScreen() {
         <CheckCircle2 size={42} />
         <AppText variant="bodyStrong">{profile.fullName}</AppText>
         <AppText color="mutedForeground" variant="caption">
-          Được duyệt lúc: {profile.reviewedAt ? new Date(profile.reviewedAt).toLocaleString('vi-VN') : 'Vừa xong'}
+          Được duyệt lúc: {formatRelativeTime(
+            profile.approvedAt,
+            {
+              hoursAgo: t('ekycDates.hoursAgo'),
+              justNow: t('ekycDates.justNow'),
+              minutesAgo: t('ekycDates.minutesAgo'),
+              unknown: t('ekycDates.unknown'),
+            },
+            locale,
+          )}
         </AppText>
       </InfoCard>
       <AppButton

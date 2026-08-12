@@ -111,6 +111,12 @@
     "profile": "Profile",
     "creditScore": "Credit Score"
   },
+  "ekycDates": {
+    "justNow": "Just now",
+    "minutesAgo": "minutes ago",
+    "hoursAgo": "hours ago",
+    "unknown": "Updating"
+  },
   "creditScore": {
     "yourScore": "Your credit score",
     "currentLimit": "Current borrowing limit",
@@ -188,7 +194,10 @@
       "devices": {
         "title": "Device Management",
         "subtitle": "Devices connected to account",
-        "currentDevice": "Current Device",
+        "thisDevice": "This device",
+        "fallbackAndroid": "Android device",
+        "fallbackIos": "iOS device",
+        "fallbackUnknown": "Current device",
         "active": "Active"
       },
       "changePassword": {

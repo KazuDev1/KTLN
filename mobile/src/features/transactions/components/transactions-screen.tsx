@@ -16,6 +16,7 @@ import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { iconSizes, typography } from '@/theme/tokens';
 
 // --- MOCK DATA ---
 type TransactionType = 'DEPOSIT' | 'WITHDRAW' | 'LOAN_DISBURSEMENT' | 'LOAN_REPAYMENT';
@@ -184,9 +185,9 @@ export function TransactionsScreen() {
   const renderAmount = (tx: Transaction) => {
     const isPositive = tx.type === 'DEPOSIT' || tx.type === 'LOAN_DISBURSEMENT';
     const prefix = isPositive ? '+' : '-';
-    const color = isPositive ? theme.success : theme.foreground;
+    const color = isPositive ? theme.success : theme.destructive;
     return (
-      <AppText style={{ color, fontSize: 14, fontWeight: '700' }}>
+      <AppText style={{ color, fontSize: typography.fontSize.sm, fontWeight: '600' }}>
         {prefix}
         {formatVnd(tx.amount)}
       </AppText>
@@ -244,7 +245,7 @@ export function TransactionsScreen() {
                     <View style={{ flex: 1, gap: 2 }}>
                       {/* Row 1: Title and Amount */}
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <AppText style={{ flex: 1, fontSize: 14, fontWeight: '600', marginRight: 8 }} variant="bodyStrong">
+                        <AppText style={{ flex: 1, color: '#000000', fontSize: typography.fontSize.sm, fontWeight: '600', marginRight: 8 }} variant="bodyStrong">
                           {tx.title}
                         </AppText>
                         {renderAmount(tx)}
@@ -252,17 +253,17 @@ export function TransactionsScreen() {
                       
                       {/* Row 2: Time and Balance */}
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
+                        <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
                           {timeString} - {d.getDate().toString().padStart(2, '0')}/{(d.getMonth() + 1).toString().padStart(2, '0')}
                         </AppText>
-                        <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
+                        <AppText style={{ color: '#000000', fontSize: typography.fontSize.xs, fontWeight: '500' }}>
                           Số dư: {formatVnd(tx.balanceAfterTx)}
                         </AppText>
                       </View>
 
                       {/* Row 3: Category Chip */}
                       <View style={{ alignSelf: 'flex-start', backgroundColor: theme.border, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, marginTop: 0 }}>
-                        <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '600' }}>
+                        <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '600' }}>
                           {tx.category}
                         </AppText>
                       </View>
@@ -290,7 +291,7 @@ export function TransactionsScreen() {
           {!isLoading && filteredTransactions.length === 0 && (
             <View style={{ padding: 32, alignItems: 'center', opacity: 0.5 }}>
               <Filter color={theme.mutedForeground} size={32} />
-              <AppText style={{ marginTop: 12, fontSize: 14 }} color="mutedForeground">
+              <AppText style={{ marginTop: 12, fontSize: typography.fontSize.sm }} color="mutedForeground">
                 Không tìm thấy giao dịch nào
               </AppText>
             </View>

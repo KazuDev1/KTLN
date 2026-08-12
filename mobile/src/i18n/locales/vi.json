@@ -111,6 +111,12 @@
     "profile": "Tài khoản",
     "creditScore": "Điểm tín dụng"
   },
+  "ekycDates": {
+    "justNow": "Vừa xong",
+    "minutesAgo": "phút trước",
+    "hoursAgo": "giờ trước",
+    "unknown": "Đang cập nhật"
+  },
   "creditScore": {
     "yourScore": "Điểm tín dụng của bạn",
     "currentLimit": "Hạn mức vay hiện tại",
@@ -188,7 +194,10 @@
       "devices": {
         "title": "Quản lý thiết bị",
         "subtitle": "Thiết bị đang kết nối tài khoản",
-        "currentDevice": "Thiết bị hiện tại",
+        "thisDevice": "Thiết bị này",
+        "fallbackAndroid": "Thiết bị Android",
+        "fallbackIos": "Thiết bị iOS",
+        "fallbackUnknown": "Thiết bị hiện tại",
         "active": "Đang hoạt động"
       },
       "changePassword": {

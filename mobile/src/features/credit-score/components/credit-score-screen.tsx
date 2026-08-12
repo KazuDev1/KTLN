@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Gauge, ShieldCheck, ShieldAlert, HelpCircle } from 'lucide-react-native';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import { AppText } from '@/components/ui/app-text';
-import { ErrorState, LoadingState, InfoCard, ProgressBar, StatCard } from '@/components/finance/finance-ui';
+import { ErrorState } from '@/components/finance/finance-ui';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
@@ -84,7 +84,6 @@ export function CreditScoreScreen() {
   const { t } = useI18n();
   const { data, loading, error, refetch } = useCreditScore();
   const router = useRouter();
-  const progress = data ? Math.max(0, Math.min(1, (data.score - data.minScore) / (data.maxScore - data.minScore))) : 0;
   const EligibleIcon = data?.eligibleForNewLoan ? ShieldCheck : ShieldAlert;
 
   return (

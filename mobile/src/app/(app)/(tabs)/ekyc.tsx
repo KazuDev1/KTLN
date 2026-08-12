@@ -16,14 +16,36 @@ import { StatusBar } from 'expo-status-bar';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { TabScreenTransition } from '@/components/ui/tab-screen-transition';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
 import { EkycIntroductionScreen } from '@/features/ekyc/components/ekyc-flow-screens';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { getEkycRoute } from '@/features/ekyc/utils/ekyc-route';
+import { formatRelativeTime } from '@/features/ekyc/utils/format-relative-time';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n/i18n-provider';
 import { iconSizes, typography } from '@/theme/tokens';
+
+function formatDob(dateStr?: string | null): string {
+  if (!dateStr) return 'Chưa cập nhật';
+  const trimmed = dateStr.trim();
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return trimmed;
+  const matchIso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, yyyy, mm, dd] = matchIso;
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  const d = new Date(trimmed);
+  if (!isNaN(d.getTime())) {
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  return trimmed;
+}
 
 function formatGender(g?: string | null) {
   if (!g) return 'Chưa cập nhật';
@@ -32,25 +54,10 @@ function formatGender(g?: string | null) {
   return g;
 }
 
-function formatDateTime(value?: string | Date | null) {
-  if (!value) return 'Vừa xong';
-  const date = new Date(value);
-  if (isNaN(date.getTime())) return 'Vừa xong';
-
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  const hours = pad(date.getHours());
-  const minutes = pad(date.getMinutes());
-  const seconds = pad(date.getSeconds());
-  const day = pad(date.getDate());
-  const month = pad(date.getMonth() + 1);
-  const year = date.getFullYear();
-
-  return `${hours}:${minutes}:${seconds} - ${day}/${month}/${year}`;
-}
-
 export default function EkycTabRoute() {
   const router = useRouter();
   const theme = useTheme();
+  const { locale, t } = useI18n();
   const profile = useEkycStore((state) => state.profile);
   const currentUser = useAuthStore((state) => state.currentUser);
 
@@ -87,7 +94,7 @@ export default function EkycTabRoute() {
           {
             icon: <Calendar color="#6B7280" size={iconSizes.lg} />,
             label: 'Ngày sinh',
-            value: profile?.dateOfBirth || 'Chưa cập nhật',
+            value: formatDob(profile?.dateOfBirth),
           },
           {
             icon: <Users color="#6B7280" size={iconSizes.lg} />,
@@ -102,7 +109,16 @@ export default function EkycTabRoute() {
           {
             icon: <Clock color="#6B7280" size={iconSizes.lg} />,
             label: 'Ngày phê duyệt',
-            value: formatDateTime(profile?.reviewedAt || profile?.submittedAt),
+            value: formatRelativeTime(
+              profile?.approvedAt,
+              {
+                hoursAgo: t('ekycDates.hoursAgo'),
+                justNow: t('ekycDates.justNow'),
+                minutesAgo: t('ekycDates.minutesAgo'),
+                unknown: t('ekycDates.unknown'),
+              },
+              locale,
+            ),
           },
         ];
 
@@ -361,7 +377,7 @@ export default function EkycTabRoute() {
             label: 'Thời gian gửi',
             value: profile?.submittedAt
               ? new Date(profile.submittedAt).toLocaleString('vi-VN')
-              : 'Vừa xong',
+              : t('ekycDates.unknown'),
           },
         ];
 
@@ -598,11 +614,15 @@ export default function EkycTabRoute() {
   };
 
   if (status === 'not_started' || status === 'in_progress' || status === 'needs_update') {
-    return renderContent();
+    return (
+      <TabScreenTransition>
+        {renderContent()}
+      </TabScreenTransition>
+    );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <TabScreenTransition style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar style="light" />
 
       <GradientHeader
@@ -623,7 +643,7 @@ export default function EkycTabRoute() {
           {renderContent()}
         </View>
       </ScrollView>
-    </View>
+    </TabScreenTransition>
   );
 }
 

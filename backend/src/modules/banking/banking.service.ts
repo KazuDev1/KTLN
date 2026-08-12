@@ -13,6 +13,7 @@ export interface BankAccountDto {
   id: string;
   bankCode: string;
   bankName: string;
+  accountNo: string;
   accountNoMasked: string;
   currency: string;
   status: string;
@@ -146,7 +147,8 @@ export class BankingService {
   ): Promise<BankAccountDto> {
     const accountNo = account.accountNo ?? mapping.fineractSavingsAccountId;
     return {
-      accountNoMasked: accountNo.length > 4 ? `•••• ${accountNo.slice(-4)}` : accountNo,
+      accountNo,
+      accountNoMasked: accountNo,
       availableBalance: account.availableBalance ?? 0,
       bankCode: mapping.bankCode ?? SIMULATED_BANK.code,
       bankName: mapping.bankName ?? SIMULATED_BANK.name,

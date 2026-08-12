@@ -17,6 +17,18 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }: any) {
   const theme = useTheme();
   const pressAnim = useRef(new Animated.Value(0)).current;
+  const isSelected = props.accessibilityState?.selected === true;
+
+  const activeScaleAnim = useRef(new Animated.Value(isSelected ? 1.04 : 1.0)).current;
+
+  React.useEffect(() => {
+    Animated.spring(activeScaleAnim, {
+      toValue: isSelected ? 1.04 : 1.0,
+      friction: 7,
+      tension: 120,
+      useNativeDriver: true,
+    }).start();
+  }, [isSelected, activeScaleAnim]);
 
   const handlePressIn = (e: any) => {
     props.onPressIn?.(e);
@@ -41,12 +53,13 @@ function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }:
     inputRange: [0, 1],
     outputRange: [0.85, 1.0],
   });
-  const iconScale = pressAnim.interpolate({
+
+  const pressScale = pressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1.0, 0.96],
+    outputRange: [1.0, 0.93],
   });
 
-  const haloBgColor = `${theme.foreground}14`;
+  const haloBgColor = `${theme.primary}18`;
 
   return (
     <Pressable
@@ -72,8 +85,15 @@ function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }:
           ]}
         />
 
-        {/* Tab Icon + Label with smooth subtle scale */}
-        <Animated.View style={[styles.childrenWrap, { transform: [{ scale: iconScale }] }]}>
+        {/* Tab Icon + Label with smooth press scale (1 -> 0.93) & active scale (1.04) */}
+        <Animated.View
+          style={[
+            styles.childrenWrap,
+            {
+              transform: [{ scale: Animated.multiply(pressScale, activeScaleAnim) }],
+            },
+          ]}
+        >
           {children}
         </Animated.View>
       </View>
@@ -86,7 +106,6 @@ export default function AppTabsLayout() {
   const { t } = useI18n();
   const role = useAuthStore((state) => state.currentUser?.role);
   const isInvestor = role === 'investor';
-  const isBorrower = role === 'borrower';
 
   return (
     <Tabs
@@ -136,7 +155,6 @@ export default function AppTabsLayout() {
       <Tabs.Screen
         name="credit-score"
         options={{
-          href: isBorrower ? '/credit-score' : null,
           title: 'Tín dụng',
           tabBarIcon: ({ color, size }) => <Gauge color={color} size={size} />,
         }}
@@ -174,10 +192,10 @@ const styles = StyleSheet.create({
   circularHalo: {
     alignSelf: 'center',
     borderRadius: 999,
-    height: 48,
+    height: 42,
     position: 'absolute',
-    top: -7,
-    width: 84,
+    top: 1,
+    width: 76,
   },
   childrenWrap: {
     alignItems: 'center',
