@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { BriefcaseBusiness, Compass, Home, ListChecks, UserRound, Gauge, HandCoins } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
+import { BriefcaseBusiness, Compass, LayoutDashboard, ListChecks, UserRound, Gauge, Banknote } from 'lucide-react-native';
+
 
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -91,28 +91,22 @@ function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }:
       style={[
         style,
         styles.tabPressable,
-        { paddingTop: 0, paddingBottom: 0, marginTop: 0, marginBottom: 0 },
+        { paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0, paddingLeft: 0, paddingRight: 0, marginTop: 0, marginBottom: 0 },
       ]}
     >
       <View style={styles.tabContentWrap}>
-        {/* Soft Dome / Bubble Halo behind Icon + Label - Flat Top y=0, Deep Curved Dome Bottom */}
+        {/* Soft Circle Halo behind Icon + Label */}
         <Animated.View
           pointerEvents="none"
           style={[
             styles.circularHalo,
             {
+              backgroundColor: haloBgColor,
               opacity: haloOpacity,
               transform: [{ scale: haloScale }],
             },
           ]}
-        >
-          <Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 60" width="100%">
-            <Path
-              d="M 0,0 L 100,0 L 100,20 C 100,52 75,60 50,60 C 25,60 0,52 0,20 Z"
-              fill={haloBgColor}
-            />
-          </Svg>
-        </Animated.View>
+        />
 
         {/* Tab Icon + Label with smooth press scale (1 -> 0.94) & active scale (1.04) */}
         <Animated.View
@@ -156,7 +150,7 @@ export default function AppTabsLayout() {
         name="home"
         options={{
           title: t('tabs.home'),
-          tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <LayoutDashboard color={color} size={size} />,
         }}
       />
 
@@ -183,7 +177,7 @@ export default function AppTabsLayout() {
         name="loans"
         options={{
           title: t('tabs.loans'),
-          tabBarIcon: ({ color, size }) => <HandCoins color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <Banknote color={color} size={size} />,
         }}
       />
 
@@ -226,6 +220,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingTop: 0,
     paddingBottom: 0,
+    paddingHorizontal: 0,
     marginTop: 0,
     marginBottom: 0,
   },
@@ -237,16 +232,15 @@ const styles = StyleSheet.create({
     height: '100%',
     paddingTop: 0,
     paddingBottom: 0,
+    paddingHorizontal: 0,
     overflow: 'hidden',
   },
   circularHalo: {
     position: 'absolute',
-    top: -10,
-    bottom: 0,
-    left: '2%',
-    right: '2%',
-    justifyContent: 'center',
-    alignItems: 'center',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignSelf: 'center',
   },
   childrenWrap: {
     alignItems: 'center',
