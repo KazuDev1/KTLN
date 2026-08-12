@@ -1,5 +1,5 @@
-import { BankAccountsScreen } from '@/features/finance/components/account-screens';
+import { LinkedBankAccountScreen } from '@/features/finance/components/linked-bank-account-screen';
 
 export default function AddBankAccountRoute() {
-  return <BankAccountsScreen />;
+  return <LinkedBankAccountScreen />;
 }

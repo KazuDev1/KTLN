@@ -55,6 +55,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { radii, spacing, typography, iconSizes } from '@/theme/tokens';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
+import { LinkedBankAccountScreen } from '@/features/finance/components/linked-bank-account-screen';
 
 function UnsupportedFeature({ title, message }: { title: string; message: string }) {
   return <AppScreen title={title}><EmptyState message={message} title="Chức năng chưa khả dụng" /></AppScreen>;
@@ -652,6 +653,7 @@ export function ProfileSkeleton() {
 export function ProfileScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { t } = useI18n();
   const currentUser = useAuthStore((state) => state.currentUser);
   const isAuthHydrated = useAuthStore((state) => state.isHydrated);
   const clearSession = useAuthStore((state) => state.clearSession);
@@ -736,8 +738,8 @@ export function ProfileScreen() {
       onPress: () => router.push('/(app)/(tabs)/ekyc'),
     },
     {
-      icon: <WalletCards color="#6B7280" size={iconSizes.lg} />,
-      label: 'Ví & Nạp/rút tiền',
+      icon: <Landmark color="#6B7280" size={iconSizes.lg} />,
+      label: t('banking.linkedBank'),
       onPress: () => router.push('/wallet'),
     },
   ];
