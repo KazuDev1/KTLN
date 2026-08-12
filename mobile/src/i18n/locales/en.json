@@ -166,7 +166,7 @@
       "subtitle": "Manage password and authentication",
       "items": {
         "securityAndPassword": "Security & Password",
-        "walletAndBank": "Wallet & Bank Accounts",
+        "walletAndBank": "Linked Bank Account",
         "ekyc": "Identity Verification (eKYC)"
       }
     },

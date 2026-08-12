@@ -1,9 +1,85 @@
+import React, { useRef } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { BriefcaseBusiness, Compass, Home, ListChecks, ShieldCheck, UserRound, Gauge } from 'lucide-react-native';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+
+/**
+ * ZaloTabButton — Press feedback kiểu Zalo cho Bottom Navigation:
+ * - Không có hình vuông/chữ nhật xám phủ cell.
+ * - Xuất hiện vòng halo bo tròn mềm mại (oval/pill) chính giữa Icon khi chạm.
+ * - Icon scale nhẹ (1.0 -> 0.96 -> 1.0) khi pressIn/pressOut.
+ * - Tốc độ animation: 100ms fade-in, 140ms fade-out.
+ */
+function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }: any) {
+  const theme = useTheme();
+  const pressAnim = useRef(new Animated.Value(0)).current;
+
+  const handlePressIn = (e: any) => {
+    props.onPressIn?.(e);
+    Animated.timing(pressAnim, {
+      toValue: 1,
+      duration: 100,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = (e: any) => {
+    props.onPressOut?.(e);
+    Animated.timing(pressAnim, {
+      toValue: 0,
+      duration: 140,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const haloOpacity = pressAnim;
+  const haloScale = pressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.85, 1.0],
+  });
+  const iconScale = pressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1.0, 0.96],
+  });
+
+  const haloBgColor = `${theme.foreground}14`;
+
+  return (
+    <Pressable
+      {...props}
+      android_ripple={null}
+      onLongPress={onLongPress}
+      onPress={onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      style={[style, styles.tabPressable]}
+    >
+      <View style={styles.tabContentWrap}>
+        {/* Soft Circular / Oval Halo behind Icon only */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.circularHalo,
+            {
+              backgroundColor: haloBgColor,
+              opacity: haloOpacity,
+              transform: [{ scale: haloScale }],
+            },
+          ]}
+        />
+
+        {/* Tab Icon + Label with smooth subtle scale */}
+        <Animated.View style={[styles.childrenWrap, { transform: [{ scale: iconScale }] }]}>
+          {children}
+        </Animated.View>
+      </View>
+    </Pressable>
+  );
+}
 
 export default function AppTabsLayout() {
   const theme = useTheme();
@@ -25,6 +101,7 @@ export default function AppTabsLayout() {
           backgroundColor: theme.surface,
           borderTopColor: theme.border,
         },
+        tabBarButton: (props) => <ZaloTabButton {...props} />,
       }}>
       <Tabs.Screen
         name="home"
@@ -82,3 +159,28 @@ export default function AppTabsLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabPressable: {
+    overflow: 'visible',
+  },
+  tabContentWrap: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    position: 'relative',
+    width: '100%',
+  },
+  circularHalo: {
+    borderRadius: 999,
+    height: 38,
+    position: 'absolute',
+    top: -2,
+    width: 56,
+  },
+  childrenWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+  },
+});

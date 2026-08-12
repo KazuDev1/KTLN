@@ -166,7 +166,7 @@
       "subtitle": "Quản lý mật khẩu và xác thực",
       "items": {
         "securityAndPassword": "Bảo mật & Mật khẩu",
-        "walletAndBank": "Ví & Tài khoản ngân hàng",
+        "walletAndBank": "Ngân hàng liên kết",
         "ekyc": "Xác minh danh tính (eKYC)"
       }
     },

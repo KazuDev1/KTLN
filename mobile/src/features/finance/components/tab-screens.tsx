@@ -293,15 +293,15 @@ function BorrowerDashboardScreen() {
               </View>
             </View>
 
-            <AppButton
-              onPress={() => router.push('/loans/apply')}
-              style={{ width: '100%' }}
-              textStyle={{ fontSize: 13, fontWeight: '600' }}
-            >
-              Đăng ký khoản vay mới
-            </AppButton>
+              <AppButton
+                onPress={() => router.push('/loans/apply')}
+                style={{ width: '100%' }}
+                textStyle={{ fontSize: 13, fontWeight: '600' }}
+              >
+                Đăng ký khoản vay mới
+              </AppButton>
+            </View>
           </View>
-        </View>
       </ScrollView>
     </View>
   );

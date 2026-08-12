@@ -4,15 +4,18 @@ import { Eye, EyeOff, Info, Landmark } from 'lucide-react-native';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
-import { AppScreen, EmptyState, ErrorState, InfoCard, LoadingState, StatusBadge } from '@/components/finance/finance-ui';
+import { AppScreen, ErrorState, InfoCard, LoadingState, StatusBadge } from '@/components/finance/finance-ui';
 import { apiErrorMessage, financeApi, useFinanceResource, type ApiBankAccount } from '@/features/finance/api/finance.api';
-import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing, typography } from '@/theme/tokens';
 
 function accountStatusLabel(status: string, activeLabel: string) {
   return status.toUpperCase() === 'ACTIVE' ? activeLabel : status;
+}
+
+function formatAvailableBalance(value: number) {
+  return `${new Intl.NumberFormat('vi-VN').format(Math.abs(value))} ₫`;
 }
 
 function AccountRow({ label, value }: { label: string; value: string }) {
@@ -52,7 +55,7 @@ function LinkedAccountCard({ account, showBalance, onToggleBalance }: { account:
             </Pressable>
           </View>
           <AppText style={{ color: theme.primary, fontSize: 28, fontWeight: '800' }}>
-            {showBalance ? formatVnd(account.availableBalance) : '•••••• ₫'}
+            {showBalance ? formatAvailableBalance(account.availableBalance) : '•••••• ₫'}
           </AppText>
         </View>
 
@@ -126,12 +129,14 @@ export function LinkedBankAccountScreen() {
       {hasError ? <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} /> : null}
 
       {!accounts.loading && !accounts.error && !hasError && linkedAccounts.length === 0 ? (
-        <EmptyState
-          actionLabel={bank ? t('banking.linkBank') : undefined}
-          message={t('banking.unlinkedDescription')}
-          onAction={confirmLink}
-          title={t('banking.unlinkedTitle')}
-        />
+        <InfoCard style={{ alignItems: 'center', paddingVertical: spacing.xl }}>
+          <Landmark color={theme.primary} size={42} />
+          <AppText style={{ fontSize: typography.fontSize.lg, textAlign: 'center' }} variant="bodyStrong">{t('banking.unlinkedTitle')}</AppText>
+          <AppText color="mutedForeground" style={{ textAlign: 'center' }} variant="body">{t('banking.unlinkedDescription')}</AppText>
+          <AppButton disabled={linking || !bank} loading={linking} onPress={confirmLink} style={{ marginTop: spacing.xs, width: '100%' }}>
+            {t('banking.linkBank')}
+          </AppButton>
+        </InfoCard>
       ) : null}
 
       {!hasError && linkedAccounts.map((account) => (
@@ -159,8 +164,7 @@ export function LinkedBankAccountScreen() {
         </InfoCard>
       ) : null}
 
-      {linking ? <AppButton disabled loading style={{ marginTop: spacing.xs }}>{t('banking.linking')}</AppButton> : null}
+      {linking ? <LoadingState label={t('banking.linking')} /> : null}
     </AppScreen>
   );
 }
-
