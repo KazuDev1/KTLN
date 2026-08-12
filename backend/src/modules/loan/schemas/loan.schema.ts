@@ -36,6 +36,10 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   expectedDisbursementDate!: Date | null;
 
+  /** Authoritative date returned by Fineract after real disbursement. */
+  @Prop({ default: null, type: Date })
+  actualDisbursementDate!: Date | null;
+
   @Prop({ default: null, type: String })
   receivingAccountId!: string | null;
 
@@ -125,6 +129,10 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: String })
   aiScoringStatus!: string | null;
+
+  /** Immutable Fineract schedule snapshot accepted at borrower submission. */
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  acceptedRepaymentPreview!: Record<string, unknown> | null;
 
   // Fineract Mapping
   @Prop({ default: null, type: String })

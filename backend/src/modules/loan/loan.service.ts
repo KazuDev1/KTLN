@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { SubmitLoanDto } from './dto/submit-loan.dto';
@@ -28,6 +28,19 @@ import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 import { deriveExpectedDisbursementDate } from './loan-disbursement.policy';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
+import {
+  isLoanReviewReady,
+  LOAN_REVIEWABLE_AI_STATUS,
+  LOAN_REVIEWABLE_STATUS,
+} from './loan-review.policy';
+import {
+  RejectLoanDto,
+  StaffLoanReviewDetail,
+  StaffLoanReviewListItem,
+  StaffLoanReviewQueryDto,
+} from './dto/staff-loan-review.dto';
+import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
+import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 
 const DEV_DEBT_GROUP_POLICY = {
   GROUP_1_MAX_DPD: 9,
@@ -180,6 +193,9 @@ export class LoanService {
     private readonly fineract: FineractService,
     private readonly notifications: NotificationService,
     private readonly creditScore: CreditScoreService,
+    @Optional()
+    @InjectModel(EkycProfile.name)
+    private readonly ekycProfiles?: Model<EkycProfile>,
   ) {}
 
   /**
@@ -606,6 +622,30 @@ export class LoanService {
           productRepaymentEvery: product.repaymentEvery,
           productRepaymentFrequencyType: product.repaymentFrequencyType.code,
           acceptedPlatformFee: toDecimal128(scheduleFeeAmount(scheduleResponse), 4),
+          acceptedRepaymentPreview: {
+            source: 'FINERACT',
+            fingerprint: currentFingerprint,
+            totalPrincipal: Number(scheduleResponse.totalPrincipalExpected || principal),
+            totalInterest: Number(scheduleResponse.totalInterestCharged || 0),
+            platformFee: scheduleFeeAmount(scheduleResponse),
+            totalFees: scheduleFeeAmount(scheduleResponse),
+            totalCost:
+              Number(scheduleResponse.totalInterestCharged || 0) +
+              scheduleFeeAmount(scheduleResponse),
+            totalRepayment: scheduleTotalRepayment(
+              scheduleResponse,
+              principal,
+              Number(scheduleResponse.totalInterestCharged || 0),
+              scheduleFeeAmount(scheduleResponse),
+            ),
+            installments: installments.map((item) => ({
+              installmentNumber: item.installmentNumber,
+              dueDate: item.dueDate,
+              principal: item.principal,
+              interest: item.interest,
+              total: item.total,
+            })),
+          },
         },
       },
       { new: true },
@@ -1468,6 +1508,12 @@ export class LoanService {
 
     activeLoan.status = 'ACTIVE';
     activeLoan.fineractDisbursementStatus = 'DISBURSED';
+    const actualDisbursementParts = finalCoreLoan.timeline?.actualDisbursementDate;
+    if (Array.isArray(actualDisbursementParts) && actualDisbursementParts.length >= 3) {
+      activeLoan.actualDisbursementDate = new Date(
+        Date.UTC(actualDisbursementParts[0], actualDisbursementParts[1] - 1, actualDisbursementParts[2]),
+      );
+    }
     activeLoan.outstandingPrincipal = toDecimal128(
       finalCoreLoan.summary.principalOutstanding,
     );
@@ -1698,22 +1744,265 @@ export class LoanService {
     );
   }
 
-  async getReviewableLoans() {
-    return this.loans
-      .find({ status: 'CREDIT_ASSESSMENT', aiScoringStatus: 'COMPLETED' })
+  private reviewListStatuses = ['CREDIT_ASSESSMENT', 'APPROVED', 'REJECTED'];
+
+  private toReviewNumber(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  private reviewRating(score: number | null): string | null {
+    if (score === null) return null;
+    return P2P_CREDIT_BANDS.find(
+      (band) => score >= band.minimumScore && score <= band.maximumScore,
+    )?.rating ?? null;
+  }
+
+  private async mapReviewItems(loans: any[]): Promise<StaffLoanReviewListItem[]> {
+    const borrowerIds = [...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean))];
+    const [users, profiles] = await Promise.all([
+      borrowerIds.length
+        ? this.users
+            .find({ id: { $in: borrowerIds } })
+            .select('id fullName status ekycStatus')
+            .lean()
+            .exec()
+        : Promise.resolve([]),
+      borrowerIds.length
+        ? this.borrowerProfiles
+            .find({ userId: { $in: borrowerIds } })
+            .select('userId creditScore debtGroup')
+            .lean()
+            .exec()
+        : Promise.resolve([]),
+    ]);
+    const userById = new Map(users.map((user: any) => [user.id, user]));
+    const profileByUserId = new Map(profiles.map((profile: any) => [profile.userId, profile]));
+
+    return loans.map((loan) => {
+      const user = userById.get(loan.borrowerId);
+      const profile = profileByUserId.get(loan.borrowerId);
+      const creditScore = this.toReviewNumber(profile?.creditScore);
+      return {
+        id: String(loan.id),
+        borrower: {
+          id: String(loan.borrowerId),
+          fullName: user?.fullName ?? '—',
+          status: user?.status ?? null,
+          ekycStatus: user?.ekycStatus ?? null,
+          creditScore,
+          creditRating: this.reviewRating(creditScore),
+          debtGroup: profile?.debtGroup ?? null,
+        },
+        amount: this.toReviewNumber(loan.amount) ?? 0,
+        currency: loan.currency ?? null,
+        termMonths: Number(loan.termMonths ?? 0),
+        purpose: loan.purpose ?? '',
+        loanProductId: Number(loan.loanProductId),
+        status: loan.status,
+        aiScoringStatus: loan.aiScoringStatus ?? null,
+        aiRiskScore: this.toReviewNumber(loan.aiRiskScore),
+        aiRiskLevel: loan.aiRiskLevel ?? null,
+        aiRecommendation: loan.aiRecommendation ?? null,
+        submittedAt: loan.submittedAt ?? loan.createdAt ?? null,
+        reviewReady: isLoanReviewReady(loan),
+        reviewedAt: loan.approvedAt ?? loan.rejectedAt ?? null,
+      };
+    });
+  }
+
+  async getReviewableLoans(query?: StaffLoanReviewQueryDto) {
+    // Keep the service's old direct-call shape for internal callers while the
+    // staff controller always supplies the paginated query DTO.
+    if (!query) {
+      return this.loans
+        .find({ status: LOAN_REVIEWABLE_STATUS, aiScoringStatus: LOAN_REVIEWABLE_AI_STATUS })
+        .select(
+          'borrowerId amount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation createdAt',
+        )
+        .lean()
+        .exec();
+    }
+    const page = Math.max(1, Number(query.page ?? 1));
+    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
+    const filter: Record<string, any> = {
+      status: query.status ? query.status : { $in: this.reviewListStatuses },
+    };
+    if (query.aiRiskLevel) filter.aiRiskLevel = query.aiRiskLevel;
+    if (query.search?.trim()) {
+      const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const matchingUsers = await this.users
+        .find({ fullName: { $regex: escaped, $options: 'i' } })
+        .select('id')
+        .lean()
+        .exec();
+      filter.$or = [
+        { id: { $regex: escaped, $options: 'i' } },
+        { borrowerId: { $in: matchingUsers.map((user: any) => user.id) } },
+      ];
+    }
+    if (query.creditRating) {
+      const band = P2P_CREDIT_BANDS.find((item) => item.rating === query.creditRating);
+      if (band) {
+        const matchingProfiles = await this.borrowerProfiles
+          .find({ creditScore: { $gte: band.minimumScore, $lte: band.maximumScore } })
+          .select('userId')
+          .lean()
+          .exec();
+        filter.borrowerId = { $in: matchingProfiles.map((profile: any) => profile.userId) };
+      }
+    }
+    const sortField = query.sortBy ?? 'submittedAt';
+    const sortDirection = query.sortOrder === 'asc' ? 1 : -1;
+    const reviewQuery: any = this.loans
+      .find(filter)
       .select(
-        'borrowerId amount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation createdAt',
-      )
-      .lean()
-      .exec();
+        'id borrowerId amount currency termMonths purpose loanProductId status aiScoringStatus aiRiskScore aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt',
+      );
+    if (typeof reviewQuery.sort === 'function') reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
+    if (typeof reviewQuery.skip === 'function') reviewQuery.skip((page - 1) * limit);
+    if (typeof reviewQuery.limit === 'function') reviewQuery.limit(limit);
+    if (typeof reviewQuery.lean === 'function') reviewQuery.lean();
+    const reviewExecution = typeof reviewQuery.exec === 'function' ? reviewQuery.exec() : reviewQuery;
+    const countQuery: any = this.loans.countDocuments(filter);
+    const countExecution = typeof countQuery?.exec === 'function' ? countQuery.exec() : countQuery;
+    const [total, loans] = await Promise.all([countExecution, reviewExecution]);
+    let items = await this.mapReviewItems(loans);
+    if (query.creditRating) {
+      items = items.filter((item) => item.borrower.creditRating === query.creditRating);
+    }
+    return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
+  }
+
+  async getLoanReviewDetail(loanId: string): Promise<StaffLoanReviewDetail> {
+    const loan = await this.loans.findOne({ id: loanId }).lean().exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    const [items, products, ekyc] = await Promise.all([
+      this.mapReviewItems([loan]),
+      Promise.resolve()
+        .then(() => this.fineract.listLoanProducts())
+        .catch(() => [] as FineractLoanProduct[]),
+      this.ekycProfiles
+        ? this.ekycProfiles
+            .findOne({ userId: loan.borrowerId })
+            .select('status citizenIdMasked fullName')
+            .lean()
+            .exec()
+        : Promise.resolve(null),
+    ]);
+    const item = items[0];
+    const acceptedPreview = (loan.acceptedRepaymentPreview ?? null) as any;
+    const product = products.find((entry) => String(entry.id) === String(loan.loanProductId));
+    const preview = acceptedPreview
+      ? {
+          source: 'FINERACT' as const,
+          fingerprint: acceptedPreview.fingerprint ?? null,
+          totalPrincipal: this.toReviewNumber(acceptedPreview.totalPrincipal),
+          totalInterest: this.toReviewNumber(acceptedPreview.totalInterest),
+          platformFee: this.toReviewNumber(acceptedPreview.platformFee) ?? this.toReviewNumber(loan.acceptedPlatformFee) ?? 0,
+          totalFees: this.toReviewNumber(acceptedPreview.totalFees),
+          totalCost: this.toReviewNumber(acceptedPreview.totalCost),
+          totalRepayment: this.toReviewNumber(acceptedPreview.totalRepayment),
+          installments: Array.isArray(acceptedPreview.installments) ? acceptedPreview.installments : [],
+        }
+      : null;
+    return {
+      ...item,
+      acceptedTerms: {
+        principal: item.amount,
+        currency: loan.currency ?? item.currency,
+        termMonths: item.termMonths,
+        annualInterestRate: this.toReviewNumber(loan.annualInterestRate) ?? 0,
+        interestRatePerPeriod: this.toReviewNumber(loan.acceptedInterestRatePerPeriod),
+        repaymentEvery: loan.productRepaymentEvery ?? null,
+        repaymentFrequencyType: loan.productRepaymentFrequencyType ?? null,
+        interestRateFrequencyType: loan.productInterestRateFrequencyType ?? null,
+        interestType: loan.productInterestType ?? null,
+        amortizationType: loan.productAmortizationType ?? null,
+        expectedNumberOfRepayments: loan.expectedNumberOfRepayments ?? null,
+        expectedDisbursementDate: loan.expectedDisbursementDate ?? null,
+        purpose: loan.purpose ?? '',
+        platformFee: this.toReviewNumber(loan.acceptedPlatformFee) ?? 0,
+      },
+      product: { id: Number(loan.loanProductId), name: product?.name ?? null },
+      actualDisbursementDate: loan.actualDisbursementDate ?? null,
+      creditProfile: {
+        score: item.borrower.creditScore,
+        rating: item.borrower.creditRating,
+        maxLoanAmount:
+          P2P_CREDIT_BANDS.find(
+            (band) => band.rating === item.borrower.creditRating,
+          )?.maxLoanAmount ?? 0,
+        debtGroup: item.borrower.debtGroup,
+        riskDataAvailable: item.borrower.debtGroup == null || item.borrower.debtGroup < 3,
+      },
+      ekyc: {
+        status: ekyc?.status ?? item.borrower.ekycStatus,
+        maskedCitizenId: ekyc?.citizenIdMasked ?? null,
+        fullName: ekyc?.fullName ?? item.borrower.fullName,
+      },
+      aiAssessment: {
+        score: item.aiRiskScore,
+        probabilityOfDefault: this.toReviewNumber(loan.aiProbabilityOfDefault),
+        riskLevel: loan.aiRiskLevel ?? null,
+        recommendation: loan.aiRecommendation ?? null,
+        modelVersion: loan.aiModelVersion ?? null,
+        scoredAt: loan.aiScoredAt ?? null,
+        scoringStatus: loan.aiScoringStatus ?? null,
+      },
+      repaymentPreview: preview,
+      decision: {
+        approvedBy: loan.approvedBy ?? null,
+        approvedAt: loan.approvedAt ?? null,
+        rejectedBy: loan.rejectedBy ?? null,
+        rejectedAt: loan.rejectedAt ?? null,
+        rejectionReason: loan.rejectionReason ?? null,
+      },
+    };
+  }
+
+  private async throwReviewDecisionError(loanId: string): Promise<never> {
+    const lookup: any = this.loans.findOne({ id: loanId });
+    const existing = lookup?.select
+      ? await lookup.select('status aiScoringStatus').lean().exec()
+      : await lookup;
+    if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (existing.status === 'APPROVED' || existing.status === 'REJECTED') {
+      throw new AppException(ErrorCode.LOAN_ALREADY_REVIEWED);
+    }
+    if (existing.status !== LOAN_REVIEWABLE_STATUS) {
+      throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
+    }
+    if (existing.aiScoringStatus !== LOAN_REVIEWABLE_AI_STATUS) {
+      throw new AppException(ErrorCode.LOAN_AI_NOT_COMPLETED);
+    }
+    throw new AppException(ErrorCode.LOAN_REVIEW_CONFLICT);
+  }
+
+  private async notifyReviewDecision(
+    borrowerId: string,
+    decision: 'APPROVED' | 'REJECTED',
+  ) {
+    try {
+      await this.notifications.create(
+        borrowerId,
+        decision === 'APPROVED' ? 'Khoản vay đã được duyệt' : 'Khoản vay đã bị từ chối',
+        decision === 'APPROVED'
+          ? 'Khoản vay của bạn đã được nhân viên phê duyệt.'
+          : 'Khoản vay của bạn đã bị từ chối. Vui lòng xem lý do trong ứng dụng.',
+      );
+    } catch (error) {
+      this.logger.warn(`Unable to notify borrower ${borrowerId} after loan review`, error);
+    }
   }
 
   async approveLoan(loanId: string, reviewerId: string) {
     const loan = await this.loans.findOneAndUpdate(
       {
-        _id: loanId,
-        status: 'CREDIT_ASSESSMENT',
-        aiScoringStatus: 'COMPLETED',
+        id: loanId,
+        status: LOAN_REVIEWABLE_STATUS,
+        aiScoringStatus: LOAN_REVIEWABLE_AI_STATUS,
       },
       {
         $set: {
@@ -1726,68 +2015,66 @@ export class LoanService {
     );
 
     if (!loan) {
-      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-        message: 'Loan is not eligible for approval or was concurrently modified.',
-      });
+      return this.throwReviewDecisionError(loanId);
     }
 
-    await this.auditLogs.create({
-      action: 'LOAN_APPROVED',
-      actorUserId: reviewerId,
-      result: 'SUCCESS',
-      targetId: loanId,
-      targetType: 'LOAN',
-      metadata: {
-        decision: 'APPROVE',
-        aiRiskLevel: loan.aiRiskLevel,
-      },
-    });
+    try {
+      await this.auditLogs.create({
+        action: 'LOAN_APPROVED',
+        actorUserId: reviewerId,
+        result: 'SUCCESS',
+        targetId: loanId,
+        targetType: 'LOAN',
+        metadata: { decision: 'APPROVE', aiRiskLevel: loan.aiRiskLevel, status: loan.status },
+      });
+    } catch (error) {
+      this.logger.warn(`Unable to write approval audit for loan ${loanId}`, error);
+    }
+    await this.notifyReviewDecision(loan.borrowerId, 'APPROVED');
 
     return loan;
   }
 
-  async rejectLoan(loanId: string, reviewerId: string, reason: string) {
-    if (!reason || reason.trim().length === 0) {
-      throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Rejection reason is required.',
-      });
+  async rejectLoan(loanId: string, reviewerId: string, reason: string | RejectLoanDto) {
+    const normalizedReason = typeof reason === 'string' ? reason.trim() : reason?.reason?.trim();
+    if (!normalizedReason || normalizedReason.length < 5) {
+      throw new AppException(ErrorCode.LOAN_REJECTION_REASON_REQUIRED);
     }
 
     const loan = await this.loans.findOneAndUpdate(
       {
-        _id: loanId,
-        status: 'CREDIT_ASSESSMENT',
-        aiScoringStatus: 'COMPLETED',
+        id: loanId,
+        status: LOAN_REVIEWABLE_STATUS,
+        aiScoringStatus: LOAN_REVIEWABLE_AI_STATUS,
       },
       {
         $set: {
           status: 'REJECTED',
           rejectedBy: reviewerId,
           rejectedAt: new Date(),
-          rejectionReason: reason.trim(),
+          rejectionReason: normalizedReason,
         },
       },
       { new: true },
     );
 
     if (!loan) {
-      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-        message: 'Loan is not eligible for rejection or was concurrently modified.',
-      });
+      return this.throwReviewDecisionError(loanId);
     }
 
-    await this.auditLogs.create({
-      action: 'LOAN_REJECTED',
-      actorUserId: reviewerId,
-      result: 'SUCCESS',
-      targetId: loanId,
-      targetType: 'LOAN',
-      metadata: {
-        decision: 'REJECT',
-        reason: reason.trim(),
-        aiRiskLevel: loan.aiRiskLevel,
-      },
-    });
+    try {
+      await this.auditLogs.create({
+        action: 'LOAN_REJECTED',
+        actorUserId: reviewerId,
+        result: 'SUCCESS',
+        targetId: loanId,
+        targetType: 'LOAN',
+        metadata: { decision: 'REJECT', reason: normalizedReason, aiRiskLevel: loan.aiRiskLevel, status: loan.status },
+      });
+    } catch (error) {
+      this.logger.warn(`Unable to write rejection audit for loan ${loanId}`, error);
+    }
+    await this.notifyReviewDecision(loan.borrowerId, 'REJECTED');
 
     return loan;
   }

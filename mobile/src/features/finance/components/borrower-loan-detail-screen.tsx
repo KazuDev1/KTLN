@@ -23,6 +23,7 @@ function getStatusColor(status: string, theme: ReturnType<typeof useTheme>) {
     case 'APPROVED': return theme.success;
     case 'FUNDING': return theme.primary;
     case 'OVERDUE': return theme.destructive;
+    case 'REJECTED': return theme.destructive;
     case 'DRAFT':
     case 'SUBMITTED':
     case 'CREDIT_ASSESSMENT': return theme.warning;
@@ -39,6 +40,7 @@ function getStatusIcon(status: string, color: string) {
     case 'APPROVED': return <CheckCircle color={color} size={iconSizes.lg} />;
     case 'FUNDING': return <Activity color={color} size={iconSizes.lg} />;
     case 'OVERDUE': return <AlertCircle color={color} size={iconSizes.lg} />;
+    case 'REJECTED': return <AlertCircle color={color} size={iconSizes.lg} />;
     case 'REPAID':
     case 'CLOSED': return <CheckCircle color={color} size={iconSizes.lg} />;
     default: return <Clock color={color} size={iconSizes.lg} />;

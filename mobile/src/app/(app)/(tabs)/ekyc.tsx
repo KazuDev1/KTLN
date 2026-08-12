@@ -11,12 +11,13 @@ import {
   Users,
   XCircle,
 } from 'lucide-react-native';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
+import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
 import { EkycIntroductionScreen } from '@/features/ekyc/components/ekyc-flow-screens';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
@@ -236,6 +237,106 @@ export default function EkycTabRoute() {
                   ) : null}
                 </View>
               ))}
+            </View>
+
+            {/* CCCD Documents Photos Card */}
+            <View
+              style={{
+                backgroundColor: theme.input,
+                borderColor: theme.border,
+                borderRadius: 16,
+                borderWidth: 1,
+                paddingHorizontal: 12,
+                paddingTop: 12,
+                paddingBottom: 14,
+                width: '100%',
+                marginTop: 4,
+              }}
+            >
+              {/* Header Row */}
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  marginBottom: 12,
+                }}
+              >
+                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+                  <View
+                    style={{
+                      backgroundColor: '#EFF6FF',
+                      borderRadius: 10,
+                      marginRight: 12,
+                      padding: 6,
+                    }}
+                  >
+                    <IdCard color="#2563EB" size={20} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                      Hình ảnh giấy tờ xác minh (CCCD)
+                    </AppText>
+                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                      Ảnh chụp mặt trước và mặt sau đã lưu
+                    </AppText>
+                  </View>
+                </View>
+              </View>
+
+              {/* Solid separator */}
+              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
+
+              {/* Photos Stack */}
+              <View style={{ gap: 12 }}>
+                {/* Front Image */}
+                <View style={{ gap: 6 }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 12, fontWeight: '600' }} variant="caption">
+                    Mặt trước CCCD
+                  </AppText>
+                  <View
+                    style={{
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      overflow: 'hidden',
+                      height: 180,
+                      backgroundColor: theme.input,
+                    }}
+                  >
+                    <EkycAuthImage
+                      localUri={profile?.frontDocumentUri ?? null}
+                      remoteAvailable={profile?.frontRemoteAvailable ?? true}
+                      side="front"
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  </View>
+                </View>
+
+                {/* Back Image */}
+                <View style={{ gap: 6 }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 12, fontWeight: '600' }} variant="caption">
+                    Mặt sau CCCD
+                  </AppText>
+                  <View
+                    style={{
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      overflow: 'hidden',
+                      height: 180,
+                      backgroundColor: theme.input,
+                    }}
+                  >
+                    <EkycAuthImage
+                      localUri={profile?.backDocumentUri ?? null}
+                      remoteAvailable={profile?.backRemoteAvailable ?? true}
+                      side="back"
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  </View>
+                </View>
+              </View>
             </View>
           </View>
         );

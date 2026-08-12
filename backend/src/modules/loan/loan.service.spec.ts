@@ -1074,7 +1074,7 @@ describe('LoanService', () => {
 
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
-          _id: 'loan-1',
+          id: 'loan-1',
           status: 'CREDIT_ASSESSMENT',
           aiScoringStatus: 'COMPLETED',
         },
@@ -1101,7 +1101,7 @@ describe('LoanService', () => {
 
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
-          _id: 'loan-2',
+          id: 'loan-2',
           status: 'CREDIT_ASSESSMENT',
           aiScoringStatus: 'COMPLETED',
         },
@@ -1129,9 +1129,7 @@ describe('LoanService', () => {
 
       await expect(
         service.approveLoan('loan-unknown', 'admin-1'),
-      ).rejects.toThrow(
-        'Loan is not eligible for approval or was concurrently modified.',
-      );
+      ).rejects.toThrow('Loan is not available for staff review.');
     });
   });
 

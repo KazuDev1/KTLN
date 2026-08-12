@@ -23,6 +23,7 @@ import { StaffLoanController } from './staff-loan.controller';
 import { LoanService } from './loan.service';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
+import { EkycProfile, EkycProfileSchema } from '@modules/ekyc/schemas/ekyc-profile.schema';
 
 @Module({
   controllers: [LoanController, StaffLoanController],
@@ -39,6 +40,7 @@ import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
+      { name: EkycProfile.name, schema: EkycProfileSchema },
     ]),
   ],
   providers: [LoanService, ReducingBalanceService],

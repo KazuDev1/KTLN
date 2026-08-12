@@ -118,7 +118,7 @@ export function LoanPreviewScreen() {
             ) : null}
             <StyledRow 
               icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
-              label={t('finance.loanPreview.effectiveInterestRate')}
+              label={`${t('finance.loanPreview.effectiveInterestRate')} (${preview.termMonths || preview.numberOfRepayments} ${t('finance.loanPreview.months')})`}
               value={`${
                 preview.principal > 0
                   ? ((preview.totalInterest / preview.principal) * 100)
@@ -126,7 +126,6 @@ export function LoanPreviewScreen() {
                       .replace(/\.00$/, '')
                   : 0
               }%`} 
-              valueSubtitle={`(${preview.termMonths || preview.numberOfRepayments} ${t('finance.loanPreview.months')})`}
             />
             <StyledRow 
               icon={<Calendar color="#6B7280" size={iconSizes.lg} />} 
