@@ -3,7 +3,7 @@ import { Href } from 'expo-router';
 import { EkycProfile, EkycStep } from '@/features/ekyc/types/ekyc.types';
 
 const stepRoutes: Record<EkycStep, Href> = {
-  introduction: '/(app)/(tabs)/ekyc',
+  introduction: '/(app)/ekyc',
   'document-front': '/(ekyc)/document-front',
   'document-back': '/(ekyc)/document-back',
   review: '/(ekyc)/review',

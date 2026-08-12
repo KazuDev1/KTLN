@@ -100,10 +100,11 @@ export function EkycIntroductionScreen() {
     <EkycRouteShell>
       {(profile) => (
         <EkycStepLayout
+          onBack={() => router.back()}
+          scrollable={false}
           step="introduction"
           subtitle="Nâng cấp giới hạn giao dịch lên 500 triệu/tháng"
           title="Xác thực danh tính"
-          scrollable={false}
         >
           {/* Card 1: Quy trình xác thực eKYC */}
           <View style={[styles.infoCard, { backgroundColor: theme.input, borderColor: theme.border }]}>

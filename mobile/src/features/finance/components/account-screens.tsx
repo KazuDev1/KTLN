@@ -359,7 +359,7 @@ export function ProfileScreen() {
     {
       icon: <ShieldCheck color="#6B7280" size={iconSizes.lg} />,
       label: 'Xác minh danh tính (eKYC)',
-      onPress: () => router.push('/(app)/(tabs)/ekyc'),
+      onPress: () => router.push('/(app)/ekyc'),
     },
     {
       icon: <Landmark color="#6B7280" size={iconSizes.lg} />,
@@ -695,7 +695,7 @@ export function SettingsScreen() {
     {
       icon: <ShieldCheck color="#6B7280" size={iconSizes.lg} />,
       label: t('settings.securityAndAccount.items.ekyc'),
-      onPress: () => router.push('/(app)/(tabs)/ekyc'),
+      onPress: () => router.push('/(app)/ekyc'),
     },
   ];
 

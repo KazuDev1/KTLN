@@ -122,7 +122,11 @@ function LoanSummary({ loan, onPress }: { loan: ApiLoan; onPress?: () => void })
   );
 }
 
-export function MyLoansScreen() {
+interface MyLoansScreenProps {
+  showBack?: boolean;
+}
+
+export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   const router = useRouter();
   const theme = useTheme();
   const resource = useFinanceResource(useCallback(() => financeApi.borrowerLoans(), []));
@@ -133,7 +137,7 @@ export function MyLoansScreen() {
       <GradientHeader
         subtitle="Quản lý các khoản vay của bạn"
         title="Khoản vay của tôi"
-        onBack={() => router.push('/home')}
+        onBack={showBack ? () => router.push('/home') : undefined}
       />
 
       {resource.loading ? (

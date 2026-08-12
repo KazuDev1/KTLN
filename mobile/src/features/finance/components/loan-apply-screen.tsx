@@ -387,7 +387,7 @@ export function LoanApplyScreen() {
                           {isEkycMissing ? (
                             <TouchableOpacity
                               activeOpacity={0.8}
-                              onPress={() => router.push('/(app)/(tabs)/ekyc')}
+                              onPress={() => router.push('/(app)/ekyc')}
                               style={{
                                 alignSelf: 'flex-start',
                                 backgroundColor: '#EFF6FF',

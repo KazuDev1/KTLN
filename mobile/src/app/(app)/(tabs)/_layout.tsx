@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { BriefcaseBusiness, Compass, Home, ListChecks, ShieldCheck, UserRound, Gauge } from 'lucide-react-native';
+import { BriefcaseBusiness, Compass, Home, ListChecks, UserRound, Gauge, HandCoins } from 'lucide-react-native';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -11,7 +11,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
  * ZaloTabButton — Press feedback kiểu Zalo cho Bottom Navigation:
  * - Không có hình vuông/chữ nhật xám phủ cell.
  * - Xuất hiện vòng halo bo tròn mềm mại (oval/pill) chính giữa Icon khi chạm.
- * - Icon scale nhẹ (1.0 -> 0.96 -> 1.0) khi pressIn/pressOut.
+ * - Icon scale nhẹ (1.0 -> 0.93) khi pressIn/pressOut.
  * - Tốc độ animation: 100ms fade-in, 140ms fade-out.
  */
 function ZaloTabButton({ ref, style, children, onPress, onLongPress, ...props }: any) {
@@ -122,6 +122,7 @@ export default function AppTabsLayout() {
         },
         tabBarButton: (props) => <ZaloTabButton {...props} />,
       }}>
+      {/* 1. Trang chủ */}
       <Tabs.Screen
         name="home"
         options={{
@@ -129,6 +130,8 @@ export default function AppTabsLayout() {
           tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
         }}
       />
+
+      {/* Investor-only Tabs */}
       <Tabs.Screen
         name="marketplace"
         options={{
@@ -145,13 +148,17 @@ export default function AppTabsLayout() {
           tabBarIcon: ({ color, size }) => <BriefcaseBusiness color={color} size={size} />,
         }}
       />
+
+      {/* 2. Khoản vay */}
       <Tabs.Screen
-        name="transactions"
+        name="loans"
         options={{
-          title: t('tabs.transactions'),
-          tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} />,
+          title: t('tabs.loans'),
+          tabBarIcon: ({ color, size }) => <HandCoins color={color} size={size} />,
         }}
       />
+
+      {/* 3. Tín dụng */}
       <Tabs.Screen
         name="credit-score"
         options={{
@@ -159,13 +166,18 @@ export default function AppTabsLayout() {
           tabBarIcon: ({ color, size }) => <Gauge color={color} size={size} />,
         }}
       />
+
+      {/* 4. Giao dịch */}
       <Tabs.Screen
-        name="ekyc"
+        name="transactions"
         options={{
-          title: t('tabs.ekyc'),
-          tabBarIcon: ({ color, size }) => <ShieldCheck color={color} size={size} />,
+          title: t('tabs.transactions'),
+          tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} />,
         }}
       />
+
+
+      {/* 5. Tài khoản */}
       <Tabs.Screen
         name="profile"
         options={{
@@ -179,27 +191,25 @@ export default function AppTabsLayout() {
 
 const styles = StyleSheet.create({
   tabPressable: {
-    overflow: 'visible',
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabContentWrap: {
     alignItems: 'center',
-    flex: 1,
     justifyContent: 'center',
-    overflow: 'visible',
     position: 'relative',
     width: '100%',
   },
   circularHalo: {
-    alignSelf: 'center',
-    borderRadius: 999,
-    height: 42,
     position: 'absolute',
-    top: 1,
-    width: 76,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    top: -2,
   },
   childrenWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
   },
 });

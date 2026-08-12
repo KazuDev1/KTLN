@@ -11,7 +11,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react-native';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppButton } from '@/components/ui/app-button';
@@ -54,7 +54,7 @@ function formatGender(g?: string | null) {
   return g;
 }
 
-export default function EkycTabRoute() {
+export default function EkycNestedRoute() {
   const router = useRouter();
   const theme = useTheme();
   const { locale, t } = useI18n();
@@ -73,7 +73,7 @@ export default function EkycTabRoute() {
     } else if (status === 'approved') {
       router.push('/(ekyc)/approved');
     } else {
-      router.push(profile ? getEkycRoute(profile) : '/(app)/(tabs)/ekyc');
+      router.push(profile ? getEkycRoute(profile) : '/(app)/ekyc');
     }
   };
 
@@ -626,6 +626,7 @@ export default function EkycTabRoute() {
       <StatusBar style="light" />
 
       <GradientHeader
+        onBack={() => router.back()}
         subtitle="Quản lý thông tin định danh cá nhân và eKYC"
         title="Xác minh danh tính"
       />
