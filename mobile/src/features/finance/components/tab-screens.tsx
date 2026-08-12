@@ -206,7 +206,7 @@ function BorrowerDashboardScreen() {
   const theme = useTheme();
   const loans = useFinanceResource(useCallback(() => financeApi.borrowerLoans(), []));
   const currentUser = useAuthStore((state) => state.currentUser);
-  const { data: creditSummary } = useCreditScore();
+  const { data: creditSummary, loading: creditLoading } = useCreditScore();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -265,9 +265,13 @@ function BorrowerDashboardScreen() {
                 <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
                   Hạn mức của bạn
                 </AppText>
-                <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '700', marginTop: 2 }}>
-                  {creditSummary?.maxLoanAmount != null ? formatVnd(creditSummary.maxLoanAmount) : '...'}
-                </AppText>
+                {creditLoading || !creditSummary ? (
+                  <View style={{ backgroundColor: theme.border, height: 14, width: 75, borderRadius: 4, opacity: 0.6, marginTop: 3 }} />
+                ) : (
+                  <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '700', marginTop: 2 }}>
+                    {formatVnd(creditSummary.maxLoanAmount)}
+                  </AppText>
+                )}
               </View>
               <View style={{ height: 18, width: 1, backgroundColor: theme.border }} />
               <View style={{ alignItems: 'center' }}>
