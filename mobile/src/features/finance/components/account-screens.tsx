@@ -175,7 +175,7 @@ export function WalletOverviewScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                    Ví thanh toán P2P
+                    Tài khoản thanh toán mô phỏng
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
                     Tài khoản khả dụng
@@ -2112,9 +2112,86 @@ export function SupportScreen() {
   const { t } = useI18n();
   return <UnsupportedFeature message={t('settings.placeholders.supportMsg')} title={t('settings.placeholders.supportTitle')} />; 
 }
-export function BankAccountsScreen() { 
-  const { t } = useI18n();
-  return <UnsupportedFeature message={t('settings.placeholders.bankMsg')} title={t('settings.placeholders.bankTitle')} />; 
+export function BankAccountsScreen() {
+  const theme = useTheme();
+  const accounts = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
+  const banks = useFinanceResource(useCallback(() => financeApi.supportedBanks(), []));
+  const [linking, setLinking] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const linked = accounts.data?.accounts ?? [];
+  const bank = banks.data?.find((item) => item.available);
+
+  const link = () => {
+    Alert.alert(
+      `Liên kết ${bank?.name ?? 'ngân hàng mô phỏng'}?`,
+      'Tài khoản này được mô phỏng trong môi trường thử nghiệm và được quản lý bởi Core Banking.',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Liên kết',
+          onPress: () => {
+            setLinking(true);
+            setError(null);
+            if (!bank) return;
+            void financeApi.linkBankAccount(bank.code)
+              .then(() => accounts.reload())
+              .catch(setError)
+              .finally(() => setLinking(false));
+          },
+        },
+      ],
+    );
+  };
+
+  return (
+    <AppScreen
+      backHref="/profile"
+      subtitle="Tài khoản mô phỏng dùng cho các tính năng tài chính trên nền tảng."
+      title="Tài khoản ngân hàng"
+    >
+      {accounts.loading || banks.loading ? <LoadingState /> : null}
+      {accounts.error || banks.error || error ? (
+        <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} />
+      ) : null}
+      {!accounts.loading && !accounts.error && linked.length === 0 ? (
+        <InfoCard>
+          <View style={{ alignItems: 'center', gap: 12, paddingVertical: 20 }}>
+            <Landmark color={theme.primary} size={42} />
+            <AppText style={{ fontSize: 18, fontWeight: '700', textAlign: 'center' }}>HD Bank</AppText>
+            <AppText color="mutedForeground" style={{ textAlign: 'center' }}>
+              Ngân hàng mô phỏng · Mô phỏng
+            </AppText>
+            <AppText color="mutedForeground" style={{ textAlign: 'center' }}>
+              Liên kết tài khoản ngân hàng để sử dụng các chức năng tài chính trên nền tảng.
+            </AppText>
+            <AppButton disabled={linking || !bank} loading={linking} onPress={link} style={{ marginTop: 8, width: '100%' }}>
+              Liên kết tài khoản
+            </AppButton>
+          </View>
+        </InfoCard>
+      ) : null}
+      {linked.map((account) => (
+        <InfoCard key={account.id}>
+          <View style={{ gap: 8 }}>
+            <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+              <Landmark color={theme.primary} size={28} />
+              <View style={{ flex: 1 }}>
+                <AppText style={{ fontSize: 16, fontWeight: '700' }}>{account.bankName}</AppText>
+                <AppText color="mutedForeground">Tài khoản thanh toán · Mô phỏng</AppText>
+              </View>
+              <StatusBadge label="Đã liên kết" tone="success" />
+            </View>
+            <AppText style={{ fontSize: 20, fontWeight: '700', letterSpacing: 1 }}>{account.accountNoMasked}</AppText>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <AppText color="mutedForeground">Số dư khả dụng</AppText>
+              <AppText style={{ fontWeight: '700' }}>{account.availableBalance.toLocaleString('vi-VN')} ₫</AppText>
+            </View>
+            {account.isDefault ? <AppText color="primary">✓ Tài khoản mặc định</AppText> : null}
+          </View>
+        </InfoCard>
+      ))}
+    </AppScreen>
+  );
 }
 export function LegalScreen({ title, kind }: { title: string; kind: 'privacy' | 'terms' }) {
   const theme = useTheme();

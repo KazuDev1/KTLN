@@ -167,7 +167,6 @@ export function LoanApplyScreen() {
   const [purpose, setPurpose] = useState('');
   const [termMonths, setTermMonths] = useState('');
   const [requestedInterestRate, setRequestedInterestRate] = useState('');
-  const [receivingAccountId, setReceivingAccountId] = useState('');
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
 

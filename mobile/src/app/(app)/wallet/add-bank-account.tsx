@@ -1,5 +1,5 @@
-import { AddBankAccountScreen } from '@/features/finance/components/wallet-flow-screens';
+import { BankAccountsScreen } from '@/features/finance/components/account-screens';
 
 export default function AddBankAccountRoute() {
-  return <AddBankAccountScreen />;
+  return <BankAccountsScreen />;
 }

@@ -8,7 +8,7 @@ After running this script, the Fineract tenant will have:
 
 | Type | Product Name | ShortName | Purpose |
 |---|---|---|---|
-| **Savings** | P2P Wallet | P2PW | Transactional wallet for Borrowers & Investors |
+| **Savings** | HD Bank Payment Account | HDBPAY | Simulated VND payment account |
 | **Loan** | P2P Consumer Loan | P2PC | All consumer loan purposes (EDUCATION, MEDICAL, etc.) |
 
 ## Prerequisites
@@ -48,10 +48,10 @@ The script is **idempotent** — running it multiple times produces the same res
 - Use `--reconcile` flag to explicitly update drifted products
 
 ```
-First run:  [CREATED] Savings "P2P Wallet" (ID: 5)
+First run:  [CREATED] Savings "HD Bank Payment Account" (ID: 5)
             [CREATED] Loan "P2P Consumer Loan" (ID: 3)
 
-Second run: [FOUND] Savings "P2P Wallet" (ID: 5) — config OK
+Second run: [FOUND] Savings "HD Bank Payment Account" (ID: 5) — config OK
             [FOUND] Loan "P2P Consumer Loan" (ID: 3) — config OK
 ```
 
@@ -79,7 +79,7 @@ The **purpose** is metadata stored in the P2P Backend `Loan.purpose` field.
 
 ## Product Configuration (DEV)
 
-### P2P Wallet (Savings)
+### HD Bank Payment Account (Savings)
 
 | Field | Value |
 |---|---|
@@ -125,3 +125,25 @@ After bootstrap, inspect products via:
 | `scripts/fineract/product-definitions.ts` | Product configurations |
 | `scripts/fineract/fineract-api.ts` | HTTP helpers |
 | `scripts/fineract/bootstrap-products.spec.ts` | Unit tests |
+## Simulated HD Bank payment account
+
+The development/demo environment uses `HD Bank` only as simulated branding. The
+system does not connect to HD Bank, Open Banking, MoMo, or any real bank API.
+Fineract is the simulated core banking system.
+
+The account-linking flow resolves the savings product by the deterministic
+short name `HDBPAY` and currency `VND`. It never selects the first product
+returned by Fineract. Seed it idempotently with:
+
+```bash
+npm run fineract:seed:savings:dry
+npm run fineract:seed:savings
+```
+
+Registration provisions a Fineract Client only. A user must explicitly link
+the simulated account through `POST /api/v1/banking/accounts/link` with
+`{"bankCode":"HDB_SIM"}`. Existing legacy Passbook/USD accounts are not
+reused or migrated.
+
+The simulated bank disclaimer is intentional: HD Bank is not connected to any
+real bank, Open Banking API, payment wallet, or production account.

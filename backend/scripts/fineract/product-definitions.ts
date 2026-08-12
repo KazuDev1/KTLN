@@ -8,17 +8,17 @@
  */
 
 // ============================================================
-// SAVINGS PRODUCT: P2P Wallet
+// SAVINGS PRODUCT: simulated HD Bank payment account
 // ============================================================
 // Single wallet product for both Borrower and Investor.
 // Role-specific behavior is handled by the P2P Backend, not Fineract.
 // ============================================================
 
-export const P2P_WALLET_SAVINGS_PRODUCT = {
-  name: 'P2P Wallet',
-  shortName: 'P2PW',
+export const SIMULATED_BANK_SAVINGS_PRODUCT = {
+  name: 'HD Bank Payment Account',
+  shortName: 'HDBPAY',
   description:
-    'P2P platform transactional wallet for Borrowers and Investors (DEV)',
+    'Simulated HD Bank payment account for P2P users (DEV only)',
   currencyCode: 'VND',
   digitsAfterDecimal: 0,
   inMultiplesOf: 1,
@@ -43,3 +43,9 @@ export const P2P_WALLET_SAVINGS_PRODUCT = {
   locale: 'en',
 } as const;
 
+/** @deprecated Legacy product definition retained for old unit fixtures only. */
+export const P2P_WALLET_SAVINGS_PRODUCT = {
+  ...SIMULATED_BANK_SAVINGS_PRODUCT,
+  name: 'P2P Wallet',
+  shortName: 'P2PW',
+} as const;

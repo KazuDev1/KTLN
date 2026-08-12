@@ -82,6 +82,8 @@ export class AuthService {
     private readonly userDevices: Model<UserDevice>,
     @InjectModel(FineractClientMapping.name)
     private readonly fineractClients: Model<FineractClientMapping>,
+    // Legacy read-only mapping kept for response compatibility. New bank
+    // linking is owned exclusively by BankingService.
     @InjectModel(SavingsAccount.name)
     private readonly savingsAccounts: Model<SavingsAccount>,
     @InjectModel(SmartOtpCredential.name)
@@ -210,22 +212,28 @@ export class AuthService {
       const existingFineractClient = await this.fineractClients
         .findOne({ userId: user.id })
         .exec();
-      const provisionedFineractClient = existingFineractClient
-        ? {
-            accountNo: existingFineractClient.accountNo ?? undefined,
-            activatedAt: existingFineractClient.activatedAt,
-            externalId: existingFineractClient.externalId,
-            id: existingFineractClient.clientId,
-            officeId: existingFineractClient.officeId,
-            status: existingFineractClient.status,
-          }
-        : ((await this.fineractClient.findClientByExternalId(user.id)) ??
-          (await this.fineractClient.createClient({
-            dateOfBirth: user.dateOfBirth ?? undefined,
-            externalId: user.id,
-            fullName: user.fullName,
-            phoneNumber,
-          })));
+      const mappedCoreClient = existingFineractClient
+        ? await this.fineractClient
+            .getClientById(existingFineractClient.clientId)
+            .catch(() => null)
+        : null;
+      let provisionedFineractClient = mappedCoreClient;
+      if (!provisionedFineractClient) {
+        provisionedFineractClient =
+          await this.fineractClient.findClientByExternalId(user.id);
+      }
+      if (!provisionedFineractClient && existingFineractClient) {
+        provisionedFineractClient =
+          await this.fineractClient.findClientByPhoneNumber(phoneNumber);
+      }
+      if (!provisionedFineractClient) {
+        provisionedFineractClient = await this.fineractClient.createClient({
+          dateOfBirth: user.dateOfBirth ?? undefined,
+          externalId: user.id,
+          fullName: user.fullName,
+          phoneNumber,
+        });
+      }
 
       const fineract = this.isFineractClientActive(provisionedFineractClient)
         ? provisionedFineractClient
@@ -235,24 +243,6 @@ export class AuthService {
               provisionedFineractClient.id,
             )),
           };
-      const savingsProduct = await this.resolveSavingsProduct();
-      const existingSavings = await this.savingsAccounts
-        .findOne({ userId: user.id })
-        .exec();
-      const savings = existingSavings
-        ? {
-            id: existingSavings.fineractSavingsAccountId,
-            productId: existingSavings.fineractProductId,
-          }
-        : ((await this.fineractClient.findSavingsAccount(
-            fineract.id,
-            savingsProduct.id,
-          )) ??
-          (await this.fineractClient.createSavingsAccount({
-            clientId: fineract.id,
-            productId: savingsProduct.id,
-          })));
-
       const updated = await this.transactions.runInTransaction(
         async (session) => {
           if (
@@ -293,21 +283,6 @@ export class AuthService {
                 status: fineract.status ?? 'ACTIVE',
                 syncStatus: 'SYNCED',
                 lastSyncedAt: new Date(),
-              },
-              $setOnInsert: { id: randomUUID() },
-            },
-            { session, upsert: true },
-          );
-
-          await this.savingsAccounts.updateOne(
-            { userId: user.id },
-            {
-              $set: {
-                fineractClientId: fineract.id,
-                fineractProductId: savings.productId,
-                fineractSavingsAccountId: savings.id,
-                status: 'ACTIVE',
-                activatedAt: new Date(),
               },
               $setOnInsert: { id: randomUUID() },
             },
@@ -1318,7 +1293,7 @@ export class AuthService {
 
   private async registrationResponse(user: UserDocument) {
     return {
-      ...(await this.safeUser(user, true, true)),
+      ...(await this.safeUser(user, true, false)),
       createdAt: user.createdAt,
     };
   }
@@ -1418,15 +1393,6 @@ export class AuthService {
 
   private isFineractClientActive(client: { status?: string | null }): boolean {
     return client.status?.toUpperCase() === 'ACTIVE';
-  }
-
-  private async resolveSavingsProduct(): Promise<{ id: string; name: string }> {
-    const products = await this.fineractClient.listSavingsProducts();
-    const product = products[0];
-    if (!product) {
-      throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
-    }
-    return product;
   }
 
   private canonicalRole(role: CustomerRoleCode | 'LENDER'): CustomerRoleCode {

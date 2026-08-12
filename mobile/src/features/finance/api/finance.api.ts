@@ -7,6 +7,25 @@ export type ApiLoanEligibility = {
   reasons: string[];
 };
 
+export type ApiBankAccount = {
+  id: string;
+  bankCode: string;
+  bankName: string;
+  accountNoMasked: string;
+  currency: string;
+  status: string;
+  isDefault: boolean;
+  availableBalance: number;
+  simulated: boolean;
+};
+
+export type ApiSupportedBank = {
+  code: string;
+  name: string;
+  simulated: boolean;
+  available: boolean;
+};
+
 export type ApiContract = {
   id: string;
   contractNumber?: string;
@@ -104,7 +123,6 @@ export type CreateLoanDraftRequest = {
   amount: number;
   termMonths: number;
   purpose: string;
-  receivingAccountId?: string;
   requestedInterestRate: number;
 };
 
@@ -166,6 +184,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const financeApi = {
+  supportedBanks: () => request<ApiSupportedBank[]>('/api/v1/banking/banks'),
+  bankAccounts: () => request<{ accounts: ApiBankAccount[] }>('/api/v1/banking/accounts'),
+  linkBankAccount: (bankCode: string) => request<ApiBankAccount>('/api/v1/banking/accounts/link', {
+    body: JSON.stringify({ bankCode }),
+    method: 'POST',
+  }),
   checkEligibility: () => request<ApiLoanEligibility>('/api/v1/borrower/loans/eligibility'),
   borrowerLoans: () => request<ApiLoan[]>('/api/v1/borrower/loans'),
   createInvestment: (loanId: string, amount: number, smartOtp: string) => request<ApiInvestment>('/api/v1/investor/investments', {
@@ -222,6 +246,9 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
 
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof FinanceApiError) {
+    if (error.code === 'BANK_NOT_SUPPORTED') return 'Ngân hàng mô phỏng này chưa được hỗ trợ.';
+    if (error.code === 'BANK_SAVINGS_PRODUCT_NOT_FOUND') return 'Tài khoản HD Bank mô phỏng chưa sẵn sàng. Vui lòng thử lại sau.';
+    if (error.code === 'BANK_ACCOUNT_ACTIVATION_FAILED' || error.code === 'BANK_ACCOUNT_LINK_FAILED') return 'Không thể liên kết tài khoản ngân hàng mô phỏng. Vui lòng thử lại.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
     if (error.status >= 400) return 'The request could not be completed. Please check the details and try again.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';

@@ -74,6 +74,30 @@ export class FineractService {
     return this.client.verifySavingsAccountOwnership(clientId, accountId);
   }
 
+  listSavingsProducts() {
+    return this.client.listSavingsProducts();
+  }
+
+  findSavingsAccount(clientId: string, productId: string) {
+    return this.client.findSavingsAccount(clientId, productId);
+  }
+
+  createSavingsAccount(input: { clientId: string; productId: string }) {
+    return this.client.createSavingsAccount(input);
+  }
+
+  approveSavingsAccount(accountId: string) {
+    return this.client.approveSavingsAccount(accountId);
+  }
+
+  activateSavingsAccount(accountId: string) {
+    return this.client.activateSavingsAccount(accountId);
+  }
+
+  getSavingsAccount(accountId: string) {
+    return this.client.getSavingsAccount(accountId);
+  }
+
   calculateLoanSchedule(input: any) {
     return this.client.calculateLoanSchedule(input);
   }

@@ -52,8 +52,11 @@ interface FineractListResponse<T> {
 }
 interface FineractSavingsProductSummary {
   active?: boolean;
+  currencyCode?: string;
   id: number;
   name?: string;
+  shortName?: string;
+  currency?: { code?: string };
   status?: { value?: string };
 }
 interface FineractSavingsAccountResponse {
@@ -61,10 +64,17 @@ interface FineractSavingsAccountResponse {
   savingsId?: number;
 }
 interface FineractSavingsAccountSummary {
+  accountNo?: string;
+  active?: boolean;
+  availableBalance?: number;
+  balance?: number;
   clientId?: number;
+  currency?: { code?: string };
+  currencyCode?: string;
   id: number;
   productId?: number;
   savingsProductId?: number;
+  status?: { value?: string };
 }
 interface PythonOcrPayload {
   result?: Record<string, unknown> & {
@@ -535,6 +545,42 @@ export class FineractHttpClient implements FineractClientApi {
     return { id: String(id), productId: input.productId };
   }
 
+  async approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=approve&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify({ approvedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) throw this.unavailable('Không thể approve Fineract savings account');
+    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
+  }
+
+  async activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=activate&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        body: JSON.stringify({ activationDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
+        headers: this.headers(),
+        method: 'POST',
+      },
+    );
+    if (!response.ok) throw this.unavailable('Không thể activate Fineract savings account');
+    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
+  }
+
+  async getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw this.unavailable('Không thể truy vấn Fineract savings account');
+    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
+  }
+
   async createClient(
     input: CreateFineractClientInput,
   ): Promise<FineractClient> {
@@ -672,8 +718,15 @@ export class FineractHttpClient implements FineractClientApi {
     );
     return account
       ? {
+          accountNo: account.accountNo,
+          active: account.active,
+          availableBalance: account.availableBalance,
+          balance: account.balance,
+          clientId: account.clientId ? String(account.clientId) : undefined,
           id: String(account.id),
           productId,
+          status: account.status?.value,
+          currencyCode: account.currency?.code ?? account.currencyCode,
         }
       : null;
   }
@@ -695,9 +748,29 @@ export class FineractHttpClient implements FineractClientApi {
           product.active !== false && product.status?.value !== 'Closed',
       )
       .map((product) => ({
+        active: product.active !== false && product.status?.value !== 'Closed',
+        currencyCode: product.currency?.code ?? product.currencyCode,
         id: String(product.id),
         name: product.name ?? `Savings product ${product.id}`,
+        shortName: product.shortName,
       }));
+  }
+
+  private mapSavingsAccount(
+    account: FineractSavingsAccountSummary,
+    fallbackId: string,
+  ): FineractSavingsAccount {
+    return {
+      accountNo: account.accountNo,
+      active: account.active,
+      availableBalance: account.availableBalance,
+      balance: account.balance,
+      clientId: account.clientId ? String(account.clientId) : undefined,
+      currencyCode: account.currency?.code ?? account.currencyCode,
+      id: String(account.id ?? fallbackId),
+      productId: String(account.productId ?? account.savingsProductId ?? ''),
+      status: account.status?.value,
+    };
   }
 
   async listLoanProducts(): Promise<FineractLoanProduct[]> {
@@ -1275,4 +1348,3 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     return value;
   }
 }
-

@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Landmark } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -8,7 +8,7 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { BankAccountsScreen, GradientHeader } from '@/features/finance/components/account-screens';
 import { useTheme } from '@/hooks/use-theme';
 
 export function DepositScreen() {
@@ -252,115 +252,7 @@ export function WithdrawScreen() {
   );
 }
 
+
 export function AddBankAccountScreen() {
-  const router = useRouter();
-  const theme = useTheme();
-  const [bankName, setBankName] = useState('');
-  const [accountNumber, setAccountNumber] = useState('');
-  const [accountHolder, setAccountHolder] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
-
-  const handleAddBank = () => {
-    if (!bankName || !accountNumber || !accountHolder) {
-      return setError('Vui lòng điền đầy đủ thông tin tài khoản ngân hàng');
-    }
-    setLoading(true);
-    setError(undefined);
-    setTimeout(() => {
-      setLoading(false);
-      router.back();
-    }, 1000);
-  };
-
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <StatusBar style="light" />
-
-      <GradientHeader
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))}
-        subtitle="Liên kết ngân hàng để nhận tiền rút tự động"
-        title="Thêm tài khoản ngân hàng"
-      />
-
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 12,
-          paddingTop: 10,
-          paddingBottom: 24,
-          alignItems: 'center',
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-          <View
-            style={{
-              backgroundColor: theme.input,
-              borderColor: theme.border,
-              borderRadius: 16,
-              borderWidth: 1,
-              padding: 16,
-              width: '100%',
-            }}
-          >
-            <View style={{ alignItems: 'center', flexDirection: 'row', marginBottom: 12 }}>
-              <View
-                style={{
-                  backgroundColor: '#F3E8FF',
-                  borderRadius: 10,
-                  marginRight: 12,
-                  padding: 8,
-                }}
-              >
-                <Landmark color="#8B5CF6" size={20} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                  Thông tin tài khoản chính chủ
-                </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
-                  Tên chủ tài khoản phải trùng với thông tin eKYC
-                </AppText>
-              </View>
-            </View>
-
-            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
-
-            <View style={{ gap: 12 }}>
-              <AppInput
-                label="Ngân hàng"
-                onChangeText={setBankName}
-                placeholder="VD: Vietcombank, Techcombank, MB Bank..."
-                value={bankName}
-              />
-              <AppInput
-                keyboardType="number-pad"
-                label="Số tài khoản"
-                onChangeText={setAccountNumber}
-                placeholder="Nhập số tài khoản ngân hàng"
-                value={accountNumber}
-              />
-              <AppInput
-                label="Tên chủ tài khoản (Viết hoa không dấu)"
-                onChangeText={(text) => setAccountHolder(text.toUpperCase())}
-                placeholder="VD: NGUYEN VAN A"
-                value={accountHolder}
-              />
-
-              <ErrorMessage message={error} />
-
-              <AppButton
-                disabled={!bankName || !accountNumber || !accountHolder}
-                loading={loading}
-                onPress={handleAddBank}
-                style={{ marginTop: 8 }}
-              >
-                Liên kết tài khoản
-              </AppButton>
-            </View>
-          </View>
-        </View>
-      </ScrollView>
-    </View>
-  );
+  return <BankAccountsScreen />;
 }

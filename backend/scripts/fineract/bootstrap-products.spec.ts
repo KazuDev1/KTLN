@@ -6,6 +6,7 @@
  */
 
 import {
+  SIMULATED_BANK_SAVINGS_PRODUCT,
   P2P_WALLET_SAVINGS_PRODUCT,
 } from './product-definitions';
 
@@ -14,6 +15,12 @@ import {
 // ============================================================
 
 describe('Product Definitions', () => {
+  it('defines the simulated HD Bank VND product with a stable short name', () => {
+    expect(SIMULATED_BANK_SAVINGS_PRODUCT.name).toBe('HD Bank Payment Account');
+    expect(SIMULATED_BANK_SAVINGS_PRODUCT.shortName).toBe('HDBPAY');
+    expect(SIMULATED_BANK_SAVINGS_PRODUCT.currencyCode).toBe('VND');
+  });
+
   describe('P2P_WALLET_SAVINGS_PRODUCT', () => {
     it('should use VND currency', () => {
       expect(P2P_WALLET_SAVINGS_PRODUCT.currencyCode).toBe('VND');
@@ -172,5 +179,4 @@ describe('Idempotency Logic', () => {
 
 
 });
-
 

@@ -46,9 +46,13 @@ export type Transaction = {
 
 export type BankAccount = {
   id: string;
+  bankCode: string;
   bankName: string;
-  accountNumber: string;
-  accountHolder: string;
+  accountNoMasked: string;
+  currency: string;
+  status: string;
+  availableBalance: number;
+  simulated: boolean;
   isDefault: boolean;
 };
 

@@ -115,11 +115,21 @@ export interface FineractLoanProductCharge {
 export interface FineractSavingsProduct {
   id: string;
   name: string;
+  shortName?: string;
+  currencyCode?: string;
+  active?: boolean;
 }
 
 export interface FineractSavingsAccount {
   id: string;
   productId: string;
+  clientId?: string;
+  accountNo?: string | null;
+  status?: string | null;
+  active?: boolean;
+  currencyCode?: string | null;
+  balance?: number;
+  availableBalance?: number;
 }
 
 export interface FineractLoanSchedulePeriod {
@@ -149,6 +159,9 @@ export interface FineractClientApi {
     clientId: string;
     productId: string;
   }): Promise<FineractSavingsAccount>;
+  approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount>;
+  activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount>;
+  getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null>;
   createClient(input: CreateFineractClientInput): Promise<FineractClient>;
   getClientById(clientId: string): Promise<FineractClient | null>;
   findClientByExternalId(externalId: string): Promise<FineractClient | null>;

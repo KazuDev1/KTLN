@@ -28,6 +28,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "verify:mongo-flow": "ts-node -r tsconfig-paths/register scripts/verify-mongo-flow.ts",
     "fineract:bootstrap": "ts-node -r tsconfig-paths/register scripts/fineract/bootstrap-products.ts",
+    "fineract:seed:savings": "python scripts/fineract/seed_savings_products.py",
+    "fineract:seed:savings:dry": "python scripts/fineract/seed_savings_products.py --dry-run",
     "fineract:seed:loans": "python scripts/fineract/seed_loan_products.py",
     "fineract:seed:loans:dry": "python scripts/fineract/seed_loan_products.py --dry-run",
     "fineract:seed:charges": "python scripts/fineract/seed_charges.py",

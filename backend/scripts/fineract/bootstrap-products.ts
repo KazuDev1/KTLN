@@ -25,7 +25,7 @@ import {
   verifyConnection,
 } from './fineract-api';
 import {
-  P2P_WALLET_SAVINGS_PRODUCT,
+  SIMULATED_BANK_SAVINGS_PRODUCT,
 } from './product-definitions';
 
 // ============================================================
@@ -185,7 +185,7 @@ async function ensureSavingsProducts(
   const allProducts =
     await fineractGet<FineractSavingsProductSummary[]>('/savingsproducts');
 
-  const def = P2P_WALLET_SAVINGS_PRODUCT;
+  const def = SIMULATED_BANK_SAVINGS_PRODUCT;
   const existing = allProducts.find((p) => p.shortName === def.shortName);
 
   if (existing) {

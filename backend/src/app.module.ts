@@ -30,6 +30,7 @@ import { InvestorModule } from '@modules/investor/investor.module';
 import { LoanModule } from '@modules/loan/loan.module';
 import { NotificationModule } from '@modules/notification/notification.module';
 import { PaymentModule } from '@modules/payment/payment.module';
+import { BankingModule } from '@modules/banking/banking.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { PaymentModule } from '@modules/payment/payment.module';
     InvestmentModule,
     ContractModule,
     PaymentModule,
+    BankingModule,
     NotificationModule,
     BlockchainModule,
     FineractModule,

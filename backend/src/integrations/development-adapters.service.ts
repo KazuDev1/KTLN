@@ -69,7 +69,13 @@ export class DevelopmentFineractClient implements FineractClientApi {
   private readonly clients = new Map<string, FineractClient>();
   private readonly savingsAccounts = new Map<string, FineractSavingsAccount>();
   private readonly savingsProducts: FineractSavingsProduct[] = [
-    { id: 'dev-default-savings-product', name: 'Development Savings' },
+    {
+      active: true,
+      currencyCode: 'VND',
+      id: 'dev-hdbpay-vnd',
+      name: 'HD Bank Payment Account',
+      shortName: 'HDBPAY',
+    },
   ];
   private readonly loanProducts: FineractLoanProduct[] = [
     {
@@ -164,8 +170,15 @@ export class DevelopmentFineractClient implements FineractClientApi {
     if (existing) return Promise.resolve(existing);
 
     const account = {
+      accountNo: `000000${this.savingsAccounts.size + 1}`,
+      active: false,
+      availableBalance: 0,
+      balance: 0,
+      clientId: input.clientId,
+      currencyCode: 'VND',
       id: `dev-savings-${randomUUID()}`,
       productId: input.productId,
+      status: 'SUBMITTED_AND_PENDING_APPROVAL',
     };
     this.savingsAccounts.set(key, account);
     return Promise.resolve(account);
@@ -208,7 +221,31 @@ export class DevelopmentFineractClient implements FineractClientApi {
     clientId: string,
     accountId: string,
   ): Promise<boolean> {
-    return true; // Mock behavior
+    const account = await this.getSavingsAccount(accountId);
+    return Boolean(account && account.clientId === clientId);
+  }
+
+  async approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+    const account = await this.getSavingsAccount(accountId);
+    if (!account) throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
+    const approved = { ...account, status: 'APPROVED' };
+    this.replaceSavingsAccount(approved);
+    return approved;
+  }
+
+  async activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+    const account = await this.getSavingsAccount(accountId);
+    if (!account) throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
+    const active = { ...account, active: true, status: 'ACTIVE' };
+    this.replaceSavingsAccount(active);
+    return active;
+  }
+
+  getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null> {
+    for (const account of this.savingsAccounts.values()) {
+      if (account.id === accountId) return Promise.resolve(account);
+    }
+    return Promise.resolve(null);
   }
 
   findSavingsAccount(
@@ -222,6 +259,15 @@ export class DevelopmentFineractClient implements FineractClientApi {
 
   listSavingsProducts(): Promise<FineractSavingsProduct[]> {
     return Promise.resolve(this.savingsProducts);
+  }
+
+  private replaceSavingsAccount(account: FineractSavingsAccount): void {
+    for (const [key, current] of this.savingsAccounts.entries()) {
+      if (current.id === account.id) {
+        this.savingsAccounts.set(key, account);
+        return;
+      }
+    }
   }
 
   listLoanProducts(): Promise<FineractLoanProduct[]> {
