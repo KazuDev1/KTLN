@@ -29,13 +29,13 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
   const rawRatio = (score - minScore) / Math.max(1, maxScore - minScore);
   const targetRatio = Math.max(0.02, Math.min(1, rawRatio));
 
-  // 2. Exact SVG ViewBox Dimensions
-  const viewBoxWidth = 320;
+  // 2. Exact SVG ViewBox & Gauge Geometry (Optimized & Spaced)
+  const viewBoxWidth = 340;
   const viewBoxHeight = 220;
-  const strokeWidth = 14;
-  const cx = viewBoxWidth / 2; // 160
-  const cy = 140;
-  const radius = 95;
+  const strokeWidth = 16;
+  const cx = viewBoxWidth / 2; // 170
+  const cy = 138;
+  const radius = 125;
 
   // 3. Gauge Arc Geometry: 220 degree arc centered vertically at Top (0deg)
   const startAngle = -110;
@@ -151,12 +151,12 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             strokeWidth={strokeWidth}
           />
 
-          {/* Marker Circle Dot on Arc (100% Synchronized with progress arc tip) */}
+          {/* Marker Circle Dot on Arc */}
           <Circle
             cx={indicatorPos.x}
             cy={indicatorPos.y}
             fill="#FFFFFF"
-            r={7.5}
+            r={8.5}
             stroke="#6D3CFF"
             strokeWidth={2.5}
           />
@@ -177,7 +177,7 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
           </View>
         </View>
 
-        {/* Layer 4: Min / Max Endpoints Labels */}
+        {/* Layer 4: Min / Max Endpoints Labels (Spaced Below Arc Tips) */}
         <View style={styles.minMaxOverlay}>
           <AppText style={styles.minMaxLabel}>
             {minScore}
@@ -196,29 +196,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
-    paddingVertical: 12,
+    paddingVertical: 4,
   },
   gaugeWrapper: {
     width: '100%',
-    maxWidth: 320,
-    aspectRatio: 320 / 220,
+    maxWidth: 380,
+    aspectRatio: 340 / 220,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    alignSelf: 'center',
   },
   centerContentOverlay: {
     position: 'absolute',
-    top: '40%',
+    top: '36%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 2,
   },
   subTitleText: {
     color: '#7D8391',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 1.2,
   },
   scoreRow: {
     flexDirection: 'row',
@@ -227,20 +228,20 @@ const styles = StyleSheet.create({
   },
   scoreMainText: {
     color: '#6D3CFF',
-    fontSize: 36,
+    fontSize: 40,
     fontWeight: '800',
-    lineHeight: 42,
+    lineHeight: 44,
   },
   scoreMaxText: {
     color: '#7D8391',
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
   },
   minMaxOverlay: {
     position: 'absolute',
-    bottom: 8,
-    left: '16%',
-    right: '16%',
+    bottom: 4,
+    left: '10%',
+    right: '10%',
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
