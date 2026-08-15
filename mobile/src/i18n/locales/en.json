@@ -6,6 +6,38 @@
     "loading": "Loading",
     "back": "Back"
   },
+  "banking": {
+    "title": "Linked Bank",
+    "subtitle": "Manage the account used for P2P transactions",
+    "linkedBank": "Linked Bank",
+    "availableBalance": "Available balance",
+    "accountNumber": "Account number",
+    "currency": "Currency",
+    "status": "Status",
+    "active": "Active",
+    "defaultAccount": "Default account",
+    "yes": "Yes",
+    "no": "No",
+    "bank": "Bank",
+    "accountType": "Account type",
+    "accountInformation": "Account information",
+    "paymentAccount": "Payment account",
+    "linkBank": "Link HD Bank",
+    "linking": "Linking...",
+    "unlinkedTitle": "No linked bank account",
+    "unlinkedDescription": "Link a simulated bank account to use it for transactions on the P2P platform.",
+    "simulatedAccount": "Simulated account",
+    "simulationDisclaimer": "HD Bank in this system is a simulated bank account for testing and is not connected to a real bank.",
+    "usageTitle": "Account usage",
+    "usageDescription": "This account will be used for financial transactions on the P2P platform when the corresponding features are implemented.",
+    "linkConfirmTitle": "Link HD Bank?",
+    "linkConfirmMessage": "This account is simulated for testing and managed by Fineract Core Banking.",
+    "cancel": "Cancel",
+    "confirmLink": "Link",
+    "loading": "Loading bank account",
+    "showBalance": "Show balance",
+    "hideBalance": "Hide balance"
+  },
   "auth": {
     "login": {
       "title": "Welcome back",
@@ -73,10 +105,36 @@
   },
   "tabs": {
     "home": "Home",
+    "loans": "Loans",
     "wallet": "Funding",
     "transactions": "Transactions",
     "ekyc": "eKYC",
-    "profile": "Profile"
+    "profile": "Profile",
+    "creditScore": "Credit Score"
+  },
+  "ekycDates": {
+    "justNow": "Just now",
+    "minutesAgo": "minutes ago",
+    "hoursAgo": "hours ago",
+    "unknown": "Updating"
+  },
+  "creditScore": {
+    "yourScore": "Your credit score",
+    "currentLimit": "Current borrowing limit",
+    "debtGroup": "Current debt group:",
+    "eligible": "Eligible to apply for a loan",
+    "ineligible": "Not currently eligible to apply for a new loan",
+    "nextBand": "Next band",
+    "pointsToNext": "Points needed",
+    "howUsed": "How is your credit score used?",
+    "explanation": "Your P2P Credit Score reflects your platform trust based on borrowing and repayment history.",
+    "disclaimer": "This is the platform's internal credit score, not an official CIC score.",
+    "bands": "Credit score bands",
+    "title": "Credit Score",
+    "subtitle": "Your current credit score",
+    "borrowingLimit": "Current Borrowing Limit",
+    "missing": "Credit score not available",
+    "minInfo": "P2P Credit Score ranges from 403 to 706"
   },
   "home": {
     "title": "Lending overview",
@@ -115,7 +173,7 @@
       "subtitle": "Manage password and authentication",
       "items": {
         "securityAndPassword": "Security & Password",
-        "walletAndBank": "Wallet & Bank Accounts",
+        "walletAndBank": "Linked Bank Account",
         "ekyc": "Identity Verification (eKYC)"
       }
     },
@@ -137,7 +195,10 @@
       "devices": {
         "title": "Device Management",
         "subtitle": "Devices connected to account",
-        "currentDevice": "Current Device",
+        "thisDevice": "This device",
+        "fallbackAndroid": "Android device",
+        "fallbackIos": "iOS device",
+        "fallbackUnknown": "Current device",
         "active": "Active"
       },
       "changePassword": {
@@ -194,6 +255,93 @@
       "faqMsg": "FAQ is not yet connected to the content system.",
       "contactTitle": "Contact Support",
       "contactMsg": "Support requests are not ready because the API is not yet implemented."
+    }
+  },
+  "finance": {
+    "loanProducts": {
+      "P2PC": {
+        "name": "P2P Consumer Loan",
+        "description": "Flexible personal consumer loan for P2P lending"
+      },
+      "P2PS": {
+        "name": "P2P Salary Loan",
+        "description": "Unsecured salary-based personal loan"
+      },
+      "P2PH": {
+        "name": "P2P Home Loan",
+        "description": "Long-term housing purchase, construction, or renovation loan"
+      },
+      "P2PA": {
+        "name": "P2P Auto Loan",
+        "description": "Vehicle purchase financing"
+      },
+      "P2PB": {
+        "name": "P2P Business Loan",
+        "description": "Small business financing via P2P marketplace"
+      }
+    },
+    "loanApply": {
+      "headerTitle": "Loan Application",
+      "chooseProductSubtitle": "Choose a loan product that fits your needs",
+      "chooseProductHeader": "Select Loan Package",
+      "productSubtitlePrefix": "Product:",
+      "noProductsTitle": "No Loan Packages",
+      "noProductsMessage": "There are currently no suitable loan products for you.",
+      "limit": "Limit",
+      "interestRate": "Interest Rate",
+      "term": "Term",
+      "chooseThisProduct": "Select this package",
+      "unavailableProduct": "You are not eligible for this product yet",
+      "frequency": {
+        "month": "month",
+        "year": "year",
+        "week": "week",
+        "day": "day",
+        "months": "months",
+        "years": "years",
+        "weeks": "weeks",
+        "days": "days"
+      },
+      "form": {
+        "amount": "Loan Amount",
+        "purpose": "Loan Purpose",
+        "purposePlaceholder": "Enter loan purpose",
+        "term": "Term",
+        "interest": "Requested Interest Rate",
+        "date": "Expected Disbursement Date",
+        "submit": "Submit Loan Request",
+        "preview": "View estimate",
+        "limitHelper": "Limit",
+        "interestHelper": "Interest Range",
+        "termHelper": "Allowed Terms"
+      }
+    },
+    "loanPreview": {
+      "title": "Loan Estimate",
+      "subtitle": "Estimated repayment schedule only",
+      "loanOverview": "Loan Overview",
+      "basicInfo": "Basic information",
+      "loanInfoSection": "LOAN INFORMATION",
+      "estimatedCostSection": "ESTIMATED COSTS",
+      "loanAmount": "Loan amount",
+      "interestRate": "Interest rate",
+      "nominalAnnualRate": "Nominal annual rate",
+      "effectiveInterestRate": "Effective interest rate",
+      "decliningBalanceNote": "Calculated on declining balance",
+      "loanTerm": "Loan term",
+      "interestCalculationMethod": "Interest calculation",
+      "decliningBalance": "Declining balance",
+      "flat": "Flat rate",
+      "estimatedTotalInterest": "Estimated total interest",
+      "platformServiceFee": "Platform service fee",
+      "estimatedAtDisbursement": "Estimated at disbursement",
+      "totalLoanCost": "Total loan cost",
+      "estimatedTotalRepayment": "Estimated total repayment",
+      "months": "months",
+      "perMonth": "month",
+      "perYear": "year",
+      "perPeriod": "period",
+      "repaymentPreviewDisclaimer": "This is an estimated repayment schedule based on current loan information. The official schedule is established upon disbursement."
     }
   }
 }

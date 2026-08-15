@@ -7,7 +7,7 @@ Trước khi cho phép tạo yêu cầu vay, Backend phải kiểm tra lại xem
 Dựa trên yêu cầu từ tài liệu gốc, Người vay (Borrower) phải đáp ứng các điều kiện sau:
 - Đã hoàn tất xác thực danh tính điện tử (eKYC VERIFIED).
 - Đã thiết lập mã PIN giao dịch (Transaction PIN).
-- Điểm tín dụng (Credit Score) nội bộ phải đạt từ 322 trở lên.
+- P2P Credit Score nội bộ phải thuộc thang 403–706 và có hạn mức lớn hơn 0.
 - Không nằm trong Nhóm nợ từ nhóm 3 trở lên (Debt Group 3+).
 
 ## Điều kiện trước khi thực hiện, Dữ liệu đầu vào và Quy tắc nghiệp vụ

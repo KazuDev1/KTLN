@@ -1,7 +1,6 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -10,6 +9,7 @@ import { Permission } from '@common/constants/permission.constant';
 import { IS_PUBLIC_KEY } from '@common/decorators/public.decorator';
 import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
 import { RequestWithUser } from '@common/interfaces/request-with-user.interface';
+import { AppException } from '@common/exceptions/app.exception';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -41,10 +41,7 @@ export class PermissionsGuard implements CanActivate {
     );
 
     if (!hasPermissions) {
-      throw new ForbiddenException({
-        error: ErrorCode.AUTHORIZATION_FORBIDDEN,
-        message: 'User does not have the required permission',
-      });
+      throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
     }
 
     return true;

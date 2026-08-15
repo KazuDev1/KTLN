@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { createLogger } from '@common/logger';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -35,6 +28,8 @@ import {
   EkycDecisionDto,
 } from './dto/ekyc.dto';
 import { aggregateLivenessResults } from './liveness-verification';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 const ACTIVE_SESSION_STATUSES: EkycStatus[] = [
   'IN_PROGRESS',
@@ -178,8 +173,7 @@ export class EkycService {
       .exec();
     const front = documents.find((document) => document.side === 'FRONT');
     if (!front) {
-      throw new BadRequestException({
-        error: 'EKYC_DOCUMENT_INVALID',
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
         message: 'Cần tải mặt trước CCCD',
       });
     }
@@ -215,10 +209,7 @@ export class EkycService {
     );
 
     if (!profile)
-      throw new BadRequestException({
-        error: 'EKYC_PROFILE_NOT_FOUND',
-        message: 'Không tìm thấy hồ sơ eKYC',
-      });
+      throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
 
     return {
       id: profile._id.toString(),
@@ -240,8 +231,7 @@ export class EkycService {
       .exec();
     const back = documents.find((document) => document.side === 'BACK');
     if (!back) {
-      throw new BadRequestException({
-        error: 'EKYC_DOCUMENT_INVALID',
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
         message: 'Cần tải mặt sau CCCD',
       });
     }
@@ -268,10 +258,7 @@ export class EkycService {
     );
 
     if (!profile)
-      throw new BadRequestException({
-        error: 'EKYC_PROFILE_NOT_FOUND',
-        message: 'Không tìm thấy hồ sơ eKYC',
-      });
+      throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
 
     return {
       id: profile._id.toString(),
@@ -293,8 +280,7 @@ export class EkycService {
       this.logger.warn(
         `[eKYC OCR] Missing documents for userId: ${userId}, session: ${session.id}. Front: ${Boolean(front)}, Back: ${Boolean(back)}`,
       );
-      throw new BadRequestException({
-        error: 'EKYC_DOCUMENT_INVALID',
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
         message: 'Cần tải đủ mặt trước và mặt sau CCCD',
       });
     }
@@ -341,8 +327,7 @@ export class EkycService {
   async updateProfile(userId: string, input: ProfileCorrectionDto) {
     const profile = await this.profileForUser(userId);
     if (!profile.fullName || !profile.citizenIdHash) {
-      throw new BadRequestException({
-        error: 'EKYC_SUBMISSION_INVALID',
+      throw new AppException(ErrorCode.EKYC_SUBMISSION_INVALID, {
         message: 'Hoàn tất OCR trước khi điều chỉnh thông tin',
       });
     }
@@ -375,8 +360,7 @@ export class EkycService {
       `[eKYC liveness] upload started userId=${userId} photoCount=${files.length}`,
     );
     if (!files || !files.length) {
-      throw new BadRequestException({
-        error: 'EKYC_DOCUMENT_INVALID',
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
         message: 'Cần tải ảnh khuôn mặt',
       });
     }
@@ -429,8 +413,7 @@ export class EkycService {
       .exec();
     const front = documents.find((document) => document.side === 'FRONT');
     if (!front || !additionalRefs.length) {
-      throw new BadRequestException({
-        error: 'EKYC_DOCUMENT_INVALID',
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
         message: 'Cần tải mặt trước CCCD và ảnh khuôn mặt',
       });
     }
@@ -499,8 +482,7 @@ export class EkycService {
     const encoded = image.replace(/^data:image\/(jpeg|png|webp);base64,/, '');
     const buffer = Buffer.from(encoded, 'base64');
     if (!buffer.length) {
-      throw new BadRequestException({
-        error: 'EKYC_FILE_INVALID',
+      throw new AppException(ErrorCode.EKYC_FILE_INVALID, {
         message: 'Ảnh CCCD không hợp lệ',
       });
     }
@@ -523,15 +505,13 @@ export class EkycService {
     const files = images.map((image, index) => {
       const encoded = image.replace(/^data:image\/jpeg;base64,/, '');
       if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
-        throw new BadRequestException({
-          error: 'EKYC_FILE_INVALID',
+        throw new AppException(ErrorCode.EKYC_FILE_INVALID, {
           message: `Ảnh khuôn mặt ${index + 1} không hợp lệ`,
         });
       }
       const buffer = Buffer.from(encoded, 'base64');
       if (!buffer.length || buffer.length > 10 * 1024 * 1024) {
-        throw new BadRequestException({
-          error: 'EKYC_FILE_INVALID',
+        throw new AppException(ErrorCode.EKYC_FILE_INVALID, {
           message: `Ảnh khuôn mặt ${index + 1} vượt quá giới hạn`,
         });
       }
@@ -552,10 +532,7 @@ export class EkycService {
 
   async consent(userId: string, input: ConsentDto) {
     if (!input.accepted) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
-        message: 'Bạn cần đồng ý xử lý dữ liệu eKYC',
-      });
+      throw new AppException(ErrorCode.EKYC_CONSENT_REQUIRED);
     }
     const profile = await this.profileForUser(userId);
     await this.profiles.updateOne(
@@ -585,10 +562,7 @@ export class EkycService {
         submittedDocuments.some((document) => document.side === side),
       )
     ) {
-      throw new BadRequestException({
-        error: 'EKYC_SUBMISSION_INVALID',
-        message: 'Hoàn tất OCR, liveness và đồng ý xử lý dữ liệu trước khi gửi',
-      });
+      throw new AppException(ErrorCode.EKYC_PREREQUISITES_INCOMPLETE);
     }
     const status: EkycStatus = 'SUBMITTED';
     const submittedAt = new Date();
@@ -616,7 +590,11 @@ export class EkycService {
 
   async getStatus(userId: string) {
     const profile = await this.profileForUser(userId);
-    return { status: profile.status, updatedAt: profile.updatedAt };
+    return {
+      approvedAt: this.approvalTimestamp(profile),
+      status: profile.status,
+      updatedAt: profile.updatedAt,
+    };
   }
 
   async getProfile(userId: string) {
@@ -670,10 +648,7 @@ export class EkycService {
       .sort({ updatedAt: -1 })
       .exec();
     if (!doc) {
-      throw new NotFoundException({
-        error: 'EKYC_DOCUMENT_NOT_FOUND',
-        message: `Không tìm thấy tài liệu eKYC phía ${side === 'FRONT' ? 'trước' : side === 'BACK' ? 'sau' : 'selfie'}`,
-      });
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_NOT_FOUND, { message: `Không tìm thấy tài liệu eKYC phía ${side === 'FRONT' ? 'trước' : side === 'BACK' ? 'sau' : 'selfie'}` });
     }
     this.logger.log(
       `[eKYC Stream] userId=${userId} side=${side} objectKey=${doc.storageReference}`,
@@ -712,10 +687,7 @@ export class EkycService {
       .select('+citizenIdHash')
       .exec();
     if (!profile)
-      throw new NotFoundException({
-        error: 'EKYC_PROFILE_NOT_FOUND',
-        message: 'KhÃ´ng tÃ¬m tháº¥y há»“ sÆ¡ eKYC',
-      });
+      throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
     const session = await this.sessions
       .findOne({ profileId: profile.id })
       .sort({ createdAt: -1 })
@@ -739,6 +711,20 @@ export class EkycService {
     };
   }
 
+  /**
+   * Staff loan review needs the same redacted profile and short-lived document
+   * URLs as the eKYC admin workflow.  Reuse that projection instead of
+   * leaking storage references through another module.
+   */
+  async adminDetailForUser(userId: string) {
+    const profile = await this.profiles
+      .findOne({ userId })
+      .select('id')
+      .lean()
+      .exec();
+    return profile ? this.adminDetail(profile.id) : null;
+  }
+
   async startReview(profileId: string, reviewerId: string) {
     const profile = await this.profiles
       .findOneAndUpdate(
@@ -754,10 +740,7 @@ export class EkycService {
       )
       .exec();
     if (!profile)
-      throw new ConflictException({
-        error: 'EKYC_REVIEW_CONFLICT',
-        message: 'Há»“ sÆ¡ Ä‘Ã£ Ä‘Æ°á»£c xá»­ lÃ½ hoáº·c chÆ°a sáºµn sÃ ng',
-      });
+      throw new AppException(ErrorCode.EKYC_REVIEW_CONFLICT, { message: 'Há»“ sÆ¡ Ä‘Ã£ Ä‘Æ°á»£c xá»­ lÃ½ hoáº·c chÆ°a sáºµn sÃ ng' });
     await this.audit(reviewerId, 'EKYC_REVIEW_STARTED', profile.id, 'SUCCESS');
     return { status: profile.status, version: profile.version };
   }
@@ -794,11 +777,7 @@ export class EkycService {
       )
       .exec();
     if (!profile)
-      throw new ConflictException({
-        error: 'EKYC_REVIEW_CONFLICT',
-        message:
-          'Quyáº¿t Ä‘á»‹nh Ä‘Ã£ lá»—i thá»i hoáº·c khÃ´ng thuá»™c ngÆ°á»i xá»­ lÃ½',
-      });
+      throw new AppException(ErrorCode.EKYC_REVIEW_CONFLICT, { message: 'Quyáº¿t Ä‘á»‹nh Ä‘Ã£ lá»—i thá»i hoáº·c khÃ´ng thuá»™c ngÆ°á»i xá»­ lÃ½' });
     await this.users.updateOne(
       { id: profile.userId },
       { $set: { ekycStatus: status } },
@@ -817,10 +796,7 @@ export class EkycService {
   async retry(userId: string) {
     const profile = await this.profileForUser(userId);
     if (!['REJECTED', 'EXPIRED', 'NEEDS_UPDATE'].includes(profile.status)) {
-      throw new BadRequestException({
-        error: 'EKYC_SUBMISSION_INVALID',
-        message: 'Chỉ có thể thử lại khi eKYC bị từ chối hoặc hết hạn',
-      });
+      throw new AppException(ErrorCode.EKYC_SUBMISSION_INVALID, { message: 'Chỉ có thể thử lại khi eKYC bị từ chối hoặc hết hạn' });
     }
     await this.profiles.updateOne(
       { id: profile.id },
@@ -846,10 +822,7 @@ export class EkycService {
       ? await this.profiles.findOne({ id: session.profileId }).exec()
       : null;
     if (!session || !profile || profile.provider !== provider) {
-      throw new NotFoundException({
-        error: 'EKYC_SESSION_NOT_FOUND',
-        message: 'Không tìm thấy phiên eKYC của nhà cung cấp',
-      });
+      throw new AppException(ErrorCode.EKYC_SESSION_NOT_FOUND, { message: 'Không tìm thấy phiên eKYC của nhà cung cấp' });
     }
     const status = input.outcome as EkycStatus;
     const rejection =
@@ -871,12 +844,18 @@ export class EkycService {
         { $set: { status } },
         { session: mongoSession },
       );
+      const approvalUpdate =
+        status === 'APPROVED'
+          ? profile.status === 'APPROVED'
+            ? {}
+            : { approvedAt: new Date() }
+          : { approvedAt: null };
       await this.profiles.updateOne(
         { id: session.profileId },
         {
           $set: {
             ...rejection,
-            approvedAt: status === 'APPROVED' ? new Date() : null,
+            ...approvalUpdate,
             status,
           },
         },
@@ -901,10 +880,7 @@ export class EkycService {
   private async assertEligibleUser(userId: string) {
     const user = await this.users.findOne({ id: userId }).exec();
     if (!user || !user.enabled || user.status !== 'ACTIVE') {
-      throw new ForbiddenException({
-        error: 'ACCOUNT_DISABLED',
-        message: 'Tài khoản không thể thực hiện eKYC',
-      });
+      throw new AppException(ErrorCode.ACCOUNT_DISABLED, { message: 'Tài khoản không thể thực hiện eKYC' });
     }
     return user;
   }
@@ -937,14 +913,12 @@ export class EkycService {
   private sessionNotFound(
     message = 'Không tìm thấy phiên eKYC đang hoạt động',
   ) {
-    return new NotFoundException({
-      error: 'EKYC_SESSION_NOT_FOUND',
-      message,
-    });
+    return new AppException(ErrorCode.EKYC_SESSION_NOT_FOUND, { message });
   }
 
   private safeProfile(profile: EkycProfile) {
     return {
+      approvedAt: this.approvalTimestamp(profile),
       citizenId: profile.citizenIdMasked,
       currentAddress: profile.currentAddress,
       dateOfBirth: profile.dateOfBirth,
@@ -962,6 +936,20 @@ export class EkycService {
         : null,
       status: profile.status,
     };
+  }
+
+  /**
+   * Keep the persisted approval timestamp as the source of truth. Older
+   * approved records may predate approvedAt; updatedAt is the safest existing
+   * server timestamp available for those records and is never generated by a
+   * read request.
+   */
+  private approvalTimestamp(profile: EkycProfile): Date | null {
+    if (profile.approvedAt) return profile.approvedAt;
+    const status = String(profile.status).toUpperCase();
+    return status === 'APPROVED' || status === 'VERIFIED'
+      ? profile.updatedAt ?? null
+      : null;
   }
 
   private sessionResponse(
@@ -992,10 +980,7 @@ export class EkycService {
   ): void {
     const secret = process.env.EKYC_WEBHOOK_SECRET;
     if (!secret || !signature) {
-      throw new ForbiddenException({
-        error: 'ACCESS_DENIED',
-        message: 'Webhook signature is required',
-      });
+      throw new AppException(ErrorCode.WEBHOOK_SIGNATURE_REQUIRED);
     }
     const expected = createHmac('sha256', secret)
       .update(JSON.stringify(payload))
@@ -1006,10 +991,7 @@ export class EkycService {
       supplied.length !== expectedBuffer.length ||
       !timingSafeEqual(supplied, expectedBuffer)
     ) {
-      throw new ForbiddenException({
-        error: 'ACCESS_DENIED',
-        message: 'Webhook signature is invalid',
-      });
+      throw new AppException(ErrorCode.WEBHOOK_SIGNATURE_INVALID);
     }
   }
 

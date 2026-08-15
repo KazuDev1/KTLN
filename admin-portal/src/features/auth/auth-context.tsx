@@ -64,7 +64,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const timeoutId = window.setTimeout(() => {
       const storedSession = browserTokenStorage.get();
 
-      setSession(storedSession);
+      if (storedSession?.user.actorType === "STAFF") {
+        setSession(storedSession);
+      } else if (storedSession) {
+        // Retire the legacy dev-admin session shape rather than attempting to
+        // use its old shared-auth/dummy-refresh-token path.
+        browserTokenStorage.clear();
+      }
       setIsLoading(false);
     }, 0);
 
@@ -92,8 +98,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           refreshToken: response.refreshToken,
           user: {
             ...response.user,
+            actorType: profile.actorType,
+            fullName: profile.fullName,
+            name: profile.name,
             permissions: profile.permissions,
             roles: profile.roles,
+            status: profile.status,
           },
         };
 

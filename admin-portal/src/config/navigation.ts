@@ -51,12 +51,6 @@ export const navigationGroups: NavigationGroup[] = [
         titleKey: "items.borrowers",
       },
       { href: "/investors", icon: PiggyBank, titleKey: "items.investors" },
-      {
-        href: "/users",
-        icon: ShieldCheck,
-        permission: "USER_MANAGE",
-        titleKey: "items.staffAccounts",
-      },
     ],
     titleKey: "groups.users",
   },
@@ -110,6 +104,12 @@ export const navigationGroups: NavigationGroup[] = [
   {
     items: [
       { href: "/support-tickets", icon: LifeBuoy, titleKey: "items.tickets" },
+      {
+        href: "/users",
+        icon: ShieldCheck,
+        permission: "USER_MANAGE",
+        titleKey: "items.staffAccounts",
+      },
       { href: "/roles", icon: Fingerprint, permission: "USER_MANAGE", titleKey: "items.roles" },
       {
         href: "/audit-logs",

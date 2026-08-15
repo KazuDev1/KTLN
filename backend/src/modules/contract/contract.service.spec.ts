@@ -9,6 +9,7 @@ import { TransactionManagerService } from '@infra/database/transaction/transacti
 import { AuthService } from '@modules/auth/auth.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { toDecimal128 } from '@common/utils/decimal.util';
+import { AppException } from '@common/exceptions/app.exception';
 
 describe('ContractService', () => {
   let service: ContractService;
@@ -109,6 +110,26 @@ describe('ContractService', () => {
       expect(res).toBeDefined();
     });
 
+    it('looks up a funded loan by public Loan.id, not Mongo _id', async () => {
+      const publicLoanId = 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269';
+      loanModel.exec.mockResolvedValueOnce({
+        _id: '507f1f77bcf86cd799439011',
+        id: publicLoanId,
+        borrowerId: userId,
+        status: 'FUNDED',
+        amount: toDecimal128(1000000),
+        fundedAmount: toDecimal128(1000000),
+        termMonths: 12,
+        annualInterestRate: toDecimal128(10),
+      });
+      ekycProfileModel.exec.mockResolvedValueOnce({ fullName: 'Borrower 1' });
+      contractModel.exec.mockResolvedValueOnce(null);
+
+      await service.createForLoan(userId, publicLoanId);
+
+      expect(loanModel.findOne).toHaveBeenCalledWith({ id: publicLoanId });
+    });
+
     it('2. non-FUNDED Loan rejected', async () => {
       loanModel.exec.mockResolvedValueOnce({
         _id: loanId,
@@ -117,7 +138,7 @@ describe('ContractService', () => {
       });
 
       await expect(service.createForLoan(userId, loanId)).rejects.toThrow(
-        BadRequestException,
+        AppException,
       );
     });
 

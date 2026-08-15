@@ -9,7 +9,6 @@ export const appConfig = registerAs('app', () => ({
 }));
 
 export const authConfig = registerAs('auth', () => ({
-  devAdminLoginEnabled: process.env.ENABLE_DEV_ADMIN_LOGIN === 'true',
   jwtSecret: process.env.JWT_SECRET ?? 'local-development-jwt-secret',
   registrationTestOtp: process.env.REGISTRATION_TEST_OTP ?? '123456',
   smartOtpEncryptionKey: process.env.SMART_OTP_ENCRYPTION_KEY,

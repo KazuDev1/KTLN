@@ -1,2 +1,1 @@
-import { MyLoansScreen } from '@/features/finance/components/lending-screens';
-export default function MyLoansRoute() { return <MyLoansScreen />; }
+export { MyLoansScreen as default } from '@/features/finance/components/my-loans-screen';

@@ -6,6 +6,38 @@
     "loading": "Đang tải",
     "back": "Quay lại"
   },
+  "banking": {
+    "title": "Ngân hàng liên kết",
+    "subtitle": "Quản lý tài khoản dùng cho giao dịch P2P",
+    "linkedBank": "Ngân hàng liên kết",
+    "availableBalance": "Số dư khả dụng",
+    "accountNumber": "Số tài khoản",
+    "currency": "Tiền tệ",
+    "status": "Trạng thái",
+    "active": "Đang hoạt động",
+    "defaultAccount": "Tài khoản mặc định",
+    "yes": "Có",
+    "no": "Không",
+    "bank": "Ngân hàng",
+    "accountType": "Loại tài khoản",
+    "accountInformation": "Thông tin tài khoản",
+    "paymentAccount": "Tài khoản thanh toán",
+    "linkBank": "Liên kết HD Bank",
+    "linking": "Đang liên kết...",
+    "unlinkedTitle": "Chưa liên kết tài khoản ngân hàng",
+    "unlinkedDescription": "Liên kết tài khoản ngân hàng mô phỏng để sử dụng cho các giao dịch trên nền tảng P2P.",
+    "simulatedAccount": "Tài khoản mô phỏng",
+    "simulationDisclaimer": "HD Bank trong hệ thống là tài khoản ngân hàng mô phỏng phục vụ mục đích thử nghiệm, không phải kết nối ngân hàng thật.",
+    "usageTitle": "Sử dụng tài khoản",
+    "usageDescription": "Tài khoản này sẽ được sử dụng cho các giao dịch tài chính trên nền tảng P2P khi các chức năng tương ứng được triển khai.",
+    "linkConfirmTitle": "Liên kết HD Bank?",
+    "linkConfirmMessage": "Tài khoản này được mô phỏng trong môi trường thử nghiệm và được quản lý bởi Fineract Core Banking.",
+    "cancel": "Hủy",
+    "confirmLink": "Liên kết",
+    "loading": "Đang tải tài khoản ngân hàng",
+    "showBalance": "Hiện số dư",
+    "hideBalance": "Ẩn số dư"
+  },
   "auth": {
     "login": {
       "title": "Chào mừng trở lại",
@@ -73,10 +105,36 @@
   },
   "tabs": {
     "home": "Trang chủ",
+    "loans": "Khoản vay",
     "wallet": "Nguồn vốn",
     "transactions": "Giao dịch",
     "ekyc": "eKYC",
-    "profile": "Hồ sơ"
+    "profile": "Tài khoản",
+    "creditScore": "Điểm tín dụng"
+  },
+  "ekycDates": {
+    "justNow": "Vừa xong",
+    "minutesAgo": "phút trước",
+    "hoursAgo": "giờ trước",
+    "unknown": "Đang cập nhật"
+  },
+  "creditScore": {
+    "yourScore": "Điểm tín dụng của bạn",
+    "currentLimit": "Hạn mức vay hiện tại",
+    "debtGroup": "Nhóm nợ hiện tại:",
+    "eligible": "Đủ điều kiện đăng ký khoản vay",
+    "ineligible": "Hiện chưa đủ điều kiện đăng ký khoản vay mới",
+    "nextBand": "Mức tiếp theo",
+    "pointsToNext": "Điểm cần thêm",
+    "howUsed": "Điểm tín dụng được sử dụng như thế nào?",
+    "explanation": "Điểm tín dụng P2P phản ánh mức độ tín nhiệm của bạn trên nền tảng dựa trên lịch sử vay và thanh toán.",
+    "disclaimer": "Đây là điểm tín dụng nội bộ của nền tảng và không phải điểm CIC chính thức.",
+    "bands": "Các mức điểm tín dụng",
+    "title": "Điểm tín dụng",
+    "subtitle": "Điểm tín dụng hiện tại của bạn",
+    "borrowingLimit": "Hạn mức vay hiện tại",
+    "missing": "Chưa có điểm tín dụng",
+    "minInfo": "P2P Credit Score từ 403 đến 706"
   },
   "home": {
     "title": "Tổng quan vay vốn",
@@ -115,7 +173,7 @@
       "subtitle": "Quản lý mật khẩu và xác thực",
       "items": {
         "securityAndPassword": "Bảo mật & Mật khẩu",
-        "walletAndBank": "Ví & Tài khoản ngân hàng",
+        "walletAndBank": "Ngân hàng liên kết",
         "ekyc": "Xác minh danh tính (eKYC)"
       }
     },
@@ -137,7 +195,10 @@
       "devices": {
         "title": "Quản lý thiết bị",
         "subtitle": "Thiết bị đang kết nối tài khoản",
-        "currentDevice": "Thiết bị hiện tại",
+        "thisDevice": "Thiết bị này",
+        "fallbackAndroid": "Thiết bị Android",
+        "fallbackIos": "Thiết bị iOS",
+        "fallbackUnknown": "Thiết bị hiện tại",
         "active": "Đang hoạt động"
       },
       "changePassword": {
@@ -194,6 +255,92 @@
       "faqMsg": "Câu hỏi thường gặp chưa được kết nối với hệ thống nội dung.",
       "contactTitle": "Liên hệ hỗ trợ",
       "contactMsg": "Gửi yêu cầu hỗ trợ chưa sẵn sàng vì API tương ứng chưa được triển khai."
+    }
+  },
+  "finance": {
+    "loanProducts": {
+      "P2PC": {
+        "name": "Vay tiêu dùng cá nhân",
+        "description": "Khoản vay linh hoạt phục vụ nhu cầu chi tiêu cá nhân"
+      },
+      "P2PS": {
+        "name": "Vay tín chấp theo lương",
+        "description": "Khoản vay tín chấp dành cho khách hàng có thu nhập từ lương"
+      },
+      "P2PH": {
+        "name": "Vay mua và sửa nhà",
+        "description": "Khoản vay dài hạn phục vụ mua, xây dựng hoặc sửa chữa nhà ở"
+      },
+      "P2PA": {
+        "name": "Vay mua ô tô",
+        "description": "Khoản vay phục vụ nhu cầu mua ô tô"
+      },
+      "P2PB": {
+        "name": "Vay sản xuất kinh doanh",
+        "description": "Khoản vay phục vụ nhu cầu sản xuất và kinh doanh"
+      }
+    },
+    "loanApply": {
+      "headerTitle": "Đăng ký vay vốn",
+      "chooseProductSubtitle": "Lựa chọn gói vay phù hợp với nhu cầu của bạn",
+      "chooseProductHeader": "Chọn gói vay",
+      "productSubtitlePrefix": "Sản phẩm:",
+      "noProductsTitle": "Không có gói vay",
+      "noProductsMessage": "Hiện không có sản phẩm vay nào phù hợp với bạn.",
+      "limit": "Hạn mức",
+      "interestRate": "Lãi suất",
+      "term": "Kỳ hạn",
+      "chooseThisProduct": "Chọn vay gói này",
+      "unavailableProduct": "Chưa đủ điều kiện cho sản phẩm này",
+      "frequency": {
+        "month": "tháng",
+        "year": "năm",
+        "week": "tuần",
+        "day": "ngày",
+        "months": "tháng",
+        "years": "năm",
+        "weeks": "tuần",
+        "days": "ngày"
+      },
+      "form": {
+        "amount": "Số tiền cần vay (VNĐ)",
+        "purpose": "Mục đích vay",
+        "purposePlaceholder": "Nhập mục đích vay",
+        "term": "Kỳ hạn",
+        "interest": "Mức lãi suất yêu cầu",
+        "submit": "Nộp yêu cầu vay",
+        "preview": "Xem dự toán",
+        "limitHelper": "Hạn mức",
+        "interestHelper": "Khoảng lãi suất",
+        "termHelper": "Kỳ hạn cho phép"
+      }
+    },
+    "loanPreview": {
+      "platformServiceFee": "Phí dịch vụ nền tảng",
+      "estimatedAtDisbursement": "Ước tính khi giải ngân",
+      "totalLoanCost": "Tổng chi phí khoản vay",
+      "title": "Dự toán khoản vay",
+      "subtitle": "Đây chỉ là lịch trả nợ ước tính",
+      "loanOverview": "Tổng quan khoản vay",
+      "basicInfo": "Các thông tin cơ bản",
+      "loanInfoSection": "THÔNG TIN KHOẢN VAY",
+      "estimatedCostSection": "CHI PHÍ DỰ KIẾN",
+      "loanAmount": "Số tiền vay",
+      "interestRate": "Lãi suất",
+      "nominalAnnualRate": "Lãi suất danh nghĩa",
+      "effectiveInterestRate": "Lãi suất thực tế",
+      "decliningBalanceNote": "Tính theo dư nợ giảm dần",
+      "loanTerm": "Thời hạn",
+      "interestCalculationMethod": "Phương thức tính lãi",
+      "decliningBalance": "Dư nợ giảm dần",
+      "flat": "Lãi suất cố định (Flat)",
+      "estimatedTotalInterest": "Tổng tiền lãi dự kiến",
+      "estimatedTotalRepayment": "Tổng tiền phải trả",
+      "months": "tháng",
+      "perMonth": "tháng",
+      "perYear": "năm",
+      "perPeriod": "kỳ",
+      "repaymentPreviewDisclaimer": "Đây là lịch trả nợ ước tính dựa trên thông tin khoản vay hiện tại. Lịch trả nợ chính thức được xác lập sau khi khoản vay được giải ngân."
     }
   }
 }

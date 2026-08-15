@@ -36,10 +36,14 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   expectedDisbursementDate!: Date | null;
 
+  /** Authoritative date returned by Fineract after real disbursement. */
+  @Prop({ default: null, type: Date })
+  actualDisbursementDate!: Date | null;
+
   @Prop({ default: null, type: String })
   receivingAccountId!: string | null;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ default: '', trim: true, type: String })
   purpose!: string;
 
   @Prop({
@@ -53,11 +57,31 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;
 
+  /** Immutable audit evidence state; never a financial/source-of-truth state. */
+  @Prop({ default: 'NOT_RECORDED', enum: ['NOT_RECORDED', 'PENDING', 'CONFIRMED', 'FAILED', 'SKIPPED'], type: String })
+  blockchainStatus!: 'NOT_RECORDED' | 'PENDING' | 'CONFIRMED' | 'FAILED' | 'SKIPPED';
+
+  @Prop({ default: null, type: String })
+  blockchainEventId!: string | null;
+
+  @Prop({ default: null, type: String })
+  blockchainBlockNumber!: string | null;
+
+  @Prop({ default: null, type: Date })
+  blockchainRecordedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  blockchainLastError!: string | null;
+
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
 
   @Prop({ default: null, type: Date })
   termsSnapshottedAt!: Date | null;
+
+  /** Canonical stateless preview fingerprint used to make final draft creation idempotent. */
+  @Prop({ default: null, index: true, type: String })
+  draftCreationFingerprint!: string | null;
 
   @Prop({ default: null, type: Date })
   approvedAt!: Date | null;
@@ -78,7 +102,10 @@ export class Loan extends PublicDocument {
   settledAt!: Date | null;
 
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
-  productInterestRatePerPeriod!: Types.Decimal128;
+  acceptedInterestRatePerPeriod!: Types.Decimal128;
+
+  @Prop({ default: Types.Decimal128.fromString('0'), type: SchemaTypes.Decimal128 })
+  acceptedPlatformFee!: Types.Decimal128;
 
   @Prop({ default: null, type: String })
   productInterestRateFrequencyType!: string;
@@ -123,6 +150,10 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   aiScoringStatus!: string | null;
 
+  /** Immutable Fineract schedule snapshot accepted at borrower submission. */
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  acceptedRepaymentPreview!: Record<string, unknown> | null;
+
   // Fineract Mapping
   @Prop({ default: null, type: String })
   fineractLoanId!: string | null;
@@ -147,11 +178,19 @@ export class Loan extends PublicDocument {
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
+LoanSchema.index({ borrowerId: 1, createdAt: -1 });
 LoanSchema.index({ status: 1, createdAt: -1 });
 LoanSchema.index(
   { fineractLoanId: 1 },
   {
     partialFilterExpression: { fineractLoanId: { $type: 'string' } },
+    unique: true,
+  },
+);
+LoanSchema.index(
+  { borrowerId: 1, draftCreationFingerprint: 1 },
+  {
+    partialFilterExpression: { draftCreationFingerprint: { $type: 'string' } },
     unique: true,
   },
 );

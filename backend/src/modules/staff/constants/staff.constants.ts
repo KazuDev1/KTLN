@@ -1,0 +1,20 @@
+import { Permission } from '@common/constants/permission.constant';
+
+export const STAFF_ROLES = ['ADMIN', 'EMPLOYEE'] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export const STAFF_STATUSES = ['ACTIVE', 'DISABLED'] as const;
+export type StaffStatus = (typeof STAFF_STATUSES)[number];
+
+export function staffPermissions(role: StaffRole): Permission[] {
+  if (role === 'ADMIN') {
+    return [
+      Permission.SYSTEM_CONFIG_MANAGE,
+      Permission.USER_CREATE,
+      Permission.USER_MANAGE,
+      Permission.USER_READ,
+      Permission.USER_UPDATE,
+    ];
+  }
+  return [Permission.USER_READ];
+}

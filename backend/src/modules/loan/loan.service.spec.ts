@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { LoanService } from './loan.service';
-import { MIN_LOAN_ELIGIBILITY_CREDIT_SCORE } from './loan.constants';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { Loan } from './schemas/loan.schema';
@@ -19,6 +18,9 @@ import { CREDIT_SCORING_PORT } from '@integrations/credit-scoring.port';
 import { NotificationService } from '@modules/notification/notification.service';
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { Payment } from '@modules/payment/schemas/payment.schema';
+import { CreditScoreService } from '@modules/credit-score/credit-score.service';
+import { AppException } from '@common/exceptions/app.exception';
+import { Types } from 'mongoose';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -31,6 +33,7 @@ describe('LoanService', () => {
   let auditLogsModel: any;
   let notificationService: any;
   let paymentModel: any;
+  let creditScoreService: any;
 
   beforeEach(async () => {
     userModel = {
@@ -42,12 +45,20 @@ describe('LoanService', () => {
 
     profileModel = {
       findOne: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
       lean: jest.fn().mockReturnThis(),
       exec: jest.fn(),
+      create: jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) }),
+        ),
     };
 
     fineractService = {
+      calculateLoanSchedule: jest.fn(),
       listLoanProducts: jest.fn(),
+      approveLoan: jest.fn(),
       disburseLoan: jest.fn(),
     };
 
@@ -82,14 +93,22 @@ describe('LoanService', () => {
     };
 
     paymentModel = {
-      findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
-      create: jest.fn().mockImplementation((data) => Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) })),
+      findOne: jest
+        .fn()
+        .mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+      create: jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) }),
+        ),
     };
-
-    borrowerProfileModel = {
-      findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
-      create: jest.fn().mockImplementation((data) => Promise.resolve({ ...data, save: jest.fn().mockResolvedValue(true) })),
-      exec: jest.fn(),
+    creditScoreService = {
+      getCreditProfile: jest.fn(async (userId: string) => {
+        const profile = await profileModel.findOne({ userId }).lean().exec();
+        const score = profile?.creditScore ?? 500;
+        const band = score >= 403 && score <= 706 && score !== 402 && score !== 707 ? { maxLoanAmount: score >= 645 ? 200000000 : score >= 606 ? 150000000 : score >= 572 ? 100000000 : score >= 545 ? 50000000 : score >= 480 ? 20000000 : score >= 455 ? 5000000 : 0 } : null;
+        return { score, band, maxLoanAmount: band?.maxLoanAmount ?? 0, debtGroup: profile?.debtGroup ?? null };
+      }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -111,6 +130,7 @@ describe('LoanService', () => {
         { provide: ReducingBalanceService, useValue: {} },
         { provide: FineractService, useValue: fineractService },
         { provide: NotificationService, useValue: notificationService },
+        { provide: CreditScoreService, useValue: creditScoreService },
       ],
     }).compile();
 
@@ -128,7 +148,7 @@ describe('LoanService', () => {
   const baseProfile = {
     userId: 'user-1',
     debtGroup: 1,
-    creditScore: MIN_LOAN_ELIGIBILITY_CREDIT_SCORE, // eligible
+    creditScore: 500, // default FAIR score
   };
 
   const sampleFineractProduct = {
@@ -137,9 +157,9 @@ describe('LoanService', () => {
     shortName: 'SFP',
     description: 'A sample product',
     currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
-    principal: 10000,
-    minPrincipal: 1000,
-    maxPrincipal: 50000,
+    principal: 10000000,
+    minPrincipal: 100000,
+    maxPrincipal: 50000000,
     numberOfRepayments: 12,
     minNumberOfRepayments: 6,
     maxNumberOfRepayments: 24,
@@ -163,6 +183,12 @@ describe('LoanService', () => {
       value: 'Equal installments',
     },
     interestType: { id: 1, code: 'interest.flat', value: 'Flat' },
+    interestCalculationPeriodType: {
+      id: 1,
+      code: 'interestCalculationPeriodType.same.as.repayment.period',
+      value: 'Same as repayment period',
+    },
+    transactionProcessingStrategyCode: 'mifos-standard-strategy',
     status: 'loanProduct.active',
     internalSecretFineractAccountingGLId: 'SECRET_GL_CODE_123', // should not leak
   };
@@ -170,7 +196,7 @@ describe('LoanService', () => {
   describe('listProducts', () => {
     beforeEach(() => {
       userModel.exec.mockResolvedValue({ ...baseUser });
-      profileModel.exec.mockResolvedValue({ ...baseProfile });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
     });
 
     it('1. Borrower l?y du?c danh sÃ¡ch products + 2. Fineract product du?c mapping dÃºng', async () => {
@@ -194,10 +220,78 @@ describe('LoanService', () => {
       const products = await service.listProducts('user-1');
 
       expect(products[0].principal).toEqual({
-        default: 10000,
-        min: 1000,
-        max: 50000,
+        default: 10000000,
+        min: 100000,
+        max: 50000000,
       });
+    });
+
+    it('returns effective limits without overwriting Fineract product limits', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
+      fineractService.listLoanProducts.mockResolvedValue([
+        {
+          ...sampleFineractProduct,
+          minPrincipal: 100000,
+          maxPrincipal: 100000000,
+        },
+        {
+          ...sampleFineractProduct,
+          id: 100,
+          shortName: 'HOME',
+          minPrincipal: 100000000,
+          maxPrincipal: 5000000000,
+        },
+      ]);
+
+      const [consumer, home] = await service.listProducts('user-1');
+      expect(consumer).toMatchObject({
+        minPrincipal: 100000,
+        maxPrincipal: 100000000,
+        borrowerMinPrincipal: 100000,
+        borrowerMaxPrincipal: 20000000,
+        effectiveMinPrincipal: 100000,
+        effectiveMaxPrincipal: 20000000,
+        eligibleForProduct: true,
+      });
+      expect(home).toMatchObject({
+        effectiveMinPrincipal: 100000000,
+        effectiveMaxPrincipal: 20000000,
+        eligibleForProduct: false,
+      });
+    });
+
+    it('uses internal creditScore 400, not an unrelated AI score of 450', async () => {
+      profileModel.exec.mockResolvedValue({
+        ...baseProfile,
+        creditScore: 500,
+        aiRiskScore: 450,
+      });
+      fineractService.listLoanProducts.mockResolvedValue([
+        {
+          ...sampleFineractProduct,
+          minPrincipal: 100000,
+          maxPrincipal: 100000000,
+        },
+      ]);
+
+      const [product] = await service.listProducts('user-1');
+      expect(product.borrowerMaxPrincipal).toBe(20000000);
+      expect(product.effectiveMaxPrincipal).toBe(20000000);
+    });
+
+    it('keeps the stricter Fineract product minimum and maximum', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
+      fineractService.listLoanProducts.mockResolvedValue([
+        {
+          ...sampleFineractProduct,
+          minPrincipal: 20000000,
+          maxPrincipal: 30000000,
+        },
+      ]);
+
+      const [product] = await service.listProducts('user-1');
+      expect(product.effectiveMinPrincipal).toBe(20000000);
+      expect(product.effectiveMaxPrincipal).toBe(30000000);
     });
 
     it('4. interest configuration mapping dÃºng', async () => {
@@ -289,11 +383,103 @@ describe('LoanService', () => {
     });
   });
 
+  describe('getBorrowerLoanDetail', () => {
+    it('returns the requested loan only when it belongs to the borrower', async () => {
+      const loan = { id: 'loan-1', borrowerId: 'user-1', loanProductId: 99, status: 'SUBMITTED' };
+      loanModel.exec.mockResolvedValue(loan);
+
+      await expect(service.getBorrowerLoanDetail('user-1', 'loan-1')).resolves.toMatchObject({
+        ...loan,
+        loanProductName: null,
+      });
+      expect(loanModel.findOne).toHaveBeenCalledWith({ id: 'loan-1', borrowerId: 'user-1' });
+    });
+
+    it('does not reveal another borrower loan', async () => {
+      loanModel.exec.mockResolvedValue(null);
+
+      await expect(service.getBorrowerLoanDetail('user-1', 'loan-2')).rejects.toThrow(AppException);
+      expect(loanModel.findOne).toHaveBeenCalledWith({ id: 'loan-2', borrowerId: 'user-1' });
+    });
+  });
+
+  describe('listMine pagination', () => {
+    it('queries one page and counts with the same borrower filter', async () => {
+      const pageQuery = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([{ id: 'loan-11' }]),
+      };
+      const countQuery = { exec: jest.fn().mockResolvedValue(21) };
+      loanModel.find.mockReturnValue(pageQuery);
+      loanModel.countDocuments.mockReturnValue(countQuery);
+
+      await expect(
+        service.listMine('user-1', { page: 2, limit: 10 }),
+      ).resolves.toEqual({
+        items: [{ id: 'loan-11' }],
+        pagination: {
+          page: 2,
+          limit: 10,
+          totalItems: 21,
+          totalPages: 3,
+          hasNextPage: true,
+          hasPreviousPage: true,
+        },
+      });
+      expect(loanModel.find).toHaveBeenCalledWith({ borrowerId: 'user-1' });
+      expect(pageQuery.skip).toHaveBeenCalledWith(10);
+      expect(pageQuery.limit).toHaveBeenCalledWith(10);
+      expect(pageQuery.sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
+      expect(loanModel.countDocuments).toHaveBeenCalledWith({ borrowerId: 'user-1' });
+    });
+
+    it('applies status filter and returns correct last-page metadata', async () => {
+      const pageQuery = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      };
+      loanModel.find.mockReturnValue(pageQuery);
+      loanModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(20) });
+
+      await expect(
+        service.listMine('user-1', { page: 2, limit: 10, status: 'ACTIVE' }),
+      ).resolves.toMatchObject({
+        items: [],
+        pagination: { totalItems: 20, totalPages: 2, hasNextPage: false, hasPreviousPage: true },
+      });
+      expect(loanModel.find).toHaveBeenCalledWith({ borrowerId: 'user-1', status: 'ACTIVE' });
+    });
+
+    it('returns an empty page with no phantom pages', async () => {
+      const pageQuery = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      };
+      loanModel.find.mockReturnValue(pageQuery);
+      loanModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
+
+      await expect(service.listMine('user-1')).resolves.toMatchObject({
+        items: [],
+        pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0, hasNextPage: false, hasPreviousPage: false },
+      });
+    });
+  });
+
   describe('createDraft', () => {
     const draftInput = {
       loanProductId: 99,
-      amount: 15000,
+      amount: 150000,
       termMonths: 12,
+      requestedInterestRate: 1.5,
       purpose: 'MEDICAL',
       expectedDisbursementDate: new Date(new Date().getTime() + 86400000), // tomorrow
       receivingAccountId: 'acc-123',
@@ -303,7 +489,7 @@ describe('LoanService', () => {
 
     beforeEach(() => {
       userModel.exec.mockResolvedValue({ ...baseUser });
-      profileModel.exec.mockResolvedValue({ ...baseProfile });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
 
       mockLoanModel = {
         create: jest
@@ -360,7 +546,7 @@ describe('LoanService', () => {
     it('5. amount == min -> valid', async () => {
       await service.createDraft('user-1', {
         ...draftInput,
-        amount: 1000,
+        amount: 100000,
       });
       expect(mockLoanModel.create).toHaveBeenCalled();
     });
@@ -368,21 +554,40 @@ describe('LoanService', () => {
     it('6. amount == max -> valid', async () => {
       await service.createDraft('user-1', {
         ...draftInput,
-        amount: 50000,
+        amount: 50000000,
       });
       expect(mockLoanModel.create).toHaveBeenCalled();
     });
 
     it('7. amount below min -> rejected', async () => {
       await expect(
-        service.createDraft('user-1', { ...draftInput, amount: 999 } as any),
-      ).rejects.toThrow('Loan amount is outside allowed limits');
+        service.createDraft('user-1', { ...draftInput, amount: 99999 } as any),
+      ).rejects.toThrow('Loan amount exceeds the current P2P Credit Score limit.');
     });
 
     it('8. amount above max -> rejected', async () => {
       await expect(
-        service.createDraft('user-1', { ...draftInput, amount: 50001 } as any),
-      ).rejects.toThrow('Loan amount is outside allowed limits');
+        service.createDraft('user-1', {
+          ...draftInput,
+          amount: 50000001,
+        } as any),
+      ).rejects.toThrow('Loan amount exceeds the current P2P Credit Score limit.');
+    });
+
+    it('rejects a manually posted amount above the personalized limit', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
+      await expect(
+        service.createDraft('user-1', {
+          ...draftInput,
+          amount: 21000000,
+        } as any),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          error: 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT',
+          creditLimit: 20000000,
+          effectiveLimit: 20000000,
+        }),
+      });
     });
 
     it('9. valid term -> pass', async () => {
@@ -405,22 +610,13 @@ describe('LoanService', () => {
       ).rejects.toThrow('Loan term is outside allowed limits');
     });
 
-    it('12. expected disbursement date past -> reject', async () => {
-      const pastDate = new Date(new Date().getTime() - 86400000 * 2);
-      await expect(
-        service.createDraft('user-1', {
-          ...draftInput,
-          expectedDisbursementDate: pastDate,
-        } as any),
-      ).rejects.toThrow('Expected disbursement date cannot be in the past');
-    });
-
-    it('13. expected disbursement date future -> pass', async () => {
+    it('12. backend derives expected disbursement date and ignores client values', async () => {
       const draft = await service.createDraft('user-1', {
         ...draftInput,
-        expectedDisbursementDate: new Date(new Date().getTime() + 86400000),
-      });
+        expectedDisbursementDate: new Date('1999-01-01'),
+      } as any);
       expect(draft.status).toBe('DRAFT');
+      expect(draft.expectedDisbursementDate).not.toEqual(new Date('1999-01-01'));
     });
 
     it('14. receiving account belongs borrower -> pass', async () => {
@@ -452,7 +648,7 @@ describe('LoanService', () => {
       ]);
       await expect(
         service.createDraft('user-1', draftInput as any),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(AppException);
     });
 
     it('17. missing maxPrincipal -> LOAN_PRODUCT_CONFIGURATION_INVALID', async () => {
@@ -461,7 +657,7 @@ describe('LoanService', () => {
       ]);
       await expect(
         service.createDraft('user-1', draftInput as any),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(AppException);
     });
 
     it('18. malformed repaymentFrequencyType -> LOAN_PRODUCT_CONFIGURATION_INVALID', async () => {
@@ -473,7 +669,22 @@ describe('LoanService', () => {
       ]);
       await expect(
         service.createDraft('user-1', draftInput as any),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(AppException);
+    });
+
+    it('18b. Fineract months code from seeded products is accepted', async () => {
+      fineractService.listLoanProducts.mockResolvedValue([
+        {
+          ...sampleFineractProduct,
+          repaymentFrequencyType: {
+            id: 2,
+            code: 'repaymentFrequency.periodFrequencyType.months',
+            value: 'Months',
+          },
+        },
+      ]);
+      const draft = await service.createDraft('user-1', draftInput);
+      expect(draft.status).toBe('DRAFT');
     });
 
     it('19. repayment every 2 months (valid term)', async () => {
@@ -509,14 +720,51 @@ describe('LoanService', () => {
         service.createDraft('user-1', { ...draftInput, termMonths: 6 } as any),
       ).rejects.toThrow('Loan term is outside allowed limits');
     });
+
+    it('22. stale final preview is rejected before Mongo persistence', async () => {
+      fineractService.findClient = jest
+        .fn()
+        .mockResolvedValue({ id: 1001, externalId: 'user-1' });
+      jest
+        .spyOn(service as any, 'calculateRepaymentPreview')
+        .mockResolvedValue({ previewFingerprint: 'CANONICAL_FINGERPRINT' });
+
+      await expect(
+        service.createDraft('user-1', {
+          ...draftInput,
+          previewFingerprint: 'STALE_FINGERPRINT',
+        }),
+      ).rejects.toThrow('Loan product terms have changed');
+      expect(mockLoanModel.create).not.toHaveBeenCalled();
+    });
+
+    it('23. confirmed preview creates one idempotent draft with its fingerprint', async () => {
+      fineractService.findClient = jest
+        .fn()
+        .mockResolvedValue({ id: 1001, externalId: 'user-1' });
+      jest
+        .spyOn(service as any, 'calculateRepaymentPreview')
+        .mockResolvedValue({ previewFingerprint: 'CANONICAL_FINGERPRINT' });
+
+      const draft = await service.createDraft('user-1', {
+        ...draftInput,
+        previewFingerprint: 'CANONICAL_FINGERPRINT',
+      });
+
+      expect(draft.status).toBe('DRAFT');
+      expect(mockLoanModel.create).toHaveBeenCalledTimes(1);
+      expect(mockLoanModel.create.mock.calls[0][0].draftCreationFingerprint).toBe(
+        'CANONICAL_FINGERPRINT',
+      );
+    });
   });
 
   describe('checkEligibility', () => {
-    it(`1. BORROWER + VERIFIED + PIN + no severe debt + score >= ${MIN_LOAN_ELIGIBILITY_CREDIT_SCORE} => eligible`, async () => {
+    it('1. BORROWER + VERIFIED + PIN + no severe debt + valid score => eligible', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
       profileModel.exec.mockResolvedValue({
         ...baseProfile,
-        creditScore: MIN_LOAN_ELIGIBILITY_CREDIT_SCORE,
+        creditScore: 500,
       });
 
       const result = await service.checkEligibility('user-1');
@@ -524,21 +772,21 @@ describe('LoanService', () => {
       expect(result.reasons).toHaveLength(0);
     });
 
-    it('2. score = 322 => eligible', async () => {
+    it('2. score = 500 => eligible', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
-      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 322 });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
 
       const result = await service.checkEligibility('user-1');
       expect(result.eligible).toBe(true);
     });
 
-    it('3. score = 321 => not eligible', async () => {
+    it('3. score = 454 => not eligible because the limit is zero', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
-      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 321 });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 454 });
 
       const result = await service.checkEligibility('user-1');
       expect(result.eligible).toBe(false);
-      expect(result.reasons).toContain('CREDIT_SCORE_TOO_LOW');
+      expect(result.reasons).toContain('CREDIT_SCORE_INSUFFICIENT');
     });
 
     it('4. INVESTOR => not eligible', async () => {
@@ -607,16 +855,26 @@ describe('LoanService', () => {
       expect(result.reasons).not.toContain('SEVERE_DELINQUENCY');
     });
 
-    it('11. missing risk data => correct system/business behavior', async () => {
+    it('11. new borrower without current debt treats missing debtGroup as clean baseline', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
       profileModel.exec.mockResolvedValue({ ...baseProfile, debtGroup: null });
+      loanModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
 
+      const result = await service.checkEligibility('user-1');
+      expect(result.eligible).toBe(true);
+      expect(result.reasons).not.toContain('RISK_DATA_UNAVAILABLE');
+    });
+
+    it('11b. active loan with missing debtGroup fails closed', async () => {
+      userModel.exec.mockResolvedValue({ ...baseUser });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, debtGroup: null });
+      loanModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(1) });
       const result = await service.checkEligibility('user-1');
       expect(result.eligible).toBe(false);
       expect(result.reasons).toContain('RISK_DATA_UNAVAILABLE');
     });
 
-    it('12. missing credit score => correct behavior', async () => {
+    it('12. missing credit score defaults to the neutral score', async () => {
       userModel.exec.mockResolvedValue({ ...baseUser });
       profileModel.exec.mockResolvedValue({
         ...baseProfile,
@@ -624,8 +882,7 @@ describe('LoanService', () => {
       });
 
       const result = await service.checkEligibility('user-1');
-      expect(result.eligible).toBe(false);
-      expect(result.reasons).toContain('CREDIT_SCORE_UNAVAILABLE');
+      expect(result.eligible).toBe(true);
     });
 
     it('13. disabled user => correct behavior if applicable', async () => {
@@ -637,11 +894,11 @@ describe('LoanService', () => {
       expect(result.reasons).toContain('ACCOUNT_NOT_ACTIVE');
     });
 
-    it('14. user not found throws NotFoundException', async () => {
+    it('14. user not found throws AppException', async () => {
       userModel.exec.mockResolvedValue(null);
 
       await expect(service.checkEligibility('user-1')).rejects.toThrow(
-        NotFoundException,
+        AppException,
       );
     });
   });
@@ -652,6 +909,14 @@ describe('LoanService', () => {
       jest.spyOn(service, 'checkEligibility').mockResolvedValue({
         eligible: true,
         reasons: [],
+      });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
+      creditScoringPort.scoreLoan.mockResolvedValue({
+        score: 450,
+        probabilityOfDefault: 0.1,
+        riskLevel: 'LOW',
+        recommendation: 'REVIEW',
+        modelVersion: 'dev-mock-v1',
       });
 
       loanModel.findOne.mockResolvedValue({
@@ -664,6 +929,7 @@ describe('LoanService', () => {
         expectedNumberOfRepayments: 6,
         expectedDisbursementDate: new Date(),
         receivingAccountId: 'acc-1',
+        acceptedInterestRatePerPeriod: 1.5,
       });
 
       fineractService.findClient = jest.fn().mockResolvedValue({ id: 100 });
@@ -674,15 +940,27 @@ describe('LoanService', () => {
         {
           id: 1,
           status: 'loanProduct.active',
+          minPrincipal: 100000,
+          maxPrincipal: 100000000,
           interestRatePerPeriod: 1.5,
+          minInterestRatePerPeriod: 1.0,
+          maxInterestRatePerPeriod: 2.0,
           repaymentEvery: 1,
           repaymentFrequencyType: {
             id: 2,
             code: 'repaymentFrequency.periodMonths',
           },
           interestRateFrequencyType: {
+            id: 2,
             code: 'interestRateFrequency.periodMonths',
           },
+          amortizationType: { id: 1, code: 'amortization.equal' },
+          interestType: { id: 0, code: 'interest.decliningBalance' },
+          interestCalculationPeriodType: {
+            id: 1,
+            code: 'interestCalculationPeriodType.same.as.repayment.period',
+          },
+          transactionProcessingStrategyCode: 'mifos-standard-strategy',
         },
       ]);
       fineractService.calculateLoanSchedule = jest.fn().mockResolvedValue({
@@ -720,6 +998,27 @@ describe('LoanService', () => {
           previewFingerprint: 'MOCK_FINGERPRINT',
         }),
       ).rejects.toThrow('Borrower is no longer eligible');
+    });
+
+    it('rejects a draft when the current borrower limit decreases before submit', async () => {
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
+      loanModel.findOne.mockResolvedValue({
+        _id: 'draft-1', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        amount: 21000000, termMonths: 6, expectedNumberOfRepayments: 6,
+        expectedDisbursementDate: new Date(), receivingAccountId: 'acc-1', acceptedInterestRatePerPeriod: 1.5,
+      });
+
+      await expect(
+        service.submitLoan('user-1', 'draft-1', {
+          previewFingerprint: 'MOCK_FINGERPRINT',
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          error: 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT',
+          effectiveLimit: 20000000,
+        }),
+      });
+      expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
 
     it('should fail if preview is stale', async () => {
@@ -823,7 +1122,7 @@ describe('LoanService', () => {
         lean: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue({
             userId: 'user-1',
-            creditScore: 322,
+            creditScore: 500,
           }),
         }),
       });
@@ -841,7 +1140,7 @@ describe('LoanService', () => {
 
       // Verify port was called
       expect(creditScoringPort.scoreLoan).toHaveBeenCalledWith('draft-1', {
-        creditScore: 322,
+        creditScore: 500,
         amount: 10000000,
         termMonths: 12,
         purpose: 'Education',
@@ -905,7 +1204,7 @@ describe('LoanService', () => {
 
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
-          _id: 'loan-1',
+          id: 'loan-1',
           status: 'CREDIT_ASSESSMENT',
           aiScoringStatus: 'COMPLETED',
         },
@@ -919,6 +1218,8 @@ describe('LoanService', () => {
         { new: true },
       );
       expect(res.status).toBe('APPROVED');
+      expect(fineractService.approveLoan).not.toHaveBeenCalled();
+      expect(fineractService.disburseLoan).not.toHaveBeenCalled();
     });
 
     it('3. rejectLoan successfully transitions status to REJECTED with reason', async () => {
@@ -932,7 +1233,7 @@ describe('LoanService', () => {
 
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
-          _id: 'loan-2',
+          id: 'loan-2',
           status: 'CREDIT_ASSESSMENT',
           aiScoringStatus: 'COMPLETED',
         },
@@ -947,6 +1248,8 @@ describe('LoanService', () => {
         { new: true },
       );
       expect(res.status).toBe('REJECTED');
+      expect(fineractService.approveLoan).not.toHaveBeenCalled();
+      expect(fineractService.disburseLoan).not.toHaveBeenCalled();
     });
 
     it('4. rejectLoan throws BadRequest if reason is missing', async () => {
@@ -960,9 +1263,334 @@ describe('LoanService', () => {
 
       await expect(
         service.approveLoan('loan-unknown', 'admin-1'),
-      ).rejects.toThrow(
-        'Loan is not eligible for approval or was concurrently modified.',
+      ).rejects.toThrow('Loan is not available for staff review.');
+    });
+
+    it('6. summarizes application statuses without changing any loan state', async () => {
+      const counts: Record<string, number> = {
+        SUBMITTED: 3,
+        CREDIT_ASSESSMENT: 2,
+        APPROVED: 7,
+        REJECTED: 1,
+      };
+      loanModel.countDocuments.mockImplementation(({ status }: { status: string }) => ({
+        exec: jest.fn().mockResolvedValue(counts[status]),
+      }));
+
+      await expect(service.getLoanReviewSummary()).resolves.toEqual(counts);
+      expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('7. applies pagination and review filters in Mongo, then maps product details', async () => {
+      const paginatedLoans = [{
+        id: 'loan-page-2',
+        borrowerId: 'borrower-1',
+        amount: toDecimal128(10_000_000),
+        currency: 'VND',
+        termMonths: 12,
+        purpose: 'Education',
+        loanProductId: 99,
+        status: 'CREDIT_ASSESSMENT',
+        aiScoringStatus: 'COMPLETED',
+        aiRiskScore: 23,
+        aiRiskLevel: 'LOW',
+        createdAt: new Date('2026-08-14T00:00:00.000Z'),
+        submittedAt: new Date('2026-08-14T08:00:00.000Z'),
+      }];
+      const loanQuery = {
+        select: jest.fn(),
+        sort: jest.fn(),
+        skip: jest.fn(),
+        limit: jest.fn(),
+        lean: jest.fn(),
+        exec: jest.fn().mockResolvedValue(paginatedLoans),
+      };
+      loanQuery.select.mockReturnValue(loanQuery);
+      loanQuery.sort.mockReturnValue(loanQuery);
+      loanQuery.skip.mockReturnValue(loanQuery);
+      loanQuery.limit.mockReturnValue(loanQuery);
+      loanQuery.lean.mockReturnValue(loanQuery);
+      loanModel.find.mockReturnValue(loanQuery);
+      loanModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(21),
+      });
+      userModel.find = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{
+              id: 'borrower-1', fullName: 'Borrower One', status: 'ACTIVE', ekycStatus: 'APPROVED',
+            }]),
+          }),
+        }),
+      });
+      profileModel.find = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{ userId: 'borrower-1', creditScore: 650, debtGroup: 1 }]),
+          }),
+        }),
+      });
+      fineractService.listLoanProducts.mockResolvedValue([{ id: 99, name: 'Education Loan' }]);
+
+      const result = await service.getReviewableLoans({
+        page: 2,
+        limit: 10,
+        status: 'CREDIT_ASSESSMENT',
+        loanProductId: 99,
+        aiRiskLevel: 'LOW',
+        fromDate: '2026-08-01',
+        toDate: '2026-08-15',
+      });
+
+      expect(loanModel.find).toHaveBeenCalledWith(expect.objectContaining({
+        status: 'CREDIT_ASSESSMENT', loanProductId: 99, aiRiskLevel: 'LOW',
+        submittedAt: { $gte: new Date('2026-08-01'), $lt: new Date('2026-08-16') },
+      }));
+      expect(loanQuery.skip).toHaveBeenCalledWith(10);
+      expect(loanQuery.limit).toHaveBeenCalledWith(10);
+      expect(result).toMatchObject({
+        page: 2,
+        limit: 10,
+        total: 21,
+        totalPages: 3,
+        items: [expect.objectContaining({
+          id: 'loan-page-2',
+          product: { id: 99, name: 'Education Loan' },
+        })],
+      });
+    });
+  });
+
+  describe('Funding lifecycle identifier ownership', () => {
+    const publicLoanId = 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269';
+
+    it('opens funding by public Loan.id while keeping Mongo _id internal', async () => {
+      const mongoLoanId = new Types.ObjectId();
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: mongoLoanId,
+        id: publicLoanId,
+        status: 'FUNDING',
+        fundedAmount: toDecimal128(0),
+      });
+
+      const result = await service.openFunding(publicLoanId, 'staff-1');
+
+      expect(result.status).toBe('FUNDING');
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { id: publicLoanId, status: 'APPROVED' },
+        { $set: { status: 'FUNDING', fundedAmount: toDecimal128(0) } },
+        { new: true },
       );
+      expect(auditLogsModel.create).toHaveBeenCalledWith({
+        action: 'LOAN_FUNDING_OPENED',
+        actorUserId: 'staff-1',
+        result: 'SUCCESS',
+        targetId: publicLoanId,
+        targetType: 'LOAN',
+      });
+    });
+
+    it('returns a domain error for an unknown public Loan.id without an ObjectId cast', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce(null);
+
+      await expect(
+        service.openFunding(publicLoanId, 'staff-1'),
+      ).rejects.toThrow(AppException);
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { id: publicLoanId, status: 'APPROVED' },
+        expect.any(Object),
+        { new: true },
+      );
+      expect(auditLogsModel.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps the APPROVED lifecycle guard on repeated funding requests', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce(null);
+
+      await expect(
+        service.openFunding(publicLoanId, 'staff-1'),
+      ).rejects.toThrow(AppException);
+    });
+
+    it('exposes the public Loan.id in the investor marketplace without Mongo _id', async () => {
+      const marketplaceQuery = {
+        select: jest.fn(),
+        lean: jest.fn(),
+        exec: jest.fn().mockResolvedValue([
+          {
+            _id: new Types.ObjectId(),
+            id: publicLoanId,
+            amount: toDecimal128(1000000),
+            fundedAmount: toDecimal128(250000),
+          },
+        ]),
+      };
+      marketplaceQuery.select.mockReturnValue(marketplaceQuery);
+      marketplaceQuery.lean.mockReturnValue(marketplaceQuery);
+      loanModel.find.mockReturnValue(marketplaceQuery);
+
+      const [marketplaceLoan] = await service.marketplace();
+
+      expect(marketplaceQuery.select).toHaveBeenCalledWith(
+        expect.stringContaining('id'),
+      );
+      expect(marketplaceLoan.id).toBe(publicLoanId);
+      expect(marketplaceLoan).not.toHaveProperty('_id');
+    });
+  });
+
+  describe('previewRepayment', () => {
+    it('calculates a stateless preview without creating a Mongo Loan', async () => {
+      userModel.exec.mockResolvedValue({ ...baseUser });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: '42', externalId: 'user-1' });
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct }]);
+      fineractService.calculateLoanSchedule.mockResolvedValue({
+        totalPrincipalExpected: 10_000_000,
+        totalInterestCharged: 1_000_000,
+        totalRepaymentExpected: 11_000_000,
+        periods: [],
+      });
+
+      const preview = await service.previewRepaymentFromInput('user-1', {
+        loanProductId: 99,
+        amount: 10_000_000,
+        termMonths: 12,
+        requestedInterestRate: 1.5,
+        purpose: 'Education',
+      });
+
+      expect(preview.draftId).toBeNull();
+      expect(fineractService.calculateLoanSchedule).toHaveBeenCalledWith(
+        expect.objectContaining({ clientId: 42, productId: 99, principal: 10_000_000 }),
+      );
+      expect(loanModel.findOne).not.toHaveBeenCalled();
+      expect(loanModel.create).not.toHaveBeenCalled();
+    });
+
+    it('resolves the Fineract client and includes its clientId in schedule requests', async () => {
+      loanModel.findOne.mockResolvedValue({
+        id: '682b84e8-7ca1-4313-ba05-8be42550f719', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        amount: toDecimal128(10_000_000), annualInterestRate: toDecimal128(18), acceptedInterestRatePerPeriod: toDecimal128(1.5),
+        termMonths: 12, expectedNumberOfRepayments: 12, expectedDisbursementDate: new Date('2026-08-12'),
+      });
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: '42', externalId: 'user-1' });
+      fineractService.listLoanProducts.mockResolvedValue([{ ...sampleFineractProduct, id: 1 }]);
+      fineractService.calculateLoanSchedule.mockResolvedValue({ totalPrincipalExpected: 10_000_000, totalInterestCharged: 1_000_000, totalRepaymentExpected: 11_000_000, periods: [] });
+
+      const preview = await service.previewRepayment('user-1', '682b84e8-7ca1-4313-ba05-8be42550f719');
+
+      expect(preview.draftId).toBe('682b84e8-7ca1-4313-ba05-8be42550f719');
+      expect(fineractService.findClient).toHaveBeenCalledWith('user-1');
+      expect(fineractService.calculateLoanSchedule.mock.calls[0][0].clientId).toBe(42);
+    });
+
+    it('uses Fineract fee fields once in preview totals and fingerprint', async () => {
+      loanModel.findOne.mockResolvedValue({
+        id: 'fee-preview', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        amount: toDecimal128(10_000_000), annualInterestRate: toDecimal128(18), acceptedInterestRatePerPeriod: toDecimal128(1.5),
+        termMonths: 12, expectedNumberOfRepayments: 12, expectedDisbursementDate: new Date('2026-08-12'),
+      });
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: '42', externalId: 'user-1' });
+      fineractService.listLoanProducts.mockResolvedValue([{
+        ...sampleFineractProduct,
+        id: 1,
+        charges: [{
+          id: 7,
+          name: 'P2P Platform Service Fee',
+          amount: 1,
+          penalty: false,
+          chargeTimeType: { id: 1, code: 'chargeTimeType.disbursement' },
+          chargeCalculationType: { id: 2, code: 'chargeCalculationType.percent.of.amount' },
+        }],
+      }]);
+      fineractService.calculateLoanSchedule.mockResolvedValue({
+        totalPrincipalExpected: 10_000_000,
+        totalInterestCharged: 1_000_000,
+        totalFeeChargesCharged: 100_000,
+        totalRepaymentExpected: 11_100_000,
+        periods: [],
+      });
+
+      const preview = await service.previewRepayment('user-1', 'fee-preview');
+      const request = fineractService.calculateLoanSchedule.mock.calls[0][0];
+
+      expect(request.charges).toEqual([expect.objectContaining({ chargeId: 7, amount: 1 })]);
+      expect(preview.platformFee).toBe(100_000);
+      expect(preview.totalFees).toBe(100_000);
+      expect(preview.totalCost).toBe(1_100_000);
+      expect(preview.totalRepayment).toBe(11_100_000);
+      expect(preview.totalRepayment).not.toBe(11_200_000);
+
+      fineractService.calculateLoanSchedule.mockResolvedValue({
+        totalPrincipalExpected: 10_000_000,
+        totalInterestCharged: 1_000_000,
+        totalFeeChargesCharged: 200_000,
+        totalRepaymentExpected: 11_200_000,
+        periods: [],
+      });
+      const changedPreview = await service.previewRepayment('user-1', 'fee-preview');
+      expect(changedPreview.previewFingerprint).not.toBe(preview.previewFingerprint);
+    });
+
+    it('uses identical canonical schedule input for preview and submit', async () => {
+      const loan = {
+        id: 'canonical-schedule',
+        _id: 'canonical-schedule',
+        borrowerId: 'user-1',
+        status: 'DRAFT',
+        loanProductId: 1,
+        amount: toDecimal128(10_000_000),
+        annualInterestRate: toDecimal128(18),
+        acceptedInterestRatePerPeriod: toDecimal128(1.5),
+        termMonths: 12,
+        expectedNumberOfRepayments: 12,
+        expectedDisbursementDate: new Date('2026-08-12'),
+      } as any;
+      const product = {
+        ...sampleFineractProduct,
+        id: 1,
+        transactionProcessingStrategyCode: 'mifos-standard-strategy',
+      };
+      const schedule = {
+        totalPrincipalExpected: 10_000_000,
+        totalInterestCharged: 1_000_000,
+        totalRepaymentExpected: 11_000_000,
+        periods: [],
+      };
+
+      loanModel.findOne.mockResolvedValue(loan);
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: '42' });
+      fineractService.listLoanProducts.mockResolvedValue([product]);
+      fineractService.calculateLoanSchedule.mockResolvedValue(schedule);
+      const preview = await service.previewRepayment('user-1', 'canonical-schedule');
+
+      jest.spyOn(service, 'checkEligibility').mockResolvedValue({
+        eligible: true,
+        reasons: [],
+      });
+      profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
+      loanModel.findOneAndUpdate.mockResolvedValue({
+        ...loan,
+        status: 'SUBMITTED',
+        submittedAt: new Date(),
+      });
+      jest.spyOn(service, 'executeAiScoring').mockResolvedValue(undefined);
+
+      await service.submitLoan('user-1', 'canonical-schedule', {
+        previewFingerprint: preview.previewFingerprint,
+      });
+
+      const calls = fineractService.calculateLoanSchedule.mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[0][0]).toEqual(calls[1][0]);
+      expect(calls[0][0]).toEqual(expect.objectContaining({
+        clientId: 42,
+        transactionProcessingStrategyCode: 'mifos-standard-strategy',
+        interestRateFrequencyType: 2,
+        interestRatePerPeriod: 1.5,
+        expectedDisbursementDate: '2026-08-12',
+      }));
     });
   });
 
@@ -1005,7 +1633,7 @@ describe('LoanService', () => {
         interestRateFrequencyType: { id: 2, code: 'interest.month' },
         amortizationType: { id: 1, code: 'amortization.equal' },
         interestType: { id: 0, code: 'interest.decliningBalance' },
-        currency: { code: 'VND' }
+        currency: { code: 'VND' },
       };
 
       loanModel.findOne.mockReturnValue({
@@ -1134,7 +1762,7 @@ describe('LoanService', () => {
       // Simulate: Mongo = PROVISIONING, Fineract = EXISTS
       mockLoan.fineractProvisioningStatus = 'PROVISIONING';
       mockLoan.fineractProvisioningAttemptAt = new Date(Date.now() - 100000); // stale
-      
+
       fineractService.findLoanByExternalId = jest.fn().mockResolvedValue({
         id: 123,
         accountNo: 'LN-123',
@@ -1149,7 +1777,7 @@ describe('LoanService', () => {
       // Simulate: Mongo = PROVISIONING, Fineract = DOES NOT EXIST
       mockLoan.fineractProvisioningStatus = 'PROVISIONING';
       mockLoan.fineractProvisioningAttemptAt = new Date(Date.now() - 100000); // stale
-      
+
       fineractService.findLoanByExternalId = jest.fn().mockResolvedValue(null);
 
       const result = await service.provisionFineractLoan(loanId);
@@ -1161,11 +1789,11 @@ describe('LoanService', () => {
       fineractService.listLoanProducts.mockResolvedValue([
         {
           ...mockProduct,
-          currency: { code: 'USD' } // Changed in core!
+          currency: { code: 'USD' }, // Changed in core!
         },
       ]);
       await expect(service.provisionFineractLoan(loanId)).rejects.toThrow(
-        'Core product currency does not match accepted loan currency'
+        'Core product currency does not match accepted loan currency',
       );
     });
   });
@@ -1212,30 +1840,40 @@ describe('LoanService', () => {
       });
 
       fineractService.findClient = jest.fn().mockResolvedValue({ id: 100 });
-      fineractService.verifySavingsAccountOwnership = jest.fn().mockResolvedValue(true);
-      
+      fineractService.verifySavingsAccountOwnership = jest
+        .fn()
+        .mockResolvedValue(true);
+
       fineractService.getLoan = jest.fn().mockResolvedValue({
         id: 1,
         accountNo: 'LN-1',
         status: { code: 'loanStatusType.submitted.and.pending.approval' },
         principal: 5000000,
-        summary: { principalOutstanding: 5000000 }
+        summary: { principalOutstanding: 5000000 },
       });
 
-      fineractService.approveLoan = jest.fn().mockResolvedValue({ success: true });
-      fineractService.disburseLoan = jest.fn().mockResolvedValue({ success: true });
+      fineractService.approveLoan = jest
+        .fn()
+        .mockResolvedValue({ success: true });
+      fineractService.disburseLoan = jest
+        .fn()
+        .mockResolvedValue({ success: true });
     });
 
     it('1. missing Contract -> reject', async () => {
       contractModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(null),
       });
-      await expect(service.disburseFineractLoan(loanId, 'staff-1')).rejects.toThrow('An ACTIVE contract is required');
+      await expect(
+        service.disburseFineractLoan(loanId, 'staff-1'),
+      ).rejects.toThrow('An ACTIVE contract is required');
     });
 
     it('2. fundedAmount mismatch -> reject', async () => {
       mockLoan.fundedAmount = toDecimal128(4000000);
-      await expect(service.disburseFineractLoan(loanId, 'staff-1')).rejects.toThrow('Funding integrity check failed');
+      await expect(
+        service.disburseFineractLoan(loanId, 'staff-1'),
+      ).rejects.toThrow('Funding integrity check failed');
     });
 
     it('3. Fineract pending approval -> approve then disburse', async () => {
@@ -1249,9 +1887,10 @@ describe('LoanService', () => {
 
     it('4. Fineract already approved -> skip approve, disburse', async () => {
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.approved' },
-        summary: { principalOutstanding: 5000000 }
+        summary: { principalOutstanding: 5000000 },
       });
       await service.disburseFineractLoan(loanId, 'staff-1');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
@@ -1260,9 +1899,10 @@ describe('LoanService', () => {
 
     it('5. Fineract already disbursed -> reconcile only', async () => {
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 5000000 }
+        summary: { principalOutstanding: 5000000 },
       });
       await service.disburseFineractLoan(loanId, 'staff-1');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
@@ -1284,19 +1924,20 @@ describe('LoanService', () => {
             fineractDisbursementStatus: 'DISBURSING',
           }),
         });
-      await expect(service.disburseFineractLoan(loanId, 'staff-1')).rejects.toThrow(
-        'Loan is currently being disbursed by another process',
-      );
+      await expect(
+        service.disburseFineractLoan(loanId, 'staff-1'),
+      ).rejects.toThrow('Loan is currently being disbursed by another process');
     });
 
     it('7. stale DISBURSING recovers', async () => {
       mockLoan.fineractDisbursementStatus = 'DISBURSING';
       mockLoan.fineractDisbursementAttemptAt = new Date(Date.now() - 100000);
-      
+
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 5000000 }
+        summary: { principalOutstanding: 5000000 },
       });
 
       const result = await service.disburseFineractLoan(loanId, 'staff-1');
@@ -1306,11 +1947,14 @@ describe('LoanService', () => {
 
     it('8. missing Fineract outstanding does NOT silently use Loan.amount', async () => {
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: {} // Missing principalOutstanding
+        summary: {}, // Missing principalOutstanding
       });
-      await expect(service.disburseFineractLoan(loanId, 'staff-1')).rejects.toThrow('Fineract servicing outstanding is unavailable');
+      await expect(
+        service.disburseFineractLoan(loanId, 'staff-1'),
+      ).rejects.toThrow('Fineract servicing outstanding is unavailable');
     });
 
     it('9. post-payment mock outstanding decreases, original amount unchanged', async () => {
@@ -1319,13 +1963,14 @@ describe('LoanService', () => {
 
       // Core says outstanding is 4,000,000
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 4000000 }
+        summary: { principalOutstanding: 4000000 },
       });
-      
+
       const result = await service.disburseFineractLoan(loanId, 'staff-1');
-      
+
       expect(result.amount.toString()).toBe('5000000.00');
       expect(result.outstandingPrincipal.toString()).toBe('4000000.00');
     });
@@ -1360,10 +2005,12 @@ describe('LoanService', () => {
         id: 1,
         accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 3300000 }
+        summary: { principalOutstanding: 3300000 },
       });
 
-      fineractService.repayLoan = jest.fn().mockResolvedValue({ success: true });
+      fineractService.repayLoan = jest
+        .fn()
+        .mockResolvedValue({ success: true });
     });
 
     it('1. Payment Idempotency Test', async () => {
@@ -1371,24 +2018,34 @@ describe('LoanService', () => {
       paymentModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue({
           externalReference: 'ABC',
-          status: 'COMPLETED'
-        })
+          status: 'COMPLETED',
+        }),
       });
-      
-      const result = await service.repayFineractLoan(loanId, 'borrower-1', 1000000, 'ABC');
+
+      const result = await service.repayFineractLoan(
+        loanId,
+        'borrower-1',
+        1000000,
+        'ABC',
+      );
       expect(result.status).toBe('COMPLETED');
       expect(fineractService.repayLoan).not.toHaveBeenCalled(); // No second payment
     });
 
     it('2. Post-Payment Outstanding Test', async () => {
-      paymentModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+      paymentModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
 
       await service.repayFineractLoan(loanId, 'borrower-1', 1000000, 'XYZ');
-      
-      expect(fineractService.repayLoan).toHaveBeenCalledWith('core-loan-1', expect.objectContaining({
-        transactionAmount: 1000000,
-        externalId: 'XYZ'
-      }));
+
+      expect(fineractService.repayLoan).toHaveBeenCalledWith(
+        'core-loan-1',
+        expect.objectContaining({
+          transactionAmount: 1000000,
+          externalId: 'XYZ',
+        }),
+      );
 
       // Loan outstanding updated to 3,300,000, amount stays 5,000,000
       expect(mockLoan.amount.toString()).toBe('5000000.00'); // Assuming it was 5000000.00 Decimal128
@@ -1396,51 +2053,56 @@ describe('LoanService', () => {
     });
 
     it('3. Full Repayment Test', async () => {
-      paymentModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+      paymentModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
 
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.closed.obligations.met' },
-        summary: { principalOutstanding: 0 }
+        summary: { principalOutstanding: 0 },
       });
 
       await service.repayFineractLoan(loanId, 'borrower-1', 4000000, 'QWE');
-      
+
       expect(mockLoan.outstandingPrincipal.toString()).toBe('0.00');
       expect(mockLoan.status).toBe('REPAID');
     });
 
     it('4. OVERDUE test', async () => {
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.overdue' },
-        summary: { principalOutstanding: 4000000 }
+        summary: { principalOutstanding: 4000000 },
       });
 
       await service.syncLoanServicing(loanId);
-      
+
       expect(mockLoan.status).toBe('OVERDUE');
     });
 
     it('5. CURE test', async () => {
       mockLoan.status = 'OVERDUE';
       fineractService.getLoan.mockResolvedValue({
-        id: 1, accountNo: 'LN-1',
+        id: 1,
+        accountNo: 'LN-1',
         status: { code: 'loanStatusType.active' },
-        summary: { principalOutstanding: 3000000, daysInArrears: 0 }
+        summary: { principalOutstanding: 3000000, daysInArrears: 0 },
       });
-      
+
       const mockProfile = { debtGroup: 3, save: jest.fn() };
       profileModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockProfile)
+        exec: jest.fn().mockResolvedValue(mockProfile),
       });
-      
+
       loanModel.find.mockReturnValue({
-        exec: jest.fn().mockResolvedValue([{ fineractLoanId: 'core-loan-1' }])
+        exec: jest.fn().mockResolvedValue([{ fineractLoanId: 'core-loan-1' }]),
       });
 
       await service.syncLoanServicing(loanId);
-      
+
       expect(mockLoan.status).toBe('ACTIVE');
       expect(mockProfile.debtGroup).toBe(1); // Since daysInArrears = 0 => group 1
       expect(mockProfile.save).toHaveBeenCalled();
@@ -1449,16 +2111,18 @@ describe('LoanService', () => {
     it('6. MULTIPLE LOAN MAX DEBT GROUP', async () => {
       const mockProfile = { debtGroup: 1, save: jest.fn() };
       profileModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockProfile)
+        exec: jest.fn().mockResolvedValue(mockProfile),
       });
-      
+
       // Setup multiple active loans
       loanModel.find.mockReturnValue({
-        exec: jest.fn().mockResolvedValue([
-          { fineractLoanId: 'loan-A' },
-          { fineractLoanId: 'loan-B' },
-          { fineractLoanId: 'loan-C' }
-        ])
+        exec: jest
+          .fn()
+          .mockResolvedValue([
+            { fineractLoanId: 'loan-A' },
+            { fineractLoanId: 'loan-B' },
+            { fineractLoanId: 'loan-C' },
+          ]),
       });
 
       fineractService.getLoan.mockImplementation(async (fineractId: string) => {
@@ -1469,20 +2133,18 @@ describe('LoanService', () => {
       });
 
       await service.recalculateBorrowerDebtGroup('borrower-1');
-      
+
       expect(mockProfile.debtGroup).toBe(3); // Max is 3
     });
 
     it('7. DPD derived from repayment schedule when daysInArrears missing', async () => {
       const mockProfile = { debtGroup: 1, save: jest.fn() };
       profileModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(mockProfile)
+        exec: jest.fn().mockResolvedValue(mockProfile),
       });
-      
+
       loanModel.find.mockReturnValue({
-        exec: jest.fn().mockResolvedValue([
-          { fineractLoanId: 'loan-D' }
-        ])
+        exec: jest.fn().mockResolvedValue([{ fineractLoanId: 'loan-D' }]),
       });
 
       const today = new Date();
@@ -1492,16 +2154,20 @@ describe('LoanService', () => {
       fineractService.getLoan.mockResolvedValue({
         repaymentSchedule: {
           periods: [
-            { 
-              dueDate: [pastDate.getFullYear(), pastDate.getMonth() + 1, pastDate.getDate()],
-              totalOutstandingForPeriod: 1000 
-            }
-          ]
-        }
+            {
+              dueDate: [
+                pastDate.getFullYear(),
+                pastDate.getMonth() + 1,
+                pastDate.getDate(),
+              ],
+              totalOutstandingForPeriod: 1000,
+            },
+          ],
+        },
       });
 
       await service.recalculateBorrowerDebtGroup('borrower-1');
-      
+
       expect(mockProfile.debtGroup).toBe(2);
     });
   });

@@ -5,6 +5,10 @@ import {
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
 
+/**
+ * Fineract savings account mapping/read model. New simulated-bank fields are
+ * optional so legacy savings mappings remain readable during migration.
+ */
 @Schema({ collection: 'savings_accounts', timestamps: true })
 export class SavingsAccount extends PublicDocument {
   @Prop({ required: true, index: true })
@@ -19,6 +23,9 @@ export class SavingsAccount extends PublicDocument {
   @Prop({ required: true })
   fineractProductId!: string;
 
+  @Prop({ default: null, index: true, type: String })
+  savingsProductId!: string | null;
+
   @Prop({ default: null, type: String })
   accountNo!: string | null;
 
@@ -27,6 +34,27 @@ export class SavingsAccount extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   activatedAt!: Date | null;
+
+  @Prop({ default: null, index: true, type: String })
+  bankCode!: string | null;
+
+  @Prop({ default: null, type: String })
+  bankName!: string | null;
+
+  @Prop({ default: null, type: String })
+  currency!: string | null;
+
+  @Prop({ default: 'FINERACT_SIMULATION', type: String })
+  provider!: string;
+
+  @Prop({ default: false, type: Boolean })
+  isDefault!: boolean;
+
+  @Prop({ default: null, type: Date })
+  linkedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  lastSyncedAt!: Date | null;
 }
 
 export type SavingsAccountDocument = HydratedDocument<SavingsAccount>;
@@ -39,4 +67,8 @@ SavingsAccountSchema.index(
     partialFilterExpression: { fineractSavingsAccountId: { $type: 'string' } },
     unique: true,
   },
+);
+SavingsAccountSchema.index(
+  { userId: 1, bankCode: 1 },
+  { partialFilterExpression: { bankCode: { $type: 'string' } }, unique: true },
 );

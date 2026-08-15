@@ -70,6 +70,46 @@ test('legacy CreateLoan, ReadLoan and VerifyLoanHash remain compatible', async (
   assert.equal(JSON.parse(await contract.VerifyLoanHash(context, 'LOAN-2026-000001', 'b'.repeat(64))).matches, false);
 });
 
+test('submission evidence is deterministic and idempotent without storing PII', async () => {
+  const contract = new LoanContract();
+  const context = ctx();
+  const first = JSON.parse(await contract.RecordLoanApplicationSubmitted(
+    context,
+    'mongo-loan-uuid',
+    hash,
+    '50000000',
+    'VND',
+    '12',
+    hash,
+    '2026-01-01T00:00:00.000Z',
+  ));
+  const replay = JSON.parse(await contract.RecordLoanApplicationSubmitted(
+    context,
+    'mongo-loan-uuid',
+    hash,
+    '50000000',
+    'VND',
+    '12',
+    hash,
+    '2026-01-01T00:00:00.000Z',
+  ));
+  assert.equal(first.eventType, 'LOAN_APPLICATION_SUBMITTED');
+  assert.equal(replay.idempotentReplay, true);
+  assert.equal(replay.txId, first.txId);
+  const queried = JSON.parse(await contract.GetLoanApplicationSubmitted(
+    context,
+    'mongo-loan-uuid',
+  ));
+  assert.deepEqual(queried, first);
+  assert.equal(Object.hasOwn(first, 'phone'), false);
+  assert.equal(Object.hasOwn(first, 'fullName'), false);
+  assert.equal(Object.hasOwn(first, 'citizenId'), false);
+  await assert.rejects(
+    contract.RecordLoanApplicationSubmitted(context, 'mongo-loan-uuid', hash, '50000000', 'VND', '12', 'b'.repeat(64), '2026-01-01T00:00:00.000Z'),
+    /different evidence/,
+  );
+});
+
 test('legacy API rejects duplicates, invalid amount and invalid hash', async () => {
   const contract = new LoanContract(); const context = ctx();
   await createLegacy(contract, context);

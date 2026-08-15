@@ -2,6 +2,7 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
+import { AppUserOnly } from '@common/decorators/app-user-only.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { AuthService } from './auth.service';
 import { AuthTokenResponseDto } from './dto/auth-token-response.dto';
@@ -25,6 +26,7 @@ import {
 import { RegisterDto } from './dto/register.dto';
 
 @ApiTags('Auth')
+@AppUserOnly()
 @Controller({ path: 'auth', version: '1' })
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -162,6 +164,6 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOkResponse({ description: 'Returns current authenticated user payload.' })
   me(@CurrentUser() user: AuthenticatedUser | undefined) {
-    return user?.actorType === 'STAFF' ? user : this.authService.me(user!.id);
+    return this.authService.me(user!.id);
   }
 }

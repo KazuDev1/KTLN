@@ -9,14 +9,14 @@ Phạm vi tài liệu bao gồm toàn bộ luồng nghiệp vụ của người 
 Các phần không nằm trong phạm vi tài liệu này (Out of scope): Thiết kế giao diện người dùng (UI design), thuật toán ghép cặp đầu tư (matching), hệ thống sổ cái (ledger), mã nguồn và quá trình chuyển đổi dữ liệu (migration).
 
 ## Luồng nghiệp vụ chính
-Borrower -> Kiểm tra điều kiện (Eligibility) -> Chọn sản phẩm vay (Loan Product) -> Tạo bản nháp (Draft) -> Xem trước lịch trả nợ (Preview) -> Nộp hồ sơ (Submit) -> Chấm điểm bằng AI (AI Scoring) -> Gọi vốn (Funding) -> Thẩm định và Phê duyệt (Review/Approval) -> Hợp đồng (Contract) -> Tạo tài khoản trên Fineract -> Giải ngân (Disbursement) -> Khoản vay hoạt động (Active Loan).
+Borrower -> Kiểm tra điều kiện (Eligibility) -> Chọn sản phẩm vay (Loan Product) -> Nhập thông tin -> Xem trước lịch trả nợ (Preview, không persist Loan) -> Nộp hồ sơ (Submit, tạo DRAFT rồi chuyển theo lifecycle hiện tại) -> Chấm điểm bằng AI (AI Scoring) -> Gọi vốn (Funding) -> Thẩm định và Phê duyệt (Review/Approval) -> Hợp đồng (Contract) -> Tạo tài khoản trên Fineract -> Giải ngân (Disbursement) -> Khoản vay hoạt động (Active Loan).
 
 ## Yêu cầu từ tài liệu gốc và các điểm cần làm rõ
 Theo yêu cầu từ tài liệu gốc, hệ thống cần hỗ trợ định danh điện tử (eKYC), chấm điểm rủi ro bằng AI, thẩm định hồ sơ, gọi vốn từ nhiều nhà đầu tư (Investor), quản lý hợp đồng, giải ngân và trả nợ qua Fineract, cùng với việc lưu dấu vết kiểm toán (audit) bằng Blockchain.
 
 Đang có một sự thiếu thống nhất về thứ tự các bước: Báo cáo hiện tại ưu tiên luồng AI -> Phê duyệt (Approval) -> Gọi vốn (Funding) -> Giải ngân (Disbursement). Tuy nhiên, một số mô tả lại đặt bước ký hợp đồng và phê duyệt sau khi đã gọi vốn thành công. Vấn đề này được ghi nhận tại `DECISION-001` và trạng thái hiện tại là **Chưa chốt**.
 
-Ở phiên bản hiện tại, Backend chỉ mới hỗ trợ tạo hồ sơ vay ở trạng thái `SUBMITTED` với các thông tin cơ bản (số tiền, mục đích, kỳ hạn), chức năng gọi vốn cơ bản cho các khoản vay ở trạng thái `APPROVED` hoặc `FUNDING`, xem trước lịch trả nợ nội bộ theo dư nợ giảm dần, và yêu cầu trả nợ. Dịch vụ AI hiện tại chỉ thực hiện đọc hồ sơ điểm tín dụng. Fineract chưa được tích hợp để tự động tạo Loan Account.
+Ở phiên bản hiện tại, Mobile xem trước lịch trả nợ stateless từ input; khi Borrower xác nhận Submit, Backend mới tạo Loan `DRAFT` rồi chuyển theo lifecycle hiện hành. Hệ thống vẫn hỗ trợ gọi vốn cơ bản cho các khoản vay ở trạng thái `APPROVED` hoặc `FUNDING`, xem trước lịch trả nợ canonical từ Fineract và yêu cầu trả nợ. Dịch vụ AI hiện tại chỉ thực hiện đọc hồ sơ điểm tín dụng. Fineract chưa được tích hợp để tự động tạo Loan Account.
 
 ## Thứ tự triển khai dự kiến
 1. Kiểm tra điều kiện vay, danh mục sản phẩm, lưu nháp hồ sơ và xem trước lịch trả nợ.
@@ -30,6 +30,7 @@ Theo yêu cầu từ tài liệu gốc, hệ thống cần hỗ trợ định da
 - [00 - Tổng quan](00-overview.md)
 - [01 - Thuật ngữ và Khái niệm Domain](01-domain-and-terminology.md)
 - [02 - State Machine của Khoản vay](02-loan-state-machine.md)
+- [27 - Blockchain integration boundary](27-blockchain-integration.md)
 - [03 - Giai đoạn 1: Kiểm tra điều kiện vay](03-phase-01-loan-eligibility.md)
 - [04 - Giai đoạn 2: Sản phẩm vay](04-phase-02-loan-products.md)
 - [05 - Giai đoạn 3: Tạo bản nháp và Nhập thông tin](05-phase-03-loan-request-draft-and-input.md)

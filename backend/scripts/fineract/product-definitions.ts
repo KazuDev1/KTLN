@@ -8,17 +8,17 @@
  */
 
 // ============================================================
-// SAVINGS PRODUCT: P2P Wallet
+// SAVINGS PRODUCT: simulated HD Bank payment account
 // ============================================================
 // Single wallet product for both Borrower and Investor.
 // Role-specific behavior is handled by the P2P Backend, not Fineract.
 // ============================================================
 
-export const P2P_WALLET_SAVINGS_PRODUCT = {
-  name: 'P2P Wallet',
-  shortName: 'P2PW',
+export const SIMULATED_BANK_SAVINGS_PRODUCT = {
+  name: 'HD Bank Payment Account',
+  shortName: 'HDBP',
   description:
-    'P2P platform transactional wallet for Borrowers and Investors (DEV)',
+    'Simulated HD Bank payment account for P2P users (DEV only)',
   currencyCode: 'VND',
   digitsAfterDecimal: 0,
   inMultiplesOf: 1,
@@ -43,70 +43,9 @@ export const P2P_WALLET_SAVINGS_PRODUCT = {
   locale: 'en',
 } as const;
 
-// ============================================================
-// LOAN PRODUCT: P2P Consumer Loan
-// ============================================================
-// Single loan product for all consumer loan purposes.
-// Purpose (EDUCATION, MEDICAL, SHOPPING, PERSONAL, OTHER)
-// is stored in the P2P Backend Loan.purpose field,
-// NOT as separate Fineract products.
-//
-// Compatible with:
-// - Phase 03: repaymentFrequencyType=MONTHS, repaymentEvery=1
-//   → termMonths / 1 = numberOfRepayments
-// - Phase 04: calculateLoanSchedule with flat interest
-// ============================================================
-
-export const P2P_CONSUMER_LOAN_PRODUCT = {
-  name: 'P2P Consumer Loan',
-  shortName: 'P2PC',
-  description:
-    'Personal consumer loan via P2P platform — all purposes (DEV)',
-  currencyCode: 'VND',
-  digitsAfterDecimal: 0,
-  inMultiplesOf: 1,
-
-  // Principal bounds
-  principal: 10_000_000,
-  minPrincipal: 5_000_000,
-  maxPrincipal: 100_000_000,
-
-  // Repayment configuration — monthly, 3-36 months
-  numberOfRepayments: 12,
-  minNumberOfRepayments: 3,
-  maxNumberOfRepayments: 36,
-  repaymentEvery: 1,
-  repaymentFrequencyType: 2, // MONTHS
-
-  // Interest — per month, flat
-  interestRatePerPeriod: 1.5,
-  minInterestRatePerPeriod: 1.0,
-  maxInterestRatePerPeriod: 3.0,
-  interestRateFrequencyType: 2, // PER MONTH
-  interestType: 0, // FLAT
-  interestCalculationPeriodType: 1, // SAME AS REPAYMENT PERIOD
-
-  // Amortization
-  amortizationType: 1, // EQUAL INSTALLMENTS
-
-  // Transaction processing
-  transactionProcessingStrategyCode: 'mifos-standard-strategy',
-
-  // No multi-disbursement for consumer loans
-  multiDisburseLoan: false,
-  isInterestRecalculationEnabled: false,
-
-  // Arrears / NPA
-  graceOnArrearsAgeing: 0,
-  overdueDaysForNPA: 90,
-
-  // Calendar
-  daysInYearType: 365,
-  daysInMonthType: 30,
-
-  // NONE accounting for development
-  accountingRule: 1,
-
-  locale: 'en',
-  dateFormat: 'dd MMMM yyyy',
+/** @deprecated Legacy product definition retained for old unit fixtures only. */
+export const P2P_WALLET_SAVINGS_PRODUCT = {
+  ...SIMULATED_BANK_SAVINGS_PRODUCT,
+  name: 'P2P Wallet',
+  shortName: 'P2PW',
 } as const;

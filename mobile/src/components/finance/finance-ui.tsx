@@ -112,7 +112,7 @@ export function ListRow({ title, subtitle, value, icon: Icon, tone = 'primary', 
 export function EmptyState({ title, message, actionLabel, onAction }: { title: string; message: string; actionLabel?: string; onAction?: () => void }) {
   const theme = useTheme();
   return (
-    <InfoCard style={styles.empty}><CircleAlert color={theme.mutedForeground} size={30} /><AppText variant="bodyStrong">{title}</AppText><AppText color="mutedForeground" style={styles.center} variant="body">{message}</AppText>{actionLabel ? <AppButton onPress={onAction}>{actionLabel}</AppButton> : null}</InfoCard>
+    <InfoCard style={styles.empty}><CircleAlert color={theme.mutedForeground} size={30} /><AppText variant="bodyStrong">{title}</AppText><AppText color="mutedForeground" style={styles.center} variant="body">{message}</AppText>{actionLabel ? <AppButton onPress={onAction} style={{ minHeight: 42 }} textStyle={{ fontSize: 13, fontWeight: '600' }}>{actionLabel}</AppButton> : null}</InfoCard>
   );
 }
 
@@ -123,7 +123,7 @@ export function LoadingState({ label = 'Đang tải dữ liệu...' }: { label?:
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const theme = useTheme();
-  return <InfoCard style={styles.empty}><RefreshCw color={theme.destructive} size={28}/><AppText variant="bodyStrong">Không thể tải dữ liệu</AppText><AppText color="mutedForeground" style={styles.center} variant="body">{message}</AppText>{onRetry ? <AppButton onPress={onRetry}>Thử lại</AppButton> : null}</InfoCard>;
+  return <InfoCard style={styles.empty}><RefreshCw color={theme.destructive} size={28} /><AppText variant="bodyStrong">Không thể tải dữ liệu</AppText><AppText color="mutedForeground" style={styles.center} variant="body">{message}</AppText>{onRetry ? <AppButton onPress={onRetry} style={{ minHeight: 42 }} textStyle={{ fontSize: 13, fontWeight: '600' }}>Thử lại</AppButton> : null}</InfoCard>;
 }
 
 export function SkeletonCard() {

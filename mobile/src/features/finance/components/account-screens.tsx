@@ -1,19 +1,15 @@
 import {
-  ArrowDownLeft,
   ArrowLeft,
-  ArrowUpRight,
   Bell,
   Calendar,
   ChevronRight,
   CircleAlert,
   CircleDollarSign,
   Contact,
-  CreditCard,
   Eye,
   EyeOff,
   Fingerprint,
   Globe,
-  History,
   Home,
   IdCard,
   KeyRound,
@@ -23,7 +19,6 @@ import {
   MonitorCog,
   Moon,
   Phone,
-  Receipt,
   Settings,
   ShieldCheck,
   Smartphone,
@@ -32,7 +27,7 @@ import {
   WalletCards,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Switch, TouchableOpacity, View, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,429 +50,15 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { radii, spacing, typography, iconSizes } from '@/theme/tokens';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
+import { getCurrentDeviceInfo } from '@/features/auth/utils/device-info';
+import { LinkedBankAccountScreen } from '@/features/finance/components/linked-bank-account-screen';
 
 function UnsupportedFeature({ title, message }: { title: string; message: string }) {
   return <AppScreen title={title}><EmptyState message={message} title="Chức năng chưa khả dụng" /></AppScreen>;
 }
 
 export function WalletOverviewScreen() {
-  const router = useRouter();
-  const theme = useTheme();
-  const profile = useEkycStore((state) => state.profile);
-  const [showBalance, setShowBalance] = useState(true);
-  const paymentsResource = useFinanceResource(useCallback(() => financeApi.payments(), []));
-
-  const isVerified = profile?.status === 'approved';
-
-  const walletActions = [
-    {
-      icon: <ArrowDownLeft color="#10B981" size={22} />,
-      bgColor: '#D1FAE5',
-      label: 'Nạp tiền',
-      onPress: () => router.push('/wallet/deposit'),
-    },
-    {
-      icon: <ArrowUpRight color="#2563EB" size={22} />,
-      bgColor: '#DBEAFE',
-      label: 'Rút tiền',
-      onPress: () => router.push('/wallet/withdraw'),
-    },
-    {
-      icon: <CreditCard color="#8B5CF6" size={22} />,
-      bgColor: '#F3E8FF',
-      label: 'Ngân hàng',
-      onPress: () => router.push('/wallet/add-bank-account'),
-    },
-    {
-      icon: <History color="#F59E0B" size={22} />,
-      bgColor: '#FEF3C7',
-      label: 'Lịch sử',
-      onPress: () => router.push('/(app)/(tabs)/transactions'),
-    },
-  ];
-
-  const utilityRows = [
-    {
-      icon: <ArrowDownLeft color="#10B981" size={18} />,
-      label: 'Nạp tiền vào ví',
-      subtitle: 'Chuyển khoản ngân hàng hoặc qua cổng thanh toán',
-      onPress: () => router.push('/wallet/deposit'),
-    },
-    {
-      icon: <ArrowUpRight color="#2563EB" size={18} />,
-      label: 'Rút tiền về tài khoản',
-      subtitle: 'Rút tiền về tài khoản ngân hàng chính chủ',
-      onPress: () => router.push('/wallet/withdraw'),
-    },
-    {
-      icon: <Landmark color="#8B5CF6" size={18} />,
-      label: 'Tài khoản ngân hàng liên kết',
-      subtitle: 'Quản lý tài khoản nhận tiền rút',
-      onPress: () => router.push('/wallet/bank-accounts'),
-    },
-    {
-      icon: <ShieldCheck color="#6B7280" size={18} />,
-      label: 'Hạn mức giao dịch',
-      value: '100.000.000 ₫/ngày',
-    },
-  ];
-
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <StatusBar style="light" />
-
-      <GradientHeader
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
-        subtitle="Quản lý số dư, nạp tiền và rút tiền về tài khoản"
-        title="Ví & Nạp/rút tiền"
-      />
-
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 12,
-          paddingTop: 10,
-          paddingBottom: 24,
-          alignItems: 'center',
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-          {/* Card 1: Thẻ tổng quan số dư (Wallet Hero Card) */}
-          <View
-            style={{
-              backgroundColor: theme.input,
-              borderColor: theme.border,
-              borderRadius: 16,
-              borderWidth: 1,
-              padding: 16,
-              width: '100%',
-            }}
-          >
-            {/* Header Row */}
-            <View
-              style={{
-                alignItems: 'center',
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                marginBottom: 12,
-              }}
-            >
-              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                <View
-                  style={{
-                    backgroundColor: '#EFF6FF',
-                    borderRadius: 10,
-                    marginRight: 12,
-                    padding: 8,
-                  }}
-                >
-                  <WalletCards color="#2563EB" size={20} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                    Ví thanh toán P2P
-                  </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
-                    Tài khoản khả dụng
-                  </AppText>
-                </View>
-              </View>
-              <View
-                style={{
-                  backgroundColor: isVerified ? '#10B98118' : '#F59E0B18',
-                  borderColor: isVerified ? '#10B981' : '#F59E0B',
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                }}
-              >
-                <AppText
-                  style={{ color: isVerified ? '#10B981' : '#F59E0B', fontSize: 11, fontWeight: '600' }}
-                  variant="caption"
-                >
-                  {isVerified ? 'Đã xác thực' : 'Chờ eKYC'}
-                </AppText>
-              </View>
-            </View>
-
-            {/* Solid separator */}
-            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 16 }} />
-
-            {/* Total Balance Area */}
-            <View style={{ alignItems: 'center', marginVertical: 4 }}>
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
-                  Tổng số dư khả dụng
-                </AppText>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => setShowBalance(!showBalance)}>
-                  {showBalance ? <Eye color="#6B7280" size={16} /> : <EyeOff color="#6B7280" size={16} />}
-                </TouchableOpacity>
-              </View>
-
-              <AppText style={{ color: theme.primary, fontSize: 30, fontWeight: '800', marginTop: 4 }}>
-                {showBalance ? '0 ₫' : '•••••••• ₫'}
-              </AppText>
-
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 16, marginTop: 12 }}>
-                <View style={{ alignItems: 'center' }}>
-                  <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
-                    Khả dụng
-                  </AppText>
-                  <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
-                    {showBalance ? '0 ₫' : '•••• ₫'}
-                  </AppText>
-                </View>
-                <View style={{ height: 20, width: 1, backgroundColor: theme.border }} />
-                <View style={{ alignItems: 'center' }}>
-                  <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
-                    Đang đầu tư
-                  </AppText>
-                  <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
-                    {showBalance ? '0 ₫' : '•••• ₫'}
-                  </AppText>
-                </View>
-              </View>
-            </View>
-
-            {/* Dashed Separator */}
-            <View
-              style={{
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-                borderStyle: 'dashed',
-                marginVertical: 16,
-              }}
-            />
-
-            {/* Action Buttons Grid */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-              {walletActions.map((action, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  activeOpacity={0.7}
-                  onPress={action.onPress}
-                  style={{ alignItems: 'center', gap: 6 }}
-                >
-                  <View
-                    style={{
-                      alignItems: 'center',
-                      backgroundColor: action.bgColor,
-                      borderRadius: 14,
-                      height: 48,
-                      justifyContent: 'center',
-                      width: 48,
-                    }}
-                  >
-                    {action.icon}
-                  </View>
-                  <AppText style={{ fontSize: 12, fontWeight: '600' }} variant="caption">
-                    {action.label}
-                  </AppText>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
-          {/* Card 2: Tiện ích & Dịch vụ ví */}
-          <View
-            style={{
-              backgroundColor: theme.input,
-              borderColor: theme.border,
-              borderRadius: 16,
-              borderWidth: 1,
-              padding: 16,
-              width: '100%',
-            }}
-          >
-            {/* Header Row */}
-            <View
-              style={{
-                alignItems: 'center',
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                marginBottom: 12,
-              }}
-            >
-              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                <View
-                  style={{
-                    backgroundColor: '#EFF6FF',
-                    borderRadius: 10,
-                    marginRight: 12,
-                    padding: 8,
-                  }}
-                >
-                  <Settings color="#2563EB" size={20} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                    Dịch vụ & Tiện ích ví
-                  </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
-                    Nạp rút và quản lý tài khoản liên kết
-                  </AppText>
-                </View>
-              </View>
-            </View>
-
-            {/* Solid separator */}
-            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
-
-            {/* Utility Rows */}
-            {utilityRows.map((row, index) => (
-              <View key={index}>
-                <TouchableOpacity
-                  activeOpacity={row.onPress ? 0.7 : 1}
-                  disabled={!row.onPress}
-                  onPress={row.onPress}
-                  style={{
-                    alignItems: 'center',
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    paddingVertical: 12,
-                  }}
-                >
-                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, flex: 1 }}>
-                    {row.icon}
-                    <View style={{ flex: 1 }}>
-                      <AppText style={{ fontSize: 14 }} variant="body">
-                        {row.label}
-                      </AppText>
-                      {row.subtitle ? (
-                        <AppText color="mutedForeground" style={{ fontSize: 11, marginTop: 1 }} variant="caption">
-                          {row.subtitle}
-                        </AppText>
-                      ) : null}
-                    </View>
-                  </View>
-                  {row.value ? (
-                    <AppText style={{ fontSize: 13, fontWeight: '600' }} variant="bodyStrong">
-                      {row.value}
-                    </AppText>
-                  ) : (
-                    <ChevronRight color="#9CA3AF" size={18} />
-                  )}
-                </TouchableOpacity>
-                {index < utilityRows.length - 1 ? (
-                  <View
-                    style={{
-                      borderBottomWidth: 1,
-                      borderBottomColor: theme.border,
-                      borderStyle: 'dashed',
-                    }}
-                  />
-                ) : null}
-              </View>
-            ))}
-          </View>
-
-          {/* Card 3: Lịch sử nạp/rút gần đây */}
-          <View
-            style={{
-              backgroundColor: theme.input,
-              borderColor: theme.border,
-              borderRadius: 16,
-              borderWidth: 1,
-              padding: 16,
-              width: '100%',
-            }}
-          >
-            {/* Header Row */}
-            <View
-              style={{
-                alignItems: 'center',
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                marginBottom: 12,
-              }}
-            >
-              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                <View
-                  style={{
-                    backgroundColor: '#EFF6FF',
-                    borderRadius: 10,
-                    marginRight: 12,
-                    padding: 8,
-                  }}
-                >
-                  <Receipt color="#2563EB" size={20} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                    Giao dịch gần đây
-                  </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
-                    Nhật ký nạp và rút tiền
-                  </AppText>
-                </View>
-              </View>
-              <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/(app)/(tabs)/transactions')}>
-                <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '600' }} variant="caption">
-                  Xem tất cả
-                </AppText>
-              </TouchableOpacity>
-            </View>
-
-            {/* Solid separator */}
-            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
-
-            {/* Payment List Content */}
-            {paymentsResource.loading ? (
-              <LoadingState />
-            ) : paymentsResource.error ? (
-              <ErrorState message={apiErrorMessage(paymentsResource.error)} onRetry={paymentsResource.reload} />
-            ) : paymentsResource.data?.length ? (
-              (() => {
-                const payments = paymentsResource.data;
-                return payments.slice(0, 5).map((payment, index) => (
-                  <View key={payment.id || index}>
-                    <View
-                      style={{
-                        alignItems: 'center',
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        paddingVertical: 12,
-                      }}
-                    >
-                      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-                        <CircleDollarSign color="#2563EB" size={20} />
-                        <View>
-                          <AppText style={{ fontSize: 13, fontWeight: '600' }} variant="body">
-                            {payment.type}
-                          </AppText>
-                          <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
-                            {new Date(payment.createdAt).toLocaleString('vi-VN')}
-                          </AppText>
-                        </View>
-                      </View>
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                          {formatSignedVnd(-Number(payment.amount))}
-                        </AppText>
-                        <StatusBadge label={payment.status} tone={payment.status === 'COMPLETED' ? 'success' : 'warning'} />
-                      </View>
-                    </View>
-                    {index < Math.min(payments.length, 5) - 1 ? (
-                      <View
-                        style={{
-                          borderBottomWidth: 1,
-                          borderBottomColor: theme.border,
-                          borderStyle: 'dashed',
-                        }}
-                      />
-                    ) : null}
-                  </View>
-                ));
-              })()
-            ) : (
-              <EmptyState message="Bạn chưa thực hiện giao dịch nạp/rút nào." title="Chưa có giao dịch" />
-            )}
-          </View>
-        </View>
-      </ScrollView>
-    </View>
-  );
+  return <LinkedBankAccountScreen />;
 }
 
 export function TransactionsScreen() {
@@ -494,10 +75,14 @@ export function GradientHeader({
   title,
   subtitle,
   onBack,
+  rightIcon: RightIcon,
+  onRightPress,
 }: {
   title: string;
   subtitle: string;
   onBack?: () => void;
+  rightIcon?: any;
+  onRightPress?: () => void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -546,6 +131,23 @@ export function GradientHeader({
               {subtitle}
             </AppText>
           </View>
+
+          {RightIcon && onRightPress ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={onRightPress}
+              style={{
+                alignItems: 'center',
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                borderRadius: 18,
+                height: 36,
+                justifyContent: 'center',
+                width: 36,
+              }}
+            >
+              <RightIcon color="#FFFFFF" size={18} />
+            </TouchableOpacity>
+          ) : null}
         </View>
       </LinearGradient>
     </View>
@@ -628,14 +230,47 @@ export function ProfileSkeleton() {
   );
 }
 
+function formatDob(dateStr?: string | null): string {
+  if (!dateStr) return 'Chưa cập nhật';
+  const trimmed = dateStr.trim();
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return trimmed;
+  const matchIso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, yyyy, mm, dd] = matchIso;
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  const d = new Date(trimmed);
+  if (!isNaN(d.getTime())) {
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  return trimmed;
+}
+
 export function ProfileScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { t } = useI18n();
   const currentUser = useAuthStore((state) => state.currentUser);
   const isAuthHydrated = useAuthStore((state) => state.isHydrated);
   const clearSession = useAuthStore((state) => state.clearSession);
   const profile = useEkycStore((state) => state.profile);
   const isEkycHydrated = useEkycStore((state) => state.isHydrated);
+
+  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.3, duration: 600, useNativeDriver: true }),
+      ]),
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [pulseAnim]);
 
   async function logout() {
     await authService.logout();
@@ -666,21 +301,29 @@ export function ProfileScreen() {
       icon: <Contact color="#6B7280" size={iconSizes.lg} />,
       label: 'Họ và tên',
       value: profile?.fullName || 'Chưa cập nhật',
+      skeletonWidth: 150,
+      isMultiline: false,
     },
     {
       icon: <Phone color="#6B7280" size={iconSizes.lg} />,
       label: 'Số điện thoại',
       value: currentUser?.phoneNumber || 'Chưa cập nhật',
+      skeletonWidth: 120,
+      isMultiline: false,
     },
     {
       icon: <IdCard color="#6B7280" size={iconSizes.lg} />,
       label: 'CMND/CCCD',
       value: profile?.citizenId || 'Chưa cập nhật',
+      skeletonWidth: 120,
+      isMultiline: false,
     },
     {
       icon: <Calendar color="#6B7280" size={iconSizes.lg} />,
       label: 'Ngày sinh',
-      value: profile?.dateOfBirth || 'Chưa cập nhật',
+      value: formatDob(profile?.dateOfBirth),
+      skeletonWidth: 90,
+      isMultiline: false,
     },
     {
       icon: <Users color="#6B7280" size={iconSizes.lg} />,
@@ -690,11 +333,15 @@ export function ProfileScreen() {
           ? 'Nam'
           : 'Nữ'
         : 'Chưa cập nhật',
+      skeletonWidth: 50,
+      isMultiline: false,
     },
     {
       icon: <Home color="#6B7280" size={iconSizes.lg} />,
       label: 'Địa chỉ thường trú',
       value: profile?.permanentAddress || 'Chưa cập nhật',
+      skeletonWidth: 180,
+      isMultiline: true,
     },
   ];
 
@@ -712,11 +359,11 @@ export function ProfileScreen() {
     {
       icon: <ShieldCheck color="#6B7280" size={iconSizes.lg} />,
       label: 'Xác minh danh tính (eKYC)',
-      onPress: () => router.push('/(ekyc)/introduction'),
+      onPress: () => router.push('/(app)/ekyc'),
     },
     {
-      icon: <WalletCards color="#6B7280" size={iconSizes.lg} />,
-      label: 'Ví & Nạp/rút tiền',
+      icon: <Landmark color="#6B7280" size={iconSizes.lg} />,
+      label: t('banking.linkedBank'),
       onPress: () => router.push('/wallet'),
     },
   ];
@@ -730,15 +377,7 @@ export function ProfileScreen() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (!isAuthHydrated || !isEkycHydrated || isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style="light" />
-        <GradientHeader subtitle="Quản lý thông tin tài khoản và xác minh eKYC" title="Hồ sơ cá nhân" />
-        <ProfileSkeleton />
-      </View>
-    );
-  }
+  const isDataLoading = !isAuthHydrated || !isEkycHydrated || isLoading;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -804,20 +443,34 @@ export function ProfileScreen() {
                   </AppText>
                 </View>
               </View>
-              <View
-                style={{
-                  backgroundColor: `${ekycStatusColor}18`,
-                  borderColor: ekycStatusColor,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                }}
-              >
-                <AppText style={{ color: ekycStatusColor, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
-                  {ekycStatusText}
-                </AppText>
-              </View>
+
+              {/* Status Badge or Skeleton */}
+              {isDataLoading ? (
+                <Animated.View
+                  style={{
+                    backgroundColor: theme.border,
+                    borderRadius: 12,
+                    height: 24,
+                    opacity: pulseAnim,
+                    width: 84,
+                  }}
+                />
+              ) : (
+                <View
+                  style={{
+                    backgroundColor: `${ekycStatusColor}18`,
+                    borderColor: ekycStatusColor,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                  }}
+                >
+                  <AppText style={{ color: ekycStatusColor, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                    {ekycStatusText}
+                  </AppText>
+                </View>
+              )}
             </View>
 
             {/* Solid separator below header */}
@@ -840,20 +493,58 @@ export function ProfileScreen() {
                       {row.label}
                     </AppText>
                   </View>
-                  <AppText
-                    style={{
-                      color: row.value === 'Chưa cập nhật' || row.value === 'Chưa liên kết' ? '#9CA3AF' : theme.foreground,
-                      fontSize: typography.fontSize.sm,
-                      fontWeight: '600',
-                      flex: 1,
-                      textAlign: 'right',
-                      marginLeft: 16,
-                    }}
-                    numberOfLines={2}
-                    variant="bodyStrong"
-                  >
-                    {row.value}
-                  </AppText>
+
+                  {/* Value or Data-Only Skeleton */}
+                  {isDataLoading ? (
+                    row.isMultiline ? (
+                      <View style={{ alignItems: 'flex-end', gap: 4, marginLeft: 16 }}>
+                        <Animated.View
+                          style={{
+                            backgroundColor: theme.border,
+                            borderRadius: 7,
+                            height: 14,
+                            opacity: pulseAnim,
+                            width: 170,
+                          }}
+                        />
+                        <Animated.View
+                          style={{
+                            backgroundColor: theme.border,
+                            borderRadius: 7,
+                            height: 14,
+                            opacity: pulseAnim,
+                            width: 100,
+                          }}
+                        />
+                      </View>
+                    ) : (
+                      <Animated.View
+                        style={{
+                          backgroundColor: theme.border,
+                          borderRadius: 8,
+                          height: 16,
+                          marginLeft: 16,
+                          opacity: pulseAnim,
+                          width: row.skeletonWidth,
+                        }}
+                      />
+                    )
+                  ) : (
+                    <AppText
+                      style={{
+                        color: row.value === 'Chưa cập nhật' || row.value === 'Chưa liên kết' ? '#9CA3AF' : theme.foreground,
+                        fontSize: typography.fontSize.sm,
+                        fontWeight: '600',
+                        flex: 1,
+                        textAlign: 'right',
+                        marginLeft: 16,
+                      }}
+                      numberOfLines={2}
+                      variant="bodyStrong"
+                    >
+                      {row.value}
+                    </AppText>
+                  )}
                 </View>
                 {index < infoRows.length - 1 ? (
                   <View
@@ -1004,7 +695,7 @@ export function SettingsScreen() {
     {
       icon: <ShieldCheck color="#6B7280" size={iconSizes.lg} />,
       label: t('settings.securityAndAccount.items.ekyc'),
-      onPress: () => router.push('/(ekyc)/introduction'),
+      onPress: () => router.push('/(app)/ekyc'),
     },
   ];
 
@@ -1407,6 +1098,11 @@ export function SecurityScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { t } = useI18n();
+  const currentDevice = getCurrentDeviceInfo({
+    android: t('settings.security.devices.fallbackAndroid'),
+    ios: t('settings.security.devices.fallbackIos'),
+    unknown: t('settings.security.devices.fallbackUnknown'),
+  });
   const [isBiometricLoginEnabled, setIsBiometricLoginEnabled] = useState(false);
   const [isBiometricAvailable, setIsBiometricAvailable] = useState(false);
   const [biometricTx, setBiometricTx] = useState(false);
@@ -1736,11 +1432,19 @@ export function SecurityScreen() {
                 paddingVertical: 8,
               }}
             >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 10 }}>
                 <Smartphone color="#6B7280" size={iconSizes.lg} />
-                <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
-                  {t('settings.security.devices.currentDevice')}
-                </AppText>
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ fontSize: typography.fontSize.sm, fontWeight: '600' }} variant="bodyStrong">
+                    {currentDevice.displayName}
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
+                    {[currentDevice.osName, currentDevice.osVersion].filter(Boolean).join(' ')}
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
+                    {t('settings.security.devices.thisDevice')}
+                  </AppText>
+                </View>
               </View>
               <View
                 style={{
@@ -1780,6 +1484,19 @@ export function ChangePasswordScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  const renderToggle = (visible: boolean, setVisible: (v: boolean) => void) => {
+    const Icon = visible ? EyeOff : Eye;
+    return (
+      <TouchableOpacity onPress={() => setVisible(!visible)} hitSlop={10} style={{ padding: 4 }}>
+        <Icon color={theme.mutedForeground} size={20} />
+      </TouchableOpacity>
+    );
+  };
 
   const submit = async () => {
     if (newPassword.length < 12) return setError(t('settings.security.changePassword.errorLength'));
@@ -1872,7 +1589,8 @@ export function ChangePasswordScreen() {
                 label={t('settings.security.changePassword.currentPassword')}
                 onChangeText={setCurrentPassword}
                 placeholder={t('settings.security.changePassword.currentPasswordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showCurrent}
+                rightAccessory={renderToggle(showCurrent, setShowCurrent)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={currentPassword}
               />
@@ -1880,7 +1598,8 @@ export function ChangePasswordScreen() {
                 label={t('settings.security.changePassword.newPassword')}
                 onChangeText={setNewPassword}
                 placeholder={t('settings.security.changePassword.newPasswordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showNew}
+                rightAccessory={renderToggle(showNew, setShowNew)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={newPassword}
               />
@@ -1888,7 +1607,8 @@ export function ChangePasswordScreen() {
                 label={t('settings.security.changePassword.confirmPassword')}
                 onChangeText={setConfirmPassword}
                 placeholder={t('settings.security.changePassword.confirmPasswordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showConfirm}
+                rightAccessory={renderToggle(showConfirm, setShowConfirm)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={confirmPassword}
               />
@@ -1920,6 +1640,19 @@ export function TransactionPinScreen() {
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPin, setShowPin] = useState(false);
+  const [showConfirmPin, setShowConfirmPin] = useState(false);
+
+  const renderToggle = (visible: boolean, setVisible: (v: boolean) => void) => {
+    const Icon = visible ? EyeOff : Eye;
+    return (
+      <TouchableOpacity onPress={() => setVisible(!visible)} hitSlop={10} style={{ padding: 4 }}>
+        <Icon color={theme.mutedForeground} size={20} />
+      </TouchableOpacity>
+    );
+  };
 
   const submit = async () => {
     if (!currentPassword) return setError(t('settings.security.changePassword.currentPasswordPlaceholder'));
@@ -2013,7 +1746,8 @@ export function TransactionPinScreen() {
                 label={t('settings.security.changePassword.currentPassword')}
                 onChangeText={setCurrentPassword}
                 placeholder={t('settings.security.changePassword.currentPasswordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showPassword}
+                rightAccessory={renderToggle(showPassword, setShowPassword)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={currentPassword}
               />
@@ -2023,7 +1757,8 @@ export function TransactionPinScreen() {
                 maxLength={6}
                 onChangeText={setPin}
                 placeholder={t('settings.security.transactionPin.newPinPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showPin}
+                rightAccessory={renderToggle(showPin, setShowPin)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={pin}
               />
@@ -2033,7 +1768,8 @@ export function TransactionPinScreen() {
                 maxLength={6}
                 onChangeText={setConfirmPin}
                 placeholder={t('settings.security.transactionPin.confirmPinPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showConfirmPin}
+                rightAccessory={renderToggle(showConfirmPin, setShowConfirmPin)}
                 style={{ fontSize: typography.fontSize.base }}
                 value={confirmPin}
               />
@@ -2059,9 +1795,8 @@ export function SupportScreen() {
   const { t } = useI18n();
   return <UnsupportedFeature message={t('settings.placeholders.supportMsg')} title={t('settings.placeholders.supportTitle')} />; 
 }
-export function BankAccountsScreen() { 
-  const { t } = useI18n();
-  return <UnsupportedFeature message={t('settings.placeholders.bankMsg')} title={t('settings.placeholders.bankTitle')} />; 
+export function BankAccountsScreen() {
+  return <LinkedBankAccountScreen />;
 }
 export function LegalScreen({ title, kind }: { title: string; kind: 'privacy' | 'terms' }) {
   const theme = useTheme();

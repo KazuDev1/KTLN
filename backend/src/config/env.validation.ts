@@ -7,11 +7,13 @@ export interface EnvironmentVariables {
   JWT_SECRET?: string;
   NODE_ENV: 'development' | 'test' | 'staging' | 'production';
   PORT: number;
-  ENABLE_DEV_ADMIN_LOGIN?: string;
   SWAGGER_ENABLED?: string;
   SWAGGER_PATH?: string;
   IDENTITY_PROVIDER?: string;
   FINERACT_PROVIDER?: string;
+  FINERACT_PLATFORM_FEE_CHARGE_ID?: string;
+  FINERACT_PLATFORM_FEE_RATE?: string;
+  FINERACT_PLATFORM_FEE_NAME?: string;
   EKYC_PROVIDER?: string;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_CLIENT_EMAIL?: string;
@@ -25,6 +27,9 @@ export interface EnvironmentVariables {
   MINIO_EKYC_BUCKET?: string;
   EKYC_INTERNAL_API_KEY?: string;
   EKYC_BASE_URL?: string;
+  BLOCKCHAIN_ENABLED?: string;
+  BLOCKCHAIN_GATEWAY_URL?: string;
+  BLOCKCHAIN_REQUEST_TIMEOUT_MS?: string;
 }
 
 const validNodeEnvironments = [
@@ -48,9 +53,6 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const swaggerEnabled = readOptionalString(config.SWAGGER_ENABLED);
   const swaggerPath = readOptionalString(config.SWAGGER_PATH);
   const jwtSecret = readOptionalString(config.JWT_SECRET);
-  const devAdminLoginEnabled = readOptionalString(
-    config.ENABLE_DEV_ADMIN_LOGIN,
-  );
   const identityProvider =
     readOptionalString(config.IDENTITY_PROVIDER) ?? 'development';
   const fineractProvider =
@@ -72,6 +74,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const minioBucket = readOptionalString(config.MINIO_EKYC_BUCKET);
   const ekycInternalApiKey = readOptionalString(config.EKYC_INTERNAL_API_KEY);
   const ekycBaseUrl = readOptionalString(config.EKYC_BASE_URL);
+  const blockchainEnabled = readOptionalString(config.BLOCKCHAIN_ENABLED);
+  const blockchainGatewayUrl = readOptionalString(config.BLOCKCHAIN_GATEWAY_URL);
+  const blockchainRequestTimeoutMs = readOptionalString(config.BLOCKCHAIN_REQUEST_TIMEOUT_MS);
 
   const errors: string[] = [];
 
@@ -99,17 +104,6 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
 
   if (nodeEnv === 'production' && !jwtSecret) {
     errors.push('JWT_SECRET is required in production');
-  }
-
-  if (
-    devAdminLoginEnabled !== undefined &&
-    devAdminLoginEnabled !== 'true' &&
-    devAdminLoginEnabled !== 'false'
-  ) {
-    errors.push('ENABLE_DEV_ADMIN_LOGIN must be either "true" or "false"');
-  }
-  if (nodeEnv === 'production' && devAdminLoginEnabled === 'true') {
-    errors.push('ENABLE_DEV_ADMIN_LOGIN must be false in production');
   }
 
   if (
@@ -179,6 +173,15 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (!ekycInternalApiKey) {
     errors.push('EKYC_INTERNAL_API_KEY is required');
   }
+  if (blockchainEnabled !== undefined && blockchainEnabled !== 'true' && blockchainEnabled !== 'false') {
+    errors.push('BLOCKCHAIN_ENABLED must be either "true" or "false"');
+  }
+  if (blockchainGatewayUrl !== undefined && !/^https?:\/\//.test(blockchainGatewayUrl)) {
+    errors.push('BLOCKCHAIN_GATEWAY_URL must be an HTTP(S) URL');
+  }
+  if (blockchainRequestTimeoutMs !== undefined && (!/^\d+$/.test(blockchainRequestTimeoutMs) || Number(blockchainRequestTimeoutMs) < 1000)) {
+    errors.push('BLOCKCHAIN_REQUEST_TIMEOUT_MS must be an integer of at least 1000 milliseconds');
+  }
   if (!ekycBaseUrl || !/^https?:\/\//.test(ekycBaseUrl)) {
     errors.push('EKYC_BASE_URL must be an HTTP(S) URL');
   }
@@ -194,11 +197,13 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     JWT_SECRET: jwtSecret,
     NODE_ENV: nodeEnv as EnvironmentVariables['NODE_ENV'],
     PORT: port,
-    ENABLE_DEV_ADMIN_LOGIN: devAdminLoginEnabled,
     SWAGGER_ENABLED: swaggerEnabled,
     SWAGGER_PATH: swaggerPath,
     IDENTITY_PROVIDER: identityProvider,
     FINERACT_PROVIDER: fineractProvider,
+    FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(config.FINERACT_PLATFORM_FEE_CHARGE_ID),
+    FINERACT_PLATFORM_FEE_RATE: readOptionalString(config.FINERACT_PLATFORM_FEE_RATE),
+    FINERACT_PLATFORM_FEE_NAME: readOptionalString(config.FINERACT_PLATFORM_FEE_NAME),
     EKYC_PROVIDER: ekycProvider,
     FIREBASE_PROJECT_ID: firebaseProjectId,
     FIREBASE_CLIENT_EMAIL: firebaseClientEmail,
@@ -212,6 +217,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     MINIO_EKYC_BUCKET: minioBucket,
     EKYC_INTERNAL_API_KEY: ekycInternalApiKey,
     EKYC_BASE_URL: ekycBaseUrl,
+    BLOCKCHAIN_ENABLED: blockchainEnabled,
+    BLOCKCHAIN_GATEWAY_URL: blockchainGatewayUrl,
+    BLOCKCHAIN_REQUEST_TIMEOUT_MS: blockchainRequestTimeoutMs,
   };
 }
 

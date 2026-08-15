@@ -17,6 +17,7 @@ export type LivenessResult = {
 export type SelfieSubmission = { profile: EkycProfile; result: LivenessResult };
 
 type ApiProfile = {
+  approvedAt?: string | null;
   citizenId?: string | null;
   currentAddress?: string | null;
   dateOfBirth?: string | null;
@@ -46,6 +47,7 @@ export function isLivenessVerified(result: LivenessResult): boolean {
 
 function emptyProfile(user: AuthUser): EkycProfile {
   return {
+    approvedAt: null,
     backDocumentUri: null,
     backRemoteAvailable: false,
     citizenId: '',
@@ -113,6 +115,7 @@ function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfi
     // Uploaded selfie files are not evidence of a completed face verification.
     livenessCompleted: source.livenessPassed === true,
     // Text data from server
+    approvedAt: source.approvedAt ?? null,
     citizenId: source.citizenId ?? '',
     citizenIdIssuedDate: toIso(source.issueDate),
     citizenIdIssuedPlace: source.issuePlace ?? '',
@@ -402,8 +405,15 @@ export const ekycService = {
   },
 
   async refreshEkycStatus(profile: EkycProfile) {
-    const status = await request<{ status: string }>('/api/v1/ekyc/refresh-status', { method: 'POST' });
-    return { ...profile, status: mapStatus(status.status) };
+    const status = await request<{ approvedAt?: string | null; status: string }>(
+      '/api/v1/ekyc/refresh-status',
+      { method: 'POST' },
+    );
+    return {
+      ...profile,
+      approvedAt: status.approvedAt ?? profile.approvedAt,
+      status: mapStatus(status.status),
+    };
   },
 
   async resetEkycFlow(user: AuthUser) {

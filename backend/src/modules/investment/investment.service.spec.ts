@@ -9,6 +9,7 @@ import { FineractService } from '@modules/fineract/fineract.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
+import { AppException } from '@common/exceptions/app.exception';
 
 describe('InvestmentService', () => {
   let service: InvestmentService;
@@ -91,7 +92,7 @@ describe('InvestmentService', () => {
           amount: 100000,
           smartOtp: '123456',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(AppException);
     });
 
     it('2. non-APPROVED cannot enter FUNDING (or must be FUNDING to invest)', async () => {
@@ -106,7 +107,7 @@ describe('InvestmentService', () => {
           amount: 100000,
           smartOtp: '123456',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(AppException);
     });
 
     it('15. Investor account ownership checked', async () => {
@@ -128,7 +129,53 @@ describe('InvestmentService', () => {
           smartOtp: '123456',
           sourceSavingsAccountId: 'invalid-acc',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(AppException);
+    });
+
+    it('uses the public Loan.id throughout investment lookup and update', async () => {
+      const publicLoanId = 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269';
+      const mongoLoanId = new Types.ObjectId();
+      loanModel.exec
+        .mockResolvedValueOnce({
+          _id: mongoLoanId,
+          id: publicLoanId,
+          borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(0),
+        })
+        .mockResolvedValueOnce({
+          _id: mongoLoanId,
+          id: publicLoanId,
+          borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(0),
+        });
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: mongoLoanId,
+        id: publicLoanId,
+        fundedAmount: toDecimal128(100000),
+        status: 'FUNDING',
+      });
+
+      await service.create(investorId, publicLoanId, {
+        amount: 100000,
+        smartOtp: '123456',
+      });
+
+      expect(loanModel.findById).not.toHaveBeenCalled();
+      expect(loanModel.findOne).toHaveBeenNthCalledWith(1, { id: publicLoanId });
+      expect(loanModel.findOne).toHaveBeenNthCalledWith(2, { id: publicLoanId });
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        {
+          id: publicLoanId,
+          fundedAmount: toDecimal128(0),
+          status: 'FUNDING',
+        },
+        expect.any(Object),
+        expect.any(Object),
+      );
     });
 
     it('8. partial funding succeeds and 9. fundedAmount increments correctly', async () => {

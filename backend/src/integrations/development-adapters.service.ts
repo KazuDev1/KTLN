@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 import {
   CreateFineractClientInput,
   CreateIdentityUserInput,
@@ -67,21 +69,27 @@ export class DevelopmentFineractClient implements FineractClientApi {
   private readonly clients = new Map<string, FineractClient>();
   private readonly savingsAccounts = new Map<string, FineractSavingsAccount>();
   private readonly savingsProducts: FineractSavingsProduct[] = [
-    { id: 'dev-default-savings-product', name: 'Development Savings' },
+    {
+      active: true,
+      currencyCode: 'VND',
+      id: 'dev-hdbp-vnd',
+      name: 'HD Bank Payment Account',
+      shortName: 'HDBP',
+    },
   ];
   private readonly loanProducts: FineractLoanProduct[] = [
     {
-      id: 1,
-      name: 'P2P Consumer Loan',
-      shortName: 'P2PC',
-      description: 'Personal consumer loan via P2P',
+      id: 999,
+      name: 'Dev Mock Loan Product',
+      shortName: 'MOCK',
+      description: 'Generic mock product for isolated DEV mode',
       currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
       principal: 10000000,
-      minPrincipal: 5000000,
-      maxPrincipal: 100000000,
+      minPrincipal: 1000000,
+      maxPrincipal: 1000000000,
       numberOfRepayments: 12,
-      minNumberOfRepayments: 3,
-      maxNumberOfRepayments: 36,
+      minNumberOfRepayments: 1,
+      maxNumberOfRepayments: 120,
       repaymentEvery: 1,
       repaymentFrequencyType: {
         id: 2,
@@ -89,42 +97,8 @@ export class DevelopmentFineractClient implements FineractClientApi {
         value: 'Months',
       },
       interestRatePerPeriod: 1.5,
-      minInterestRatePerPeriod: 1.0,
-      maxInterestRatePerPeriod: 3.0,
-      interestRateFrequencyType: {
-        id: 2,
-        code: 'interestRateFrequency.periodMonths',
-        value: 'Per Month',
-      },
-      amortizationType: {
-        id: 1,
-        code: 'amortizationType.equal.installments',
-        value: 'Equal installments',
-      },
-      interestType: { id: 0, code: 'interestType.flat', value: 'Flat' },
-      status: 'loanProduct.active',
-    },
-    {
-      id: 2,
-      name: 'P2P Business Loan',
-      shortName: 'P2PB',
-      description: 'Small business loan via P2P',
-      currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
-      principal: 50000000,
-      minPrincipal: 20000000,
-      maxPrincipal: 500000000,
-      numberOfRepayments: 24,
-      minNumberOfRepayments: 6,
-      maxNumberOfRepayments: 60,
-      repaymentEvery: 1,
-      repaymentFrequencyType: {
-        id: 2,
-        code: 'repaymentFrequency.periodMonths',
-        value: 'Months',
-      },
-      interestRatePerPeriod: 1.2,
-      minInterestRatePerPeriod: 0.8,
-      maxInterestRatePerPeriod: 2.5,
+      minInterestRatePerPeriod: 0.1,
+      maxInterestRatePerPeriod: 10.0,
       interestRateFrequencyType: {
         id: 2,
         code: 'interestRateFrequency.periodMonths',
@@ -140,6 +114,32 @@ export class DevelopmentFineractClient implements FineractClientApi {
         code: 'interestType.declining.balance',
         value: 'Declining Balance',
       },
+      interestCalculationPeriodType: {
+        id: 1,
+        code: 'interestCalculationPeriodType.same.as.repayment.period',
+        value: 'Same as repayment period',
+      },
+      transactionProcessingStrategyCode: 'mifos-standard-strategy',
+      charges: [
+        {
+          id: 1,
+          name: 'P2P Platform Service Fee',
+          amount: 1,
+          currency: { code: 'VND' },
+          penalty: false,
+          chargeTimeType: {
+            id: 1,
+            code: 'chargeTimeType.disbursement',
+            value: 'Disbursement',
+          },
+          chargeCalculationType: {
+            id: 2,
+            code: 'chargeCalculationType.percent.of.amount',
+            value: 'Percentage of amount',
+          },
+          chargePaymentMode: { id: 0, code: 'chargepaymentmode.regular' },
+        },
+      ],
       status: 'loanProduct.active',
     },
   ];
@@ -170,8 +170,15 @@ export class DevelopmentFineractClient implements FineractClientApi {
     if (existing) return Promise.resolve(existing);
 
     const account = {
+      accountNo: `000000${this.savingsAccounts.size + 1}`,
+      active: false,
+      availableBalance: 0,
+      balance: 0,
+      clientId: input.clientId,
+      currencyCode: 'VND',
       id: `dev-savings-${randomUUID()}`,
       productId: input.productId,
+      status: 'SUBMITTED_AND_PENDING_APPROVAL',
     };
     this.savingsAccounts.set(key, account);
     return Promise.resolve(account);
@@ -199,11 +206,46 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(this.clients.get(externalId) ?? null);
   }
 
+  getClientById(clientId: string): Promise<FineractClient | null> {
+    for (const client of this.clients.values()) {
+      if (client.id === clientId) return Promise.resolve(client);
+    }
+    return Promise.resolve(null);
+  }
+
+  findClientByPhoneNumber(_phoneNumber: string): Promise<FineractClient | null> {
+    return Promise.resolve(null);
+  }
+
   async verifySavingsAccountOwnership(
     clientId: string,
     accountId: string,
   ): Promise<boolean> {
-    return true; // Mock behavior
+    const account = await this.getSavingsAccount(accountId);
+    return Boolean(account && account.clientId === clientId);
+  }
+
+  async approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+    const account = await this.getSavingsAccount(accountId);
+    if (!account) throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
+    const approved = { ...account, status: 'APPROVED' };
+    this.replaceSavingsAccount(approved);
+    return approved;
+  }
+
+  async activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+    const account = await this.getSavingsAccount(accountId);
+    if (!account) throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
+    const active = { ...account, active: true, status: 'ACTIVE' };
+    this.replaceSavingsAccount(active);
+    return active;
+  }
+
+  getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null> {
+    for (const account of this.savingsAccounts.values()) {
+      if (account.id === accountId) return Promise.resolve(account);
+    }
+    return Promise.resolve(null);
   }
 
   findSavingsAccount(
@@ -219,15 +261,31 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(this.savingsProducts);
   }
 
+  private replaceSavingsAccount(account: FineractSavingsAccount): void {
+    for (const [key, current] of this.savingsAccounts.entries()) {
+      if (current.id === account.id) {
+        this.savingsAccounts.set(key, account);
+        return;
+      }
+    }
+  }
+
   listLoanProducts(): Promise<FineractLoanProduct[]> {
     return Promise.resolve(this.loanProducts);
   }
 
   async calculateLoanSchedule(input: any): Promise<any> {
+    const fee = (input.charges ?? []).reduce((total: number, charge: any) => {
+      if (Number(charge.chargeCalculationType) === 2) {
+        return total + Number(input.principal || 0) * Number(charge.amount || 0) / 100;
+      }
+      return total + Number(charge.amount || 0);
+    }, 0);
     return {
       totalPrincipalExpected: input.principal,
       totalInterestCharged: 0,
-      totalRepaymentExpected: input.principal,
+      totalFeeChargesCharged: fee,
+      totalRepaymentExpected: input.principal + fee,
       periods: [],
     };
   }
@@ -260,15 +318,25 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return loan;
   }
 
-  async findLoanByExternalId(
-    externalId: string,
-  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number } } | null> {
+  async findLoanByExternalId(externalId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number };
+  } | null> {
     return this.loans.get(externalId) || null;
   }
 
-  async getLoan(
-    loanId: string,
-  ): Promise<{ id: number; accountNo: string; status: any; principal?: number; timeline?: any; summary?: { principalOutstanding?: number } } | null> {
+  async getLoan(loanId: string): Promise<{
+    id: number;
+    accountNo: string;
+    status: any;
+    principal?: number;
+    timeline?: any;
+    summary?: { principalOutstanding?: number };
+  } | null> {
     for (const loan of this.loans.values()) {
       if (String(loan.id) === loanId) return loan;
     }
@@ -278,13 +346,17 @@ export class DevelopmentFineractClient implements FineractClientApi {
   async approveLoan(loanId: string, input: any): Promise<any> {
     for (const [key, loan] of this.loans) {
       if (String(loan.id) === loanId) {
-        loan.status = { id: 200, code: 'loanStatusType.approved', value: 'Approved' };
+        loan.status = {
+          id: 200,
+          code: 'loanStatusType.approved',
+          value: 'Approved',
+        };
         loan.timeline = { ...loan.timeline, approvedOnDate: [2026, 8, 10] };
         this.loans.set(key, loan);
         return loan;
       }
     }
-    throw new Error('Loan not found');
+    throw new AppException(ErrorCode.LOAN_NOT_FOUND);
   }
 
   async disburseLoan(
@@ -299,7 +371,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
       }
     }
     if (!target) {
-      throw new Error('Loan not found');
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
     target.status = {
@@ -307,13 +379,20 @@ export class DevelopmentFineractClient implements FineractClientApi {
       id: 300,
       value: 'Active',
     };
-    target.timeline = { ...target.timeline, actualDisbursementDate: [2026, 8, 10] };
+    target.timeline = {
+      ...target.timeline,
+      actualDisbursementDate: [2026, 8, 10],
+    };
     return { loanId, resourceId: loanId };
   }
 
   async repayLoan(
     loanId: string,
-    input: { transactionDate: string; transactionAmount: number; externalId?: string },
+    input: {
+      transactionDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
   ): Promise<any> {
     let target: any = null;
     for (const loan of this.loans.values()) {
@@ -323,7 +402,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
       }
     }
     if (!target) {
-      throw new Error('Loan not found');
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
     if (target.summary && target.summary.principalOutstanding) {

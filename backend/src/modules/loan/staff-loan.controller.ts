@@ -1,21 +1,39 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
+import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import { Role } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { LoanService } from './loan.service';
+import {
+  RejectLoanDto,
+  StaffLoanReviewQueryDto,
+} from './dto/staff-loan-review.dto';
 
 @ApiBearerAuth()
 @ApiTags('Staff Loans')
+@StaffOnly()
 @Controller({ path: 'staff/loans', version: '1' })
 export class StaffLoanController {
   constructor(private readonly service: LoanService) {}
 
   @Get('review')
   @Roles(Role.ADMIN, Role.EMPLOYEE)
-  getReviewableLoans() {
-    return this.service.getReviewableLoans();
+  getReviewableLoans(@Query() query: StaffLoanReviewQueryDto) {
+    return this.service.getReviewableLoans(query);
+  }
+
+  @Get('review/summary')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  getReviewSummary() {
+    return this.service.getLoanReviewSummary();
+  }
+
+  @Get(':id/review')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  getLoanReviewDetail(@Param('id') loanId: string) {
+    return this.service.getLoanReviewDetail(loanId);
   }
 
   @Post(':id/approve')
@@ -32,7 +50,7 @@ export class StaffLoanController {
   rejectLoan(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') loanId: string,
-    @Body('reason') reason: string,
+    @Body() reason: RejectLoanDto,
   ) {
     return this.service.rejectLoan(loanId, user.id, reason);
   }

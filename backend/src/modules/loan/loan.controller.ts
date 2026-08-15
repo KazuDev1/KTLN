@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -10,9 +11,18 @@ import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
-import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
+import {
+  RepaymentPreviewRequestDto,
+  RepaymentPreviewResponse,
+} from './dto/repayment-preview.dto';
 
 import { SubmitLoanDto } from './dto/submit-loan.dto';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
+import {
+  BorrowerLoanListQueryDto,
+  BorrowerLoanListResponse,
+} from './dto/borrower-loan-list-query.dto';
 
 @ApiBearerAuth()
 @ApiTags('Loans')
@@ -20,10 +30,19 @@ import { SubmitLoanDto } from './dto/submit-loan.dto';
 export class LoanController {
   constructor(private readonly service: LoanService) {}
 
+  private assertPublicLoanId(id: string) {
+    if (!isUUID(id, '4')) {
+      throw new AppException(ErrorCode.INVALID_LOAN_ID);
+    }
+  }
+
   @Get()
   @Roles(P2pRole.BORROWER)
-  mine(@CurrentUser() user: AuthenticatedUser) {
-    return this.service.listMine(user.id);
+  mine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: BorrowerLoanListQueryDto,
+  ): Promise<BorrowerLoanListResponse> {
+    return this.service.listMine(user.id, query);
   }
 
   @Get('eligibility')
@@ -42,13 +61,31 @@ export class LoanController {
     return this.service.listProducts(user.id);
   }
 
+  @Get(':id')
+  @Roles(P2pRole.BORROWER)
+  detail(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    this.assertPublicLoanId(id);
+    return this.service.getBorrowerLoanDetail(user.id, id);
+  }
+
+  /** Legacy draft-bound preview retained for older clients; Mobile uses the stateless POST below. */
   @Get(':draftId/repayment-preview')
   @Roles(P2pRole.BORROWER)
   previewRepayment(
     @CurrentUser() user: AuthenticatedUser,
     @Param('draftId') draftId: string,
   ): Promise<RepaymentPreviewResponse> {
+    this.assertPublicLoanId(draftId);
     return this.service.previewRepayment(user.id, draftId);
+  }
+
+  @Post('repayment-preview')
+  @Roles(P2pRole.BORROWER)
+  previewRepaymentFromInput(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: RepaymentPreviewRequestDto,
+  ): Promise<RepaymentPreviewResponse> {
+    return this.service.previewRepaymentFromInput(user.id, input);
   }
 
   @Post('draft')
@@ -59,6 +96,9 @@ export class LoanController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: CreateLoanDto,
   ) {
+    if (!input.previewFingerprint) {
+      throw new AppException(ErrorCode.LOAN_PREVIEW_REQUIRED);
+    }
     return this.service.createDraft(user.id, input);
   }
 
@@ -75,6 +115,7 @@ export class LoanController {
     @Param('id') id: string,
     @Body() input: SubmitLoanDto,
   ) {
+    this.assertPublicLoanId(id);
     return this.service.submitLoan(user.id, id, input);
   }
 }

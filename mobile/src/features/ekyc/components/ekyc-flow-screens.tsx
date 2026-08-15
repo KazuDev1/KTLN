@@ -28,7 +28,9 @@ import {
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { EkycProfile, EkycStatus, EkycStep, isEkycComplete } from '@/features/ekyc/types/ekyc.types';
 import { getEkycRoute, getStepRoute } from '@/features/ekyc/utils/ekyc-route';
+import { formatRelativeTime } from '@/features/ekyc/utils/format-relative-time';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n/i18n-provider';
 
 function useEkycContext() {
   const profile = useEkycStore((state) => state.profile);
@@ -98,10 +100,11 @@ export function EkycIntroductionScreen() {
     <EkycRouteShell>
       {(profile) => (
         <EkycStepLayout
+          onBack={() => router.back()}
+          scrollable={false}
           step="introduction"
           subtitle="Nâng cấp giới hạn giao dịch lên 500 triệu/tháng"
           title="Xác thực danh tính"
-          scrollable={false}
         >
           {/* Card 1: Quy trình xác thực eKYC */}
           <View style={[styles.infoCard, { backgroundColor: theme.input, borderColor: theme.border }]}>
@@ -873,7 +876,7 @@ export function EkycConsentScreen() {
 }
 
 export function EkycSubmittingScreen() {
-  const { profile, router, setProfile } = useEkycContext();
+  const { profile, router, setProfile, syncAuthStatus } = useEkycContext();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
 
@@ -882,12 +885,13 @@ export function EkycSubmittingScreen() {
       try {
         const submitted = await ekycService.submitEkyc(current);
         setProfile(submitted);
-        router.replace('/(ekyc)/pending');
+        await syncAuthStatus(submitted.status);
+        router.replace('/home');
       } catch {
         setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
       }
     },
-    [router, setProfile],
+    [router, setProfile, syncAuthStatus],
   );
 
   useEffect(() => {
@@ -908,7 +912,8 @@ export function EkycSubmittingScreen() {
     try {
       const submitted = await ekycService.submitEkyc(current);
       setProfile(submitted);
-      router.replace('/(ekyc)/pending');
+      await syncAuthStatus(submitted.status);
+      router.replace('/home');
     } catch {
       setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
     }
@@ -980,6 +985,7 @@ export function EkycPendingScreen() {
 
 export function EkycApprovedScreen() {
   const { profile, router, syncAuthStatus } = useEkycContext();
+  const { locale, t } = useI18n();
   if (!profile) return <EkycLoading />;
   return (
     <EkycStepLayout step="consent" title="Xác minh hoàn tất">
@@ -988,7 +994,16 @@ export function EkycApprovedScreen() {
         <CheckCircle2 size={42} />
         <AppText variant="bodyStrong">{profile.fullName}</AppText>
         <AppText color="mutedForeground" variant="caption">
-          Được duyệt lúc: {profile.reviewedAt ? new Date(profile.reviewedAt).toLocaleString('vi-VN') : 'Vừa xong'}
+          Được duyệt lúc: {formatRelativeTime(
+            profile.approvedAt,
+            {
+              hoursAgo: t('ekycDates.hoursAgo'),
+              justNow: t('ekycDates.justNow'),
+              minutesAgo: t('ekycDates.minutesAgo'),
+              unknown: t('ekycDates.unknown'),
+            },
+            locale,
+          )}
         </AppText>
       </InfoCard>
       <AppButton

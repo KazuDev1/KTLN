@@ -30,8 +30,8 @@ import {
 } from '@/features/auth/schemas/login.schema';
 
 const DEFAULT_VALUES: LoginFormValues = {
-  password: '',
-  phoneNumber: '',
+  password: 'TestClient123@',
+  phoneNumber: '0900000001',
 };
 
 function getLoginError(error: unknown) {

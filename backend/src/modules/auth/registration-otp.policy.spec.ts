@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { AppException } from '@common/exceptions/app.exception';
 import {
   assertValidTestRegistrationOtp,
   DEFAULT_REGISTRATION_TEST_OTP,
@@ -20,7 +21,7 @@ describe('customer registration test OTP policy', () => {
         environment: 'development',
         providedOtp: '000000',
       }),
-    ).toThrow(BadRequestException);
+    ).toThrow(AppException);
   });
 
   it('is disabled in production even when the OTP is correct', () => {
@@ -29,6 +30,6 @@ describe('customer registration test OTP policy', () => {
         environment: 'production',
         providedOtp: DEFAULT_REGISTRATION_TEST_OTP,
       }),
-    ).toThrow(ForbiddenException);
+    ).toThrow(AppException);
   });
 });

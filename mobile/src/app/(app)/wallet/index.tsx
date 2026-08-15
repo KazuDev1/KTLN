@@ -1,5 +1,5 @@
-import { WalletOverviewScreen } from '@/features/finance/components/account-screens';
+import { LinkedBankAccountScreen } from '@/features/finance/components/linked-bank-account-screen';
 
 export default function WalletRoute() {
-  return <WalletOverviewScreen />;
+  return <LinkedBankAccountScreen />;
 }

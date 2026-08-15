@@ -1,6 +1,5 @@
 import { Type } from 'class-transformer';
 import {
-  IsDate,
   IsInt,
   IsNumber,
   IsOptional,
@@ -24,15 +23,24 @@ export class CreateLoanDto {
   @Min(1)
   termMonths!: number;
 
-  @IsString()
-  @MinLength(5)
-  purpose!: string;
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0) // actual validation against Fineract bounds happens in service
+  requestedInterestRate!: number;
 
-  @Type(() => Date)
-  @IsDate()
-  expectedDisbursementDate!: Date;
+  @IsString()
+  @IsOptional()
+  purpose?: string;
 
   @IsString()
   @IsOptional()
   receivingAccountId?: string;
+
+  /**
+   * Optional canonical preview fingerprint accepted at final submission.
+   * Financial values are always re-derived by the backend.
+   */
+  @IsString()
+  @IsOptional()
+  previewFingerprint?: string;
 }

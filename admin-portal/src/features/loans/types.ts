@@ -1,0 +1,132 @@
+export interface LoanReviewItem {
+  id: string;
+  borrower: {
+    id: string;
+    fullName: string;
+    status: string | null;
+    ekycStatus: string | null;
+    creditScore: number | null;
+    creditRating: string | null;
+    debtGroup: number | null;
+  };
+  amount: number;
+  currency: string | null;
+  termMonths: number;
+  purpose: string;
+  loanProductId: number;
+  product: { id: number; name: string | null };
+  status: string;
+  aiScoringStatus: string | null;
+  aiRiskScore: number | null;
+  aiRiskLevel: string | null;
+  aiRecommendation: string | null;
+  createdAt: string | null;
+  submittedAt: string | null;
+  reviewReady: boolean;
+  reviewedAt: string | null;
+}
+
+export interface LoanReviewListResponse {
+  items: LoanReviewItem[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  productOptions: Array<{ id: number; name: string }>;
+}
+
+export type LoanReviewSummary = Record<
+  "SUBMITTED" | "CREDIT_ASSESSMENT" | "APPROVED" | "REJECTED",
+  number
+>;
+
+export interface LoanReviewDetail extends LoanReviewItem {
+  acceptedTerms: {
+    principal: number;
+    currency: string | null;
+    termMonths: number;
+    annualInterestRate: number;
+    interestRatePerPeriod: number | null;
+    repaymentEvery: number | null;
+    repaymentFrequencyType: string | null;
+    interestRateFrequencyType: string | null;
+    interestType: string | null;
+    amortizationType: string | null;
+    expectedNumberOfRepayments: number | null;
+    expectedDisbursementDate: string | null;
+    purpose: string;
+    platformFee: number;
+  };
+  product: { id: number; name: string | null };
+  actualDisbursementDate: string | null;
+  creditProfile: {
+    score: number | null;
+    rating: string | null;
+    maxLoanAmount: number;
+    debtGroup: number | null;
+    riskDataAvailable: boolean;
+  };
+  borrowerProfile: {
+    phoneNumber: string | null;
+    email: string | null;
+    dateOfBirth: string | null;
+    address: string | null;
+    employmentStatus: string | null;
+    employerName: string | null;
+    monthlyIncome: number | null;
+  };
+  ekyc: {
+    profileId: string | null;
+    status: string | null;
+    maskedCitizenId: string | null;
+    fullName: string | null;
+    approvedAt: string | null;
+    livenessPassed: boolean | null;
+    faceMatchScore: number | null;
+    images: Array<{ side: string; url: string }>;
+  };
+  aiAssessment: {
+    score: number | null;
+    probabilityOfDefault: number | null;
+    riskLevel: string | null;
+    recommendation: string | null;
+    modelVersion: string | null;
+    scoredAt: string | null;
+    scoringStatus: string | null;
+  };
+  repaymentPreview: {
+    source: "FINERACT";
+    fingerprint: string | null;
+    totalPrincipal: number | null;
+    totalInterest: number | null;
+    platformFee: number;
+    totalFees: number | null;
+    totalCost: number | null;
+    totalRepayment: number | null;
+    installments: Array<{
+      installmentNumber: number;
+      dueDate: string | null;
+      principal: number;
+      interest: number;
+      total: number;
+    }>;
+  } | null;
+  decision: {
+    approvedBy: string | null;
+    approvedAt: string | null;
+    rejectedBy: string | null;
+    rejectedAt: string | null;
+    rejectionReason: string | null;
+  };
+  blockchain: {
+    status: string | null;
+    eventId: string | null;
+    transactionId: string | null;
+    blockNumber: string | null;
+    recordedAt: string | null;
+  };
+  timeline: Array<{
+    event: "SUBMITTED" | "AI_SCORING_COMPLETED" | "BLOCKCHAIN_EVIDENCE_RECORDED" | "APPROVED" | "REJECTED";
+    occurredAt: string;
+  }>;
+}

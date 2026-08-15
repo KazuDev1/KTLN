@@ -45,6 +45,8 @@ Endpoints:
 | POST | `/api/v1/penalty-policies` | `PutPenaltyPolicy` |
 | POST | `/api/v1/penalty-policies/disable` | `DisablePenaltyPolicy` |
 | POST | `/api/v1/loan` | `CreateLoanV2` |
+| POST | `/api/v1/loan/application-submitted` | `RecordLoanApplicationSubmitted` |
+| GET | `/api/v1/loan/{loanId}/application-submitted` | `GetLoanApplicationSubmitted` |
 | POST | `/api/v1/loan/approve` | `ApproveLoan` |
 | POST | `/api/v1/loan/reject` | `RejectLoan` |
 | POST | `/api/v1/loan/repay` | `RepayLoan` |

@@ -1,0 +1,41 @@
+{
+  "title": "Staff management",
+  "description": "Create and manage the internal ADMIN and EMPLOYEE accounts.",
+  "create": "Create employee",
+  "refresh": "Refresh",
+  "search": "Search name or email",
+  "searchAction": "Search",
+  "loading": "Loading staff accounts…",
+  "empty": "No staff accounts match this search.",
+  "error": "Could not load staff accounts.",
+  "createError": "Could not create the employee account.",
+  "updateError": "Could not update this staff account.",
+  "notAllowed": "Only administrators can manage staff accounts.",
+  "enable": "Enable",
+  "disable": "Disable",
+  "total": "{count} staff account(s)",
+  "roles": {
+    "ADMIN": "Admin",
+    "EMPLOYEE": "Employee"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "DISABLED": "Disabled"
+  },
+  "columns": {
+    "name": "Full name",
+    "email": "Email",
+    "role": "Role",
+    "status": "Status",
+    "lastLogin": "Last login",
+    "created": "Created",
+    "actions": "Actions"
+  },
+  "form": {
+    "fullName": "Full name",
+    "email": "Email",
+    "initialPassword": "Initial password (at least 12 characters)",
+    "submit": "Create employee",
+    "cancel": "Cancel"
+  }
+}

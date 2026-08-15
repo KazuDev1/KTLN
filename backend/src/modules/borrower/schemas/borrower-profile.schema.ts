@@ -6,6 +6,7 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { DEFAULT_P2P_CREDIT_SCORE } from '@modules/credit-score/policies/credit-score.policy';
 
 @Schema({ collection: 'borrower_profiles', timestamps: true })
 export class BorrowerProfile extends PublicDocument {
@@ -28,8 +29,8 @@ export class BorrowerProfile extends PublicDocument {
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
   monthlyIncome!: Types.Decimal128 | null;
 
-  @Prop({ default: null, type: Number })
-  creditScore!: number | null;
+  @Prop({ default: DEFAULT_P2P_CREDIT_SCORE, type: Number })
+  creditScore!: number;
 
   @Prop({ default: null, type: Date })
   creditScoreUpdatedAt!: Date | null;

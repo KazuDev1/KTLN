@@ -56,6 +56,7 @@ export type EkycProfile = {
   truthfulDeclarationAccepted: boolean;
   submittedAt: string | null;
   reviewedAt: string | null;
+  approvedAt: string | null;
   rejectionReason: string | null;
   retryCount: number;
 };

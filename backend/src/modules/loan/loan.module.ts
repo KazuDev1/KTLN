@@ -10,7 +10,10 @@ import {
   Contract,
   ContractSchema,
 } from '@modules/contract/schemas/contract.schema';
-import { Payment, PaymentSchema } from '@modules/payment/schemas/payment.schema';
+import {
+  Payment,
+  PaymentSchema,
+} from '@modules/payment/schemas/payment.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { IntegrationsModule } from '@integrations/integrations.module';
@@ -19,21 +22,29 @@ import { LoanController } from './loan.controller';
 import { StaffLoanController } from './staff-loan.controller';
 import { LoanService } from './loan.service';
 import { ReducingBalanceService } from './reducing-balance.service';
+import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
+import { EkycProfile, EkycProfileSchema } from '@modules/ekyc/schemas/ekyc-profile.schema';
+import { BlockchainModule } from '@modules/blockchain/blockchain.module';
+import { EkycModule } from '@modules/ekyc/ekyc.module';
 
 @Module({
   controllers: [LoanController, StaffLoanController],
   exports: [LoanService, ReducingBalanceService],
   imports: [
     AuthModule,
+    BlockchainModule,
     DatabaseModule,
     FineractModule,
     NotificationModule,
     IntegrationsModule.register(),
+    CreditScoreModule,
+    EkycModule,
     MongooseModule.forFeature([
       { name: Loan.name, schema: LoanSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
+      { name: EkycProfile.name, schema: EkycProfileSchema },
     ]),
   ],
   providers: [LoanService, ReducingBalanceService],

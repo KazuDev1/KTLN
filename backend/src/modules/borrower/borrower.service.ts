@@ -1,9 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { User } from '@modules/users/schemas/user.schema';
+import { BorrowerProfile } from './schemas/borrower-profile.schema';
 import { UpdateBorrowerProfileDto } from './dto/update-borrower-profile.dto';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 @Injectable()
 export class BorrowerService {
@@ -48,11 +51,8 @@ export class BorrowerService {
     return profile;
   }
 
+
   private notFound() {
-    return new NotFoundException({
-      error: 'BORROWER_PROFILE_NOT_FOUND',
-      message: 'Borrower profile was not found',
-    });
+    return new AppException(ErrorCode.BORROWER_PROFILE_NOT_FOUND);
   }
 }
-import { BorrowerProfile } from './schemas/borrower-profile.schema';

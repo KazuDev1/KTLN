@@ -25,8 +25,7 @@ import {
   verifyConnection,
 } from './fineract-api';
 import {
-  P2P_CONSUMER_LOAN_PRODUCT,
-  P2P_WALLET_SAVINGS_PRODUCT,
+  SIMULATED_BANK_SAVINGS_PRODUCT,
 } from './product-definitions';
 
 // ============================================================
@@ -69,12 +68,6 @@ interface FineractLoanProductSummary {
 
 interface BootstrapResult {
   savingsProducts: Array<{
-    name: string;
-    shortName: string;
-    id: number;
-    action: 'CREATED' | 'FOUND' | 'DRIFT';
-  }>;
-  loanProducts: Array<{
     name: string;
     shortName: string;
     id: number;
@@ -192,7 +185,7 @@ async function ensureSavingsProducts(
   const allProducts =
     await fineractGet<FineractSavingsProductSummary[]>('/savingsproducts');
 
-  const def = P2P_WALLET_SAVINGS_PRODUCT;
+  const def = SIMULATED_BANK_SAVINGS_PRODUCT;
   const existing = allProducts.find((p) => p.shortName === def.shortName);
 
   if (existing) {
@@ -289,125 +282,8 @@ async function ensureSavingsProducts(
 }
 
 // ============================================================
-// Loan Products
+// Loan Products have been moved to Python Seed Script
 // ============================================================
-
-async function ensureLoanProducts(
-  result: BootstrapResult,
-): Promise<void> {
-  log('INFO', 'Ensuring loan products...');
-  const allProducts =
-    await fineractGet<FineractLoanProductSummary[]>('/loanproducts');
-
-  const def = P2P_CONSUMER_LOAN_PRODUCT;
-  const existing = allProducts.find((p) => p.shortName === def.shortName);
-
-  if (existing) {
-    // Verify critical fields
-    const drifts: string[] = [];
-    if (existing.currency?.code !== def.currencyCode) {
-      drifts.push(
-        `currency: ${existing.currency?.code} ≠ ${def.currencyCode}`,
-      );
-    }
-    if (existing.minPrincipal !== def.minPrincipal) {
-      drifts.push(
-        `minPrincipal: ${existing.minPrincipal} ≠ ${def.minPrincipal}`,
-      );
-    }
-    if (existing.maxPrincipal !== def.maxPrincipal) {
-      drifts.push(
-        `maxPrincipal: ${existing.maxPrincipal} ≠ ${def.maxPrincipal}`,
-      );
-    }
-    if (existing.minNumberOfRepayments !== def.minNumberOfRepayments) {
-      drifts.push(
-        `minRepayments: ${existing.minNumberOfRepayments} ≠ ${def.minNumberOfRepayments}`,
-      );
-    }
-    if (existing.maxNumberOfRepayments !== def.maxNumberOfRepayments) {
-      drifts.push(
-        `maxRepayments: ${existing.maxNumberOfRepayments} ≠ ${def.maxNumberOfRepayments}`,
-      );
-    }
-    if (existing.repaymentEvery !== def.repaymentEvery) {
-      drifts.push(
-        `repaymentEvery: ${existing.repaymentEvery} ≠ ${def.repaymentEvery}`,
-      );
-    }
-    if (existing.interestRatePerPeriod !== def.interestRatePerPeriod) {
-      drifts.push(
-        `interestRate: ${existing.interestRatePerPeriod} ≠ ${def.interestRatePerPeriod}`,
-      );
-    }
-
-    if (drifts.length > 0) {
-      log(
-        'DRIFT',
-        `Loan "${def.name}" (ID: ${existing.id}) has configuration drift:`,
-      );
-      drifts.forEach((d) => log('DRIFT', `  - ${d}`));
-
-      if (RECONCILE && !DRY_RUN) {
-        log('INFO', `Reconciling loan product "${def.name}"...`);
-        await fineractPut(`/loanproducts/${existing.id}`, {
-          ...def,
-        });
-        log('CREATED', `Loan "${def.name}" reconciled (ID: ${existing.id})`);
-      } else if (RECONCILE && DRY_RUN) {
-        log('DRY-RUN', `Would reconcile loan "${def.name}"`);
-      } else {
-        log(
-          'DRIFT',
-          'Use --reconcile flag to update. Skipping.',
-        );
-      }
-
-      result.loanProducts.push({
-        name: def.name,
-        shortName: def.shortName,
-        id: existing.id,
-        action: 'DRIFT',
-      });
-    } else {
-      log('FOUND', `Loan "${def.name}" (ID: ${existing.id}) — config OK`);
-      result.loanProducts.push({
-        name: def.name,
-        shortName: def.shortName,
-        id: existing.id,
-        action: 'FOUND',
-      });
-    }
-    return;
-  }
-
-  // Create new
-  if (DRY_RUN) {
-    log('DRY-RUN', `Would create loan "${def.name}"`);
-    result.loanProducts.push({
-      name: def.name,
-      shortName: def.shortName,
-      id: 0,
-      action: 'CREATED',
-    });
-    return;
-  }
-
-  const created = await fineractPost<FineractResourceResponse>(
-    '/loanproducts',
-    { ...def },
-  );
-  log(
-    'CREATED',
-    `Loan "${def.name}" (ID: ${created.resourceId})`,
-  );
-  result.loanProducts.push({
-    name: def.name,
-    shortName: def.shortName,
-    id: created.resourceId,
-    action: 'CREATED',
-  });
-}
 
 // ============================================================
 // Smoke test: calculateLoanSchedule
@@ -422,9 +298,14 @@ async function smokeTestLoanSchedule(
     return;
   }
 
-  const loanProduct = result.loanProducts[0];
-  if (!loanProduct || loanProduct.id === 0) {
-    log('INFO', 'Skipping smoke test — no loan product ID available');
+  log('INFO', 'Fetching existing loan products for smoke test...');
+  const allProducts =
+    await fineractGet<FineractLoanProductSummary[]>('/loanproducts');
+    
+  const loanProduct = allProducts.find(p => p.shortName === 'P2PC') || allProducts[0];
+  
+  if (!loanProduct || !loanProduct.id) {
+    log('SKIP', 'No Loan Product found. Run fineract:seed:loans first.');
     result.smokeTest = 'SKIPPED';
     return;
   }
@@ -508,15 +389,7 @@ function printSummary(result: BootstrapResult): void {
     );
   }
 
-  console.log('\n  Loan Products:');
-  if (result.loanProducts.length === 0) {
-    console.log('    (none)');
-  }
-  for (const lp of result.loanProducts) {
-    console.log(
-      `    ${lp.action === 'CREATED' ? '✅' : lp.action === 'FOUND' ? '✓' : '⚠️'}  ${lp.name} [${lp.shortName}] — ID: ${lp.id} — ${lp.action}`,
-    );
-  }
+
 
   console.log(`\n  Smoke Test (calculateLoanSchedule): ${result.smokeTest}`);
 
@@ -525,15 +398,9 @@ function printSummary(result: BootstrapResult): void {
     result.errors.forEach((e) => console.log(`    ❌ ${e}`));
   }
 
-  const created =
-    result.savingsProducts.filter((p) => p.action === 'CREATED').length +
-    result.loanProducts.filter((p) => p.action === 'CREATED').length;
-  const found =
-    result.savingsProducts.filter((p) => p.action === 'FOUND').length +
-    result.loanProducts.filter((p) => p.action === 'FOUND').length;
-  const drift =
-    result.savingsProducts.filter((p) => p.action === 'DRIFT').length +
-    result.loanProducts.filter((p) => p.action === 'DRIFT').length;
+  const created = result.savingsProducts.filter((p) => p.action === 'CREATED').length;
+  const found = result.savingsProducts.filter((p) => p.action === 'FOUND').length;
+  const drift = result.savingsProducts.filter((p) => p.action === 'DRIFT').length;
 
   console.log(`\n  Total: ${created} created, ${found} existing, ${drift} drifted`);
   console.log('============================================================\n');
@@ -550,7 +417,6 @@ async function main(): Promise<void> {
 
   const result: BootstrapResult = {
     savingsProducts: [],
-    loanProducts: [],
     smokeTest: 'SKIPPED',
     errors: [],
   };
@@ -570,8 +436,7 @@ async function main(): Promise<void> {
     // 4. Ensure Savings Products
     await ensureSavingsProducts(result);
 
-    // 5. Ensure Loan Products
-    await ensureLoanProducts(result);
+
 
     // 6. Smoke test
     await smokeTestLoanSchedule(result);

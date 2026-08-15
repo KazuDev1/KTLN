@@ -1,13 +1,7 @@
 import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
   Inject,
   Injectable,
-  ServiceUnavailableException,
-  UnauthorizedException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -42,6 +36,7 @@ import type {
 } from '@integrations/integration.types';
 import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
 import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.service';
+import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto, RegistrationRole } from './dto/register.dto';
 import type { PasswordResetConfirmDto } from '@modules/auth/dto/password-reset.dto';
@@ -57,6 +52,8 @@ import { PermissionService } from './permission.service';
 import { assertValidTestRegistrationOtp } from './registration-otp.policy';
 import { decryptAes256Gcm, encryptAes256Gcm } from '@common/utils/aes-256-gcm';
 import { generateTotpSecret, verifyTotp } from '@common/utils/totp';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -87,6 +84,8 @@ export class AuthService {
     private readonly userDevices: Model<UserDevice>,
     @InjectModel(FineractClientMapping.name)
     private readonly fineractClients: Model<FineractClientMapping>,
+    // Legacy read-only mapping kept for response compatibility. New bank
+    // linking is owned exclusively by BankingService.
     @InjectModel(SavingsAccount.name)
     private readonly savingsAccounts: Model<SavingsAccount>,
     @InjectModel(SmartOtpCredential.name)
@@ -98,6 +97,9 @@ export class AuthService {
     private readonly permissionService: PermissionService,
     private readonly firebaseAuthService: FirebaseAuthService,
     private readonly keycloakAccessTokens: KeycloakAccessTokenService,
+    @Optional()
+    @InjectModel(StaffUser.name)
+    private readonly staffUsers?: Model<StaffUser>,
   ) {}
 
   async register(input: RegisterDto) {
@@ -116,25 +118,16 @@ export class AuthService {
       : null;
 
     if (existing && existing.status !== 'PENDING_REGISTRATION') {
-      throw new ConflictException({
-        error: 'PHONE_ALREADY_REGISTERED',
-        message: 'Phone number is already registered',
-      });
+      throw new AppException(ErrorCode.PHONE_ALREADY_REGISTERED);
     }
     if (existingJob?.status === 'COMPLETED') {
-      throw new ConflictException({
-        error: 'PHONE_ALREADY_REGISTERED',
-        message: 'Phone number is already registered',
-      });
+      throw new AppException(ErrorCode.PHONE_ALREADY_REGISTERED);
     }
     if (
       existingJob?.idempotencyKey &&
       existingJob.idempotencyKey !== input.idempotencyKey
     ) {
-      throw new ConflictException({
-        error: 'REGISTRATION_ALREADY_IN_PROGRESS',
-        message: 'Registration is already in progress for this phone number',
-      });
+      throw new AppException(ErrorCode.REGISTRATION_ALREADY_IN_PROGRESS);
     }
 
     let user: UserDocument;
@@ -168,10 +161,7 @@ export class AuthService {
       });
     } catch (error) {
       if (this.isDuplicateKeyError(error)) {
-        throw new ConflictException({
-          error: 'PHONE_ALREADY_REGISTERED',
-          message: 'Phone number is already registered',
-        });
+        throw new AppException(ErrorCode.PHONE_ALREADY_REGISTERED);
       }
       throw error;
     }
@@ -227,22 +217,28 @@ export class AuthService {
       const existingFineractClient = await this.fineractClients
         .findOne({ userId: user.id })
         .exec();
-      const provisionedFineractClient = existingFineractClient
-        ? {
-            accountNo: existingFineractClient.accountNo ?? undefined,
-            activatedAt: existingFineractClient.activatedAt,
-            externalId: existingFineractClient.externalId,
-            id: existingFineractClient.clientId,
-            officeId: existingFineractClient.officeId,
-            status: existingFineractClient.status,
-          }
-        : ((await this.fineractClient.findClientByExternalId(user.id)) ??
-          (await this.fineractClient.createClient({
-            dateOfBirth: user.dateOfBirth ?? undefined,
-            externalId: user.id,
-            fullName: user.fullName,
-            phoneNumber,
-          })));
+      const mappedCoreClient = existingFineractClient
+        ? await this.fineractClient
+            .getClientById(existingFineractClient.clientId)
+            .catch(() => null)
+        : null;
+      let provisionedFineractClient = mappedCoreClient;
+      if (!provisionedFineractClient) {
+        provisionedFineractClient =
+          await this.fineractClient.findClientByExternalId(user.id);
+      }
+      if (!provisionedFineractClient && existingFineractClient) {
+        provisionedFineractClient =
+          await this.fineractClient.findClientByPhoneNumber(phoneNumber);
+      }
+      if (!provisionedFineractClient) {
+        provisionedFineractClient = await this.fineractClient.createClient({
+          dateOfBirth: user.dateOfBirth ?? undefined,
+          externalId: user.id,
+          fullName: user.fullName,
+          phoneNumber,
+        });
+      }
 
       const fineract = this.isFineractClientActive(provisionedFineractClient)
         ? provisionedFineractClient
@@ -252,24 +248,6 @@ export class AuthService {
               provisionedFineractClient.id,
             )),
           };
-      const savingsProduct = await this.resolveSavingsProduct();
-      const existingSavings = await this.savingsAccounts
-        .findOne({ userId: user.id })
-        .exec();
-      const savings = existingSavings
-        ? {
-            id: existingSavings.fineractSavingsAccountId,
-            productId: existingSavings.fineractProductId,
-          }
-        : ((await this.fineractClient.findSavingsAccount(
-            fineract.id,
-            savingsProduct.id,
-          )) ??
-          (await this.fineractClient.createSavingsAccount({
-            clientId: fineract.id,
-            productId: savingsProduct.id,
-          })));
-
       const updated = await this.transactions.runInTransaction(
         async (session) => {
           if (
@@ -310,21 +288,6 @@ export class AuthService {
                 status: fineract.status ?? 'ACTIVE',
                 syncStatus: 'SYNCED',
                 lastSyncedAt: new Date(),
-              },
-              $setOnInsert: { id: randomUUID() },
-            },
-            { session, upsert: true },
-          );
-
-          await this.savingsAccounts.updateOne(
-            { userId: user.id },
-            {
-              $set: {
-                fineractClientId: fineract.id,
-                fineractProductId: savings.productId,
-                fineractSavingsAccountId: savings.id,
-                status: 'ACTIVE',
-                activatedAt: new Date(),
               },
               $setOnInsert: { id: randomUUID() },
             },
@@ -377,15 +340,11 @@ export class AuthService {
         job.correlationId,
       );
       if (
-        error instanceof BadRequestException ||
-        error instanceof ConflictException
+        error instanceof AppException
       ) {
         throw error;
       }
-      throw new ServiceUnavailableException({
-        error: 'REGISTRATION_PROVISIONING_FAILED',
-        message: 'Không thể hoàn tất đăng ký, vui lòng thử lại',
-      });
+      throw new AppException(ErrorCode.REGISTRATION_PROVISIONING_FAILED);
     }
   }
 
@@ -409,8 +368,7 @@ export class AuthService {
         phoneVerified: true,
       });
     } else if (user.firebaseUid && user.firebaseUid !== identity.firebaseUid) {
-      throw new UnauthorizedException({
-        error: 'FIREBASE_TOKEN_INVALID',
+      throw new AppException(ErrorCode.FIREBASE_TOKEN_INVALID, {
         message: 'Firebase user does not match this account',
       });
     } else if (!user.firebaseUid || !user.phoneVerified) {
@@ -462,8 +420,7 @@ export class AuthService {
 
   async resetPassword(input: PasswordResetConfirmDto) {
     if (input.password !== input.confirmPassword) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mật khẩu xác nhận không khớp',
       });
     }
@@ -496,10 +453,7 @@ export class AuthService {
       );
     } else {
       if (!user.keycloakUserId) {
-        throw new ServiceUnavailableException({
-          error: 'PASSWORD_RESET_UNAVAILABLE',
-          message: 'Tài khoản chưa được đồng bộ với Keycloak',
-        });
+        throw new AppException(ErrorCode.PASSWORD_RESET_UNAVAILABLE);
       }
       await this.identityProvider.resetPassword(
         user.keycloakUserId,
@@ -538,8 +492,7 @@ export class AuthService {
       .select('activationId status')
       .exec();
     if (existing?.status === 'ACTIVE') {
-      throw new ConflictException({
-        error: 'SMART_OTP_ALREADY_ACTIVE',
+      throw new AppException(ErrorCode.SMART_OTP_ALREADY_ACTIVE, {
         message:
           'Smart OTP is already active. Disable it before setting up a new credential.',
       });
@@ -579,10 +532,7 @@ export class AuthService {
         )
         .exec();
       if (!updated) {
-        throw new ConflictException({
-          error: 'SMART_OTP_ALREADY_ACTIVE',
-          message: 'Smart OTP is already active.',
-        });
+        throw new AppException(ErrorCode.SMART_OTP_ALREADY_ACTIVE);
       }
     } else {
       try {
@@ -597,10 +547,7 @@ export class AuthService {
         });
       } catch (error) {
         if (this.isDuplicateKeyError(error)) {
-          throw new ConflictException({
-            error: 'SMART_OTP_ACTIVATION_IN_PROGRESS',
-            message: 'Smart OTP activation is already in progress.',
-          });
+          throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_IN_PROGRESS);
         }
         throw error;
       }
@@ -622,10 +569,7 @@ export class AuthService {
       .select('+secretEncrypted')
       .exec();
     if (!credential) {
-      throw new BadRequestException({
-        error: 'SMART_OTP_ACTIVATION_INVALID',
-        message: 'Smart OTP activation is no longer valid.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_INVALID);
     }
     this.assertSmartOtpNotLocked(credential.lockedUntil);
 
@@ -647,10 +591,7 @@ export class AuthService {
         credential,
         'SMART_OTP_ACTIVATION_FAILED',
       );
-      throw new UnauthorizedException({
-        error: 'SMART_OTP_INVALID',
-        message: 'Invalid or expired Smart OTP.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_INVALID);
     }
 
     const activated = await this.smartOtpCredentials
@@ -671,10 +612,7 @@ export class AuthService {
       )
       .exec();
     if (!activated) {
-      throw new BadRequestException({
-        error: 'SMART_OTP_ACTIVATION_INVALID',
-        message: 'Smart OTP activation is no longer valid.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_INVALID);
     }
 
     await this.audit(
@@ -693,10 +631,7 @@ export class AuthService {
       .select('+secretEncrypted')
       .exec();
     if (!credential) {
-      throw new BadRequestException({
-        error: 'SMART_OTP_NOT_ACTIVE',
-        message: 'Smart OTP is not active.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_NOT_ACTIVE);
     }
     this.assertSmartOtpNotLocked(credential.lockedUntil);
 
@@ -718,10 +653,7 @@ export class AuthService {
         credential,
         'SMART_OTP_VERIFICATION_FAILED',
       );
-      throw new UnauthorizedException({
-        error: 'SMART_OTP_INVALID',
-        message: 'Invalid or expired Smart OTP.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_INVALID);
     }
 
     const accepted = await this.smartOtpCredentials
@@ -753,10 +685,7 @@ export class AuthService {
         userId,
         'FAILED',
       );
-      throw new UnauthorizedException({
-        error: 'SMART_OTP_REPLAYED',
-        message: 'This Smart OTP has already been used.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_REPLAYED);
     }
 
     await this.audit(
@@ -784,24 +713,14 @@ export class AuthService {
   private smartOtpEncryptionKey(): string {
     const key = this.config.get<string>('auth.smartOtpEncryptionKey');
     if (!key) {
-      throw new ServiceUnavailableException({
-        error: 'SMART_OTP_UNAVAILABLE',
-        message: 'Smart OTP is temporarily unavailable.',
-      });
+      throw new AppException(ErrorCode.SMART_OTP_UNAVAILABLE);
     }
     return key;
   }
 
   private assertSmartOtpNotLocked(lockedUntil: Date | null): void {
     if (lockedUntil && lockedUntil > new Date()) {
-      throw new HttpException(
-        {
-          error: 'SMART_OTP_LOCKED',
-          message:
-            'Too many invalid Smart OTP attempts. Please try again later.',
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      throw new AppException(ErrorCode.SMART_OTP_LOCKED);
     }
   }
 
@@ -842,8 +761,7 @@ export class AuthService {
 
   async changePassword(userId: string, input: ChangePasswordDto) {
     if (input.newPassword !== input.confirmPassword) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mật khẩu xác nhận không khớp',
       });
     }
@@ -866,10 +784,7 @@ export class AuthService {
       );
     } else {
       if (!user.keycloakUserId) {
-        throw new ServiceUnavailableException({
-          error: 'PASSWORD_CHANGE_UNAVAILABLE',
-          message: 'Tài khoản chưa được đồng bộ với Keycloak',
-        });
+        throw new AppException(ErrorCode.PASSWORD_CHANGE_UNAVAILABLE);
       }
       await this.identityProvider.resetPassword(
         user.keycloakUserId,
@@ -883,8 +798,7 @@ export class AuthService {
 
   async setTransactionPin(userId: string, input: SetTransactionPinDto) {
     if (input.pin !== input.confirmPin) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mã PIN xác nhận không khớp',
       });
     }
@@ -1003,10 +917,7 @@ export class AuthService {
       })
       .catch(() => null);
     if (!keycloakTokens) {
-      throw new ServiceUnavailableException({
-        error: 'BIOMETRIC_LOGIN_UNAVAILABLE',
-        message: 'Biometric login is temporarily unavailable',
-      });
+      throw new AppException(ErrorCode.BIOMETRIC_LOGIN_UNAVAILABLE);
     }
     return this.keycloakTokenResponse(user, keycloakTokens);
   }
@@ -1078,7 +989,7 @@ export class AuthService {
   }
 
   async validateAccessToken(token: string): Promise<{
-    actorType?: 'CUSTOMER' | 'STAFF';
+    actorType: 'APP_USER' | 'STAFF';
     email?: string;
     permissions?: string[];
     phoneNumber?: string;
@@ -1087,14 +998,9 @@ export class AuthService {
     status?: string;
     sub: string;
   }> {
-    if (!this.usesDevelopmentIdentity()) {
-      const claims = await this.keycloakAccessTokens.verifyAccessToken(token);
-      return this.tokenPayloadForKeycloakSubject(claims.sub);
-    }
-
     try {
       const payload = await this.jwtService.verifyAsync<{
-        actorType?: 'CUSTOMER' | 'STAFF';
+        actorType?: 'APP_USER' | 'CUSTOMER' | 'STAFF';
         email?: string;
         permissions?: string[];
         phoneNumber?: string;
@@ -1104,66 +1010,59 @@ export class AuthService {
         sub?: string;
         tokenType?: string;
       }>(token);
-      if (
-        !payload.sub ||
-        (payload.tokenType !== 'p2p_access' &&
-          payload.tokenType !== 'staff_access')
-      ) {
-        throw new Error('Invalid access token type');
+      if (!payload.sub) {
+        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
       }
-      return {
-        actorType: payload.actorType ?? 'CUSTOMER',
-        email: payload.email,
-        permissions: payload.permissions ?? [],
-        phoneNumber: payload.phoneNumber,
-        role: payload.role,
-        roles: payload.roles ?? [],
-        status: payload.status,
-        sub: payload.sub,
-      };
+      if (payload.tokenType === 'staff_access') {
+        if (payload.actorType !== 'STAFF') {
+          throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+        }
+        const staff = this.staffUsers
+          ? await this.staffUsers.findOne({ id: payload.sub }).exec()
+          : null;
+        if (!staff || staff.status !== 'ACTIVE') {
+          throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+        }
+        return {
+          actorType: 'STAFF',
+          email: staff.email,
+          permissions: payload.permissions ?? [],
+          role: staff.role,
+          roles: [staff.role],
+          status: staff.status,
+          sub: staff.id,
+        };
+      }
+      if (
+        payload.tokenType === 'p2p_access' &&
+        (payload.actorType === 'APP_USER' || payload.actorType === 'CUSTOMER')
+      ) {
+        return {
+          actorType: 'APP_USER',
+          email: payload.email,
+          permissions: payload.permissions ?? [],
+          phoneNumber: payload.phoneNumber,
+          role: payload.role,
+          roles: payload.roles ?? [],
+          status: payload.status,
+          sub: payload.sub,
+        };
+      }
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
     } catch {
-      throw new UnauthorizedException({
-        error: 'AUTH_TOKEN_INVALID',
-        message: 'Access token is invalid',
-      });
-    }
-  }
-
-  async loginDevelopmentAdmin(username: string, password: string) {
-    if (!this.isDevelopmentAdminLoginEnabled()) {
-      throw new ForbiddenException({
-        error: 'DEV_ADMIN_LOGIN_DISABLED',
-        message: 'Development admin login is disabled',
-      });
-    }
-    if (username !== 'admin' || password !== 'admin') {
-      throw this.invalidCredentials();
+      // A Keycloak customer token is not signed with the local JWT secret.
+      // In non-development environments, allow its dedicated verifier to run.
+      if (this.usesDevelopmentIdentity()) {
+        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+      }
     }
 
-    const accessToken = await this.jwtService.signAsync(
-      {
-        actorType: 'STAFF',
-        permissions: [],
-        role: 'ADMIN',
-        roles: ['ADMIN'],
-        status: 'ACTIVE',
-        sub: 'development-admin',
-        tokenType: 'staff_access',
-      },
-      { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
-    );
-    return {
-      accessToken,
-      actorType: 'STAFF',
-      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-      tokenType: 'Bearer',
-      user: {
-        id: 'development-admin',
-        role: 'ADMIN',
-        roles: ['ADMIN'],
-        status: 'ACTIVE',
-      },
-    };
+    try {
+      const claims = await this.keycloakAccessTokens.verifyAccessToken(token);
+      return this.tokenPayloadForKeycloakSubject(claims.sub);
+    } catch {
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+    }
   }
 
   async refresh(refreshToken: string) {
@@ -1258,10 +1157,7 @@ export class AuthService {
   async me(userId: string) {
     const user = await this.users.findOne({ id: userId }).exec();
     if (!user) {
-      throw new UnauthorizedException({
-        error: 'INVALID_TOKEN',
-        message: 'Token không hợp lệ',
-      });
+      throw new AppException(ErrorCode.INVALID_TOKEN);
     }
     return this.safeUser(user);
   }
@@ -1274,6 +1170,7 @@ export class AuthService {
     const normalizedUser = await this.normalizeCustomerIdentity(user);
     const roles = normalizedUser.roles;
     return {
+      actorType: 'APP_USER' as const,
       permissions: this.permissionService.getGrantedPermissions(
         normalizedUser.ekycStatus,
         roles,
@@ -1289,20 +1186,17 @@ export class AuthService {
 
   private validateRegistration(input: RegisterDto): void {
     if (input.password !== input.confirmPassword) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mật khẩu xác nhận không khớp',
       });
     }
     if (!input.acceptedTerms || !input.acceptedPrivacyPolicy) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Bạn phải đồng ý điều khoản và chính sách bảo mật',
       });
     }
     if (input.dateOfBirth && this.calculateAge(input.dateOfBirth) < 18) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Người dùng phải đủ 18 tuổi',
       });
     }
@@ -1314,7 +1208,7 @@ export class AuthService {
     const primaryRole = user.primaryRole;
     const accessToken = await this.jwtService.signAsync(
       {
-        actorType: 'CUSTOMER',
+        actorType: 'APP_USER',
         ekycStatus: user.ekycStatus,
         permissions: this.permissionService.getGrantedPermissions(
           user.ekycStatus,
@@ -1330,7 +1224,7 @@ export class AuthService {
       { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
     );
     const refreshToken = await this.jwtService.signAsync(
-      { sub: user.id, tokenType: 'p2p_refresh' },
+      { actorType: 'APP_USER', sub: user.id, tokenType: 'p2p_refresh' },
       { expiresIn: REFRESH_TOKEN_TTL_SECONDS, jwtid: randomUUID() },
     );
     await this.refreshTokens.create({
@@ -1399,7 +1293,7 @@ export class AuthService {
 
   private async registrationResponse(user: UserDocument) {
     return {
-      ...(await this.safeUser(user, true, true)),
+      ...(await this.safeUser(user, true, false)),
       createdAt: user.createdAt,
     };
   }
@@ -1409,11 +1303,17 @@ export class AuthService {
   ): Promise<{ sub: string; tokenType: string }> {
     try {
       const payload = await this.jwtService.verifyAsync<{
+        actorType?: 'APP_USER';
         sub: string;
         tokenType: string;
       }>(token);
-      if (payload.tokenType !== 'p2p_refresh') {
-        throw new Error('Wrong token type');
+      // Existing customer refresh tokens did not have a discriminator. Keep
+      // them valid until expiry; all newly issued tokens use APP_USER.
+      if (
+        payload.tokenType !== 'p2p_refresh' ||
+        (payload.actorType !== undefined && payload.actorType !== 'APP_USER')
+      ) {
+        throw new AppException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID);
       }
       return payload;
     } catch {
@@ -1433,23 +1333,13 @@ export class AuthService {
     return null;
   }
 
-  private invalidCredentials(): UnauthorizedException {
-    return new UnauthorizedException({
-      error: 'INVALID_CREDENTIALS',
-      message: 'Thông tin đăng nhập không hợp lệ',
-    });
+  private invalidCredentials(): AppException {
+    return new AppException(ErrorCode.INVALID_CREDENTIALS);
   }
 
   private usesDevelopmentIdentity(): boolean {
     return (
       this.config.get<string>('integrations.identityProvider') === 'development'
-    );
-  }
-
-  private isDevelopmentAdminLoginEnabled(): boolean {
-    return (
-      this.config.get<string>('app.environment') !== 'production' &&
-      this.config.get<boolean>('auth.devAdminLoginEnabled') === true
     );
   }
 
@@ -1504,18 +1394,6 @@ export class AuthService {
     return client.status?.toUpperCase() === 'ACTIVE';
   }
 
-  private async resolveSavingsProduct(): Promise<{ id: string; name: string }> {
-    const products = await this.fineractClient.listSavingsProducts();
-    const product = products[0];
-    if (!product) {
-      throw new ServiceUnavailableException({
-        error: 'FINERACT_SAVINGS_PRODUCT_UNAVAILABLE',
-        message: 'Fineract chưa có savings product khả dụng',
-      });
-    }
-    return product;
-  }
-
   private canonicalRole(role: CustomerRoleCode | 'LENDER'): CustomerRoleCode {
     return role === 'LENDER' ? RegistrationRole.INVESTOR : role;
   }
@@ -1565,25 +1443,20 @@ export class AuthService {
     roles: CustomerRoleCode[];
   } {
     if (input.role && input.roles?.length) {
-      throw new BadRequestException({
-        error: 'INVALID_REGISTRATION_ROLE',
+      throw new AppException(ErrorCode.INVALID_REGISTRATION_ROLE, {
         message: 'Send either role or legacy roles, not both',
       });
     }
     if (input.role) return { primaryRole: input.role, roles: [input.role] };
     const legacyRoles = input.roles ?? [];
     if (legacyRoles.length !== 1) {
-      throw new BadRequestException({
-        error: 'VALIDATION_ERROR',
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Registration role is required',
       });
     }
     const legacyRole = legacyRoles[0];
     if (!['BORROWER', 'INVESTOR', 'LENDER'].includes(legacyRole)) {
-      throw new BadRequestException({
-        error: 'INVALID_REGISTRATION_ROLE',
-        message: 'Only BORROWER or INVESTOR registration is allowed',
-      });
+      throw new AppException(ErrorCode.INVALID_REGISTRATION_ROLE);
     }
     const primaryRole = this.canonicalRole(legacyRole) as RegistrationRole;
     return {
@@ -1600,7 +1473,7 @@ export class AuthService {
     if (roles.includes('BORROWER')) {
       await this.borrowerProfiles.updateOne(
         { userId },
-        { $setOnInsert: { id: randomUUID(), userId } },
+        { $setOnInsert: { id: randomUUID(), userId, creditScore: 500 } },
         { session, upsert: true },
       );
     }

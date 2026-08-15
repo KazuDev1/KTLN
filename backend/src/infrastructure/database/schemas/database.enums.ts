@@ -1,10 +1,6 @@
 export const ROLE_CODES = [
-  'ACCOUNTANT',
   'ADMIN',
   'EMPLOYEE',
-  'HR',
-  'MANAGER',
-  'SUPER_ADMIN',
 ] as const;
 export type RoleCode = (typeof ROLE_CODES)[number];
 
@@ -30,9 +26,6 @@ export const P2P_ROLE_CODES = [
   'BORROWER',
   'INVESTOR',
   'LENDER',
-  'ADMIN',
-  'SUPPORT',
-  'AUDITOR',
 ] as const;
 export type P2pRoleCode = (typeof P2P_ROLE_CODES)[number];
 

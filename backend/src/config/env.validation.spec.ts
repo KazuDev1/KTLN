@@ -40,20 +40,4 @@ describe('environment validation', () => {
     ).toHaveLength(32);
   });
 
-  it('rejects enabling the development admin in production', () => {
-    expect(() =>
-      validateEnv({
-        ...baseEnvironment(),
-        ENABLE_DEV_ADMIN_LOGIN: 'true',
-        FINERACT_PROVIDER: 'fineract',
-        FIREBASE_CLIENT_EMAIL: 'firebase@example.com',
-        FIREBASE_PRIVATE_KEY: 'private-key',
-        FIREBASE_PROJECT_ID: 'firebase-project',
-        IDENTITY_PROVIDER: 'keycloak',
-        JWT_SECRET: 'production-secret',
-        NODE_ENV: 'production',
-        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
-      }),
-    ).toThrow('ENABLE_DEV_ADMIN_LOGIN must be false in production');
-  });
 });

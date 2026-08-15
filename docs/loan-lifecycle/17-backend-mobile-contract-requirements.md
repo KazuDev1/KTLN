@@ -4,8 +4,8 @@
 |---|---|---|---|
 | Kiểm tra điều kiện vay (Eligibility) | Người vay | Không yêu cầu tham số đặc biệt | Trả về kết quả: Đủ điều kiện, các nguyên nhân chặn, và độ trễ của dữ liệu (freshness) |
 | Danh sách Sản phẩm vay | Người vay | Kèm theo ngữ cảnh điều kiện vay của người dùng | Trả về danh sách và phiên bản các sản phẩm đang hoạt động, phù hợp với người dùng |
-| Tạo bản nháp / Xem trước lịch trả nợ | Người vay | Sản phẩm vay đã chọn và dữ liệu đầu vào | Trả về bản nháp và báo giá dự kiến; hoặc thông báo lỗi trường dữ liệu |
-| Nộp hồ sơ (Submit) | Người vay | Xác nhận nộp bản nháp và kèm khóa idempotency | Trả về mã Khoản vay (Loan ID), trạng thái, tiến trình; an toàn khi nộp trùng lặp |
+| Nhập thông tin / Xem trước lịch trả nợ | Người vay | Sản phẩm vay đã chọn và dữ liệu đầu vào | Trả về báo giá canonical stateless; không tạo Loan trong Mongo |
+| Nộp hồ sơ (Submit) | Người vay | Xác nhận Preview, accepted fingerprint và khóa idempotency | Backend revalidate, tạo `DRAFT` rồi trả về mã Loan/state theo lifecycle; an toàn khi nộp trùng lặp |
 | Danh sách khoản vay của tôi / Chi tiết / Tiến trình | Người vay | Cung cấp mã Khoản vay (thuộc sở hữu cá nhân) | Trả về trạng thái quy trình nghiệp vụ và độ trễ dữ liệu |
 | Lịch trả nợ chính thức | Người vay | Cung cấp mã Khoản vay (thuộc sở hữu cá nhân) | Trả về dữ liệu từ mô hình đọc (read model) hoặc lịch trả nợ do Fineract cung cấp |
 | Yêu cầu thanh toán trả nợ | Người vay | Cung cấp Khoản vay, số tiền, mã xác thực Smart OTP (theo chính sách) | Trả về trạng thái tài chính đang chờ xử lý hoặc đã xác nhận thành công |

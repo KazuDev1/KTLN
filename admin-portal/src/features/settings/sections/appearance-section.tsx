@@ -24,7 +24,7 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
   const [isSaving, setIsSaving] = useState(false);
 
   const defaultValues: AppearanceSettings = {
-    theme: (theme as "light" | "dark" | "system") || "system",
+    theme: (theme as "light" | "dark" | "system") || "light",
     density: "comfortable",
     language: (locale as "en" | "vi") || "en",
   };

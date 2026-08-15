@@ -1,5 +1,6 @@
-import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 const DECIMAL_PATTERN = /^-?\d+(?:\.\d+)?$/;
 
@@ -44,8 +45,7 @@ export function scaledIntegerToDecimal(
 export function decimalToSafeNumber(value: Types.Decimal128): number {
   const result = Number(value.toString());
   if (!Number.isFinite(result)) {
-    throw new BadRequestException({
-      error: 'INVALID_DECIMAL_VALUE',
+    throw new AppException(ErrorCode.INVALID_DECIMAL_VALUE, {
       message: 'Stored decimal value cannot be represented safely',
     });
   }
@@ -55,17 +55,13 @@ export function decimalToSafeNumber(value: Types.Decimal128): number {
 function normalizeDecimal(value: number | string, scale: number): string {
   const raw = typeof value === 'number' ? value.toString() : value.trim();
   if (!DECIMAL_PATTERN.test(raw)) {
-    throw new BadRequestException({
-      error: 'INVALID_DECIMAL_VALUE',
-      message: 'Decimal value is invalid',
-    });
+    throw new AppException(ErrorCode.INVALID_DECIMAL_VALUE);
   }
   const negative = raw.startsWith('-');
   const absolute = negative ? raw.slice(1) : raw;
   const [whole, fraction = ''] = absolute.split('.');
   if (fraction.length > scale) {
-    throw new BadRequestException({
-      error: 'INVALID_DECIMAL_SCALE',
+    throw new AppException(ErrorCode.INVALID_DECIMAL_SCALE, {
       message: `Decimal value supports at most ${scale} fractional digits`,
     });
   }

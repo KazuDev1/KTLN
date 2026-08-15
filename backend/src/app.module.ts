@@ -5,6 +5,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { resolve } from 'path';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@common/guards/permissions.guard';
+import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import {
   appConfig,
@@ -30,6 +31,8 @@ import { InvestorModule } from '@modules/investor/investor.module';
 import { LoanModule } from '@modules/loan/loan.module';
 import { NotificationModule } from '@modules/notification/notification.module';
 import { PaymentModule } from '@modules/payment/payment.module';
+import { BankingModule } from '@modules/banking/banking.module';
+import { StaffModule } from '@modules/staff/staff.module';
 
 @Module({
   imports: [
@@ -57,6 +60,7 @@ import { PaymentModule } from '@modules/payment/payment.module';
     }),
     LoggerModule,
     HealthModule,
+    UsersModule,
     AuthModule,
     EkycModule,
     BorrowerModule,
@@ -65,10 +69,12 @@ import { PaymentModule } from '@modules/payment/payment.module';
     InvestmentModule,
     ContractModule,
     PaymentModule,
+    BankingModule,
     NotificationModule,
     BlockchainModule,
     FineractModule,
     AiCreditModule,
+    StaffModule,
   ],
   providers: [
     {
@@ -78,6 +84,10 @@ import { PaymentModule } from '@modules/payment/payment.module';
     {
       provide: APP_GUARD,
       useClass: RolesGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: PrincipalTypeGuard,
     },
     {
       provide: APP_GUARD,
