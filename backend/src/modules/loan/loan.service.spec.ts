@@ -381,6 +381,97 @@ describe('LoanService', () => {
     });
   });
 
+  describe('getBorrowerLoanDetail', () => {
+    it('returns the requested loan only when it belongs to the borrower', async () => {
+      const loan = { id: 'loan-1', borrowerId: 'user-1', loanProductId: 99, status: 'SUBMITTED' };
+      loanModel.exec.mockResolvedValue(loan);
+
+      await expect(service.getBorrowerLoanDetail('user-1', 'loan-1')).resolves.toMatchObject({
+        ...loan,
+        loanProductName: null,
+      });
+      expect(loanModel.findOne).toHaveBeenCalledWith({ id: 'loan-1', borrowerId: 'user-1' });
+    });
+
+    it('does not reveal another borrower loan', async () => {
+      loanModel.exec.mockResolvedValue(null);
+
+      await expect(service.getBorrowerLoanDetail('user-1', 'loan-2')).rejects.toThrow(AppException);
+      expect(loanModel.findOne).toHaveBeenCalledWith({ id: 'loan-2', borrowerId: 'user-1' });
+    });
+  });
+
+  describe('listMine pagination', () => {
+    it('queries one page and counts with the same borrower filter', async () => {
+      const pageQuery = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([{ id: 'loan-11' }]),
+      };
+      const countQuery = { exec: jest.fn().mockResolvedValue(21) };
+      loanModel.find.mockReturnValue(pageQuery);
+      loanModel.countDocuments.mockReturnValue(countQuery);
+
+      await expect(
+        service.listMine('user-1', { page: 2, limit: 10 }),
+      ).resolves.toEqual({
+        items: [{ id: 'loan-11' }],
+        pagination: {
+          page: 2,
+          limit: 10,
+          totalItems: 21,
+          totalPages: 3,
+          hasNextPage: true,
+          hasPreviousPage: true,
+        },
+      });
+      expect(loanModel.find).toHaveBeenCalledWith({ borrowerId: 'user-1' });
+      expect(pageQuery.skip).toHaveBeenCalledWith(10);
+      expect(pageQuery.limit).toHaveBeenCalledWith(10);
+      expect(pageQuery.sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
+      expect(loanModel.countDocuments).toHaveBeenCalledWith({ borrowerId: 'user-1' });
+    });
+
+    it('applies status filter and returns correct last-page metadata', async () => {
+      const pageQuery = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      };
+      loanModel.find.mockReturnValue(pageQuery);
+      loanModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(20) });
+
+      await expect(
+        service.listMine('user-1', { page: 2, limit: 10, status: 'ACTIVE' }),
+      ).resolves.toMatchObject({
+        items: [],
+        pagination: { totalItems: 20, totalPages: 2, hasNextPage: false, hasPreviousPage: true },
+      });
+      expect(loanModel.find).toHaveBeenCalledWith({ borrowerId: 'user-1', status: 'ACTIVE' });
+    });
+
+    it('returns an empty page with no phantom pages', async () => {
+      const pageQuery = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      };
+      loanModel.find.mockReturnValue(pageQuery);
+      loanModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
+
+      await expect(service.listMine('user-1')).resolves.toMatchObject({
+        items: [],
+        pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0, hasNextPage: false, hasPreviousPage: false },
+      });
+    });
+  });
+
   describe('createDraft', () => {
     const draftInput = {
       loanProductId: 99,

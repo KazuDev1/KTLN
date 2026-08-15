@@ -66,6 +66,7 @@ const writes = {
   'POST /api/v1/penalty-policies': ['PutPenaltyPolicy', ['policyId', 'penaltyType', 'fixedAmount', 'rateBps', 'creditScoreReduce', 'blacklist', 'freezeBorrowing', 'markLoanDefault', 'requiresLatePayment']],
   'POST /api/v1/penalty-policies/disable': ['DisablePenaltyPolicy', ['policyId']],
   'POST /api/v1/loan': ['CreateLoanV2', ['loanId', 'borrowerRef', 'lenderRef', 'principalAmount', 'currency', 'termMonths', 'annualInterestRate', 'purposeCode', 'riskTier', 'creditScore', 'documentHash', 'dueDate']],
+  'POST /api/v1/loan/application-submitted': ['RecordLoanApplicationSubmitted', ['loanId', 'borrowerRef', 'principalAmount', 'currency', 'termMonths', 'applicationHash', 'submittedAt']],
   'POST /api/v1/loan/approve': ['ApproveLoan', ['loanId', 'approvalHash']],
   'POST /api/v1/loan/reject': ['RejectLoan', ['loanId', 'rejectionHash']],
   'POST /api/v1/loan/repay': ['RepayLoan', ['repaymentId', 'loanId', 'borrowerRef', 'amount', 'repaymentHash']],
@@ -86,6 +87,8 @@ async function route(req, res) {
   if (req.method === 'GET' && url.pathname === '/api/v1/penalties') return response(res, 200, await evaluate('GetPenalties', []));
   let match = url.pathname.match(/^\/api\/v1\/loan\/([^/]+)\/penalties$/);
   if (req.method === 'GET' && match) return response(res, 200, await evaluate('GetLoanPenalties', [decodeURIComponent(match[1])]));
+  match = url.pathname.match(/^\/api\/v1\/loan\/([^/]+)\/application-submitted$/);
+  if (req.method === 'GET' && match) return response(res, 200, await evaluate('GetLoanApplicationSubmitted', [decodeURIComponent(match[1])]));
   match = url.pathname.match(/^\/api\/v1\/borrower\/([^/]+)\/penalties$/);
   if (req.method === 'GET' && match) return response(res, 200, await evaluate('GetBorrowerPenalties', [decodeURIComponent(match[1])]));
   match = url.pathname.match(/^\/api\/v1\/penalty\/([^/]+)\/history$/);

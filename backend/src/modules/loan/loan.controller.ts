@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -19,6 +19,10 @@ import {
 import { SubmitLoanDto } from './dto/submit-loan.dto';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
+import {
+  BorrowerLoanListQueryDto,
+  BorrowerLoanListResponse,
+} from './dto/borrower-loan-list-query.dto';
 
 @ApiBearerAuth()
 @ApiTags('Loans')
@@ -34,8 +38,11 @@ export class LoanController {
 
   @Get()
   @Roles(P2pRole.BORROWER)
-  mine(@CurrentUser() user: AuthenticatedUser) {
-    return this.service.listMine(user.id);
+  mine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: BorrowerLoanListQueryDto,
+  ): Promise<BorrowerLoanListResponse> {
+    return this.service.listMine(user.id, query);
   }
 
   @Get('eligibility')
@@ -52,6 +59,13 @@ export class LoanController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<LoanProductResponse[]> {
     return this.service.listProducts(user.id);
+  }
+
+  @Get(':id')
+  @Roles(P2pRole.BORROWER)
+  detail(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    this.assertPublicLoanId(id);
+    return this.service.getBorrowerLoanDetail(user.id, id);
   }
 
   /** Legacy draft-bound preview retained for older clients; Mobile uses the stateless POST below. */

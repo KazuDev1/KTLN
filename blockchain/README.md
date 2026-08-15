@@ -48,6 +48,8 @@ Chaincode: p2p-loan (CCaaS), endorsement: PlatformOrgMSP AND AuditorOrgMSP.
 Các transaction cũ vẫn được giữ để không làm hỏng client đã tích hợp:
 
 - `CreateLoan`, `ReadLoan`, `LoanExists`, `GetAllLoans`
+- `RecordLoanApplicationSubmitted` (idempotent evidence for the Mongo
+  application submission boundary)
 - `UpdateLoanStatus`, `RecordFunding`, `RecordDisbursement`,
   `RecordRepayment`, `SettleLoan`
 - `GetLoanHistory`, `VerifyLoanHash`

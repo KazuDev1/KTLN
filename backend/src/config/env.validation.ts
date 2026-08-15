@@ -28,6 +28,9 @@ export interface EnvironmentVariables {
   MINIO_EKYC_BUCKET?: string;
   EKYC_INTERNAL_API_KEY?: string;
   EKYC_BASE_URL?: string;
+  BLOCKCHAIN_ENABLED?: string;
+  BLOCKCHAIN_GATEWAY_URL?: string;
+  BLOCKCHAIN_REQUEST_TIMEOUT_MS?: string;
 }
 
 const validNodeEnvironments = [
@@ -75,6 +78,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const minioBucket = readOptionalString(config.MINIO_EKYC_BUCKET);
   const ekycInternalApiKey = readOptionalString(config.EKYC_INTERNAL_API_KEY);
   const ekycBaseUrl = readOptionalString(config.EKYC_BASE_URL);
+  const blockchainEnabled = readOptionalString(config.BLOCKCHAIN_ENABLED);
+  const blockchainGatewayUrl = readOptionalString(config.BLOCKCHAIN_GATEWAY_URL);
+  const blockchainRequestTimeoutMs = readOptionalString(config.BLOCKCHAIN_REQUEST_TIMEOUT_MS);
 
   const errors: string[] = [];
 
@@ -182,6 +188,15 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (!ekycInternalApiKey) {
     errors.push('EKYC_INTERNAL_API_KEY is required');
   }
+  if (blockchainEnabled !== undefined && blockchainEnabled !== 'true' && blockchainEnabled !== 'false') {
+    errors.push('BLOCKCHAIN_ENABLED must be either "true" or "false"');
+  }
+  if (blockchainGatewayUrl !== undefined && !/^https?:\/\//.test(blockchainGatewayUrl)) {
+    errors.push('BLOCKCHAIN_GATEWAY_URL must be an HTTP(S) URL');
+  }
+  if (blockchainRequestTimeoutMs !== undefined && (!/^\d+$/.test(blockchainRequestTimeoutMs) || Number(blockchainRequestTimeoutMs) < 1000)) {
+    errors.push('BLOCKCHAIN_REQUEST_TIMEOUT_MS must be an integer of at least 1000 milliseconds');
+  }
   if (!ekycBaseUrl || !/^https?:\/\//.test(ekycBaseUrl)) {
     errors.push('EKYC_BASE_URL must be an HTTP(S) URL');
   }
@@ -218,6 +233,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     MINIO_EKYC_BUCKET: minioBucket,
     EKYC_INTERNAL_API_KEY: ekycInternalApiKey,
     EKYC_BASE_URL: ekycBaseUrl,
+    BLOCKCHAIN_ENABLED: blockchainEnabled,
+    BLOCKCHAIN_GATEWAY_URL: blockchainGatewayUrl,
+    BLOCKCHAIN_REQUEST_TIMEOUT_MS: blockchainRequestTimeoutMs,
   };
 }
 

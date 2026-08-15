@@ -204,7 +204,6 @@ function HomeHeader({ title, subtitle }: { title: string; subtitle: string }) {
 function BorrowerDashboardScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const loans = useFinanceResource(useCallback(() => financeApi.borrowerLoans(), []));
   const currentUser = useAuthStore((state) => state.currentUser);
   const { data: creditSummary, loading: creditLoading } = useCreditScore();
 

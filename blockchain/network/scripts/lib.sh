@@ -8,8 +8,8 @@ COMPOSE_FILE="${NETWORK_DIR}/compose/compose-network.yaml"
 FABRIC_VERSION="${FABRIC_VERSION:-2.5.14}"
 CHANNEL_NAME="${CHANNEL_NAME:-p2pchannel}"
 CC_NAME="${CC_NAME:-p2p-loan}"
-CC_VERSION="${CC_VERSION:-1.0}"
-CC_SEQUENCE="${CC_SEQUENCE:-1}"
+CC_VERSION="${CC_VERSION:-1.1}"
+CC_SEQUENCE="${CC_SEQUENCE:-2}"
 TOOLS_IMAGE="hyperledger/fabric-tools:${FABRIC_VERSION}"
 
 log() { printf '\n[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }

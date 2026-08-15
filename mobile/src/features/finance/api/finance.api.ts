@@ -131,16 +131,57 @@ export type CreateLoanDraftRequest = {
 export type ApiLoan = {
   id: string;
   loanProductId: number;
+  loanProductName?: string | null;
   amount: string;
   fundedAmount: string;
   outstandingPrincipal?: string;
+  currency?: string | null;
   termMonths: number;
   annualInterestRate: string;
   acceptedInterestRatePerPeriod?: number;
+  acceptedPlatformFee?: string;
+  productInterestRateFrequencyType?: string | null;
+  productAmortizationType?: string | null;
+  productInterestType?: string | null;
+  productRepaymentEvery?: number | null;
+  productRepaymentFrequencyType?: string | null;
+  expectedNumberOfRepayments?: number | null;
+  expectedDisbursementDate?: string | null;
+  actualDisbursementDate?: string | null;
   purpose: string;
   status: string;
   createdAt: string;
+  updatedAt?: string;
+  submittedAt?: string | null;
   approvedAt?: string;
+  rejectedAt?: string | null;
+  rejectionReason?: string | null;
+  settledAt?: string | null;
+  acceptedRepaymentPreview?: {
+    totalPrincipal?: number;
+    totalInterest?: number;
+    platformFee?: number;
+    totalFees?: number;
+    totalCost?: number;
+    totalRepayment?: number;
+    installments?: ApiRepaymentPreviewInstallment[];
+  } | null;
+};
+
+export type ApiLoanDetail = ApiLoan;
+
+export type ApiLoanListPagination = {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+};
+
+export type ApiPaginatedLoans = {
+  items: ApiLoan[];
+  pagination: ApiLoanListPagination;
 };
 
 export type ApiInvestment = {
@@ -193,7 +234,15 @@ export const financeApi = {
     method: 'POST',
   }),
   checkEligibility: () => request<ApiLoanEligibility>('/api/v1/borrower/loans/eligibility'),
-  borrowerLoans: () => request<ApiLoan[]>('/api/v1/borrower/loans'),
+  borrowerLoans: (params: { page?: number; limit?: number; status?: string } = {}) => {
+    const search = new URLSearchParams();
+    if (params.page !== undefined) search.set('page', String(params.page));
+    if (params.limit !== undefined) search.set('limit', String(params.limit));
+    if (params.status) search.set('status', params.status);
+    const query = search.toString();
+    return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
+  },
+  borrowerLoanDetail: (loanId: string) => request<ApiLoanDetail>(`/api/v1/borrower/loans/${loanId}`),
   createInvestment: (loanId: string, amount: number, smartOtp: string) => request<ApiInvestment>('/api/v1/investor/investments', {
     body: JSON.stringify({ amount, loanId, smartOtp }),
     method: 'POST',

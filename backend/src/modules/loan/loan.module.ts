@@ -24,12 +24,14 @@ import { LoanService } from './loan.service';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
 import { EkycProfile, EkycProfileSchema } from '@modules/ekyc/schemas/ekyc-profile.schema';
+import { BlockchainModule } from '@modules/blockchain/blockchain.module';
 
 @Module({
   controllers: [LoanController, StaffLoanController],
   exports: [LoanService, ReducingBalanceService],
   imports: [
     AuthModule,
+    BlockchainModule,
     DatabaseModule,
     FineractModule,
     NotificationModule,

@@ -41,6 +41,16 @@ import {
 } from './dto/staff-loan-review.dto';
 import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
+import {
+  BlockchainService,
+  BlockchainEvidenceIntegrityError,
+  sha256Canonical,
+  type LoanApplicationEvidenceInput,
+} from '@modules/blockchain/blockchain.service';
+import {
+  BorrowerLoanListQueryDto,
+  BorrowerLoanListResponse,
+} from './dto/borrower-loan-list-query.dto';
 
 const DEV_DEBT_GROUP_POLICY = {
   GROUP_1_MAX_DPD: 9,
@@ -196,6 +206,8 @@ export class LoanService {
     @Optional()
     @InjectModel(EkycProfile.name)
     private readonly ekycProfiles?: Model<EkycProfile>,
+    @Optional()
+    private readonly blockchain?: BlockchainService,
   ) {}
 
   /**
@@ -516,7 +528,10 @@ export class LoanService {
     }
 
     if (loan.status === 'SUBMITTED') {
-      return loan; // Idempotency: return already submitted loan
+      // A response interruption or a previous gateway outage may have left
+      // Mongo submitted while the evidence is not confirmed. Retrying the
+      // same submit repairs only that evidence and never creates a new Loan.
+      return (await this.recordLoanApplicationEvidence(loan)) ?? loan;
     }
 
     if (loan.status !== 'DRAFT') {
@@ -754,7 +769,7 @@ export class LoanService {
       );
     });
 
-    return updated;
+    return (await this.recordLoanApplicationEvidence(updated)) ?? updated;
   }
 
   async executeAiScoring(loanId: string) {
@@ -1621,12 +1636,248 @@ export class LoanService {
     return activeLoan;
   }
 
-  listMine(borrowerId: string) {
-    return this.loans
-      .find({ borrowerId })
-      .select('-aiRiskScore -aiRiskLevel -aiRecommendation')
-      .sort({ createdAt: -1 })
-      .exec();
+  async listMine(
+    borrowerId: string,
+    query: BorrowerLoanListQueryDto = new BorrowerLoanListQueryDto(),
+  ): Promise<BorrowerLoanListResponse> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const filter: Record<string, unknown> = { borrowerId };
+    if (query.status) filter.status = query.status;
+
+    const skip = (page - 1) * limit;
+    const baseItemsQuery: any = this.loans.find(filter);
+    const itemsQuery: any = (typeof baseItemsQuery?.select === 'function'
+      ? baseItemsQuery.select('-aiRiskScore -aiRiskLevel -aiRecommendation')
+      : baseItemsQuery)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit);
+    const countQuery: any = this.loans.countDocuments(filter);
+    const [items, totalItems] = await Promise.all([
+      itemsQuery.exec(),
+      countQuery.exec(),
+    ]);
+    const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
+
+    return {
+      items,
+      pagination: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1 && totalPages > 0,
+      },
+    };
+  }
+
+  private buildLoanApplicationEvidenceInput(loan: any): LoanApplicationEvidenceInput | null {
+    if (!loan?.id || !loan?.borrowerId || loan.amount == null || !loan.termMonths) {
+      return null;
+    }
+    const submittedAt = loan.submittedAt ?? loan.createdAt;
+    if (!submittedAt) return null;
+    const submittedDate = new Date(submittedAt);
+    if (Number.isNaN(submittedDate.getTime())) return null;
+    const principalAmount = Math.round(Number(loan.amount?.toString?.() ?? loan.amount));
+    if (!Number.isSafeInteger(principalAmount) || principalAmount <= 0) return null;
+    const currency = String(loan.currency ?? 'VND').toUpperCase();
+    const toNumberOrNull = (value: unknown) => {
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    };
+    const toDateOrNull = (value: unknown) => {
+      if (!value) return null;
+      const date = new Date(value as string | number | Date);
+      return Number.isNaN(date.getTime()) ? null : date.toISOString();
+    };
+    const preview =
+      loan.acceptedRepaymentPreview &&
+      typeof loan.acceptedRepaymentPreview === 'object'
+        ? loan.acceptedRepaymentPreview
+        : {};
+
+    // This is the immutable, accepted submission snapshot. It deliberately
+    // excludes workflow/audit fields (updatedAt, AI state and blockchain
+    // mappings) so retries always derive exactly the same application hash.
+    // Its content is hashed only; no purpose text or schedule details are
+    // written to the Fabric evidence payload.
+    const canonical = {
+      acceptedInterestRatePerPeriod: String(
+        loan.acceptedInterestRatePerPeriod ?? '',
+      ),
+      annualInterestRate: String(loan.annualInterestRate ?? ''),
+      currency,
+      expectedDisbursementDate: toDateOrNull(loan.expectedDisbursementDate),
+      expectedNumberOfRepayments: toNumberOrNull(
+        loan.expectedNumberOfRepayments,
+      ),
+      loanId: String(loan.id),
+      loanProductId: toNumberOrNull(loan.loanProductId),
+      preview: {
+        fingerprint: String(preview.fingerprint ?? ''),
+        installments: Array.isArray(preview.installments)
+          ? preview.installments.map((installment: any) => ({
+              dueDate: toDateOrNull(installment?.dueDate),
+              installmentNumber: toNumberOrNull(
+                installment?.installmentNumber,
+              ),
+              interest: toNumberOrNull(installment?.interest),
+              principal: toNumberOrNull(installment?.principal),
+              total: toNumberOrNull(installment?.total),
+            }))
+          : [],
+        platformFee: toNumberOrNull(preview.platformFee),
+        totalCost: toNumberOrNull(preview.totalCost),
+        totalFees: toNumberOrNull(preview.totalFees),
+        totalInterest: toNumberOrNull(preview.totalInterest),
+        totalPrincipal: toNumberOrNull(preview.totalPrincipal),
+        totalRepayment: toNumberOrNull(preview.totalRepayment),
+      },
+      principalAmount,
+      productAmortizationType: String(loan.productAmortizationType ?? ''),
+      productInterestRateFrequencyType: String(
+        loan.productInterestRateFrequencyType ?? '',
+      ),
+      productInterestType: String(loan.productInterestType ?? ''),
+      productRepaymentEvery: toNumberOrNull(loan.productRepaymentEvery),
+      productRepaymentFrequencyType: String(
+        loan.productRepaymentFrequencyType ?? '',
+      ),
+      purpose: String(loan.purpose ?? ''),
+      submittedAt: submittedDate.toISOString(),
+      termMonths: Number(loan.termMonths),
+    };
+    return {
+      loanId: String(loan.id),
+      borrowerRef: crypto
+        .createHash('sha256')
+        .update(`borrower:${String(loan.borrowerId)}`)
+        .digest('hex'),
+      principalAmount: String(principalAmount),
+      currency,
+      termMonths: Number(loan.termMonths),
+      applicationHash: sha256Canonical(canonical),
+      submittedAt: canonical.submittedAt,
+    };
+  }
+
+  private blockchainFailureCode(error: unknown): string {
+    if (error instanceof BlockchainEvidenceIntegrityError) {
+      return 'BLOCKCHAIN_EVIDENCE_INTEGRITY_CONFLICT';
+    }
+    if (error instanceof Error && error.name === 'AbortError') {
+      return 'BLOCKCHAIN_GATEWAY_TIMEOUT';
+    }
+    const message = error instanceof Error ? error.message : '';
+    const gatewayStatus = message.match(/^BLOCKCHAIN_GATEWAY_(\d{3})(?::|$)/);
+    if (gatewayStatus) return `BLOCKCHAIN_GATEWAY_${gatewayStatus[1]}`;
+    if (message === 'BLOCKCHAIN_EVIDENCE_NOT_FOUND_AFTER_COMMIT') {
+      return message;
+    }
+    return 'BLOCKCHAIN_WRITE_FAILED';
+  }
+
+  private async recordLoanApplicationEvidence(loan: any) {
+    if (!this.blockchain || loan?.blockchainStatus === 'CONFIRMED') return loan;
+    const input = this.buildLoanApplicationEvidenceInput(loan);
+    if (!input) return loan;
+    const eventId = `LOAN_SUBMITTED:${input.loanId}`;
+    const executeUpdate = async (update: Record<string, unknown>) => {
+      try {
+        const query: any = this.loans.findOneAndUpdate(
+          { id: input.loanId, borrowerId: loan.borrowerId },
+          { $set: update },
+          { new: true },
+        );
+        return typeof query?.exec === 'function' ? await query.exec() : query;
+      } catch (error) {
+        this.logger.error(
+          `Unable to persist blockchain mapping for loan ${input.loanId}`,
+          error,
+        );
+        return null;
+      }
+    };
+
+    await executeUpdate({
+      blockchainStatus: 'PENDING',
+      blockchainEventId: eventId,
+      blockchainLastError: null,
+    });
+    try {
+      const result = await this.blockchain.recordLoanApplicationSubmitted(input);
+      const update: Record<string, unknown> = {
+        blockchainStatus: result.status,
+        blockchainEventId: result.eventId,
+        blockchainLastError: null,
+      };
+      if (result.transactionId) update.blockchainTxId = result.transactionId;
+      if (result.blockNumber) update.blockchainBlockNumber = result.blockNumber;
+      if (result.recordedAt) update.blockchainRecordedAt = new Date(result.recordedAt);
+      return (await executeUpdate(update)) ?? loan;
+    } catch (error: unknown) {
+      // Never persist a gateway error body: it may include implementation
+      // details, endpoints, credentials or an upstream stack trace.
+      const failureCode = this.blockchainFailureCode(error);
+      this.logger.error(
+        `Blockchain evidence recording failed for loan ${input.loanId}: ${failureCode}`,
+      );
+      return (await executeUpdate({
+        blockchainStatus: 'FAILED',
+        blockchainEventId: eventId,
+        blockchainLastError: failureCode,
+      })) ?? loan;
+    }
+  }
+
+  /**
+   * Returns the complete borrower-facing snapshot for one loan.
+   *
+   * The list endpoint is intentionally small, while the detail screen needs
+   * the accepted terms, lifecycle dates and the immutable preview snapshot.
+   * Always scope this query by borrowerId so a borrower cannot inspect another
+   * user's loan by changing the route parameter. Internal scoring, staff
+   * identity and core-banking mapping fields are not part of the mobile
+   * contract.
+   */
+  async getBorrowerLoanDetail(borrowerId: string, loanId: string) {
+    const query: any = this.loans.findOne({ id: loanId, borrowerId });
+    const selectedQuery =
+      typeof query?.select === 'function'
+        ? query.select(
+            '-borrowerId -approvedBy -rejectedBy -aiRiskScore -aiProbabilityOfDefault -aiRiskLevel -aiRecommendation -aiModelVersion -aiScoredAt -aiScoringStatus -fineractLoanId -fineractLoanAccountNo -fineractProvisioningStatus -fineractProvisioningAttemptAt -fineractProvisionedAt -fineractDisbursementStatus -fineractDisbursementAttemptAt -draftCreationFingerprint -blockchainTxId -receivingAccountId',
+          )
+        : query;
+    const loan =
+      typeof selectedQuery?.exec === 'function'
+        ? await selectedQuery.exec()
+        : selectedQuery;
+
+    if (!loan) {
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    }
+
+    let loanProductName: string | null = null;
+    try {
+      const products = await this.fineract.listLoanProducts();
+      loanProductName =
+        products.find(
+          (product: FineractLoanProduct) =>
+            String(product.id) === String(loan.loanProductId),
+        )?.name ?? null;
+    } catch {
+      // The stored loan terms remain the source of truth for this screen. A
+      // temporary Fineract product-list outage must not hide loan details.
+    }
+
+    const publicLoan =
+      typeof (loan as any).toJSON === 'function'
+        ? (loan as any).toJSON()
+        : loan;
+    return { ...publicLoan, loanProductName };
   }
 
   async getOfficialRepaymentSchedule(loanId: string, borrowerId: string) {

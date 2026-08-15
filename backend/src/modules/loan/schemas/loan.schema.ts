@@ -57,6 +57,22 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;
 
+  /** Immutable audit evidence state; never a financial/source-of-truth state. */
+  @Prop({ default: 'NOT_RECORDED', enum: ['NOT_RECORDED', 'PENDING', 'CONFIRMED', 'FAILED', 'SKIPPED'], type: String })
+  blockchainStatus!: 'NOT_RECORDED' | 'PENDING' | 'CONFIRMED' | 'FAILED' | 'SKIPPED';
+
+  @Prop({ default: null, type: String })
+  blockchainEventId!: string | null;
+
+  @Prop({ default: null, type: String })
+  blockchainBlockNumber!: string | null;
+
+  @Prop({ default: null, type: Date })
+  blockchainRecordedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  blockchainLastError!: string | null;
+
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
 
@@ -162,6 +178,7 @@ export class Loan extends PublicDocument {
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
+LoanSchema.index({ borrowerId: 1, createdAt: -1 });
 LoanSchema.index({ status: 1, createdAt: -1 });
 LoanSchema.index(
   { fineractLoanId: 1 },

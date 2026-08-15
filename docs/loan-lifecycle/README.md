@@ -30,6 +30,7 @@ Theo yêu cầu từ tài liệu gốc, hệ thống cần hỗ trợ định da
 - [00 - Tổng quan](00-overview.md)
 - [01 - Thuật ngữ và Khái niệm Domain](01-domain-and-terminology.md)
 - [02 - State Machine của Khoản vay](02-loan-state-machine.md)
+- [27 - Blockchain integration boundary](27-blockchain-integration.md)
 - [03 - Giai đoạn 1: Kiểm tra điều kiện vay](03-phase-01-loan-eligibility.md)
 - [04 - Giai đoạn 2: Sản phẩm vay](04-phase-02-loan-products.md)
 - [05 - Giai đoạn 3: Tạo bản nháp và Nhập thông tin](05-phase-03-loan-request-draft-and-input.md)

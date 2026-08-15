@@ -110,6 +110,68 @@ class LoanContract extends Contract {
     return JSON.stringify(loan);
   }
 
+  /**
+   * Records the first immutable proof for a Mongo loan application.  This is
+   * deliberately separate from CreateLoanV2: submission happens before AI,
+   * admin approval and lender assignment, so it must not create a financial
+   * loan account or require rule-governance state that belongs to a later
+   * lifecycle phase.
+   *
+   * The key is deterministic and retries return the original evidence rather
+   * than creating a second ledger record. borrowerRef is a pseudonymous hash;
+   * no borrower PII is accepted by this transaction.
+   */
+  async RecordLoanApplicationSubmitted(ctx, loanId, borrowerRef, principalAmount, currency, termMonths, applicationHash, submittedAt) {
+    loanId = requireValue('loanId', loanId);
+    borrowerRef = requireHash('borrowerRef', borrowerRef);
+    principalAmount = requirePositiveInteger('principalAmount', principalAmount);
+    currency = requireValue('currency', currency).toUpperCase();
+    if (!CURRENCIES.has(currency)) throw new Error(`currency ${currency} is not allowed`);
+    termMonths = requireInteger('termMonths', termMonths, 1, 60);
+    applicationHash = requireHash('applicationHash', applicationHash);
+    submittedAt = requireTimestamp('submittedAt', submittedAt);
+
+    const key = ctx.stub.createCompositeKey('LOAN_APPLICATION_SUBMITTED', [loanId]);
+    const existing = await readJson(ctx, key);
+    if (existing) {
+      const sameApplication = existing.loanId === loanId
+        && existing.borrowerRef === borrowerRef
+        && existing.applicationHash === applicationHash
+        && existing.principalAmount === principalAmount
+        && existing.currency === currency
+        && existing.termMonths === termMonths;
+      if (!sameApplication) throw new Error(`Loan application ${loanId} already exists with different evidence`);
+      return JSON.stringify({ ...existing, idempotentReplay: true });
+    }
+
+    const evidence = {
+      applicationHash,
+      borrowerRef,
+      currency,
+      docType: 'loanApplicationEvidence',
+      eventType: 'LOAN_APPLICATION_SUBMITTED',
+      loanId,
+      principalAmount,
+      recordedAt: transactionTimestamp(ctx),
+      submittedAt,
+      termMonths,
+      txId: ctx.stub.getTxID(),
+    };
+    await putJson(ctx, key, evidence);
+    emit(ctx, 'LoanApplicationSubmitted', {
+      eventType: evidence.eventType,
+      loanId,
+      timestamp: evidence.recordedAt,
+    });
+    return JSON.stringify(evidence);
+  }
+
+  async GetLoanApplicationSubmitted(ctx, loanId) {
+    loanId = requireValue('loanId', loanId);
+    const key = ctx.stub.createCompositeKey('LOAN_APPLICATION_SUBMITTED', [loanId]);
+    return JSON.stringify(await readJson(ctx, key));
+  }
+
   async UpdateLoanStatus(ctx, loanId, newStatus, eventHash, updatedAt) {
     const loan = await this.getLoan(ctx, loanId);
     newStatus = requireValue('newStatus', newStatus).toUpperCase();
