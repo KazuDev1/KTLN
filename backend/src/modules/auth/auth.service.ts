@@ -1,6 +1,7 @@
 import {
   Inject,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -35,6 +36,7 @@ import type {
 } from '@integrations/integration.types';
 import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
 import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.service';
+import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto, RegistrationRole } from './dto/register.dto';
 import type { PasswordResetConfirmDto } from '@modules/auth/dto/password-reset.dto';
@@ -95,6 +97,9 @@ export class AuthService {
     private readonly permissionService: PermissionService,
     private readonly firebaseAuthService: FirebaseAuthService,
     private readonly keycloakAccessTokens: KeycloakAccessTokenService,
+    @Optional()
+    @InjectModel(StaffUser.name)
+    private readonly staffUsers?: Model<StaffUser>,
   ) {}
 
   async register(input: RegisterDto) {
@@ -984,7 +989,7 @@ export class AuthService {
   }
 
   async validateAccessToken(token: string): Promise<{
-    actorType?: 'CUSTOMER' | 'STAFF';
+    actorType: 'APP_USER' | 'STAFF';
     email?: string;
     permissions?: string[];
     phoneNumber?: string;
@@ -993,14 +998,9 @@ export class AuthService {
     status?: string;
     sub: string;
   }> {
-    if (!this.usesDevelopmentIdentity()) {
-      const claims = await this.keycloakAccessTokens.verifyAccessToken(token);
-      return this.tokenPayloadForKeycloakSubject(claims.sub);
-    }
-
     try {
       const payload = await this.jwtService.verifyAsync<{
-        actorType?: 'CUSTOMER' | 'STAFF';
+        actorType?: 'APP_USER' | 'CUSTOMER' | 'STAFF';
         email?: string;
         permissions?: string[];
         phoneNumber?: string;
@@ -1010,60 +1010,59 @@ export class AuthService {
         sub?: string;
         tokenType?: string;
       }>(token);
-      if (
-        !payload.sub ||
-        (payload.tokenType !== 'p2p_access' &&
-          payload.tokenType !== 'staff_access')
-      ) {
+      if (!payload.sub) {
         throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
       }
-      return {
-        actorType: payload.actorType ?? 'CUSTOMER',
-        email: payload.email,
-        permissions: payload.permissions ?? [],
-        phoneNumber: payload.phoneNumber,
-        role: payload.role,
-        roles: payload.roles ?? [],
-        status: payload.status,
-        sub: payload.sub,
-      };
+      if (payload.tokenType === 'staff_access') {
+        if (payload.actorType !== 'STAFF') {
+          throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+        }
+        const staff = this.staffUsers
+          ? await this.staffUsers.findOne({ id: payload.sub }).exec()
+          : null;
+        if (!staff || staff.status !== 'ACTIVE') {
+          throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+        }
+        return {
+          actorType: 'STAFF',
+          email: staff.email,
+          permissions: payload.permissions ?? [],
+          role: staff.role,
+          roles: [staff.role],
+          status: staff.status,
+          sub: staff.id,
+        };
+      }
+      if (
+        payload.tokenType === 'p2p_access' &&
+        (payload.actorType === 'APP_USER' || payload.actorType === 'CUSTOMER')
+      ) {
+        return {
+          actorType: 'APP_USER',
+          email: payload.email,
+          permissions: payload.permissions ?? [],
+          phoneNumber: payload.phoneNumber,
+          role: payload.role,
+          roles: payload.roles ?? [],
+          status: payload.status,
+          sub: payload.sub,
+        };
+      }
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+    } catch {
+      // A Keycloak customer token is not signed with the local JWT secret.
+      // In non-development environments, allow its dedicated verifier to run.
+      if (this.usesDevelopmentIdentity()) {
+        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+      }
+    }
+
+    try {
+      const claims = await this.keycloakAccessTokens.verifyAccessToken(token);
+      return this.tokenPayloadForKeycloakSubject(claims.sub);
     } catch {
       throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
     }
-  }
-
-  async loginDevelopmentAdmin(username: string, password: string) {
-    if (!this.isDevelopmentAdminLoginEnabled()) {
-      throw new AppException(ErrorCode.DEV_ADMIN_LOGIN_DISABLED);
-    }
-    if (username !== 'admin' || password !== 'admin') {
-      throw this.invalidCredentials();
-    }
-
-    const accessToken = await this.jwtService.signAsync(
-      {
-        actorType: 'STAFF',
-        permissions: [],
-        role: 'ADMIN',
-        roles: ['ADMIN'],
-        status: 'ACTIVE',
-        sub: 'development-admin',
-        tokenType: 'staff_access',
-      },
-      { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
-    );
-    return {
-      accessToken,
-      actorType: 'STAFF',
-      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-      tokenType: 'Bearer',
-      user: {
-        id: 'development-admin',
-        role: 'ADMIN',
-        roles: ['ADMIN'],
-        status: 'ACTIVE',
-      },
-    };
   }
 
   async refresh(refreshToken: string) {
@@ -1171,6 +1170,7 @@ export class AuthService {
     const normalizedUser = await this.normalizeCustomerIdentity(user);
     const roles = normalizedUser.roles;
     return {
+      actorType: 'APP_USER' as const,
       permissions: this.permissionService.getGrantedPermissions(
         normalizedUser.ekycStatus,
         roles,
@@ -1208,7 +1208,7 @@ export class AuthService {
     const primaryRole = user.primaryRole;
     const accessToken = await this.jwtService.signAsync(
       {
-        actorType: 'CUSTOMER',
+        actorType: 'APP_USER',
         ekycStatus: user.ekycStatus,
         permissions: this.permissionService.getGrantedPermissions(
           user.ekycStatus,
@@ -1224,7 +1224,7 @@ export class AuthService {
       { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
     );
     const refreshToken = await this.jwtService.signAsync(
-      { sub: user.id, tokenType: 'p2p_refresh' },
+      { actorType: 'APP_USER', sub: user.id, tokenType: 'p2p_refresh' },
       { expiresIn: REFRESH_TOKEN_TTL_SECONDS, jwtid: randomUUID() },
     );
     await this.refreshTokens.create({
@@ -1303,10 +1303,16 @@ export class AuthService {
   ): Promise<{ sub: string; tokenType: string }> {
     try {
       const payload = await this.jwtService.verifyAsync<{
+        actorType?: 'APP_USER';
         sub: string;
         tokenType: string;
       }>(token);
-      if (payload.tokenType !== 'p2p_refresh') {
+      // Existing customer refresh tokens did not have a discriminator. Keep
+      // them valid until expiry; all newly issued tokens use APP_USER.
+      if (
+        payload.tokenType !== 'p2p_refresh' ||
+        (payload.actorType !== undefined && payload.actorType !== 'APP_USER')
+      ) {
         throw new AppException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID);
       }
       return payload;
@@ -1334,13 +1340,6 @@ export class AuthService {
   private usesDevelopmentIdentity(): boolean {
     return (
       this.config.get<string>('integrations.identityProvider') === 'development'
-    );
-  }
-
-  private isDevelopmentAdminLoginEnabled(): boolean {
-    return (
-      this.config.get<string>('app.environment') !== 'production' &&
-      this.config.get<boolean>('auth.devAdminLoginEnabled') === true
     );
   }
 

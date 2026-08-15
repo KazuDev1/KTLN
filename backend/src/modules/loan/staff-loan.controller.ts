@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
+import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import { Role } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { LoanService } from './loan.service';
@@ -12,6 +13,7 @@ import {
 
 @ApiBearerAuth()
 @ApiTags('Staff Loans')
+@StaffOnly()
 @Controller({ path: 'staff/loans', version: '1' })
 export class StaffLoanController {
   constructor(private readonly service: LoanService) {}
@@ -20,6 +22,12 @@ export class StaffLoanController {
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   getReviewableLoans(@Query() query: StaffLoanReviewQueryDto) {
     return this.service.getReviewableLoans(query);
+  }
+
+  @Get('review/summary')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  getReviewSummary() {
+    return this.service.getLoanReviewSummary();
   }
 
   @Get(':id/review')

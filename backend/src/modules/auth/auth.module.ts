@@ -9,7 +9,6 @@ import { DatabaseModule } from '@infra/database/database.module';
 import { IntegrationsModule } from '@integrations/integrations.module';
 import { FirebaseModule } from '@modules/firebase/firebase.module';
 import { AuthController } from './auth.controller';
-import { DevelopmentAdminController } from './development-admin.controller';
 import { AuthService } from './auth.service';
 import { PermissionService } from './permission.service';
 import {
@@ -53,10 +52,17 @@ import {
   SavingsAccount,
   SavingsAccountSchema,
 } from '../fineract/schemas/savings-account.schema';
+import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
 
 @Module({
-  controllers: [AuthController, DevelopmentAdminController],
-  exports: [ApprovedEkycGuard, AuthService, JwtModule, PermissionService],
+  controllers: [AuthController],
+  exports: [
+    ApprovedEkycGuard,
+    AuthService,
+    JwtModule,
+    PASSWORD_HASHER,
+    PermissionService,
+  ],
   imports: [
     DatabaseModule,
     FirebaseModule,
@@ -76,6 +82,7 @@ import {
       { name: InvestorProfile.name, schema: InvestorProfileSchema },
       { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
       { name: SavingsAccount.name, schema: SavingsAccountSchema },
+      { name: StaffUser.name, schema: StaffUserSchema },
     ]),
     JwtModule.registerAsync({
       inject: [ConfigService],

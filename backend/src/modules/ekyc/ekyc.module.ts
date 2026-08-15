@@ -30,5 +30,6 @@ import { EkycService } from './ekyc.service';
     ]),
   ],
   providers: [EkycService],
+  exports: [EkycService],
 })
 export class EkycModule {}

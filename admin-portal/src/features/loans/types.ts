@@ -14,11 +14,13 @@ export interface LoanReviewItem {
   termMonths: number;
   purpose: string;
   loanProductId: number;
+  product: { id: number; name: string | null };
   status: string;
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
   aiRiskLevel: string | null;
   aiRecommendation: string | null;
+  createdAt: string | null;
   submittedAt: string | null;
   reviewReady: boolean;
   reviewedAt: string | null;
@@ -30,7 +32,13 @@ export interface LoanReviewListResponse {
   limit: number;
   total: number;
   totalPages: number;
+  productOptions: Array<{ id: number; name: string }>;
 }
+
+export type LoanReviewSummary = Record<
+  "SUBMITTED" | "CREDIT_ASSESSMENT" | "APPROVED" | "REJECTED",
+  number
+>;
 
 export interface LoanReviewDetail extends LoanReviewItem {
   acceptedTerms: {
@@ -58,7 +66,25 @@ export interface LoanReviewDetail extends LoanReviewItem {
     debtGroup: number | null;
     riskDataAvailable: boolean;
   };
-  ekyc: { status: string | null; maskedCitizenId: string | null; fullName: string | null };
+  borrowerProfile: {
+    phoneNumber: string | null;
+    email: string | null;
+    dateOfBirth: string | null;
+    address: string | null;
+    employmentStatus: string | null;
+    employerName: string | null;
+    monthlyIncome: number | null;
+  };
+  ekyc: {
+    profileId: string | null;
+    status: string | null;
+    maskedCitizenId: string | null;
+    fullName: string | null;
+    approvedAt: string | null;
+    livenessPassed: boolean | null;
+    faceMatchScore: number | null;
+    images: Array<{ side: string; url: string }>;
+  };
   aiAssessment: {
     score: number | null;
     probabilityOfDefault: number | null;
@@ -92,4 +118,15 @@ export interface LoanReviewDetail extends LoanReviewItem {
     rejectedAt: string | null;
     rejectionReason: string | null;
   };
+  blockchain: {
+    status: string | null;
+    eventId: string | null;
+    transactionId: string | null;
+    blockNumber: string | null;
+    recordedAt: string | null;
+  };
+  timeline: Array<{
+    event: "SUBMITTED" | "AI_SCORING_COMPLETED" | "BLOCKCHAIN_EVIDENCE_RECORDED" | "APPROVED" | "REJECTED";
+    occurredAt: string;
+  }>;
 }

@@ -25,6 +25,7 @@ import { ReducingBalanceService } from './reducing-balance.service';
 import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
 import { EkycProfile, EkycProfileSchema } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { BlockchainModule } from '@modules/blockchain/blockchain.module';
+import { EkycModule } from '@modules/ekyc/ekyc.module';
 
 @Module({
   controllers: [LoanController, StaffLoanController],
@@ -37,6 +38,7 @@ import { BlockchainModule } from '@modules/blockchain/blockchain.module';
     NotificationModule,
     IntegrationsModule.register(),
     CreditScoreModule,
+    EkycModule,
     MongooseModule.forFeature([
       { name: Loan.name, schema: LoanSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },

@@ -6,25 +6,18 @@ export type Permission =
   | "USER_UPDATE";
 
 export type UserRole =
-  | "ACCOUNTANT"
   | "ADMIN"
-  | "COMPLIANCE_OFFICER"
-  | "CUSTOMER_SUPPORT"
-  | "EMPLOYEE"
-  | "FINANCE_OFFICER"
-  | "HR"
-  | "LOAN_OFFICER"
-  | "MANAGER"
-  | "RISK_OFFICER"
-  | "SUPER_ADMIN";
+  | "EMPLOYEE";
 
 export interface AuthUser {
+  actorType: "STAFF";
   email: string;
+  fullName: string;
   id: string;
   name?: string;
   permissions: Permission[];
   roles: UserRole[];
-  status?: "ACTIVE" | "INACTIVE" | "LOCKED";
+  status: "ACTIVE" | "DISABLED";
 }
 
 export interface AuthSession {
@@ -41,6 +34,7 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   accessToken: string;
+  actorType: "STAFF";
   expiresIn: number;
   refreshToken: string;
   user: AuthUser;

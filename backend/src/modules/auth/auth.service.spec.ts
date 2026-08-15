@@ -44,7 +44,6 @@ function createService(overrides?: {
     get: jest.fn((key: string) => {
       const values: Record<string, unknown> = {
         'app.environment': 'development',
-        'auth.devAdminLoginEnabled': false,
         'auth.registrationTestOtp': '123456',
         ...overrides?.configValues,
       };
@@ -189,40 +188,3 @@ describe('AuthService registration', () => {
   });
 });
 
-describe('AuthService development admin login', () => {
-  it('issues a staff token without reading or writing customer users', async () => {
-    const users = {
-      create: jest.fn(),
-      findOne: jest.fn(),
-      updateOne: jest.fn(),
-    } as unknown as Model<User>;
-    const service = createService({
-      configValues: { 'auth.devAdminLoginEnabled': true },
-      users,
-    });
-
-    const result = await service.loginDevelopmentAdmin('admin', 'admin');
-
-    expect(result.actorType).toBe('STAFF');
-    expect(result.user).toMatchObject({
-      id: 'development-admin',
-      role: 'ADMIN',
-    });
-    expect(users.create).not.toHaveBeenCalled();
-    expect(users.findOne).not.toHaveBeenCalled();
-    expect(users.updateOne).not.toHaveBeenCalled();
-  });
-
-  it('rejects the development admin in production even when the flag is true', async () => {
-    const service = createService({
-      configValues: {
-        'app.environment': 'production',
-        'auth.devAdminLoginEnabled': true,
-      },
-    });
-
-    await expect(
-      service.loginDevelopmentAdmin('admin', 'admin'),
-    ).rejects.toMatchObject({ status: 403 });
-  });
-});

@@ -711,6 +711,20 @@ export class EkycService {
     };
   }
 
+  /**
+   * Staff loan review needs the same redacted profile and short-lived document
+   * URLs as the eKYC admin workflow.  Reuse that projection instead of
+   * leaking storage references through another module.
+   */
+  async adminDetailForUser(userId: string) {
+    const profile = await this.profiles
+      .findOne({ userId })
+      .select('id')
+      .lean()
+      .exec();
+    return profile ? this.adminDetail(profile.id) : null;
+  }
+
   async startReview(profileId: string, reviewerId: string) {
     const profile = await this.profiles
       .findOneAndUpdate(

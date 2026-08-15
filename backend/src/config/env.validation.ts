@@ -7,7 +7,6 @@ export interface EnvironmentVariables {
   JWT_SECRET?: string;
   NODE_ENV: 'development' | 'test' | 'staging' | 'production';
   PORT: number;
-  ENABLE_DEV_ADMIN_LOGIN?: string;
   SWAGGER_ENABLED?: string;
   SWAGGER_PATH?: string;
   IDENTITY_PROVIDER?: string;
@@ -54,9 +53,6 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const swaggerEnabled = readOptionalString(config.SWAGGER_ENABLED);
   const swaggerPath = readOptionalString(config.SWAGGER_PATH);
   const jwtSecret = readOptionalString(config.JWT_SECRET);
-  const devAdminLoginEnabled = readOptionalString(
-    config.ENABLE_DEV_ADMIN_LOGIN,
-  );
   const identityProvider =
     readOptionalString(config.IDENTITY_PROVIDER) ?? 'development';
   const fineractProvider =
@@ -108,17 +104,6 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
 
   if (nodeEnv === 'production' && !jwtSecret) {
     errors.push('JWT_SECRET is required in production');
-  }
-
-  if (
-    devAdminLoginEnabled !== undefined &&
-    devAdminLoginEnabled !== 'true' &&
-    devAdminLoginEnabled !== 'false'
-  ) {
-    errors.push('ENABLE_DEV_ADMIN_LOGIN must be either "true" or "false"');
-  }
-  if (nodeEnv === 'production' && devAdminLoginEnabled === 'true') {
-    errors.push('ENABLE_DEV_ADMIN_LOGIN must be false in production');
   }
 
   if (
@@ -212,7 +197,6 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     JWT_SECRET: jwtSecret,
     NODE_ENV: nodeEnv as EnvironmentVariables['NODE_ENV'],
     PORT: port,
-    ENABLE_DEV_ADMIN_LOGIN: devAdminLoginEnabled,
     SWAGGER_ENABLED: swaggerEnabled,
     SWAGGER_PATH: swaggerPath,
     IDENTITY_PROVIDER: identityProvider,

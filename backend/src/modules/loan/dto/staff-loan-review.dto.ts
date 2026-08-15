@@ -1,6 +1,7 @@
 import { Type, Transform } from 'class-transformer';
 import {
   IsIn,
+  IsDateString,
   IsInt,
   IsOptional,
   IsString,
@@ -11,6 +12,7 @@ import {
 } from 'class-validator';
 
 export const STAFF_LOAN_REVIEW_STATUSES = [
+  'SUBMITTED',
   'CREDIT_ASSESSMENT',
   'APPROVED',
   'REJECTED',
@@ -47,6 +49,20 @@ export class StaffLoanReviewQueryDto {
   @IsOptional()
   creditRating?: string;
 
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  loanProductId?: number;
+
+  @IsDateString()
+  @IsOptional()
+  fromDate?: string;
+
+  @IsDateString()
+  @IsOptional()
+  toDate?: string;
+
   @IsIn(['submittedAt', 'amount', 'aiRiskScore', 'status'])
   @IsOptional()
   sortBy?: 'submittedAt' | 'amount' | 'aiRiskScore' | 'status';
@@ -80,11 +96,13 @@ export interface StaffLoanReviewListItem {
   termMonths: number;
   purpose: string;
   loanProductId: number;
+  product: { id: number; name: string | null };
   status: string;
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
   aiRiskLevel: string | null;
   aiRecommendation: string | null;
+  createdAt: Date | null;
   submittedAt: Date | null;
   reviewReady: boolean;
   reviewedAt: Date | null;
@@ -116,7 +134,25 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     riskDataAvailable: boolean;
   };
   product: { id: number; name: string | null };
-  ekyc: { status: string | null; maskedCitizenId: string | null; fullName: string | null };
+  borrowerProfile: {
+    phoneNumber: string | null;
+    email: string | null;
+    dateOfBirth: Date | null;
+    address: string | null;
+    employmentStatus: string | null;
+    employerName: string | null;
+    monthlyIncome: number | null;
+  };
+  ekyc: {
+    profileId: string | null;
+    status: string | null;
+    maskedCitizenId: string | null;
+    fullName: string | null;
+    approvedAt: Date | null;
+    livenessPassed: boolean | null;
+    faceMatchScore: number | null;
+    images: Array<{ side: string; url: string }>;
+  };
   aiAssessment: {
     score: number | null;
     probabilityOfDefault: number | null;
@@ -150,4 +186,15 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     rejectedAt: Date | null;
     rejectionReason: string | null;
   };
+  blockchain: {
+    status: string | null;
+    eventId: string | null;
+    transactionId: string | null;
+    blockNumber: string | null;
+    recordedAt: Date | null;
+  };
+  timeline: Array<{
+    event: 'SUBMITTED' | 'AI_SCORING_COMPLETED' | 'BLOCKCHAIN_EVIDENCE_RECORDED' | 'APPROVED' | 'REJECTED';
+    occurredAt: Date;
+  }>;
 }

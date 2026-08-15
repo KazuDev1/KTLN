@@ -20,6 +20,7 @@ import { Contract } from '@modules/contract/schemas/contract.schema';
 import { Payment } from '@modules/payment/schemas/payment.schema';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 import { AppException } from '@common/exceptions/app.exception';
+import { Types } from 'mongoose';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -57,6 +58,7 @@ describe('LoanService', () => {
     fineractService = {
       calculateLoanSchedule: jest.fn(),
       listLoanProducts: jest.fn(),
+      approveLoan: jest.fn(),
       disburseLoan: jest.fn(),
     };
 
@@ -1216,6 +1218,8 @@ describe('LoanService', () => {
         { new: true },
       );
       expect(res.status).toBe('APPROVED');
+      expect(fineractService.approveLoan).not.toHaveBeenCalled();
+      expect(fineractService.disburseLoan).not.toHaveBeenCalled();
     });
 
     it('3. rejectLoan successfully transitions status to REJECTED with reason', async () => {
@@ -1244,6 +1248,8 @@ describe('LoanService', () => {
         { new: true },
       );
       expect(res.status).toBe('REJECTED');
+      expect(fineractService.approveLoan).not.toHaveBeenCalled();
+      expect(fineractService.disburseLoan).not.toHaveBeenCalled();
     });
 
     it('4. rejectLoan throws BadRequest if reason is missing', async () => {
@@ -1258,6 +1264,178 @@ describe('LoanService', () => {
       await expect(
         service.approveLoan('loan-unknown', 'admin-1'),
       ).rejects.toThrow('Loan is not available for staff review.');
+    });
+
+    it('6. summarizes application statuses without changing any loan state', async () => {
+      const counts: Record<string, number> = {
+        SUBMITTED: 3,
+        CREDIT_ASSESSMENT: 2,
+        APPROVED: 7,
+        REJECTED: 1,
+      };
+      loanModel.countDocuments.mockImplementation(({ status }: { status: string }) => ({
+        exec: jest.fn().mockResolvedValue(counts[status]),
+      }));
+
+      await expect(service.getLoanReviewSummary()).resolves.toEqual(counts);
+      expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('7. applies pagination and review filters in Mongo, then maps product details', async () => {
+      const paginatedLoans = [{
+        id: 'loan-page-2',
+        borrowerId: 'borrower-1',
+        amount: toDecimal128(10_000_000),
+        currency: 'VND',
+        termMonths: 12,
+        purpose: 'Education',
+        loanProductId: 99,
+        status: 'CREDIT_ASSESSMENT',
+        aiScoringStatus: 'COMPLETED',
+        aiRiskScore: 23,
+        aiRiskLevel: 'LOW',
+        createdAt: new Date('2026-08-14T00:00:00.000Z'),
+        submittedAt: new Date('2026-08-14T08:00:00.000Z'),
+      }];
+      const loanQuery = {
+        select: jest.fn(),
+        sort: jest.fn(),
+        skip: jest.fn(),
+        limit: jest.fn(),
+        lean: jest.fn(),
+        exec: jest.fn().mockResolvedValue(paginatedLoans),
+      };
+      loanQuery.select.mockReturnValue(loanQuery);
+      loanQuery.sort.mockReturnValue(loanQuery);
+      loanQuery.skip.mockReturnValue(loanQuery);
+      loanQuery.limit.mockReturnValue(loanQuery);
+      loanQuery.lean.mockReturnValue(loanQuery);
+      loanModel.find.mockReturnValue(loanQuery);
+      loanModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(21),
+      });
+      userModel.find = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{
+              id: 'borrower-1', fullName: 'Borrower One', status: 'ACTIVE', ekycStatus: 'APPROVED',
+            }]),
+          }),
+        }),
+      });
+      profileModel.find = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{ userId: 'borrower-1', creditScore: 650, debtGroup: 1 }]),
+          }),
+        }),
+      });
+      fineractService.listLoanProducts.mockResolvedValue([{ id: 99, name: 'Education Loan' }]);
+
+      const result = await service.getReviewableLoans({
+        page: 2,
+        limit: 10,
+        status: 'CREDIT_ASSESSMENT',
+        loanProductId: 99,
+        aiRiskLevel: 'LOW',
+        fromDate: '2026-08-01',
+        toDate: '2026-08-15',
+      });
+
+      expect(loanModel.find).toHaveBeenCalledWith(expect.objectContaining({
+        status: 'CREDIT_ASSESSMENT', loanProductId: 99, aiRiskLevel: 'LOW',
+        submittedAt: { $gte: new Date('2026-08-01'), $lt: new Date('2026-08-16') },
+      }));
+      expect(loanQuery.skip).toHaveBeenCalledWith(10);
+      expect(loanQuery.limit).toHaveBeenCalledWith(10);
+      expect(result).toMatchObject({
+        page: 2,
+        limit: 10,
+        total: 21,
+        totalPages: 3,
+        items: [expect.objectContaining({
+          id: 'loan-page-2',
+          product: { id: 99, name: 'Education Loan' },
+        })],
+      });
+    });
+  });
+
+  describe('Funding lifecycle identifier ownership', () => {
+    const publicLoanId = 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269';
+
+    it('opens funding by public Loan.id while keeping Mongo _id internal', async () => {
+      const mongoLoanId = new Types.ObjectId();
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: mongoLoanId,
+        id: publicLoanId,
+        status: 'FUNDING',
+        fundedAmount: toDecimal128(0),
+      });
+
+      const result = await service.openFunding(publicLoanId, 'staff-1');
+
+      expect(result.status).toBe('FUNDING');
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { id: publicLoanId, status: 'APPROVED' },
+        { $set: { status: 'FUNDING', fundedAmount: toDecimal128(0) } },
+        { new: true },
+      );
+      expect(auditLogsModel.create).toHaveBeenCalledWith({
+        action: 'LOAN_FUNDING_OPENED',
+        actorUserId: 'staff-1',
+        result: 'SUCCESS',
+        targetId: publicLoanId,
+        targetType: 'LOAN',
+      });
+    });
+
+    it('returns a domain error for an unknown public Loan.id without an ObjectId cast', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce(null);
+
+      await expect(
+        service.openFunding(publicLoanId, 'staff-1'),
+      ).rejects.toThrow(AppException);
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { id: publicLoanId, status: 'APPROVED' },
+        expect.any(Object),
+        { new: true },
+      );
+      expect(auditLogsModel.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps the APPROVED lifecycle guard on repeated funding requests', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce(null);
+
+      await expect(
+        service.openFunding(publicLoanId, 'staff-1'),
+      ).rejects.toThrow(AppException);
+    });
+
+    it('exposes the public Loan.id in the investor marketplace without Mongo _id', async () => {
+      const marketplaceQuery = {
+        select: jest.fn(),
+        lean: jest.fn(),
+        exec: jest.fn().mockResolvedValue([
+          {
+            _id: new Types.ObjectId(),
+            id: publicLoanId,
+            amount: toDecimal128(1000000),
+            fundedAmount: toDecimal128(250000),
+          },
+        ]),
+      };
+      marketplaceQuery.select.mockReturnValue(marketplaceQuery);
+      marketplaceQuery.lean.mockReturnValue(marketplaceQuery);
+      loanModel.find.mockReturnValue(marketplaceQuery);
+
+      const [marketplaceLoan] = await service.marketplace();
+
+      expect(marketplaceQuery.select).toHaveBeenCalledWith(
+        expect.stringContaining('id'),
+      );
+      expect(marketplaceLoan.id).toBe(publicLoanId);
+      expect(marketplaceLoan).not.toHaveProperty('_id');
     });
   });
 

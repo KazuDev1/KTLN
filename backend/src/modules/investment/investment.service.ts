@@ -42,8 +42,10 @@ export class InvestmentService {
   }
 
   async create(investorId: string, loanId: string, input: CreateInvestmentDto) {
-    // Basic verification without locking
-    const initialLoan = await this.loans.findById(loanId).exec();
+    // The investor route receives the public Loan.id. Keep Mongo _id
+    // internal to persistence-only operations; querying by _id here makes a
+    // valid public UUID fail (or leak a CastError) before funding starts.
+    const initialLoan = await this.loans.findOne({ id: loanId }).exec();
     if (!initialLoan) {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
@@ -81,7 +83,7 @@ export class InvestmentService {
     return this.transactions.runInTransaction(async (session) => {
       // Lock loan document
       const loan = await this.loans
-        .findOne({ _id: loanId })
+        .findOne({ id: loanId })
         .session(session)
         .exec();
 
@@ -113,7 +115,7 @@ export class InvestmentService {
 
       const updatedLoan = await this.loans.findOneAndUpdate(
         {
-          _id: loan.id,
+          id: loan.id,
           fundedAmount: loan.fundedAmount, // optimistic lock check
           status: 'FUNDING',
         },

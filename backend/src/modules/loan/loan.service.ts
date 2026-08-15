@@ -41,6 +41,7 @@ import {
 } from './dto/staff-loan-review.dto';
 import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
+import { EkycService } from '@modules/ekyc/ekyc.service';
 import {
   BlockchainService,
   BlockchainEvidenceIntegrityError,
@@ -206,6 +207,8 @@ export class LoanService {
     @Optional()
     @InjectModel(EkycProfile.name)
     private readonly ekycProfiles?: Model<EkycProfile>,
+    @Optional()
+    private readonly ekycService?: EkycService,
     @Optional()
     private readonly blockchain?: BlockchainService,
   ) {}
@@ -1143,7 +1146,7 @@ export class LoanService {
 
     // Contract must be ACTIVE
     const contract = await this.contracts
-      .findOne({ loanId: String(loan._id), type: 'LOAN' })
+      .findOne({ loanId: String(loan.id), type: 'LOAN' })
       .exec();
     if (!contract || contract.status !== 'ACTIVE') {
       throw new AppException(ErrorCode.CONTRACT_STATE_INVALID, {
@@ -1390,7 +1393,7 @@ export class LoanService {
     }
 
     const contract = await this.contracts
-      .findOne({ loanId: String(loan._id), type: 'LOAN' })
+      .findOne({ loanId: String(loan.id), type: 'LOAN' })
       .exec();
     if (!contract || contract.status !== 'ACTIVE') {
       throw new AppException(ErrorCode.CONTRACT_STATE_INVALID, {
@@ -2077,7 +2080,12 @@ export class LoanService {
     );
   }
 
-  private reviewListStatuses = ['CREDIT_ASSESSMENT', 'APPROVED', 'REJECTED'];
+  private reviewListStatuses = [
+    'SUBMITTED',
+    'CREDIT_ASSESSMENT',
+    'APPROVED',
+    'REJECTED',
+  ];
 
   private toReviewNumber(value: unknown): number | null {
     if (value === null || value === undefined || value === '') return null;
@@ -2092,7 +2100,10 @@ export class LoanService {
     )?.rating ?? null;
   }
 
-  private async mapReviewItems(loans: any[]): Promise<StaffLoanReviewListItem[]> {
+  private async mapReviewItems(
+    loans: any[],
+    productNames = new Map<string, string | null>(),
+  ): Promise<StaffLoanReviewListItem[]> {
     const borrowerIds = [...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean))];
     const [users, profiles] = await Promise.all([
       borrowerIds.length
@@ -2133,11 +2144,16 @@ export class LoanService {
         termMonths: Number(loan.termMonths ?? 0),
         purpose: loan.purpose ?? '',
         loanProductId: Number(loan.loanProductId),
+        product: {
+          id: Number(loan.loanProductId),
+          name: productNames.get(String(loan.loanProductId)) ?? null,
+        },
         status: loan.status,
         aiScoringStatus: loan.aiScoringStatus ?? null,
         aiRiskScore: this.toReviewNumber(loan.aiRiskScore),
         aiRiskLevel: loan.aiRiskLevel ?? null,
         aiRecommendation: loan.aiRecommendation ?? null,
+        createdAt: loan.createdAt ?? null,
         submittedAt: loan.submittedAt ?? loan.createdAt ?? null,
         reviewReady: isLoanReviewReady(loan),
         reviewedAt: loan.approvedAt ?? loan.rejectedAt ?? null,
@@ -2163,6 +2179,17 @@ export class LoanService {
       status: query.status ? query.status : { $in: this.reviewListStatuses },
     };
     if (query.aiRiskLevel) filter.aiRiskLevel = query.aiRiskLevel;
+    if (query.loanProductId) filter.loanProductId = query.loanProductId;
+    if (query.fromDate || query.toDate) {
+      const submittedAt: Record<string, Date> = {};
+      if (query.fromDate) submittedAt.$gte = new Date(query.fromDate);
+      if (query.toDate) {
+        const exclusiveEnd = new Date(query.toDate);
+        exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() + 1);
+        submittedAt.$lt = exclusiveEnd;
+      }
+      filter.submittedAt = submittedAt;
+    }
     if (query.search?.trim()) {
       const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const matchingUsers = await this.users
@@ -2200,18 +2227,52 @@ export class LoanService {
     const reviewExecution = typeof reviewQuery.exec === 'function' ? reviewQuery.exec() : reviewQuery;
     const countQuery: any = this.loans.countDocuments(filter);
     const countExecution = typeof countQuery?.exec === 'function' ? countQuery.exec() : countQuery;
-    const [total, loans] = await Promise.all([countExecution, reviewExecution]);
-    let items = await this.mapReviewItems(loans);
+    const [total, loans, products] = await Promise.all([
+      countExecution,
+      reviewExecution,
+      Promise.resolve()
+        .then(() => this.fineract.listLoanProducts())
+        .catch(() => [] as FineractLoanProduct[]),
+    ]);
+    const productNames = new Map(
+      products.map((product) => [String(product.id), product.name ?? null]),
+    );
+    let items = await this.mapReviewItems(loans, productNames);
     if (query.creditRating) {
       items = items.filter((item) => item.borrower.creditRating === query.creditRating);
     }
-    return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
+    return {
+      items,
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      productOptions: products
+        .filter((product) => product.id != null)
+        .map((product) => ({ id: Number(product.id), name: product.name ?? `#${product.id}` })),
+    };
+  }
+
+  async getLoanReviewSummary() {
+    const statuses = this.reviewListStatuses;
+    const totals = await Promise.all(
+      statuses.map(async (status) => {
+        const countQuery: any = this.loans.countDocuments({
+          status: status as Loan['status'],
+        });
+        const count = typeof countQuery?.exec === 'function'
+          ? await countQuery.exec()
+          : await countQuery;
+        return [status, Number(count) || 0] as const;
+      }),
+    );
+    return Object.fromEntries(totals) as Record<(typeof statuses)[number], number>;
   }
 
   async getLoanReviewDetail(loanId: string): Promise<StaffLoanReviewDetail> {
     const loan = await this.loans.findOne({ id: loanId }).lean().exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-    const [items, products, ekyc] = await Promise.all([
+    const [items, products, legacyEkyc, secureEkyc, borrower, borrowerProfile] = await Promise.all([
       this.mapReviewItems([loan]),
       Promise.resolve()
         .then(() => this.fineract.listLoanProducts())
@@ -2219,10 +2280,23 @@ export class LoanService {
       this.ekycProfiles
         ? this.ekycProfiles
             .findOne({ userId: loan.borrowerId })
-            .select('status citizenIdMasked fullName')
+            .select('id status citizenIdMasked fullName')
             .lean()
             .exec()
         : Promise.resolve(null),
+      this.ekycService
+        ? this.ekycService.adminDetailForUser(loan.borrowerId).catch(() => null)
+        : Promise.resolve(null),
+      this.users
+        .findOne({ id: loan.borrowerId })
+        .select('phoneNumber email dateOfBirth')
+        .lean()
+        .exec(),
+      this.borrowerProfiles
+        .findOne({ userId: loan.borrowerId })
+        .select('employmentStatus employerName monthlyIncome')
+        .lean()
+        .exec(),
     ]);
     const item = items[0];
     const acceptedPreview = (loan.acceptedRepaymentPreview ?? null) as any;
@@ -2259,6 +2333,15 @@ export class LoanService {
         platformFee: this.toReviewNumber(loan.acceptedPlatformFee) ?? 0,
       },
       product: { id: Number(loan.loanProductId), name: product?.name ?? null },
+      borrowerProfile: {
+        phoneNumber: borrower?.phoneNumber ?? null,
+        email: borrower?.email ?? null,
+        dateOfBirth: borrower?.dateOfBirth ?? null,
+        address: secureEkyc?.currentAddress ?? secureEkyc?.permanentAddress ?? null,
+        employmentStatus: borrowerProfile?.employmentStatus ?? null,
+        employerName: borrowerProfile?.employerName ?? null,
+        monthlyIncome: this.toReviewNumber(borrowerProfile?.monthlyIncome),
+      },
       actualDisbursementDate: loan.actualDisbursementDate ?? null,
       creditProfile: {
         score: item.borrower.creditScore,
@@ -2271,9 +2354,14 @@ export class LoanService {
         riskDataAvailable: item.borrower.debtGroup == null || item.borrower.debtGroup < 3,
       },
       ekyc: {
-        status: ekyc?.status ?? item.borrower.ekycStatus,
-        maskedCitizenId: ekyc?.citizenIdMasked ?? null,
-        fullName: ekyc?.fullName ?? item.borrower.fullName,
+        profileId: secureEkyc?.id ?? legacyEkyc?.id ?? null,
+        status: secureEkyc?.status ?? legacyEkyc?.status ?? item.borrower.ekycStatus,
+        maskedCitizenId: secureEkyc?.citizenId ?? legacyEkyc?.citizenIdMasked ?? null,
+        fullName: secureEkyc?.fullName ?? legacyEkyc?.fullName ?? item.borrower.fullName,
+        approvedAt: secureEkyc?.approvedAt ?? null,
+        livenessPassed: secureEkyc?.livenessPassed ?? null,
+        faceMatchScore: secureEkyc?.faceMatchScore ?? null,
+        images: Array.isArray(secureEkyc?.images) ? secureEkyc.images : [],
       },
       aiAssessment: {
         score: item.aiRiskScore,
@@ -2292,6 +2380,32 @@ export class LoanService {
         rejectedAt: loan.rejectedAt ?? null,
         rejectionReason: loan.rejectionReason ?? null,
       },
+      blockchain: {
+        status: loan.blockchainStatus ?? null,
+        eventId: loan.blockchainEventId ?? null,
+        transactionId: loan.blockchainTxId ?? null,
+        blockNumber: loan.blockchainBlockNumber ?? null,
+        recordedAt: loan.blockchainRecordedAt ?? null,
+      },
+      timeline: [
+        loan.submittedAt ?? loan.createdAt
+          ? { event: 'SUBMITTED' as const, occurredAt: loan.submittedAt ?? loan.createdAt }
+          : null,
+        loan.aiScoredAt
+          ? { event: 'AI_SCORING_COMPLETED' as const, occurredAt: loan.aiScoredAt }
+          : null,
+        loan.blockchainRecordedAt
+          ? { event: 'BLOCKCHAIN_EVIDENCE_RECORDED' as const, occurredAt: loan.blockchainRecordedAt }
+          : null,
+        loan.approvedAt
+          ? { event: 'APPROVED' as const, occurredAt: loan.approvedAt }
+          : null,
+        loan.rejectedAt
+          ? { event: 'REJECTED' as const, occurredAt: loan.rejectedAt }
+          : null,
+      ]
+        .filter((event): event is { event: 'SUBMITTED' | 'AI_SCORING_COMPLETED' | 'BLOCKCHAIN_EVIDENCE_RECORDED' | 'APPROVED' | 'REJECTED'; occurredAt: Date } => Boolean(event))
+        .sort((left, right) => left.occurredAt.getTime() - right.occurredAt.getTime()),
     };
   }
 
@@ -2414,7 +2528,9 @@ export class LoanService {
 
   async openFunding(loanId: string, staffId: string) {
     const loan = await this.loans.findOneAndUpdate(
-      { _id: loanId, status: 'APPROVED' },
+      // Staff routes receive the public Loan.id. Mongo's _id is an internal
+      // persistence identifier and must never be used as the API contract.
+      { id: loanId, status: 'APPROVED' },
       {
         $set: {
           status: 'FUNDING',
@@ -2445,19 +2561,24 @@ export class LoanService {
     const loans = await this.loans
       .find({ status: 'FUNDING' })
       .select(
-        'amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate',
+        'id amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
       )
       .lean()
       .exec();
 
     return loans
       .map((loan) => {
+        // Marketplace consumers use the public UUID to invest. Do not leak
+        // or accidentally substitute Mongo's internal _id in this API.
+        const publicLoan = { ...loan } as Record<string, any>;
+        delete publicLoan._id;
         const amount = Number(loan.amount.toString());
         const fundedAmount = Number(
           loan.fundedAmount ? loan.fundedAmount.toString() : 0,
         );
         return {
-          ...loan,
+          ...publicLoan,
+          id: loan.id,
           amount,
           fundedAmount,
           remainingAmount: amount - fundedAmount,

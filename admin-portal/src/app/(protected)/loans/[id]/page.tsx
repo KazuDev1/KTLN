@@ -1,5 +1,10 @@
-import { LoanReviewDetail } from "@/features/loans/components/loan-review-detail";
+import { redirect } from "next/navigation";
 
-export default function LoanReviewDetailPage() {
-  return <LoanReviewDetail />;
+export default async function LoanReviewDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  redirect(`/loan-applications/${encodeURIComponent(id)}`);
 }

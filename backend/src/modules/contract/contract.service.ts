@@ -39,7 +39,8 @@ export class ContractService {
     return this.transactions.runInTransaction(async (session) => {
       // 1. Fetch the Loan
       const loan = await this.loans
-        .findOne({ _id: loanId })
+        // Contract routes use the public Loan.id, not Mongo's internal _id.
+        .findOne({ id: loanId })
         .session(session)
         .exec();
       if (!loan) {

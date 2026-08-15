@@ -1,0 +1,41 @@
+{
+  "title": "Quản lý nhân viên",
+  "description": "Tạo và quản lý tài khoản nội bộ ADMIN và EMPLOYEE.",
+  "create": "Tạo nhân viên",
+  "refresh": "Làm mới",
+  "search": "Tìm theo tên hoặc email",
+  "searchAction": "Tìm",
+  "loading": "Đang tải tài khoản nhân viên…",
+  "empty": "Không có tài khoản nhân viên phù hợp.",
+  "error": "Không thể tải tài khoản nhân viên.",
+  "createError": "Không thể tạo tài khoản nhân viên.",
+  "updateError": "Không thể cập nhật tài khoản nhân viên.",
+  "notAllowed": "Chỉ quản trị viên mới có thể quản lý tài khoản nhân viên.",
+  "enable": "Bật",
+  "disable": "Tắt",
+  "total": "{count} tài khoản nhân viên",
+  "roles": {
+    "ADMIN": "Quản trị viên",
+    "EMPLOYEE": "Nhân viên"
+  },
+  "status": {
+    "ACTIVE": "Đang hoạt động",
+    "DISABLED": "Đã tắt"
+  },
+  "columns": {
+    "name": "Họ tên",
+    "email": "Email",
+    "role": "Vai trò",
+    "status": "Trạng thái",
+    "lastLogin": "Đăng nhập gần nhất",
+    "created": "Ngày tạo",
+    "actions": "Thao tác"
+  },
+  "form": {
+    "fullName": "Họ tên",
+    "email": "Email",
+    "initialPassword": "Mật khẩu ban đầu (ít nhất 12 ký tự)",
+    "submit": "Tạo nhân viên",
+    "cancel": "Hủy"
+  }
+}

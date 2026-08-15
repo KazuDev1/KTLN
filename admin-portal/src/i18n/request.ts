@@ -14,6 +14,7 @@ const namespaceLoaders = {
     settings: () => import("./messages/en/settings.json"),
     "audit-logs": () => import("./messages/en/audit-logs.json"),
     "loan-review": () => import("./messages/en/loan-review.json"),
+    staff: () => import("./messages/en/staff.json"),
   },
   vi: {
     auth: () => import("./messages/vi/auth.json"),
@@ -27,6 +28,7 @@ const namespaceLoaders = {
     settings: () => import("./messages/vi/settings.json"),
     "audit-logs": () => import("./messages/vi/audit-logs.json"),
     "loan-review": () => import("./messages/vi/loan-review.json"),
+    staff: () => import("./messages/vi/staff.json"),
   },
 } satisfies Record<AppLocale, Record<string, () => Promise<{ default: object }>>>;
 

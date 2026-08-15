@@ -3,13 +3,15 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@common/constants/role.constant';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
+import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { EkycDecisionDto } from './dto/ekyc.dto';
 import { EkycService } from './ekyc.service';
 
 @ApiBearerAuth()
 @ApiTags('Admin eKYC')
-@Roles(Role.ADMIN, Role.MANAGER, Role.SUPER_ADMIN)
+@StaffOnly()
+@Roles(Role.ADMIN, Role.EMPLOYEE)
 @Controller({ path: 'admin/ekyc', version: '1' })
 export class EkycAdminController {
   constructor(private readonly ekycService: EkycService) {}

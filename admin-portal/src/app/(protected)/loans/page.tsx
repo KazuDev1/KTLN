@@ -1,5 +1,5 @@
-import { LoanReviewList } from "@/features/loans/components/loan-review-list";
+import { redirect } from "next/navigation";
 
 export default function LoansPage() {
-  return <LoanReviewList />;
+  redirect("/loan-applications");
 }

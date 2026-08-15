@@ -1,34 +1,46 @@
 import { apiRequest } from "@/services/api-client";
 import type { AuthUser, LoginRequest, LoginResponse } from "@/types/auth";
 
-export async function loginAdmin(input: LoginRequest) {
-  // Extract 'admin' from 'admin@gmail.com' for the development admin login endpoint
-  const username = input.email.split("@")[0];
-  const response = await apiRequest<Partial<LoginResponse>>("/api/v1/admin/auth/login", {
-    body: JSON.stringify({ username, password: input.password }),
-    method: "POST",
-  });
-  
+type StaffAuthResponse = Omit<LoginResponse, "user"> & {
+  user: Omit<AuthUser, "actorType">;
+};
+
+function toStaffUser(user: StaffAuthResponse["user"]): AuthUser {
   return {
-    ...response,
-    refreshToken: response.refreshToken || "dummy-dev-refresh-token",
-    user: {
-      ...response.user,
-      email: response.user?.email || input.email,
-    }
-  } as LoginResponse;
+    ...user,
+    actorType: "STAFF",
+  };
 }
 
-export function refreshAdminSession(refreshToken: string) {
-  return apiRequest<LoginResponse>("/api/v1/auth/refresh", {
+function toLoginResponse(response: StaffAuthResponse): LoginResponse {
+  return {
+    ...response,
+    actorType: "STAFF",
+    user: toStaffUser(response.user),
+  };
+}
+
+export async function loginAdmin(input: LoginRequest) {
+  const response = await apiRequest<StaffAuthResponse>("/api/v1/staff/auth/login", {
+    body: JSON.stringify(input),
+    method: "POST",
+  });
+
+  return toLoginResponse(response);
+}
+
+export async function refreshAdminSession(refreshToken: string) {
+  const response = await apiRequest<StaffAuthResponse>("/api/v1/staff/auth/refresh", {
     body: JSON.stringify({ refreshToken }),
     method: "POST",
   });
+  return toLoginResponse(response);
 }
 
-export function getCurrentUser(accessToken: string) {
-  return apiRequest<AuthUser>("/api/v1/auth/me", {
+export async function getCurrentUser(accessToken: string) {
+  const response = await apiRequest<Omit<AuthUser, "actorType">>("/api/v1/staff/auth/me", {
     accessToken,
     method: "GET",
   });
+  return toStaffUser(response);
 }
