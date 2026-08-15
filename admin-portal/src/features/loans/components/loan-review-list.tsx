@@ -22,7 +22,10 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AdminDatePicker } from "@/components/ui/date-picker";
 import { useAuth } from "@/features/auth/auth-context";
+import { CalendarDays } from "lucide-react";
 import {
   getLoanReviews,
   getLoanReviewSummary,
@@ -114,11 +117,17 @@ export function LoanReviewList() {
   }, [load]);
 
   const updateFilter = (key: keyof LoanReviewQuery, value: string) => {
-    setQuery((current) => ({
-      ...current,
-      [key]: value || undefined,
-      page: 1,
-    }));
+    setQuery((current) => {
+      const newQuery = { ...current, [key]: value || undefined, page: 1 };
+      
+      if (key === "fromDate" || key === "toDate") {
+        if (newQuery.fromDate && newQuery.toDate && newQuery.fromDate > newQuery.toDate) {
+          if (key === "fromDate") newQuery.toDate = undefined;
+          if (key === "toDate") newQuery.fromDate = undefined;
+        }
+      }
+      return newQuery;
+    });
   };
 
   if (!canReview) {
@@ -209,10 +218,11 @@ export function LoanReviewList() {
       {/* Filters Area */}
       <Card className="shrink-0 border shadow-2xs">
         <CardContent className="p-3.5">
-          <div className="grid gap-2.5 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-8 items-center">
-            <div className="xl:col-span-2">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Search - flexible width */}
+            <div className="grow shrink basis-[260px] xl:max-w-[360px]">
               <Input
-                className="h-9 text-sm focus-visible:ring-1 focus-visible:ring-primary"
+                className="h-9 text-sm focus-visible:ring-1 focus-visible:ring-primary w-full"
                 value={draftSearch}
                 onChange={(event) => setDraftSearch(event.target.value)}
                 placeholder={t("filters.search")}
@@ -221,82 +231,90 @@ export function LoanReviewList() {
                 }}
               />
             </div>
-            <select
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-              value={query.status ?? ""}
-              onChange={(event) => updateFilter("status", event.target.value)}
-              aria-label={t("filters.status")}
-            >
-              <option value="">{t("filters.allStatuses")}</option>
-              {["SUBMITTED", "CREDIT_ASSESSMENT", "APPROVED", "REJECTED"].map((status) => (
-                <option key={status} value={status}>
-                  {t(`status.${status}`)}
-                </option>
-              ))}
-            </select>
-            <select
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-              value={query.loanProductId ?? ""}
-              onChange={(event) => updateFilter("loanProductId", event.target.value)}
-              aria-label={t("filters.product")}
-            >
-              <option value="">{t("filters.allProducts")}</option>
-              {(data?.productOptions ?? []).map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.name}
-                </option>
-              ))}
-            </select>
-            <select
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-              value={query.aiRiskLevel ?? ""}
-              onChange={(event) => updateFilter("aiRiskLevel", event.target.value)}
-              aria-label={t("filters.risk")}
-            >
-              <option value="">{t("filters.allRisks")}</option>
-              {["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((risk) => (
-                <option key={risk} value={risk}>
-                  {risk}
-                </option>
-              ))}
-            </select>
-            <select
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-              value={query.creditRating ?? ""}
-              onChange={(event) => updateFilter("creditRating", event.target.value)}
-              aria-label={t("filters.rating")}
-            >
-              <option value="">{t("filters.allRatings")}</option>
-              {["A", "B", "C", "D", "E"].map((rating) => (
-                <option key={rating} value={rating}>
-                  {rating}
-                </option>
-              ))}
-            </select>
-            <Input
-              type="date"
-              className="h-9 text-sm focus-visible:ring-1 focus-visible:ring-primary"
-              value={query.fromDate ?? ""}
-              onChange={(event) => updateFilter("fromDate", event.target.value)}
-              aria-label={t("filters.fromDate")}
-            />
-            <Input
-              type="date"
-              className="h-9 text-sm focus-visible:ring-1 focus-visible:ring-primary"
-              value={query.toDate ?? ""}
-              onChange={(event) => updateFilter("toDate", event.target.value)}
-              aria-label={t("filters.toDate")}
-            />
-            <div className="flex gap-2 xl:col-span-1">
+            
+            {/* Dropdown Filters - fixed min-width */}
+            <div className="w-[150px] grow sm:grow-0 shrink-0">
+              <Select value={query.status ?? "all"} onValueChange={(value) => updateFilter("status", value === "all" ? "" : value)}>
+                <SelectTrigger className="h-9 w-full">
+                  <SelectValue placeholder={t("filters.allStatuses")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("filters.allStatuses")}</SelectItem>
+                  {["SUBMITTED", "CREDIT_ASSESSMENT", "APPROVED", "REJECTED"].map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {t(`status.${status}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-[150px] grow sm:grow-0 shrink-0">
+              <Select value={query.loanProductId?.toString() ?? "all"} onValueChange={(value) => updateFilter("loanProductId", value === "all" ? "" : value)}>
+                <SelectTrigger className="h-9 w-full">
+                  <SelectValue placeholder={t("filters.allProducts")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("filters.allProducts")}</SelectItem>
+                  {(data?.productOptions ?? []).map((product) => (
+                    <SelectItem key={product.id} value={product.id.toString()}>
+                      {product.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-[150px] grow sm:grow-0 shrink-0">
+              <Select value={query.aiRiskLevel ?? "all"} onValueChange={(value) => updateFilter("aiRiskLevel", value === "all" ? "" : value)}>
+                <SelectTrigger className="h-9 w-full">
+                  <SelectValue placeholder={t("filters.allRisks")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("filters.allRisks")}</SelectItem>
+                  {["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((risk) => (
+                    <SelectItem key={risk} value={risk}>
+                      {risk}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-[150px] grow sm:grow-0 shrink-0">
+              <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateFilter("creditRating", value === "all" ? "" : value)}>
+                <SelectTrigger className="h-9 w-full">
+                  <SelectValue placeholder={t("filters.allRatings")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("filters.allRatings")}</SelectItem>
+                  {["A", "B", "C", "D", "E"].map((rating) => (
+                    <SelectItem key={rating} value={rating}>
+                      {rating}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Date Filters - fixed width with labels */}
+            <div className="flex items-center gap-2 grow sm:grow-0 shrink-0">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">{t("filters.fromDate")}</span>
+              <AdminDatePicker className="h-9 w-[130px]" value={query.fromDate ?? ""} onChange={(value) => updateFilter("fromDate", value)} placeholder={t("filters.fromDate")} />
+            </div>
+            <div className="flex items-center gap-2 grow sm:grow-0 shrink-0">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">{t("filters.toDate")}</span>
+              <AdminDatePicker className="h-9 w-[130px]" value={query.toDate ?? ""} onChange={(value) => updateFilter("toDate", value)} placeholder={t("filters.toDate")} />
+            </div>
+
+            {/* Actions - pushed to end or wrapped */}
+            <div className="flex gap-2 grow sm:grow-0 sm:ml-auto">
               <Button
-                className="flex-1 h-9 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90"
+                className="flex-1 sm:flex-none h-9 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 min-w-[80px]"
                 onClick={() => updateFilter("search", draftSearch)}
               >
                 {t("filters.apply")}
               </Button>
               <Button
                 variant="outline"
-                className="h-9 text-sm px-3"
+                className="flex-1 sm:flex-none h-9 text-sm px-3 min-w-[80px]"
                 onClick={() => {
                   setDraftSearch("");
                   setQuery({ page: 1, limit: 7 });
@@ -397,8 +415,8 @@ export function LoanReviewList() {
                           className="h-8 px-3 text-xs font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
                         >
                           <Link href={`${canonicalRoute}/${encodeURIComponent(item.id)}`} className="group flex items-center gap-1.5">
-                            <Eye className="h-3.5 w-3.5" />
                             {t("actions.view")}
+                            <Eye className="h-3.5 w-3.5" />
                           </Link>
                         </Button>
                       </td>
