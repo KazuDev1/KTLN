@@ -25,7 +25,7 @@ export function PageHeader({
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="text-2xl font-semibold tracking-normal text-foreground">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-foreground">
           {title}
         </h1>
         {description ? (
