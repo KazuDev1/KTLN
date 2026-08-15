@@ -113,6 +113,8 @@ export function LoanReviewList() {
   }, [accessToken, canReview, query, t]);
 
   useEffect(() => {
+    // Data loading synchronizes the review list with the current query.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
@@ -233,7 +235,7 @@ export function LoanReviewList() {
             </div>
             
             {/* Dropdown Filters - fixed min-width */}
-            <div className="w-[150px] grow sm:grow-0 shrink-0">
+            <div className="w-[180px] grow sm:grow-0 shrink-0">
               <Select value={query.status ?? "all"} onValueChange={(value) => updateFilter("status", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder={t("filters.allStatuses")} />
@@ -248,7 +250,7 @@ export function LoanReviewList() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-[150px] grow sm:grow-0 shrink-0">
+            <div className="w-[180px] grow sm:grow-0 shrink-0">
               <Select value={query.loanProductId?.toString() ?? "all"} onValueChange={(value) => updateFilter("loanProductId", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder={t("filters.allProducts")} />
@@ -263,7 +265,7 @@ export function LoanReviewList() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-[150px] grow sm:grow-0 shrink-0">
+            <div className="w-[180px] grow sm:grow-0 shrink-0">
               <Select value={query.aiRiskLevel ?? "all"} onValueChange={(value) => updateFilter("aiRiskLevel", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder={t("filters.allRisks")} />
@@ -278,7 +280,7 @@ export function LoanReviewList() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-[150px] grow sm:grow-0 shrink-0">
+            <div className="w-[180px] grow sm:grow-0 shrink-0">
               <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateFilter("creditRating", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder={t("filters.allRatings")} />
@@ -297,11 +299,11 @@ export function LoanReviewList() {
             {/* Date Filters - fixed width with labels */}
             <div className="flex items-center gap-2 grow sm:grow-0 shrink-0">
               <span className="text-xs text-muted-foreground whitespace-nowrap">{t("filters.fromDate")}</span>
-              <AdminDatePicker className="h-9 w-[130px]" value={query.fromDate ?? ""} onChange={(value) => updateFilter("fromDate", value)} placeholder={t("filters.fromDate")} />
+              <AdminDatePicker className="h-9 w-[130px]" value={query.fromDate ?? ""} onChange={(value) => updateFilter("fromDate", value)} />
             </div>
             <div className="flex items-center gap-2 grow sm:grow-0 shrink-0">
               <span className="text-xs text-muted-foreground whitespace-nowrap">{t("filters.toDate")}</span>
-              <AdminDatePicker className="h-9 w-[130px]" value={query.toDate ?? ""} onChange={(value) => updateFilter("toDate", value)} placeholder={t("filters.toDate")} />
+              <AdminDatePicker className="h-9 w-[130px]" value={query.toDate ?? ""} onChange={(value) => updateFilter("toDate", value)} />
             </div>
 
             {/* Actions - pushed to end or wrapped */}
@@ -338,7 +340,10 @@ export function LoanReviewList() {
         ) : (
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden border shadow-xs">
             <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
-              <table className="w-full min-w-[1100px] text-left border-collapse text-sm">
+              <table className={cn(
+                "w-full min-w-[1100px] text-left border-collapse text-sm",
+                data.items.length === (query.limit ?? 7) && "h-full"
+              )}>
                 <thead className="sticky top-0 z-10 bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-border shadow-2xs">
                   <tr>
                     {["loan", "product", "borrower", "amount", "term", "risk", "credit", "status", "submitted", "actions"].map((column) => (

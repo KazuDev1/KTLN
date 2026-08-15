@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 import {
   BriefcaseBusiness,
   CalendarDays,
@@ -187,7 +188,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input className="pl-9 w-full" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} placeholder={t("filters.search")} />
             </div>
-            <div className="w-[160px] grow sm:grow-0 shrink-0">
+            <div className="w-[210px] grow sm:grow-0 shrink-0">
               <Select value={query.status ?? "all"} onValueChange={(value) => updateQuery("status", value === "all" ? "" : value)}>
               <SelectTrigger className="h-9">
                 <SelectValue placeholder={t("filters.allStatuses")} />
@@ -198,7 +199,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
               </SelectContent>
             </Select>
             </div>
-            <div className="w-[160px] grow sm:grow-0 shrink-0">
+            <div className="w-[210px] grow sm:grow-0 shrink-0">
             <Select value={query.ekycStatus ?? "all"} onValueChange={(value) => updateQuery("ekycStatus", value === "all" ? "" : value)}>
               <SelectTrigger className="h-9">
                 <SelectValue placeholder={t("filters.allEkyc")} />
@@ -210,7 +211,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
             </Select>
             </div>
             {kind === "borrower" ? (
-              <div className="w-[160px] grow sm:grow-0 shrink-0">
+              <div className="w-[210px] grow sm:grow-0 shrink-0">
               <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateQuery("creditRating", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9">
                   <SelectValue placeholder={t("filters.allRatings")} />
@@ -222,7 +223,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
               </Select>
               </div>
             ) : (
-              <div className="w-[160px] grow sm:grow-0 shrink-0">
+              <div className="w-[210px] grow sm:grow-0 shrink-0">
               <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
                 <SelectTrigger className="h-9">
                   <SelectValue placeholder={t("filters.newest")} />
@@ -277,7 +278,10 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
       {loading && !data ? <TableSkeleton kind={kind} /> : !error && data?.items?.length ? (
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="min-h-0 flex-1 overflow-auto scrollbar-thin">
-            <table className="w-full min-w-[980px] text-sm">
+            <table className={cn(
+              "w-full min-w-[980px] text-sm",
+              data.items.length === PAGE_SIZE && "h-full"
+            )}>
               <thead className="border-b border-border bg-muted/35 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr>
                 <th className="px-4 py-3">{t("columns.name")}</th><th className="px-4 py-3">{t("columns.contact")}</th><th className="px-4 py-3">{t("columns.ekyc")}</th>
                 {kind === "borrower" ? <><th className="px-4 py-3">{t("columns.credit")}</th><th className="px-4 py-3">{t("columns.limit")}</th><th className="px-4 py-3">{t("columns.loans")}</th></> : <><th className="px-4 py-3">{t("columns.investments")}</th><th className="px-4 py-3">{t("columns.totalInvested")}</th><th className="px-4 py-3">{t("columns.activePortfolio")}</th></>}
@@ -289,7 +293,36 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                     <td className="px-4 py-3"><div className="font-medium text-foreground">{item.fullName}</div><div className="mt-0.5 max-w-[180px] truncate text-xs text-muted-foreground">{item.id}</div></td>
                     <td className="px-4 py-3"><div>{item.phoneNumber || "—"}</div><div className="max-w-[180px] truncate text-xs text-muted-foreground">{item.email || "—"}</div></td>
                     <td className="px-4 py-3"><Badge className={badgeClass(item.ekycStatus, "ekyc")}>{t(`ekyc.${item.ekycStatus}`)}</Badge></td>
-                    {kind === "borrower" && "creditScore" in item ? <><td className="px-4 py-3"><div className="font-semibold">{item.creditScore ?? "—"}</div><div className="text-xs text-muted-foreground">{item.creditRating ? <Badge className={badgeClass(item.creditRating, "credit")}>{t(`credit.${item.creditRating}`)}</Badge> : "—"}</div></td><td className="px-4 py-3 font-medium">{formatMoney(item.creditLimit)}</td><td className="px-4 py-3"><div>{item.loanCount}</div><div className="text-xs text-muted-foreground">{t("table.activeCount", { count: item.activeLoanCount })}</div></td></> : null}
+                    {kind === "borrower" && "creditScore" in item ? (
+                      <>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-foreground text-[15px] tabular-nums">
+                              {item.creditScore ?? "—"}
+                            </span>
+                            {item.creditRating ? (
+                              <>
+                                <span className="text-muted-foreground/50">/</span>
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    badgeClass(item.creditRating, "credit"),
+                                    "px-2 py-0.5 text-[10px] uppercase tracking-wider font-semibold"
+                                  )}
+                                >
+                                  {t(`credit.${item.creditRating}`)}
+                                </Badge>
+                              </>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-medium">{formatMoney(item.creditLimit)}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-foreground">{item.loanCount}</div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">{t("table.activeCount", { count: item.activeLoanCount })}</div>
+                        </td>
+                      </>
+                    ) : null}
                     {kind === "investor" && "investmentCount" in item ? <><td className="px-4 py-3 font-medium">{item.investmentCount}</td><td className="px-4 py-3 font-medium">{formatMoney(item.totalInvestedAmount)}</td><td className="px-4 py-3">{item.activeInvestmentCount}</td></> : null}
                     <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(item.createdAt)}</td>
                     <td className="px-4 py-3"><Badge className={badgeClass(item.status)}>{t(`status.${item.status}`)}</Badge></td>
