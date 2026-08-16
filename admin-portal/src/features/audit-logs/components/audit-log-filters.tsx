@@ -3,6 +3,14 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminDatePicker } from "@/components/ui/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { X } from "lucide-react";
 
 interface AuditLogFiltersProps {
@@ -46,133 +54,119 @@ export function AuditLogFilters({
   onClear,
   hasActiveFilters,
 }: AuditLogFiltersProps) {
-  const t = useTranslations("audit-logs.filters");
+  const t = useTranslations("audit-logs");
 
-  const selectClassName =
-    "h-8 min-w-[120px] rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring shrink-0";
+  const selectClassName = "h-8 min-w-[120px] shrink-0 px-2.5 text-xs";
+
+  const userOptions = [
+    ["Mai Tran", "maiTran"],
+    ["Hoang Le", "hoangLe"],
+    ["Linh Pham", "linhPham"],
+    ["Ngoc Vo", "ngocVo"],
+    ["System Risk Engine", "systemRiskEngine"],
+  ] as const;
+  const moduleOptions = [
+    ["Loans", "loans"],
+    ["eKYC", "ekyc"],
+    ["Settings", "settings"],
+    ["Users", "users"],
+    ["Risk Engine", "riskEngine"],
+    ["Permissions", "permissions"],
+    ["Transactions", "transactions"],
+    ["System", "system"],
+    ["Contracts", "contracts"],
+    ["Wallet", "wallet"],
+  ] as const;
+  const actionOptions = [
+    ["create", "create"],
+    ["update", "update"],
+    ["delete", "delete"],
+    ["approve", "approve"],
+    ["reject", "reject"],
+    ["login", "login"],
+    ["logout", "logout"],
+    ["assign", "assign"],
+    ["export", "export"],
+    ["import", "import"],
+    ["reset", "reset"],
+    ["unlock", "unlock"],
+    ["lock", "lock"],
+    ["enable", "enable"],
+    ["disable", "disable"],
+  ] as const;
+
+  const renderSelect = (
+    value: string,
+    onValueChange: (nextValue: string) => void,
+    label: string,
+    placeholder: string,
+    options: readonly (readonly [string, string])[],
+    optionNamespace: "users" | "modules" | "actions"
+  ) => (
+    <Select value={value || "__all__"} onValueChange={(nextValue) => onValueChange(nextValue === "__all__" ? "" : nextValue)}>
+      <SelectTrigger aria-label={label} className={selectClassName}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__all__">{placeholder}</SelectItem>
+        {options.map(([optionValue, optionKey]) => (
+          <SelectItem key={optionValue} value={optionValue}>
+            {t(`filters.options.${optionNamespace}.${optionKey}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 
   return (
     <div className="flex flex-wrap gap-2 items-center w-full">
-      {/* User */}
-      <select
-        aria-label={t("user")}
-        value={userFilter}
-        onChange={(e) => setUserFilter(e.target.value)}
-        className={selectClassName}
-      >
-        <option value="">{t("allUsers")}</option>
-        <option value="Mai Tran">Mai Tran</option>
-        <option value="Hoang Le">Hoang Le</option>
-        <option value="Linh Pham">Linh Pham</option>
-        <option value="Ngoc Vo">Ngoc Vo</option>
-        <option value="System Risk Engine">System Risk Engine</option>
-      </select>
-
-      {/* Module */}
-      <select
-        aria-label={t("module")}
-        value={moduleFilter}
-        onChange={(e) => setModuleFilter(e.target.value)}
-        className={selectClassName}
-      >
-        <option value="">{t("allModules")}</option>
-        <option value="Loans">Loans</option>
-        <option value="eKYC">eKYC</option>
-        <option value="Settings">Settings</option>
-        <option value="Users">Users</option>
-        <option value="Risk Engine">Risk Engine</option>
-        <option value="Permissions">Permissions</option>
-        <option value="Transactions">Transactions</option>
-        <option value="System">System</option>
-        <option value="Contracts">Contracts</option>
-        <option value="Wallet">Wallet</option>
-      </select>
-
-      {/* Action Type */}
-      <select
-        aria-label={t("actionType")}
-        value={actionFilter}
-        onChange={(e) => setActionFilter(e.target.value)}
-        className={selectClassName}
-      >
-        <option value="">{t("allActions")}</option>
-        <option value="create">Create</option>
-        <option value="update">Update</option>
-        <option value="delete">Delete</option>
-        <option value="approve">Approve</option>
-        <option value="reject">Reject</option>
-        <option value="login">Login</option>
-        <option value="logout">Logout</option>
-        <option value="assign">Assign</option>
-        <option value="export">Export</option>
-        <option value="import">Import</option>
-        <option value="reset">Reset</option>
-        <option value="unlock">Unlock</option>
-        <option value="lock">Lock</option>
-        <option value="enable">Enable</option>
-        <option value="disable">Disable</option>
-      </select>
-
-      {/* Severity */}
-      <select
-        aria-label={t("severity")}
-        value={severityFilter}
-        onChange={(e) => setSeverityFilter(e.target.value)}
-        className={selectClassName}
-      >
-        <option value="">{t("allSeverities")}</option>
-        <option value="low">Low</option>
-        <option value="medium">Medium</option>
-        <option value="high">High</option>
-        <option value="critical">Critical</option>
-      </select>
-
-      {/* Status */}
-      <select
-        aria-label={t("status")}
-        value={statusFilter}
-        onChange={(e) => setStatusFilter(e.target.value)}
-        className={selectClassName}
-      >
-        <option value="">{t("allStatuses")}</option>
-        <option value="Success">Success</option>
-        <option value="Failed">Failed</option>
-        <option value="Pending">Pending</option>
-        <option value="Cancelled">Cancelled</option>
-      </select>
+      {renderSelect(userFilter, setUserFilter, t("filters.user"), t("filters.allUsers"), userOptions, "users")}
+      {renderSelect(moduleFilter, setModuleFilter, t("filters.module"), t("filters.allModules"), moduleOptions, "modules")}
+      {renderSelect(actionFilter, setActionFilter, t("filters.actionType"), t("filters.allActions"), actionOptions, "actions")}
+      <Select value={severityFilter || "__all__"} onValueChange={(nextValue) => setSeverityFilter(nextValue === "__all__" ? "" : nextValue)}>
+        <SelectTrigger aria-label={t("filters.severity")} className={selectClassName}>
+          <SelectValue placeholder={t("filters.allSeverities")} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__all__">{t("filters.allSeverities")}</SelectItem>
+          {(["low", "medium", "high", "critical"] as const).map((severity) => (
+            <SelectItem key={severity} value={severity}>{t(`severity.${severity}`)}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={statusFilter || "__all__"} onValueChange={(nextValue) => setStatusFilter(nextValue === "__all__" ? "" : nextValue)}>
+        <SelectTrigger aria-label={t("filters.status")} className={selectClassName}>
+          <SelectValue placeholder={t("filters.allStatuses")} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__all__">{t("filters.allStatuses")}</SelectItem>
+          {(["Success", "Failed", "Pending", "Cancelled"] as const).map((status) => (
+            <SelectItem key={status} value={status}>{t(`status.${status}`)}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
       {/* IP Address */}
       <Input
-        placeholder="IP Address"
+        placeholder={t("filters.ipAddress")}
+        aria-label={t("filters.ipAddress")}
         value={ipFilter}
         onChange={(e) => setIpFilter(e.target.value)}
         className="h-8 max-w-[120px] text-xs px-2.5"
       />
 
       {/* Start Date */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        <Input
-          type="date"
-          aria-label="Start date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          className="h-8 max-w-[130px] text-xs px-2"
-        />
-        <span className="text-muted-foreground text-xs">to</span>
-        <Input
-          type="date"
-          aria-label="End date"
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-          className="h-8 max-w-[130px] text-xs px-2"
-        />
+      <div className="flex items-center gap-1.5 shrink-0" aria-label={t("filters.dateRange")}>
+        <AdminDatePicker value={startDate} onChange={setStartDate} placeholder={t("filters.startDate")} className="h-8 max-w-[130px] text-xs px-2" />
+        <span className="text-muted-foreground text-xs">{t("filters.to")}</span>
+        <AdminDatePicker value={endDate} onChange={setEndDate} placeholder={t("filters.endDate")} className="h-8 max-w-[130px] text-xs px-2" />
       </div>
 
       {/* Clear Filters */}
       {hasActiveFilters ? (
         <Button size="sm" variant="ghost" className="h-8 text-xs font-semibold gap-1" onClick={onClear}>
           <X className="h-3 w-3" />
-          {t("clear")}
+          {t("filters.clear")}
         </Button>
       ) : null}
     </div>

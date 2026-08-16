@@ -59,19 +59,19 @@ function formatMoney(value: number) {
 
 function badgeClass(value: string | null, kind: "status" | "ekyc" | "credit" = "status") {
   if (kind === "ekyc") {
-    if (value === "APPROVED") return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300";
-    if (value === "REJECTED" || value === "EXPIRED") return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300";
-    if (value === "PENDING" || value === "SUBMITTED" || value === "UNDER_REVIEW" || value === "MANUAL_REVIEW" || value === "IN_PROGRESS") return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300";
-    return "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300";
+    if (value === "APPROVED") return "border-success/30 bg-success/10 text-success";
+    if (value === "REJECTED" || value === "EXPIRED") return "border-destructive/30 bg-destructive/10 text-destructive";
+    if (value === "PENDING" || value === "SUBMITTED" || value === "UNDER_REVIEW" || value === "MANUAL_REVIEW" || value === "IN_PROGRESS") return "border-warning/30 bg-warning/10 text-warning";
+    return "border-border bg-muted text-muted-foreground";
   }
   if (kind === "credit") {
-    if (value === "GOOD" || value === "VERY_GOOD" || value === "EXCELLENT") return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300";
-    if (value === "FAIR" || value === "AVERAGE") return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300";
-    return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300";
+    if (value === "GOOD" || value === "VERY_GOOD" || value === "EXCELLENT") return "border-success/30 bg-success/10 text-success";
+    if (value === "FAIR" || value === "AVERAGE") return "border-warning/30 bg-warning/10 text-warning";
+    return "border-destructive/30 bg-destructive/10 text-destructive";
   }
-  if (value === "ACTIVE") return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300";
-  if (value === "DISABLED" || value === "SUSPENDED" || value === "LOCKED") return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300";
-  return "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300";
+  if (value === "ACTIVE") return "border-success/30 bg-success/10 text-success";
+  if (value === "DISABLED" || value === "SUSPENDED" || value === "LOCKED") return "border-destructive/30 bg-destructive/10 text-destructive";
+  return "border-border bg-muted text-muted-foreground";
 }
 
 function TableSkeleton({ kind }: { kind: CustomerKind }) {
@@ -146,18 +146,18 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
     if (kind === "borrower") {
       const summary = data?.summary as BorrowerSummary | undefined;
       return [
-        { icon: Users, label: t("borrower.summary.total"), value: summary?.totalBorrowers ?? 0, className: "border-l-4 border-l-violet-500 bg-violet-50/40 dark:bg-violet-950/20" },
-        { icon: ShieldCheck, label: t("borrower.summary.approved"), value: summary?.ekycApproved ?? 0, className: "border-l-4 border-l-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20" },
-        { icon: Filter, label: t("borrower.summary.incomplete"), value: summary?.ekycIncomplete ?? 0, className: "border-l-4 border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/20" },
-        { icon: BriefcaseBusiness, label: t("borrower.summary.activeLoans"), value: summary?.activeBorrowers ?? 0, className: "border-l-4 border-l-blue-500 bg-blue-50/40 dark:bg-blue-950/20" },
+        { icon: Users, label: t("borrower.summary.total"), value: summary?.totalBorrowers ?? 0, className: "border-l-4 border-l-primary bg-primary/5" },
+        { icon: ShieldCheck, label: t("borrower.summary.approved"), value: summary?.ekycApproved ?? 0, className: "border-l-4 border-l-success bg-success/5" },
+        { icon: Filter, label: t("borrower.summary.incomplete"), value: summary?.ekycIncomplete ?? 0, className: "border-l-4 border-l-warning bg-warning/5" },
+        { icon: BriefcaseBusiness, label: t("borrower.summary.activeLoans"), value: summary?.activeBorrowers ?? 0, className: "border-l-4 border-l-info bg-info/5" },
       ];
     }
     const summary = data?.summary as InvestorSummary | undefined;
     return [
-      { icon: PiggyBank, label: t("investor.summary.total"), value: summary?.totalInvestors ?? 0, className: "border-l-4 border-l-violet-500 bg-violet-50/40 dark:bg-violet-950/20" },
-      { icon: ShieldCheck, label: t("investor.summary.approved"), value: summary?.ekycApproved ?? 0, className: "border-l-4 border-l-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20" },
-      { icon: Users, label: t("investor.summary.active"), value: summary?.activeAccounts ?? 0, className: "border-l-4 border-l-blue-500 bg-blue-50/40 dark:bg-blue-950/20" },
-      { icon: CircleDollarSign, label: t("investor.summary.totalValue"), value: formatMoney(summary?.totalInvestedAmount ?? 0), className: "border-l-4 border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/20" },
+      { icon: PiggyBank, label: t("investor.summary.total"), value: summary?.totalInvestors ?? 0, className: "border-l-4 border-l-primary bg-primary/5" },
+      { icon: ShieldCheck, label: t("investor.summary.approved"), value: summary?.ekycApproved ?? 0, className: "border-l-4 border-l-success bg-success/5" },
+      { icon: Users, label: t("investor.summary.active"), value: summary?.activeAccounts ?? 0, className: "border-l-4 border-l-info bg-info/5" },
+      { icon: CircleDollarSign, label: t("investor.summary.totalValue"), value: formatMoney(summary?.totalInvestedAmount ?? 0), className: "border-l-4 border-l-warning bg-warning/5" },
     ];
   }, [data?.summary, kind, t]);
 
@@ -276,20 +276,19 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {error ? <div className="flex min-h-0 flex-1 items-center justify-center"><ErrorState message={error} onAction={() => void load()} actionLabel={t("actions.retry")} /></div> : null}
       {loading && !data ? <TableSkeleton kind={kind} /> : !error && data?.items?.length ? (
-        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
           <div className="min-h-0 flex-1 overflow-auto scrollbar-thin">
             <table className={cn(
-              "w-full min-w-[980px] text-sm",
-              data.items.length === PAGE_SIZE && "h-full"
+              "h-full w-full min-w-[980px] text-sm"
             )}>
-              <thead className="border-b border-border bg-muted/35 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr>
+              <thead className="border-b border-border bg-primary-soft/45 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"><tr>
                 <th className="px-4 py-3">{t("columns.name")}</th><th className="px-4 py-3">{t("columns.contact")}</th><th className="px-4 py-3">{t("columns.ekyc")}</th>
                 {kind === "borrower" ? <><th className="px-4 py-3">{t("columns.credit")}</th><th className="px-4 py-3">{t("columns.limit")}</th><th className="px-4 py-3">{t("columns.loans")}</th></> : <><th className="px-4 py-3">{t("columns.investments")}</th><th className="px-4 py-3">{t("columns.totalInvested")}</th><th className="px-4 py-3">{t("columns.activePortfolio")}</th></>}
                 <th className="px-4 py-3">{t("columns.joined")}</th><th className="px-4 py-3">{t("columns.status")}</th><th className="px-4 py-3 text-right">{t("columns.actions")}</th>
               </tr></thead>
               <tbody className="divide-y divide-border">
                 {data.items.map((item: BorrowerListItem | InvestorListItem) => (
-                  <tr className="transition-colors hover:bg-muted/25" key={item.id}>
+                  <tr className="transition-colors hover:bg-primary-soft/25" key={item.id}>
                     <td className="px-4 py-3"><div className="font-medium text-foreground">{item.fullName}</div><div className="mt-0.5 max-w-[180px] truncate text-xs text-muted-foreground">{item.id}</div></td>
                     <td className="px-4 py-3"><div>{item.phoneNumber || "—"}</div><div className="max-w-[180px] truncate text-xs text-muted-foreground">{item.email || "—"}</div></td>
                     <td className="px-4 py-3"><Badge className={badgeClass(item.ekycStatus, "ekyc")}>{t(`ekyc.${item.ekycStatus}`)}</Badge></td>
@@ -335,7 +334,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
           <div className="flex shrink-0 flex-col gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>{t("pagination.summary", { page, totalPages, total })}</span><div className="flex items-center gap-1"><Button size="icon" variant="outline" disabled={page <= 1 || loading} onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}><ChevronLeft className="h-4 w-4" /></Button><span className="px-2 text-xs font-medium">{page} / {totalPages}</span><Button size="icon" variant="outline" disabled={page >= totalPages || loading} onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}><ChevronRight className="h-4 w-4" /></Button></div></div>
         </Card>
       ) : !error && !loading && data ? (
-        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-8"><EmptyState message={t("empty")} /></div>
           <div className="flex shrink-0 flex-col gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>{t("pagination.summary", { page, totalPages, total })}</span><div className="flex items-center gap-1"><Button size="icon" variant="outline" disabled><ChevronLeft className="h-4 w-4" /></Button><span className="px-2 text-xs font-medium">{page} / {totalPages}</span><Button size="icon" variant="outline" disabled><ChevronRight className="h-4 w-4" /></Button></div></div>
         </Card>

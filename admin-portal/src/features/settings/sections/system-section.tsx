@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { SectionCard } from "@/components/cards/section-card";
-import { Badge } from "@/components/ui/badge";
 import { Cpu, Server, Terminal, CalendarDays, Activity } from "lucide-react";
 
 export function SystemSection() {
@@ -12,7 +11,7 @@ export function SystemSection() {
     <SectionCard title={t("system.title")} description={t("system.description")}>
       <div className="space-y-4 max-w-xl">
         <div className="flex items-center gap-3 border-b border-border pb-3">
-          <div className="p-2 rounded-lg bg-success/10 text-success">
+          <div className="rounded-[var(--radius-sm)] bg-success/10 p-2 text-success">
             <Activity className="h-5 w-5" />
           </div>
           <div>
@@ -21,7 +20,7 @@ export function SystemSection() {
             </p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="h-2 w-2 rounded-full bg-success animate-pulse" />
-              <span className="text-sm font-semibold">{t("system.running")} (Healthy)</span>
+              <span className="text-sm font-semibold">{t("system.running")}</span>
             </div>
           </div>
         </div>

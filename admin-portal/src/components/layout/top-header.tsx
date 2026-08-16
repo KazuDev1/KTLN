@@ -35,7 +35,7 @@ export function TopHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border-subtle bg-background/90 px-4 backdrop-blur-md lg:px-6">
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Trigger asChild>
           <Button aria-label={t("header.openNavigation")} className="lg:hidden" size="icon" variant="ghost">

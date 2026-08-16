@@ -35,7 +35,6 @@ function severityConfig(severity: AuditSeverity) {
 
 export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps) {
   const t = useTranslations("audit-logs");
-  const tCommon = useTranslations("common");
 
   if (!log) return null;
 
@@ -47,7 +46,7 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs transition-opacity duration-300" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/35 backdrop-blur-xs transition-opacity duration-300" />
         <DialogPrimitive.Content className="fixed right-0 top-0 bottom-0 z-50 h-full w-full max-w-lg border-l border-border bg-card shadow-2xl focus:outline-none flex flex-col transition-transform duration-300 animate-in slide-in-from-right">
           
           {/* Header */}

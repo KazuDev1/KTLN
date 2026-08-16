@@ -31,7 +31,48 @@
     "allModules": "Tất cả phân hệ",
     "allActions": "Tất cả thao tác",
     "allSeverities": "Tất cả mức độ",
-    "allStatuses": "Tất cả trạng thái"
+    "allStatuses": "Tất cả trạng thái",
+    "startDate": "Ngày bắt đầu",
+    "endDate": "Ngày kết thúc",
+    "to": "đến",
+    "options": {
+      "users": {
+        "maiTran": "Mai Tran",
+        "hoangLe": "Hoàng Lê",
+        "linhPham": "Linh Phạm",
+        "ngocVo": "Ngọc Võ",
+        "systemRiskEngine": "Bộ máy rủi ro"
+      },
+      "modules": {
+        "loans": "Khoản vay",
+        "ekyc": "eKYC",
+        "settings": "Cài đặt",
+        "users": "Người dùng",
+        "riskEngine": "Bộ máy rủi ro",
+        "permissions": "Quyền",
+        "transactions": "Giao dịch",
+        "system": "Hệ thống",
+        "contracts": "Hợp đồng",
+        "wallet": "Ví"
+      },
+      "actions": {
+        "create": "Tạo",
+        "update": "Cập nhật",
+        "delete": "Xóa",
+        "approve": "Phê duyệt",
+        "reject": "Từ chối",
+        "login": "Đăng nhập",
+        "logout": "Đăng xuất",
+        "assign": "Gán",
+        "export": "Xuất",
+        "import": "Nhập",
+        "reset": "Đặt lại",
+        "unlock": "Mở khóa",
+        "lock": "Khóa",
+        "enable": "Bật",
+        "disable": "Tắt"
+      }
+    }
   },
   "columns": {
     "timestamp": "Thời gian",
@@ -80,6 +121,12 @@
     "medium": "Trung bình",
     "high": "Cao",
     "critical": "Nghiêm trọng"
+  },
+  "table": {
+    "title": "Nhật ký hoạt động quản trị",
+    "description": "Tìm kiếm và sắp xếp nhật ký theo người dùng, phân hệ và mức độ.",
+    "exportInProgress": "Đang xuất {format}",
+    "synchronized": "Đã đồng bộ nhật ký kiểm toán"
   },
   "status": {
     "Success": "Thành công",

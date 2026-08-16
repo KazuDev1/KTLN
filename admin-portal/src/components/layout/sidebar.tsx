@@ -21,7 +21,7 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "group relative hidden h-screen shrink-0 border-r border-border bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:flex lg:flex-col transition-all duration-300",
+        "group relative hidden h-screen shrink-0 border-r border-border-subtle bg-sidebar text-sidebar-foreground transition-[width] duration-300 lg:sticky lg:top-0 lg:flex lg:flex-col",
         collapsed ? "w-[72px]" : "w-72",
       )}
     >
@@ -31,9 +31,9 @@ export function Sidebar({
       <button
         onClick={onToggle}
         className={cn(
-          "absolute top-4 -right-3 z-50 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-sidebar text-sidebar-foreground shadow-md transition-all duration-200",
+          "absolute top-5 -right-3 z-50 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-sidebar text-sidebar-foreground shadow-xs transition-all duration-200",
           "opacity-0 group-hover:opacity-100 focus:opacity-100",
-          "hover:scale-105 hover:border-cyan-500/35 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_8px_rgba(6,182,212,0.20)]",
+          "hover:scale-105 hover:border-primary/35 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-sm",
         )}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
       >
@@ -70,9 +70,9 @@ function SidebarContent({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center justify-between px-3">
+      <div className="flex h-16 items-center justify-between px-3">
         <Link className="flex items-center gap-2" href="/">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-sidebar-primary text-sidebar-primary-foreground shadow-xs">
             <Landmark className="h-5 w-5" />
           </span>
           {!collapsed ? (
@@ -105,7 +105,7 @@ function SidebarContent({
                   {item.children?.length ? (
                     <Collapsible.Root>
                       <Collapsible.Trigger asChild>
-                        <button className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-sidebar-accent">
+                          <button className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                           <item.icon className="h-4 w-4" />
                           {!collapsed ? (
                             <>
@@ -119,9 +119,9 @@ function SidebarContent({
                   ) : (
                     <Link
                       className={cn(
-                        "flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-sidebar-accent",
+                        "group flex items-center gap-2 rounded-[var(--radius-sm)] border border-transparent px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         pathname === item.href &&
-                          "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+                          "border-primary/10 bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-xs",
                       )}
                       href={item.href}
                     >

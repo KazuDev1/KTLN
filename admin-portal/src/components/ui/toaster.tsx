@@ -15,13 +15,11 @@ export function Toaster() {
       theme={resolvedTheme === "light" ? "light" : "dark"}
       toastOptions={{
         classNames: {
-          closeButton:
-            "border-white/10 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white",
-          description: "text-sm leading-5 text-slate-400",
-          icon: "text-cyan-200",
-          title: "text-sm font-semibold text-slate-50",
-          toast:
-            "rounded-lg border border-white/12 bg-slate-950/95 text-slate-100 shadow-[0_18px_60px_rgba(2,8,23,0.34)] backdrop-blur-xl",
+          closeButton: "border-border bg-muted text-muted-foreground hover:bg-primary-soft hover:text-foreground",
+          description: "text-sm leading-5 text-muted-foreground",
+          icon: "text-primary",
+          title: "text-sm font-semibold text-foreground",
+          toast: "rounded-[var(--radius-lg)] border border-border bg-card text-card-foreground shadow-[var(--shadow-md)]",
         },
       }}
     />

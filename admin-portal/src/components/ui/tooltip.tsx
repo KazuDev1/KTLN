@@ -15,7 +15,7 @@ export function TooltipContent({
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         className={cn(
-          "z-50 rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm",
+          "z-50 rounded-[var(--radius-sm)] border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-[var(--shadow-sm)]",
           className,
         )}
         sideOffset={6}

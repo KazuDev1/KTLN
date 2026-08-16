@@ -32,12 +32,12 @@ function valueOrDash(value: unknown) {
 }
 
 function statusClass(value: string | null | undefined, kind: "status" | "ekyc" = "status") {
-  if (kind === "ekyc" && value === "APPROVED") return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300";
-  if (kind === "ekyc" && (value === "REJECTED" || value === "EXPIRED")) return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300";
-  if (kind === "ekyc" && value !== "NOT_STARTED") return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300";
-  if (value === "ACTIVE" || value === "COMPLETED" || value === "APPROVED") return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300";
-  if (value === "REJECTED" || value === "CANCELLED" || value === "FAILED" || value === "DISABLED") return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300";
-  return "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300";
+  if (kind === "ekyc" && value === "APPROVED") return "border-success/30 bg-success/10 text-success";
+  if (kind === "ekyc" && (value === "REJECTED" || value === "EXPIRED")) return "border-destructive/30 bg-destructive/10 text-destructive";
+  if (kind === "ekyc" && value !== "NOT_STARTED") return "border-warning/30 bg-warning/10 text-warning";
+  if (value === "ACTIVE" || value === "COMPLETED" || value === "APPROVED") return "border-success/30 bg-success/10 text-success";
+  if (value === "REJECTED" || value === "CANCELLED" || value === "FAILED" || value === "DISABLED") return "border-destructive/30 bg-destructive/10 text-destructive";
+  return "border-border bg-muted text-muted-foreground";
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
@@ -62,7 +62,7 @@ function EkycCard({ t, ekyc }: { t: (key: string) => string; ekyc: EkycDetail | 
 function FineractCard({ t, data }: { t: (key: string) => string; data: BorrowerDetail["fineract"] }) {
   return <div className="space-y-4">
     {data.client ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><Metric label={t("detail.clientId")} value={data.client.clientId} /><Metric label={t("detail.accountNo")} value={valueOrDash(data.client.accountNo)} /><Metric label={t("detail.clientStatus")} value={data.client.status} /><Metric label={t("detail.syncStatus")} value={data.client.syncStatus} /></div> : <EmptyState message={t("detail.noData")} />}
-    {data.savingsAccounts.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">{t("detail.accountNo")}</th><th className="px-3 py-2">{t("detail.bankName")}</th><th className="px-3 py-2">{t("detail.currency")}</th><th className="px-3 py-2">{t("detail.clientStatus")}</th><th className="px-3 py-2">{t("detail.default")}</th></tr></thead><tbody className="divide-y divide-border">{data.savingsAccounts.map((account) => <tr key={account.id}><td className="px-3 py-2">{valueOrDash(account.accountNo)}</td><td className="px-3 py-2">{valueOrDash(account.bankName)}</td><td className="px-3 py-2">{valueOrDash(account.currency)}</td><td className="px-3 py-2"><Badge className={statusClass(account.status)}>{account.status}</Badge></td><td className="px-3 py-2">{account.isDefault ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : "—"}</td></tr>)}</tbody></table></div> : null}
+    {data.savingsAccounts.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="border-b border-border bg-primary-soft/45 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">{t("detail.accountNo")}</th><th className="px-3 py-2">{t("detail.bankName")}</th><th className="px-3 py-2">{t("detail.currency")}</th><th className="px-3 py-2">{t("detail.clientStatus")}</th><th className="px-3 py-2">{t("detail.default")}</th></tr></thead><tbody className="divide-y divide-border">{data.savingsAccounts.map((account) => <tr className="transition-colors hover:bg-primary-soft/25" key={account.id}><td className="px-3 py-2">{valueOrDash(account.accountNo)}</td><td className="px-3 py-2">{valueOrDash(account.bankName)}</td><td className="px-3 py-2">{valueOrDash(account.currency)}</td><td className="px-3 py-2"><Badge className={statusClass(account.status)}>{account.status}</Badge></td><td className="px-3 py-2">{account.isDefault ? <CheckCircle2 className="h-4 w-4 text-success" /> : "—"}</td></tr>)}</tbody></table></div> : null}
   </div>;
 }
 

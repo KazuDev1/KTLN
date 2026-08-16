@@ -4,6 +4,7 @@
       "approve": "Phê duyệt",
       "reject": "Từ chối",
       "requestReupload": "Yêu cầu tải lại",
+      "claim": "Nhận xử lý",
       "more": "Thao tác khác",
       "zoom": "Phóng to",
       "rotate": "Xoay",
@@ -184,11 +185,13 @@
       "filter": "B\u1ed9 l\u1ecdc",
       "more": "Thao t\u00e1c kh\u00e1c",
       "review": "Chi tiết",
+      "refresh": "L\u00e0m m\u1edbi",
       "viewUser": "Xem ng\u01b0\u1eddi d\u00f9ng"
     },
     "columns": {
       "actions": "Thao t\u00e1c",
       "applicantName": "T\u00ean ng\u01b0\u1eddi n\u1ed9p",
+      "citizenId": "S\u1ed1 CCCD",
       "assignedReviewer": "Ng\u01b0\u1eddi duy\u1ec7t",
       "avatar": "Avatar",
       "documentType": "Lo\u1ea1i gi\u1ea5y t\u1edd",

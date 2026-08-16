@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { useTranslations } from "next-intl";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { MetricCard } from "@/components/cards/metric-card";
 import { SectionCard } from "@/components/cards/section-card";
 import { DataTable } from "@/components/data-table/data-table";
@@ -45,7 +45,6 @@ function severityBadge(severity: AuditSeverity) {
 
 export function AuditLogTable() {
   const t = useTranslations("audit-logs");
-  const tCommon = useTranslations("common");
 
   // Filters State
   const [userFilter, setUserFilter] = useState("");
@@ -115,7 +114,7 @@ export function AuditLogTable() {
   // Exporters
   const handleExport = (format: "CSV" | "Excel") => {
     appToast.success({
-      title: `${format} Export In Progress`,
+      title: t("table.exportInProgress", { format }),
       description: `Saving ${filteredLogs.length} audit trail rows as system_${format.toLowerCase()}_extract.bin`,
     });
   };
@@ -124,7 +123,7 @@ export function AuditLogTable() {
     setIsLoading(true);
     setTimeout(() => {
       setIsLoading(false);
-      appToast.success({ title: "Audit Trail Synchronized" });
+      appToast.success({ title: t("table.synchronized") });
     }, 800);
   };
 
@@ -301,7 +300,7 @@ export function AuditLogTable() {
       </div>
 
       {/* Data Table */}
-      <SectionCard description="Search and sort compliance logs by users, modules, and severities." title="Admin Activities Trail">
+      <SectionCard description={t("table.description")} title={t("table.title")}>
         <DataTable
           columns={columns}
           data={filteredLogs}

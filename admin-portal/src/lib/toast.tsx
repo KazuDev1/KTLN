@@ -30,12 +30,12 @@ function showToast(
 ) {
   const iconClassName =
     variant === "success"
-      ? "h-4 w-4 text-cyan-200"
+      ? "h-4 w-4 text-success"
       : variant === "warning"
-        ? "h-4 w-4 text-blue-200"
+        ? "h-4 w-4 text-warning"
         : variant === "info"
-          ? "h-4 w-4 text-slate-200"
-          : "h-4 w-4 text-red-300";
+          ? "h-4 w-4 text-info"
+          : "h-4 w-4 text-destructive";
 
   const icon =
     variant === "success" ? (
@@ -60,12 +60,12 @@ export const appToast = {
   network: (payload: ToastPayload) =>
     toast(payload.title, {
       description: payload.description,
-      icon: <WifiOff className="h-4 w-4 text-slate-200" />,
+      icon: <WifiOff className="h-4 w-4 text-info" />,
     }),
   sessionExpired: (payload: ToastPayload) =>
     toast(payload.title, {
       description: payload.description,
-      icon: <Clock3 className="h-4 w-4 text-blue-200" />,
+      icon: <Clock3 className="h-4 w-4 text-warning" />,
     }),
   success: (payload: ToastPayload) => showToast("success", payload),
   warning: (payload: ToastPayload) => showToast("warning", payload),
