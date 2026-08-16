@@ -1,41 +1,28 @@
 {
+  "title": "Dashboard",
+  "description": "Overview of the P2P Lending platform operations.",
   "actions": {
-    "reviewFoundation": "Review foundation"
+    "refresh": "Refresh"
   },
-  "description": "Reusable interface foundation for the P2P lending admin portal. Business dashboards and lending pages are intentionally out of scope.",
-  "eyebrow": "Foundation",
   "metrics": {
-    "apiLabel": "API surface",
-    "apiTrend": "Central client",
-    "apiValue": "/api/v1",
-    "navigationLabel": "Permission-ready navigation",
-    "navigationTrend": "Config driven",
-    "navigationValue": "Ready",
-    "statusLabel": "Status mapping",
-    "statusTrend": "Single source",
-    "statusValue": "11 states",
-    "themeLabel": "Theme tokens",
-    "themeTrend": "Light and dark",
-    "themeValue": "Semantic"
+    "totalBorrowers": "Total Borrowers",
+    "totalInvestors": "Total Investors",
+    "pendingLoans": "Pending Review",
+    "activeLoans": "Active Loans"
   },
-  "records": {
-    "creditOperations": "Credit Operations",
-    "riskReview": "Risk Review",
-    "financeControl": "Finance Control"
+  "sections": {
+    "needsAttention": "Needs Attention",
+    "recentLoans": "Recent Applications"
   },
-  "summary": {
-    "routeProtection": "Route protection",
-    "routeProtectionText": "Access token, refresh token, 401 and 403 handling are prepared in the auth foundation without binding the UI to a hard-coded role.",
-    "statusLanguage": "Status language"
+  "attention": {
+    "pendingReview": "Pending Review",
+    "pendingEkyc": "Pending eKYC",
+    "highRisk": "High AI Risk"
   },
-  "table": {
-    "amount": "Amount",
-    "owner": "Owner",
-    "reference": "Reference",
-    "searchPlaceholder": "Search foundation records...",
-    "status": "Status",
-    "title": "DataTable foundation",
-    "description": "Search, sort, pagination, filters, bulk actions and table states are centralized here."
+  "loans": {
+    "viewAll": "View all applications"
   },
-  "title": "UI System Foundation"
+  "empty": {
+    "noRecentLoans": "No pending applications."
+  }
 }

@@ -43,6 +43,16 @@ export function getLoanReviewSummary(token: string) {
   });
 }
 
+export function requestLoanRiskAssessment(token: string, id: string) {
+  return apiRequest<LoanReviewDetail>(
+    `/api/v1/staff/loans/${encodeURIComponent(id)}/risk-assessment`,
+    {
+      method: "POST",
+      accessToken: token,
+    },
+  );
+}
+
 export function approveLoanReview(token: string, id: string) {
   return apiRequest<LoanReviewItem>(`/api/v1/staff/loans/${encodeURIComponent(id)}/approve`, {
     method: "POST",

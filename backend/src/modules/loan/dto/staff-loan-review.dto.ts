@@ -161,6 +161,8 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     modelVersion: string | null;
     scoredAt: Date | null;
     scoringStatus: string | null;
+    scoringFailureCode: string | null;
+    predictedStatus: 0 | 1 | null;
   };
   repaymentPreview: {
     source: 'FINERACT';

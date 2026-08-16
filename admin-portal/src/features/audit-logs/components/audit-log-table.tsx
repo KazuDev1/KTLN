@@ -7,7 +7,6 @@ import { MetricCard } from "@/components/cards/metric-card";
 import { SectionCard } from "@/components/cards/section-card";
 import { DataTable } from "@/components/data-table/data-table";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/layout/page-header";
 import { StatusBadge } from "@/components/status/status-badge";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -141,6 +140,11 @@ export function AuditLogTable() {
   const columns = useMemo<ColumnDef<AuditLogEntry>[]>(
     () => [
       {
+        id: "stt",
+        cell: ({ row }) => <span className="font-mono text-xs text-muted-foreground font-medium">{row.index + 1}</span>,
+        header: "STT",
+      },
+      {
         accessorKey: "timestamp",
         cell: ({ row }) => <span className="font-mono text-xs whitespace-nowrap">{row.original.timestamp}</span>,
         header: t("columns.timestamp"),
@@ -214,6 +218,7 @@ export function AuditLogTable() {
         cell: ({ row }) => (
           <Button
             size="sm"
+            variant="outline"
             onClick={() => {
               setSelectedLog(row.original);
               setIsDrawerOpen(true);
@@ -229,54 +234,50 @@ export function AuditLogTable() {
   );
 
   const filterToolbar = (
-    <AuditLogFilters
-      userFilter={userFilter}
-      setUserFilter={setUserFilter}
-      moduleFilter={moduleFilter}
-      setModuleFilter={setModuleFilter}
-      actionFilter={actionFilter}
-      setActionFilter={setActionFilter}
-      severityFilter={severityFilter}
-      setSeverityFilter={setSeverityFilter}
-      statusFilter={statusFilter}
-      setStatusFilter={setStatusFilter}
-      ipFilter={ipFilter}
-      setIpFilter={setIpFilter}
-      startDate={startDate}
-      setStartDate={setStartDate}
-      endDate={endDate}
-      setEndDate={setEndDate}
-      onClear={handleClearFilters}
-      hasActiveFilters={hasActiveFilters}
-    />
+    <div className="flex flex-col gap-2.5 w-full">
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
+        <AuditLogFilters
+          userFilter={userFilter}
+          setUserFilter={setUserFilter}
+          moduleFilter={moduleFilter}
+          setModuleFilter={setModuleFilter}
+          actionFilter={actionFilter}
+          setActionFilter={setActionFilter}
+          severityFilter={severityFilter}
+          setSeverityFilter={setSeverityFilter}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          ipFilter={ipFilter}
+          setIpFilter={setIpFilter}
+          startDate={startDate}
+          setStartDate={setStartDate}
+          endDate={endDate}
+          setEndDate={setEndDate}
+          onClear={handleClearFilters}
+          hasActiveFilters={hasActiveFilters}
+        />
+        <div className="flex items-center gap-2 shrink-0">
+          <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={handleRefresh}>
+            <RefreshCw className={cn("h-3.5 w-3.5", isLoading && "animate-spin")} />
+            {t("actions.refresh")}
+          </Button>
+          <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={() => handleExport("CSV")}>
+            <Download className="h-3.5 w-3.5" />
+            CSV
+          </Button>
+          <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={() => handleExport("Excel")}>
+            <Download className="h-3.5 w-3.5" />
+            Excel
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 
   return (
-    <PageContainer className="max-w-none space-y-6 px-3 sm:px-4 md:px-5 xl:px-6 2xl:px-8">
-      <PageHeader
-        actions={
-          <>
-            <Button size="sm" variant="outline" className="gap-2" onClick={handleRefresh}>
-              <RefreshCw className="h-4 w-4" />
-              {t("actions.refresh")}
-            </Button>
-            <Button size="sm" variant="outline" className="gap-2" onClick={() => handleExport("CSV")}>
-              <Download className="h-4 w-4" />
-              {t("actions.exportCsv")}
-            </Button>
-            <Button size="sm" variant="outline" className="gap-2" onClick={() => handleExport("Excel")}>
-              <Download className="h-4 w-4" />
-              {t("actions.exportExcel")}
-            </Button>
-          </>
-        }
-        description={t("subtitle")}
-        eyebrow={`${t("breadcrumbs.administration")} / ${t("breadcrumbs.auditLogs")}`}
-        title={t("title")}
-      />
-
+    <PageContainer className="max-w-none gap-4 px-3 sm:px-4 md:px-5 xl:px-6 2xl:px-8 flex min-h-0 flex-1 flex-col">
       {/* KPI Cards */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-4 shrink-0">
         <MetricCard
           icon={<Activity className="h-4 w-4 text-info" />}
           label={t("kpis.todayActivities")}
@@ -300,7 +301,7 @@ export function AuditLogTable() {
       </div>
 
       {/* Data Table */}
-      <SectionCard description={t("table.description")} title={t("table.title")}>
+      <SectionCard title={t("table.title")} description={t("table.description")}>
         <DataTable
           columns={columns}
           data={filteredLogs}
@@ -309,6 +310,7 @@ export function AuditLogTable() {
           filterClassName="xl:flex-nowrap"
           toolbarClassName="xl:flex-wrap xl:gap-3 flex-col items-stretch md:items-stretch lg:flex-row lg:items-center"
           tableClassName="min-w-[1360px] xl:min-w-full"
+          pageSize={10}
         />
       </SectionCard>
 

@@ -1,16 +1,25 @@
+"""Offline data preparation for analysis only.
+
+This script intentionally does not write runtime ``models/`` artifacts. Only
+``train.py`` may create the model, encoder and deployable metadata together.
+"""
+
 import json
 from pathlib import Path
 
-import joblib
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder
 
-ROOT = Path(__file__).resolve().parents[1]
-EXCHANGE_RATE = 25000
-OHE_COLUMNS = ["person_home_ownership", "loan_intent"]
+try:
+    from .preprocessing_contract import OHE_COLUMNS, build_preprocessing_metadata
+except ImportError:
+    from preprocessing_contract import OHE_COLUMNS, build_preprocessing_metadata
 
-def prepare_raw_data(df):
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def prepare_raw_data(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df = df[(df["person_emp_length"] <= 60) & (df["person_age"] <= 100)]
     df["cb_person_default_on_file"] = df["cb_person_default_on_file"].map({"N": 0, "Y": 1})
@@ -18,70 +27,64 @@ def prepare_raw_data(df):
     return df.dropna(subset=["loan_status"])
 
 
-def load_raw_data():
-    return prepare_raw_data(pd.read_csv(ROOT / "data/raw/credit_risk_dataset.csv"))
+def load_raw_data() -> pd.DataFrame:
+    return prepare_raw_data(pd.read_csv(ROOT / "data" / "raw" / "credit_risk_dataset.csv"))
 
-def fit_transform(train_df, test_df):
-    X_train = train_df.drop(columns=["loan_status", "loan_grade"], errors="ignore").copy()
-    X_test = test_df.drop(columns=["loan_status", "loan_grade"], errors="ignore").copy()
+
+def fit_transform(train_df: pd.DataFrame, test_df: pd.DataFrame):
+    x_train = train_df.drop(columns=["loan_status", "loan_grade"], errors="ignore").copy()
+    x_test = test_df.drop(columns=["loan_status", "loan_grade"], errors="ignore").copy()
     y_train = train_df["loan_status"].astype(int)
     y_test = test_df["loan_status"].astype(int)
 
-    print("5. Dien gia tri khuyet...")
-    rate_median = float(X_train["loan_int_rate"].median())
-    X_train["loan_int_rate"] = X_train["loan_int_rate"].fillna(rate_median)
-    X_test["loan_int_rate"] = X_test["loan_int_rate"].fillna(rate_median)
+    rate_median = float(x_train["loan_int_rate"].median())
+    x_train["loan_int_rate"] = x_train["loan_int_rate"].fillna(rate_median)
+    x_test["loan_int_rate"] = x_test["loan_int_rate"].fillna(rate_median)
 
     ohe = OneHotEncoder(drop="first", sparse_output=False, handle_unknown="ignore")
-    ohe.fit(X_train[OHE_COLUMNS])
+    ohe.fit(x_train[OHE_COLUMNS])
     encoded_train = pd.DataFrame(
-        ohe.transform(X_train[OHE_COLUMNS]),
+        ohe.transform(x_train[OHE_COLUMNS]),
         columns=ohe.get_feature_names_out(OHE_COLUMNS),
-        index=X_train.index,
+        index=x_train.index,
     )
     encoded_test = pd.DataFrame(
-        ohe.transform(X_test[OHE_COLUMNS]),
+        ohe.transform(x_test[OHE_COLUMNS]),
         columns=ohe.get_feature_names_out(OHE_COLUMNS),
-        index=X_test.index,
+        index=x_test.index,
     )
-    X_train_final = pd.concat([X_train.drop(columns=OHE_COLUMNS), encoded_train], axis=1)
-    X_test_final = pd.concat([X_test.drop(columns=OHE_COLUMNS), encoded_test], axis=1)
+    x_train_final = pd.concat([x_train.drop(columns=OHE_COLUMNS), encoded_train], axis=1)
+    x_test_final = pd.concat([x_test.drop(columns=OHE_COLUMNS), encoded_test], axis=1)
+    return x_train_final, x_test_final, y_train, y_test, ohe, rate_median
 
-    return X_train_final, X_test_final, y_train, y_test, ohe, rate_median
 
-
-def main():
-    print("1. Dang doc du lieu goc...")
+def main() -> None:
     df = load_raw_data()
     train_df, test_df = train_test_split(
         df, test_size=0.2, random_state=42, stratify=df["loan_status"]
     )
-    X_train, X_test, y_train, y_test, ohe, rate_median = fit_transform(train_df, test_df)
+    x_train, x_test, y_train, y_test, _, rate_median = fit_transform(train_df, test_df)
 
-    processed_dir = ROOT / "data/processed"
-    models_dir = ROOT / "models"
+    processed_dir = ROOT / "data" / "processed"
     processed_dir.mkdir(parents=True, exist_ok=True)
-    models_dir.mkdir(parents=True, exist_ok=True)
-    train_export = X_train.copy()
+    train_export = x_train.copy()
     train_export["loan_status"] = y_train
-    test_export = X_test.copy()
+    test_export = x_test.copy()
     test_export["loan_status"] = y_test
     train_export.to_csv(processed_dir / "credit_train_final.csv", index=False)
     test_export.to_csv(processed_dir / "credit_test_final.csv", index=False)
-    joblib.dump(ohe, models_dir / "ohe_encoder.joblib")
-    metadata = {
-        "feature_names": list(X_train.columns),
-        "rate_median": rate_median,
-    }
-    metadata_path = models_dir / "preprocessing_metadata.json"
-    if metadata_path.exists():
-        with open(metadata_path, "r", encoding="utf-8") as file:
-            existing_metadata = json.load(file)
-        if "xgboost_threshold" in existing_metadata:
-            metadata["xgboost_threshold"] = existing_metadata["xgboost_threshold"]
-    with open(models_dir / "preprocessing_metadata.json", "w", encoding="utf-8") as file:
-        json.dump(metadata, file, ensure_ascii=False, indent=4)
-    print("-> Da xu ly xong du lieu va luu vao data/processed/")
+    (processed_dir / "preprocessing_metadata.json").write_text(
+        json.dumps(
+            build_preprocessing_metadata(
+                feature_names=list(x_train.columns),
+                rate_median=rate_median,
+            ),
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    print("Prepared analysis datasets in data/processed/. Run train.py for deployable artifacts.")
 
 
 if __name__ == "__main__":

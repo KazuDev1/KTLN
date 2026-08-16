@@ -366,6 +366,13 @@ export function ProfileScreen() {
       label: t('banking.linkedBank'),
       onPress: () => router.push('/wallet'),
     },
+    {
+      icon: <CircleDollarSign color="#6B7280" size={iconSizes.lg} />,
+      label: t('riskProfile.entryPoint'),
+      // Expo's generated route types are refreshed by the Metro route scanner;
+      // keep this explicit route available to the current TypeScript build too.
+      onPress: () => router.push('/profile/financial-risk' as never),
+    },
   ];
 
   const [isLoading, setIsLoading] = useState(true);

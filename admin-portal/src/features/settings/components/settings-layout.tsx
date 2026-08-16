@@ -118,14 +118,14 @@ export function SettingsLayout() {
   };
 
   return (
-    <PageContainer className="max-w-7xl space-y-6">
+    <PageContainer className="max-w-7xl gap-5">
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
         eyebrow="Settings"
       />
 
-      <div className="grid gap-6 lg:grid-cols-[250px_1fr] items-start">
+      <div className="grid items-start gap-5 lg:grid-cols-[250px_1fr]">
         <aside className="lg:sticky lg:top-16">
           <SettingsSidebar
             activeSection={activeSection}
@@ -134,7 +134,7 @@ export function SettingsLayout() {
           />
         </aside>
 
-        <main className="space-y-6 min-w-0">
+        <main className="min-w-0 space-y-5">
           {renderActiveSection()}
         </main>
       </div>

@@ -42,6 +42,7 @@ ios/build/
 *.onnx
 *.onnx.data
 *.joblib
+credit_scoring_api/charts/generated/
 
 # Dataset
 datasets/

@@ -18,7 +18,10 @@ import { Contract } from '@modules/contract/schemas/contract.schema';
 import { NotificationService } from '@modules/notification/notification.service';
 import { Payment } from '@modules/payment/schemas/payment.schema';
 import { CREDIT_SCORING_PORT } from '@integrations/credit-scoring.port';
-import type { CreditScoringPort } from '@integrations/credit-scoring.port';
+import type {
+  CreditScoringPort,
+  LoanRiskPredictionInput,
+} from '@integrations/credit-scoring.port';
 import type {
   FineractClient,
   FineractLoanProduct,
@@ -30,7 +33,6 @@ import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import {
   isLoanReviewReady,
-  LOAN_REVIEWABLE_AI_STATUS,
   LOAN_REVIEWABLE_STATUS,
 } from './loan-review.policy';
 import {
@@ -52,6 +54,8 @@ import {
   BorrowerLoanListQueryDto,
   BorrowerLoanListResponse,
 } from './dto/borrower-loan-list-query.dto';
+import { AI_HOME_OWNERSHIP_VALUES } from '../borrower/borrower-risk-profile.constants';
+import { AI_LOAN_INTENTS } from './loan-risk-prediction.constants';
 
 const DEV_DEBT_GROUP_POLICY = {
   GROUP_1_MAX_DPD: 9,
@@ -435,6 +439,7 @@ export class LoanService {
         amount,
         annualInterestRate: toDecimal128(annualRate, 4),
         borrowerId,
+        loanIntent: input.loanIntent ?? null,
         outstandingPrincipal: amount,
         purpose: input.purpose?.trim() || '',
         status: 'DRAFT',
@@ -775,94 +780,239 @@ export class LoanService {
     return (await this.recordLoanApplicationEvidence(updated)) ?? updated;
   }
 
-  async executeAiScoring(loanId: string) {
-    // 1. Fetch loan and lock state for scoring
-    const loan = await this.loans.findOneAndUpdate(
-      {
-        _id: loanId,
-        status: 'SUBMITTED',
-        aiScoringStatus: { $ne: 'COMPLETED' },
-      },
-      { $set: { status: 'CREDIT_ASSESSMENT', aiScoringStatus: 'RUNNING' } },
-      { new: true },
-    );
-
+  /**
+   * Starts the same per-Loan risk workflow used by submission.  The Mongo
+   * update acts as the concurrency claim, so a retry cannot launch a second
+   * model call while one is already RUNNING.
+   */
+  async executeAiScoring(loanStorageId: string): Promise<void> {
+    const loan = await this.claimAiScoring(loanStorageId);
     if (!loan) {
       this.logger.log(
-        `Loan ${loanId} is not in SUBMITTED state or already scored. Skipping AI scoring.`,
+        `Loan ${loanStorageId} is not eligible for a new AI risk assessment.`,
       );
       return;
     }
+    await this.runAiScoring(loan);
+  }
 
-    // 2. Fetch Borrower Profile
-    const profile = await this.borrowerProfiles
-      .findOne({ userId: loan.borrowerId })
-      .lean()
-      .exec();
+  /** Staff may reuse a completed assessment or request a retry after failure. */
+  async requestAiRiskAssessment(
+    loanPublicId: string,
+    staffUserId: string,
+  ): Promise<StaffLoanReviewDetail> {
+    const existing = await this.loans.findOne({ id: loanPublicId }).exec();
+    if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
-    // Simulate AI Service Call
-    try {
-      this.logger.log(`[AI Scoring] Starting for Loan ${loanId}`);
+    if (existing.aiScoringStatus === 'COMPLETED' || existing.aiScoringStatus === 'RUNNING') {
+      return this.getLoanReviewDetail(loanPublicId);
+    }
+    if (!['SUBMITTED', 'CREDIT_ASSESSMENT'].includes(existing.status)) {
+      throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
+    }
 
-      const features = {
-        creditScore: profile?.creditScore ?? null,
-        amount: Number(loan.amount?.toString() ?? '0'),
-        termMonths: loan.termMonths,
-        purpose: loan.purpose,
-      };
+    const claimed = await this.claimAiScoring(String(existing._id));
+    if (claimed) {
+      await this.auditLogs.create({
+        action: 'AI_SCORING_REQUESTED',
+        actorUserId: staffUserId,
+        result: 'SUCCESS',
+        targetId: String(claimed._id),
+        targetType: 'LOAN',
+        correlationId: loanPublicId,
+        metadata: { source: 'STAFF_REVIEW' },
+      });
+      void this.runAiScoring(claimed).catch((error) => {
+        this.logger.error(
+          `Unexpected AI scoring worker failure for loan ${loanPublicId}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
+    }
+    return this.getLoanReviewDetail(loanPublicId);
+  }
 
-      const aiResponse = await this.creditScoring.scoreLoan(loanId, features);
-
-      // 3. Update Loan with AI results
-      await this.loans.findByIdAndUpdate(loanId, {
+  private async claimAiScoring(loanStorageId: string) {
+    return this.loans.findOneAndUpdate(
+      {
+        _id: loanStorageId,
+        status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+        aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] },
+      },
+      {
         $set: {
-          aiRiskScore: aiResponse.score,
+          status: 'CREDIT_ASSESSMENT',
+          aiScoringFailureCode: null,
+          aiScoringStatus: 'RUNNING',
+        },
+      },
+      { new: true },
+    );
+  }
+
+  private async runAiScoring(loan: Loan & { _id: unknown }): Promise<void> {
+    const loanStorageId = String(loan._id);
+    const loanPublicId = String(loan.id ?? loanStorageId);
+    try {
+      this.logger.log(`[AI Scoring] Starting for loan ${loanPublicId}`);
+      const [profile, borrower] = await Promise.all([
+        this.borrowerProfiles
+          .findOne({ userId: loan.borrowerId })
+          .lean()
+          .exec(),
+        this.users
+          .findOne({ id: loan.borrowerId })
+          .select('dateOfBirth')
+          .lean()
+          .exec(),
+      ]);
+      const input = this.buildLoanRiskPredictionInput(loan, profile, borrower);
+      const aiResponse = await this.creditScoring.scoreLoan(loanPublicId, input);
+
+      await this.loans.findByIdAndUpdate(loanStorageId, {
+        $set: {
+          aiPredictedStatus: aiResponse.predictedStatus,
           aiProbabilityOfDefault: aiResponse.probabilityOfDefault,
-          aiRiskLevel: aiResponse.riskLevel,
           aiRecommendation: aiResponse.recommendation,
+          aiRiskLevel: aiResponse.riskLevel,
+          aiRiskScore: aiResponse.score,
           aiModelVersion: aiResponse.modelVersion,
           aiScoredAt: new Date(),
+          aiScoringFailureCode: null,
           aiScoringStatus: 'COMPLETED',
         },
       });
 
-      // 4. Audit Log
       await this.auditLogs.create({
         action: 'AI_SCORING_COMPLETED',
         actorUserId: 'system',
         result: 'SUCCESS',
-        targetId: loanId,
+        targetId: loanStorageId,
         targetType: 'LOAN',
+        correlationId: loanPublicId,
         metadata: {
           modelVersion: aiResponse.modelVersion,
-          score: aiResponse.score,
+          probabilityOfDefault: aiResponse.probabilityOfDefault,
           riskLevel: aiResponse.riskLevel,
         },
       });
-
-      this.logger.log(`[AI Scoring] Completed for Loan ${loanId}`);
+      this.logger.log(`[AI Scoring] Completed for loan ${loanPublicId}`);
     } catch (error) {
-      this.logger.error(
-        `[AI Scoring] Failed for Loan ${loanId}`,
-        error instanceof Error ? error.stack : String(error),
+      const failureCode = this.aiScoringFailureCode(error);
+      this.logger.warn(
+        `[AI Scoring] Failed for loan ${loanPublicId}: ${failureCode}`,
       );
-
-      // 5. Recovery: Update aiScoringStatus to RETRY_REQUIRED, keep status as CREDIT_ASSESSMENT
-      await this.loans.findByIdAndUpdate(loanId, {
-        $set: { aiScoringStatus: 'RETRY_REQUIRED' },
+      await this.loans.findByIdAndUpdate(loanStorageId, {
+        $set: {
+          aiScoringFailureCode: failureCode,
+          aiScoringStatus: 'RETRY_REQUIRED',
+        },
       });
-
       await this.auditLogs.create({
         action: 'AI_SCORING_FAILED',
         actorUserId: 'system',
         result: 'FAILURE',
-        targetId: loanId,
+        targetId: loanStorageId,
         targetType: 'LOAN',
-        metadata: {
-          error: error instanceof Error ? error.message : String(error),
-        },
+        correlationId: loanPublicId,
+        metadata: { failureCode },
       });
     }
+  }
+
+  private buildLoanRiskPredictionInput(
+    loan: Loan,
+    profile: any,
+    borrower: any,
+  ): LoanRiskPredictionInput {
+    const monthlyIncome = this.toReviewNumber(profile?.monthlyIncome);
+    const loanAmount = this.toReviewNumber(loan.amount);
+    const annualRate = this.toReviewNumber(loan.annualInterestRate);
+    const age = this.ageFromDateOfBirth(borrower?.dateOfBirth);
+    const missingFeatures: string[] = [];
+
+    if (age === null) missingFeatures.push('person_age');
+    if (!monthlyIncome || monthlyIncome <= 0) missingFeatures.push('person_income');
+    if (!AI_HOME_OWNERSHIP_VALUES.includes(profile?.homeOwnership)) {
+      missingFeatures.push('person_home_ownership');
+    }
+    if (
+      !Number.isFinite(profile?.employmentLengthYears) ||
+      profile.employmentLengthYears < 0 ||
+      profile.employmentLengthYears > 60
+    ) {
+      missingFeatures.push('person_emp_length');
+    }
+    if (!AI_LOAN_INTENTS.includes(loan.loanIntent as any)) {
+      missingFeatures.push('loan_intent');
+    }
+    if (!loanAmount || loanAmount <= 0) missingFeatures.push('loan_amnt');
+    if (annualRate === null || annualRate < 0 || annualRate > 100) {
+      missingFeatures.push('loan_int_rate');
+    }
+    if (typeof profile?.hasPriorDefault !== 'boolean') {
+      missingFeatures.push('cb_person_default_on_file');
+    }
+    if (
+      !Number.isInteger(profile?.creditHistoryLengthYears) ||
+      profile.creditHistoryLengthYears < 0 ||
+      profile.creditHistoryLengthYears > 100
+    ) {
+      missingFeatures.push('cb_person_cred_hist_length');
+    }
+
+    const loanPercentIncome =
+      monthlyIncome && loanAmount ? loanAmount / (monthlyIncome * 12) : null;
+    if (
+      loanPercentIncome === null ||
+      !Number.isFinite(loanPercentIncome) ||
+      loanPercentIncome <= 0 ||
+      loanPercentIncome > 1
+    ) {
+      missingFeatures.push('loan_percent_income');
+    }
+    if (missingFeatures.length > 0) {
+      throw new AppException(ErrorCode.LOAN_AI_INPUT_INCOMPLETE, {
+        details: { missingFeatures },
+      });
+    }
+
+    return {
+      personAge: age!,
+      personIncomeMonthlyVnd: monthlyIncome!,
+      personHomeOwnership: profile.homeOwnership,
+      personEmploymentLengthYears: profile.employmentLengthYears,
+      loanIntent: loan.loanIntent!,
+      loanAmountVnd: loanAmount!,
+      loanAnnualInterestRate: annualRate,
+      loanPercentIncome: loanPercentIncome!,
+      hasPriorDefault: profile.hasPriorDefault,
+      creditHistoryLengthYears: profile.creditHistoryLengthYears,
+    };
+  }
+
+  private ageFromDateOfBirth(value: unknown): number | null {
+    if (!value) return null;
+    const dateOfBirth = new Date(String(value));
+    if (Number.isNaN(dateOfBirth.getTime())) return null;
+    const today = new Date();
+    let age = today.getUTCFullYear() - dateOfBirth.getUTCFullYear();
+    const hasBirthdayPassed =
+      today.getUTCMonth() > dateOfBirth.getUTCMonth() ||
+      (today.getUTCMonth() === dateOfBirth.getUTCMonth() &&
+        today.getUTCDate() >= dateOfBirth.getUTCDate());
+    if (!hasBirthdayPassed) age -= 1;
+    return age >= 18 && age <= 100 ? age : null;
+  }
+
+  private aiScoringFailureCode(error: unknown): ErrorCode {
+    if (
+      error instanceof AppException &&
+      error.code === ErrorCode.LOAN_AI_INPUT_INCOMPLETE
+    ) {
+      return error.code;
+    }
+    return ErrorCode.AI_SCORING_UNAVAILABLE;
   }
 
   async previewRepayment(
@@ -2166,7 +2316,7 @@ export class LoanService {
     // staff controller always supplies the paginated query DTO.
     if (!query) {
       return this.loans
-        .find({ status: LOAN_REVIEWABLE_STATUS, aiScoringStatus: LOAN_REVIEWABLE_AI_STATUS })
+        .find({ status: LOAN_REVIEWABLE_STATUS })
         .select(
           'borrowerId amount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation createdAt',
         )
@@ -2371,6 +2521,11 @@ export class LoanService {
         modelVersion: loan.aiModelVersion ?? null,
         scoredAt: loan.aiScoredAt ?? null,
         scoringStatus: loan.aiScoringStatus ?? null,
+        scoringFailureCode: loan.aiScoringFailureCode ?? null,
+        predictedStatus:
+          loan.aiPredictedStatus === 0 || loan.aiPredictedStatus === 1
+            ? loan.aiPredictedStatus
+            : null,
       },
       repaymentPreview: preview,
       decision: {
@@ -2421,9 +2576,6 @@ export class LoanService {
     if (existing.status !== LOAN_REVIEWABLE_STATUS) {
       throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
     }
-    if (existing.aiScoringStatus !== LOAN_REVIEWABLE_AI_STATUS) {
-      throw new AppException(ErrorCode.LOAN_AI_NOT_COMPLETED);
-    }
     throw new AppException(ErrorCode.LOAN_REVIEW_CONFLICT);
   }
 
@@ -2449,7 +2601,6 @@ export class LoanService {
       {
         id: loanId,
         status: LOAN_REVIEWABLE_STATUS,
-        aiScoringStatus: LOAN_REVIEWABLE_AI_STATUS,
       },
       {
         $set: {
@@ -2472,7 +2623,13 @@ export class LoanService {
         result: 'SUCCESS',
         targetId: loanId,
         targetType: 'LOAN',
-        metadata: { decision: 'APPROVE', aiRiskLevel: loan.aiRiskLevel, status: loan.status },
+        metadata: {
+          aiFailureCodeAtDecision: loan.aiScoringFailureCode ?? null,
+          aiRiskLevelAtDecision: loan.aiRiskLevel ?? null,
+          aiScoringStatusAtDecision: loan.aiScoringStatus ?? null,
+          decision: 'APPROVE',
+          status: loan.status,
+        },
       });
     } catch (error) {
       this.logger.warn(`Unable to write approval audit for loan ${loanId}`, error);
@@ -2492,7 +2649,6 @@ export class LoanService {
       {
         id: loanId,
         status: LOAN_REVIEWABLE_STATUS,
-        aiScoringStatus: LOAN_REVIEWABLE_AI_STATUS,
       },
       {
         $set: {
@@ -2516,7 +2672,14 @@ export class LoanService {
         result: 'SUCCESS',
         targetId: loanId,
         targetType: 'LOAN',
-        metadata: { decision: 'REJECT', reason: normalizedReason, aiRiskLevel: loan.aiRiskLevel, status: loan.status },
+        metadata: {
+          aiFailureCodeAtDecision: loan.aiScoringFailureCode ?? null,
+          aiRiskLevelAtDecision: loan.aiRiskLevel ?? null,
+          aiScoringStatusAtDecision: loan.aiScoringStatus ?? null,
+          decision: 'REJECT',
+          reason: normalizedReason,
+          status: loan.status,
+        },
       });
     } catch (error) {
       this.logger.warn(`Unable to write rejection audit for loan ${loanId}`, error);

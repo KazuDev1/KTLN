@@ -34,6 +34,7 @@ export interface DataTableProps<TData, TValue> {
   statusFilter?: ReactNode;
   tableClassName?: string;
   toolbarClassName?: string;
+  pageSize?: number;
 }
 
 export function DataTable<TData, TValue>({
@@ -50,6 +51,7 @@ export function DataTable<TData, TValue>({
   statusFilter,
   tableClassName,
   toolbarClassName,
+  pageSize = 10,
 }: DataTableProps<TData, TValue>) {
   const tCommon = useTranslations("common");
   const tTable = useTranslations("table");
@@ -57,7 +59,7 @@ export function DataTable<TData, TValue>({
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({});
   const visibleColumns = useMemo(() => columns, [columns]);
-  // TanStack Table intentionally returns table functions; this component owns them directly.
+
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     columns: visibleColumns,
@@ -66,6 +68,11 @@ export function DataTable<TData, TValue>({
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    initialState: {
+      pagination: {
+        pageSize,
+      },
+    },
     onColumnVisibilityChange: setColumnVisibility,
     onGlobalFilterChange: setGlobalFilter,
     onSortingChange: setSorting,
@@ -85,7 +92,7 @@ export function DataTable<TData, TValue>({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5">
       <div className={cn("flex flex-col gap-3 md:flex-row md:items-center", toolbarClassName)}>
         <Input
           className={cn("md:max-w-xs", searchClassName)}
@@ -131,7 +138,7 @@ export function DataTable<TData, TValue>({
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
                   <th
-                    className="h-11 px-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                    className="h-11 px-3 text-left text-[13px] font-semibold uppercase tracking-wide text-muted-foreground"
                     key={header.id}
                   >
                     {header.isPlaceholder ? null : (

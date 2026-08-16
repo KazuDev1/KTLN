@@ -1,12 +1,14 @@
 import { Type } from 'class-transformer';
 import {
   IsInt,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
   Min,
   MinLength,
 } from 'class-validator';
+import { AI_LOAN_INTENTS } from '../loan-risk-prediction.constants';
 
 export class CreateLoanDto {
   @Type(() => Number)
@@ -31,6 +33,11 @@ export class CreateLoanDto {
   @IsString()
   @IsOptional()
   purpose?: string;
+
+  /** Exact model taxonomy; purpose text remains the borrower-visible explanation. */
+  @IsIn(AI_LOAN_INTENTS)
+  @IsOptional()
+  loanIntent?: (typeof AI_LOAN_INTENTS)[number];
 
   @IsString()
   @IsOptional()

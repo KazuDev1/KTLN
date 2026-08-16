@@ -1,0 +1,22 @@
+import { Controller, Get } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Role } from '@common/constants/role.constant';
+import { Roles } from '@common/decorators/roles.decorator';
+import { StaffOnly } from '@common/decorators/staff-only.decorator';
+import { StaffDashboardService } from './staff-dashboard.service';
+import { StaffDashboardResponseDto } from './dto/staff-dashboard.dto';
+
+@ApiBearerAuth()
+@ApiTags('Staff Dashboard')
+@StaffOnly()
+@Roles(Role.ADMIN, Role.EMPLOYEE)
+@Controller({ path: 'staff/dashboard', version: '1' })
+export class StaffDashboardController {
+  constructor(private readonly dashboardService: StaffDashboardService) {}
+
+  @Get('summary')
+  @ApiOperation({ summary: 'Get dashboard summary metrics' })
+  getDashboardSummary(): Promise<StaffDashboardResponseDto> {
+    return this.dashboardService.getDashboardSummary();
+  }
+}

@@ -7,11 +7,13 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   ArrowLeft,
+  BrainCircuit,
   Check,
   CircleCheck,
   Clock3,
   Eye,
   ShieldCheck,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -35,6 +37,7 @@ import {
   approveLoanReview,
   getLoanReviewDetail,
   rejectLoanReview,
+  requestLoanRiskAssessment,
 } from "../services/loan-review-api";
 import type { LoanReviewDetail as LoanReviewDetailData } from "../types";
 
@@ -55,6 +58,10 @@ function formatDate(value: string | null) {
 
 function formatMoney(value: number | null | undefined) {
   return value === null || value === undefined ? "—" : money.format(value);
+}
+
+function formatProbability(value: number | null) {
+  return value === null ? "—" : `${(value * 100).toFixed(1)}%`;
 }
 
 function statusClass(status: string | null) {
@@ -87,6 +94,8 @@ const enumTranslationKeys: Record<string, string> = {
   FAILED: "values.failed",
   SKIPPED: "values.skipped",
   NOT_RECORDED: "values.notRecorded",
+  RUNNING: "values.inProgress",
+  RETRY_REQUIRED: "values.retryRequired",
 };
 
 function humanize(value: string) {
@@ -101,6 +110,24 @@ function enumLabel(value: string | null | undefined, t: Translate) {
   if (!value) return t("detail.notAvailable");
   const key = enumTranslationKeys[value];
   return key ? t(key) : humanize(value);
+}
+
+function aiStateMessage(detail: LoanReviewDetailData, t: Translate) {
+  const { scoringFailureCode, scoringStatus } = detail.aiAssessment;
+  if (scoringStatus === "RUNNING") return t("detail.aiRunning");
+  if ((scoringStatus === "RETRY_REQUIRED" || scoringStatus === "FAILED") && scoringFailureCode === "LOAN_AI_INPUT_INCOMPLETE") {
+    return t("detail.aiInputIncomplete");
+  }
+  if (scoringStatus === "RETRY_REQUIRED" || scoringStatus === "FAILED") return t("detail.aiUnavailable");
+  return t("detail.aiNotStarted");
+}
+
+function aiActionLabel(detail: LoanReviewDetailData, t: Translate) {
+  return detail.aiAssessment.scoringFailureCode === "LOAN_AI_INPUT_INCOMPLETE"
+    ? t("actions.completeBorrowerProfileBeforeRetry")
+    : detail.aiAssessment.scoringStatus === "RETRY_REQUIRED" || detail.aiAssessment.scoringStatus === "FAILED"
+      ? t("actions.retryRiskAnalysis")
+      : t("actions.analyzeRisk");
 }
 
 function Metric({ label, value, emphasis = false }: { label: string; value: ReactNode; emphasis?: boolean }) {
@@ -136,12 +163,16 @@ function ReviewDetailDialog({
   detail,
   onClose,
   onPreviewDocument,
+  onRequestAiAssessment,
+  aiPending,
   t,
 }: {
   active: ModalKind | null;
   detail: LoanReviewDetailData;
   onClose: () => void;
   onPreviewDocument: (document: { side: string; url: string }) => void;
+  onRequestAiAssessment: () => void;
+  aiPending: boolean;
   t: Translate;
 }) {
   const title = active === "loan"
@@ -203,7 +234,7 @@ function ReviewDetailDialog({
         ) : null}
 
         {active === "ekyc" ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <DetailGrid>
               <Metric label={t("detail.ekycStatus")} value={valueOrDash(detail.ekyc.status)} />
               <Metric label={t("detail.maskedCitizenId")} value={valueOrDash(detail.ekyc.maskedCitizenId)} />
@@ -226,21 +257,38 @@ function ReviewDetailDialog({
         ) : null}
 
         {active === "ai" ? (
-          <div className="space-y-4">
-            <DetailGrid>
-              <Metric label={t("detail.creditScore")} value={`${valueOrDash(detail.creditProfile.score)} · ${valueOrDash(detail.creditProfile.rating)}`} />
-              <Metric label={t("detail.creditLimit")} value={`${formatMoney(detail.creditProfile.maxLoanAmount)} VND`} />
-              <Metric label={t("detail.riskLevel")} value={enumLabel(detail.aiAssessment.riskLevel, t)} />
-              <Metric label={t("detail.riskScore")} value={valueOrDash(detail.aiAssessment.score)} />
-              <Metric label={t("detail.probabilityOfDefault")} value={valueOrDash(detail.aiAssessment.probabilityOfDefault)} />
-              <Metric label={t("detail.recommendation")} value={enumLabel(detail.aiAssessment.recommendation, t)} />
-              <Metric label={t("detail.scoringStatus")} value={enumLabel(detail.aiAssessment.scoringStatus, t)} />
-              <Metric label={t("detail.modelVersion")} value={valueOrDash(detail.aiAssessment.modelVersion)} />
-              <Metric label={t("detail.scoredAt")} value={formatDate(detail.aiAssessment.scoredAt)} />
-              <Metric label={t("detail.debtGroup")} value={valueOrDash(detail.creditProfile.debtGroup)} />
-            </DetailGrid>
-            <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">{t("detail.aiDisclaimer")}</p>
-          </div>
+          detail.aiAssessment.scoringStatus === "COMPLETED" ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("detail.aiRiskLevel")}</p>
+                <Badge className={`mt-3 px-3 py-1 text-sm ${riskClass(detail.aiAssessment.riskLevel)}`} variant="outline">
+                  {enumLabel(detail.aiAssessment.riskLevel, t)}
+                </Badge>
+                <p className="mt-4 text-xs text-muted-foreground">{t("detail.probabilityOfDefault")}</p>
+                <p className="mt-1 text-3xl font-semibold tracking-tight">{formatProbability(detail.aiAssessment.probabilityOfDefault)}</p>
+              </div>
+              <div className="rounded-lg border border-border p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("detail.recommendation")}</p>
+                <p className="mt-2 text-sm leading-6">{detail.aiAssessment.recommendation ?? t("detail.notAvailable")}</p>
+              </div>
+              <DetailGrid>
+                <Metric label={t("detail.modelVersion")} value={valueOrDash(detail.aiAssessment.modelVersion)} />
+                <Metric label={t("detail.scoredAt")} value={formatDate(detail.aiAssessment.scoredAt)} />
+                <Metric label={t("detail.modelDefaultFlag")} value={detail.aiAssessment.predictedStatus === null ? t("detail.notAvailable") : detail.aiAssessment.predictedStatus === 1 ? t("detail.defaultRiskFlagged") : t("detail.defaultRiskNotFlagged")} />
+              </DetailGrid>
+              <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">{t("detail.aiDisclaimer")}</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-center">
+                <BrainCircuit className="mx-auto h-8 w-8 text-primary" />
+                <p className="mt-3 text-sm font-medium">{aiStateMessage(detail, t)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t("detail.aiSupportCopy")}</p>
+              </div>
+              {detail.aiAssessment.scoringStatus !== "RUNNING" ? <Button className="w-full" disabled={aiPending} onClick={onRequestAiAssessment}><RefreshCw className="h-4 w-4" />{aiActionLabel(detail, t)}</Button> : null}
+              <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">{t("detail.aiDisclaimer")}</p>
+            </div>
+          )
         ) : null}
 
         {active === "schedule" ? (
@@ -295,6 +343,7 @@ export function LoanReviewDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [aiPending, setAiPending] = useState(false);
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -320,6 +369,21 @@ export function LoanReviewDetail() {
     void load();
   }, [load]);
 
+  const refreshAiAssessment = useCallback(async () => {
+    if (!accessToken || !canReview) return;
+    try {
+      setDetail(await getLoanReviewDetail(accessToken, id));
+    } catch {
+      // A background refresh must not replace the current review workspace.
+    }
+  }, [accessToken, canReview, id]);
+
+  useEffect(() => {
+    if (detail?.aiAssessment.scoringStatus !== "RUNNING") return;
+    const timer = window.setTimeout(() => void refreshAiAssessment(), 1_500);
+    return () => window.clearTimeout(timer);
+  }, [detail?.aiAssessment.scoringStatus, refreshAiAssessment]);
+
   const decide = async (decision: "approve" | "reject") => {
     if (!accessToken || pending) return;
     setPending(true);
@@ -342,6 +406,18 @@ export function LoanReviewDetail() {
     }
   };
 
+  const requestAiAssessment = async () => {
+    if (!accessToken || aiPending) return;
+    setAiPending(true);
+    try {
+      setDetail(await requestLoanRiskAssessment(accessToken, id));
+    } catch {
+      appToast.error({ title: t("actions.aiFailure") });
+    } finally {
+      setAiPending(false);
+    }
+  };
+
   if (!canReview) return <PageContainer><ErrorState message={t("notAllowed")} /></PageContainer>;
   if (loading) return <PageContainer><LoadingState label={t("loading")} /></PageContainer>;
   if (error || !detail) return <PageContainer><ErrorState message={error || t("error")} onAction={() => void load()} /></PageContainer>;
@@ -350,6 +426,12 @@ export function LoanReviewDetail() {
   const decisionComplete = detail.status === "APPROVED" || detail.status === "REJECTED";
   const recentTimeline = detail.timeline.slice(-4);
   const openModal = (kind: ModalKind) => setActiveModal(kind);
+  const openAiAssessment = () => {
+    setActiveModal("ai");
+    if (detail.aiAssessment.scoringStatus !== "COMPLETED" && detail.aiAssessment.scoringStatus !== "RUNNING") {
+      void requestAiAssessment();
+    }
+  };
 
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -370,7 +452,7 @@ export function LoanReviewDetail() {
 
           <Card className="shrink-0"><CardHeader className="flex-row items-start justify-between space-y-0 pb-3"><CardTitle>{t("detail.borrower")}</CardTitle><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("borrower")} /></CardHeader><CardContent className="space-y-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-base font-semibold">{detail.borrower.fullName}</p>{detail.borrowerProfile.phoneNumber ? <p className="mt-1 text-sm text-muted-foreground">{detail.borrowerProfile.phoneNumber}</p> : null}</div><Badge className={statusClass(detail.ekyc.status)} variant="outline">{detail.ekyc.status ? enumLabel(detail.ekyc.status, t) : t("detail.notAvailable")}</Badge></div><div className="grid gap-4 sm:grid-cols-3"><Metric label={t("detail.creditScore")} value={`${valueOrDash(detail.creditProfile.score)} · ${valueOrDash(detail.creditProfile.rating)}`} /><Metric label={t("detail.creditLimit")} value={detail.creditProfile.riskDataAvailable ? `${formatMoney(detail.creditProfile.maxLoanAmount)} VND` : t("detail.notAvailable")} /><Metric label={t("detail.email")} value={valueOrDash(detail.borrowerProfile.email)} /></div></CardContent></Card>
 
-          <Card className="shrink-0"><CardHeader className="flex-row items-start justify-between space-y-0 pb-3"><CardTitle>{t("detail.creditAi")}</CardTitle><ViewDetailsButton label={t("detail.viewAnalysis")} onClick={() => openModal("ai")} /></CardHeader><CardContent className="grid gap-4 sm:grid-cols-4"><Metric emphasis label={t("detail.creditScore")} value={`${valueOrDash(detail.creditProfile.score)} · ${valueOrDash(detail.creditProfile.rating)}`} /><Metric label={t("detail.riskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.recommendation")} value={enumLabel(detail.aiAssessment.recommendation, t)} /><Metric label={t("detail.scoringStatus")} value={enumLabel(detail.aiAssessment.scoringStatus, t)} /></CardContent></Card>
+          <Card className="shrink-0 border-primary/20"><CardHeader className="flex-row items-start justify-between space-y-0 pb-3"><div><CardTitle>{t("detail.aiRisk")}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{t("detail.aiSupportCopy")}</p></div><Button disabled={aiPending} onClick={openAiAssessment} size="sm" variant="outline"><BrainCircuit className="h-4 w-4" />{detail.aiAssessment.scoringStatus === "COMPLETED" ? t("detail.viewAnalysis") : aiActionLabel(detail, t)}</Button></CardHeader><CardContent>{detail.aiAssessment.scoringStatus === "COMPLETED" ? <div className="grid gap-4 sm:grid-cols-3"><Metric emphasis label={t("detail.probabilityOfDefault")} value={formatProbability(detail.aiAssessment.probabilityOfDefault)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.scoredAt")} value={formatDate(detail.aiAssessment.scoredAt)} /></div> : <div className="flex items-center gap-3 rounded-lg bg-muted/30 p-3"><BrainCircuit className="h-5 w-5 text-primary" /><div><p className="text-sm font-medium">{aiStateMessage(detail, t)}</p><p className="mt-0.5 text-xs text-muted-foreground">{t("detail.aiDisclaimer")}</p></div></div>}</CardContent></Card>
 
           <Card className="shrink-0"><CardHeader className="flex-row items-start justify-between space-y-0 pb-3"><CardTitle>{t("detail.ekyc")}</CardTitle><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("ekyc")} /></CardHeader><CardContent className="grid gap-4 sm:grid-cols-4"><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /><Metric label={t("detail.maskedCitizenId")} value={valueOrDash(detail.ekyc.maskedCitizenId)} /><Metric label={t("detail.liveness")} value={detail.ekyc.livenessPassed === null ? t("detail.notAvailable") : detail.ekyc.livenessPassed ? t("detail.passed") : t("detail.notPassed")} /><Metric label={t("detail.faceMatch")} value={detail.ekyc.faceMatchScore === null ? t("detail.notAvailable") : detail.ekyc.faceMatchScore} /></CardContent></Card>
 
@@ -380,7 +462,7 @@ export function LoanReviewDetail() {
         </main>
 
         <aside className="min-h-0 space-y-4 overflow-y-auto pr-1 scrollbar-thin">
-          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.riskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div>{decisionComplete ? <div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "APPROVED" ? t("detail.approvedSummary") : t("detail.rejectedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.decision.approvedBy ?? detail.decision.rejectedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive">{detail.decision.rejectionReason}</p> : null}</div> : <div className="space-y-2"><Button className="w-full" disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
+          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div>{decisionComplete ? <div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "APPROVED" ? t("detail.approvedSummary") : t("detail.rejectedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.decision.approvedBy ?? detail.decision.rejectedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive">{detail.decision.rejectionReason}</p> : null}</div> : <div className="space-y-2"><Button className="w-full" disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
 
           <Card className="shrink-0"><CardHeader className="flex-row items-center justify-between space-y-0 pb-3"><CardTitle>{t("detail.timeline")}</CardTitle>{detail.timeline.length > recentTimeline.length ? <ViewDetailsButton label={t("detail.viewAll")} onClick={() => openModal("timeline")} /> : null}</CardHeader><CardContent>{recentTimeline.length ? <ol className="space-y-3">{recentTimeline.map((entry) => <li className="flex gap-2.5" key={`${entry.event}-${entry.occurredAt}`}><div className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary"><TimelineIcon event={entry.event} /></div><div className="min-w-0"><p className="truncate text-sm font-medium">{t(`timeline.${entry.event}`)}</p><p className="text-xs text-muted-foreground">{formatDate(entry.occurredAt)}</p></div></li>)}</ol> : <EmptyState message={t("detail.noTimeline")} />}</CardContent></Card>
 
@@ -388,9 +470,9 @@ export function LoanReviewDetail() {
         </aside>
       </div>
 
-      <ReviewDetailDialog active={activeModal} detail={detail} onClose={() => setActiveModal(null)} onPreviewDocument={setPreviewDocument} t={t} />
-      <Dialog open={approveOpen} onOpenChange={setApproveOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogTitle>{t("actions.approve")}</DialogTitle><DialogDescription className="mt-2 text-sm text-muted-foreground">{t("actions.approveDescription")}</DialogDescription><div className="mt-4 grid gap-3 rounded-md bg-muted/50 p-3"><Metric label={t("detail.borrower")} value={detail.borrower.fullName} /><Metric label={t("detail.principal")} value={`${formatMoney(detail.amount)} ${detail.currency ?? "VND"}`} /><Metric label={t("detail.term")} value={t("termMonths", { count: detail.termMonths })} /><Metric label={t("detail.riskLevel")} value={enumLabel(detail.aiAssessment.riskLevel, t)} /></div><div className="mt-5 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={pending} onClick={() => void decide("approve")}>{t("actions.approve")}</Button></div></DialogContent></Dialog>
-      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogTitle>{t("actions.reject")}</DialogTitle><DialogDescription className="mt-2 text-sm text-muted-foreground">{t("actions.rejectDescription")}</DialogDescription><Textarea className="mt-4" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t("actions.reasonPlaceholder")} minLength={5} maxLength={1000} /><div className="mt-5 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={pending || reason.trim().length < 5} onClick={() => void decide("reject")} variant="destructive">{t("actions.confirmReject")}</Button></div></DialogContent></Dialog>
+      <ReviewDetailDialog active={activeModal} aiPending={aiPending} detail={detail} onClose={() => setActiveModal(null)} onPreviewDocument={setPreviewDocument} onRequestAiAssessment={() => void requestAiAssessment()} t={t} />
+      <Dialog open={approveOpen} onOpenChange={setApproveOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogTitle>{t("actions.approve")}</DialogTitle><DialogDescription className="mt-2 text-sm text-muted-foreground">{t("actions.approveDescription")}</DialogDescription>{detail.aiAssessment.scoringStatus !== "COMPLETED" ? <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{t("detail.aiDecisionWarning")}</p> : null}<div className="mt-4 grid gap-3 rounded-md bg-muted/50 p-3"><Metric label={t("detail.borrower")} value={detail.borrower.fullName} /><Metric label={t("detail.principal")} value={`${formatMoney(detail.amount)} ${detail.currency ?? "VND"}`} /><Metric label={t("detail.term")} value={t("termMonths", { count: detail.termMonths })} /><Metric label={t("detail.aiRiskLevel")} value={enumLabel(detail.aiAssessment.riskLevel, t)} /></div><div className="mt-5 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={pending} onClick={() => void decide("approve")}>{t("actions.approve")}</Button></div></DialogContent></Dialog>
+      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogTitle>{t("actions.reject")}</DialogTitle><DialogDescription className="mt-2 text-sm text-muted-foreground">{t("actions.rejectDescription")}</DialogDescription>{detail.aiAssessment.scoringStatus !== "COMPLETED" ? <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{t("detail.aiDecisionWarning")}</p> : null}<Textarea className="mt-4" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t("actions.reasonPlaceholder")} minLength={5} maxLength={1000} /><div className="mt-5 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={pending || reason.trim().length < 5} onClick={() => void decide("reject")} variant="destructive">{t("actions.confirmReject")}</Button></div></DialogContent></Dialog>
       <Dialog open={Boolean(previewDocument)} onOpenChange={(open) => { if (!open) setPreviewDocument(null); }}><DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto"><DialogTitle>{previewDocument?.side ?? t("detail.ekyc")}</DialogTitle>{previewDocument ? <img alt={t("detail.documentPreview", { side: previewDocument.side })} className="mt-4 max-h-[calc(100dvh-8rem)] w-full rounded-md object-contain" src={previewDocument.url} /> : null}</DialogContent></Dialog>
     </PageContainer>
   );

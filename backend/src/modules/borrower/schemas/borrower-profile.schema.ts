@@ -7,6 +7,10 @@ import {
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
 import { DEFAULT_P2P_CREDIT_SCORE } from '@modules/credit-score/policies/credit-score.policy';
+import {
+  AI_HOME_OWNERSHIP_VALUES,
+  type AiHomeOwnership,
+} from '../borrower-risk-profile.constants';
 
 @Schema({ collection: 'borrower_profiles', timestamps: true })
 export class BorrowerProfile extends PublicDocument {
@@ -28,6 +32,19 @@ export class BorrowerProfile extends PublicDocument {
 
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
   monthlyIncome!: Types.Decimal128 | null;
+
+  /** Recorded inputs used only by the per-Loan AI risk model. */
+  @Prop({ default: null, enum: [...AI_HOME_OWNERSHIP_VALUES, null], type: String })
+  homeOwnership!: AiHomeOwnership | null;
+
+  @Prop({ default: null, min: 0, max: 60, type: Number })
+  employmentLengthYears!: number | null;
+
+  @Prop({ default: null, type: Boolean })
+  hasPriorDefault!: boolean | null;
+
+  @Prop({ default: null, min: 0, max: 100, type: Number })
+  creditHistoryLengthYears!: number | null;
 
   @Prop({ default: DEFAULT_P2P_CREDIT_SCORE, type: Number })
   creditScore!: number;

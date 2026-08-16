@@ -1,5 +1,6 @@
 {
-  "version": "credit_risk_dataset_v1",
+  "schema_version": "1.0",
+  "model_version": "xgboost-credit-risk-v1",
   "target": "loan_status",
   "positive_class": 1,
   "negative_class": 0,
@@ -29,24 +30,6 @@
     "person_home_ownership",
     "loan_intent"
   ],
-  "processed_feature_names": [
-    "person_age",
-    "person_income",
-    "person_emp_length",
-    "loan_amnt",
-    "loan_int_rate",
-    "loan_percent_income",
-    "cb_person_default_on_file",
-    "cb_person_cred_hist_length",
-    "person_home_ownership_OTHER",
-    "person_home_ownership_OWN",
-    "person_home_ownership_RENT",
-    "loan_intent_EDUCATION",
-    "loan_intent_HOMEIMPROVEMENT",
-    "loan_intent_MEDICAL",
-    "loan_intent_PERSONAL",
-    "loan_intent_VENTURE"
-  ],
   "feature_names": [
     "person_age",
     "person_income",
@@ -66,8 +49,10 @@
     "loan_intent_VENTURE"
   ],
   "missing_value_strategy": {
-    "loan_int_rate": "median",
-    "rate_median": 10.99
+    "loan_int_rate": {
+      "strategy": "median",
+      "value": 10.99
+    }
   },
   "encoding": {
     "method": "OneHotEncoder",
@@ -75,7 +60,28 @@
     "handle_unknown": "ignore"
   },
   "threshold": {
-    "value": 0.25
+    "default_probability": 0.25
   },
-  "xgboost_threshold": 0.25
+  "units": {
+    "api": {
+      "person_income": "VND/month",
+      "loan_amnt": "VND",
+      "loan_int_rate": "percent/year",
+      "loan_percent_income": "loan amount / annual income"
+    },
+    "model": {
+      "person_income": "USD/year",
+      "loan_amnt": "USD"
+    },
+    "usd_to_vnd_rate": 25000
+  },
+  "artifacts": {
+    "encoder_file": "ohe_encoder.joblib",
+    "model_file": "model.joblib",
+    "checksums": {
+      "model.joblib": "508efef19920a6e832cea886105b4e9d1908da3ad55c332c55057d3690f1567f",
+      "ohe_encoder.joblib": "d40e99390013d0cfe6f52063ec4cd3160581f400acb607e75a78f4d28c708f65"
+    }
+  },
+  "dataset_sha256": "ce3c6d2167717bf1627d1c0c81cbccd28323cd4aa7b96d542599366d5ff6aac8"
 }

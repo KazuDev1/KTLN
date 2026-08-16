@@ -13,6 +13,8 @@ import { StaffUserController } from './staff-user.controller';
 import { StaffUserService } from './staff-user.service';
 import { StaffCustomerDirectoryController } from './staff-customer-directory.controller';
 import { StaffCustomerDirectoryService } from './staff-customer-directory.service';
+import { StaffDashboardController } from './staff-dashboard.controller';
+import { StaffDashboardService } from './staff-dashboard.service';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile, BorrowerProfileSchema } from '@modules/borrower/schemas/borrower-profile.schema';
 import { InvestorProfile, InvestorProfileSchema } from '@modules/investor/schemas/investor-profile.schema';
@@ -23,7 +25,12 @@ import { FineractClientMapping, FineractClientMappingSchema } from '@modules/fin
 import { SavingsAccount, SavingsAccountSchema } from '@modules/fineract/schemas/savings-account.schema';
 
 @Module({
-  controllers: [StaffAuthController, StaffUserController, StaffCustomerDirectoryController],
+  controllers: [
+    StaffAuthController,
+    StaffUserController,
+    StaffCustomerDirectoryController,
+    StaffDashboardController,
+  ],
   exports: [StaffAuthService, StaffUserService],
   imports: [
     AuthModule,
@@ -41,6 +48,11 @@ import { SavingsAccount, SavingsAccountSchema } from '@modules/fineract/schemas/
       { name: SavingsAccount.name, schema: SavingsAccountSchema },
     ]),
   ],
-  providers: [StaffAuthService, StaffUserService, StaffCustomerDirectoryService],
+  providers: [
+    StaffAuthService,
+    StaffUserService,
+    StaffCustomerDirectoryService,
+    StaffDashboardService,
+  ],
 })
 export class StaffModule {}

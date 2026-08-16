@@ -19,7 +19,8 @@
     "refresh": "Refresh",
     "retry": "Retry",
     "save": "Save",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "view": "View"
   },
   "dialog": {
     "deleteDescription": "This action is permanent and should only be used after operational review.",

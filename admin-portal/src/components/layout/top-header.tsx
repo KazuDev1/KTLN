@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Bell, Menu, Search } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Menu, Search, ShieldCheck, User } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -62,19 +62,48 @@ export function TopHeader() {
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className="gap-2" variant="ghost">
-              <Avatar>
-                <AvatarFallback>{initials}</AvatarFallback>
+            <Button className="gap-2.5 px-2.5 py-1.5 h-auto hover:bg-muted/80 rounded-full sm:rounded-lg transition-colors" variant="ghost">
+              <Avatar className="h-8 w-8 border border-primary/20 bg-primary/10 text-primary font-semibold">
+                <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">{initials}</AvatarFallback>
               </Avatar>
-              <span className="hidden text-sm md:inline">{displayName}</span>
+              <div className="hidden flex-col items-start text-left md:flex">
+                <span className="text-xs font-semibold leading-tight text-foreground">{displayName}</span>
+                <span className="text-[11px] text-muted-foreground leading-tight">{user?.roles?.[0] ?? "Administrator"}</span>
+              </div>
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground hidden md:block" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{user?.email ?? t("header.noSession")}</DropdownMenuLabel>
-            <DropdownMenuItem>{t("header.profile")}</DropdownMenuItem>
-            <DropdownMenuItem>{t("header.security")}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={handleSignOut}>
-              {t("actions.signOut")}
+          <DropdownMenuContent align="end" className="w-56 p-1.5 shadow-lg border border-border">
+            <div className="flex items-center gap-3 px-2 py-2 mb-1 rounded-md bg-muted/40">
+              <Avatar className="h-9 w-9 border border-primary/30 shrink-0">
+                <AvatarFallback className="bg-primary/20 text-primary font-bold text-sm">{initials}</AvatarFallback>
+              </Avatar>
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs font-semibold text-foreground truncate">{displayName}</span>
+                <span className="text-[11px] text-muted-foreground truncate">{user?.email ?? t("header.noSession")}</span>
+              </div>
+            </div>
+            
+            <DropdownMenuSeparator />
+
+            <DropdownMenuItem className="gap-2.5 py-2 cursor-pointer focus:bg-primary/10 focus:text-primary rounded-md" onClick={() => router.push("/settings")}>
+              <User className="h-4 w-4 text-muted-foreground" />
+              <span>{t("header.profile")}</span>
+            </DropdownMenuItem>
+
+            <DropdownMenuItem className="gap-2.5 py-2 cursor-pointer focus:bg-primary/10 focus:text-primary rounded-md" onClick={() => router.push("/settings")}>
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+              <span>{t("header.security")}</span>
+            </DropdownMenuItem>
+
+            <DropdownMenuSeparator />
+
+            <DropdownMenuItem
+              className="gap-2.5 py-2 cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive rounded-md"
+              onSelect={handleSignOut}
+            >
+              <LogOut className="h-4 w-4 text-destructive" />
+              <span className="font-medium">{t("actions.signOut")}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

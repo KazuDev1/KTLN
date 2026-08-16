@@ -65,7 +65,7 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
           </div>
 
           {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto sidebar-scrollbar p-6 space-y-6">
+          <div className="flex-1 space-y-5 overflow-y-auto p-5 sidebar-scrollbar">
             
             {/* General Info */}
             <div className="space-y-3">

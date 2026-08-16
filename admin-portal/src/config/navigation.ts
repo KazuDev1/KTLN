@@ -38,7 +38,7 @@ export interface NavigationGroup {
 
 export const navigationGroups: NavigationGroup[] = [
   {
-    items: [{ href: "/", icon: Gauge, titleKey: "items.dashboard" }],
+    items: [{ href: "/dashboard", icon: Gauge, titleKey: "items.dashboard" }],
     titleKey: "groups.overview",
   },
   {

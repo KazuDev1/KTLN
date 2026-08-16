@@ -20,6 +20,14 @@ export const databaseConfig = registerAs('database', () => ({
 }));
 
 export const integrationsConfig = registerAs('integrations', () => ({
+  creditScoringApiTimeoutMs: Number(
+    process.env.CREDIT_SCORING_API_TIMEOUT_MS ?? 5_000,
+  ),
+  creditScoringApiUrl: process.env.CREDIT_SCORING_API_URL,
+  creditScoringInternalApiKey: process.env.CREDIT_SCORING_INTERNAL_API_KEY,
+  creditScoringProvider:
+    process.env.CREDIT_SCORING_PROVIDER ??
+    (process.env.CREDIT_SCORING_API_URL ? 'http' : 'development'),
   ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
   identityProvider: process.env.IDENTITY_PROVIDER ?? 'development',

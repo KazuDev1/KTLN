@@ -6,7 +6,17 @@ import { cn } from "@/lib/utils";
 export const DropdownMenu = DropdownMenuPrimitive.Root;
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 export const DropdownMenuLabel = DropdownMenuPrimitive.Label;
-export const DropdownMenuSeparator = DropdownMenuPrimitive.Separator;
+export function DropdownMenuSeparator({
+  className,
+  ...props
+}: DropdownMenuPrimitive.DropdownMenuSeparatorProps) {
+  return (
+    <DropdownMenuPrimitive.Separator
+      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      {...props}
+    />
+  );
+}
 
 export function DropdownMenuContent({
   className,

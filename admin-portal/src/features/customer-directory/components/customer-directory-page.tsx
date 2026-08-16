@@ -24,7 +24,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/layout/page-header";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,7 +44,7 @@ import type {
   CustomerListResponse,
 } from "../types";
 
-const PAGE_SIZE = 7;
+const PAGE_SIZE = 10;
 const money = new Intl.NumberFormat("vi-VN");
 type DirectoryResponse = CustomerListResponse<BorrowerListItem, BorrowerSummary> | CustomerListResponse<InvestorListItem, InvestorSummary>;
 
@@ -72,6 +71,19 @@ function badgeClass(value: string | null, kind: "status" | "ekyc" | "credit" = "
   if (value === "ACTIVE") return "border-success/30 bg-success/10 text-success";
   if (value === "DISABLED" || value === "SUSPENDED" || value === "LOCKED") return "border-destructive/30 bg-destructive/10 text-destructive";
   return "border-border bg-muted text-muted-foreground";
+}
+
+function getPaginationPages(current: number, total: number): (number | string)[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  if (current <= 4) {
+    return [1, 2, 3, 4, 5, "...", total];
+  }
+  if (current >= total - 3) {
+    return [1, "...", total - 4, total - 3, total - 2, total - 1, total];
+  }
+  return [1, "...", current - 1, current, current + 1, "...", total];
 }
 
 function TableSkeleton({ kind }: { kind: CustomerKind }) {
@@ -133,8 +145,6 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
     updateQuery("search", draftSearch.trim() || undefined);
   };
 
-  const title = kind === "borrower" ? t("borrower.title") : t("investor.title");
-  const description = kind === "borrower" ? t("borrower.description") : t("investor.description");
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, data?.totalPages ?? 1);
   const page = data?.page ?? query.page;
@@ -166,14 +176,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
   }
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col space-y-4">
-      <PageHeader
-        title={title}
-        description={description}
-        actions={<Button onClick={() => void load()} variant="outline" disabled={loading}><RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />{t("actions.refresh")}</Button>}
-        className="shrink-0"
-      />
-
+    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
       <div className="shrink-0 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {summaryCards.map((card) => {
           const Icon = card.icon;
@@ -183,114 +186,135 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
 
       <Card className="shrink-0">
         <CardContent className="p-4">
-          <form className="flex flex-wrap items-center gap-3" onSubmit={applySearch}>
-            <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-9 w-full" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} placeholder={t("filters.search")} />
-            </div>
-            <div className="w-[210px] grow sm:grow-0 shrink-0">
-              <Select value={query.status ?? "all"} onValueChange={(value) => updateQuery("status", value === "all" ? "" : value)}>
-              <SelectTrigger className="h-9">
-                <SelectValue placeholder={t("filters.allStatuses")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("filters.allStatuses")}</SelectItem>
-                {statusOptions.map((value) => <SelectItem key={value} value={value}>{t(`status.${value}`)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            </div>
-            <div className="w-[210px] grow sm:grow-0 shrink-0">
-            <Select value={query.ekycStatus ?? "all"} onValueChange={(value) => updateQuery("ekycStatus", value === "all" ? "" : value)}>
-              <SelectTrigger className="h-9">
-                <SelectValue placeholder={t("filters.allEkyc")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("filters.allEkyc")}</SelectItem>
-                {ekycOptions.map((value) => <SelectItem key={value} value={value}>{t(`ekyc.${value}`)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            </div>
-            {kind === "borrower" ? (
-              <div className="w-[210px] grow sm:grow-0 shrink-0">
-              <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateQuery("creditRating", value === "all" ? "" : value)}>
-                <SelectTrigger className="h-9">
-                  <SelectValue placeholder={t("filters.allRatings")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("filters.allRatings")}</SelectItem>
-                  {creditOptions.map((value) => <SelectItem key={value} value={value}>{t(`credit.${value}`)}</SelectItem>)}
-                </SelectContent>
-              </Select>
+          <form onSubmit={applySearch}>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input className="pl-9 w-full" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} placeholder={t("filters.search")} />
               </div>
-            ) : (
-              <div className="w-[210px] grow sm:grow-0 shrink-0">
-              <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
-                <SelectTrigger className="h-9">
-                  <SelectValue placeholder={t("filters.newest")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="createdAt">{t("filters.newest")}</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="min-w-[245px] grow sm:grow-0 shrink-0">
+                <Select value={query.status ?? "all"} onValueChange={(value) => updateQuery("status", value === "all" ? "" : value)}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder={t("filters.allStatuses")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("filters.allStatuses")}</SelectItem>
+                    {statusOptions.map((value) => <SelectItem key={value} value={value}>{t(`status.${value}`)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-            )}
-            <div className="flex gap-2 sm:ml-auto">
-              <Button type="submit" className="min-w-[80px]"><Search className="h-4 w-4 mr-2" />{t("actions.apply")}</Button>
+              <div className="min-w-[215px] grow sm:grow-0 shrink-0">
+                <Select value={query.ekycStatus ?? "all"} onValueChange={(value) => updateQuery("ekycStatus", value === "all" ? "" : value)}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder={t("filters.allEkyc")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("filters.allEkyc")}</SelectItem>
+                    {ekycOptions.map((value) => <SelectItem key={value} value={value}>{t(`ekyc.${value}`)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              {kind === "borrower" ? (
+                <div className="min-w-[225px] grow sm:grow-0 shrink-0">
+                  <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateQuery("creditRating", value === "all" ? "" : value)}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder={t("filters.allRatings")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{t("filters.allRatings")}</SelectItem>
+                      {creditOptions.map((value) => <SelectItem key={value} value={value}>{t(`credit.${value}`)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="min-w-[190px] grow sm:grow-0 shrink-0">
+                  <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder={t("filters.newest")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="createdAt">{t("filters.newest")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
-          </form>
-          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3">
-            {kind === "borrower" ? (
-              <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
-                <SelectTrigger className="h-8 w-[140px] text-xs">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-border pt-2.5">
+              {kind === "borrower" ? (
+                <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
+                  <SelectTrigger className="h-8 w-[140px] text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="createdAt">{t("filters.joinedDate")}</SelectItem>
+                    <SelectItem value="creditScore">{t("filters.creditScore")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : null}
+              <Select value={query.sortOrder ?? "desc"} onValueChange={(value) => updateQuery("sortOrder", value)}>
+                <SelectTrigger className="h-8 w-[140px] text-[13px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="createdAt">{t("filters.joinedDate")}</SelectItem>
-                  <SelectItem value="creditScore">{t("filters.creditScore")}</SelectItem>
+                  <SelectItem value="desc">{t("filters.newest")}</SelectItem>
+                  <SelectItem value="asc">{t("filters.oldest")}</SelectItem>
                 </SelectContent>
               </Select>
-            ) : null}
-            <Select value={query.sortOrder ?? "desc"} onValueChange={(value) => updateQuery("sortOrder", value)}>
-              <SelectTrigger className="h-8 w-[140px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="desc">{t("filters.newest")}</SelectItem>
-                <SelectItem value="asc">{t("filters.oldest")}</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="flex items-center gap-2">
-              <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground whitespace-nowrap">{t("filters.from")}</span>
-              <AdminDatePicker className="h-8 w-[130px] text-xs" value={query.fromDate ?? ""} onChange={(value) => updateQuery("fromDate", value)} />
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-[13px] text-muted-foreground whitespace-nowrap">{t("filters.from")}</span>
+                <AdminDatePicker className="h-8 w-[130px] text-[13px]" value={query.fromDate ?? ""} onChange={(value) => updateQuery("fromDate", value)} />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] text-muted-foreground whitespace-nowrap">{t("filters.to")}</span>
+                <AdminDatePicker className="h-8 w-[130px] text-[13px]" value={query.toDate ?? ""} onChange={(value) => updateQuery("toDate", value)} />
+              </div>
+              <Button size="sm" variant="outline" type="submit">{t("actions.apply")}</Button>
+              <Button size="sm" variant="outline" type="button" onClick={() => { setDraftSearch(""); setQuery({ page: 1, limit: PAGE_SIZE, sortBy: "createdAt", sortOrder: "desc" }); }}>{t("actions.reset")}</Button>
+              <Button size="sm" variant="outline" type="button" disabled={loading} onClick={() => void load()} className="gap-1.5"><RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />{t("actions.refresh")}</Button>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground whitespace-nowrap">{t("filters.to")}</span>
-              <AdminDatePicker className="h-8 w-[130px] text-xs" value={query.toDate ?? ""} onChange={(value) => updateQuery("toDate", value)} />
-            </div>
-            <Button size="sm" variant="ghost" type="button" onClick={() => { setDraftSearch(""); setQuery({ page: 1, limit: PAGE_SIZE, sortBy: "createdAt", sortOrder: "desc" }); }}>{t("actions.reset")}</Button>
-          </div>
+          </form>
         </CardContent>
       </Card>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {error ? <div className="flex min-h-0 flex-1 items-center justify-center"><ErrorState message={error} onAction={() => void load()} actionLabel={t("actions.retry")} /></div> : null}
-      {loading && !data ? <TableSkeleton kind={kind} /> : !error && data?.items?.length ? (
-        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1 overflow-auto scrollbar-thin">
-            <table className={cn(
-              "h-full w-full min-w-[980px] text-sm"
-            )}>
-              <thead className="border-b border-border bg-primary-soft/45 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"><tr>
-                <th className="px-4 py-3">{t("columns.name")}</th><th className="px-4 py-3">{t("columns.contact")}</th><th className="px-4 py-3">{t("columns.ekyc")}</th>
-                {kind === "borrower" ? <><th className="px-4 py-3">{t("columns.credit")}</th><th className="px-4 py-3">{t("columns.limit")}</th><th className="px-4 py-3">{t("columns.loans")}</th></> : <><th className="px-4 py-3">{t("columns.investments")}</th><th className="px-4 py-3">{t("columns.totalInvested")}</th><th className="px-4 py-3">{t("columns.activePortfolio")}</th></>}
-                <th className="px-4 py-3">{t("columns.joined")}</th><th className="px-4 py-3">{t("columns.status")}</th><th className="px-4 py-3 text-right">{t("columns.actions")}</th>
-              </tr></thead>
+      {error ? <ErrorState message={error} onAction={() => void load()} /> : null}
+
+      {loading ? (
+        <TableSkeleton kind={kind} />
+      ) : data && data.items.length > 0 ? (
+        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
+            <table className="w-full min-w-[960px] text-left text-sm border-collapse">
+              <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/45 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 text-center w-12">STT</th>
+                  <th className="px-4 py-3">{t("columns.name")}</th>
+                  <th className="px-4 py-3">{t("columns.contact")}</th>
+                  <th className="px-4 py-3">{t("columns.ekyc")}</th>
+                  {kind === "borrower" ? (
+                    <>
+                      <th className="px-4 py-3">{t("columns.credit")}</th>
+                      <th className="px-4 py-3">{t("columns.limit")}</th>
+                      <th className="px-4 py-3">{t("columns.loans")}</th>
+                    </>
+                  ) : (
+                    <>
+                      <th className="px-4 py-3">{t("columns.investments")}</th>
+                      <th className="px-4 py-3">{t("columns.totalInvested")}</th>
+                      <th className="px-4 py-3">{t("columns.activePortfolio")}</th>
+                    </>
+                  )}
+                  <th className="px-4 py-3">{t("columns.joined")}</th>
+                  <th className="px-4 py-3">{t("columns.status")}</th>
+                  <th className="px-4 py-3 text-right">{t("columns.actions")}</th>
+                </tr>
+              </thead>
               <tbody className="divide-y divide-border">
-                {data.items.map((item: BorrowerListItem | InvestorListItem) => (
+                {data.items.map((item: BorrowerListItem | InvestorListItem, index: number) => (
                   <tr className="transition-colors hover:bg-primary-soft/25" key={item.id}>
-                    <td className="px-4 py-3"><div className="font-medium text-foreground">{item.fullName}</div><div className="mt-0.5 max-w-[180px] truncate text-xs text-muted-foreground">{item.id}</div></td>
-                    <td className="px-4 py-3"><div>{item.phoneNumber || "—"}</div><div className="max-w-[180px] truncate text-xs text-muted-foreground">{item.email || "—"}</div></td>
+                    <td className="px-4 py-3 text-center font-mono text-xs text-muted-foreground font-medium">{(page - 1) * PAGE_SIZE + index + 1}</td>
+                    <td className="px-4 py-3"><div className="font-medium text-foreground">{item.fullName}</div><div className="mt-0.5 max-w-[180px] truncate text-[13px] text-muted-foreground">{item.id}</div></td>
+                    <td className="px-4 py-3"><div>{item.phoneNumber || "—"}</div><div className="max-w-[180px] truncate text-[13px] text-muted-foreground">{item.email || "—"}</div></td>
                     <td className="px-4 py-3"><Badge className={badgeClass(item.ekycStatus, "ekyc")}>{t(`ekyc.${item.ekycStatus}`)}</Badge></td>
                     {kind === "borrower" && "creditScore" in item ? (
                       <>
@@ -318,28 +342,46 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                         <td className="px-4 py-3 font-medium">{formatMoney(item.creditLimit)}</td>
                         <td className="px-4 py-3">
                           <div className="font-medium text-foreground">{item.loanCount}</div>
-                          <div className="mt-0.5 text-xs text-muted-foreground">{t("table.activeCount", { count: item.activeLoanCount })}</div>
+                          <div className="mt-0.5 text-[13px] text-muted-foreground">{t("table.activeCount", { count: item.activeLoanCount })}</div>
                         </td>
                       </>
                     ) : null}
                     {kind === "investor" && "investmentCount" in item ? <><td className="px-4 py-3 font-medium">{item.investmentCount}</td><td className="px-4 py-3 font-medium">{formatMoney(item.totalInvestedAmount)}</td><td className="px-4 py-3">{item.activeInvestmentCount}</td></> : null}
                     <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(item.createdAt)}</td>
                     <td className="px-4 py-3"><Badge className={badgeClass(item.status)}>{t(`status.${item.status}`)}</Badge></td>
-                    <td className="px-4 py-3 text-right"><Button asChild size="sm" variant="ghost"><Link href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}><Eye className="h-4 w-4" />{t("actions.view")}</Link></Button></td>
+                    <td className="px-4 py-3 text-right"><Button asChild size="sm" variant="outline"><Link href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}><Eye className="h-4 w-4" />{t("actions.view")}</Link></Button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="flex shrink-0 flex-col gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>{t("pagination.summary", { page, totalPages, total })}</span><div className="flex items-center gap-1"><Button size="icon" variant="outline" disabled={page <= 1 || loading} onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}><ChevronLeft className="h-4 w-4" /></Button><span className="px-2 text-xs font-medium">{page} / {totalPages}</span><Button size="icon" variant="outline" disabled={page >= totalPages || loading} onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}><ChevronRight className="h-4 w-4" /></Button></div></div>
+          <div className="flex shrink-0 flex-col gap-2.5 border-t border-border px-4 py-2.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <span>{t("pagination.summary", { page, totalPages, total })}</span>
+            <div className="flex items-center gap-1.5">
+              <Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))} className="h-8 px-2.5 text-xs font-medium gap-1">
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              {getPaginationPages(page, totalPages).map((pageItem, idx) =>
+                typeof pageItem === "number" ? (
+                  <Button key={pageItem} size="sm" variant={pageItem === page ? "default" : "outline"} onClick={() => setQuery((current) => ({ ...current, page: pageItem }))} className={cn("h-8 min-w-8 px-2 text-xs font-medium", pageItem === page ? "bg-primary text-primary-foreground font-semibold shadow-xs" : "hover:bg-muted")}>
+                    {pageItem}
+                  </Button>
+                ) : (
+                  <span key={`ellipsis-${idx}`} className="px-1 text-xs text-muted-foreground select-none">...</span>
+                )
+              )}
+              <Button size="sm" variant="outline" disabled={page >= totalPages || loading} onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))} className="h-8 px-2.5 text-xs font-medium gap-1">
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
         </Card>
       ) : !error && !loading && data ? (
         <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-8"><EmptyState message={t("empty")} /></div>
-          <div className="flex shrink-0 flex-col gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>{t("pagination.summary", { page, totalPages, total })}</span><div className="flex items-center gap-1"><Button size="icon" variant="outline" disabled><ChevronLeft className="h-4 w-4" /></Button><span className="px-2 text-xs font-medium">{page} / {totalPages}</span><Button size="icon" variant="outline" disabled><ChevronRight className="h-4 w-4" /></Button></div></div>
+          <div className="flex shrink-0 flex-col gap-2.5 border-t border-border px-4 py-2.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>{t("pagination.summary", { page, totalPages, total })}</span><div className="flex items-center gap-1"><Button size="icon" variant="outline" disabled><ChevronLeft className="h-4 w-4" /></Button><span className="px-2 text-[13px] font-medium">{page} / {totalPages}</span><Button size="icon" variant="outline" disabled><ChevronRight className="h-4 w-4" /></Button></div></div>
         </Card>
       ) : null}
-      </div>
     </PageContainer>
   );
 }

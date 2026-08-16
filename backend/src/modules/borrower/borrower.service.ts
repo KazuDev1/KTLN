@@ -22,7 +22,7 @@ export class BorrowerService {
       this.profiles.findOne({ userId }).exec(),
       this.users
         .findOne({ id: userId })
-        .select('ekycStatus fullName phoneNumber status -_id')
+        .select('dateOfBirth ekycStatus fullName phoneNumber status -_id')
         .lean()
         .exec(),
     ]);
@@ -40,6 +40,18 @@ export class BorrowerService {
     if (input.monthlyIncome !== undefined) {
       update.monthlyIncome = toDecimal128(input.monthlyIncome);
     }
+    if (input.homeOwnership !== undefined) {
+      update.homeOwnership = input.homeOwnership;
+    }
+    if (input.employmentLengthYears !== undefined) {
+      update.employmentLengthYears = input.employmentLengthYears;
+    }
+    if (input.hasPriorDefault !== undefined) {
+      update.hasPriorDefault = input.hasPriorDefault;
+    }
+    if (input.creditHistoryLengthYears !== undefined) {
+      update.creditHistoryLengthYears = input.creditHistoryLengthYears;
+    }
     const profile = await this.profiles
       .findOneAndUpdate(
         { userId },
@@ -50,7 +62,6 @@ export class BorrowerService {
     if (!profile) throw this.notFound();
     return profile;
   }
-
 
   private notFound() {
     return new AppException(ErrorCode.BORROWER_PROFILE_NOT_FOUND);

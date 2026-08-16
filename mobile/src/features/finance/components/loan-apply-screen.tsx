@@ -164,12 +164,25 @@ export function LoanApplyScreen() {
 
   const [selectedProductId, setSelectedProductId] = useState<number>();
   const [amount, setAmount] = useState('');
+  const [loanIntent, setLoanIntent] = useState('');
   const [purpose, setPurpose] = useState('');
   const [termMonths, setTermMonths] = useState('');
   const [requestedInterestRate, setRequestedInterestRate] = useState('');
   const [error, setError] = useState<string>();
 
   const selectedProduct = productResource.data?.find((p) => p.id === selectedProductId);
+
+  const loanIntentOptions = useMemo(() => [
+    'PERSONAL',
+    'EDUCATION',
+    'MEDICAL',
+    'VENTURE',
+    'HOMEIMPROVEMENT',
+    'DEBTCONSOLIDATION',
+  ].map((value) => ({
+    value,
+    label: t(`finance.loanApply.form.intentOptions.${value}` as any),
+  })), [t]);
 
   const amountOptions = useMemo(() => {
     if (!selectedProduct) return [];
@@ -512,7 +525,7 @@ export function LoanApplyScreen() {
     const numericAmount = Number(amount);
     const numericTerm = Number(termMonths);
     const numericInterest = Number(requestedInterestRate);
-    if (!Number.isFinite(numericAmount) || !Number.isInteger(numericTerm) || !Number.isFinite(numericInterest)) {
+    if (!loanIntent || !Number.isFinite(numericAmount) || !Number.isInteger(numericTerm) || !Number.isFinite(numericInterest)) {
       setError('Vui lòng kiểm tra lại thông tin.');
       return;
     }
@@ -523,6 +536,7 @@ export function LoanApplyScreen() {
       params: {
         amount: String(numericAmount),
         loanProductId: String(selectedProduct.id),
+        loanIntent,
         purpose: purpose.trim(),
         requestedInterestRate: String(numericInterest),
         termMonths: String(numericTerm),
@@ -694,6 +708,13 @@ export function LoanApplyScreen() {
 
             <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
 
+            <FormSelect
+              label={t('finance.loanApply.form.intent' as any)}
+              onSelect={setLoanIntent}
+              options={loanIntentOptions}
+              placeholder={t('finance.loanApply.form.intentPlaceholder' as any)}
+              value={loanIntent}
+            />
             <FormInput
               label={t('finance.loanApply.form.purpose' as any)}
               onChangeText={setPurpose}

@@ -60,9 +60,9 @@
   --success: #10b981;
   --warning: #f59e0b;
   --info: #3b82f6;
-  --border: #e5e7eb;
-  --border-subtle: #eef0f5;
-  --input: #e5e7eb;
+  --border: #dce1e9;
+  --border-subtle: #e7eaf0;
+  --input: #dce1e9;
   --ring: #a78bfa;
   --surface-raised: #ffffff;
   --overlay: rgba(15, 15, 15, 0.56);
@@ -103,9 +103,9 @@
   --success: #10b981;
   --warning: #f59e0b;
   --info: #3b82f6;
-  --border: #1f2937;
-  --border-subtle: #182131;
-  --input: #0f172a;
+  --border: #2a3547;
+  --border-subtle: #202a3a;
+  --input: #2a3547;
   --ring: #a78bfa;
   --surface-raised: #111827;
   --overlay: rgba(2, 6, 23, 0.72);

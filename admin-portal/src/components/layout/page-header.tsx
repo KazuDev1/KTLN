@@ -18,10 +18,10 @@ export function PageHeader({
   title: string;
 }) {
   return (
-    <header className={`flex flex-col gap-4 border-b border-border-subtle pb-5 md:flex-row md:items-end md:justify-between ${className ?? ""}`}>
+    <header className={`flex flex-col gap-3 border-b border-border-subtle pb-4 md:flex-row md:items-end md:justify-between ${className ?? ""}`}>
       <div className={`space-y-1 ${contentClassName ?? ""}`}>
         {eyebrow ? (
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-[13px] font-medium uppercase tracking-wide text-muted-foreground">
             {eyebrow}
           </p>
         ) : null}

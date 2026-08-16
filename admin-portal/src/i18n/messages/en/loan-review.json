@@ -53,7 +53,7 @@
     "loanDetails": "Loan details",
     "borrowerDetails": "Borrower details",
     "ekycDetails": "eKYC details",
-    "aiDetails": "Credit and AI analysis",
+    "aiDetails": "AI loan risk analysis",
     "scheduleDetails": "Repayment schedule",
     "blockchainDetails": "Blockchain evidence",
     "timelineDetails": "Full timeline",
@@ -69,6 +69,14 @@
     "currentStatus": "Current status",
     "creditLimit": "Credit limit",
     "creditAi": "Credit and AI risk",
+    "aiRisk": "AI loan risk assessment",
+    "aiSupportCopy": "Decision-support prediction for this application only.",
+    "aiNotStarted": "AI risk assessment has not started",
+    "aiRunning": "AI risk assessment is in progress",
+    "aiFailed": "AI risk assessment needs a retry",
+    "aiInputIncomplete": "Not enough information is available for AI risk analysis. The borrower needs to complete their financial profile.",
+    "aiUnavailable": "AI risk analysis is currently unavailable. You can retry it later or continue with a human review.",
+    "aiDecisionWarning": "The AI assessment is incomplete or unavailable. You may still make a decision based on the application and the information available.",
     "financialSummary": "Repayment forecast",
     "installmentCount": "Installments",
     "previewSource": "Preview source",
@@ -102,11 +110,15 @@
     "submittedAt": "Submitted at",
     "assessment": "AI and risk assessment",
     "riskLevel": "Risk level",
+    "aiRiskLevel": "AI risk",
     "riskScore": "Risk score",
     "probabilityOfDefault": "Probability of default",
     "recommendation": "AI recommendation",
     "modelVersion": "Model version",
     "scoredAt": "Scored at",
+    "modelDefaultFlag": "Model default-risk flag",
+    "defaultRiskFlagged": "Flagged for review",
+    "defaultRiskNotFlagged": "Not flagged",
     "aiDisclaimer": "The score is decision-support information. The final decision remains with an authorized staff member.",
     "creditProfile": "Credit profile",
     "ekyc": "eKYC verification",
@@ -169,7 +181,11 @@
     "cancel": "Cancel",
     "successApprove": "Loan approved.",
     "successReject": "Loan rejected.",
-    "failure": "The decision could not be saved. Refresh and try again."
+    "failure": "The decision could not be saved. Refresh and try again.",
+    "analyzeRisk": "Analyze risk with AI",
+    "retryRiskAnalysis": "Retry AI risk analysis",
+    "completeBorrowerProfileBeforeRetry": "Complete borrower profile before retrying AI analysis",
+    "aiFailure": "The AI assessment could not be requested. Please try again."
   },
   "pagination": {
     "summary": "Page {page} of {totalPages} · {total} applications",
@@ -191,6 +207,8 @@
     "confirmed": "Confirmed",
     "failed": "Failed",
     "skipped": "Skipped",
-    "notRecorded": "Not recorded"
+    "notRecorded": "Not recorded",
+    "inProgress": "In progress",
+    "retryRequired": "Retry required"
   }
 }

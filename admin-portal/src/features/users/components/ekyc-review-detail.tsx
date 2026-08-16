@@ -90,7 +90,7 @@ export function EkycReviewDetail() {
       {!item ? (
         <LoadingState label={t("status.pending")} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <Card>
             <CardHeader><CardTitle>{t("sidebar.userSummary")}</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

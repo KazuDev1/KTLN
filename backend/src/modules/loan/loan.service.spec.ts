@@ -1106,62 +1106,181 @@ describe('LoanService', () => {
   });
 
   describe('executeAiScoring', () => {
-    it('1. should complete mock scoring and update loan correctly without changing internal creditScore', async () => {
-      // Mock loan in SUBMITTED state
-      loanModel.findOneAndUpdate.mockResolvedValueOnce({
-        _id: 'draft-1',
-        borrowerId: 'user-1',
-        status: 'SUBMITTED',
-        amount: 10000000,
-        termMonths: 12,
-        purpose: 'Education',
-      });
+    const riskReadyProfile = {
+      creditHistoryLengthYears: 4,
+      creditScore: 500,
+      employmentLengthYears: 3,
+      hasPriorDefault: false,
+      homeOwnership: 'RENT',
+      monthlyIncome: 10_000_000,
+      userId: 'user-1',
+    };
 
-      // Mock profile
+    function mockRiskInputSources(profile: any = riskReadyProfile) {
       profileModel.findOne.mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({
-            userId: 'user-1',
-            creditScore: 500,
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(profile) }),
+      });
+      userModel.findOne.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue({ dateOfBirth: new Date('1990-01-01') }),
           }),
         }),
       });
+    }
 
-      // Mock Port response
+    it('persists per-loan AI output without changing the borrower P2P credit score', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'mongo-loan-1',
+        id: 'loan-public-1',
+        borrowerId: 'user-1',
+        status: 'CREDIT_ASSESSMENT',
+        amount: 10_000_000,
+        annualInterestRate: 18,
+        loanIntent: 'EDUCATION',
+      });
+      mockRiskInputSources();
       creditScoringPort.scoreLoan.mockResolvedValueOnce({
         score: 450,
         probabilityOfDefault: 0.08,
+        predictedStatus: 0,
+        recommendation: 'Continue the standard staff review.',
         riskLevel: 'LOW',
-        recommendation: 'APPROVE',
-        modelVersion: 'dev-mock-v1',
+        modelVersion: 'xgboost-credit-risk-v1',
       });
 
-      await service.executeAiScoring('draft-1');
+      await service.executeAiScoring('mongo-loan-1');
 
-      // Verify port was called
-      expect(creditScoringPort.scoreLoan).toHaveBeenCalledWith('draft-1', {
-        creditScore: 500,
-        amount: 10000000,
-        termMonths: 12,
-        purpose: 'Education',
+      expect(creditScoringPort.scoreLoan).toHaveBeenCalledWith('loan-public-1', {
+        personAge: expect.any(Number),
+        personIncomeMonthlyVnd: 10_000_000,
+        personHomeOwnership: 'RENT',
+        personEmploymentLengthYears: 3,
+        loanIntent: 'EDUCATION',
+        loanAmountVnd: 10_000_000,
+        loanAnnualInterestRate: 18,
+        loanPercentIncome: 10_000_000 / 120_000_000,
+        hasPriorDefault: false,
+        creditHistoryLengthYears: 4,
       });
-
-      // Verify DB update
-      expect(loanModel.findByIdAndUpdate).toHaveBeenCalledWith('draft-1', {
+      expect(loanModel.findByIdAndUpdate).toHaveBeenCalledWith('mongo-loan-1', {
         $set: {
-          aiRiskScore: 450,
+          aiPredictedStatus: 0,
           aiProbabilityOfDefault: 0.08,
+          aiRecommendation: 'Continue the standard staff review.',
           aiRiskLevel: 'LOW',
-          aiRecommendation: 'APPROVE',
-          aiModelVersion: 'dev-mock-v1',
+          aiRiskScore: 450,
+          aiModelVersion: 'xgboost-credit-risk-v1',
           aiScoredAt: expect.any(Date),
+          aiScoringFailureCode: null,
           aiScoringStatus: 'COMPLETED',
+        },
+      });
+      expect(profileModel.findOneAndUpdate).toBeUndefined();
+    });
+
+    it('never auto-approves or auto-rejects an application from a HIGH AI risk result', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'mongo-loan-2',
+        id: 'loan-public-2',
+        borrowerId: 'user-1',
+        status: 'CREDIT_ASSESSMENT',
+        amount: 10_000_000,
+        annualInterestRate: 18,
+        loanIntent: 'MEDICAL',
+      });
+      mockRiskInputSources();
+      creditScoringPort.scoreLoan.mockResolvedValueOnce({
+        score: 320,
+        probabilityOfDefault: 0.92,
+        predictedStatus: 1,
+        recommendation: 'Perform enhanced staff review.',
+        riskLevel: 'HIGH',
+        modelVersion: 'xgboost-credit-risk-v1',
+      });
+
+      await service.executeAiScoring('mongo-loan-2');
+
+      expect(loanModel.findByIdAndUpdate).toHaveBeenCalledWith(
+        'mongo-loan-2',
+        expect.objectContaining({
+          $set: expect.not.objectContaining({ status: expect.anything() }),
+        }),
+      );
+    });
+
+    it('marks an incomplete real-data mapping retryable without calling the model', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'mongo-loan-3',
+        id: 'loan-public-3',
+        borrowerId: 'user-1',
+        status: 'CREDIT_ASSESSMENT',
+        amount: 10_000_000,
+        annualInterestRate: 18,
+        loanIntent: null,
+      });
+      mockRiskInputSources({ creditScore: 500, userId: 'user-1' });
+
+      await service.executeAiScoring('mongo-loan-3');
+
+      expect(creditScoringPort.scoreLoan).not.toHaveBeenCalled();
+      expect(loanModel.findByIdAndUpdate).toHaveBeenCalledWith('mongo-loan-3', {
+        $set: {
+          aiScoringFailureCode: 'LOAN_AI_INPUT_INCOMPLETE',
+          aiScoringStatus: 'RETRY_REQUIRED',
         },
       });
     });
 
-    it('2. should not score if loan not found or not in SUBMITTED state (duplicate/idempotency)', async () => {
-      // Return null -> already scored or not submitted
+    it('recovers from incomplete borrower inputs after the profile is completed and AI is retried', async () => {
+      const retryableLoan = {
+        _id: 'mongo-loan-recovery',
+        id: 'loan-recovery',
+        borrowerId: 'user-1',
+        status: 'CREDIT_ASSESSMENT',
+        amount: 10_000_000,
+        annualInterestRate: 18,
+        loanIntent: 'PERSONAL',
+      };
+      loanModel.findOneAndUpdate.mockResolvedValue(retryableLoan);
+      mockRiskInputSources({ creditScore: 500, userId: 'user-1' });
+
+      await service.executeAiScoring('mongo-loan-recovery');
+      expect(creditScoringPort.scoreLoan).not.toHaveBeenCalled();
+      expect(loanModel.findByIdAndUpdate).toHaveBeenLastCalledWith(
+        'mongo-loan-recovery',
+        { $set: { aiScoringFailureCode: 'LOAN_AI_INPUT_INCOMPLETE', aiScoringStatus: 'RETRY_REQUIRED' } },
+      );
+
+      mockRiskInputSources();
+      creditScoringPort.scoreLoan.mockResolvedValueOnce({
+        score: 470,
+        probabilityOfDefault: 0.14,
+        predictedStatus: 0,
+        recommendation: 'Continue the standard staff review.',
+        riskLevel: 'LOW',
+        modelVersion: 'xgboost-credit-risk-v1',
+      });
+
+      await service.executeAiScoring('mongo-loan-recovery');
+
+      expect(creditScoringPort.scoreLoan).toHaveBeenCalledWith(
+        'loan-recovery',
+        expect.objectContaining({
+          creditHistoryLengthYears: 4,
+          hasPriorDefault: false,
+          personIncomeMonthlyVnd: 10_000_000,
+        }),
+      );
+      expect(loanModel.findByIdAndUpdate).toHaveBeenLastCalledWith(
+        'mongo-loan-recovery',
+        expect.objectContaining({
+          $set: expect.objectContaining({ aiScoringStatus: 'COMPLETED' }),
+        }),
+      );
+    });
+
+    it('does not score when another worker has already claimed the application', async () => {
       loanModel.findOneAndUpdate.mockResolvedValueOnce(null);
 
       await service.executeAiScoring('draft-1');
@@ -1172,7 +1291,7 @@ describe('LoanService', () => {
   });
 
   describe('Phase 08 - Review and Approval', () => {
-    it('1. getReviewableLoans returns only CREDIT_ASSESSMENT + AI COMPLETED loans', async () => {
+    it('1. getReviewableLoans returns CREDIT_ASSESSMENT loans regardless of AI state', async () => {
       loanModel.find.mockReturnValue({
         select: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
@@ -1188,7 +1307,6 @@ describe('LoanService', () => {
       const res = await service.getReviewableLoans();
       expect(loanModel.find).toHaveBeenCalledWith({
         status: 'CREDIT_ASSESSMENT',
-        aiScoringStatus: 'COMPLETED',
       });
       expect(res).toHaveLength(1);
     });
@@ -1198,6 +1316,7 @@ describe('LoanService', () => {
         _id: 'loan-1',
         status: 'APPROVED',
         aiRiskLevel: 'LOW',
+        aiScoringStatus: 'COMPLETED',
       });
 
       const res = await service.approveLoan('loan-1', 'admin-1');
@@ -1206,7 +1325,6 @@ describe('LoanService', () => {
         {
           id: 'loan-1',
           status: 'CREDIT_ASSESSMENT',
-          aiScoringStatus: 'COMPLETED',
         },
         {
           $set: {
@@ -1227,6 +1345,8 @@ describe('LoanService', () => {
         _id: 'loan-2',
         status: 'REJECTED',
         aiRiskLevel: 'HIGH',
+        aiScoringStatus: 'RETRY_REQUIRED',
+        aiScoringFailureCode: 'LOAN_AI_INPUT_INCOMPLETE',
       });
 
       const res = await service.rejectLoan('loan-2', 'admin-1', 'Too risky');
@@ -1235,7 +1355,6 @@ describe('LoanService', () => {
         {
           id: 'loan-2',
           status: 'CREDIT_ASSESSMENT',
-          aiScoringStatus: 'COMPLETED',
         },
         {
           $set: {
@@ -1250,6 +1369,43 @@ describe('LoanService', () => {
       expect(res.status).toBe('REJECTED');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
       expect(fineractService.disburseLoan).not.toHaveBeenCalled();
+    });
+
+    it('allows an authorized staff member to approve a HIGH-risk loan', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'loan-high',
+        aiRiskLevel: 'HIGH',
+        aiScoringStatus: 'COMPLETED',
+        borrowerId: 'user-1',
+        status: 'APPROVED',
+      });
+
+      await expect(service.approveLoan('loan-high', 'admin-1')).resolves.toMatchObject({ status: 'APPROVED' });
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { id: 'loan-high', status: 'CREDIT_ASSESSMENT' },
+        expect.any(Object),
+        { new: true },
+      );
+    });
+
+    it('allows an authorized staff member to reject when AI is unavailable', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'loan-unavailable',
+        aiRiskLevel: null,
+        aiScoringFailureCode: 'AI_SCORING_UNAVAILABLE',
+        aiScoringStatus: 'RETRY_REQUIRED',
+        borrowerId: 'user-1',
+        status: 'REJECTED',
+      });
+
+      await expect(
+        service.rejectLoan('loan-unavailable', 'admin-1', 'Insufficient supporting documents'),
+      ).resolves.toMatchObject({ status: 'REJECTED' });
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { id: 'loan-unavailable', status: 'CREDIT_ASSESSMENT' },
+        expect.any(Object),
+        { new: true },
+      );
     });
 
     it('4. rejectLoan throws BadRequest if reason is missing', async () => {

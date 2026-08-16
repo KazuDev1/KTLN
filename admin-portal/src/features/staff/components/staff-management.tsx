@@ -9,10 +9,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/features/auth/auth-context";
+import { cn } from "@/lib/utils";
 import {
   createStaffUser,
   getStaffUsers,
@@ -27,6 +27,8 @@ const initialForm = {
   initialPassword: "",
   role: "EMPLOYEE" as StaffRole,
 };
+
+const PAGE_SIZE = 10;
 
 function formatDate(value: string | null) {
   return value
@@ -46,6 +48,7 @@ export function StaffManagement() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
 
   const load = useCallback(async () => {
@@ -56,16 +59,15 @@ export function StaffManagement() {
     setLoading(true);
     setError("");
     try {
-      setData(await getStaffUsers(accessToken, { limit: 20, page: 1, search }));
+      setData(await getStaffUsers(accessToken, { limit: PAGE_SIZE, page, search }));
     } catch {
       setError(t("error"));
     } finally {
       setLoading(false);
     }
-  }, [accessToken, isAdmin, search, t]);
+  }, [accessToken, isAdmin, page, search, t]);
 
   useEffect(() => {
-    // This request synchronizes staff list state with the protected API.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
@@ -117,27 +119,43 @@ export function StaffManagement() {
     return <PageContainer><ErrorState message={t("notAllowed")} /></PageContainer>;
   }
 
+  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+
   return (
-    <PageContainer className="space-y-5">
-      <PageHeader
-        title={t("title")}
-        description={t("description")}
-        actions={
-          <>
-            <Button disabled={loading} onClick={() => void load()} variant="outline">
-              <RefreshCw className="h-4 w-4" />
-              {t("refresh")}
+    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+      <Card className="shrink-0 border shadow-2xs">
+        <CardContent className="p-3.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                className="pl-9 h-9 text-sm"
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => { if (event.key === "Enter") { setPage(1); void load(); } }}
+                placeholder={t("search")}
+                value={search}
+              />
+            </div>
+            
+            <Button onClick={() => { setPage(1); void load(); }} type="button" variant="outline" className="h-9 text-sm">
+              {t("searchAction")}
             </Button>
-            <Button onClick={() => setShowCreate((open) => !open)}>
-              <Plus className="h-4 w-4" />
-              {t("create")}
-            </Button>
-          </>
-        }
-      />
+            <div className="flex gap-2">
+              <Button onClick={() => setShowCreate((open) => !open)} className="h-9 text-sm gap-1.5">
+                <Plus className="h-4 w-4" />
+                {t("create")}
+              </Button>
+              <Button disabled={loading} onClick={() => void load()} variant="outline" className="h-9 text-sm gap-1.5">
+                <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+                {t("refresh")}
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {showCreate ? (
-        <Card>
+        <Card className="shrink-0 border shadow-xs">
           <CardContent className="p-4">
             <form className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" onSubmit={submit}>
               <Input
@@ -173,39 +191,32 @@ export function StaffManagement() {
         </Card>
       ) : null}
 
-      <Card>
-        <CardContent className="flex gap-2 p-4">
-          <Input
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter") void load(); }}
-            placeholder={t("search")}
-            value={search}
-          />
-          <Button onClick={() => void load()} type="button" variant="outline">
-            <Search className="h-4 w-4" />
-            {t("searchAction")}
-          </Button>
-        </CardContent>
-      </Card>
-
       {error ? <ErrorState message={error} onAction={() => void load()} /> : null}
       {loading ? <Card><CardContent className="p-6 text-sm text-muted-foreground">{t("loading")}</CardContent></Card> : null}
       {!loading && !error && !data?.items.length ? <EmptyState message={t("empty")} /> : null}
       {!loading && data?.items.length ? (
-        <Card className="min-h-[23rem] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="border-b border-border bg-primary-soft/45">
-                <tr>{["name", "email", "role", "status", "lastLogin", "created", "actions"].map((key) => <th className="px-4 py-3 font-medium" key={key}>{t(`columns.${key}`)}</th>)}</tr>
+        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+          <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
+            <table className="w-full min-w-[900px] text-left text-sm border-collapse">
+              <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/45 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 text-center w-12">STT</th>
+                  {["name", "email", "role", "status", "lastLogin", "created", "actions"].map((key) => (
+                    <th className="px-4 py-3 font-medium" key={key}>{t(`columns.${key}`)}</th>
+                  ))}
+                </tr>
               </thead>
-              <tbody className="divide-y">
-                {data.items.map((staff) => (
+              <tbody className="divide-y divide-border">
+                {data.items.map((staff, index) => (
                   <tr className="transition-colors hover:bg-primary-soft/25" key={staff.id}>
-                    <td className="px-4 py-3 font-medium">{staff.fullName}</td>
+                    <td className="px-4 py-3 text-center font-mono text-xs text-muted-foreground font-medium">
+                      {(page - 1) * PAGE_SIZE + index + 1}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-foreground">{staff.fullName}</td>
                     <td className="px-4 py-3 text-muted-foreground">{staff.email}</td>
                     <td className="px-4 py-3">
                       <Select disabled={saving} onValueChange={(value) => void changeRole(staff.id, value as StaffRole)} value={staff.role}>
-                        <SelectTrigger aria-label={t("columns.role")} className="h-9 w-[150px] text-xs">
+                        <SelectTrigger aria-label={t("columns.role")} className="h-8 w-[140px] text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -214,16 +225,61 @@ export function StaffManagement() {
                         </SelectContent>
                       </Select>
                     </td>
-                    <td className="px-4 py-3"><Badge className={staff.status === "ACTIVE" ? "border-success/30 bg-success/10 text-success" : "border-destructive/30 bg-destructive/10 text-destructive"} variant="outline">{t(`status.${staff.status}`)}</Badge></td>
-                    <td className="px-4 py-3 text-muted-foreground">{formatDate(staff.lastLoginAt)}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{formatDate(staff.createdAt)}</td>
-                    <td className="px-4 py-3"><Button disabled={saving} onClick={() => void toggleStatus(staff.id, staff.status === "ACTIVE")} size="sm" variant="outline">{staff.status === "ACTIVE" ? t("disable") : t("enable")}</Button></td>
+                    <td className="px-4 py-3">
+                      <Badge className={staff.status === "ACTIVE" ? "border-success/30 bg-success/10 text-success font-semibold" : "border-destructive/30 bg-destructive/10 text-destructive font-semibold"} variant="outline">
+                        {t(`status.${staff.status}`)}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(staff.lastLoginAt)}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(staff.createdAt)}</td>
+                    <td className="px-4 py-3">
+                      <Button disabled={saving} onClick={() => void toggleStatus(staff.id, staff.status === "ACTIVE")} size="sm" variant="outline">
+                        {staff.status === "ACTIVE" ? t("disable") : t("enable")}
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="border-t px-4 py-3 text-sm text-muted-foreground">{t("total", { count: data.total })}</p>
+
+          <div className="shrink-0 border-t border-border px-4 py-2.5 text-sm text-muted-foreground bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <span>{t("total", { count: data.total })}</span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-8 px-2.5 text-xs font-medium"
+              >
+                Trước
+              </Button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <Button
+                  key={p}
+                  size="sm"
+                  variant={p === page ? "default" : "outline"}
+                  onClick={() => setPage(p)}
+                  className={cn(
+                    "h-8 min-w-8 px-2 text-xs font-medium",
+                    p === page ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-muted"
+                  )}
+                >
+                  {p}
+                </Button>
+              ))}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="h-8 px-2.5 text-xs font-medium"
+              >
+                Tiếp
+              </Button>
+            </div>
+          </div>
         </Card>
       ) : null}
     </PageContainer>

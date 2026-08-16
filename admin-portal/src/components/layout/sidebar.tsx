@@ -120,7 +120,9 @@ function SidebarContent({
                     <Link
                       className={cn(
                         "group flex items-center gap-2 rounded-[var(--radius-sm)] border border-transparent px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                        pathname === item.href &&
+                        (item.href === "/dashboard"
+                          ? pathname === "/dashboard"
+                          : pathname === item.href || pathname.startsWith(`${item.href}/`)) &&
                           "border-primary/10 bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-xs",
                       )}
                       href={item.href}

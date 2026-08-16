@@ -782,6 +782,9 @@ export class EkycService {
       { id: profile.userId },
       { $set: { ekycStatus: status } },
     );
+    if (status === 'APPROVED') {
+      await this.synchronizeVerifiedDateOfBirth(profile, reviewerId);
+    }
     await this.audit(reviewerId, `EKYC_${status}`, profile.id, 'SUCCESS');
     const title =
       status === 'APPROVED'
@@ -874,6 +877,9 @@ export class EkycService {
       session.profileId,
       'SUCCESS',
     );
+    if (status === 'APPROVED') {
+      await this.synchronizeVerifiedDateOfBirth(profile, profile.userId);
+    }
     return { accepted: true, duplicate: false };
   }
 
@@ -914,6 +920,62 @@ export class EkycService {
     message = 'Không tìm thấy phiên eKYC đang hoạt động',
   ) {
     return new AppException(ErrorCode.EKYC_SESSION_NOT_FOUND, { message });
+  }
+
+  /**
+   * The approved eKYC document is the authoritative DOB source for product
+   * decisions. User.dateOfBirth remains the canonical cross-module projection
+   * so consumers never need to treat an unreviewed eKYC profile as verified.
+   * This projection is deliberately best-effort: a secondary persistence
+   * failure must not reverse an already-completed approval decision.
+   */
+  private async synchronizeVerifiedDateOfBirth(
+    profile: Pick<EkycProfile, 'id' | 'userId' | 'dateOfBirth'>,
+    actorUserId: string,
+  ) {
+    const dateOfBirth = this.validVerifiedDateOfBirth(profile.dateOfBirth);
+    if (!dateOfBirth) {
+      this.logger.warn(
+        `[eKYC DOB Sync Skipped] profileId: ${profile.id}, reason: missing_or_invalid_dob`,
+      );
+      return;
+    }
+
+    try {
+      await this.users.updateOne(
+        { id: profile.userId },
+        { $set: { dateOfBirth } },
+      );
+      await this.audit(
+        actorUserId,
+        'EKYC_VERIFIED_DOB_SYNCHRONIZED',
+        profile.id,
+        'SUCCESS',
+      );
+    } catch (error) {
+      this.logger.error(
+        `[eKYC DOB Sync Failed] profileId: ${profile.id}, reason: ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+    }
+  }
+
+  private validVerifiedDateOfBirth(value: Date | null | undefined): Date | null {
+    if (!(value instanceof Date) || Number.isNaN(value.getTime())) return null;
+
+    // Persist the calendar date at UTC midnight so time-zone serialization
+    // cannot silently make the borrower a day older/younger for AI mapping.
+    const normalized = new Date(
+      Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()),
+    );
+    const today = new Date();
+    let age = today.getUTCFullYear() - normalized.getUTCFullYear();
+    const anniversaryHasPassed =
+      today.getUTCMonth() > normalized.getUTCMonth() ||
+      (today.getUTCMonth() === normalized.getUTCMonth() &&
+        today.getUTCDate() >= normalized.getUTCDate());
+    if (!anniversaryHasPassed) age -= 1;
+
+    return age >= 18 && age <= 100 ? normalized : null;
   }
 
   private safeProfile(profile: EkycProfile) {

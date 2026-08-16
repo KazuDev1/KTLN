@@ -36,6 +36,16 @@ export class StaffLoanController {
     return this.service.getLoanReviewDetail(loanId);
   }
 
+  /** Reuses a completed result or starts an idempotent asynchronous retry. */
+  @Post(':id/risk-assessment')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  requestRiskAssessment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+  ) {
+    return this.service.requestAiRiskAssessment(loanId, user.id);
+  }
+
   @Post(':id/approve')
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   approveLoan(

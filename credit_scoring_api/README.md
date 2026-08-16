@@ -1,62 +1,89 @@
-# 🚀 P2P Lending Credit Scoring API
+# Loan Risk Prediction API
 
-Hệ thống AI chấm điểm và phân hạng tín dụng người vay (Credit Scoring) cho nền tảng Cho vay ngang hàng (P2P Lending), xây dựng bằng **FastAPI** và **XGBoost**.
+`credit_scoring_api/` is an internal FastAPI/XGBoost service that estimates the
+probability of default for one submitted loan application. It is decision
+support only: it never approves or rejects a loan.
 
----
+## Runtime artifacts
 
-## 📌 Tính năng chính
+The service needs this matching artifact set in `models/`:
 
-* **Dự đoán hạng tín dụng (`loan_grade`):** Quy đổi PD thành điểm 300-850 và phân loại thành 7 hạng (A, B, C, D, E, F, G).
-* **Mô hình XGBoost binary:** Dự đoán xác suất vỡ nợ (`default_probability`) từ `loan_status`.
-* **RESTful API với FastAPI:** Cung cấp endpoint chấm điểm thời gian thực với Pydantic Validation.
-* **Tiền xử lý tự động:** API nhận VNĐ và đổi về USD theo đơn vị dataset; train đọc raw USD, One-Hot Encoding, xử lý missing data và loại bỏ dữ liệu rò rỉ (`loan_status`).
+- `model.joblib`
+- `ohe_encoder.joblib`
+- `preprocessing_metadata.json`
 
----
+Artifacts are intentionally ignored by Git. `GET /health` only confirms the
+process is online; `GET /ready` returns `503` until all three are available and
+their optional checksums match. The current repository does not include the two
+joblib artifacts, so training or a mounted artifact store is required before a
+real prediction can run.
 
-## 📁 Cấu trúc thư mục
+Only `python src/train.py` writes deployable artifacts. It creates the model,
+encoder, training metadata, canonical preprocessing metadata, and artifact
+checksums together. `python src/preprocess.py` creates analysis files under
+`data/processed/` and deliberately cannot overwrite runtime model artifacts.
 
-```text
-credit_scoring_api/
-├── src/                        # Mã nguồn FastAPI và pipeline ML
-│   ├── main.py                 # Entry point khởi chạy FastAPI server
-│   ├── predictor.py            # Service load model và thực hiện dự đoán
-│   ├── schemas.py              # Schema Pydantic cho dữ liệu đầu vào/đầu ra
-│   ├── preprocess.py           # Script tham khảo preprocessing
-│   ├── generate_charts.py      # Tạo và lưu biểu đồ từ model đã huấn luyện
-│   └── train.py                # Huấn luyện XGBoost từ raw data
-├── charts/                     # Lưu các biểu đồ sinh ra khi huấn luyện
-├── data/
-│   ├── raw/                    # Chứa dataset gốc (credit_risk_dataset.csv)
-│   └── processed/              # Chứa dữ liệu sau khi làm sạch & mã hóa
-├── models/                     # Lưu trữ Model & Artifacts
-│   ├── model.joblib            # Model XGBoost đã huấn luyện
-│   ├── ohe_encoder.joblib      # Encoder cho One-Hot Encoding
-│   └── preprocessing_metadata.json # Feature names, median và threshold
-├── requirements.txt            # Thư viện phụ thuộc
-└── README.md                   # Tài liệu hướng dẫn dự án
+## Canonical request contract
 
-# Tạo và kích hoạt môi trường ảo (Python 3.12+)
+`POST /predict` accepts the model features below. The backend is the only
+caller in normal operation.
+
+| Feature | API unit / meaning |
+| --- | --- |
+| `person_age` | completed years, 18–100 |
+| `person_income` | recorded monthly VND income |
+| `person_home_ownership` | `OWN`, `MORTGAGE`, `RENT`, or `OTHER` |
+| `person_emp_length` | recorded employment years |
+| `loan_intent` | exact controlled category |
+| `loan_amnt` | loan principal in VND |
+| `loan_int_rate` | annual percent; nullable only when the trained median is used |
+| `loan_percent_income` | principal divided by annual income, `(monthlyIncome × 12)` |
+| `cb_person_default_on_file` | recorded prior-default flag, `Y` / `N` |
+| `cb_person_cred_hist_length` | recorded credit-history years |
+
+The predictor converts income from VND/month to the original model unit
+(USD/year), and principal from VND to USD, exactly once. The fixed VND/USD rate
+is versioned in `preprocessing_metadata.json`; no external exchange-rate lookup
+is used during scoring.
+
+The output includes `default_probability`, `risk_level`, a staff-facing
+`recommendation`, `model_version`, and technical audit values. `predicted_status`
+is a model default-risk flag, not a loan decision. The derived Python
+`credit_score` must never be used as the P2P borrower credit score.
+
+## Internal authentication
+
+Set `CREDIT_SCORING_INTERNAL_API_KEY` for the Python service and configure the
+same value in the backend. When set, `/predict` requires it in
+`X-Internal-API-Key`. Backend production validation requires this key.
+
+## Local setup
+
+```powershell
 python -m venv .venv
-.venv\Scripts\activate
-
-# Cài đặt các thư viện cần thiết
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-# Huấn luyện mô hình: train.py tự đọc và xử lý dữ liệu raw
 python src/train.py
+$env:CREDIT_SCORING_INTERNAL_API_KEY = 'local-development-secret'
+uvicorn src.main:app --host 127.0.0.1 --port 8000
+```
 
-# Tùy chọn: chạy riêng để tham khảo/lưu dữ liệu sau tiền xử lý
-python src/preprocess.py
+Use these backend settings to enable the real adapter in development:
 
-# Quy ước tiền tệ
-# - Dataset/model: person_income là USD/năm, loan_amnt là USD
-# - API: person_income là VNĐ/tháng, loan_amnt là VNĐ
+```dotenv
+CREDIT_SCORING_PROVIDER=http
+CREDIT_SCORING_API_URL=http://127.0.0.1:8000
+CREDIT_SCORING_API_TIMEOUT_MS=5000
+CREDIT_SCORING_INTERNAL_API_KEY=local-development-secret
+```
 
-# Khởi chạy FastAPI Server từ thư mục gốc project
-uvicorn src.main:app --reload
-Server sẽ chạy tại địa chỉ: http://127.0.0.1:8000
+Without `CREDIT_SCORING_PROVIDER=http`, development keeps the explicit
+development adapter for legacy local flows. Production always requires the HTTP
+adapter and its URL/key configuration.
 
-# Tỷ giá
-# PredictorService lấy tỷ giá USD/VND từ ExchangeRate-API khi khởi động.
-# Nếu API tỷ giá không khả dụng, hệ thống dùng tỷ giá dự phòng 25000 VND/USD.
-# Có thể thay endpoint bằng biến môi trường EXCHANGE_RATE_API_URL.
+## Verification
+
+```powershell
+python -m unittest discover -s tests
+python -m compileall -q src
+```

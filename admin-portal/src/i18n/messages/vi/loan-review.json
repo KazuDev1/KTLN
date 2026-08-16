@@ -52,7 +52,7 @@
     "loanDetails": "Chi tiết khoản vay",
     "borrowerDetails": "Chi tiết người vay",
     "ekycDetails": "Chi tiết eKYC",
-    "aiDetails": "Chi tiết tín dụng và AI",
+    "aiDetails": "Phân tích rủi ro hồ sơ bằng AI",
     "scheduleDetails": "Lịch trả nợ",
     "blockchainDetails": "Chi tiết bằng chứng blockchain",
     "timelineDetails": "Toàn bộ dòng thời gian",
@@ -68,6 +68,14 @@
     "currentStatus": "Trạng thái hiện tại",
     "creditLimit": "Hạn mức tín dụng",
     "creditAi": "Tín dụng và rủi ro AI",
+    "aiRisk": "Đánh giá rủi ro hồ sơ bằng AI",
+    "aiSupportCopy": "Dự đoán hỗ trợ quyết định cho riêng hồ sơ vay này.",
+    "aiNotStarted": "Chưa bắt đầu đánh giá rủi ro AI",
+    "aiRunning": "Đang thực hiện đánh giá rủi ro AI",
+    "aiFailed": "Đánh giá rủi ro AI cần thực hiện lại",
+    "aiInputIncomplete": "Chưa đủ dữ liệu để phân tích rủi ro bằng AI. Người vay cần bổ sung thông tin hồ sơ tài chính.",
+    "aiUnavailable": "Phân tích rủi ro bằng AI hiện chưa khả dụng. Có thể thử lại sau hoặc tiếp tục đánh giá thủ công.",
+    "aiDecisionWarning": "Đánh giá AI chưa hoàn tất hoặc hiện không khả dụng. Bạn vẫn có thể quyết định dựa trên hồ sơ và các thông tin hiện có.",
     "financialSummary": "Dự toán trả nợ",
     "installmentCount": "Số kỳ",
     "previewSource": "Nguồn preview",
@@ -102,11 +110,15 @@
     "submittedAt": "Ngày nộp",
     "assessment": "Đánh giá AI và rủi ro",
     "riskLevel": "Mức rủi ro",
+    "aiRiskLevel": "Mức rủi ro AI",
     "riskScore": "Điểm rủi ro",
     "probabilityOfDefault": "Xác suất vỡ nợ",
     "recommendation": "Khuyến nghị AI",
     "modelVersion": "Phiên bản mô hình",
     "scoredAt": "Thời điểm chấm",
+    "modelDefaultFlag": "Cờ rủi ro vỡ nợ của mô hình",
+    "defaultRiskFlagged": "Cần xem xét thêm",
+    "defaultRiskNotFlagged": "Không bị gắn cờ",
     "aiDisclaimer": "Kết quả chấm điểm chỉ hỗ trợ đánh giá. Quyết định cuối cùng thuộc về người có thẩm quyền.",
     "creditProfile": "Hồ sơ tín dụng",
     "ekyc": "Xác minh eKYC",
@@ -169,7 +181,11 @@
     "cancel": "Hủy",
     "successApprove": "Đã duyệt khoản vay.",
     "successReject": "Đã từ chối khoản vay.",
-    "failure": "Không thể lưu quyết định. Hãy làm mới và thử lại."
+    "failure": "Không thể lưu quyết định. Hãy làm mới và thử lại.",
+    "analyzeRisk": "Phân tích rủi ro bằng AI",
+    "retryRiskAnalysis": "Thử lại phân tích rủi ro AI",
+    "completeBorrowerProfileBeforeRetry": "Cần hoàn tất hồ sơ người vay trước khi thử lại AI",
+    "aiFailure": "Không thể yêu cầu đánh giá AI. Vui lòng thử lại."
   },
   "pagination": {
     "summary": "Trang {page}/{totalPages} · {total} hồ sơ",
@@ -191,6 +207,8 @@
     "confirmed": "Đã xác nhận",
     "failed": "Thất bại",
     "skipped": "Đã bỏ qua",
-    "notRecorded": "Chưa ghi nhận"
+    "notRecorded": "Chưa ghi nhận",
+    "inProgress": "Đang thực hiện",
+    "retryRequired": "Cần thực hiện lại"
   }
 }

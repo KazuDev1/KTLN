@@ -30,6 +30,10 @@ export interface EnvironmentVariables {
   BLOCKCHAIN_ENABLED?: string;
   BLOCKCHAIN_GATEWAY_URL?: string;
   BLOCKCHAIN_REQUEST_TIMEOUT_MS?: string;
+  CREDIT_SCORING_PROVIDER?: string;
+  CREDIT_SCORING_API_URL?: string;
+  CREDIT_SCORING_API_TIMEOUT_MS?: string;
+  CREDIT_SCORING_INTERNAL_API_KEY?: string;
 }
 
 const validNodeEnvironments = [
@@ -77,6 +81,16 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const blockchainEnabled = readOptionalString(config.BLOCKCHAIN_ENABLED);
   const blockchainGatewayUrl = readOptionalString(config.BLOCKCHAIN_GATEWAY_URL);
   const blockchainRequestTimeoutMs = readOptionalString(config.BLOCKCHAIN_REQUEST_TIMEOUT_MS);
+  const creditScoringApiUrl = readOptionalString(config.CREDIT_SCORING_API_URL);
+  const creditScoringApiTimeoutMs = readOptionalString(
+    config.CREDIT_SCORING_API_TIMEOUT_MS,
+  );
+  const creditScoringInternalApiKey = readOptionalString(
+    config.CREDIT_SCORING_INTERNAL_API_KEY,
+  );
+  const creditScoringProvider =
+    readOptionalString(config.CREDIT_SCORING_PROVIDER) ??
+    (creditScoringApiUrl ? 'http' : 'development');
 
   const errors: string[] = [];
 
@@ -126,6 +140,34 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   }
   if (nodeEnv === 'production' && fineractProvider !== 'fineract') {
     errors.push('FINERACT_PROVIDER must be fineract in production');
+  }
+  if (!['development', 'http'].includes(creditScoringProvider)) {
+    errors.push('CREDIT_SCORING_PROVIDER must be either "development" or "http"');
+  }
+  if (nodeEnv === 'production' && creditScoringProvider !== 'http') {
+    errors.push('CREDIT_SCORING_PROVIDER must be http in production');
+  }
+  if (
+    creditScoringApiUrl !== undefined &&
+    !/^https?:\/\//.test(creditScoringApiUrl)
+  ) {
+    errors.push('CREDIT_SCORING_API_URL must be an HTTP(S) URL');
+  }
+  if (creditScoringProvider === 'http' && !creditScoringApiUrl) {
+    errors.push('CREDIT_SCORING_API_URL is required when CREDIT_SCORING_PROVIDER=http');
+  }
+  if (nodeEnv === 'production' && !creditScoringInternalApiKey) {
+    errors.push('CREDIT_SCORING_INTERNAL_API_KEY is required in production');
+  }
+  if (
+    creditScoringApiTimeoutMs !== undefined &&
+    (!/^\d+$/.test(creditScoringApiTimeoutMs) ||
+      Number(creditScoringApiTimeoutMs) < 500 ||
+      Number(creditScoringApiTimeoutMs) > 60_000)
+  ) {
+    errors.push(
+      'CREDIT_SCORING_API_TIMEOUT_MS must be an integer between 500 and 60000 milliseconds',
+    );
   }
   if (ekycProvider !== 'remote') {
     errors.push(
@@ -220,6 +262,10 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     BLOCKCHAIN_ENABLED: blockchainEnabled,
     BLOCKCHAIN_GATEWAY_URL: blockchainGatewayUrl,
     BLOCKCHAIN_REQUEST_TIMEOUT_MS: blockchainRequestTimeoutMs,
+    CREDIT_SCORING_PROVIDER: creditScoringProvider,
+    CREDIT_SCORING_API_URL: creditScoringApiUrl,
+    CREDIT_SCORING_API_TIMEOUT_MS: creditScoringApiTimeoutMs,
+    CREDIT_SCORING_INTERNAL_API_KEY: creditScoringInternalApiKey,
   };
 }
 

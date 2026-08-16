@@ -1,17 +1,19 @@
 {
   "model_name": "xgboost",
+  "model_version": "xgboost-credit-risk-v1",
   "target": "loan_status",
   "threshold": 0.25,
   "metrics": {
-    "roc_auc": 0.9382796778089475,
-    "accuracy": 0.9016729797979798,
-    "balanced_accuracy": 0.8608100609911111,
-    "precision": 0.7627478753541076,
-    "recall": 0.789010989010989,
-    "f1": 0.7756571840115233
+    "roc_auc": 0.9375685938148219,
+    "accuracy": 0.9004103535353535,
+    "balanced_accuracy": 0.8597396769394355,
+    "precision": 0.7588152327221439,
+    "recall": 0.7882783882783883,
+    "f1": 0.7732662594322673
   },
   "train_samples": 25343,
   "test_samples": 6336,
-  "elapsed_seconds": 4.0617691740000055,
-  "trained_at_utc": "2026-08-11T10:04:55.976022+00:00"
+  "elapsed_seconds": 1.2380866999992577,
+  "trained_at_utc": "2026-08-16T06:46:14.979095+00:00",
+  "dataset_sha256": "ce3c6d2167717bf1627d1c0c81cbccd28323cd4aa7b96d542599366d5ff6aac8"
 }

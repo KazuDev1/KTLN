@@ -40,4 +40,35 @@ describe('environment validation', () => {
     ).toHaveLength(32);
   });
 
+  it('requires a real HTTP AI service configuration when the HTTP provider is selected', () => {
+    const secureEnvironment = {
+      ...baseEnvironment(),
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    };
+    expect(() =>
+      validateEnv({
+        ...secureEnvironment,
+        CREDIT_SCORING_PROVIDER: 'http',
+      }),
+    ).toThrow('CREDIT_SCORING_API_URL is required');
+
+    expect(() =>
+      validateEnv({
+        ...secureEnvironment,
+        CREDIT_SCORING_API_TIMEOUT_MS: '10',
+      }),
+    ).toThrow('CREDIT_SCORING_API_TIMEOUT_MS must be an integer');
+  });
+
+  it('never permits the development AI provider in production', () => {
+    expect(() =>
+      validateEnv({
+        ...baseEnvironment(),
+        NODE_ENV: 'production',
+        CREDIT_SCORING_PROVIDER: 'development',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }),
+    ).toThrow('CREDIT_SCORING_PROVIDER must be http in production');
+  });
+
 });

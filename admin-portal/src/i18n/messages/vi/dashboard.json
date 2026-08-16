@@ -1,41 +1,28 @@
 {
+  "title": "Dashboard",
+  "description": "Tổng quan hoạt động của nền tảng P2P Lending.",
   "actions": {
-    "reviewFoundation": "Kiểm tra foundation"
+    "refresh": "Làm mới"
   },
-  "description": "Nền tảng giao diện dùng lại cho cổng quản trị P2P lending. Dashboard nghiệp vụ và trang cho vay chưa nằm trong phạm vi.",
-  "eyebrow": "Foundation",
   "metrics": {
-    "apiLabel": "Bề mặt API",
-    "apiTrend": "Client tập trung",
-    "apiValue": "/api/v1",
-    "navigationLabel": "Điều hướng sẵn sàng phân quyền",
-    "navigationTrend": "Cấu hình tập trung",
-    "navigationValue": "Sẵn sàng",
-    "statusLabel": "Ánh xạ trạng thái",
-    "statusTrend": "Một nguồn dữ liệu",
-    "statusValue": "11 trạng thái",
-    "themeLabel": "Theme token",
-    "themeTrend": "Sáng và tối",
-    "themeValue": "Semantic"
+    "totalBorrowers": "Tổng người vay",
+    "totalInvestors": "Tổng nhà đầu tư",
+    "pendingLoans": "Hồ sơ chờ duyệt",
+    "activeLoans": "Khoản vay hoạt động"
   },
-  "records": {
-    "creditOperations": "Vận hành tín dụng",
-    "riskReview": "Duyệt rủi ro",
-    "financeControl": "Kiểm soát tài chính"
+  "sections": {
+    "needsAttention": "Cần chú ý",
+    "recentLoans": "Hồ sơ cần xử lý"
   },
-  "summary": {
-    "routeProtection": "Bảo vệ route",
-    "routeProtectionText": "Access token, refresh token, xử lý 401 và 403 đã sẵn sàng trong nền auth mà không gắn UI với role hard-code.",
-    "statusLanguage": "Ngôn ngữ trạng thái"
+  "attention": {
+    "pendingReview": "Hồ sơ chờ đánh giá",
+    "pendingEkyc": "eKYC cần duyệt",
+    "highRisk": "AI Risk cao"
   },
-  "table": {
-    "amount": "Số tiền",
-    "owner": "Đơn vị phụ trách",
-    "reference": "Mã tham chiếu",
-    "searchPlaceholder": "Tìm bản ghi foundation...",
-    "status": "Trạng thái",
-    "title": "Nền tảng DataTable",
-    "description": "Tìm kiếm, sắp xếp, phân trang, bộ lọc, thao tác hàng loạt và trạng thái bảng được tập trung tại đây."
+  "loans": {
+    "viewAll": "Xem tất cả hồ sơ"
   },
-  "title": "UI System Foundation"
+  "empty": {
+    "noRecentLoans": "Chưa có hồ sơ cần xử lý."
+  }
 }

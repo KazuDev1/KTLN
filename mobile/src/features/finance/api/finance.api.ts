@@ -123,6 +123,7 @@ export type CreateLoanDraftRequest = {
   loanProductId: number;
   amount: number;
   termMonths: number;
+  loanIntent: string;
   purpose: string;
   requestedInterestRate: number;
   previewFingerprint?: string;
@@ -149,6 +150,7 @@ export type ApiLoan = {
   expectedDisbursementDate?: string | null;
   actualDisbursementDate?: string | null;
   purpose: string;
+  loanIntent?: string | null;
   status: string;
   createdAt: string;
   updatedAt?: string;

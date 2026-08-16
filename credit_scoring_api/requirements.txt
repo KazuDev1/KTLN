@@ -6,3 +6,5 @@ uvicorn==0.34.0
 pydantic==2.10.5
 numpy==1.26.4
 joblib==1.4.2
+matplotlib==3.9.3
+seaborn==0.13.2

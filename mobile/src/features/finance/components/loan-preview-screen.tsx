@@ -23,6 +23,7 @@ export function LoanPreviewScreen() {
   const {
     amount,
     draftId,
+    loanIntent,
     loanProductId,
     purpose,
     requestedInterestRate,
@@ -30,16 +31,18 @@ export function LoanPreviewScreen() {
   } = useLocalSearchParams<{
     amount?: string;
     draftId?: string;
+    loanIntent?: string;
     loanProductId?: string;
     purpose?: string;
     requestedInterestRate?: string;
     termMonths?: string;
   }>();
   const previewInput = useMemo(() => {
-    if (!loanProductId || !amount || !termMonths || !requestedInterestRate) return null;
+    if (!loanProductId || !amount || !termMonths || !requestedInterestRate || !loanIntent) return null;
     const parsed = {
       amount: Number(amount),
       loanProductId: Number(loanProductId),
+      loanIntent,
       purpose: purpose ?? '',
       requestedInterestRate: Number(requestedInterestRate),
       termMonths: Number(termMonths),
@@ -53,7 +56,7 @@ export function LoanPreviewScreen() {
       return null;
     }
     return parsed;
-  }, [amount, loanProductId, purpose, requestedInterestRate, termMonths]);
+  }, [amount, loanIntent, loanProductId, purpose, requestedInterestRate, termMonths]);
   const normalizedDraftId = Array.isArray(draftId) ? draftId[0] : draftId;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();

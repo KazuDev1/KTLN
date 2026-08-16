@@ -1,4 +1,4 @@
-import { DynamicModule, Module } from '@nestjs/common';
+import { DynamicModule, Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   DevelopmentFineractClient,
@@ -96,9 +96,16 @@ export class IntegrationsModule {
             dev: DevelopmentCreditScoringAdapter,
             http: HttpCreditScoringAdapter,
           ) => {
-            const isProd = config.get<string>('NODE_ENV') === 'production';
-            // Only allow dev adapter in non-production environments
-            return isProd ? http : dev;
+            const provider = config.get<string>(
+              'integrations.creditScoringProvider',
+            );
+            const logger = new Logger('CreditScoringProvider');
+            if (provider === 'http') {
+              logger.log('Credit scoring provider: HTTP REAL MODEL');
+              return http;
+            }
+            logger.warn('Credit scoring provider: DEVELOPMENT MOCK');
+            return dev;
           },
         },
       ],

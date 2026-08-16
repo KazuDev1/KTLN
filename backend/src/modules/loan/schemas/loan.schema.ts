@@ -6,6 +6,7 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { AI_LOAN_INTENTS, type AiLoanIntent } from '../loan-risk-prediction.constants';
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
@@ -45,6 +46,10 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: '', trim: true, type: String })
   purpose!: string;
+
+  /** Explicit taxonomy used by the per-loan AI risk model; never inferred from purpose text. */
+  @Prop({ default: null, enum: [...AI_LOAN_INTENTS, null], type: String })
+  loanIntent!: AiLoanIntent | null;
 
   @Prop({
     default: 'DRAFT',
@@ -149,6 +154,14 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: String })
   aiScoringStatus!: string | null;
+
+  /** Sanitized failure category only; raw provider errors are never persisted. */
+  @Prop({ default: null, type: String })
+  aiScoringFailureCode!: string | null;
+
+  /** Technical model flag (default-risk classification), never a loan decision. */
+  @Prop({ default: null, enum: [0, 1, null], type: Number })
+  aiPredictedStatus!: 0 | 1 | null;
 
   /** Immutable Fineract schedule snapshot accepted at borrower submission. */
   @Prop({ default: null, type: SchemaTypes.Mixed })

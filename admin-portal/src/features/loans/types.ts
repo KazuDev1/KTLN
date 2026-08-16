@@ -93,6 +93,8 @@ export interface LoanReviewDetail extends LoanReviewItem {
     modelVersion: string | null;
     scoredAt: string | null;
     scoringStatus: string | null;
+    scoringFailureCode: string | null;
+    predictedStatus: 0 | 1 | null;
   };
   repaymentPreview: {
     source: "FINERACT";
