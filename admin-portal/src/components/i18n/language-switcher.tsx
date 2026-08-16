@@ -39,33 +39,33 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
         <Button
           aria-label={t("language.label")}
           className={cn(
-            "group flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-xs font-medium text-slate-300 transition-all duration-200 hover:border-cyan-200/25 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-200/40",
+            "group flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-xs transition-colors duration-150 hover:border-primary/35 hover:bg-primary-soft/45 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             compact && "h-7 px-2 text-[11px]"
           )}
           variant="ghost"
         >
-          <Globe className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-cyan-200 group-focus-visible:text-cyan-200" />
-          <span className="font-semibold transition-colors group-hover:text-white">
+          <Globe className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-primary group-focus-visible:text-primary" />
+          <span className="font-semibold transition-colors group-hover:text-foreground">
             {localeShortLabels[locale] || locale.toUpperCase()}
           </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="border-white/10 bg-slate-950/90 text-slate-100 shadow-[0_10px_32px_rgba(2,8,23,0.35)] backdrop-blur-xl"
+        className="border-border bg-popover text-popover-foreground shadow-[var(--shadow-sm)]"
       >
         {locales.map((item) => (
           <DropdownMenuItem
             className={cn(
-              "flex cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium transition duration-150 focus:bg-white/10 focus:text-white outline-none",
-              item === locale && "bg-cyan-500/10 text-cyan-200 focus:bg-cyan-500/15 focus:text-cyan-200"
+              "flex cursor-pointer items-center justify-between rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium transition duration-150 outline-none focus:bg-primary-soft focus:text-secondary-foreground",
+              item === locale && "bg-primary-soft text-secondary-foreground focus:bg-primary-soft"
             )}
             key={item}
             onSelect={() => setLocale(item)}
           >
             <span>{t(localeLabels[item])}</span>
             {item === locale && (
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.85)]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
             )}
           </DropdownMenuItem>
         ))}

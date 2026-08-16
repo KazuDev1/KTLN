@@ -85,8 +85,8 @@ export function DataTable<TData, TValue>({
   }
 
   return (
-    <div className="space-y-3">
-      <div className={cn("flex flex-col gap-2 md:flex-row md:items-center", toolbarClassName)}>
+    <div className="flex flex-col gap-4">
+      <div className={cn("flex flex-col gap-3 md:flex-row md:items-center", toolbarClassName)}>
         <Input
           className={cn("md:max-w-xs", searchClassName)}
           onChange={(event) => setGlobalFilter(event.target.value)}
@@ -99,13 +99,13 @@ export function DataTable<TData, TValue>({
         </div>
         <div className="flex flex-wrap gap-2">
           <details className="relative">
-            <summary className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border px-3 text-xs font-medium">
+            <summary className="inline-flex h-9 cursor-pointer items-center rounded-[var(--radius-md)] border border-border bg-card px-3 text-xs font-semibold transition-colors hover:border-primary/35 hover:bg-primary-soft/45">
               {tCommon("actions.columns")}
             </summary>
-            <div className="absolute right-0 z-20 mt-2 min-w-44 rounded-md border border-border bg-popover p-2 shadow-md">
+            <div className="absolute right-0 z-20 mt-2 min-w-44 rounded-[var(--radius-md)] border border-border bg-popover p-2 shadow-[var(--shadow-sm)]">
               {table.getAllLeafColumns().map((column) => (
                 <label
-                  className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm"
+                  className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-sm hover:bg-primary-soft/45"
                   key={column.id}
                 >
                   <input
@@ -124,14 +124,14 @@ export function DataTable<TData, TValue>({
           {actions}
         </div>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-border scrollbar-thin">
+      <div className="min-h-[23rem] overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-card shadow-[var(--shadow-xs)] scrollbar-thin">
         <table className={cn("w-full min-w-[720px] border-collapse text-sm", tableClassName)}>
-          <thead className="bg-muted/60">
+          <thead className="bg-primary-soft/45">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
                   <th
-                    className="h-10 px-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground"
+                    className="h-11 px-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                     key={header.id}
                   >
                     {header.isPlaceholder ? null : (
@@ -151,9 +151,9 @@ export function DataTable<TData, TValue>({
           <tbody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <tr className="border-t border-border" key={row.id}>
+                <tr className="border-t border-border-subtle transition-colors hover:bg-primary-soft/25" key={row.id}>
                   {row.getVisibleCells().map((cell) => (
-                    <td className="h-11 px-3 align-middle" key={cell.id}>
+                    <td className="h-12 px-3 align-middle" key={cell.id}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

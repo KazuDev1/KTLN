@@ -4,6 +4,7 @@
       "approve": "Approve",
       "reject": "Reject",
       "requestReupload": "Request re-upload",
+      "claim": "Claim review",
       "more": "More actions",
       "zoom": "Zoom",
       "rotate": "Rotate",
@@ -184,11 +185,13 @@
       "filter": "Filter",
       "more": "More actions",
       "review": "Details",
+      "refresh": "Refresh",
       "viewUser": "View User"
     },
     "columns": {
       "actions": "Actions",
       "applicantName": "Applicant Name",
+      "citizenId": "Citizen ID",
       "assignedReviewer": "Assigned Reviewer",
       "avatar": "Avatar",
       "documentType": "Document Type",

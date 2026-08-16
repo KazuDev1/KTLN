@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/features/auth/auth-context";
 import {
   createStaffUser,
@@ -191,30 +192,29 @@ export function StaffManagement() {
       {loading ? <Card><CardContent className="p-6 text-sm text-muted-foreground">{t("loading")}</CardContent></Card> : null}
       {!loading && !error && !data?.items.length ? <EmptyState message={t("empty")} /> : null}
       {!loading && data?.items.length ? (
-        <Card className="overflow-hidden">
+        <Card className="min-h-[23rem] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="border-b bg-muted/40">
+              <thead className="border-b border-border bg-primary-soft/45">
                 <tr>{["name", "email", "role", "status", "lastLogin", "created", "actions"].map((key) => <th className="px-4 py-3 font-medium" key={key}>{t(`columns.${key}`)}</th>)}</tr>
               </thead>
               <tbody className="divide-y">
                 {data.items.map((staff) => (
-                  <tr key={staff.id}>
+                  <tr className="transition-colors hover:bg-primary-soft/25" key={staff.id}>
                     <td className="px-4 py-3 font-medium">{staff.fullName}</td>
                     <td className="px-4 py-3 text-muted-foreground">{staff.email}</td>
                     <td className="px-4 py-3">
-                      <select
-                        aria-label={t("columns.role")}
-                        className="h-8 rounded-md border border-input bg-background px-2 text-sm"
-                        disabled={saving}
-                        onChange={(event) => void changeRole(staff.id, event.target.value as StaffRole)}
-                        value={staff.role}
-                      >
-                        <option value="ADMIN">{t("roles.ADMIN")}</option>
-                        <option value="EMPLOYEE">{t("roles.EMPLOYEE")}</option>
-                      </select>
+                      <Select disabled={saving} onValueChange={(value) => void changeRole(staff.id, value as StaffRole)} value={staff.role}>
+                        <SelectTrigger aria-label={t("columns.role")} className="h-9 w-[150px] text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ADMIN">{t("roles.ADMIN")}</SelectItem>
+                          <SelectItem value="EMPLOYEE">{t("roles.EMPLOYEE")}</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </td>
-                    <td className="px-4 py-3"><Badge className={staff.status === "ACTIVE" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700"} variant="outline">{t(`status.${staff.status}`)}</Badge></td>
+                    <td className="px-4 py-3"><Badge className={staff.status === "ACTIVE" ? "border-success/30 bg-success/10 text-success" : "border-destructive/30 bg-destructive/10 text-destructive"} variant="outline">{t(`status.${staff.status}`)}</Badge></td>
                     <td className="px-4 py-3 text-muted-foreground">{formatDate(staff.lastLoginAt)}</td>
                     <td className="px-4 py-3 text-muted-foreground">{formatDate(staff.createdAt)}</td>
                     <td className="px-4 py-3"><Button disabled={saving} onClick={() => void toggleStatus(staff.id, staff.status === "ACTIVE")} size="sm" variant="outline">{staff.status === "ACTIVE" ? t("disable") : t("enable")}</Button></td>

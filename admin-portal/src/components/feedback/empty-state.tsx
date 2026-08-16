@@ -16,8 +16,8 @@ export function EmptyState({
   const t = useTranslations("common");
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-8 text-center">
-      <Inbox className="h-8 w-8 text-muted-foreground" />
+    <div className="flex flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed border-border p-8 text-center">
+      <span className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] bg-primary-soft text-primary"><Inbox className="h-5 w-5" /></span>
       <h2 className="mt-3 text-sm font-semibold">
         {title ?? t("feedback.emptyTitle")}
       </h2>

@@ -32,7 +32,7 @@ export function AuditLogJsonViewer({ title, data }: AuditLogJsonViewerProps) {
         <span>{title}</span>
       </button>
       {isOpen ? (
-        <div className="p-3 bg-slate-950 text-slate-200 overflow-x-auto text-[11px] font-mono leading-relaxed select-text scrollbar-thin max-h-[300px]">
+        <div className="max-h-[300px] overflow-x-auto bg-[var(--auth-background)] p-3 font-mono text-[11px] leading-relaxed text-slate-200 scrollbar-thin select-text">
           <pre>{jsonString}</pre>
         </div>
       ) : null}

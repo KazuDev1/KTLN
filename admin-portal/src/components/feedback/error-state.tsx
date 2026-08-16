@@ -18,7 +18,7 @@ export function ErrorState({
   const t = useTranslations("common");
 
   return (
-    <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+    <div className="rounded-[var(--radius-md)] border border-destructive/30 bg-destructive/5 p-4">
       <div className="flex gap-3">
         <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
         <div className="space-y-2">

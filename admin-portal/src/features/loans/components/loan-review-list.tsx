@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -25,7 +24,6 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AdminDatePicker } from "@/components/ui/date-picker";
 import { useAuth } from "@/features/auth/auth-context";
-import { CalendarDays } from "lucide-react";
 import {
   getLoanReviews,
   getLoanReviewSummary,
@@ -43,24 +41,24 @@ function dateValue(value: string | null) {
 
 function statusClass(status: string) {
   if (status === "APPROVED")
-    return "border-emerald-200/90 bg-emerald-50/90 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-medium";
+    return "border-success/30 bg-success/10 text-success font-semibold";
   if (status === "REJECTED")
-    return "border-rose-200/90 bg-rose-50/90 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-medium";
+    return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
   if (status === "CREDIT_ASSESSMENT")
-    return "border-amber-200/90 bg-amber-50/90 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-medium";
+    return "border-warning/30 bg-warning/10 text-warning font-semibold";
   if (status === "SUBMITTED")
-    return "border-blue-200/90 bg-blue-50/90 text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300 font-medium";
-  return "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 font-medium";
+    return "border-info/30 bg-info/10 text-info font-semibold";
+  return "border-border bg-muted text-muted-foreground font-semibold";
 }
 
 function riskClass(risk: string | null) {
   if (risk === "LOW")
-    return "border-emerald-200/90 bg-emerald-50/90 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-medium";
+    return "border-success/30 bg-success/10 text-success font-semibold";
   if (risk === "MEDIUM")
-    return "border-amber-200/90 bg-amber-50/90 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-medium";
+    return "border-warning/30 bg-warning/10 text-warning font-semibold";
   if (risk === "HIGH" || risk === "CRITICAL")
-    return "border-rose-200/90 bg-rose-50/90 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-medium";
-  return "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 font-medium";
+    return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
+  return "border-border bg-muted text-muted-foreground font-semibold";
 }
 
 function TableSkeleton() {
@@ -113,6 +111,8 @@ export function LoanReviewList() {
   }, [accessToken, canReview, query, t]);
 
   useEffect(() => {
+    // Data loading synchronizes the review list with the current query.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
@@ -142,38 +142,34 @@ export function LoanReviewList() {
     {
       key: "SUBMITTED" as const,
       icon: ClipboardCheck,
-      cardClass:
-        "border-l-4 border-l-blue-500 dark:border-l-blue-400 bg-blue-50/40 dark:bg-blue-950/20",
-      iconClass: "text-blue-600 dark:text-blue-400",
-      iconBgClass: "p-2 rounded-lg bg-blue-100/70 dark:bg-blue-900/40",
-      numClass: "text-blue-950 dark:text-blue-50",
+      cardClass: "border-l-4 border-l-info bg-info/5",
+      iconClass: "text-info",
+      iconBgClass: "rounded-[var(--radius-sm)] bg-info/10 p-2",
+      numClass: "text-foreground",
     },
     {
       key: "CREDIT_ASSESSMENT" as const,
       icon: ClipboardCheck,
-      cardClass:
-        "border-l-4 border-l-amber-500 dark:border-l-amber-400 bg-amber-50/40 dark:bg-amber-950/20",
-      iconClass: "text-amber-600 dark:text-amber-400",
-      iconBgClass: "p-2 rounded-lg bg-amber-100/70 dark:bg-amber-900/40",
-      numClass: "text-amber-950 dark:text-amber-50",
+      cardClass: "border-l-4 border-l-warning bg-warning/5",
+      iconClass: "text-warning",
+      iconBgClass: "rounded-[var(--radius-sm)] bg-warning/10 p-2",
+      numClass: "text-foreground",
     },
     {
       key: "APPROVED" as const,
       icon: ClipboardCheck,
-      cardClass:
-        "border-l-4 border-l-emerald-500 dark:border-l-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20",
-      iconClass: "text-emerald-600 dark:text-emerald-400",
-      iconBgClass: "p-2 rounded-lg bg-emerald-100/70 dark:bg-emerald-900/40",
-      numClass: "text-emerald-950 dark:text-emerald-50",
+      cardClass: "border-l-4 border-l-success bg-success/5",
+      iconClass: "text-success",
+      iconBgClass: "rounded-[var(--radius-sm)] bg-success/10 p-2",
+      numClass: "text-foreground",
     },
     {
       key: "REJECTED" as const,
       icon: XCircle,
-      cardClass:
-        "border-l-4 border-l-rose-500 dark:border-l-rose-400 bg-rose-50/40 dark:bg-rose-950/20",
-      iconClass: "text-rose-600 dark:text-rose-400",
-      iconBgClass: "p-2 rounded-lg bg-rose-100/70 dark:bg-rose-900/40",
-      numClass: "text-rose-950 dark:text-rose-50",
+      cardClass: "border-l-4 border-l-destructive bg-destructive/5",
+      iconClass: "text-destructive",
+      iconBgClass: "rounded-[var(--radius-sm)] bg-destructive/10 p-2",
+      numClass: "text-foreground",
     },
   ];
 
@@ -233,7 +229,7 @@ export function LoanReviewList() {
             </div>
             
             {/* Dropdown Filters - fixed min-width */}
-            <div className="w-[150px] grow sm:grow-0 shrink-0">
+            <div className="w-[180px] grow sm:grow-0 shrink-0">
               <Select value={query.status ?? "all"} onValueChange={(value) => updateFilter("status", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder={t("filters.allStatuses")} />
@@ -248,7 +244,7 @@ export function LoanReviewList() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-[150px] grow sm:grow-0 shrink-0">
+            <div className="w-[180px] grow sm:grow-0 shrink-0">
               <Select value={query.loanProductId?.toString() ?? "all"} onValueChange={(value) => updateFilter("loanProductId", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder={t("filters.allProducts")} />
@@ -263,7 +259,7 @@ export function LoanReviewList() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-[150px] grow sm:grow-0 shrink-0">
+            <div className="w-[180px] grow sm:grow-0 shrink-0">
               <Select value={query.aiRiskLevel ?? "all"} onValueChange={(value) => updateFilter("aiRiskLevel", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder={t("filters.allRisks")} />
@@ -278,7 +274,7 @@ export function LoanReviewList() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-[150px] grow sm:grow-0 shrink-0">
+            <div className="w-[180px] grow sm:grow-0 shrink-0">
               <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateFilter("creditRating", value === "all" ? "" : value)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder={t("filters.allRatings")} />
@@ -297,17 +293,17 @@ export function LoanReviewList() {
             {/* Date Filters - fixed width with labels */}
             <div className="flex items-center gap-2 grow sm:grow-0 shrink-0">
               <span className="text-xs text-muted-foreground whitespace-nowrap">{t("filters.fromDate")}</span>
-              <AdminDatePicker className="h-9 w-[130px]" value={query.fromDate ?? ""} onChange={(value) => updateFilter("fromDate", value)} placeholder={t("filters.fromDate")} />
+              <AdminDatePicker className="h-9 w-[130px]" value={query.fromDate ?? ""} onChange={(value) => updateFilter("fromDate", value)} />
             </div>
             <div className="flex items-center gap-2 grow sm:grow-0 shrink-0">
               <span className="text-xs text-muted-foreground whitespace-nowrap">{t("filters.toDate")}</span>
-              <AdminDatePicker className="h-9 w-[130px]" value={query.toDate ?? ""} onChange={(value) => updateFilter("toDate", value)} placeholder={t("filters.toDate")} />
+              <AdminDatePicker className="h-9 w-[130px]" value={query.toDate ?? ""} onChange={(value) => updateFilter("toDate", value)} />
             </div>
 
             {/* Actions - pushed to end or wrapped */}
             <div className="flex gap-2 grow sm:grow-0 sm:ml-auto">
               <Button
-                className="flex-1 sm:flex-none h-9 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 min-w-[80px]"
+                className="flex-1 min-w-[80px] bg-primary text-sm font-medium text-primary-foreground hover:bg-primary-hover sm:flex-none"
                 onClick={() => updateFilter("search", draftSearch)}
               >
                 {t("filters.apply")}
@@ -334,16 +330,20 @@ export function LoanReviewList() {
         ) : error ? (
           <ErrorState message={error} onAction={() => void load()} />
         ) : !data?.items.length ? (
-          <EmptyState message={t("empty")} />
+          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
+            <div className="flex flex-1 items-center justify-center p-8"><EmptyState message={t("empty")} /></div>
+          </Card>
         ) : (
-          <Card className="flex-1 min-h-0 flex flex-col overflow-hidden border shadow-xs">
+          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
             <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
-              <table className="w-full min-w-[1100px] text-left border-collapse text-sm">
-                <thead className="sticky top-0 z-10 bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-border shadow-2xs">
+              <table className={cn(
+                "h-full w-full min-w-[1100px] border-collapse text-left text-sm"
+              )}>
+                <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
                   <tr>
                     {["loan", "product", "borrower", "amount", "term", "risk", "credit", "status", "submitted", "actions"].map((column) => (
                       <th
-                        className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-800 dark:text-slate-200"
+                        className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground"
                         key={column}
                       >
                         {t(`columns.${column}`)}
@@ -355,7 +355,7 @@ export function LoanReviewList() {
                   {data.items.map((item) => (
                     <tr
                       key={item.id}
-                      className="group hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors duration-150"
+                      className="group transition-colors duration-150 hover:bg-primary-soft/25"
                     >
                       <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
                         <span

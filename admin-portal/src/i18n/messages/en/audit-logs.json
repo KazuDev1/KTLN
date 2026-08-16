@@ -31,7 +31,48 @@
     "allModules": "All Modules",
     "allActions": "All Actions",
     "allSeverities": "All Severities",
-    "allStatuses": "All Statuses"
+    "allStatuses": "All Statuses",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "to": "to",
+    "options": {
+      "users": {
+        "maiTran": "Mai Tran",
+        "hoangLe": "Hoang Le",
+        "linhPham": "Linh Pham",
+        "ngocVo": "Ngoc Vo",
+        "systemRiskEngine": "System Risk Engine"
+      },
+      "modules": {
+        "loans": "Loans",
+        "ekyc": "eKYC",
+        "settings": "Settings",
+        "users": "Users",
+        "riskEngine": "Risk Engine",
+        "permissions": "Permissions",
+        "transactions": "Transactions",
+        "system": "System",
+        "contracts": "Contracts",
+        "wallet": "Wallet"
+      },
+      "actions": {
+        "create": "Create",
+        "update": "Update",
+        "delete": "Delete",
+        "approve": "Approve",
+        "reject": "Reject",
+        "login": "Login",
+        "logout": "Logout",
+        "assign": "Assign",
+        "export": "Export",
+        "import": "Import",
+        "reset": "Reset",
+        "unlock": "Unlock",
+        "lock": "Lock",
+        "enable": "Enable",
+        "disable": "Disable"
+      }
+    }
   },
   "columns": {
     "timestamp": "Timestamp",
@@ -80,6 +121,12 @@
     "medium": "Medium",
     "high": "High",
     "critical": "Critical"
+  },
+  "table": {
+    "title": "Admin activity trail",
+    "description": "Search and sort compliance logs by user, module, and severity.",
+    "exportInProgress": "{format} export in progress",
+    "synchronized": "Audit trail synchronized"
   },
   "status": {
     "Success": "Success",

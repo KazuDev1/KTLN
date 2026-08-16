@@ -16,7 +16,7 @@ export function DropdownMenuContent({
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         className={cn(
-          "z-50 min-w-48 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+          "z-50 min-w-48 rounded-[var(--radius-md)] border border-border bg-popover p-1 text-popover-foreground shadow-[var(--shadow-sm)]",
           className,
         )}
         sideOffset={6}
@@ -33,7 +33,7 @@ export function DropdownMenuItem({
   return (
       <DropdownMenuPrimitive.Item
         className={cn(
-        "flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-muted",
+        "flex cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-sm outline-none focus:bg-primary-soft focus:text-secondary-foreground",
         className,
       )}
       {...props}

@@ -13,7 +13,7 @@ export function SectionCard({
   actions?: ReactNode;
 }) {
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-4">
         <div className="space-y-1">
           <CardTitle>{title}</CardTitle>

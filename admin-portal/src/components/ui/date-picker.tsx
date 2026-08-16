@@ -58,7 +58,7 @@ export function AdminDatePicker({
           variant={"outline"}
           disabled={disabled}
           className={cn(
-            "w-full justify-between text-left font-normal bg-background px-3 hover:bg-background hover:text-foreground",
+            "w-full justify-between text-left font-normal bg-card px-3 hover:bg-primary-soft/45 hover:text-foreground",
             !date && "text-muted-foreground",
             className
           )}
