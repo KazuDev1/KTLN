@@ -49,7 +49,9 @@ export function TopHeader() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <Breadcrumbs />
+      <div className="flex-1 min-w-0 mr-2">
+        <Breadcrumbs />
+      </div>
       <div className="ml-auto flex items-center gap-2">
         <div className="relative hidden w-80 md:block">
           <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />

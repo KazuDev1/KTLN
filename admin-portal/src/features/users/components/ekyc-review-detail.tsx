@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/layout/page-header";
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { useAuth } from "@/features/auth/auth-context";
@@ -29,6 +28,21 @@ type Detail = {
 function statusLabel(status: string, t: ReturnType<typeof useTranslations>) {
   const key = status === "APPROVED" ? "approved" : status === "REJECTED" ? "rejected" : status === "UNDER_REVIEW" ? "manualReview" : "pending";
   return t(`status.${key}`);
+}
+
+function documentSideLabel(side: string | null | undefined) {
+  if (!side) return "—";
+  const normalized = side.toUpperCase().trim();
+  if (normalized === "FRONT" || normalized === "FRONT_ID" || normalized === "IDCARD_FRONT") {
+    return "Mặt trước";
+  }
+  if (normalized === "BACK" || normalized === "BACK_ID" || normalized === "IDCARD_BACK") {
+    return "Mặt sau";
+  }
+  if (normalized === "SELFIE" || normalized === "FACE" || normalized === "PORTRAIT" || normalized === "LIVENESS") {
+    return "Khuôn mặt";
+  }
+  return side;
 }
 
 export function EkycReviewDetail() {
@@ -81,11 +95,6 @@ export function EkycReviewDetail() {
 
   return (
     <PageContainer>
-      <PageHeader
-        actions={<Button onClick={() => router.push("/ekyc-reviews")} variant="outline">{t("actions.cancel")}</Button>}
-        description={t("page.description")}
-        title={t("page.title")}
-      />
       {error ? <ErrorState message={error} onAction={() => void load()} /> : null}
       {!item ? (
         <LoadingState label={t("status.pending")} />
@@ -106,8 +115,8 @@ export function EkycReviewDetail() {
             <CardContent className="grid gap-4 md:grid-cols-3">
               {item.images.map((image) => (
                 <figure className="rounded-[var(--radius-md)] border border-border bg-muted/20 p-3" key={image.side}>
-                  <figcaption className="mb-2 text-sm font-semibold">{image.side}</figcaption>
-                  <img alt={`${t("document.title")} ${image.side}`} className="max-h-80 w-full rounded-[var(--radius-sm)] object-contain" src={image.url} />
+                  <figcaption className="mb-2 text-sm font-semibold">{documentSideLabel(image.side)}</figcaption>
+                  <img alt={`${t("document.title")} ${documentSideLabel(image.side)}`} className="max-h-80 w-full rounded-[var(--radius-sm)] object-contain" src={image.url} />
                 </figure>
               ))}
             </CardContent>

@@ -22,6 +22,8 @@ Only `python src/train.py` writes deployable artifacts. It creates the model,
 encoder, training metadata, canonical preprocessing metadata, and artifact
 checksums together. `python src/preprocess.py` creates analysis files under
 `data/processed/` and deliberately cannot overwrite runtime model artifacts.
+The checked-out development workspace contains a matching artifact set; a
+deployment must mount or build the same files before marking `/ready` healthy.
 
 ## Canonical request contract
 
@@ -65,21 +67,24 @@ python -m venv .venv
 pip install -r requirements.txt
 python src/train.py
 $env:CREDIT_SCORING_INTERNAL_API_KEY = 'local-development-secret'
-uvicorn src.main:app --host 127.0.0.1 --port 8000
+uvicorn src.main:app --host 127.0.0.1 --port 8001
 ```
 
 Use these backend settings to enable the real adapter in development:
 
 ```dotenv
 CREDIT_SCORING_PROVIDER=http
-CREDIT_SCORING_API_URL=http://127.0.0.1:8000
+CREDIT_SCORING_API_URL=http://127.0.0.1:8001
 CREDIT_SCORING_API_TIMEOUT_MS=5000
 CREDIT_SCORING_INTERNAL_API_KEY=local-development-secret
 ```
 
-Without `CREDIT_SCORING_PROVIDER=http`, development keeps the explicit
-development adapter for legacy local flows. Production always requires the HTTP
-adapter and its URL/key configuration.
+The backend logs the selected provider and (for HTTP mode) the API URL at
+startup. `http` is an explicit real-model mode: an unavailable Python service
+returns `AI_SCORING_UNAVAILABLE` and never falls back to the development
+adapter. `development` remains available only when selected explicitly for
+isolated local tests. Production always requires the HTTP adapter and its
+URL/key configuration.
 
 ## Verification
 

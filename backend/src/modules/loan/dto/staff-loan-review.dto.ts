@@ -10,6 +10,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import type { AiInputDiagnostic } from '../loan-ai-input';
 
 export const STAFF_LOAN_REVIEW_STATUSES = [
   'SUBMITTED',
@@ -162,6 +163,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     scoredAt: Date | null;
     scoringStatus: string | null;
     scoringFailureCode: string | null;
+    missingInputs: AiInputDiagnostic[];
     predictedStatus: 0 | 1 | null;
   };
   repaymentPreview: {

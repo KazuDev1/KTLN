@@ -1,4 +1,5 @@
 import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { SubmitLoanDto } from './dto/submit-loan.dto';
@@ -56,6 +57,11 @@ import {
 } from './dto/borrower-loan-list-query.dto';
 import { AI_HOME_OWNERSHIP_VALUES } from '../borrower/borrower-risk-profile.constants';
 import { AI_LOAN_INTENTS } from './loan-risk-prediction.constants';
+import {
+  aiInputDiagnostic,
+  sanitizeAiInputDiagnostics,
+  type AiInputDiagnostic,
+} from './loan-ai-input';
 
 const DEV_DEBT_GROUP_POLICY = {
   GROUP_1_MAX_DPD: 9,
@@ -208,6 +214,8 @@ export class LoanService {
     private readonly fineract: FineractService,
     private readonly notifications: NotificationService,
     private readonly creditScore: CreditScoreService,
+    @Optional()
+    private readonly config?: ConfigService,
     @Optional()
     @InjectModel(EkycProfile.name)
     private readonly ekycProfiles?: Model<EkycProfile>,
@@ -804,14 +812,19 @@ export class LoanService {
     const existing = await this.loans.findOne({ id: loanPublicId }).exec();
     if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
-    if (existing.aiScoringStatus === 'COMPLETED' || existing.aiScoringStatus === 'RUNNING') {
+    if (
+      existing.aiScoringStatus === 'RUNNING' ||
+      this.isReusableAiAssessment(existing)
+    ) {
       return this.getLoanReviewDetail(loanPublicId);
     }
     if (!['SUBMITTED', 'CREDIT_ASSESSMENT'].includes(existing.status)) {
       throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
     }
 
-    const claimed = await this.claimAiScoring(String(existing._id));
+    const claimed = await this.claimAiScoring(String(existing._id), {
+      allowLegacyMockRescore: this.shouldRescoreLegacyMock(existing),
+    });
     if (claimed) {
       await this.auditLogs.create({
         action: 'AI_SCORING_REQUESTED',
@@ -832,21 +845,77 @@ export class LoanService {
     return this.getLoanReviewDetail(loanPublicId);
   }
 
-  private async claimAiScoring(loanStorageId: string) {
+  private async claimAiScoring(
+    loanStorageId: string,
+    options: { allowLegacyMockRescore?: boolean } = {},
+  ) {
+    const aiScoringStatus = options.allowLegacyMockRescore
+      ? {
+          $or: [
+            { aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] } },
+            {
+              aiScoringStatus: 'COMPLETED',
+              aiModelVersion: { $in: ['dev-mock-v1', null] },
+            },
+          ],
+        }
+      : { aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] } };
+    const setFields: Record<string, unknown> = {
+      status: 'CREDIT_ASSESSMENT',
+      aiScoringFailureCode: null,
+      aiScoringMissingInputs: [],
+      aiScoringStatus: 'RUNNING',
+    };
+    if (options.allowLegacyMockRescore) {
+      // Do not expose a stale mock assessment while the real provider is
+      // running (or if it later fails). The next completed result is written
+      // atomically to these same Loan-only fields.
+      Object.assign(setFields, {
+        aiPredictedStatus: null,
+        aiProbabilityOfDefault: null,
+        aiRecommendation: null,
+        aiRiskLevel: null,
+        aiRiskScore: null,
+        aiModelVersion: null,
+        aiScoredAt: null,
+        aiScoringMissingInputs: [],
+      });
+    }
     return this.loans.findOneAndUpdate(
       {
         _id: loanStorageId,
         status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
-        aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] },
+        ...aiScoringStatus,
       },
       {
-        $set: {
-          status: 'CREDIT_ASSESSMENT',
-          aiScoringFailureCode: null,
-          aiScoringStatus: 'RUNNING',
-        },
+        $set: setFields,
       },
       { new: true },
+    );
+  }
+
+  /**
+   * A completed score is reusable only when it came from the active runtime
+   * provider.  This prevents old development-mock results from remaining
+   * authoritative after switching the application to the real HTTP model.
+   */
+  private isReusableAiAssessment(loan: Loan): boolean {
+    if (loan.aiScoringStatus !== 'COMPLETED') return false;
+    const provider =
+      this.config?.get<string>('integrations.creditScoringProvider') ??
+      'development';
+    if (provider !== 'http') return true;
+    return Boolean(loan.aiModelVersion) && loan.aiModelVersion !== 'dev-mock-v1';
+  }
+
+  private shouldRescoreLegacyMock(loan: Loan): boolean {
+    const provider =
+      this.config?.get<string>('integrations.creditScoringProvider') ??
+      'development';
+    return (
+      provider === 'http' &&
+      loan.aiScoringStatus === 'COMPLETED' &&
+      (!loan.aiModelVersion || loan.aiModelVersion === 'dev-mock-v1')
     );
   }
 
@@ -879,6 +948,7 @@ export class LoanService {
           aiModelVersion: aiResponse.modelVersion,
           aiScoredAt: new Date(),
           aiScoringFailureCode: null,
+          aiScoringMissingInputs: [],
           aiScoringStatus: 'COMPLETED',
         },
       });
@@ -899,12 +969,14 @@ export class LoanService {
       this.logger.log(`[AI Scoring] Completed for loan ${loanPublicId}`);
     } catch (error) {
       const failureCode = this.aiScoringFailureCode(error);
+      const missingInputs = this.aiScoringMissingInputs(error);
       this.logger.warn(
         `[AI Scoring] Failed for loan ${loanPublicId}: ${failureCode}`,
       );
       await this.loans.findByIdAndUpdate(loanStorageId, {
         $set: {
           aiScoringFailureCode: failureCode,
+          aiScoringMissingInputs: missingInputs,
           aiScoringStatus: 'RETRY_REQUIRED',
         },
       });
@@ -915,7 +987,10 @@ export class LoanService {
         targetId: loanStorageId,
         targetType: 'LOAN',
         correlationId: loanPublicId,
-        metadata: { failureCode },
+        metadata: {
+          failureCode,
+          ...(missingInputs.length > 0 ? { missingInputs } : {}),
+        },
       });
     }
   }
@@ -929,51 +1004,142 @@ export class LoanService {
     const loanAmount = this.toReviewNumber(loan.amount);
     const annualRate = this.toReviewNumber(loan.annualInterestRate);
     const age = this.ageFromDateOfBirth(borrower?.dateOfBirth);
-    const missingFeatures: string[] = [];
+    const missingInputs: AiInputDiagnostic[] = [];
+    const isBlank = (value: unknown) =>
+      value === null || value === undefined || value === '';
 
-    if (age === null) missingFeatures.push('person_age');
-    if (!monthlyIncome || monthlyIncome <= 0) missingFeatures.push('person_income');
-    if (!AI_HOME_OWNERSHIP_VALUES.includes(profile?.homeOwnership)) {
-      missingFeatures.push('person_home_ownership');
+    if (age === null) {
+      missingInputs.push(
+        aiInputDiagnostic(
+          'person_age',
+          'USER_PROFILE',
+          isBlank(borrower?.dateOfBirth) ? 'missing' : 'invalid',
+        ),
+      );
     }
-    if (
-      !Number.isFinite(profile?.employmentLengthYears) ||
-      profile.employmentLengthYears < 0 ||
-      profile.employmentLengthYears > 60
+    if (monthlyIncome === null || monthlyIncome <= 0) {
+      missingInputs.push(
+        aiInputDiagnostic(
+          'person_income',
+          'BORROWER_PROFILE',
+          isBlank(profile?.monthlyIncome) ? 'missing' : 'invalid',
+        ),
+      );
+    }
+    if (!AI_HOME_OWNERSHIP_VALUES.includes(profile?.homeOwnership)) {
+      missingInputs.push(
+        aiInputDiagnostic(
+          'person_home_ownership',
+          'BORROWER_PROFILE',
+          isBlank(profile?.homeOwnership) ? 'missing' : 'invalid',
+        ),
+      );
+    }
+    const employmentLength = profile?.employmentLengthYears;
+    if (isBlank(employmentLength)) {
+      missingInputs.push(
+        aiInputDiagnostic('person_emp_length', 'BORROWER_PROFILE', 'missing'),
+      );
+    } else if (
+      typeof employmentLength !== 'number' ||
+      !Number.isFinite(employmentLength) ||
+      employmentLength < 0 ||
+      employmentLength > 60
     ) {
-      missingFeatures.push('person_emp_length');
+      missingInputs.push(
+        aiInputDiagnostic('person_emp_length', 'BORROWER_PROFILE', 'invalid'),
+      );
     }
     if (!AI_LOAN_INTENTS.includes(loan.loanIntent as any)) {
-      missingFeatures.push('loan_intent');
+      missingInputs.push(
+        aiInputDiagnostic(
+          'loan_intent',
+          'LOAN_APPLICATION',
+          isBlank(loan.loanIntent) ? 'missing' : 'invalid',
+        ),
+      );
     }
-    if (!loanAmount || loanAmount <= 0) missingFeatures.push('loan_amnt');
+    if (loanAmount === null || loanAmount <= 0) {
+      missingInputs.push(
+        aiInputDiagnostic(
+          'loan_amnt',
+          'LOAN_APPLICATION',
+          isBlank(loan.amount) ? 'missing' : 'invalid',
+        ),
+      );
+    }
     if (annualRate === null || annualRate < 0 || annualRate > 100) {
-      missingFeatures.push('loan_int_rate');
+      missingInputs.push(
+        aiInputDiagnostic(
+          'loan_int_rate',
+          'LOAN_APPLICATION',
+          isBlank(loan.annualInterestRate) ? 'missing' : 'invalid',
+        ),
+      );
     }
-    if (typeof profile?.hasPriorDefault !== 'boolean') {
-      missingFeatures.push('cb_person_default_on_file');
+    if (isBlank(profile?.hasPriorDefault)) {
+      missingInputs.push(
+        aiInputDiagnostic(
+          'cb_person_default_on_file',
+          'BORROWER_PROFILE',
+          'missing',
+        ),
+      );
+    } else if (typeof profile?.hasPriorDefault !== 'boolean') {
+      missingInputs.push(
+        aiInputDiagnostic(
+          'cb_person_default_on_file',
+          'BORROWER_PROFILE',
+          'invalid',
+        ),
+      );
     }
-    if (
-      !Number.isInteger(profile?.creditHistoryLengthYears) ||
-      profile.creditHistoryLengthYears < 0 ||
-      profile.creditHistoryLengthYears > 100
+    const creditHistoryLength = profile?.creditHistoryLengthYears;
+    if (isBlank(creditHistoryLength)) {
+      missingInputs.push(
+        aiInputDiagnostic(
+          'cb_person_cred_hist_length',
+          'BORROWER_PROFILE',
+          'missing',
+        ),
+      );
+    } else if (
+      !Number.isInteger(creditHistoryLength) ||
+      creditHistoryLength < 0 ||
+      creditHistoryLength > 100
     ) {
-      missingFeatures.push('cb_person_cred_hist_length');
+      missingInputs.push(
+        aiInputDiagnostic(
+          'cb_person_cred_hist_length',
+          'BORROWER_PROFILE',
+          'invalid',
+        ),
+      );
     }
 
     const loanPercentIncome =
       monthlyIncome && loanAmount ? loanAmount / (monthlyIncome * 12) : null;
-    if (
-      loanPercentIncome === null ||
+    if (loanPercentIncome === null) {
+      missingInputs.push(
+        aiInputDiagnostic('loan_percent_income', 'DERIVED', 'missing'),
+      );
+    } else if (
       !Number.isFinite(loanPercentIncome) ||
       loanPercentIncome <= 0 ||
       loanPercentIncome > 1
     ) {
-      missingFeatures.push('loan_percent_income');
+      missingInputs.push(
+        aiInputDiagnostic('loan_percent_income', 'DERIVED', 'invalid'),
+      );
     }
-    if (missingFeatures.length > 0) {
+    if (missingInputs.length > 0) {
       throw new AppException(ErrorCode.LOAN_AI_INPUT_INCOMPLETE, {
-        details: { missingFeatures },
+        details: {
+          // Keep the original field-only shape for older consumers while the
+          // structured list gives staff the exact reason and source.
+          missingFeatures: missingInputs.map((item) => item.field),
+          missingInputs,
+        },
       });
     }
 
@@ -1013,6 +1179,15 @@ export class LoanService {
       return error.code;
     }
     return ErrorCode.AI_SCORING_UNAVAILABLE;
+  }
+
+  private aiScoringMissingInputs(error: unknown): AiInputDiagnostic[] {
+    if (!(error instanceof AppException)) return [];
+    const response = error.getResponse();
+    if (!response || typeof response !== 'object') return [];
+    return sanitizeAiInputDiagnostics(
+      (response as Record<string, unknown>).missingInputs,
+    );
   }
 
   async previewRepayment(
@@ -2522,6 +2697,9 @@ export class LoanService {
         scoredAt: loan.aiScoredAt ?? null,
         scoringStatus: loan.aiScoringStatus ?? null,
         scoringFailureCode: loan.aiScoringFailureCode ?? null,
+        missingInputs: Array.isArray(loan.aiScoringMissingInputs)
+          ? sanitizeAiInputDiagnostics(loan.aiScoringMissingInputs)
+          : [],
         predictedStatus:
           loan.aiPredictedStatus === 0 || loan.aiPredictedStatus === 1
             ? loan.aiPredictedStatus

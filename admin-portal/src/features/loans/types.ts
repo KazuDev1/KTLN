@@ -94,6 +94,12 @@ export interface LoanReviewDetail extends LoanReviewItem {
     scoredAt: string | null;
     scoringStatus: string | null;
     scoringFailureCode: string | null;
+    missingInputs: Array<{
+      field: string;
+      source: string;
+      issue: "missing" | "invalid";
+      label: string;
+    }>;
     predictedStatus: 0 | 1 | null;
   };
   repaymentPreview: {

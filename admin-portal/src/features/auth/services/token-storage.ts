@@ -5,6 +5,7 @@ const sessionKey = "admin_portal_session";
 export interface TokenStorage {
   clear: () => void;
   get: () => AuthSession | null;
+  isRemembered: () => boolean;
   set: (session: AuthSession, remember: boolean) => void;
 }
 
@@ -30,6 +31,7 @@ export const browserTokenStorage: TokenStorage = {
   },
   get: () =>
     readStorage(window.sessionStorage) ?? readStorage(window.localStorage),
+  isRemembered: () => Boolean(window.localStorage.getItem(sessionKey)),
   set: (session, remember) => {
     const target = remember ? window.localStorage : window.sessionStorage;
     const other = remember ? window.sessionStorage : window.localStorage;

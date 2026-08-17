@@ -1,4 +1,4 @@
-import { apiRequest } from "@/services/api-client";
+import { transportRequest } from "@/services/api-transport";
 import type { AuthUser, LoginRequest, LoginResponse } from "@/types/auth";
 
 type StaffAuthResponse = Omit<LoginResponse, "user"> & {
@@ -21,7 +21,7 @@ function toLoginResponse(response: StaffAuthResponse): LoginResponse {
 }
 
 export async function loginAdmin(input: LoginRequest) {
-  const response = await apiRequest<StaffAuthResponse>("/api/v1/staff/auth/login", {
+  const response = await transportRequest<StaffAuthResponse>("/api/v1/staff/auth/login", {
     body: JSON.stringify(input),
     method: "POST",
   });
@@ -30,7 +30,7 @@ export async function loginAdmin(input: LoginRequest) {
 }
 
 export async function refreshAdminSession(refreshToken: string) {
-  const response = await apiRequest<StaffAuthResponse>("/api/v1/staff/auth/refresh", {
+  const response = await transportRequest<StaffAuthResponse>("/api/v1/staff/auth/refresh", {
     body: JSON.stringify({ refreshToken }),
     method: "POST",
   });
@@ -38,9 +38,16 @@ export async function refreshAdminSession(refreshToken: string) {
 }
 
 export async function getCurrentUser(accessToken: string) {
-  const response = await apiRequest<Omit<AuthUser, "actorType">>("/api/v1/staff/auth/me", {
+  const response = await transportRequest<Omit<AuthUser, "actorType">>("/api/v1/staff/auth/me", {
     accessToken,
     method: "GET",
   });
   return toStaffUser(response);
+}
+
+export async function logoutAdmin(refreshToken: string) {
+  return transportRequest<{ success: true }>("/api/v1/staff/auth/logout", {
+    body: JSON.stringify({ refreshToken }),
+    method: "POST",
+  });
 }

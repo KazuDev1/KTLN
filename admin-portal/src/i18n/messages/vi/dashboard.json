@@ -12,17 +12,19 @@
   },
   "sections": {
     "needsAttention": "Cần chú ý",
-    "recentLoans": "Hồ sơ cần xử lý"
+    "loanTrend": "Xu hướng hồ sơ vay",
+    "aiRisk": "Phân bố rủi ro AI",
+    "loanStatus": "Trạng thái hồ sơ vay"
   },
   "attention": {
     "pendingReview": "Hồ sơ chờ đánh giá",
     "pendingEkyc": "eKYC cần duyệt",
-    "highRisk": "AI Risk cao"
+    "highRisk": "Rủi ro AI cao"
   },
   "loans": {
     "viewAll": "Xem tất cả hồ sơ"
   },
   "empty": {
-    "noRecentLoans": "Chưa có hồ sơ cần xử lý."
+    "noData": "Chưa có đủ dữ liệu để hiển thị biểu đồ"
   }
 }

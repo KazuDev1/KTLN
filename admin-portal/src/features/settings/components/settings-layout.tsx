@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/layout/page-header";
 import { SettingsSidebar, SectionId } from "./settings-sidebar";
 import { GeneralSection } from "../sections/general-section";
 import { SecuritySection } from "../sections/security-section";
@@ -119,12 +118,6 @@ export function SettingsLayout() {
 
   return (
     <PageContainer className="max-w-7xl gap-5">
-      <PageHeader
-        title={t("title")}
-        description={t("subtitle")}
-        eyebrow="Settings"
-      />
-
       <div className="grid items-start gap-5 lg:grid-cols-[250px_1fr]">
         <aside className="lg:sticky lg:top-16">
           <SettingsSidebar

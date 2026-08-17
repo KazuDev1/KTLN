@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  Download,
   Eye,
   Filter,
   PiggyBank,
@@ -18,6 +19,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { appToast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -84,6 +86,104 @@ function getPaginationPages(current: number, total: number): (number | string)[]
     return [1, "...", total - 4, total - 3, total - 2, total - 1, total];
   }
   return [1, "...", current - 1, current, current + 1, "...", total];
+}
+
+function exportToExcel(kind: CustomerKind, items: (BorrowerListItem | InvestorListItem)[]) {
+  if (!items || !items.length) {
+    appToast.error({ title: "Không có dữ liệu để xuất Excel" });
+    return;
+  }
+
+  const BOM = "\uFEFF";
+  let csvContent = "";
+
+  if (kind === "borrower") {
+    const headers = [
+      "STT",
+      "Mã ID",
+      "Họ và tên",
+      "Số điện thoại",
+      "Email",
+      "Trạng thái eKYC",
+      "Điểm tín dụng",
+      "Hạng tín dụng",
+      "Hạn mức vay (VND)",
+      "Số khoản vay",
+      "Số khoản vay hoạt động",
+      "Ngày tham gia",
+      "Trạng thái tài khoản",
+    ];
+    csvContent += headers.join(",") + "\n";
+
+    items.forEach((item, index) => {
+      const b = item as BorrowerListItem;
+      const row = [
+        index + 1,
+        `"${b.id}"`,
+        `"${b.fullName ?? ""}"`,
+        `"${b.phoneNumber ?? ""}"`,
+        `"${b.email ?? ""}"`,
+        `"${b.ekycStatus ?? ""}"`,
+        b.creditScore ?? "",
+        `"${b.creditRating ?? ""}"`,
+        b.creditLimit ?? 0,
+        b.loanCount ?? 0,
+        b.activeLoanCount ?? 0,
+        `"${b.createdAt ? new Date(b.createdAt).toLocaleDateString("vi-VN") : ""}"`,
+        `"${b.status ?? ""}"`,
+      ];
+      csvContent += row.join(",") + "\n";
+    });
+  } else {
+    const headers = [
+      "STT",
+      "Mã ID",
+      "Họ và tên",
+      "Số điện thoại",
+      "Email",
+      "Trạng thái eKYC",
+      "Số khoản đầu tư",
+      "Tổng số tiền đã đầu tư (VND)",
+      "Danh mục đang hoạt động",
+      "Ngày tham gia",
+      "Trạng thái tài khoản",
+    ];
+    csvContent += headers.join(",") + "\n";
+
+    items.forEach((item, index) => {
+      const inv = item as InvestorListItem;
+      const row = [
+        index + 1,
+        `"${inv.id}"`,
+        `"${inv.fullName ?? ""}"`,
+        `"${inv.phoneNumber ?? ""}"`,
+        `"${inv.email ?? ""}"`,
+        `"${inv.ekycStatus ?? ""}"`,
+        inv.investmentCount ?? 0,
+        inv.totalInvestedAmount ?? 0,
+        inv.activeInvestmentCount ?? 0,
+        `"${inv.createdAt ? new Date(inv.createdAt).toLocaleDateString("vi-VN") : ""}"`,
+        `"${inv.status ?? ""}"`,
+      ];
+      csvContent += row.join(",") + "\n";
+    });
+  }
+
+  const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const filename = `${kind === "borrower" ? "danh_sach_nguoi_vay" : "danh_sach_nha_dau_tu"}_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.setAttribute("href", url);
+  link.setAttribute("download", filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  appToast.success({
+    title: "Xuất file Excel thành công",
+    description: `Đã lưu file ${filename} (${items.length} bản ghi).`,
+  });
 }
 
 function TableSkeleton({ kind }: { kind: CustomerKind }) {
@@ -272,6 +372,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
               <Button size="sm" variant="outline" type="submit">{t("actions.apply")}</Button>
               <Button size="sm" variant="outline" type="button" onClick={() => { setDraftSearch(""); setQuery({ page: 1, limit: PAGE_SIZE, sortBy: "createdAt", sortOrder: "desc" }); }}>{t("actions.reset")}</Button>
               <Button size="sm" variant="outline" type="button" disabled={loading} onClick={() => void load()} className="gap-1.5"><RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />{t("actions.refresh")}</Button>
+              <Button size="sm" variant="outline" type="button" disabled={loading || !data?.items.length} onClick={() => exportToExcel(kind, data?.items ?? [])} className="gap-1.5"><Download className="h-3.5 w-3.5" />{t("actions.exportExcel")}</Button>
             </div>
           </form>
         </CardContent>
@@ -282,7 +383,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
       {loading ? (
         <TableSkeleton kind={kind} />
       ) : data && data.items.length > 0 ? (
-        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
           <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
             <table className="w-full min-w-[960px] text-left text-sm border-collapse">
               <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/45 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -349,7 +450,22 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                     {kind === "investor" && "investmentCount" in item ? <><td className="px-4 py-3 font-medium">{item.investmentCount}</td><td className="px-4 py-3 font-medium">{formatMoney(item.totalInvestedAmount)}</td><td className="px-4 py-3">{item.activeInvestmentCount}</td></> : null}
                     <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(item.createdAt)}</td>
                     <td className="px-4 py-3"><Badge className={badgeClass(item.status)}>{t(`status.${item.status}`)}</Badge></td>
-                    <td className="px-4 py-3 text-right"><Button asChild size="sm" variant="outline"><Link href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}><Eye className="h-4 w-4" />{t("actions.view")}</Link></Button></td>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-8 px-3 text-xs font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
+                      >
+                        <Link
+                          href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          {t("actions.view")}
+                          <Eye className="h-3.5 w-3.5" />
+                        </Link>
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

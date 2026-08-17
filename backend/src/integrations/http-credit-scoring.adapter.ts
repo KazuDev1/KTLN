@@ -38,7 +38,9 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch(`${baseUrl}/predict`, {
+      const endpoint = `${baseUrl}/predict`;
+      this.logger.log(`[AI] provider=HTTP loan=${loanId} endpoint=${endpoint}`);
+      const response = await fetch(endpoint, {
         body: JSON.stringify({
           person_age: input.personAge,
           person_income: input.personIncomeMonthlyVnd,
@@ -68,7 +70,11 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
         );
         throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE);
       }
-      return this.toResult(payload);
+      const result = this.toResult(payload);
+      this.logger.log(
+        `[AI] model=${result.modelVersion} scoring completed for loan ${loanId}`,
+      );
+      return result;
     } catch (error) {
       if (error instanceof AppException) throw error;
       this.logger.warn(

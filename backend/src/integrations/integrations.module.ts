@@ -101,11 +101,21 @@ export class IntegrationsModule {
             );
             const logger = new Logger('CreditScoringProvider');
             if (provider === 'http') {
-              logger.log('Credit scoring provider: HTTP REAL MODEL');
+              const apiUrl = config.get<string>(
+                'integrations.creditScoringApiUrl',
+              );
+              logger.log(
+                `Credit scoring provider: HTTP REAL MODEL (${apiUrl ?? 'unconfigured'})`,
+              );
               return http;
             }
-            logger.warn('Credit scoring provider: DEVELOPMENT MOCK');
-            return dev;
+            if (provider === 'development') {
+              logger.warn('Credit scoring provider: DEVELOPMENT MOCK');
+              return dev;
+            }
+            throw new Error(
+              `Unsupported credit scoring provider: ${provider ?? '<unset>'}`,
+            );
           },
         },
       ],

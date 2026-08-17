@@ -104,4 +104,12 @@ describe('HttpCreditScoringAdapter', () => {
       code: ErrorCode.AI_SCORING_UNAVAILABLE,
     } satisfies Partial<AppException>);
   });
+
+  it('never falls back to a development result when the HTTP service is unavailable', async () => {
+    fetchMock.mockRejectedValue(new Error('connect ECONNREFUSED'));
+
+    await expect(adapter().scoreLoan('loan-public-1', input)).rejects.toMatchObject({
+      code: ErrorCode.AI_SCORING_UNAVAILABLE,
+    } satisfies Partial<AppException>);
+  });
 });

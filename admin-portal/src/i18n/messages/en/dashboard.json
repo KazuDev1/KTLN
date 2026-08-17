@@ -12,7 +12,9 @@
   },
   "sections": {
     "needsAttention": "Needs Attention",
-    "recentLoans": "Recent Applications"
+    "loanTrend": "Loan Application Trend",
+    "aiRisk": "AI Risk Distribution",
+    "loanStatus": "Loan Status Distribution"
   },
   "attention": {
     "pendingReview": "Pending Review",
@@ -23,6 +25,6 @@
     "viewAll": "View all applications"
   },
   "empty": {
-    "noRecentLoans": "No pending applications."
+    "noData": "Not enough data available to display charts"
   }
 }

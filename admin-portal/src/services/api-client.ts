@@ -1,67 +1,83 @@
-import type { ApiEnvelope, ApiErrorEnvelope } from "@/types/auth";
+import {
+  type ApiError,
+  type ApiTransportOptions,
+  transportRequest,
+} from "./api-transport";
+import { refreshStaffSession } from "@/features/auth/services/refresh-manager";
+import {
+  clearAuthSession,
+  getAuthSession,
+} from "@/features/auth/services/auth-session";
 
-export interface ApiError {
-  code?: string;
-  message: string;
-  status: number;
+export type { ApiError, ApiTransportOptions } from "./api-transport";
+export { getApiBaseUrl } from "./api-transport";
+
+export interface ApiRequestOptions extends ApiTransportOptions {
+  /** Internal escape hatch for the single retry performed after refresh. */
+  retryAuth?: boolean;
 }
 
-export interface ApiRequestOptions extends RequestInit {
-  accessToken?: string;
+function isStaffAuthEndpoint(path: string) {
+  return /^\/api\/v1\/staff\/auth\/(login|refresh|logout)(?:\/|$)/.test(path);
 }
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+async function requestWithToken<T>(
+  path: string,
+  options: ApiRequestOptions,
+  accessToken?: string,
+) {
+  const transportOptions = { ...options };
+  delete transportOptions.retryAuth;
+  const headers = new Headers(transportOptions.headers);
 
-export function getApiBaseUrl() {
-  if (!apiBaseUrl) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is not configured");
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  } else {
+    headers.delete("Authorization");
   }
 
-  return apiBaseUrl.replace(/\/$/, "");
+  return transportRequest<T>(path, {
+    ...transportOptions,
+    headers,
+  });
 }
 
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const headers = new Headers(options.headers);
-
-  headers.set("Content-Type", "application/json");
-
-  if (options.accessToken) {
-    headers.set("Authorization", `Bearer ${options.accessToken}`);
-  }
-
-  let response: Response;
+  const storedAccessToken = getAuthSession()?.accessToken;
+  const accessToken = storedAccessToken ?? options.accessToken;
 
   try {
-    response = await fetch(`${getApiBaseUrl()}${path}`, {
-      ...options,
-      headers,
-    });
-  } catch {
-    throw {
-      message: "Network request failed",
-      status: 0,
-    } satisfies ApiError;
+    return await requestWithToken(path, options, accessToken);
+  } catch (caughtError) {
+    const error = caughtError as ApiError;
+    const shouldRefresh =
+      error.status === 401 &&
+      !options.retryAuth &&
+      !isStaffAuthEndpoint(path);
+
+    if (!shouldRefresh) {
+      throw caughtError;
+    }
+
+    const refreshedSession = await refreshStaffSession();
+    if (!refreshedSession) {
+      throw caughtError;
+    }
+
+    try {
+      return await requestWithToken(
+        path,
+        { ...options, retryAuth: true },
+        refreshedSession.accessToken,
+      );
+    } catch (retryError) {
+      if ((retryError as ApiError).status === 401) {
+        clearAuthSession();
+      }
+      throw retryError;
+    }
   }
-
-  if (!response.ok) {
-    const errorBody = (await response.json().catch(() => null)) as
-      | ApiErrorEnvelope
-      | null;
-
-    throw {
-      code: errorBody?.error.code,
-      message:
-        typeof errorBody?.error.message === "string"
-          ? errorBody.error.message
-          : response.statusText || "Request failed",
-      status: response.status,
-    } satisfies ApiError;
-  }
-
-  const body = (await response.json()) as ApiEnvelope<T>;
-
-  return body.data;
 }

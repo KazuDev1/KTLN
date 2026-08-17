@@ -13,8 +13,17 @@ import { useTranslations } from "next-intl";
 import { appToast } from "@/lib/toast";
 import type { AuthSession, AuthUser, LoginRequest, Permission } from "@/types/auth";
 import { canAccessAdminPortal, hasPermission } from "./config/admin-access";
-import { getCurrentUser, loginAdmin, refreshAdminSession } from "./services/auth-api";
+import { getCurrentUser, loginAdmin, logoutAdmin } from "./services/auth-api";
 import { mapAuthError } from "./services/auth-error-mapper";
+import {
+  clearAuthSession,
+  getAuthSession,
+  isAccessTokenExpired,
+  publishAuthSession,
+  setAuthSession,
+  subscribeAuthSession,
+} from "./services/auth-session";
+import { refreshStaffSession } from "./services/refresh-manager";
 import { browserTokenStorage } from "./services/token-storage";
 
 interface LoginOptions {
@@ -61,25 +70,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
+    let cancelled = false;
+    const unsubscribe = subscribeAuthSession((nextSession) => {
+      if (!cancelled) {
+        setSession(nextSession?.user.actorType === "STAFF" ? nextSession : null);
+      }
+    });
+
+    const syncStoredSession = async () => {
       const storedSession = browserTokenStorage.get();
 
-      if (storedSession?.user.actorType === "STAFF") {
-        setSession(storedSession);
-      } else if (storedSession) {
-        // Retire the legacy dev-admin session shape rather than attempting to
-        // use its old shared-auth/dummy-refresh-token path.
-        browserTokenStorage.clear();
-      }
-      setIsLoading(false);
-    }, 0);
+      if (!storedSession || storedSession.user.actorType !== "STAFF") {
+        if (storedSession) clearAuthSession();
+      } else if (isAccessTokenExpired(storedSession.accessToken)) {
+        await refreshStaffSession();
+      } else {
+        try {
+          const profile = await getCurrentUser(storedSession.accessToken);
+          const currentStoredSession = browserTokenStorage.get();
+          if (
+            !cancelled &&
+            currentStoredSession?.accessToken === storedSession.accessToken
+          ) {
+            publishAuthSession({ ...storedSession, user: profile });
+          }
+        } catch (caughtError) {
+          const status =
+            typeof caughtError === "object" && caughtError !== null &&
+            "status" in caughtError && typeof caughtError.status === "number"
+              ? caughtError.status
+              : 0;
 
-    return () => window.clearTimeout(timeoutId);
+          if (status === 401) {
+            await refreshStaffSession();
+          } else if (!cancelled) {
+            // Keep a valid stored session during temporary network/server
+            // failures; the shared client will handle later auth responses.
+            setSession(storedSession);
+          }
+        }
+      }
+
+      if (!cancelled) setIsLoading(false);
+    };
+
+    const timeoutId = window.setTimeout(() => void syncStoredSession(), 0);
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== "admin_portal_session") return;
+      const nextSession = browserTokenStorage.get();
+      publishAuthSession(
+        nextSession?.user.actorType === "STAFF" ? nextSession : null,
+      );
+    };
+
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      window.removeEventListener("storage", handleStorage);
+      unsubscribe();
+    };
   }, []);
 
   const logout = useCallback(() => {
-    browserTokenStorage.clear();
-    setSession(null);
+    const currentSession = getAuthSession();
+    clearAuthSession();
+    if (currentSession?.refreshToken) {
+      void logoutAdmin(currentSession.refreshToken).catch(() => undefined);
+    }
   }, []);
 
   const login = useCallback(
@@ -108,13 +166,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
 
         if (!canAccessAdminPortal(nextSession.user)) {
-          browserTokenStorage.clear();
-          setSession(null);
+          clearAuthSession();
           throw new Error(tToast("forbiddenDescription"));
         }
 
-        browserTokenStorage.set(nextSession, Boolean(options?.remember));
-        setSession(nextSession);
+        setAuthSession(nextSession, Boolean(options?.remember));
       } catch (caughtError) {
         const mappedError =
           caughtError instanceof Error
@@ -136,27 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshSession = useCallback(async () => {
-    const currentSession = browserTokenStorage.get();
-
-    if (!currentSession?.refreshToken) {
-      logout();
-      return false;
-    }
-
-    try {
-      const response = await refreshAdminSession(currentSession.refreshToken);
-      const nextSession: AuthSession = {
-        accessToken: response.accessToken,
-        expiresIn: response.expiresIn,
-        refreshToken: response.refreshToken,
-        user: response.user,
-      };
-
-      browserTokenStorage.set(nextSession, true);
-      setSession(nextSession);
-      return true;
-    } catch {
-      logout();
+    const nextSession = await refreshStaffSession();
+    if (!nextSession) {
       setError(tToast("sessionExpiredDescription"));
       appToast.sessionExpired({
         description: tToast("sessionExpiredDescription"),
@@ -164,7 +201,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       return false;
     }
-  }, [logout, tToast]);
+    return true;
+  }, [tToast]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

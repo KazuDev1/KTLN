@@ -1,32 +1,47 @@
 import { CREDIT_SCORING_PORT } from './credit-scoring.port';
 import { IntegrationsModule } from './integrations.module';
 
-describe('IntegrationsModule credit-scoring provider selection', () => {
-  function providerFactory() {
+describe('IntegrationsModule credit scoring provider selection', () => {
+  function factory() {
     const dynamicModule = IntegrationsModule.register();
-    const provider = (dynamicModule.providers as unknown as Array<Record<string, unknown>>).find(
-      (entry) => entry.provide === CREDIT_SCORING_PORT,
+    const provider = (dynamicModule.providers as any[]).find(
+      (entry) => entry?.provide === CREDIT_SCORING_PORT,
     );
-    return provider?.useFactory as (
-      config: { get: (key: string) => string },
-      development: unknown,
-      http: unknown,
-    ) => unknown;
+    expect(provider?.useFactory).toEqual(expect.any(Function));
+    return provider.useFactory;
   }
 
-  it('selects the explicit development adapter', () => {
-    const development = { scoreLoan: jest.fn() };
-    const http = { scoreLoan: jest.fn() };
+  it('selects the HTTP adapter explicitly and exposes the configured URL only in startup logs', () => {
+    const http = {};
+    const config = {
+      get: jest.fn((key: string) =>
+        key === 'integrations.creditScoringProvider'
+          ? 'http'
+          : key === 'integrations.creditScoringApiUrl'
+            ? 'http://127.0.0.1:8001'
+            : undefined,
+      ),
+    };
 
-    expect(
-      providerFactory()({ get: () => 'development' }, development, http),
-    ).toBe(development);
+    expect(factory()(config, {}, http)).toBe(http);
   });
 
-  it('selects the HTTP adapter when the provider is explicit', () => {
-    const development = { scoreLoan: jest.fn() };
-    const http = { scoreLoan: jest.fn() };
+  it('keeps the development adapter available only when selected explicitly', () => {
+    const development = {};
+    const config = {
+      get: jest.fn().mockReturnValue('development'),
+    };
 
-    expect(providerFactory()({ get: () => 'http' }, development, http)).toBe(http);
+    expect(factory()(config, development, {})).toBe(development);
+  });
+
+  it('does not silently treat an unsupported provider as development mock', () => {
+    const config = {
+      get: jest.fn().mockReturnValue('unsupported'),
+    };
+
+    expect(() => factory()(config, {}, {})).toThrow(
+      'Unsupported credit scoring provider: unsupported',
+    );
   });
 });

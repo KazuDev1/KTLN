@@ -8,6 +8,7 @@
     "version": "Version 0.1.0"
   },
   "actions": {
+    "back": "Back",
     "bulkAction": "Bulk action",
     "cancel": "Cancel",
     "columns": "Columns",

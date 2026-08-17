@@ -8,6 +8,7 @@
     "version": "Phiên bản 0.1.0"
   },
   "actions": {
+    "back": "Quay lại",
     "bulkAction": "Thao tác hàng loạt",
     "cancel": "Hủy",
     "columns": "Cột",

@@ -1173,6 +1173,7 @@ describe('LoanService', () => {
           aiModelVersion: 'xgboost-credit-risk-v1',
           aiScoredAt: expect.any(Date),
           aiScoringFailureCode: null,
+          aiScoringMissingInputs: [],
           aiScoringStatus: 'COMPLETED',
         },
       });
@@ -1225,10 +1226,13 @@ describe('LoanService', () => {
 
       expect(creditScoringPort.scoreLoan).not.toHaveBeenCalled();
       expect(loanModel.findByIdAndUpdate).toHaveBeenCalledWith('mongo-loan-3', {
-        $set: {
+        $set: expect.objectContaining({
           aiScoringFailureCode: 'LOAN_AI_INPUT_INCOMPLETE',
           aiScoringStatus: 'RETRY_REQUIRED',
-        },
+          aiScoringMissingInputs: expect.arrayContaining([
+            expect.objectContaining({ field: 'person_income', issue: 'missing' }),
+          ]),
+        }),
       });
     });
 
@@ -1249,7 +1253,15 @@ describe('LoanService', () => {
       expect(creditScoringPort.scoreLoan).not.toHaveBeenCalled();
       expect(loanModel.findByIdAndUpdate).toHaveBeenLastCalledWith(
         'mongo-loan-recovery',
-        { $set: { aiScoringFailureCode: 'LOAN_AI_INPUT_INCOMPLETE', aiScoringStatus: 'RETRY_REQUIRED' } },
+        {
+          $set: expect.objectContaining({
+            aiScoringFailureCode: 'LOAN_AI_INPUT_INCOMPLETE',
+            aiScoringStatus: 'RETRY_REQUIRED',
+            aiScoringMissingInputs: expect.arrayContaining([
+              expect.objectContaining({ field: 'person_income', issue: 'missing' }),
+            ]),
+          }),
+        },
       );
 
       mockRiskInputSources();
@@ -1280,6 +1292,33 @@ describe('LoanService', () => {
       );
     });
 
+    it('classifies an out-of-range profile value as invalid', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'mongo-loan-invalid',
+        id: 'loan-invalid',
+        borrowerId: 'user-1',
+        status: 'CREDIT_ASSESSMENT',
+        amount: 10_000_000,
+        annualInterestRate: 18,
+        loanIntent: 'PERSONAL',
+      });
+      mockRiskInputSources({ ...riskReadyProfile, employmentLengthYears: -2 });
+
+      await service.executeAiScoring('mongo-loan-invalid');
+
+      expect(creditScoringPort.scoreLoan).not.toHaveBeenCalled();
+      expect(loanModel.findByIdAndUpdate).toHaveBeenCalledWith(
+        'mongo-loan-invalid',
+        expect.objectContaining({
+          $set: expect.objectContaining({
+            aiScoringMissingInputs: expect.arrayContaining([
+              expect.objectContaining({ field: 'person_emp_length', issue: 'invalid' }),
+            ]),
+          }),
+        }),
+      );
+    });
+
     it('does not score when another worker has already claimed the application', async () => {
       loanModel.findOneAndUpdate.mockResolvedValueOnce(null);
 
@@ -1287,6 +1326,74 @@ describe('LoanService', () => {
 
       expect(creditScoringPort.scoreLoan).not.toHaveBeenCalled();
       expect(loanModel.findByIdAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('invalidates a persisted development mock when the active provider is HTTP', async () => {
+      const legacyMock = {
+        _id: 'mongo-loan-legacy',
+        id: 'loan-legacy',
+        status: 'SUBMITTED',
+        aiScoringStatus: 'COMPLETED',
+        aiModelVersion: 'dev-mock-v1',
+      };
+      loanModel.exec.mockResolvedValueOnce(legacyMock);
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        ...legacyMock,
+        status: 'CREDIT_ASSESSMENT',
+        aiScoringStatus: 'RUNNING',
+      });
+      (service as any).config = {
+        get: jest.fn().mockReturnValue('http'),
+      };
+      jest.spyOn(service as any, 'runAiScoring').mockResolvedValue(undefined);
+      jest.spyOn(service, 'getLoanReviewDetail').mockResolvedValue({} as any);
+
+      await service.requestAiRiskAssessment('loan-legacy', 'staff-1');
+
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _id: 'mongo-loan-legacy',
+          $or: [
+            { aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] } },
+            {
+              aiScoringStatus: 'COMPLETED',
+              aiModelVersion: { $in: ['dev-mock-v1', null] },
+            },
+          ],
+        }),
+        expect.any(Object),
+        { new: true },
+      );
+      expect(loanModel.findOneAndUpdate.mock.calls[0][1]).toEqual({
+        $set: expect.objectContaining({
+          aiModelVersion: null,
+          aiProbabilityOfDefault: null,
+          aiRiskLevel: null,
+          aiScoredAt: null,
+          aiScoringStatus: 'RUNNING',
+        }),
+      });
+    });
+
+    it('reuses a completed real-model result when the active provider is HTTP', async () => {
+      const realResult = {
+        _id: 'mongo-loan-real',
+        id: 'loan-real',
+        status: 'SUBMITTED',
+        aiScoringStatus: 'COMPLETED',
+        aiModelVersion: 'xgboost-credit-risk-v1',
+      };
+      loanModel.exec.mockResolvedValueOnce(realResult);
+      (service as any).config = {
+        get: jest.fn().mockReturnValue('http'),
+      };
+      const detail = { id: 'loan-real' } as any;
+      jest.spyOn(service, 'getLoanReviewDetail').mockResolvedValue(detail);
+
+      const result = await service.requestAiRiskAssessment('loan-real', 'staff-1');
+
+      expect(result).toBe(detail);
+      expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
   });
 

@@ -108,6 +108,10 @@ export interface EkycDetail {
   retryCount: number;
   createdAt: string | null;
   updatedAt: string | null;
+  images?: Array<{ side: string; url: string }> | null;
+  frontCardUrl?: string | null;
+  backCardUrl?: string | null;
+  selfieUrl?: string | null;
 }
 
 export interface FineractDetail {

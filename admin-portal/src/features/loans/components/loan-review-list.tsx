@@ -8,11 +8,13 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Download,
   Eye,
   RefreshCw,
   Search,
   XCircle,
 } from "lucide-react";
+import { appToast } from "@/lib/toast";
 import { PageContainer } from "@/components/layout/page-container";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,7 +32,7 @@ import {
   getLoanReviewSummary,
   type LoanReviewQuery,
 } from "../services/loan-review-api";
-import type { LoanReviewListResponse, LoanReviewSummary } from "../types";
+import type { LoanReviewItem, LoanReviewListResponse, LoanReviewSummary } from "../types";
 import { cn } from "@/lib/utils";
 
 const money = new Intl.NumberFormat("vi-VN");
@@ -62,6 +64,66 @@ function riskClass(risk: string | null) {
   return "border-border bg-muted text-muted-foreground font-semibold";
 }
 
+const enumTranslationKeys: Record<string, string> = {
+  LOW: "values.low",
+  MEDIUM: "values.medium",
+  HIGH: "values.high",
+  CRITICAL: "values.critical",
+  POOR: "values.poor",
+  BELOW_AVERAGE: "values.belowAverage",
+  FAIR: "values.fair",
+  AVERAGE: "values.average",
+  GOOD: "values.good",
+  VERY_GOOD: "values.veryGood",
+  EXCELLENT: "values.excellent",
+  APPROVED: "values.approved",
+  PENDING: "values.pending",
+  SUBMITTED: "values.submitted",
+  UNDER_REVIEW: "values.underReview",
+  NOT_STARTED: "values.notStarted",
+  REJECTED: "values.rejected",
+};
+
+function humanize(value: string) {
+  return value
+    .replace(/[._]/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .replace(/^\w/, (letter) => letter.toUpperCase());
+}
+
+function enumLabel(value: string | null | undefined, t: (key: string) => string) {
+  if (!value) return "—";
+  const key = enumTranslationKeys[value];
+  return key ? t(key) : humanize(value);
+}
+
+function formatProductName(name: string | null | undefined, fallbackId?: number | string, t?: (key: string) => string): string {
+  if (!name) return fallbackId ? `#${fallbackId}` : "—";
+  if (t) {
+    try {
+      const key = `products.${name}`;
+      const translated = t(key);
+      if (translated && translated !== key) return translated;
+    } catch {
+      // ignore
+    }
+  }
+  const map: Record<string, string> = {
+    "P2P Consumer Loan": "Vay tiêu dùng P2P",
+    "P2P Salary Loan": "Vay theo lương P2P",
+    "P2P Home Loan": "Vay mua nhà P2P",
+    "P2P Auto Loan": "Vay mua ô tô P2P",
+    "P2P Business Loan": "Vay kinh doanh P2P",
+    "Consumer Loan": "Vay tiêu dùng",
+    "Salary Loan": "Vay theo lương",
+    "Home Loan": "Vay mua nhà",
+    "Auto Loan": "Vay mua ô tô",
+    "Business Loan": "Vay kinh doanh",
+  };
+  return map[name] ?? name;
+}
+
 function TableSkeleton() {
   return (
     <Card className="flex-1 min-h-0 flex flex-col overflow-hidden border shadow-xs">
@@ -89,6 +151,65 @@ function getPaginationPages(current: number, total: number): (number | string)[]
     return [1, "...", total - 4, total - 3, total - 2, total - 1, total];
   }
   return [1, "...", current - 1, current, current + 1, "...", total];
+}
+
+function exportLoanReviewsToExcel(items: LoanReviewItem[]) {
+  if (!items || !items.length) {
+    appToast.error({ title: "Không có dữ liệu để xuất Excel" });
+    return;
+  }
+
+  const BOM = "\uFEFF";
+  const headers = [
+    "STT",
+    "Mã hồ sơ",
+    "Người vay",
+    "Sản phẩm vay",
+    "Số tiền vay (VND)",
+    "Kỳ hạn (Tháng)",
+    "Mức rủi ro AI",
+    "Điểm rủi ro AI",
+    "Điểm tín dụng",
+    "Hạng tín dụng",
+    "Trạng thái hồ sơ",
+    "Ngày nộp",
+  ];
+
+  let csvContent = headers.join(",") + "\n";
+
+  items.forEach((item, index) => {
+    const row = [
+      index + 1,
+      `"${item.id}"`,
+      `"${item.borrower?.fullName ?? ""}"`,
+      `"${formatProductName(item.product?.name, item.product?.id || item.loanProductId)}"`,
+      item.amount ?? 0,
+      item.termMonths ?? 0,
+      `"${item.aiRiskLevel ?? ""}"`,
+      item.aiRiskScore ?? "",
+      item.borrower?.creditScore ?? "",
+      `"${item.borrower?.creditRating ?? ""}"`,
+      `"${item.status ?? ""}"`,
+      `"${item.submittedAt ? new Date(item.submittedAt).toLocaleDateString("vi-VN") : ""}"`,
+    ];
+    csvContent += row.join(",") + "\n";
+  });
+
+  const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const filename = `danh_sach_ho_so_vay_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.setAttribute("href", url);
+  link.setAttribute("download", filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  appToast.success({
+    title: "Xuất file Excel thành công",
+    description: `Đã lưu file ${filename} (${items.length} hồ sơ vay).`,
+  });
 }
 
 export function LoanReviewList() {
@@ -246,7 +367,7 @@ export function LoanReviewList() {
                     <SelectItem value="all">{t("filters.allProducts")}</SelectItem>
                     {(data?.productOptions ?? []).map((product) => (
                       <SelectItem key={product.id} value={product.id.toString()}>
-                        {product.name}
+                        {formatProductName(product.name, product.id, t)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -261,7 +382,7 @@ export function LoanReviewList() {
                     <SelectItem value="all">{t("filters.allRisks")}</SelectItem>
                     {["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((risk) => (
                       <SelectItem key={risk} value={risk}>
-                        {risk}
+                        {enumLabel(risk, t)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -274,9 +395,9 @@ export function LoanReviewList() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{t("filters.allRatings")}</SelectItem>
-                    {["A", "B", "C", "D", "E"].map((rating) => (
+                    {["POOR", "BELOW_AVERAGE", "FAIR", "AVERAGE", "GOOD", "VERY_GOOD", "EXCELLENT", "A", "B", "C", "D", "E"].map((rating) => (
                       <SelectItem key={rating} value={rating}>
-                        {rating}
+                        {enumLabel(rating, t)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -319,6 +440,17 @@ export function LoanReviewList() {
                 <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
                 {t("actions.refresh")}
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                disabled={loading || !data?.items.length}
+                onClick={() => exportLoanReviewsToExcel(data?.items ?? [])}
+                className="gap-1.5"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {t("actions.exportExcel")}
+              </Button>
             </div>
           </form>
         </CardContent>
@@ -338,7 +470,7 @@ export function LoanReviewList() {
           <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
             <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
               <table className={cn(
-                "h-full w-full min-w-[1100px] border-collapse text-left text-sm"
+                "w-full min-w-[1100px] border-collapse text-left text-sm"
               )}>
                 <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
                   <tr>
@@ -371,15 +503,15 @@ export function LoanReviewList() {
                       <td className="max-w-[200px] px-4 py-3.5">
                         <p
                           className="truncate font-medium text-sm text-foreground"
-                          title={item.product.name ?? `#${item.loanProductId}`}
+                          title={formatProductName(item.product.name, item.loanProductId, t)}
                         >
-                          {item.product.name ?? `#${item.loanProductId}`}
+                          {formatProductName(item.product.name, item.loanProductId, t)}
                         </p>
                         <p className="text-xs text-muted-foreground">#{item.loanProductId}</p>
                       </td>
                       <td className="min-w-[140px] px-4 py-3.5">
                         <div className="font-medium text-sm text-foreground">{item.borrower.fullName}</div>
-                        <div className="text-xs text-muted-foreground">eKYC {item.borrower.ekycStatus ?? "—"}</div>
+                        <div className="text-xs text-muted-foreground">eKYC {item.borrower.ekycStatus ? enumLabel(item.borrower.ekycStatus, t) : "—"}</div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-sm text-foreground">
                         {money.format(item.amount)} {item.currency ?? "VND"}
@@ -392,12 +524,12 @@ export function LoanReviewList() {
                           className={cn(riskClass(item.aiRiskLevel), "whitespace-nowrap text-xs px-2.5 py-0.5")}
                           variant="outline"
                         >
-                          {item.aiRiskLevel ?? item.aiScoringStatus ?? "—"}
+                          {enumLabel(item.aiRiskLevel ?? item.aiScoringStatus, t)}
                         </Badge>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-sm">
                         <span className="font-semibold text-foreground">{item.borrower.creditScore ?? "—"}</span>
-                        <span className="text-muted-foreground font-medium"> · {item.borrower.creditRating ?? "—"}</span>
+                        <span className="text-muted-foreground font-medium"> · {enumLabel(item.borrower.creditRating, t)}</span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <Badge

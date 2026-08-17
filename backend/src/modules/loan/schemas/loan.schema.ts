@@ -7,6 +7,7 @@ import {
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
 import { AI_LOAN_INTENTS, type AiLoanIntent } from '../loan-risk-prediction.constants';
+import type { AiInputDiagnostic } from '../loan-ai-input';
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
@@ -158,6 +159,10 @@ export class Loan extends PublicDocument {
   /** Sanitized failure category only; raw provider errors are never persisted. */
   @Prop({ default: null, type: String })
   aiScoringFailureCode!: string | null;
+
+  /** Safe field-level diagnostics for an incomplete model input. */
+  @Prop({ default: [], type: SchemaTypes.Mixed })
+  aiScoringMissingInputs!: AiInputDiagnostic[];
 
   /** Technical model flag (default-risk classification), never a loan decision. */
   @Prop({ default: null, enum: [0, 1, null], type: Number })
