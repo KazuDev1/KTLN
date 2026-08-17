@@ -194,6 +194,7 @@
     "reviewSnapshot": "Review snapshot",
     "decisionActor": "Decision actor",
     "decisionAt": "Decision time",
+    "rejectionReasonLabel": "Reason",
     "notReady": "The application is not ready for a staff decision yet.",
     "timeline": "Timeline",
     "noTimeline": "No lifecycle events are available yet.",
