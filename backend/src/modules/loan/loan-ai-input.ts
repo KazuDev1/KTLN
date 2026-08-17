@@ -6,10 +6,32 @@
 export type AiInputIssue = 'missing' | 'invalid';
 
 export type AiInputSource =
+  | 'EKYC_VERIFIED_DOB'
   | 'USER_PROFILE'
   | 'BORROWER_PROFILE'
   | 'LOAN_APPLICATION'
   | 'DERIVED';
+
+export const AI_INPUT_POLICY_VERSION = 'loan-risk-input-v2';
+
+export type AiInputFeatureSource =
+  | 'EKYC_VERIFIED_DOB'
+  | 'USER_DECLARED'
+  | 'LOAN_APPLICATION'
+  | 'LOAN_FINAL_TERMS'
+  | 'SYSTEM_ASSUMPTION'
+  | 'INTERNAL_CREDIT_HISTORY'
+  | 'MODEL_MINIMUM_FALLBACK'
+  | 'RUNTIME_DERIVED';
+
+export interface LoanAiInputSnapshot {
+  capturedAt: Date;
+  features: Record<
+    string,
+    { source: AiInputFeatureSource; value: string | number | null }
+  >;
+  policyVersion: typeof AI_INPUT_POLICY_VERSION;
+}
 
 export interface AiInputDiagnostic {
   field: string;
@@ -19,19 +41,20 @@ export interface AiInputDiagnostic {
 }
 
 export const AI_INPUT_LABELS: Record<string, string> = {
-  person_age: 'Date of birth / age',
+  person_age: 'Date of birth from approved eKYC',
   person_income: 'Monthly income',
   person_home_ownership: 'Home ownership',
   person_emp_length: 'Employment length',
   loan_intent: 'Loan intent',
   loan_amnt: 'Loan amount',
   loan_int_rate: 'Annual interest rate',
-  cb_person_default_on_file: 'Prior default history',
-  cb_person_cred_hist_length: 'Credit history length',
+  cb_person_default_on_file: 'Default-history system assumption',
+  cb_person_cred_hist_length: 'Internal credit-history derivation',
   loan_percent_income: 'Loan-to-income ratio',
 };
 
 const AI_INPUT_SOURCES = new Set<AiInputSource>([
+  'EKYC_VERIFIED_DOB',
   'USER_PROFILE',
   'BORROWER_PROFILE',
   'LOAN_APPLICATION',

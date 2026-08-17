@@ -35,12 +35,13 @@ export class UpdateBorrowerProfileDto {
   @Type(() => Number)
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(1)
+  @Min(0)
   @Max(60)
   employmentLengthYears?: number;
 
   @IsOptional()
   @IsBoolean()
+  /** @deprecated Accepted for old clients only; the server ignores it. */
   hasPriorDefault?: boolean;
 
   @Type(() => Number)
@@ -48,5 +49,6 @@ export class UpdateBorrowerProfileDto {
   @IsNumber({ maxDecimalPlaces: 0 })
   @Min(0)
   @Max(100)
+  /** @deprecated Accepted for old clients only; the server ignores it. */
   creditHistoryLengthYears?: number;
 }

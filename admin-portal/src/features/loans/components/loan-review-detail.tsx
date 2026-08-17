@@ -201,6 +201,20 @@ function aiInputSourceLabel(source: string, t: Translate) {
   return source;
 }
 
+function formatAiRecommendation(aiAssessment: LoanReviewDetailData["aiAssessment"], t: Translate) {
+  const { recommendation, riskLevel } = aiAssessment;
+  if (riskLevel && ["LOW", "MEDIUM", "HIGH"].includes(riskLevel)) {
+    try {
+      const key = `detail.aiRecommendations.${riskLevel}`;
+      const translated = t(key);
+      if (translated !== key) return translated;
+    } catch {
+      // Fall back to original recommendation string
+    }
+  }
+  return recommendation ?? t("detail.notAvailable");
+}
+
 function Metric({ label, value, emphasis = false }: { label: string; value: ReactNode; emphasis?: boolean }) {
   return (
     <div className="min-w-0">
@@ -361,7 +375,7 @@ function ReviewDetailDialog({
               </div>
               <div className="rounded-lg border border-border p-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("detail.recommendation")}</p>
-                <p className="mt-2 text-sm leading-6">{detail.aiAssessment.recommendation ?? t("detail.notAvailable")}</p>
+                <p className="mt-2 text-sm leading-6">{formatAiRecommendation(detail.aiAssessment, t)}</p>
               </div>
               <DetailGrid>
                 <Metric label={t("detail.modelVersion")} value={valueOrDash(detail.aiAssessment.modelVersion)} />
@@ -436,7 +450,7 @@ function ReviewDetailDialog({
         {active === "blockchain" ? (
           detail.blockchain.status ? (
             <DetailGrid>
-            <Metric label={t("detail.blockchainStatus")} value={enumLabel(detail.blockchain.status, t)} />
+              <Metric label={t("detail.blockchainStatus")} value={enumLabel(detail.blockchain.status, t)} />
               <Metric label={t("detail.eventId")} value={valueOrDash(detail.blockchain.eventId)} />
               <Metric label={t("detail.transactionId")} value={valueOrDash(detail.blockchain.transactionId)} />
               <Metric label={t("detail.blockNumber")} value={valueOrDash(detail.blockchain.blockNumber)} />
@@ -581,7 +595,7 @@ export function LoanReviewDetail() {
         </main>
 
         <aside className="min-h-0 space-y-4 overflow-y-auto pr-1 scrollbar-thin">
-          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div>{decisionComplete ? <div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "APPROVED" ? t("detail.approvedSummary") : t("detail.rejectedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.decision.approvedBy ?? detail.decision.rejectedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive">{detail.decision.rejectionReason}</p> : null}</div> : <div className="space-y-2"><Button className="w-full" disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
+          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div>{decisionComplete ? <div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "APPROVED" ? t("detail.approvedSummary") : t("detail.rejectedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.status === "APPROVED" ? detail.decision.approvedByName ?? detail.decision.approvedBy : detail.decision.rejectedByName ?? detail.decision.rejectedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive">{detail.decision.rejectionReason}</p> : null}</div> : <div className="space-y-2"><Button className="w-full" disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
 
           <Card className="shrink-0"><CardHeader className="flex-row items-center justify-between space-y-0 pb-3"><CardTitle>{t("detail.timeline")}</CardTitle>{detail.timeline.length > recentTimeline.length ? <ViewDetailsButton label={t("detail.viewAll")} onClick={() => openModal("timeline")} /> : null}</CardHeader><CardContent>{recentTimeline.length ? <ol className="space-y-3">{recentTimeline.map((entry) => <li className="flex gap-2.5" key={`${entry.event}-${entry.occurredAt}`}><div className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary"><TimelineIcon event={entry.event} /></div><div className="min-w-0"><p className="truncate text-sm font-medium">{t(`timeline.${entry.event}`)}</p><p className="text-xs text-muted-foreground">{formatDate(entry.occurredAt)}</p></div></li>)}</ol> : <EmptyState message={t("detail.noTimeline")} />}</CardContent></Card>
 

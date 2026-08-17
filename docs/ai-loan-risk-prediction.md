@@ -35,33 +35,49 @@ idempotent retry.
 
 ## Input mapping
 
-| AI feature | Backend source | Transformation |
-| --- | --- | --- |
-| `person_age` | `User.dateOfBirth` | completed UTC years |
-| `person_income` | `BorrowerProfile.monthlyIncome` | recorded VND/month, no backend USD conversion |
-| `person_home_ownership` | `BorrowerProfile.homeOwnership` | exact controlled value |
-| `person_emp_length` | `BorrowerProfile.employmentLengthYears` | recorded years |
-| `loan_intent` | `Loan.loanIntent` | exact controlled taxonomy; never inferred from free text |
-| `loan_amnt` | `Loan.amount` | VND |
-| `loan_int_rate` | `Loan.annualInterestRate` | annual percent |
-| `loan_percent_income` | loan + recorded income | `amount / (monthlyIncome × 12)` once in backend |
-| `cb_person_default_on_file` | `BorrowerProfile.hasPriorDefault` | recorded boolean -> `Y/N` in HTTP adapter |
-| `cb_person_cred_hist_length` | `BorrowerProfile.creditHistoryLengthYears` | recorded years |
+| AI feature | Source / trust level | Persisted domain field? | Fallback / provenance |
+| --- | --- | --- | --- |
+| `person_age` | `User.dateOfBirth`, projected only from a valid approved eKYC DOB | no; computed at scoring time | `EKYC_VERIFIED_DOB` |
+| `person_income` | borrower self-declared `BorrowerProfile.monthlyIncome` (VND/month) | yes | `USER_DECLARED` |
+| `person_home_ownership` | borrower self-declared controlled enum | yes | `USER_DECLARED` |
+| `person_emp_length` | borrower self-declared completed/ongoing years, 0-60 | yes | `USER_DECLARED` |
+| `loan_intent` | controlled `Loan.loanIntent`; never inferred from purpose text | yes | `LOAN_APPLICATION` |
+| `loan_amnt` | final `Loan.amount` | yes | `LOAN_FINAL_TERMS` |
+| `loan_int_rate` | final `Loan.annualInterestRate` | yes | `LOAN_FINAL_TERMS` |
+| `cb_person_default_on_file` | fixed `N` KLTN assumption | snapshot only | `SYSTEM_ASSUMPTION` |
+| `cb_person_cred_hist_length` | earliest local `Loan.actualDisbursementDate`, completed UTC years | snapshot only | `INTERNAL_CREDIT_HISTORY`; otherwise minimum `2` / `MODEL_MINIMUM_FALLBACK` |
+| `loan_percent_income` | `amount / (monthlyIncome * 12)` | no; runtime only | `RUNTIME_DERIVED` |
 
 `User.dateOfBirth` is the canonical cross-module projection. When an eKYC
 profile is approved, its valid OCR/corrected DOB is normalized to a calendar
 date and projected to `User.dateOfBirth`; rejected, pending, and invalid eKYC
-data never overwrite it. This best-effort projection is audited and cannot
-reverse a completed eKYC approval if secondary persistence is unavailable.
+data never overwrite it. A projection failure is audited explicitly rather
+than silently being treated as a usable AI value.
 
 If a required source is absent, the backend persists the safe failure code
 `LOAN_AI_INPUT_INCOMPLETE` and never invents a value. Mobile provides the
-**Financial & risk profile** screen under the borrower profile for the five
-factual inputs. `hasPriorDefault` and `creditHistoryLengthYears` remain
-borrower-declared inputs; they are explicitly not represented as CIC or other
-verified credit-bureau data. The Mobile loan form sends the controlled
-`loanIntent`; the profile workflow is the recovery path for an older borrower
-with missing data before staff retries AI assessment.
+**Financial profile** screen under the borrower profile for three factual
+inputs: income, home ownership, and employment length. Legacy
+`hasPriorDefault` and `creditHistoryLengthYears` payloads remain accepted
+temporarily for older clients but are ignored and are not trusted AI inputs.
+The Mobile loan form sends the controlled `loanIntent`. Submission stays
+allowed when this profile is incomplete because AI is advisory; the assessment
+becomes `RETRY_REQUIRED`, then staff can retry after the profile is completed.
+
+## Input snapshot and model limitation
+
+Every successful assessment stores an internal `Loan.aiInputSnapshot` with
+policy version `loan-risk-input-v2`, capture time, all ten feature values, and
+their provenance. `Loan.aiInputHash` is a SHA-256 canonical hash of that
+snapshot. These fields are not automatically returned to the staff UI. A
+re-score replaces the snapshot only when its new score succeeds, so later
+profile changes cannot mutate evidence for an earlier result.
+
+`xgboost-credit-risk-v1` was trained with bureau-like default/history features.
+The KLTN runtime deliberately supplies `N` for default history and an internal
+or minimum-two-year proxy for credit history because it has no CIC or credit
+bureau integration. This is suitable for a KLTN/MVP demonstration, not a claim
+of production-grade banking or credit-bureau accuracy.
 
 ## Service contract and security
 

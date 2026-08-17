@@ -64,7 +64,7 @@ const STATUS_LABELS: Record<string, string> = {
 export default function DashboardPage() {
   const tDashboard = useTranslations("dashboard");
   const { accessToken } = useAuth();
-  
+
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -170,7 +170,7 @@ export default function DashboardPage() {
     }
 
     const allStatuses = ["DRAFT", "SUBMITTED", "CREDIT_ASSESSMENT", "APPROVED", "ACTIVE", "CLOSED"];
-    
+
     return allStatuses.map((st) => ({
       name: STATUS_LABELS[st] ?? st,
       rawStatus: st,

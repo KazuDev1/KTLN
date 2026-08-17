@@ -121,8 +121,10 @@ export interface LoanReviewDetail extends LoanReviewItem {
   } | null;
   decision: {
     approvedBy: string | null;
+    approvedByName?: string | null;
     approvedAt: string | null;
     rejectedBy: string | null;
+    rejectedByName?: string | null;
     rejectedAt: string | null;
     rejectionReason: string | null;
   };

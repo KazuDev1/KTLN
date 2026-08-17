@@ -1,7 +1,7 @@
 import { BorrowerService } from './borrower.service';
 
 describe('BorrowerService risk profile updates', () => {
-  it('persists all factual risk inputs without changing credit-score fields', async () => {
+  it('persists only the three borrower-owned AI inputs without changing credit-score fields', async () => {
     const profile = { id: 'profile-1' };
     const profiles = {
       findOneAndUpdate: jest.fn().mockReturnValue({
@@ -12,8 +12,9 @@ describe('BorrowerService risk profile updates', () => {
 
     await expect(
       service.updateProfile('user-1', {
-        creditHistoryLengthYears: 6,
         employmentLengthYears: 4,
+        // Accepted during compatibility rollout but intentionally ignored.
+        creditHistoryLengthYears: 6,
         hasPriorDefault: false,
         homeOwnership: 'RENT',
         monthlyIncome: 15_000_000,
@@ -22,14 +23,14 @@ describe('BorrowerService risk profile updates', () => {
 
     const update = profiles.findOneAndUpdate.mock.calls[0][1].$set;
     expect(update).toMatchObject({
-      creditHistoryLengthYears: 6,
       employmentLengthYears: 4,
-      hasPriorDefault: false,
       homeOwnership: 'RENT',
     });
     expect(Number(update.monthlyIncome.toString())).toBe(15_000_000);
     expect(update).not.toHaveProperty('creditScore');
     expect(update).not.toHaveProperty('creditLimit');
+    expect(update).not.toHaveProperty('hasPriorDefault');
+    expect(update).not.toHaveProperty('creditHistoryLengthYears');
   });
 
   it('keeps omitted risk fields untouched during a partial PATCH', async () => {

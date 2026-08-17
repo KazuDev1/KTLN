@@ -7,7 +7,7 @@ import {
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
 import { AI_LOAN_INTENTS, type AiLoanIntent } from '../loan-risk-prediction.constants';
-import type { AiInputDiagnostic } from '../loan-ai-input';
+import type { AiInputDiagnostic, LoanAiInputSnapshot } from '../loan-ai-input';
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
@@ -164,6 +164,14 @@ export class Loan extends PublicDocument {
   @Prop({ default: [], type: SchemaTypes.Mixed })
   aiScoringMissingInputs!: AiInputDiagnostic[];
 
+  /** Internal, immutable-on-success input/provenance evidence for the current AI assessment. */
+  @Prop({ default: null, select: false, type: SchemaTypes.Mixed })
+  aiInputSnapshot!: LoanAiInputSnapshot | null;
+
+  /** SHA-256 of the canonical AI input snapshot; never an API secret. */
+  @Prop({ default: null, select: false, type: String })
+  aiInputHash!: string | null;
+
   /** Technical model flag (default-risk classification), never a loan decision. */
   @Prop({ default: null, enum: [0, 1, null], type: Number })
   aiPredictedStatus!: 0 | 1 | null;
@@ -197,6 +205,7 @@ export class Loan extends PublicDocument {
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
 LoanSchema.index({ borrowerId: 1, createdAt: -1 });
+LoanSchema.index({ borrowerId: 1, actualDisbursementDate: 1 });
 LoanSchema.index({ status: 1, createdAt: -1 });
 LoanSchema.index(
   { fineractLoanId: 1 },

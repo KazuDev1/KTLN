@@ -7,7 +7,7 @@
     "back": "Back"
   },
   "riskProfile": {
-    "entryPoint": "Financial & risk profile",
+    "entryPoint": "Financial profile",
     "title": "Financial profile",
     "subtitle": "Information used for each loan risk assessment",
     "loadError": "Unable to load your financial profile.",
@@ -28,17 +28,9 @@
     "homeOwnershipLabel": "Housing status",
     "employmentLength": "Employment length (years)",
     "yearsPlaceholder": "Number of years",
-    "creditHistoryTitle": "Credit history",
-    "creditHistoryDescription": "These are self-declared profile details, not verified credit-bureau data.",
-    "priorDefaultLabel": "Have you had a loan recorded as default or seriously overdue?",
-    "priorDefaultHelper": "Self-declared only. This is not a CIC or credit-bureau result.",
-    "creditHistoryLength": "Length of credit history (years)",
-    "creditHistoryHelper": "Enter the number of years you have had credit history.",
-    "priorDefaultNo": "No",
-    "priorDefaultYes": "Yes",
     "selectPlaceholder": "Select an option",
-    "saved": "Financial and risk profile saved.",
-    "save": "Save risk-assessment information",
+    "saved": "Financial profile saved.",
+    "save": "Save financial information",
     "homeOwnership": {
       "own": "Own home",
       "rent": "Renting",
@@ -48,9 +40,7 @@
     "validation": {
       "income": "Enter a monthly income greater than 0 VND.",
       "homeOwnership": "Select your housing status.",
-      "employmentLength": "Employment length must be a whole number from 0 to 60.",
-      "priorDefault": "Select an answer for your credit history.",
-      "creditHistory": "Credit history must be a whole number from 0 to 100."
+      "employmentLength": "Employment length must be a whole number from 0 to 60."
     }
   },
   "banking": {

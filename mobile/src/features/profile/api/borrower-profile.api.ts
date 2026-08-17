@@ -10,9 +10,7 @@ type ApiEnvelope<T> = {
 export type HomeOwnership = 'OWN' | 'MORTGAGE' | 'RENT' | 'OTHER';
 
 export type BorrowerRiskProfile = {
-  creditHistoryLengthYears: number | null;
   employmentLengthYears: number | null;
-  hasPriorDefault: boolean | null;
   homeOwnership: HomeOwnership | null;
   monthlyIncome: number | string | null;
   user?: {
@@ -23,9 +21,7 @@ export type BorrowerRiskProfile = {
 };
 
 export type UpdateBorrowerRiskProfileInput = {
-  creditHistoryLengthYears: number;
   employmentLengthYears: number;
-  hasPriorDefault: boolean;
   homeOwnership: HomeOwnership;
   monthlyIncome: number;
 };

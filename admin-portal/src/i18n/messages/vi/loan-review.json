@@ -139,19 +139,25 @@
     "defaultRiskFlagged": "Cần xem xét thêm",
     "defaultRiskNotFlagged": "Không bị gắn cờ",
     "aiDisclaimer": "Kết quả chấm điểm chỉ hỗ trợ đánh giá. Quyết định cuối cùng thuộc về người có thẩm quyền.",
+    "aiRecommendations": {
+      "LOW": "Rủi ro vỡ nợ dự báo thấp. Tiếp tục rà soát hồ sơ theo quy trình chuẩn và xác minh các bằng chứng hỗ trợ.",
+      "MEDIUM": "Rủi ro dự báo ở mức trung bình. Xác minh thu nhập và các thông tin hỗ trợ trong quá trình rà soát.",
+      "HIGH": "Rủi ro dự báo cao. Cần rà soát tăng cường tài liệu, năng lực trả nợ và chứng cứ tín dụng."
+    },
     "aiInputs": {
-      "person_age": "Ngày sinh / tuổi",
+      "person_age": "Ngày sinh từ eKYC đã phê duyệt",
       "person_income": "Thu nhập hằng tháng",
       "person_home_ownership": "Tình trạng sở hữu nhà",
       "person_emp_length": "Thâm niên việc làm",
       "loan_intent": "Mục đích vay",
       "loan_amnt": "Số tiền vay",
       "loan_int_rate": "Lãi suất năm",
-      "cb_person_default_on_file": "Lịch sử nợ quá hạn",
-      "cb_person_cred_hist_length": "Độ dài lịch sử tín dụng",
+      "cb_person_default_on_file": "Giả định lịch sử nợ quá hạn của hệ thống",
+      "cb_person_cred_hist_length": "Suy ra từ lịch sử tín dụng nội bộ",
       "loan_percent_income": "Tỷ lệ khoản vay trên thu nhập"
     },
     "aiInputSources": {
+      "EKYC_VERIFIED_DOB": "Danh tính eKYC đã phê duyệt",
       "USER_PROFILE": "Hồ sơ người dùng",
       "BORROWER_PROFILE": "Hồ sơ tài chính người vay",
       "LOAN_APPLICATION": "Hồ sơ vay",

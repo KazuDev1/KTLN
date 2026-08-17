@@ -46,12 +46,9 @@ export class BorrowerService {
     if (input.employmentLengthYears !== undefined) {
       update.employmentLengthYears = input.employmentLengthYears;
     }
-    if (input.hasPriorDefault !== undefined) {
-      update.hasPriorDefault = input.hasPriorDefault;
-    }
-    if (input.creditHistoryLengthYears !== undefined) {
-      update.creditHistoryLengthYears = input.creditHistoryLengthYears;
-    }
+    // Legacy clients can still send these DTO fields while the global
+    // ValidationPipe forbids unknown keys. They are intentionally ignored:
+    // neither is a borrower-controlled AI input under loan-risk-input-v2.
     const profile = await this.profiles
       .findOneAndUpdate(
         { userId },

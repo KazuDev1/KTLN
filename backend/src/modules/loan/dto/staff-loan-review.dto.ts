@@ -185,8 +185,10 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
   } | null;
   decision: {
     approvedBy: string | null;
+    approvedByName: string | null;
     approvedAt: Date | null;
     rejectedBy: string | null;
+    rejectedByName: string | null;
     rejectedAt: Date | null;
     rejectionReason: string | null;
   };

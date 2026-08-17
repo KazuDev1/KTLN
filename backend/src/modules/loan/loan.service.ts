@@ -57,10 +57,14 @@ import {
 } from './dto/borrower-loan-list-query.dto';
 import { AI_HOME_OWNERSHIP_VALUES } from '../borrower/borrower-risk-profile.constants';
 import { AI_LOAN_INTENTS } from './loan-risk-prediction.constants';
+import { BorrowerCreditHistoryDerivationService } from './borrower-credit-history-derivation.service';
+import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import {
+  AI_INPUT_POLICY_VERSION,
   aiInputDiagnostic,
   sanitizeAiInputDiagnostics,
   type AiInputDiagnostic,
+  type LoanAiInputSnapshot,
 } from './loan-ai-input';
 
 const DEV_DEBT_GROUP_POLICY = {
@@ -214,6 +218,7 @@ export class LoanService {
     private readonly fineract: FineractService,
     private readonly notifications: NotificationService,
     private readonly creditScore: CreditScoreService,
+    private readonly creditHistory: BorrowerCreditHistoryDerivationService,
     @Optional()
     private readonly config?: ConfigService,
     @Optional()
@@ -223,6 +228,9 @@ export class LoanService {
     private readonly ekycService?: EkycService,
     @Optional()
     private readonly blockchain?: BlockchainService,
+    @Optional()
+    @InjectModel(StaffUser.name)
+    private readonly staffUsers?: Model<StaffUser>,
   ) {}
 
   /**
@@ -554,6 +562,24 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     }
 
+    // A borrower may save an incomplete draft, but every new submitted
+    // application must have the controlled model taxonomy. Purpose text is
+    // never used as a substitute.
+    if (!AI_LOAN_INTENTS.includes(loan.loanIntent as any)) {
+      throw new AppException(ErrorCode.LOAN_AI_INPUT_INCOMPLETE, {
+        details: {
+          missingFeatures: ['loan_intent'],
+          missingInputs: [
+            aiInputDiagnostic(
+              'loan_intent',
+              'LOAN_APPLICATION',
+              loan.loanIntent ? 'invalid' : 'missing',
+            ),
+          ],
+        },
+      });
+    }
+
     // 3. Resolve the canonical Fineract client for every schedule request.
     // The Mongo borrower UUID is never a valid Fineract clientId.
     const client = await this.fineract.findClient(borrowerId);
@@ -878,6 +904,8 @@ export class LoanService {
         aiRiskScore: null,
         aiModelVersion: null,
         aiScoredAt: null,
+        aiInputHash: null,
+        aiInputSnapshot: null,
         aiScoringMissingInputs: [],
       });
     }
@@ -924,7 +952,7 @@ export class LoanService {
     const loanPublicId = String(loan.id ?? loanStorageId);
     try {
       this.logger.log(`[AI Scoring] Starting for loan ${loanPublicId}`);
-      const [profile, borrower] = await Promise.all([
+      let [profile, borrower] = await Promise.all([
         this.borrowerProfiles
           .findOne({ userId: loan.borrowerId })
           .lean()
@@ -935,7 +963,23 @@ export class LoanService {
           .lean()
           .exec(),
       ]);
-      const input = this.buildLoanRiskPredictionInput(loan, profile, borrower);
+      if (!borrower?.dateOfBirth && this.ekycService) {
+        const restored = await this.ekycService.ensureApprovedDateOfBirthProjection(
+          loan.borrowerId,
+        );
+        if (restored) {
+          borrower = await this.users
+            .findOne({ id: loan.borrowerId })
+            .select('dateOfBirth')
+            .lean()
+            .exec();
+        }
+      }
+      const { input, snapshot } = await this.buildLoanRiskPredictionInput(
+        loan,
+        profile,
+        borrower,
+      );
       const aiResponse = await this.creditScoring.scoreLoan(loanPublicId, input);
 
       await this.loans.findByIdAndUpdate(loanStorageId, {
@@ -950,6 +994,8 @@ export class LoanService {
           aiScoringFailureCode: null,
           aiScoringMissingInputs: [],
           aiScoringStatus: 'COMPLETED',
+          aiInputHash: sha256Canonical(snapshot),
+          aiInputSnapshot: snapshot,
         },
       });
 
@@ -995,11 +1041,11 @@ export class LoanService {
     }
   }
 
-  private buildLoanRiskPredictionInput(
+  private async buildLoanRiskPredictionInput(
     loan: Loan,
     profile: any,
     borrower: any,
-  ): LoanRiskPredictionInput {
+  ): Promise<{ input: LoanRiskPredictionInput; snapshot: LoanAiInputSnapshot }> {
     const monthlyIncome = this.toReviewNumber(profile?.monthlyIncome);
     const loanAmount = this.toReviewNumber(loan.amount);
     const annualRate = this.toReviewNumber(loan.annualInterestRate);
@@ -1012,7 +1058,7 @@ export class LoanService {
       missingInputs.push(
         aiInputDiagnostic(
           'person_age',
-          'USER_PROFILE',
+          'EKYC_VERIFIED_DOB',
           isBlank(borrower?.dateOfBirth) ? 'missing' : 'invalid',
         ),
       );
@@ -1077,57 +1123,13 @@ export class LoanService {
         ),
       );
     }
-    if (isBlank(profile?.hasPriorDefault)) {
-      missingInputs.push(
-        aiInputDiagnostic(
-          'cb_person_default_on_file',
-          'BORROWER_PROFILE',
-          'missing',
-        ),
-      );
-    } else if (typeof profile?.hasPriorDefault !== 'boolean') {
-      missingInputs.push(
-        aiInputDiagnostic(
-          'cb_person_default_on_file',
-          'BORROWER_PROFILE',
-          'invalid',
-        ),
-      );
-    }
-    const creditHistoryLength = profile?.creditHistoryLengthYears;
-    if (isBlank(creditHistoryLength)) {
-      missingInputs.push(
-        aiInputDiagnostic(
-          'cb_person_cred_hist_length',
-          'BORROWER_PROFILE',
-          'missing',
-        ),
-      );
-    } else if (
-      !Number.isInteger(creditHistoryLength) ||
-      creditHistoryLength < 0 ||
-      creditHistoryLength > 100
-    ) {
-      missingInputs.push(
-        aiInputDiagnostic(
-          'cb_person_cred_hist_length',
-          'BORROWER_PROFILE',
-          'invalid',
-        ),
-      );
-    }
-
     const loanPercentIncome =
       monthlyIncome && loanAmount ? loanAmount / (monthlyIncome * 12) : null;
-    if (loanPercentIncome === null) {
-      missingInputs.push(
-        aiInputDiagnostic('loan_percent_income', 'DERIVED', 'missing'),
-      );
-    } else if (
+    if (loanPercentIncome !== null && (
       !Number.isFinite(loanPercentIncome) ||
       loanPercentIncome <= 0 ||
       loanPercentIncome > 1
-    ) {
+    )) {
       missingInputs.push(
         aiInputDiagnostic('loan_percent_income', 'DERIVED', 'invalid'),
       );
@@ -1143,7 +1145,8 @@ export class LoanService {
       });
     }
 
-    return {
+    const creditHistory = await this.creditHistory.derive(loan.borrowerId);
+    const input: LoanRiskPredictionInput = {
       personAge: age!,
       personIncomeMonthlyVnd: monthlyIncome!,
       personHomeOwnership: profile.homeOwnership,
@@ -1152,8 +1155,28 @@ export class LoanService {
       loanAmountVnd: loanAmount!,
       loanAnnualInterestRate: annualRate,
       loanPercentIncome: loanPercentIncome!,
-      hasPriorDefault: profile.hasPriorDefault,
-      creditHistoryLengthYears: profile.creditHistoryLengthYears,
+      priorDefaultOnFile: 'N',
+      creditHistoryLengthYears: creditHistory.years,
+    };
+
+    return {
+      input,
+      snapshot: {
+        policyVersion: AI_INPUT_POLICY_VERSION,
+        capturedAt: new Date(),
+        features: {
+          person_age: { value: input.personAge, source: 'EKYC_VERIFIED_DOB' },
+          person_income: { value: input.personIncomeMonthlyVnd, source: 'USER_DECLARED' },
+          person_home_ownership: { value: input.personHomeOwnership, source: 'USER_DECLARED' },
+          person_emp_length: { value: input.personEmploymentLengthYears, source: 'USER_DECLARED' },
+          loan_intent: { value: input.loanIntent, source: 'LOAN_APPLICATION' },
+          loan_amnt: { value: input.loanAmountVnd, source: 'LOAN_FINAL_TERMS' },
+          loan_int_rate: { value: input.loanAnnualInterestRate, source: 'LOAN_FINAL_TERMS' },
+          cb_person_default_on_file: { value: 'N', source: 'SYSTEM_ASSUMPTION' },
+          cb_person_cred_hist_length: { value: input.creditHistoryLengthYears, source: creditHistory.source },
+          loan_percent_income: { value: input.loanPercentIncome, source: 'RUNTIME_DERIVED' },
+        },
+      },
     };
   }
 
@@ -2597,7 +2620,8 @@ export class LoanService {
   async getLoanReviewDetail(loanId: string): Promise<StaffLoanReviewDetail> {
     const loan = await this.loans.findOne({ id: loanId }).lean().exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-    const [items, products, legacyEkyc, secureEkyc, borrower, borrowerProfile] = await Promise.all([
+    const decisionUserId = loan.approvedBy ?? loan.rejectedBy;
+    const [items, products, legacyEkyc, secureEkyc, borrower, borrowerProfile, decisionUser] = await Promise.all([
       this.mapReviewItems([loan]),
       Promise.resolve()
         .then(() => this.fineract.listLoanProducts())
@@ -2622,8 +2646,16 @@ export class LoanService {
         .select('employmentStatus employerName monthlyIncome')
         .lean()
         .exec(),
+      decisionUserId && this.staffUsers
+        ? this.staffUsers
+            .findOne({ id: decisionUserId })
+            .select('fullName email id')
+            .lean()
+            .exec()
+        : Promise.resolve(null),
     ]);
     const item = items[0];
+    const decisionActorName = decisionUser?.fullName || decisionUser?.email || null;
     const acceptedPreview = (loan.acceptedRepaymentPreview ?? null) as any;
     const product = products.find((entry) => String(entry.id) === String(loan.loanProductId));
     const preview = acceptedPreview
@@ -2708,8 +2740,10 @@ export class LoanService {
       repaymentPreview: preview,
       decision: {
         approvedBy: loan.approvedBy ?? null,
+        approvedByName: loan.approvedBy ? decisionActorName : null,
         approvedAt: loan.approvedAt ?? null,
         rejectedBy: loan.rejectedBy ?? null,
+        rejectedByName: loan.rejectedBy ? decisionActorName : null,
         rejectedAt: loan.rejectedAt ?? null,
         rejectionReason: loan.rejectionReason ?? null,
       },

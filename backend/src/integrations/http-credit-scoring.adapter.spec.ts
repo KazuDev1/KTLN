@@ -7,7 +7,7 @@ import type { LoanRiskPredictionInput } from './credit-scoring.port';
 describe('HttpCreditScoringAdapter', () => {
   const input: LoanRiskPredictionInput = {
     creditHistoryLengthYears: 4,
-    hasPriorDefault: false,
+    priorDefaultOnFile: 'N',
     loanAmountVnd: 10_000_000,
     loanAnnualInterestRate: 18,
     loanIntent: 'EDUCATION',

@@ -4,6 +4,13 @@ describe('EkycService verified DOB projection', () => {
   function serviceFor(profile: Record<string, unknown>) {
     const users = { updateOne: jest.fn().mockResolvedValue({}) };
     const profiles = {
+      findOne: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue(profile),
+          }),
+        }),
+      }),
       findOneAndUpdate: jest.fn().mockReturnValue({
         exec: jest.fn().mockResolvedValue(profile),
       }),
@@ -23,7 +30,7 @@ describe('EkycService verified DOB projection', () => {
       {} as never,
       notifications as never,
     );
-    return { auditLogs, notifications, service, users };
+    return { auditLogs, notifications, profiles, service, users };
   }
 
   it('projects a valid approved eKYC DOB to the canonical User record', async () => {
@@ -72,6 +79,50 @@ describe('EkycService verified DOB projection', () => {
     expect(users.updateOne).toHaveBeenCalledWith(
       { id: 'user-1' },
       { $set: { ekycStatus: 'REJECTED' } },
+    );
+  });
+
+  it('records a durable failure audit when the approved DOB projection cannot persist', async () => {
+    const { auditLogs, service, users } = serviceFor({
+      dateOfBirth: new Date('1990-05-12T00:00:00.000Z'),
+      id: 'profile-1',
+      status: 'APPROVED',
+      userId: 'user-1',
+      version: 2,
+    });
+    users.updateOne
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error('database unavailable'));
+
+    await expect(
+      service.decide('profile-1', 'staff-1', { action: 'APPROVE', reason: 'Verified documents' }),
+    ).resolves.toEqual({ status: 'APPROVED', version: 2 });
+
+    expect(auditLogs.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'EKYC_VERIFIED_DOB_SYNC_FAILED',
+        result: 'FAILURE',
+      }),
+    );
+  });
+
+  it('retries an approved projection before a later AI assessment when User DOB is absent', async () => {
+    const { profiles, service, users } = serviceFor({
+      dateOfBirth: new Date('1990-05-12T00:00:00.000Z'),
+      id: 'profile-1',
+      status: 'APPROVED',
+      userId: 'user-1',
+    });
+
+    await expect(service.ensureApprovedDateOfBirthProjection('user-1')).resolves.toBe(true);
+
+    expect(profiles.findOne).toHaveBeenCalledWith({
+      userId: 'user-1',
+      status: 'APPROVED',
+    });
+    expect(users.updateOne).toHaveBeenCalledWith(
+      { id: 'user-1' },
+      { $set: { dateOfBirth: new Date('1990-05-12T00:00:00.000Z') } },
     );
   });
 });

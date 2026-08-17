@@ -1,6 +1,3 @@
-# MinIO runtime data
-minio/data/
-
 # NodeJS
 node_modules/
 dist/

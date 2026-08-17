@@ -40,13 +40,18 @@ caller in normal operation.
 | `loan_amnt` | loan principal in VND |
 | `loan_int_rate` | annual percent; nullable only when the trained median is used |
 | `loan_percent_income` | principal divided by annual income, `(monthlyIncome × 12)` |
-| `cb_person_default_on_file` | recorded prior-default flag, `Y` / `N` |
-| `cb_person_cred_hist_length` | recorded credit-history years |
+| `cb_person_default_on_file` | backend-controlled `Y` / `N` feature flag |
+| `cb_person_cred_hist_length` | backend-derived credit-history years |
 
 The predictor converts income from VND/month to the original model unit
 (USD/year), and principal from VND to USD, exactly once. The fixed VND/USD rate
 is versioned in `preprocessing_metadata.json`; no external exchange-rate lookup
 is used during scoring.
+
+The current KLTN backend deliberately sends `N` for the default feature and an
+internal/minimum-two-year proxy for credit-history length; it does not claim a
+CIC or external credit-bureau integration. The XGBoost result is decision
+support for the KLTN/MVP, not production banking risk advice.
 
 The output includes `default_probability`, `risk_level`, a staff-facing
 `recommendation`, `model_version`, and technical audit values. `predicted_status`

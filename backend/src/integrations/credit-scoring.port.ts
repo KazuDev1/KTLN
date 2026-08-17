@@ -20,7 +20,8 @@ export interface LoanRiskPredictionInput {
   loanAmountVnd: number;
   loanAnnualInterestRate: number | null;
   loanPercentIncome: number;
-  hasPriorDefault: boolean;
+  /** KLTN policy: always `N`; not a borrower-supplied or verified bureau value. */
+  priorDefaultOnFile: 'N';
   creditHistoryLengthYears: number;
 }
 

@@ -26,6 +26,8 @@ import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
 import { EkycProfile, EkycProfileSchema } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { BlockchainModule } from '@modules/blockchain/blockchain.module';
 import { EkycModule } from '@modules/ekyc/ekyc.module';
+import { BorrowerCreditHistoryDerivationService } from './borrower-credit-history-derivation.service';
+import { StaffUser, StaffUserSchema } from '@modules/staff/schemas/staff-user.schema';
 
 @Module({
   controllers: [LoanController, StaffLoanController],
@@ -45,8 +47,13 @@ import { EkycModule } from '@modules/ekyc/ekyc.module';
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
       { name: EkycProfile.name, schema: EkycProfileSchema },
+      { name: StaffUser.name, schema: StaffUserSchema },
     ]),
   ],
-  providers: [LoanService, ReducingBalanceService],
+  providers: [
+    LoanService,
+    ReducingBalanceService,
+    BorrowerCreditHistoryDerivationService,
+  ],
 })
 export class LoanModule {}

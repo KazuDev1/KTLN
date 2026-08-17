@@ -40,9 +40,11 @@ export class BorrowerProfile extends PublicDocument {
   @Prop({ default: null, min: 0, max: 60, type: Number })
   employmentLengthYears!: number | null;
 
+  /** @deprecated Legacy storage only; never used as an AI risk input. */
   @Prop({ default: null, type: Boolean })
   hasPriorDefault!: boolean | null;
 
+  /** @deprecated Legacy storage only; never used as an AI risk input. */
   @Prop({ default: null, min: 0, max: 100, type: Number })
   creditHistoryLengthYears!: number | null;
 

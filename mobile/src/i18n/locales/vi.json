@@ -7,7 +7,7 @@
     "back": "Quay lại"
   },
   "riskProfile": {
-    "entryPoint": "Hồ sơ tài chính & rủi ro",
+    "entryPoint": "Hồ sơ tài chính",
     "title": "Hồ sơ tài chính",
     "subtitle": "Thông tin dùng để đánh giá rủi ro từng hồ sơ vay",
     "loadError": "Không thể tải hồ sơ tài chính.",
@@ -28,17 +28,9 @@
     "homeOwnershipLabel": "Tình trạng nhà ở",
     "employmentLength": "Thâm niên làm việc (năm)",
     "yearsPlaceholder": "Số năm",
-    "creditHistoryTitle": "Lịch sử tín dụng",
-    "creditHistoryDescription": "Đây là thông tin tự khai trong hồ sơ, không phải dữ liệu đã xác minh từ cơ quan tín dụng.",
-    "priorDefaultLabel": "Bạn đã từng có khoản vay bị ghi nhận vỡ nợ hoặc quá hạn nghiêm trọng chưa?",
-    "priorDefaultHelper": "Thông tin tự khai, không phải kết quả từ CIC hoặc cơ quan tín dụng.",
-    "creditHistoryLength": "Số năm có lịch sử tín dụng",
-    "creditHistoryHelper": "Nhập số năm bạn đã có lịch sử tín dụng.",
-    "priorDefaultNo": "Chưa từng",
-    "priorDefaultYes": "Đã từng",
     "selectPlaceholder": "Chọn một phương án",
-    "saved": "Đã lưu hồ sơ tài chính và rủi ro.",
-    "save": "Lưu thông tin đánh giá rủi ro",
+    "saved": "Đã lưu hồ sơ tài chính.",
+    "save": "Lưu thông tin tài chính",
     "homeOwnership": {
       "own": "Nhà sở hữu",
       "rent": "Thuê nhà",
@@ -48,9 +40,7 @@
     "validation": {
       "income": "Nhập thu nhập hàng tháng lớn hơn 0 VNĐ.",
       "homeOwnership": "Chọn tình trạng nhà ở.",
-      "employmentLength": "Thâm niên làm việc phải là số nguyên từ 0 đến 60.",
-      "priorDefault": "Chọn câu trả lời cho lịch sử tín dụng.",
-      "creditHistory": "Lịch sử tín dụng phải là số nguyên từ 0 đến 100."
+      "employmentLength": "Thâm niên làm việc phải là số nguyên từ 0 đến 60."
     }
   },
   "banking": {

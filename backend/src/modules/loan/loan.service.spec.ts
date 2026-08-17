@@ -21,6 +21,8 @@ import { Payment } from '@modules/payment/schemas/payment.schema';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 import { AppException } from '@common/exceptions/app.exception';
 import { Types } from 'mongoose';
+import { BorrowerCreditHistoryDerivationService } from './borrower-credit-history-derivation.service';
+import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -34,9 +36,12 @@ describe('LoanService', () => {
   let notificationService: any;
   let paymentModel: any;
   let creditScoreService: any;
+  let creditHistoryService: any;
+  let staffUserModel: any;
 
   beforeEach(async () => {
     userModel = {
+      find: jest.fn().mockReturnThis(),
       findOne: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       lean: jest.fn().mockReturnThis(),
@@ -44,6 +49,7 @@ describe('LoanService', () => {
     };
 
     profileModel = {
+      find: jest.fn().mockReturnThis(),
       findOne: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       lean: jest.fn().mockReturnThis(),
@@ -110,6 +116,18 @@ describe('LoanService', () => {
         return { score, band, maxLoanAmount: band?.maxLoanAmount ?? 0, debtGroup: profile?.debtGroup ?? null };
       }),
     };
+    creditHistoryService = {
+      derive: jest.fn().mockResolvedValue({
+        source: 'MODEL_MINIMUM_FALLBACK',
+        years: 2,
+      }),
+    };
+    staffUserModel = {
+      findOne: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -131,6 +149,11 @@ describe('LoanService', () => {
         { provide: FineractService, useValue: fineractService },
         { provide: NotificationService, useValue: notificationService },
         { provide: CreditScoreService, useValue: creditScoreService },
+        {
+          provide: BorrowerCreditHistoryDerivationService,
+          useValue: creditHistoryService,
+        },
+        { provide: getModelToken(StaffUser.name), useValue: staffUserModel },
       ],
     }).compile();
 
@@ -400,6 +423,107 @@ describe('LoanService', () => {
 
       await expect(service.getBorrowerLoanDetail('user-1', 'loan-2')).rejects.toThrow(AppException);
       expect(loanModel.findOne).toHaveBeenCalledWith({ id: 'loan-2', borrowerId: 'user-1' });
+    });
+  });
+
+  describe('staff decision identity', () => {
+    const reviewItem = {
+      id: 'loan-review-1',
+      borrower: {
+        id: 'borrower-1',
+        fullName: 'Borrower One',
+        status: 'ACTIVE',
+        ekycStatus: 'APPROVED',
+        creditScore: 600,
+        creditRating: 'D',
+        debtGroup: 1,
+      },
+      amount: 5000000,
+      currency: 'VND',
+      termMonths: 12,
+      purpose: 'PERSONAL',
+      loanProductId: 99,
+      product: { id: 99, name: 'Sample Fineract Product' },
+      status: 'APPROVED',
+      aiScoringStatus: 'COMPLETED',
+      aiRiskScore: 600,
+      aiRiskLevel: 'LOW',
+      aiRecommendation: 'Continue review.',
+      createdAt: new Date('2026-01-01'),
+      submittedAt: new Date('2026-01-01'),
+      reviewReady: true,
+      reviewedAt: new Date('2026-01-02'),
+    };
+
+    function configureDetail(loan: Record<string, unknown>) {
+      loanModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(loan),
+      });
+      fineractService.listLoanProducts.mockResolvedValue([]);
+      userModel.exec.mockResolvedValue({
+        phoneNumber: '+84000000000',
+        email: 'borrower@example.com',
+        dateOfBirth: new Date('1990-01-01'),
+      });
+      profileModel.exec.mockResolvedValue({
+        employmentStatus: 'EMPLOYED',
+        employerName: 'Example Co',
+        monthlyIncome: 20000000,
+      });
+      (service as any).mapReviewItems = jest.fn().mockResolvedValue([reviewItem]);
+    }
+
+    it('resolves an approved decision to the StaffUser full name while preserving the ID', async () => {
+      const approvedAt = new Date('2026-01-02');
+      configureDetail({
+        id: 'loan-review-1',
+        borrowerId: 'borrower-1',
+        approvedBy: 'staff-1',
+        approvedAt,
+        rejectedBy: null,
+        rejectedAt: null,
+      });
+      staffUserModel.exec.mockResolvedValue({
+        id: 'staff-1',
+        fullName: 'Nguyen Van A',
+        email: 'staff@example.com',
+      });
+
+      const result = await service.getLoanReviewDetail('loan-review-1');
+
+      expect(staffUserModel.findOne).toHaveBeenCalledWith({ id: 'staff-1' });
+      expect(result.decision).toMatchObject({
+        approvedBy: 'staff-1',
+        approvedByName: 'Nguyen Van A',
+        rejectedBy: null,
+        rejectedByName: null,
+      });
+    });
+
+    it('resolves a rejected decision the same way and falls back safely when staff is missing', async () => {
+      const rejectedAt = new Date('2026-01-03');
+      configureDetail({
+        id: 'loan-review-1',
+        borrowerId: 'borrower-1',
+        approvedBy: null,
+        approvedAt: null,
+        rejectedBy: 'missing-staff',
+        rejectedAt,
+        rejectionReason: 'Insufficient evidence',
+        status: 'REJECTED',
+      });
+      staffUserModel.exec.mockResolvedValue(null);
+
+      const result = await service.getLoanReviewDetail('loan-review-1');
+
+      expect(result.decision).toMatchObject({
+        approvedBy: null,
+        approvedByName: null,
+        rejectedBy: 'missing-staff',
+        rejectedByName: null,
+        rejectionReason: 'Insufficient evidence',
+      });
     });
   });
 
@@ -923,6 +1047,7 @@ describe('LoanService', () => {
         _id: 'draft-1',
         borrowerId: 'user-1',
         status: 'DRAFT',
+        loanIntent: 'PERSONAL',
         loanProductId: 1,
         amount: 10000000,
         termMonths: 6,
@@ -1004,6 +1129,7 @@ describe('LoanService', () => {
       profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
       loanModel.findOne.mockResolvedValue({
         _id: 'draft-1', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        loanIntent: 'PERSONAL',
         amount: 21000000, termMonths: 6, expectedNumberOfRepayments: 6,
         expectedDisbursementDate: new Date(), receivingAccountId: 'acc-1', acceptedInterestRatePerPeriod: 1.5,
       });
@@ -1033,6 +1159,22 @@ describe('LoanService', () => {
       ).rejects.toThrow(
         'Loan product terms have changed. Please review the new repayment schedule.',
       );
+    });
+
+    it('rejects a draft without a loan intent before recalculating its schedule', async () => {
+      loanModel.findOne.mockResolvedValue({
+        _id: 'draft-no-intent',
+        borrowerId: 'user-1',
+        status: 'DRAFT',
+        loanIntent: null,
+      });
+
+      await expect(
+        service.submitLoan('user-1', 'draft-no-intent', {
+          previewFingerprint: 'MOCK_FINGERPRINT',
+        }),
+      ).rejects.toMatchObject({ code: 'LOAN_AI_INPUT_INCOMPLETE' });
+      expect(fineractService.findClient).not.toHaveBeenCalled();
     });
 
     it('should fail if schedule changed but total is same (same-total/different-schedule)', async () => {
@@ -1107,10 +1249,8 @@ describe('LoanService', () => {
 
   describe('executeAiScoring', () => {
     const riskReadyProfile = {
-      creditHistoryLengthYears: 4,
       creditScore: 500,
       employmentLengthYears: 3,
-      hasPriorDefault: false,
       homeOwnership: 'RENT',
       monthlyIncome: 10_000_000,
       userId: 'user-1',
@@ -1160,11 +1300,11 @@ describe('LoanService', () => {
         loanAmountVnd: 10_000_000,
         loanAnnualInterestRate: 18,
         loanPercentIncome: 10_000_000 / 120_000_000,
-        hasPriorDefault: false,
-        creditHistoryLengthYears: 4,
+        priorDefaultOnFile: 'N',
+        creditHistoryLengthYears: 2,
       });
       expect(loanModel.findByIdAndUpdate).toHaveBeenCalledWith('mongo-loan-1', {
-        $set: {
+        $set: expect.objectContaining({
           aiPredictedStatus: 0,
           aiProbabilityOfDefault: 0.08,
           aiRecommendation: 'Continue the standard staff review.',
@@ -1175,9 +1315,50 @@ describe('LoanService', () => {
           aiScoringFailureCode: null,
           aiScoringMissingInputs: [],
           aiScoringStatus: 'COMPLETED',
-        },
+          aiInputHash: expect.any(String),
+          aiInputSnapshot: expect.objectContaining({
+            policyVersion: 'loan-risk-input-v2',
+            features: expect.objectContaining({
+              cb_person_default_on_file: { value: 'N', source: 'SYSTEM_ASSUMPTION' },
+              cb_person_cred_hist_length: { value: 2, source: 'MODEL_MINIMUM_FALLBACK' },
+            }),
+          }),
+        }),
       });
       expect(profileModel.findOneAndUpdate).toBeUndefined();
+    });
+
+    it('always sends N for the default feature even when a legacy profile says true', async () => {
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'mongo-loan-legacy-default',
+        id: 'loan-public-legacy-default',
+        borrowerId: 'user-1',
+        status: 'CREDIT_ASSESSMENT',
+        amount: 10_000_000,
+        annualInterestRate: 18,
+        loanIntent: 'PERSONAL',
+      });
+      mockRiskInputSources({ ...riskReadyProfile, hasPriorDefault: true });
+      creditScoringPort.scoreLoan.mockResolvedValueOnce({
+        score: 450,
+        probabilityOfDefault: 0.08,
+        predictedStatus: 0,
+        recommendation: 'Continue the standard staff review.',
+        riskLevel: 'LOW',
+        modelVersion: 'xgboost-credit-risk-v1',
+      });
+
+      await service.executeAiScoring('mongo-loan-legacy-default');
+
+      expect(creditScoringPort.scoreLoan).toHaveBeenCalledWith(
+        'loan-public-legacy-default',
+        expect.objectContaining({ priorDefaultOnFile: 'N' }),
+      );
+      const completed = loanModel.findByIdAndUpdate.mock.calls[0][1].$set;
+      expect(completed.aiInputSnapshot.features.cb_person_default_on_file).toEqual({
+        value: 'N',
+        source: 'SYSTEM_ASSUMPTION',
+      });
     });
 
     it('never auto-approves or auto-rejects an application from a HIGH AI risk result', async () => {
@@ -1279,8 +1460,8 @@ describe('LoanService', () => {
       expect(creditScoringPort.scoreLoan).toHaveBeenCalledWith(
         'loan-recovery',
         expect.objectContaining({
-          creditHistoryLengthYears: 4,
-          hasPriorDefault: false,
+          creditHistoryLengthYears: 2,
+          priorDefaultOnFile: 'N',
           personIncomeMonthlyVnd: 10_000_000,
         }),
       );
@@ -1802,6 +1983,7 @@ describe('LoanService', () => {
         _id: 'canonical-schedule',
         borrowerId: 'user-1',
         status: 'DRAFT',
+        loanIntent: 'PERSONAL',
         loanProductId: 1,
         amount: toDecimal128(10_000_000),
         annualInterestRate: toDecimal128(18),

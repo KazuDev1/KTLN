@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { CheckCircle2, ChevronDown, CircleAlert, ShieldCheck, X } from 'lucide-react-native';
+import { CheckCircle2, ChevronDown, CircleAlert, X } from 'lucide-react-native';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
@@ -25,7 +25,7 @@ import { useI18n } from '@/i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';
 
-type FieldErrors = Partial<Record<'monthlyIncome' | 'homeOwnership' | 'employmentLengthYears' | 'hasPriorDefault' | 'creditHistoryLengthYears', string>>;
+type FieldErrors = Partial<Record<'monthlyIncome' | 'homeOwnership' | 'employmentLengthYears', string>>;
 
 function digits(value: string) {
   return value.replace(/[^0-9]/g, '');
@@ -36,12 +36,18 @@ function formatWholeNumber(value: string) {
   return new Intl.NumberFormat('vi-VN').format(Number(value));
 }
 
-function formatDate(value: string | null | undefined, locale: 'en' | 'vi') {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB').format(date);
+function parseRawIncome(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'object' && value !== null && '$numberDecimal' in value) {
+    const num = Number((value as { $numberDecimal: string }).$numberDecimal);
+    return Number.isFinite(num) ? String(Math.round(num)) : '';
+  }
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '';
+  return String(Math.round(num));
 }
+
+
 
 function ProfileSelect({
   error,
@@ -64,7 +70,7 @@ function ProfileSelect({
 
   return (
     <View style={{ gap: spacing.xs }}>
-      <AppText variant="label">{label}</AppText>
+      <AppText style={{ fontSize: 12.5 }} variant="label">{label}</AppText>
       <TouchableOpacity
         accessibilityRole="button"
         onPress={() => setVisible(true)}
@@ -76,20 +82,20 @@ function ProfileSelect({
           },
         ]}
       >
-        <AppText style={{ color: selected ? theme.inputForeground : theme.placeholder, flex: 1 }}>
+        <AppText style={{ color: selected ? theme.inputForeground : theme.placeholder, flex: 1, fontSize: 13.5 }}>
           {selected?.label ?? placeholder}
         </AppText>
         <ChevronDown color={theme.mutedForeground} size={18} />
       </TouchableOpacity>
-      {error ? <AppText color="destructive" variant="caption">{error}</AppText> : null}
+      {error ? <AppText color="destructive" style={{ fontSize: 11 }} variant="caption">{error}</AppText> : null}
 
       <Modal animationType="slide" onRequestClose={() => setVisible(false)} transparent visible={visible}>
         <Pressable onPress={() => setVisible(false)} style={styles.modalBackdrop}>
           <Pressable onPress={(event) => event.stopPropagation()} style={[styles.modalSheet, { backgroundColor: theme.background }]}> 
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}> 
-              <AppText variant="bodyStrong">{label}</AppText>
+              <AppText style={{ fontSize: 14 }} variant="bodyStrong">{label}</AppText>
               <TouchableOpacity accessibilityLabel="Close" onPress={() => setVisible(false)}>
-                <X color={theme.foreground} size={22} />
+                <X color={theme.foreground} size={20} />
               </TouchableOpacity>
             </View>
             {options.map((option) => (
@@ -101,7 +107,7 @@ function ProfileSelect({
                 }}
                 style={[styles.option, { borderBottomColor: theme.border }]}
               >
-                <AppText style={{ color: option.value === value ? theme.primary : theme.foreground }} variant="bodyStrong">
+                <AppText style={{ color: option.value === value ? theme.primary : theme.foreground, fontSize: 13.5 }} variant="bodyStrong">
                   {option.label}
                 </AppText>
               </TouchableOpacity>
@@ -116,13 +122,11 @@ function ProfileSelect({
 export function FinancialRiskProfileScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { locale, t } = useI18n();
-  const [profile, setProfile] = useState<BorrowerRiskProfile | null>(null);
+  const { t } = useI18n();
+  const [, setProfile] = useState<BorrowerRiskProfile | null>(null);
   const [monthlyIncome, setMonthlyIncome] = useState('');
   const [homeOwnership, setHomeOwnership] = useState<HomeOwnership | ''>('');
   const [employmentLengthYears, setEmploymentLengthYears] = useState('');
-  const [hasPriorDefault, setHasPriorDefault] = useState<'YES' | 'NO' | ''>('');
-  const [creditHistoryLengthYears, setCreditHistoryLengthYears] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -131,11 +135,9 @@ export function FinancialRiskProfileScreen() {
 
   const applyProfile = useCallback((next: BorrowerRiskProfile) => {
     setProfile(next);
-    setMonthlyIncome(next.monthlyIncome == null ? '' : digits(String(next.monthlyIncome)));
+    setMonthlyIncome(parseRawIncome(next.monthlyIncome));
     setHomeOwnership(next.homeOwnership ?? '');
     setEmploymentLengthYears(next.employmentLengthYears == null ? '' : String(next.employmentLengthYears));
-    setHasPriorDefault(next.hasPriorDefault == null ? '' : next.hasPriorDefault ? 'YES' : 'NO');
-    setCreditHistoryLengthYears(next.creditHistoryLengthYears == null ? '' : String(next.creditHistoryLengthYears));
   }, []);
 
   const loadProfile = useCallback(async () => {
@@ -162,32 +164,22 @@ export function FinancialRiskProfileScreen() {
     { label: t('riskProfile.homeOwnership.mortgage'), value: 'MORTGAGE' },
     { label: t('riskProfile.homeOwnership.other'), value: 'OTHER' },
   ];
-  const defaultOptions = [
-    { label: t('riskProfile.priorDefaultNo'), value: 'NO' },
-    { label: t('riskProfile.priorDefaultYes'), value: 'YES' },
-  ];
-
   const save = async () => {
     const income = Number(monthlyIncome);
     const employmentYears = Number(employmentLengthYears);
-    const creditYears = Number(creditHistoryLengthYears);
     const nextErrors: FieldErrors = {};
     if (!Number.isFinite(income) || income <= 0 || income > 1_000_000_000_000) nextErrors.monthlyIncome = t('riskProfile.validation.income');
     if (!homeOwnership) nextErrors.homeOwnership = t('riskProfile.validation.homeOwnership');
     if (!Number.isInteger(employmentYears) || employmentYears < 0 || employmentYears > 60) nextErrors.employmentLengthYears = t('riskProfile.validation.employmentLength');
-    if (!hasPriorDefault) nextErrors.hasPriorDefault = t('riskProfile.validation.priorDefault');
-    if (!Number.isInteger(creditYears) || creditYears < 0 || creditYears > 100) nextErrors.creditHistoryLengthYears = t('riskProfile.validation.creditHistory');
     setErrors(nextErrors);
     setSaved(false);
-    if (Object.keys(nextErrors).length > 0 || !homeOwnership || !hasPriorDefault) return;
+    if (Object.keys(nextErrors).length > 0 || !homeOwnership) return;
 
     setSaving(true);
     setApiError(null);
     try {
       await borrowerProfileApi.updateRiskProfile({
-        creditHistoryLengthYears: creditYears,
         employmentLengthYears: employmentYears,
-        hasPriorDefault: hasPriorDefault === 'YES',
         homeOwnership,
         monthlyIncome: income,
       });
@@ -200,10 +192,8 @@ export function FinancialRiskProfileScreen() {
     }
   };
 
-  const dateOfBirth = formatDate(profile?.user?.dateOfBirth, locale);
-  const dobVerified = dateOfBirth && String(profile?.user?.ekycStatus).toUpperCase() === 'APPROVED';
   const complete = Boolean(
-    dateOfBirth && monthlyIncome && homeOwnership && employmentLengthYears !== '' && hasPriorDefault && creditHistoryLengthYears !== '',
+    monthlyIncome && homeOwnership && employmentLengthYears !== '',
   );
 
   return (
@@ -220,33 +210,24 @@ export function FinancialRiskProfileScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {apiError ? (
             <View style={[styles.alert, { backgroundColor: `${theme.destructive}12`, borderColor: `${theme.destructive}45` }]}>
-              <CircleAlert color={theme.destructive} size={20} />
-              <AppText style={{ color: theme.destructive, flex: 1 }}>{apiError}</AppText>
+              <CircleAlert color={theme.destructive} size={18} />
+              <AppText style={{ color: theme.destructive, flex: 1, fontSize: 12.5 }}>{apiError}</AppText>
             </View>
           ) : null}
 
           <View style={[styles.statusCard, { backgroundColor: complete ? `${theme.success}12` : `${theme.warning}12`, borderColor: complete ? `${theme.success}42` : `${theme.warning}42` }]}>
-            {complete ? <CheckCircle2 color={theme.success} size={21} /> : <CircleAlert color={theme.warning} size={21} />}
+            {complete ? <CheckCircle2 color={theme.success} size={19} /> : <CircleAlert color={theme.warning} size={19} />}
             <View style={{ flex: 1 }}>
-              <AppText variant="bodyStrong">{complete ? t('riskProfile.completeTitle') : t('riskProfile.incompleteTitle')}</AppText>
-              <AppText color="mutedForeground" style={{ marginTop: 2 }} variant="caption">
+              <AppText style={{ fontSize: 13.5, lineHeight: 19 }} variant="bodyStrong">{complete ? t('riskProfile.completeTitle') : t('riskProfile.incompleteTitle')}</AppText>
+              <AppText color="mutedForeground" style={{ marginTop: 2, fontSize: 11.5, lineHeight: 16 }} variant="caption">
                 {complete ? t('riskProfile.completeDescription') : t('riskProfile.incompleteDescription')}
               </AppText>
             </View>
           </View>
 
           <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={styles.sectionTitle}><ShieldCheck color={theme.primary} size={20} /><AppText variant="bodyStrong">{t('riskProfile.verifiedIdentity')}</AppText></View>
-            <AppText color="mutedForeground" variant="caption">{t('riskProfile.dateOfBirth')}</AppText>
-            <AppText style={{ marginTop: 2 }} variant="bodyStrong">{dateOfBirth ?? t('riskProfile.dateOfBirthUnavailable')}</AppText>
-            <AppText color={dobVerified ? 'success' : 'mutedForeground'} style={{ marginTop: 4 }} variant="caption">
-              {dobVerified ? t('riskProfile.dateOfBirthVerified') : t('riskProfile.dateOfBirthPending')}
-            </AppText>
-          </View>
-
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText variant="title">{t('riskProfile.financialTitle')}</AppText>
-            <AppText color="mutedForeground" style={{ marginTop: 3 }} variant="caption">{t('riskProfile.financialDescription')}</AppText>
+            <AppText style={{ fontSize: 16, lineHeight: 22, fontWeight: '700' }} variant="bodyStrong">{t('riskProfile.financialTitle')}</AppText>
+            <AppText color="mutedForeground" style={{ marginTop: 2, fontSize: 11.5 }} variant="caption">{t('riskProfile.financialDescription')}</AppText>
             <View style={styles.fields}>
               <AppInput
                 error={errors.monthlyIncome}
@@ -268,26 +249,8 @@ export function FinancialRiskProfileScreen() {
             </View>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText variant="title">{t('riskProfile.creditHistoryTitle')}</AppText>
-            <AppText color="mutedForeground" style={{ marginTop: 3 }} variant="caption">{t('riskProfile.creditHistoryDescription')}</AppText>
-            <View style={styles.fields}>
-              <ProfileSelect error={errors.hasPriorDefault} label={t('riskProfile.priorDefaultLabel')} onSelect={(value) => setHasPriorDefault(value as 'YES' | 'NO')} options={defaultOptions} placeholder={t('riskProfile.selectPlaceholder')} value={hasPriorDefault} />
-              <AppText color="mutedForeground" variant="caption">{t('riskProfile.priorDefaultHelper')}</AppText>
-              <AppInput
-                error={errors.creditHistoryLengthYears}
-                keyboardType="number-pad"
-                label={t('riskProfile.creditHistoryLength')}
-                onChangeText={(value) => setCreditHistoryLengthYears(digits(value).slice(0, 3))}
-                placeholder={t('riskProfile.yearsPlaceholder')}
-                value={creditHistoryLengthYears}
-              />
-              <AppText color="mutedForeground" variant="caption">{t('riskProfile.creditHistoryHelper')}</AppText>
-            </View>
-          </View>
-
-          {saved ? <View style={[styles.alert, { backgroundColor: `${theme.success}12`, borderColor: `${theme.success}42` }]}><CheckCircle2 color={theme.success} size={20} /><AppText color="success">{t('riskProfile.saved')}</AppText></View> : null}
-          <AppButton accessibilityLabel={t('riskProfile.save')} loading={saving} onPress={() => void save()}>{t('riskProfile.save')}</AppButton>
+          {saved ? <View style={[styles.alert, { backgroundColor: `${theme.success}12`, borderColor: `${theme.success}42` }]}><CheckCircle2 color={theme.success} size={18} /><AppText color="success" style={{ fontSize: 12.5 }}>{t('riskProfile.saved')}</AppText></View> : null}
+          <AppButton accessibilityLabel={t('riskProfile.save')} loading={saving} onPress={() => void save()} style={{ minHeight: 45 }} textStyle={{ fontSize: 13.5 }}>{t('riskProfile.save')}</AppButton>
         </ScrollView>
       )}
     </View>
@@ -295,16 +258,16 @@ export function FinancialRiskProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  alert: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
-  card: { borderRadius: radii.lg, borderWidth: 1, gap: spacing.xs, padding: spacing.lg },
+  alert: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, padding: spacing.sm },
+  card: { borderRadius: radii.lg, borderWidth: 1, gap: spacing.xs, padding: spacing.md },
   centered: { alignItems: 'center', flex: 1, justifyContent: 'center' },
-  content: { gap: spacing.md, padding: spacing.md, paddingBottom: spacing.xl },
-  fields: { gap: spacing.md, marginTop: spacing.lg },
+  content: { gap: spacing.sm, padding: spacing.sm, paddingBottom: spacing.lg },
+  fields: { gap: spacing.sm, marginTop: spacing.md },
   modalBackdrop: { backgroundColor: 'rgba(0, 0, 0, 0.48)', flex: 1, justifyContent: 'flex-end' },
-  modalHeader: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', padding: spacing.lg },
+  modalHeader: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', padding: spacing.md },
   modalSheet: { borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl, overflow: 'hidden' },
-  option: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
-  sectionTitle: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xs },
-  select: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', minHeight: 54, paddingHorizontal: spacing.md },
-  statusCard: { alignItems: 'center', borderRadius: radii.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
+  option: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
+  sectionTitle: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, marginBottom: 2 },
+  select: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', minHeight: 48, paddingHorizontal: spacing.sm },
+  statusCard: { alignItems: 'center', borderRadius: radii.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, padding: spacing.sm },
 });

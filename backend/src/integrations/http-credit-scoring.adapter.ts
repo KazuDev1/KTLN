@@ -50,7 +50,7 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
           loan_amnt: input.loanAmountVnd,
           loan_int_rate: input.loanAnnualInterestRate,
           loan_percent_income: input.loanPercentIncome,
-          cb_person_default_on_file: input.hasPriorDefault ? 'Y' : 'N',
+          cb_person_default_on_file: input.priorDefaultOnFile,
           cb_person_cred_hist_length: input.creditHistoryLengthYears,
         }),
         headers: {

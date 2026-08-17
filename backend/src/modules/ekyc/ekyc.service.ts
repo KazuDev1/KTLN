@@ -808,6 +808,20 @@ export class EkycService {
     return this.createSession(userId);
   }
 
+  /**
+   * Recovery path for the canonical DOB projection. It only ever reads an
+   * approved eKYC profile and is safe to call repeatedly before an AI retry.
+   */
+  async ensureApprovedDateOfBirthProjection(userId: string): Promise<boolean> {
+    const profile = await this.profiles
+      .findOne({ userId, status: 'APPROVED' })
+      .select('id userId dateOfBirth')
+      .lean()
+      .exec();
+    if (!profile) return false;
+    return this.synchronizeVerifiedDateOfBirth(profile, 'system');
+  }
+
   async handleWebhook(
     provider: string,
     signature: string | undefined,
@@ -926,8 +940,9 @@ export class EkycService {
    * The approved eKYC document is the authoritative DOB source for product
    * decisions. User.dateOfBirth remains the canonical cross-module projection
    * so consumers never need to treat an unreviewed eKYC profile as verified.
-   * This projection is deliberately best-effort: a secondary persistence
-   * failure must not reverse an already-completed approval decision.
+   * If this projection fails, the approved eKYC decision remains valid but a
+   * durable failure audit is written. It is never silently ignored, so staff
+   * can repair the canonical User projection before an AI retry.
    */
   private async synchronizeVerifiedDateOfBirth(
     profile: Pick<EkycProfile, 'id' | 'userId' | 'dateOfBirth'>,
@@ -938,24 +953,39 @@ export class EkycService {
       this.logger.warn(
         `[eKYC DOB Sync Skipped] profileId: ${profile.id}, reason: missing_or_invalid_dob`,
       );
-      return;
+      return false;
     }
 
     try {
-      await this.users.updateOne(
+      const updateResult = await this.users.updateOne(
         { id: profile.userId },
         { $set: { dateOfBirth } },
       );
+      if ('matchedCount' in updateResult && updateResult.matchedCount !== 1) {
+        throw new Error('canonical user record was not found');
+      }
       await this.audit(
         actorUserId,
         'EKYC_VERIFIED_DOB_SYNCHRONIZED',
         profile.id,
         'SUCCESS',
       );
+      return true;
     } catch (error) {
+      await this.audit(
+        actorUserId,
+        'EKYC_VERIFIED_DOB_SYNC_FAILED',
+        profile.id,
+        'FAILURE',
+      ).catch((auditError) => {
+        this.logger.error(
+          `[eKYC DOB Sync Failure Audit Failed] profileId: ${profile.id}, reason: ${auditError instanceof Error ? auditError.message : 'unknown'}`,
+        );
+      });
       this.logger.error(
         `[eKYC DOB Sync Failed] profileId: ${profile.id}, reason: ${error instanceof Error ? error.message : 'unknown'}`,
       );
+      return false;
     }
   }
 
