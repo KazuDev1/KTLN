@@ -205,6 +205,21 @@
     "blockNumber": "Block number",
     "recordedAt": "Recorded at"
   },
+  "approvalModal": {
+    "approvalSectionTitle": "Approval information",
+    "actor": "Operator",
+    "role": "Role",
+    "currentStatus": "Current status",
+    "actionDecision": "Decision to perform",
+    "approveDecision": "Approve",
+    "recordedTime": "Execution time",
+    "recordedOnConfirm": "Recorded upon confirmation",
+    "auditWarning": "The decision will be recorded with the operator and approval timestamp.",
+    "roles": {
+      "ADMIN": "Administrator",
+      "EMPLOYEE": "Staff"
+    }
+  },
   "timeline": {
     "SUBMITTED": "Application submitted",
     "AI_SCORING_COMPLETED": "AI assessment completed",

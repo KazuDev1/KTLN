@@ -10,6 +10,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "migrate:postgres-to-mongo": "ts-node -r tsconfig-paths/register scripts/migrate-postgres-to-mongo.ts",
     "migrate:collections": "ts-node -r tsconfig-paths/register scripts/migrate-p2p-collections.ts",
+    "migrate:loan-fingerprint-index": "ts-node -r tsconfig-paths/register scripts/migrate-loan-draft-fingerprint-index.ts",
     "migrate:validate": "npm run migrate:postgres-to-mongo -- --validate-only",
     "seed:dev-users": "ts-node -r tsconfig-paths/register scripts/seed-dev-users.ts",
     "seed:staff-admin": "ts-node -r tsconfig-paths/register scripts/seed-staff-admin.ts",

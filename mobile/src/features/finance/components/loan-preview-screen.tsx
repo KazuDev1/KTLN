@@ -22,7 +22,6 @@ export function LoanPreviewScreen() {
   const { t } = useI18n();
   const {
     amount,
-    draftId,
     loanIntent,
     loanProductId,
     purpose,
@@ -30,7 +29,6 @@ export function LoanPreviewScreen() {
     termMonths,
   } = useLocalSearchParams<{
     amount?: string;
-    draftId?: string;
     loanIntent?: string;
     loanProductId?: string;
     purpose?: string;
@@ -57,17 +55,15 @@ export function LoanPreviewScreen() {
     }
     return parsed;
   }, [amount, loanIntent, loanProductId, purpose, requestedInterestRate, termMonths]);
-  const normalizedDraftId = Array.isArray(draftId) ? draftId[0] : draftId;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
   const [isTableExpanded, setIsTableExpanded] = useState(true);
   const submitLockRef = useRef(false);
   
   const resource = useFinanceResource(useCallback(() => {
-    if (normalizedDraftId) return financeApi.previewRepayment(normalizedDraftId);
     if (!previewInput) return Promise.reject(new Error('Missing loan preview input'));
     return financeApi.previewRepaymentFromInput(previewInput);
-  }, [normalizedDraftId, previewInput]));
+  }, [previewInput]));
 
   if (resource.loading) {
     return (
@@ -304,14 +300,20 @@ export function LoanPreviewScreen() {
                 setSubmitting(true);
                 setSubmitError(undefined);
                 try {
-                  const draft = normalizedDraftId
-                    ? null
-                    : await financeApi.createLoanDraft({
-                        ...previewInput!,
-                        previewFingerprint: preview.previewFingerprint,
-                      });
+                  const draft = await financeApi.createLoanDraft({
+                    ...previewInput!,
+                    previewFingerprint: preview.previewFingerprint,
+                  });
+                  if (draft.status !== 'DRAFT') {
+                    setSubmitError(
+                      draft.status === 'SUBMITTED'
+                        ? t('finance.loanPreview.alreadySubmitted' as any)
+                        : t('finance.loanPreview.notDraft' as any),
+                    );
+                    return;
+                  }
                   await financeApi.submitLoanDraft(
-                    draft?.id ?? normalizedDraftId!,
+                    draft.id,
                     preview.previewFingerprint,
                   );
                   router.replace('/(app)/(tabs)/loans');

@@ -604,7 +604,81 @@ export function LoanReviewDetail() {
       </div>
 
       <ReviewDetailDialog active={activeModal} aiPending={aiPending} detail={detail} onClose={() => setActiveModal(null)} onOpenBorrowerProfile={() => router.push(`/borrowers/${encodeURIComponent(detail.borrower.id)}`)} onPreviewDocument={setPreviewDocument} onRequestAiAssessment={() => void requestAiAssessment()} t={t} />
-      <Dialog open={approveOpen} onOpenChange={setApproveOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogTitle>{t("actions.approve")}</DialogTitle><DialogDescription className="mt-2 text-sm text-muted-foreground">{t("actions.approveDescription")}</DialogDescription>{detail.aiAssessment.scoringStatus !== "COMPLETED" ? <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{t("detail.aiDecisionWarning")}</p> : null}<div className="mt-4 grid gap-3 rounded-md bg-muted/50 p-3"><Metric label={t("detail.borrower")} value={detail.borrower.fullName} /><Metric label={t("detail.principal")} value={formatMoney(detail.amount, detail.currency ?? "đ")} /><Metric label={t("detail.term")} value={t("termMonths", { count: detail.termMonths })} /><Metric label={t("detail.aiRiskLevel")} value={enumLabel(detail.aiAssessment.riskLevel, t)} /></div><div className="mt-5 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={pending} onClick={() => void decide("approve")}>{t("actions.approve")}</Button></div></DialogContent></Dialog>
+      <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+          <DialogTitle>{t("actions.approve")}</DialogTitle>
+          <DialogDescription className="mt-1 text-xs text-muted-foreground">{t("actions.approveDescription")}</DialogDescription>
+          {detail.aiAssessment.scoringStatus !== "COMPLETED" ? (
+            <p className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-600 dark:text-amber-400">
+              {t("detail.aiDecisionWarning")}
+            </p>
+          ) : null}
+          <div className="mt-4 space-y-3">
+            <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t("detail.borrower")}</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">{detail.borrower.fullName}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 rounded-md border border-border/60 bg-muted/30 p-2.5">
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("detail.principal")}</p>
+                  <p className="mt-0.5 text-xs font-semibold text-foreground">{formatMoney(detail.acceptedTerms.principal, detail.acceptedTerms.currency ?? "đ")}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("detail.term")}</p>
+                  <p className="mt-0.5 text-xs font-semibold text-foreground">{t("termMonths", { count: detail.acceptedTerms.termMonths })}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("detail.aiRiskLevel")}</p>
+                  <div className="mt-0.5">
+                    <Badge className={`px-2 py-0.5 text-[11px] ${riskClass(detail.aiAssessment.riskLevel)}`} variant="outline">
+                      {enumLabel(detail.aiAssessment.riskLevel, t)}
+                    </Badge>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("detail.probabilityOfDefault")}</p>
+                  <p className="mt-0.5 text-xs font-semibold text-foreground">
+                    {detail.aiAssessment.probabilityOfDefault !== null ? formatProbability(detail.aiAssessment.probabilityOfDefault) : t("detail.notAvailable")}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t("approvalModal.approvalSectionTitle")}</p>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                <div>
+                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.actor")}</p>
+                  <p className="mt-0.5 font-semibold text-foreground truncate">{user?.fullName ?? user?.name ?? user?.email ?? t("detail.notAvailable")}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.role")}</p>
+                  <p className="mt-0.5 font-semibold text-foreground">
+                    {user?.roles?.[0] ? t(`approvalModal.roles.${user.roles[0]}`, { defaultValue: user.roles[0] }) : t("detail.notAvailable")}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.currentStatus")}</p>
+                  <p className="mt-0.5 font-semibold text-foreground">{t(`status.${detail.status}`)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.actionDecision")}</p>
+                  <p className="mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">{t("approvalModal.approveDecision")}</p>
+                </div>
+                <div className="col-span-2 border-t border-border/50 pt-2">
+                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.recordedTime")}</p>
+                  <p className="mt-0.5 text-xs italic text-muted-foreground">{t("approvalModal.recordedOnConfirm")}</p>
+                </div>
+              </div>
+            </div>
+            <p className="text-[11px] italic text-muted-foreground pt-0.5">{t("approvalModal.auditWarning")}</p>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose>
+            <Button disabled={pending} onClick={() => void decide("approve")}>{t("actions.approve")}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogTitle>{t("actions.reject")}</DialogTitle><DialogDescription className="mt-2 text-sm text-muted-foreground">{t("actions.rejectDescription")}</DialogDescription>{detail.aiAssessment.scoringStatus !== "COMPLETED" ? <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{t("detail.aiDecisionWarning")}</p> : null}<Textarea className="mt-4" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t("actions.reasonPlaceholder")} minLength={5} maxLength={1000} /><div className="mt-5 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={pending || reason.trim().length < 5} onClick={() => void decide("reject")} variant="destructive">{t("actions.confirmReject")}</Button></div></DialogContent></Dialog>
       <Dialog open={Boolean(previewDocument)} onOpenChange={(open) => { if (!open) setPreviewDocument(null); }}><DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto"><DialogTitle>{previewDocument ? documentSideLabel(previewDocument.side) : t("detail.ekyc")}</DialogTitle>{previewDocument ? <img alt={t("detail.documentPreview", { side: documentSideLabel(previewDocument.side) })} className="mt-4 max-h-[calc(100dvh-8rem)] w-full rounded-md object-contain" src={previewDocument.url} /> : null}</DialogContent></Dialog>
     </PageContainer>

@@ -498,20 +498,70 @@ export class LoanService {
       }
     }
 
+    const fingerprint = input.previewFingerprint;
+    const findExistingByFingerprint = async () => {
+      if (!fingerprint) return null;
+      const existingQuery: any = this.loans.findOne({
+        borrowerId,
+        draftCreationFingerprint: fingerprint,
+      });
+      return typeof existingQuery?.exec === 'function'
+        ? existingQuery.exec()
+        : existingQuery;
+    };
+    const isIdempotentlyReusable = (status: unknown) =>
+      status === 'DRAFT' || status === 'SUBMITTED';
+    const logCreateDecision = (
+      existing: any,
+      action: 'REUSE' | 'CREATE_NEW',
+      newLoanId?: unknown,
+    ) => {
+      this.logger.log(
+        `[CREATE_LOAN_DRAFT] borrowerId=${borrowerId} fingerprint=${fingerprint ?? 'none'} ` +
+          `existingLoanId=${existing?.id ?? existing?._id ?? 'none'} ` +
+          `existingStatus=${existing?.status ?? 'none'} action=${action} ` +
+          `newLoanId=${newLoanId ?? 'pending'}`,
+      );
+    };
+
+    // Check before insert so terminal records are never returned as a fresh
+    // draft. DRAFT/SUBMITTED retain the existing idempotent behavior; every
+    // other state is a new application attempt.
+    const existing = await findExistingByFingerprint();
+    if (existing && isIdempotentlyReusable(existing.status)) {
+      logCreateDecision(existing, 'REUSE', existing.id ?? existing._id);
+      return existing;
+    }
+    if (existing) logCreateDecision(existing, 'CREATE_NEW');
+
     try {
-      return await this.loans.create(loanData);
+      const created = await this.loans.create(loanData);
+      logCreateDecision(existing, 'CREATE_NEW', created?.id ?? created?._id);
+      return created;
     } catch (error: any) {
-      // A retry after a successful request whose response was lost must return
-      // the original Loan rather than creating a second draft.
-      if (error?.code === 11000 && input.previewFingerprint) {
-        const existingQuery: any = this.loans.findOne({
-          borrowerId,
-          draftCreationFingerprint: input.previewFingerprint,
-        });
-        const existing = typeof existingQuery?.exec === 'function'
-          ? await existingQuery.exec()
-          : await existingQuery;
-        if (existing) return existing;
+      // A concurrent retry can win the unique active-draft index between the
+      // lookup above and insert. Re-read the winner and only reuse active
+      // DRAFT/SUBMITTED records. Terminal records must never be reset/reused.
+      if (error?.code === 11000 && fingerprint) {
+        const concurrent = await findExistingByFingerprint();
+        if (concurrent && isIdempotentlyReusable(concurrent.status)) {
+          logCreateDecision(concurrent, 'REUSE', concurrent.id ?? concurrent._id);
+          return concurrent;
+        }
+
+        // This is a defensive path for environments that still have the old
+        // permanent unique index before the migration script is run. Nulling
+        // the idempotency key creates a new attempt without mutating the old
+        // terminal loan; the corrected partial index preserves the fingerprint
+        // on normal CREATE_NEW inserts.
+        if (concurrent) {
+          const created = await this.loans.create({
+            ...loanData,
+            draftCreationFingerprint: null,
+          });
+          logCreateDecision(concurrent, 'CREATE_NEW', created?.id ?? created?._id);
+          return created;
+        }
       }
       throw error;
     }

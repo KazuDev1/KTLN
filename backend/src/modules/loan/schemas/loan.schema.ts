@@ -217,7 +217,14 @@ LoanSchema.index(
 LoanSchema.index(
   { borrowerId: 1, draftCreationFingerprint: 1 },
   {
-    partialFilterExpression: { draftCreationFingerprint: { $type: 'string' } },
+    // The preview fingerprint is an idempotency key for an active create
+    // request, not a permanent business key. Once an application reaches a
+    // terminal/review state, a borrower must be able to submit a new attempt
+    // with the same terms and therefore the same preview fingerprint.
+    partialFilterExpression: {
+      draftCreationFingerprint: { $type: 'string' },
+      status: { $in: ['DRAFT', 'SUBMITTED'] },
+    },
     unique: true,
   },
 );

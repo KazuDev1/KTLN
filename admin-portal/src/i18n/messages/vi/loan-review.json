@@ -205,6 +205,21 @@
     "blockNumber": "Số khối",
     "recordedAt": "Thời điểm ghi nhận"
   },
+  "approvalModal": {
+    "approvalSectionTitle": "Thông tin phê duyệt",
+    "actor": "Người thực hiện",
+    "role": "Vai trò",
+    "currentStatus": "Trạng thái hiện tại",
+    "actionDecision": "Quyết định sắp thực hiện",
+    "approveDecision": "Phê duyệt",
+    "recordedTime": "Thời điểm thực hiện",
+    "recordedOnConfirm": "Được ghi nhận khi xác nhận",
+    "auditWarning": "Quyết định sẽ được ghi nhận cùng người thực hiện và thời gian phê duyệt.",
+    "roles": {
+      "ADMIN": "Quản trị viên",
+      "EMPLOYEE": "Nhân viên"
+    }
+  },
   "timeline": {
     "SUBMITTED": "Đã nộp hồ sơ",
     "AI_SCORING_COMPLETED": "Hoàn tất đánh giá AI",

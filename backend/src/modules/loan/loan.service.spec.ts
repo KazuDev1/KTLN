@@ -621,6 +621,9 @@ describe('LoanService', () => {
           .mockImplementation((data) =>
             Promise.resolve({ _id: 'draft-1', ...data }),
           ),
+        findOne: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(null),
+        }),
       };
       (service as any).loans = mockLoanModel;
 
@@ -880,6 +883,105 @@ describe('LoanService', () => {
       expect(mockLoanModel.create.mock.calls[0][0].draftCreationFingerprint).toBe(
         'CANONICAL_FINGERPRINT',
       );
+    });
+
+    const prepareConfirmedPreview = () => {
+      fineractService.findClient = jest
+        .fn()
+        .mockResolvedValue({ id: 1001, externalId: 'user-1' });
+      jest
+        .spyOn(service as any, 'calculateRepaymentPreview')
+        .mockResolvedValue({ previewFingerprint: 'CANONICAL_FINGERPRINT' });
+    };
+
+    it('reuses the same DRAFT for a retry with the same fingerprint', async () => {
+      prepareConfirmedPreview();
+      const existing = { id: 'draft-existing', _id: 'storage-existing', status: 'DRAFT' };
+      mockLoanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existing),
+      });
+
+      await expect(
+        service.createDraft('user-1', {
+          ...draftInput,
+          previewFingerprint: 'CANONICAL_FINGERPRINT',
+        }),
+      ).resolves.toBe(existing);
+      expect(mockLoanModel.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps SUBMITTED idempotency for a retry with the same fingerprint', async () => {
+      prepareConfirmedPreview();
+      const existing = { id: 'loan-submitted', _id: 'storage-submitted', status: 'SUBMITTED' };
+      mockLoanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existing),
+      });
+
+      await expect(
+        service.createDraft('user-1', {
+          ...draftInput,
+          previewFingerprint: 'CANONICAL_FINGERPRINT',
+        }),
+      ).resolves.toBe(existing);
+      expect(mockLoanModel.create).not.toHaveBeenCalled();
+    });
+
+    it.each(['REJECTED', 'CANCELLED', 'APPROVED'])(
+      'creates a new DRAFT when the existing fingerprint belongs to %s',
+      async (status) => {
+        prepareConfirmedPreview();
+        const existing = { id: `loan-${status.toLowerCase()}`, status };
+        const created = {
+          id: 'loan-new-attempt',
+          _id: 'storage-new-attempt',
+          status: 'DRAFT',
+        };
+        mockLoanModel.findOne.mockReturnValue({
+          exec: jest.fn().mockResolvedValue(existing),
+        });
+        mockLoanModel.create.mockResolvedValue(created);
+
+        const result = await service.createDraft('user-1', {
+          ...draftInput,
+          previewFingerprint: 'CANONICAL_FINGERPRINT',
+        });
+
+        expect(result).toBe(created);
+        expect(result.id).not.toBe(existing.id);
+        expect(result.status).toBe('DRAFT');
+        expect(mockLoanModel.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            draftCreationFingerprint: 'CANONICAL_FINGERPRINT',
+            status: 'DRAFT',
+          }),
+        );
+      },
+    );
+
+    it('does not return CREDIT_ASSESSMENT as a fresh draft', async () => {
+      prepareConfirmedPreview();
+      const existing = {
+        id: 'loan-under-assessment',
+        status: 'CREDIT_ASSESSMENT',
+      };
+      const created = {
+        id: 'loan-new-attempt',
+        _id: 'storage-new-attempt',
+        status: 'DRAFT',
+      };
+      mockLoanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existing),
+      });
+      mockLoanModel.create.mockResolvedValue(created);
+
+      const result = await service.createDraft('user-1', {
+        ...draftInput,
+        previewFingerprint: 'CANONICAL_FINGERPRINT',
+      });
+
+      expect(result).toBe(created);
+      expect(result.id).not.toBe(existing.id);
+      expect(result.status).toBe('DRAFT');
     });
   });
 
