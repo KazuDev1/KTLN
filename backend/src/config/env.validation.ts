@@ -34,6 +34,12 @@ export interface EnvironmentVariables {
   CREDIT_SCORING_API_URL?: string;
   CREDIT_SCORING_API_TIMEOUT_MS?: string;
   CREDIT_SCORING_INTERNAL_API_KEY?: string;
+  SMART_CA_PROVIDER?: string;
+  SMART_CA_ENVIRONMENT?: string;
+  SMART_CA_CLIENT_ID?: string;
+  SMART_CA_CLIENT_SECRET?: string;
+  SMART_CA_BASE_URL?: string;
+  SMART_CA_CALLBACK_URL?: string;
 }
 
 const validNodeEnvironments = [
@@ -88,6 +94,13 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const creditScoringInternalApiKey = readOptionalString(
     config.CREDIT_SCORING_INTERNAL_API_KEY,
   );
+  const smartCaProvider = readOptionalString(config.SMART_CA_PROVIDER) ?? 'mock';
+  const smartCaEnvironment =
+    readOptionalString(config.SMART_CA_ENVIRONMENT) ?? 'development';
+  const smartCaClientId = readOptionalString(config.SMART_CA_CLIENT_ID);
+  const smartCaClientSecret = readOptionalString(config.SMART_CA_CLIENT_SECRET);
+  const smartCaBaseUrl = readOptionalString(config.SMART_CA_BASE_URL);
+  const smartCaCallbackUrl = readOptionalString(config.SMART_CA_CALLBACK_URL);
   const creditScoringProvider =
     readOptionalString(config.CREDIT_SCORING_PROVIDER) ??
     (creditScoringApiUrl ? 'http' : 'development');
@@ -146,6 +159,28 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   }
   if (nodeEnv === 'production' && creditScoringProvider !== 'http') {
     errors.push('CREDIT_SCORING_PROVIDER must be http in production');
+  }
+  if (!['mock', 'vnpt'].includes(smartCaProvider)) {
+    errors.push('SMART_CA_PROVIDER must be either "mock" or "vnpt"');
+  }
+  if (!['development', 'production'].includes(smartCaEnvironment)) {
+    errors.push('SMART_CA_ENVIRONMENT must be either "development" or "production"');
+  }
+  if (nodeEnv === 'production' && smartCaProvider !== 'vnpt') {
+    errors.push('SMART_CA_PROVIDER must be vnpt in production');
+  }
+  if (smartCaProvider === 'vnpt') {
+    if (!smartCaClientId || !smartCaClientSecret || !smartCaBaseUrl) {
+      errors.push(
+        'SMART_CA_CLIENT_ID, SMART_CA_CLIENT_SECRET and SMART_CA_BASE_URL are required when SMART_CA_PROVIDER=vnpt',
+      );
+    }
+    if (smartCaBaseUrl && !/^https?:\/\//.test(smartCaBaseUrl)) {
+      errors.push('SMART_CA_BASE_URL must be an HTTP(S) URL');
+    }
+    if (smartCaCallbackUrl && !/^https?:\/\//.test(smartCaCallbackUrl)) {
+      errors.push('SMART_CA_CALLBACK_URL must be an HTTP(S) URL');
+    }
   }
   if (
     creditScoringApiUrl !== undefined &&
@@ -266,6 +301,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     CREDIT_SCORING_API_URL: creditScoringApiUrl,
     CREDIT_SCORING_API_TIMEOUT_MS: creditScoringApiTimeoutMs,
     CREDIT_SCORING_INTERNAL_API_KEY: creditScoringInternalApiKey,
+    SMART_CA_PROVIDER: smartCaProvider,
+    SMART_CA_ENVIRONMENT: smartCaEnvironment,
+    SMART_CA_CLIENT_ID: smartCaClientId,
+    SMART_CA_CLIENT_SECRET: smartCaClientSecret,
+    SMART_CA_BASE_URL: smartCaBaseUrl,
+    SMART_CA_CALLBACK_URL: smartCaCallbackUrl,
   };
 }
 

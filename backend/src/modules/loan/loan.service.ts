@@ -57,8 +57,10 @@ import {
 } from './dto/borrower-loan-list-query.dto';
 import { AI_HOME_OWNERSHIP_VALUES } from '../borrower/borrower-risk-profile.constants';
 import { AI_LOAN_INTENTS } from './loan-risk-prediction.constants';
+import { purposeCategoryForLoanProduct } from './loan-purpose.policy';
 import { BorrowerCreditHistoryDerivationService } from './borrower-credit-history-derivation.service';
 import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
+import { LoanSupportingDocumentService } from './loan-supporting-document.service';
 import {
   AI_INPUT_POLICY_VERSION,
   aiInputDiagnostic,
@@ -231,6 +233,8 @@ export class LoanService {
     @Optional()
     @InjectModel(StaffUser.name)
     private readonly staffUsers?: Model<StaffUser>,
+    @Optional()
+    private readonly supportingDocuments?: LoanSupportingDocumentService,
   ) {}
 
   /**
@@ -378,6 +382,13 @@ export class LoanService {
       });
     }
 
+    const purposeCategory = purposeCategoryForLoanProduct(product.shortName);
+    if (!purposeCategory) {
+      throw new AppException(ErrorCode.LOAN_PRODUCT_PURPOSE_UNMAPPED, {
+        details: { productShortName: product.shortName },
+      });
+    }
+
     const effectiveLimit = await this.getEffectiveBorrowingLimit(
       borrowerId,
       product,
@@ -455,7 +466,9 @@ export class LoanService {
         amount,
         annualInterestRate: toDecimal128(annualRate, 4),
         borrowerId,
-        loanIntent: input.loanIntent ?? null,
+        // The category is owned by the selected product. Keep accepting the
+        // legacy client field for compatibility, but never trust its value.
+        loanIntent: purposeCategory,
         outstandingPrincipal: amount,
         purpose: input.purpose?.trim() || '',
         status: 'DRAFT',
@@ -481,19 +494,20 @@ export class LoanService {
 
   async createDraft(borrowerId: string, input: CreateLoanDto) {
     const { product, loanData } = await this.validateLoanInput(borrowerId, input);
+    let draftPreview: RepaymentPreviewResponse | null = null;
 
     // A final submission may carry the stateless preview fingerprint. Validate
     // it before persistence so stale/tampered previews never create a Loan.
     if (input.previewFingerprint) {
       const client = await this.fineract.findClient(borrowerId);
       if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
-      const preview = await this.calculateRepaymentPreview(
+      draftPreview = await this.calculateRepaymentPreview(
         loanData as Loan,
         product,
         client,
         null,
       );
-      if (preview.previewFingerprint !== input.previewFingerprint) {
+      if (draftPreview.previewFingerprint !== input.previewFingerprint) {
         throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
       }
     }
@@ -535,7 +549,12 @@ export class LoanService {
     if (existing) logCreateDecision(existing, 'CREATE_NEW');
 
     try {
-      const created = await this.loans.create(loanData);
+      const created = await this.loans.create({
+        ...loanData,
+        draftRepaymentPreview: draftPreview
+          ? { ...draftPreview, currency: product.currency?.code ?? 'VND' }
+          : null,
+      });
       logCreateDecision(existing, 'CREATE_NEW', created?.id ?? created?._id);
       return created;
     } catch (error: any) {
@@ -558,6 +577,9 @@ export class LoanService {
           const created = await this.loans.create({
             ...loanData,
             draftCreationFingerprint: null,
+            draftRepaymentPreview: draftPreview
+              ? { ...draftPreview, currency: product.currency?.code ?? 'VND' }
+              : null,
           });
           logCreateDecision(concurrent, 'CREATE_NEW', created?.id ?? created?._id);
           return created;
@@ -612,6 +634,29 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     }
 
+    // The application Contract is generated and signed while a loan remains
+    // DRAFT. Client-side button state is not an authorization boundary: only
+    // a current, immutable, borrower-owned consent record can unlock submit.
+    const signedApplicationContract = await this.contracts
+      .findOne({
+        id: loan.currentApplicationContractId,
+        loanId: loan.id,
+        scope: 'APPLICATION',
+        status: 'ACTIVE',
+        type: 'LOAN',
+        userId: borrowerId,
+        documentHash: loan.signedApplicationContractHash,
+      })
+      .exec();
+    if (
+      loan.applicationSignatureStatus !== 'SIGNED' ||
+      !signedApplicationContract ||
+      !loan.currentApplicationContractVersion ||
+      signedApplicationContract.version !== loan.currentApplicationContractVersion
+    ) {
+      throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+    }
+
     // A borrower may save an incomplete draft, but every new submitted
     // application must have the controlled model taxonomy. Purpose text is
     // never used as a substitute.
@@ -642,6 +687,22 @@ export class LoanService {
     );
     if (!product || product.status !== 'loanProduct.active') {
       throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE);
+    }
+
+    const canonicalPurposeCategory = purposeCategoryForLoanProduct(product.shortName);
+    if (!canonicalPurposeCategory) {
+      throw new AppException(ErrorCode.LOAN_PRODUCT_PURPOSE_UNMAPPED, {
+        details: { productShortName: product.shortName },
+      });
+    }
+    if (loan.loanIntent !== canonicalPurposeCategory) {
+      throw new AppException(ErrorCode.LOAN_PRODUCT_PURPOSE_MISMATCH, {
+        details: {
+          productShortName: product.shortName,
+          expected: canonicalPurposeCategory,
+          received: loan.loanIntent ?? null,
+        },
+      });
     }
 
     if (loan.receivingAccountId) {
@@ -781,6 +842,16 @@ export class LoanService {
       statelessFingerprint !== input.previewFingerprint
     ) {
       throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
+    }
+
+    const signedTerms = signedApplicationContract.termsSnapshot as Record<string, unknown>;
+    if (
+      signedApplicationContract.previewFingerprint !== input.previewFingerprint ||
+      Number(signedTerms.amount) !== principal ||
+      Number(signedTerms.termMonths) !== loan.termMonths ||
+      Number(signedTerms.annualInterestRate) !== annualRate
+    ) {
+      throw new AppException(ErrorCode.LOAN_CONTRACT_STALE);
     }
 
     // 5. Update Loan to SUBMITTED
@@ -1486,6 +1557,7 @@ export class LoanService {
           p.maxPrincipal != null,
       )
       .map((p) => {
+        const purposeCategory = purposeCategoryForLoanProduct(p.shortName);
         const effectiveMinPrincipal = p.minPrincipal!;
         const effectiveMaxPrincipal = Math.min(
           p.maxPrincipal!,
@@ -1495,6 +1567,10 @@ export class LoanService {
           id: p.id,
           name: p.name,
           shortName: p.shortName,
+          purposeCategory,
+          // `loanIntent` is the canonical field consumed by newer clients;
+          // retain `purposeCategory` above for clients from the first UX hotfix.
+          loanIntent: purposeCategory,
           description: p.description,
           currency: p.currency,
           principal: {
@@ -2671,7 +2747,7 @@ export class LoanService {
     const loan = await this.loans.findOne({ id: loanId }).lean().exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     const decisionUserId = loan.approvedBy ?? loan.rejectedBy;
-    const [items, products, legacyEkyc, secureEkyc, borrower, borrowerProfile, decisionUser] = await Promise.all([
+    const [items, products, legacyEkyc, secureEkyc, borrower, borrowerProfile, decisionUser, supportingDocuments] = await Promise.all([
       this.mapReviewItems([loan]),
       Promise.resolve()
         .then(() => this.fineract.listLoanProducts())
@@ -2703,6 +2779,9 @@ export class LoanService {
             .lean()
             .exec()
         : Promise.resolve(null),
+      this.supportingDocuments
+        ? this.supportingDocuments.listForStaff(loanId).catch(() => [])
+        : Promise.resolve([]),
     ]);
     const item = items[0];
     const decisionActorName = decisionUser?.fullName || decisionUser?.email || null;
@@ -2770,6 +2849,7 @@ export class LoanService {
         faceMatchScore: secureEkyc?.faceMatchScore ?? null,
         images: Array.isArray(secureEkyc?.images) ? secureEkyc.images : [],
       },
+      supportingDocuments,
       aiAssessment: {
         score: item.aiRiskScore,
         probabilityOfDefault: this.toReviewNumber(loan.aiProbabilityOfDefault),

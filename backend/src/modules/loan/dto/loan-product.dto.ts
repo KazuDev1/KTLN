@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { AiLoanIntent } from '../loan-risk-prediction.constants';
 
 class CurrencyDto {
   @ApiProperty({ example: 'VND' })
@@ -48,6 +49,22 @@ export class LoanProductResponse {
 
   @ApiProperty({ example: 'P2PC' })
   shortName!: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Backend-owned AI/model purpose category derived from the product short name. Null means the product is not eligible for loan preview.',
+    example: 'PERSONAL',
+  })
+  purposeCategory!: AiLoanIntent | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Canonical AI/model loan intent derived from the product. This is the value used in preview and loan payloads.',
+    example: 'PERSONAL',
+  })
+  loanIntent!: AiLoanIntent | null;
 
   @ApiPropertyOptional({ example: 'Personal consumer loan via P2P' })
   description?: string;

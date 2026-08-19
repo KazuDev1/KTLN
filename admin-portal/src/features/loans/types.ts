@@ -85,6 +85,19 @@ export interface LoanReviewDetail extends LoanReviewItem {
     faceMatchScore: number | null;
     images: Array<{ side: string; url: string }>;
   };
+  supportingDocuments: Array<{
+    id: string;
+    loanId: string;
+    borrowerId: string;
+    documentType: "PURPOSE_SUPPORTING_DOCUMENT";
+    originalFileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    status: "UPLOADED" | "DELETED";
+    uploadedAt: string | null;
+    deletedAt: string | null;
+    viewUrl: string | null;
+  }>;
   aiAssessment: {
     score: number | null;
     probabilityOfDefault: number | null;

@@ -26,6 +26,13 @@ export class Contract extends PublicDocument {
   @Prop({ enum: CONTRACT_TYPES, required: true, type: String })
   type!: ContractType;
 
+  /** Keeps pre-submit application consent distinct from the legacy funded contract. */
+  @Prop({ default: 'FUNDED', enum: ['APPLICATION', 'FUNDED'], index: true, type: String })
+  scope!: 'APPLICATION' | 'FUNDED';
+
+  @Prop({ default: 1, min: 1, type: Number })
+  version!: number;
+
   @Prop({ type: Object, default: {} })
   termsSnapshot!: Record<string, any>;
 
@@ -38,6 +45,56 @@ export class Contract extends PublicDocument {
   @Prop({ required: true })
   documentHash!: string;
 
+  /** SHA-256 of the stable material inputs, used to decide whether a new version is needed. */
+  @Prop({ default: null, type: String })
+  materialHash!: string | null;
+
+  @Prop({ default: null, type: String })
+  documentObjectKey!: string | null;
+
+  @Prop({ default: null, type: String })
+  documentMimeType!: string | null;
+
+  @Prop({ default: null, type: Number })
+  documentSizeBytes!: number | null;
+
+  @Prop({ default: null, type: Date })
+  generatedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  previewFingerprint!: string | null;
+
+  @Prop({ default: null, type: String })
+  signatureMethod!: 'HANDWRITTEN' | 'SMART_CA' | null;
+
+  /** Private MinIO reference for a borrower-provided handwritten signature artifact. */
+  @Prop({ default: null, type: String })
+  signatureObjectKey!: string | null;
+
+  /** SHA-256 of the stored handwritten signature artifact. */
+  @Prop({ default: null, type: String })
+  signatureHash!: string | null;
+
+  /** Immutable contract evidence captured at the moment of signing. */
+  @Prop({ default: null, type: Number })
+  signedContractVersion!: number | null;
+
+  @Prop({ default: null, type: String })
+  signedContractHash!: string | null;
+
+  /** SmartCA provider transaction reference; no provider secret is stored. */
+  @Prop({ default: null, type: String })
+  smartCaTransactionId!: string | null;
+
+  @Prop({ default: null, type: String })
+  smartCaProviderTransactionId!: string | null;
+
+  @Prop({ default: null, type: String })
+  smartCaCertificateStatus!: 'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null;
+
+  @Prop({ default: null, type: String })
+  signedByUserId!: string | null;
+
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;
 
@@ -49,6 +106,14 @@ export const ContractSchema = configureSchema(
 );
 ContractSchema.index({ userId: 1, type: 1, createdAt: -1 });
 ContractSchema.index(
-  { loanId: 1 },
-  { unique: true, partialFilterExpression: { loanId: { $type: 'string' } } },
+  { loanId: 1, scope: 1, version: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      loanId: { $type: 'string' },
+      scope: { $type: 'string' },
+      version: { $type: 'number' },
+    },
+  },
 );
+ContractSchema.index({ loanId: 1, scope: 1, version: -1 });

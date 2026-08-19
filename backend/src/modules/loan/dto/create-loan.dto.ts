@@ -1,7 +1,6 @@
 import { Type } from 'class-transformer';
 import {
   IsInt,
-  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -34,8 +33,11 @@ export class CreateLoanDto {
   @IsOptional()
   purpose?: string;
 
-  /** Exact model taxonomy; purpose text remains the borrower-visible explanation. */
-  @IsIn(AI_LOAN_INTENTS)
+  /**
+   * Legacy client hint kept for backwards-compatible payloads. The backend
+   * ignores its value and derives the category from the selected product.
+   */
+  @IsString()
   @IsOptional()
   loanIntent?: (typeof AI_LOAN_INTENTS)[number];
 

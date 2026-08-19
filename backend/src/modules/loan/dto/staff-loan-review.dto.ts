@@ -154,6 +154,19 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     faceMatchScore: number | null;
     images: Array<{ side: string; url: string }>;
   };
+  supportingDocuments: Array<{
+    id: string;
+    loanId: string;
+    borrowerId: string;
+    documentType: 'PURPOSE_SUPPORTING_DOCUMENT';
+    originalFileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    status: 'UPLOADED' | 'DELETED';
+    uploadedAt: Date | null;
+    deletedAt: Date | null;
+    viewUrl: string | null;
+  }>;
   aiAssessment: {
     score: number | null;
     probabilityOfDefault: number | null;

@@ -4,9 +4,12 @@ import { DatabaseModule } from '@infra/database/database.module';
 import { Contract, ContractSchema } from './schemas/contract.schema';
 import { ContractController } from './contract.controller';
 import { ContractService } from './contract.service';
+import {
+  SmartCaSigningTransaction,
+  SmartCaSigningTransactionSchema,
+} from './schemas/smart-ca-signing-transaction.schema';
 
 import { LoanModule } from '@modules/loan/loan.module';
-import { AuthModule } from '@modules/auth/auth.module';
 import { EkycModule } from '@modules/ekyc/ekyc.module';
 import {
   AuditLog,
@@ -17,6 +20,8 @@ import {
   EkycProfileSchema,
 } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { Loan, LoanSchema } from '@modules/loan/schemas/loan.schema';
+import { User, UserSchema } from '@modules/users/schemas/user.schema';
+import { IntegrationsModule } from '@integrations/integrations.module';
 
 @Module({
   controllers: [ContractController],
@@ -24,13 +29,15 @@ import { Loan, LoanSchema } from '@modules/loan/schemas/loan.schema';
   imports: [
     DatabaseModule,
     LoanModule,
-    AuthModule,
     EkycModule,
+    IntegrationsModule.register(),
     MongooseModule.forFeature([
       { name: Contract.name, schema: ContractSchema },
+      { name: SmartCaSigningTransaction.name, schema: SmartCaSigningTransactionSchema },
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: EkycProfile.name, schema: EkycProfileSchema },
       { name: Loan.name, schema: LoanSchema },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
   providers: [ContractService],

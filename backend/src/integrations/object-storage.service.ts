@@ -1,5 +1,6 @@
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
@@ -25,11 +26,21 @@ export class ObjectStorageService implements OnModuleInit {
   private readonly logger = createLogger(ObjectStorageService);
   private readonly client: S3Client;
   private readonly bucket: string;
+  private readonly contractBucket: string;
+  private readonly supportingDocumentBucket: string;
+  private readonly maxSupportingDocumentSize: number;
   private readonly maxFileSize: number;
   private readonly signedUrlTtlSeconds: number;
 
   constructor(private readonly config: ConfigService) {
     this.bucket = this.config.getOrThrow<string>('storage.ekycBucket');
+    this.contractBucket = this.config.getOrThrow<string>('storage.contractBucket');
+    this.supportingDocumentBucket = this.config.getOrThrow<string>(
+      'storage.supportingDocumentBucket',
+    );
+    this.maxSupportingDocumentSize = this.config.getOrThrow<number>(
+      'storage.maxSupportingDocumentSizeBytes',
+    );
     this.maxFileSize = this.config.getOrThrow<number>(
       'storage.maxEkycFileSizeBytes',
     );
@@ -48,16 +59,219 @@ export class ObjectStorageService implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
+    await this.ensurePrivateBucket(this.bucket);
+    await this.ensurePrivateBucket(this.contractBucket);
+    await this.ensurePrivateBucket(this.supportingDocumentBucket);
+  }
+
+  async uploadLoanSupportingDocument(input: {
+    body: Buffer;
+    documentId: string;
+    loanId: string;
+    mimeType: string;
+    objectKey: string;
+    originalFileName: string;
+    sha256: string;
+  }): Promise<{ contentType: string; fileSize: number; objectKey: string }> {
+    if (!input.body.length || input.body.length > this.maxSupportingDocumentSize) {
+      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_TOO_LARGE);
+    }
     try {
-      await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
+      await this.client.send(
+        new PutObjectCommand({
+          Body: input.body,
+          Bucket: this.supportingDocumentBucket,
+          ContentLength: input.body.length,
+          ContentType: input.mimeType,
+          Key: input.objectKey,
+          Metadata: {
+            documentid: input.documentId,
+            loanid: input.loanId,
+            originalfilename: input.originalFileName,
+            sha256: input.sha256,
+          },
+        }),
+      );
     } catch (error) {
-      if (!this.isNotFound(error)) throw this.unavailable();
+      this.logger.error(
+        `[MinIO/S3 Storage] Failed to upload loan supporting document (Bucket: ${this.supportingDocumentBucket}, Key: ${input.objectKey}):`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+    return {
+      contentType: input.mimeType,
+      fileSize: input.body.length,
+      objectKey: input.objectKey,
+    };
+  }
+
+  async createLoanSupportingDocumentReadUrl(
+    objectKey: string,
+    filename: string,
+    mimeType: string,
+  ): Promise<string> {
+    try {
+      return await getSignedUrl(
+        this.client,
+        new GetObjectCommand({
+          Bucket: this.supportingDocumentBucket,
+          Key: objectKey,
+          ResponseContentDisposition: `inline; filename=\"${filename.replace(/[\"\r\n]/g, '')}\"`,
+          ResponseContentType: mimeType,
+        }),
+        { expiresIn: this.signedUrlTtlSeconds },
+      );
+    } catch {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+  }
+
+  async deleteLoanSupportingDocument(objectKey: string): Promise<void> {
+    try {
+      await this.client.send(
+        new DeleteObjectCommand({
+          Bucket: this.supportingDocumentBucket,
+          Key: objectKey,
+        }),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `[MinIO/S3 Storage] Failed to delete loan supporting document (Bucket: ${this.supportingDocumentBucket}, Key: ${objectKey}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  async uploadLoanContractPdf(input: {
+    body: Buffer;
+    documentHash: string;
+    loanId: string;
+    objectKey: string;
+    version: number;
+  }): Promise<{ contentType: string; fileSize: number; objectKey: string }> {
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Body: input.body,
+          Bucket: this.contractBucket,
+          ContentLength: input.body.length,
+          ContentType: 'application/pdf',
+          Key: input.objectKey,
+          Metadata: {
+            documenthash: input.documentHash,
+            loanid: input.loanId,
+            version: String(input.version),
+          },
+        }),
+      );
+    } catch (error) {
+      this.logger.error(
+        `[MinIO/S3 Storage] Failed to upload loan contract (Bucket: ${this.contractBucket}, Key: ${input.objectKey}):`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+
+    return {
+      contentType: 'application/pdf',
+      fileSize: input.body.length,
+      objectKey: input.objectKey,
+    };
+  }
+
+  async createLoanContractReadUrl(objectKey: string, filename: string): Promise<string> {
+    try {
+      return await getSignedUrl(
+        this.client,
+        new GetObjectCommand({
+          Bucket: this.contractBucket,
+          Key: objectKey,
+          ResponseContentDisposition: `inline; filename=\"${filename}\"`,
+          ResponseContentType: 'application/pdf',
+        }),
+        { expiresIn: this.signedUrlTtlSeconds },
+      );
+    } catch {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+  }
+
+  async readLoanContractObject(
+    objectKey: string,
+  ): Promise<{ body: Uint8Array; contentType: string }> {
+    try {
+      const result = await this.client.send(
+        new GetObjectCommand({ Bucket: this.contractBucket, Key: objectKey }),
+      );
+      if (!result.Body) throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+      return {
+        body: await result.Body.transformToByteArray(),
+        contentType: result.ContentType ?? 'application/pdf',
+      };
+    } catch (error) {
+      if (error instanceof AppException) throw error;
+      this.logger.error(
+        `[MinIO/S3 Storage] Failed to read loan contract (Bucket: ${this.contractBucket}, Key: ${objectKey}):`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+  }
+
+  async uploadLoanContractSignature(input: {
+    body: Buffer;
+    contractId: string;
+    loanId: string;
+    objectKey: string;
+    signatureHash: string;
+    version: number;
+  }): Promise<{ contentType: string; fileSize: number; objectKey: string }> {
+    if (!input.body.length || input.body.length > 2 * 1024 * 1024) {
+      throw new AppException(ErrorCode.SIGNATURE_UPLOAD_FAILED);
+    }
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Body: input.body,
+          Bucket: this.contractBucket,
+          ContentLength: input.body.length,
+          ContentType: 'image/png',
+          Key: input.objectKey,
+          Metadata: {
+            contractid: input.contractId,
+            loanid: input.loanId,
+            signaturehash: input.signatureHash,
+            version: String(input.version),
+          },
+        }),
+      );
+    } catch (error) {
+      this.logger.error(
+        `[MinIO/S3 Storage] Failed to upload loan signature (Bucket: ${this.contractBucket}, Key: ${input.objectKey}):`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new AppException(ErrorCode.SIGNATURE_UPLOAD_FAILED);
+    }
+    return {
+      contentType: 'image/png',
+      fileSize: input.body.length,
+      objectKey: input.objectKey,
+    };
+  }
+
+  private async ensurePrivateBucket(bucket: string): Promise<void> {
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket: bucket }));
+    } catch (error) {
+      if (!this.isNotFound(error)) throw this.unavailableForBucket(bucket);
       try {
         await this.client.send(
-          new CreateBucketCommand({ Bucket: this.bucket }),
+          new CreateBucketCommand({ Bucket: bucket }),
         );
       } catch (createError) {
-        if (!this.isAlreadyOwned(createError)) throw this.unavailable();
+        if (!this.isAlreadyOwned(createError)) {
+          throw this.unavailableForBucket(bucket);
+        }
       }
     }
   }
@@ -201,5 +415,10 @@ export class ObjectStorageService implements OnModuleInit {
   private unavailable(): AppException {
     return new AppException(ErrorCode.EKYC_STORAGE_UNAVAILABLE);
   }
-}
 
+  private unavailableForBucket(bucket: string): AppException {
+    return bucket === this.contractBucket || bucket === this.supportingDocumentBucket
+      ? new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE)
+      : this.unavailable();
+  }
+}

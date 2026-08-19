@@ -89,6 +89,26 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, index: true, type: String })
   draftCreationFingerprint!: string | null;
 
+  /** Fineract-backed preview captured while the borrower is still reviewing a draft. */
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  draftRepaymentPreview!: Record<string, unknown> | null;
+
+  /** Fast ownership-safe projection of the authoritative application Contract evidence. */
+  @Prop({ default: null, type: String })
+  currentApplicationContractId!: string | null;
+
+  @Prop({ default: null, type: Number })
+  currentApplicationContractVersion!: number | null;
+
+  @Prop({ default: 'PENDING', enum: ['PENDING', 'SIGNED'], type: String })
+  applicationSignatureStatus!: 'PENDING' | 'SIGNED';
+
+  @Prop({ default: null, type: String })
+  signedApplicationContractHash!: string | null;
+
+  @Prop({ default: null, type: Date })
+  applicationContractSignedAt!: Date | null;
+
   @Prop({ default: null, type: Date })
   approvedAt!: Date | null;
 

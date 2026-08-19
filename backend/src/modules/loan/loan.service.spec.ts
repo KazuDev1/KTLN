@@ -177,7 +177,7 @@ describe('LoanService', () => {
   const sampleFineractProduct = {
     id: 99,
     name: 'Sample Fineract Product',
-    shortName: 'SFP',
+    shortName: 'P2PC',
     description: 'A sample product',
     currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
     principal: 10000000,
@@ -233,7 +233,9 @@ describe('LoanService', () => {
       const p = products[0];
       expect(p.id).toBe(99);
       expect(p.name).toBe('Sample Fineract Product');
-      expect(p.shortName).toBe('SFP');
+      expect(p.shortName).toBe('P2PC');
+      expect(p.purposeCategory).toBe('PERSONAL');
+      expect(p.loanIntent).toBe('PERSONAL');
     });
 
     it('3. principal min/default/max mapping dÃºng', async () => {
@@ -645,6 +647,17 @@ describe('LoanService', () => {
       expect(draft.termMonths).toBe(12);
       expect(draft.loanProductId).toBe(99);
       expect(mockLoanModel.create).toHaveBeenCalled();
+    });
+
+    it('derives loanIntent from the product instead of trusting the client value', async () => {
+      await service.createDraft('user-1', {
+        ...draftInput,
+        loanIntent: 'MEDICAL',
+      } as any);
+
+      expect(mockLoanModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ loanIntent: 'PERSONAL' }),
+      );
     });
 
     it('2. borrower no longer eligible -> rejected', async () => {
@@ -1147,8 +1160,13 @@ describe('LoanService', () => {
 
       loanModel.findOne.mockResolvedValue({
         _id: 'draft-1',
+        id: 'draft-1',
         borrowerId: 'user-1',
         status: 'DRAFT',
+        applicationSignatureStatus: 'SIGNED',
+        currentApplicationContractId: 'application-contract-v1',
+        currentApplicationContractVersion: 1,
+        signedApplicationContractHash: 'application-contract-hash',
         loanIntent: 'PERSONAL',
         loanProductId: 1,
         amount: 10000000,
@@ -1159,6 +1177,19 @@ describe('LoanService', () => {
         acceptedInterestRatePerPeriod: 1.5,
       });
 
+      contractModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          documentHash: 'application-contract-hash',
+          previewFingerprint: 'MOCK_FINGERPRINT',
+          termsSnapshot: {
+            amount: 10000000,
+            annualInterestRate: 1.5,
+            termMonths: 6,
+          },
+          version: 1,
+        }),
+      });
+
       fineractService.findClient = jest.fn().mockResolvedValue({ id: 100 });
       fineractService.verifySavingsAccountOwnership = jest
         .fn()
@@ -1166,6 +1197,8 @@ describe('LoanService', () => {
       fineractService.listLoanProducts.mockResolvedValue([
         {
           id: 1,
+          name: 'P2P Consumer Loan',
+          shortName: 'P2PC',
           status: 'loanProduct.active',
           minPrincipal: 100000,
           maxPrincipal: 100000000,
@@ -1214,6 +1247,27 @@ describe('LoanService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalled();
     });
 
+    it('rejects an unsigned draft before schedule recalculation or AI scoring', async () => {
+      loanModel.findOne.mockResolvedValue({
+        _id: 'draft-unsigned',
+        id: 'draft-unsigned',
+        borrowerId: 'user-1',
+        status: 'DRAFT',
+        applicationSignatureStatus: 'PENDING',
+        currentApplicationContractId: 'application-contract-v1',
+        currentApplicationContractVersion: 1,
+        signedApplicationContractHash: null,
+      });
+
+      await expect(
+        service.submitLoan('user-1', 'draft-unsigned', {
+          previewFingerprint: 'MOCK_FINGERPRINT',
+        }),
+      ).rejects.toMatchObject({ code: 'LOAN_SIGNATURE_REQUIRED' });
+      expect(fineractService.calculateLoanSchedule).not.toHaveBeenCalled();
+      expect(creditScoringPort.scoreLoan).not.toHaveBeenCalled();
+    });
+
     it('should fail if eligibility changed', async () => {
       jest.spyOn(service, 'checkEligibility').mockResolvedValue({
         eligible: false,
@@ -1230,7 +1284,11 @@ describe('LoanService', () => {
     it('rejects a draft when the current borrower limit decreases before submit', async () => {
       profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 500 });
       loanModel.findOne.mockResolvedValue({
-        _id: 'draft-1', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        _id: 'draft-1', id: 'draft-1', borrowerId: 'user-1', status: 'DRAFT', loanProductId: 1,
+        applicationSignatureStatus: 'SIGNED',
+        currentApplicationContractId: 'application-contract-v1',
+        currentApplicationContractVersion: 1,
+        signedApplicationContractHash: 'application-contract-hash',
         loanIntent: 'PERSONAL',
         amount: 21000000, termMonths: 6, expectedNumberOfRepayments: 6,
         expectedDisbursementDate: new Date(), receivingAccountId: 'acc-1', acceptedInterestRatePerPeriod: 1.5,
@@ -1266,8 +1324,13 @@ describe('LoanService', () => {
     it('rejects a draft without a loan intent before recalculating its schedule', async () => {
       loanModel.findOne.mockResolvedValue({
         _id: 'draft-no-intent',
+        id: 'draft-no-intent',
         borrowerId: 'user-1',
         status: 'DRAFT',
+        applicationSignatureStatus: 'SIGNED',
+        currentApplicationContractId: 'application-contract-v1',
+        currentApplicationContractVersion: 1,
+        signedApplicationContractHash: 'application-contract-hash',
         loanIntent: null,
       });
 
@@ -2085,6 +2148,10 @@ describe('LoanService', () => {
         _id: 'canonical-schedule',
         borrowerId: 'user-1',
         status: 'DRAFT',
+        applicationSignatureStatus: 'SIGNED',
+        currentApplicationContractId: 'application-contract-v1',
+        currentApplicationContractVersion: 1,
+        signedApplicationContractHash: 'application-contract-hash',
         loanIntent: 'PERSONAL',
         loanProductId: 1,
         amount: toDecimal128(10_000_000),
@@ -2111,6 +2178,23 @@ describe('LoanService', () => {
       fineractService.listLoanProducts.mockResolvedValue([product]);
       fineractService.calculateLoanSchedule.mockResolvedValue(schedule);
       const preview = await service.previewRepayment('user-1', 'canonical-schedule');
+
+      loan.applicationSignatureStatus = 'SIGNED';
+      loan.currentApplicationContractId = 'application-contract-v1';
+      loan.currentApplicationContractVersion = 1;
+      loan.signedApplicationContractHash = 'application-contract-hash';
+      contractModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          documentHash: 'application-contract-hash',
+          previewFingerprint: preview.previewFingerprint,
+          termsSnapshot: {
+            amount: 10_000_000,
+            annualInterestRate: 18,
+            termMonths: 12,
+          },
+          version: 1,
+        }),
+      });
 
       jest.spyOn(service, 'checkEligibility').mockResolvedValue({
         eligible: true,

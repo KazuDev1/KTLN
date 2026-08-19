@@ -1,0 +1,300 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { createHash, randomUUID } from 'crypto';
+import { Model } from 'mongoose';
+
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
+import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
+import { ObjectStorageService } from '@integrations/object-storage.service';
+
+import { Loan } from './schemas/loan.schema';
+import {
+  LoanSupportingDocument,
+  type LoanSupportingDocumentStatus,
+} from './schemas/loan-supporting-document.schema';
+
+const DOCUMENT_TYPE = 'PURPOSE_SUPPORTING_DOCUMENT' as const;
+const DOCUMENT_STATUS = 'UPLOADED' as const;
+const ALLOWED_TYPES = new Map([
+  ['application/pdf', 'pdf'],
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+]);
+
+export interface LoanSupportingDocumentView {
+  id: string;
+  loanId: string;
+  borrowerId: string;
+  documentType: typeof DOCUMENT_TYPE;
+  originalFileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: LoanSupportingDocumentStatus;
+  uploadedAt: Date | null;
+  deletedAt: Date | null;
+  viewUrl: string | null;
+}
+
+@Injectable()
+export class LoanSupportingDocumentService {
+  private readonly logger = new Logger(LoanSupportingDocumentService.name);
+  private readonly maxFiles: number;
+  private readonly maxSizeBytes: number;
+  private readonly bucket: string;
+
+  constructor(
+    @InjectModel(Loan.name) private readonly loans: Model<Loan>,
+    @InjectModel(LoanSupportingDocument.name)
+    private readonly documents: Model<LoanSupportingDocument>,
+    @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
+    private readonly storage: ObjectStorageService,
+    private readonly config: ConfigService,
+  ) {
+    this.maxFiles = this.config.get<number>('storage.maxSupportingDocuments') ?? 5;
+    this.maxSizeBytes =
+      this.config.get<number>('storage.maxSupportingDocumentSizeBytes') ??
+      10 * 1024 * 1024;
+    this.bucket =
+      this.config.get<string>('storage.supportingDocumentBucket') ??
+      'loan-document-private';
+  }
+
+  async upload(
+    loanId: string,
+    borrowerId: string,
+    file: Express.Multer.File | undefined,
+  ): Promise<LoanSupportingDocumentView> {
+    const loan = await this.assertBorrowerAccess(loanId, borrowerId);
+    this.assertMutable(loan);
+    this.validateFile(file);
+
+    const buffer = file!.buffer;
+    const sha256 = createHash('sha256').update(buffer).digest('hex');
+    const existing = await this.documents
+      .findOne({ loanId, borrowerId, sha256, status: DOCUMENT_STATUS })
+      .lean()
+      .exec();
+    if (existing) return this.toView(existing);
+
+    const activeCount = await this.documents
+      .countDocuments({ loanId, borrowerId, status: DOCUMENT_STATUS })
+      .exec();
+    if (activeCount >= this.maxFiles) {
+      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_LIMIT_EXCEEDED);
+    }
+
+    const documentId = randomUUID();
+    const extension = ALLOWED_TYPES.get(file!.mimetype)!;
+    const objectKey =
+      `loans/${loanId}/supporting-documents/${documentId}/${sha256}.${extension}`;
+
+    await this.storage.uploadLoanSupportingDocument({
+      body: buffer,
+      documentId,
+      loanId,
+      mimeType: file!.mimetype,
+      objectKey,
+      originalFileName: file!.originalname,
+      sha256,
+    });
+
+    let document: LoanSupportingDocument;
+    try {
+      document = await this.documents.create({
+        id: documentId,
+        loanId,
+        borrowerId,
+        documentType: DOCUMENT_TYPE,
+        originalFileName: file!.originalname,
+        mimeType: file!.mimetype,
+        sizeBytes: buffer.length,
+        storageBucket: this.bucket,
+        storageObjectKey: objectKey,
+        sha256,
+        status: DOCUMENT_STATUS,
+        uploadedAt: new Date(),
+        deletedAt: null,
+      });
+    } catch (error) {
+      await this.storage.deleteLoanSupportingDocument(objectKey);
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        Number((error as { code?: number }).code) === 11000
+      ) {
+        const concurrent = await this.documents
+          .findOne({ loanId, borrowerId, sha256, status: DOCUMENT_STATUS })
+          .lean()
+          .exec();
+        if (concurrent) return this.toView(concurrent);
+      }
+      throw error;
+    }
+
+    await this.writeAudit('LOAN_SUPPORTING_DOCUMENT_UPLOADED', borrowerId, loanId, {
+      documentId,
+      originalFileName: file!.originalname,
+      sizeBytes: buffer.length,
+    });
+    return this.toView(document);
+  }
+
+  async listForBorrower(
+    loanId: string,
+    borrowerId: string,
+  ): Promise<LoanSupportingDocumentView[]> {
+    await this.assertBorrowerAccess(loanId, borrowerId);
+    const documents = await this.documents
+      .find({ loanId, borrowerId, status: DOCUMENT_STATUS })
+      .sort({ uploadedAt: 1, createdAt: 1 })
+      .lean()
+      .exec();
+    return Promise.all(documents.map((document) => this.toView(document)));
+  }
+
+  async getForBorrower(
+    loanId: string,
+    borrowerId: string,
+    documentId: string,
+  ): Promise<LoanSupportingDocumentView> {
+    await this.assertBorrowerAccess(loanId, borrowerId);
+    const document = await this.findUploaded(loanId, borrowerId, documentId);
+    return this.toView(document);
+  }
+
+  async remove(
+    loanId: string,
+    borrowerId: string,
+    documentId: string,
+  ): Promise<{ id: string; status: 'DELETED' }> {
+    const loan = await this.assertBorrowerAccess(loanId, borrowerId);
+    this.assertMutable(loan);
+    const document = await this.findUploaded(loanId, borrowerId, documentId);
+    await this.documents
+      .updateOne(
+        { id: document.id, status: DOCUMENT_STATUS },
+        { $set: { status: 'DELETED', deletedAt: new Date() } },
+      )
+      .exec();
+    await this.writeAudit('LOAN_SUPPORTING_DOCUMENT_DELETED', borrowerId, loanId, {
+      documentId: document.id,
+    });
+    return { id: document.id, status: 'DELETED' };
+  }
+
+  async listForStaff(loanId: string): Promise<LoanSupportingDocumentView[]> {
+    const loan = await this.loans.findOne({ id: loanId }).select('id').lean().exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    const documents = await this.documents
+      .find({ loanId, status: DOCUMENT_STATUS })
+      .sort({ uploadedAt: 1, createdAt: 1 })
+      .lean()
+      .exec();
+    return Promise.all(documents.map((document) => this.toView(document)));
+  }
+
+  async getForStaff(
+    loanId: string,
+    documentId: string,
+  ): Promise<LoanSupportingDocumentView> {
+    const loan = await this.loans.findOne({ id: loanId }).select('id').lean().exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    return this.toView(await this.findUploaded(loanId, undefined, documentId));
+  }
+
+  private async assertBorrowerAccess(loanId: string, borrowerId: string) {
+    const loan = await this.loans
+      .findOne({ id: loanId })
+      .select('id borrowerId status applicationSignatureStatus')
+      .lean()
+      .exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.borrowerId !== borrowerId) {
+      throw new AppException(ErrorCode.ACCESS_DENIED);
+    }
+    return loan;
+  }
+
+  private assertMutable(loan: Pick<Loan, 'status' | 'applicationSignatureStatus'>) {
+    if (loan.status !== 'DRAFT' || loan.applicationSignatureStatus === 'SIGNED') {
+      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_STATE_INVALID);
+    }
+  }
+
+  private validateFile(file: Express.Multer.File | undefined): asserts file is Express.Multer.File {
+    if (!file?.buffer?.length || !ALLOWED_TYPES.has(file.mimetype)) {
+      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
+    }
+    if (file.buffer.length > this.maxSizeBytes || file.size > this.maxSizeBytes) {
+      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_TOO_LARGE);
+    }
+    const type = file.mimetype;
+    const buffer = file.buffer;
+    const validMagic =
+      (type === 'application/pdf' && buffer.subarray(0, 5).toString('ascii') === '%PDF-') ||
+      (type === 'image/jpeg' && buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
+      (type === 'image/png' && buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])));
+    if (!validMagic) throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
+  }
+
+  private async findUploaded(
+    loanId: string,
+    borrowerId: string | undefined,
+    documentId: string,
+  ) {
+    const query: Record<string, unknown> = {
+      loanId,
+      id: documentId,
+      status: DOCUMENT_STATUS,
+    };
+    if (borrowerId) query.borrowerId = borrowerId;
+    const document = await this.documents.findOne(query).lean().exec();
+    if (!document) throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_NOT_FOUND);
+    return document;
+  }
+
+  private async toView(document: any): Promise<LoanSupportingDocumentView> {
+    const viewUrl = document.status === DOCUMENT_STATUS
+      ? await this.storage.createLoanSupportingDocumentReadUrl(
+          document.storageObjectKey,
+          document.originalFileName,
+          document.mimeType,
+        )
+      : null;
+    return {
+      id: document.id,
+      loanId: document.loanId,
+      borrowerId: document.borrowerId,
+      documentType: document.documentType,
+      originalFileName: document.originalFileName,
+      mimeType: document.mimeType,
+      sizeBytes: document.sizeBytes,
+      status: document.status,
+      uploadedAt: document.uploadedAt ?? null,
+      deletedAt: document.deletedAt ?? null,
+      viewUrl,
+    };
+  }
+
+  private async writeAudit(
+    action: string,
+    actorUserId: string,
+    targetId: string,
+    metadata: Record<string, unknown>,
+  ) {
+    try {
+      await this.auditLogs.create({
+        action,
+        actorUserId,
+        result: 'SUCCESS',
+        targetId,
+        targetType: 'LOAN_SUPPORTING_DOCUMENT',
+        metadata,
+      });
+    } catch (error) {
+      this.logger.warn(`Unable to write supporting-document audit for ${targetId}`, error);
+    }
+  }
+}

@@ -39,6 +39,84 @@ export type ApiContract = {
   createdAt: string;
 };
 
+export type ApiLoanApplicationContract = {
+  id: string;
+  loanId: string;
+  version: number;
+  status: 'PENDING' | 'ACTIVE';
+  documentHash: string;
+  documentMimeType: string;
+  documentUrl: string;
+  generatedAt: string;
+  previewFingerprint: string;
+  signedAt: string | null;
+  signatureMethod: 'HANDWRITTEN' | 'SMART_CA' | null;
+  signedContractVersion?: number | null;
+  signedContractHash?: string | null;
+  smartCaTransactionId?: string | null;
+  smartCaProviderTransactionId?: string | null;
+  smartCaCertificateStatus?: 'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null;
+};
+
+export type LoanApplicationSignatureMethod = 'HANDWRITTEN' | 'SMART_CA';
+
+export type ApiSmartCaSigningTransaction = {
+  transactionId: string;
+  providerTransactionId: string;
+  provider: 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';
+  environment: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
+  status: 'CREATED' | 'PENDING_USER_CONFIRMATION' | 'SIGNED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
+  contractId: string;
+  contractVersion: number;
+  contractHash: string;
+  expiresAt: string;
+  signedAt: string | null;
+  certificateEnvironment: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
+  certificateStatus: 'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null;
+};
+
+export type ApiLoanApplicationReview = {
+  borrower: {
+    fullName: string;
+    citizenIdMasked: string;
+    phoneNumber: string;
+  };
+  contract: ApiLoanApplicationContract;
+  loan: {
+    id: string;
+    amount: number;
+    annualInterestRate: number;
+    currency: string;
+    purpose: string;
+    status: string;
+    termMonths: number;
+  };
+};
+
+export type ApiLoanSupportingDocument = {
+  id: string;
+  loanId: string;
+  borrowerId: string;
+  documentType: 'PURPOSE_SUPPORTING_DOCUMENT';
+  originalFileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: 'UPLOADED' | 'DELETED';
+  uploadedAt: string | null;
+  deletedAt: string | null;
+  viewUrl: string | null;
+};
+
+export type LocalLoanSupportingDocument = {
+  localId: string;
+  uri: string;
+  name: string;
+  size: number;
+  mimeType: string;
+  status?: 'PENDING' | 'UPLOADING' | 'UPLOADED' | 'FAILED';
+  error?: string;
+};
+
 export type ApiOfficialRepaymentSchedule = {
   principal: number;
   totalInterest: number;
@@ -67,6 +145,8 @@ export type ApiLoanProduct = {
   id: number;
   name: string;
   shortName: string;
+  purposeCategory?: string | null;
+  loanIntent?: string | null;
   description?: string;
   currency: { code: string; name: string; decimalPlaces: number };
   principal: { default: number; min?: number; max?: number };
@@ -263,12 +343,61 @@ export const financeApi = {
     body: JSON.stringify({ previewFingerprint }),
     method: 'POST',
   }),
+  loanApplicationReview: (loanId: string) => request<ApiLoanApplicationReview>(`/api/v1/borrower/loans/${loanId}/review`),
+  supportingDocuments: (loanId: string) => request<ApiLoanSupportingDocument[]>(`/api/v1/borrower/loans/${loanId}/supporting-documents`),
+  uploadSupportingDocument: async (
+    loanId: string,
+    document: Pick<LocalLoanSupportingDocument, 'uri' | 'name' | 'mimeType'>,
+  ) => {
+    const form = new FormData();
+    form.append('file', {
+      uri: document.uri,
+      name: document.name,
+      type: document.mimeType,
+    } as unknown as Blob);
+    return request<ApiLoanSupportingDocument>(`/api/v1/borrower/loans/${loanId}/supporting-documents`, {
+      body: form,
+      method: 'POST',
+    });
+  },
+  deleteSupportingDocument: (loanId: string, documentId: string) => request<{ id: string; status: 'DELETED' }>(`/api/v1/borrower/loans/${loanId}/supporting-documents/${documentId}`, {
+    method: 'DELETE',
+  }),
+  ensureLoanApplicationContract: (loanId: string) => request<ApiLoanApplicationContract>(`/api/v1/borrower/loans/${loanId}/application-contract`, {
+    method: 'POST',
+  }),
+  getLoanApplicationContract: (loanId: string) => request<ApiLoanApplicationContract>(`/api/v1/borrower/loans/${loanId}/application-contract`),
+  loanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/borrower/loans/${loanId}/application-contract/content`, {
+    method: 'GET',
+  }),
+  createSmartCaSigningTransaction: (loanId: string, contractId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {
+    body: JSON.stringify({ contractId }),
+    method: 'POST',
+  }),
+  getSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`),
+  confirmSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}/confirm`, {
+    method: 'POST',
+  }),
+  signLoanApplicationContract: (
+    loanId: string,
+    contractId: string,
+    input: {
+      consentAccepted: boolean;
+      signatureMethod: LoanApplicationSignatureMethod;
+      transactionId?: string;
+      providerTransactionId?: string;
+      signatureData?: string;
+    },
+  ) => request<ApiLoanApplicationContract>(`/api/v1/borrower/loans/${loanId}/application-contract/sign`, {
+    body: JSON.stringify({ ...input, contractId }),
+    method: 'POST',
+  }),
   getContract: (loanId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract`),
   createContract: (loanId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract`, {
     method: 'POST',
   }),
-  signContract: (loanId: string, smartOtp: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract/sign`, {
-    body: JSON.stringify({ smartOtp }),
+  signContract: (loanId: string, transactionId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract/sign`, {
+    body: JSON.stringify({ transactionId }),
     method: 'POST',
   }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
@@ -303,15 +432,24 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
 
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof FinanceApiError) {
+    if (error.code === 'SMART_CA_TRANSACTION_NOT_FOUND') return 'SmartCA signing transaction was not found.';
+    if (error.code === 'SMART_CA_TRANSACTION_EXPIRED') return 'SmartCA signing transaction has expired. Start again.';
+    if (error.code === 'SMART_CA_TRANSACTION_NOT_SIGNED') return 'Confirm the SmartCA signing transaction first.';
+    if (error.code === 'SMART_CA_CONTRACT_MISMATCH') return 'The SmartCA transaction does not match the current contract.';
+    if (error.code === 'SMART_CA_PROVIDER_UNAVAILABLE' || error.code === 'SMART_CA_NOT_CONFIGURED') return 'SmartCA is temporarily unavailable.';
     if (error.code === 'BANK_NOT_SUPPORTED') return 'Ngân hàng mô phỏng này chưa được hỗ trợ.';
     if (error.code === 'BANK_SAVINGS_PRODUCT_NOT_FOUND') return 'Tài khoản HD Bank mô phỏng chưa sẵn sàng. Vui lòng thử lại sau.';
     if (error.code === 'BANK_ACCOUNT_ACTIVATION_FAILED' || error.code === 'BANK_ACCOUNT_LINK_FAILED') return 'Không thể liên kết tài khoản ngân hàng mô phỏng. Vui lòng thử lại.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
+    if (error.code === 'LOAN_DOCUMENT_UNAVAILABLE') return 'The contract document is temporarily unavailable. Please try again.';
     if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';
-    if (error.status >= 400) return 'The request could not be completed. Please check the details and try again.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
     if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';
     if (error.code === 'SMART_OTP_LOCKED') return 'Smart OTP đang tạm khóa do nhập sai quá nhiều lần.';
+    if (error.code === 'CONTRACT_ALREADY_SIGNED') return 'Hợp đồng này đã được ký.';
+    if (error.code === 'SIGNATURE_METHOD_INVALID') return 'Phương thức ký không hợp lệ.';
+    if (error.code === 'SIGNATURE_UPLOAD_FAILED' || error.code === 'SIGNATURE_CAPTURE_FAILED') return 'Không thể lưu chữ ký. Vui lòng thử lại.';
+    if (error.status >= 400) return 'The request could not be completed. Please check the details and try again.';
     if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     if (error.status === 403) return 'Tài khoản không có quyền xem dữ liệu này.';
     if (error.status === 0) return 'Chưa cấu hình địa chỉ API cho ứng dụng.';

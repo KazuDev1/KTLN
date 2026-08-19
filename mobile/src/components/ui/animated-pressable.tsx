@@ -5,6 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 type AnimatedPressableProps = Omit<PressableProps, 'children' | 'style'> & {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  containerStyle?: StyleProp<ViewStyle>;
   pressedOpacity?: number;
   scaleTo?: number;
 };
@@ -18,6 +19,7 @@ export function AnimatedPressable({
   pressedOpacity = 0.82,
   scaleTo = 0.985,
   style,
+  containerStyle,
   ...props
 }: AnimatedPressableProps) {
   const pressed = useSharedValue(0);
@@ -27,7 +29,7 @@ export function AnimatedPressable({
   }));
 
   return (
-    <Animated.View style={[{ width: '100%' }, animatedStyle]}>
+    <Animated.View style={[{ width: '100%' }, containerStyle, animatedStyle]}>
       <Pressable
         {...props}
         disabled={disabled}

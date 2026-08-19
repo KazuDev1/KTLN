@@ -31,12 +31,27 @@ export const integrationsConfig = registerAs('integrations', () => ({
   ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
   identityProvider: process.env.IDENTITY_PROVIDER ?? 'development',
+  smartCaBaseUrl: process.env.SMART_CA_BASE_URL,
+  smartCaCallbackUrl: process.env.SMART_CA_CALLBACK_URL,
+  smartCaClientId: process.env.SMART_CA_CLIENT_ID,
+  smartCaClientSecret: process.env.SMART_CA_CLIENT_SECRET,
+  smartCaEnvironment: process.env.SMART_CA_ENVIRONMENT ?? 'development',
+  smartCaProvider: process.env.SMART_CA_PROVIDER ?? 'mock',
 }));
 
 export const storageConfig = registerAs('storage', () => ({
   accessKey: process.env.MINIO_ACCESS_KEY,
   endpoint: process.env.MINIO_ENDPOINT,
+  contractBucket: process.env.MINIO_CONTRACT_BUCKET ?? 'loan-contract-private',
   ekycBucket: process.env.MINIO_EKYC_BUCKET ?? 'ekyc-private',
+  supportingDocumentBucket:
+    process.env.MINIO_LOAN_DOCUMENT_BUCKET ?? 'loan-document-private',
+  maxSupportingDocumentSizeBytes: Number(
+    process.env.LOAN_SUPPORTING_DOCUMENT_MAX_SIZE_BYTES ?? 10 * 1024 * 1024,
+  ),
+  maxSupportingDocuments: Number(
+    process.env.LOAN_SUPPORTING_DOCUMENT_MAX_FILES ?? 5,
+  ),
   maxEkycFileSizeBytes: Number(
     process.env.EKYC_MAX_FILE_SIZE_BYTES ?? 10 * 1024 * 1024,
   ),

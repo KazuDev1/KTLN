@@ -28,9 +28,23 @@ import { BlockchainModule } from '@modules/blockchain/blockchain.module';
 import { EkycModule } from '@modules/ekyc/ekyc.module';
 import { BorrowerCreditHistoryDerivationService } from './borrower-credit-history-derivation.service';
 import { StaffUser, StaffUserSchema } from '@modules/staff/schemas/staff-user.schema';
+import {
+  LoanSupportingDocument,
+  LoanSupportingDocumentSchema,
+} from './schemas/loan-supporting-document.schema';
+import {
+  LoanSupportingDocumentController,
+  StaffLoanSupportingDocumentController,
+} from './loan-supporting-document.controller';
+import { LoanSupportingDocumentService } from './loan-supporting-document.service';
 
 @Module({
-  controllers: [LoanController, StaffLoanController],
+  controllers: [
+    LoanController,
+    StaffLoanController,
+    LoanSupportingDocumentController,
+    StaffLoanSupportingDocumentController,
+  ],
   exports: [LoanService, ReducingBalanceService],
   imports: [
     AuthModule,
@@ -48,12 +62,17 @@ import { StaffUser, StaffUserSchema } from '@modules/staff/schemas/staff-user.sc
       { name: Payment.name, schema: PaymentSchema },
       { name: EkycProfile.name, schema: EkycProfileSchema },
       { name: StaffUser.name, schema: StaffUserSchema },
+      {
+        name: LoanSupportingDocument.name,
+        schema: LoanSupportingDocumentSchema,
+      },
     ]),
   ],
   providers: [
     LoanService,
     ReducingBalanceService,
     BorrowerCreditHistoryDerivationService,
+    LoanSupportingDocumentService,
   ],
 })
 export class LoanModule {}

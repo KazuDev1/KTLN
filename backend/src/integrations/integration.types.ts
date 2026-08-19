@@ -259,6 +259,55 @@ export interface EkycProviderClient {
   }>;
 }
 
+export type SmartCaTransactionStatus =
+  | 'CREATED'
+  | 'PENDING_USER_CONFIRMATION'
+  | 'SIGNED'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'EXPIRED';
+
+export type SmartCaProviderName = 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';
+export type SmartCaEnvironment = 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
+
+export interface SmartCaSigningTransactionInput {
+  action: 'LOAN_APPLICATION_SIGN';
+  borrowerId: string;
+  contractHash: string;
+  contractId: string;
+  contractVersion: number;
+  loanId: string;
+}
+
+export interface SmartCaSigningTransactionResult {
+  certificateEnvironment: SmartCaEnvironment;
+  certificateIssuer?: string | null;
+  certificateSerial?: string | null;
+  certificateStatus?: 'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null;
+  certificateSubject?: string | null;
+  environment: SmartCaEnvironment;
+  expiresAt: Date;
+  provider: SmartCaProviderName;
+  providerTransactionId: string;
+  signatureValueReference?: string | null;
+  signedAt?: Date | null;
+  status: SmartCaTransactionStatus;
+}
+
+export interface SmartCaSigningProvider {
+  readonly environment: SmartCaEnvironment;
+  readonly name: SmartCaProviderName;
+  cancelSigningTransaction?(providerTransactionId: string): Promise<SmartCaSigningTransactionResult>;
+  confirmSigningTransaction?(providerTransactionId: string): Promise<SmartCaSigningTransactionResult>;
+  createSigningTransaction(
+    input: SmartCaSigningTransactionInput,
+  ): Promise<SmartCaSigningTransactionResult>;
+  getSigningTransaction(
+    providerTransactionId: string,
+  ): Promise<SmartCaSigningTransactionResult>;
+}
+
 export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');
 export const FINERACT_CLIENT = Symbol('FINERACT_CLIENT');
 export const EKYC_PROVIDER = Symbol('EKYC_PROVIDER');
+export const SMART_CA_SIGNING_PROVIDER = Symbol('SMART_CA_SIGNING_PROVIDER');

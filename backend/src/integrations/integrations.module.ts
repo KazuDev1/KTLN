@@ -18,7 +18,10 @@ import {
   EKYC_PROVIDER,
   FINERACT_CLIENT,
   IDENTITY_PROVIDER,
+  SMART_CA_SIGNING_PROVIDER,
 } from './integration.types';
+import { MockSmartCaSigningProvider } from './mock-smart-ca-signing.provider';
+import { VnptSmartCaSigningProvider } from './smart-ca-signing.provider';
 
 @Module({})
 export class IntegrationsModule {
@@ -29,6 +32,7 @@ export class IntegrationsModule {
         FINERACT_CLIENT,
         EKYC_PROVIDER,
         CREDIT_SCORING_PORT,
+        SMART_CA_SIGNING_PROVIDER,
         KeycloakAccessTokenService,
         ObjectStorageService,
       ],
@@ -42,6 +46,8 @@ export class IntegrationsModule {
         RemoteEkycProviderClient,
         DevelopmentCreditScoringAdapter,
         HttpCreditScoringAdapter,
+        MockSmartCaSigningProvider,
+        VnptSmartCaSigningProvider,
         ObjectStorageService,
         {
           inject: [
@@ -117,6 +123,21 @@ export class IntegrationsModule {
               `Unsupported credit scoring provider: ${provider ?? '<unset>'}`,
             );
           },
+        },
+        {
+          inject: [
+            ConfigService,
+            MockSmartCaSigningProvider,
+            VnptSmartCaSigningProvider,
+          ],
+          provide: SMART_CA_SIGNING_PROVIDER,
+          useFactory: (
+            config: ConfigService,
+            mock: MockSmartCaSigningProvider,
+            vnpt: VnptSmartCaSigningProvider,
+          ) => config.get<string>('integrations.smartCaProvider') === 'vnpt'
+            ? vnpt
+            : mock,
         },
       ],
     };

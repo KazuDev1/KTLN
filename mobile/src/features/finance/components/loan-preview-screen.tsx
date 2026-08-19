@@ -1,4 +1,4 @@
-import { Calendar, Landmark, Percent, Banknote, CreditCard, TrendingUp, CircleAlert, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { Calendar, Landmark, Percent, Banknote, CreditCard, TrendingUp, CircleAlert } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, Image } from 'react-native';
@@ -8,7 +8,14 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { GradientHeader } from '@/features/finance/components/account-screens';
-import { apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
+import {
+  apiErrorMessage,
+  financeApi,
+  useFinanceResource,
+  type ApiRepaymentPreview,
+  type CreateLoanDraftRequest,
+  type LocalLoanSupportingDocument,
+} from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -27,6 +34,10 @@ export function LoanPreviewScreen() {
     purpose,
     requestedInterestRate,
     termMonths,
+    preview: serializedPreview,
+    previewInput: serializedPreviewInput,
+    supportingDocuments: serializedSupportingDocuments,
+    step,
   } = useLocalSearchParams<{
     amount?: string;
     loanIntent?: string;
@@ -34,6 +45,10 @@ export function LoanPreviewScreen() {
     purpose?: string;
     requestedInterestRate?: string;
     termMonths?: string;
+    preview?: string;
+    previewInput?: string;
+    supportingDocuments?: string;
+    step?: string;
   }>();
   const previewInput = useMemo(() => {
     if (!loanProductId || !amount || !termMonths || !requestedInterestRate || !loanIntent) return null;
@@ -55,21 +70,70 @@ export function LoanPreviewScreen() {
     }
     return parsed;
   }, [amount, loanIntent, loanProductId, purpose, requestedInterestRate, termMonths]);
+  const cachedPreview = useMemo<ApiRepaymentPreview | null>(() => {
+    if (typeof serializedPreview !== 'string') return null;
+    try {
+      return JSON.parse(serializedPreview) as ApiRepaymentPreview;
+    } catch {
+      return null;
+    }
+  }, [serializedPreview]);
+  const cachedPreviewInput = useMemo<Omit<CreateLoanDraftRequest, 'previewFingerprint'> | null>(() => {
+    if (typeof serializedPreviewInput !== 'string') return null;
+    try {
+      return JSON.parse(serializedPreviewInput) as Omit<CreateLoanDraftRequest, 'previewFingerprint'>;
+    } catch {
+      return null;
+    }
+  }, [serializedPreviewInput]);
+  const initialSupportingDocuments = useMemo<LocalLoanSupportingDocument[]>(() => {
+    if (typeof serializedSupportingDocuments !== 'string') return [];
+    try {
+      const parsed = JSON.parse(serializedSupportingDocuments) as LocalLoanSupportingDocument[];
+      return Array.isArray(parsed) ? parsed.map((document) => ({ ...document, status: 'PENDING' as const })) : [];
+    } catch {
+      return [];
+    }
+  }, [serializedSupportingDocuments]);
+  const isDetailsScreen = step === '2' || Boolean(serializedPreview);
+  const previewTitle = `${t('finance.loanPreview.title')} ${isDetailsScreen ? '2/2' : '1/2'}`;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
-  const [isTableExpanded, setIsTableExpanded] = useState(true);
+  const [supportingDocuments, setSupportingDocuments] = useState<LocalLoanSupportingDocument[]>(initialSupportingDocuments);
   const submitLockRef = useRef(false);
+
+  const uploadSupportingDocuments = async (loanId: string): Promise<boolean> => {
+    const pending = supportingDocuments.filter((document) => document.status !== 'UPLOADED');
+    if (!pending.length) return true;
+    let failed = false;
+    for (const document of pending) {
+      setSupportingDocuments((current) => current.map((item) => item.localId === document.localId ? { ...item, status: 'UPLOADING', error: undefined } : item));
+      try {
+        await financeApi.uploadSupportingDocument(loanId, document);
+        setSupportingDocuments((current) => current.map((item) => item.localId === document.localId ? { ...item, status: 'UPLOADED', error: undefined } : item));
+      } catch (reason) {
+        failed = true;
+        setSupportingDocuments((current) => current.map((item) => item.localId === document.localId ? { ...item, status: 'FAILED', error: apiErrorMessage(reason) } : item));
+      }
+    }
+    return !failed;
+  };
   
   const resource = useFinanceResource(useCallback(() => {
+    if (isDetailsScreen) {
+      return cachedPreview
+        ? Promise.resolve(cachedPreview)
+        : Promise.reject(new Error('Missing loan repayment preview'));
+    }
     if (!previewInput) return Promise.reject(new Error('Missing loan preview input'));
     return financeApi.previewRepaymentFromInput(previewInput);
-  }, [previewInput]));
+  }, [cachedPreview, isDetailsScreen, previewInput]));
 
   if (resource.loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <StatusBar style="light" />
-        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={t('finance.loanPreview.title')} onBack={() => router.back()} />
+        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={previewTitle} onBack={() => router.back()} />
         <LoadingState />
       </View>
     );
@@ -78,7 +142,7 @@ export function LoanPreviewScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <StatusBar style="light" />
-        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={t('finance.loanPreview.title')} onBack={() => router.back()} />
+        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={previewTitle} onBack={() => router.back()} />
         <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} />
       </View>
     );
@@ -87,13 +151,14 @@ export function LoanPreviewScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <StatusBar style="light" />
-        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={t('finance.loanPreview.title')} onBack={() => router.back()} />
+        <GradientHeader subtitle={t('finance.loanPreview.subtitle')} title={previewTitle} onBack={() => router.back()} />
         <EmptyState message="Không thể tải dự toán." title="Lỗi" />
       </View>
     );
   }
 
   const preview = resource.data;
+  const activePreviewInput = isDetailsScreen ? cachedPreviewInput : previewInput;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -101,7 +166,7 @@ export function LoanPreviewScreen() {
 
       <GradientHeader
         subtitle={t('finance.loanPreview.subtitle')}
-        title={t('finance.loanPreview.title')}
+        title={previewTitle}
         onBack={() => router.back()}
       />
 
@@ -115,6 +180,7 @@ export function LoanPreviewScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={{ width: '100%', maxWidth: 440, gap: 6 }}>
+          {!isDetailsScreen ? (
           <StyledCard 
             title={t('finance.loanPreview.loanOverview')}
             subtitle={t('finance.loanPreview.basicInfo')}
@@ -208,7 +274,9 @@ export function LoanPreviewScreen() {
               isLast
             />
           </StyledCard>
+          ) : null}
 
+          {isDetailsScreen ? (
           <StyledCard 
             title={`Chi tiết ${preview.numberOfRepayments} kỳ`}
             subtitle="Lịch thanh toán dự kiến"
@@ -218,19 +286,8 @@ export function LoanPreviewScreen() {
                 style={{ height: 26, width: 26 }}
               />
             }
-            onHeaderPress={() => setIsTableExpanded(!isTableExpanded)}
-            rightAction={
-              <View style={{ padding: 4 }}>
-                {isTableExpanded ? (
-                  <ChevronUp color="#6B7280" size={20} />
-                ) : (
-                  <ChevronDown color="#6B7280" size={20} />
-                )}
-              </View>
-            }
           >
-            {isTableExpanded ? (
-              <>
+            <>
                 {/* Table Header */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border, marginBottom: 2 }}>
                   <AppText color="mutedForeground" style={{ width: 36, fontSize: typography.fontSize.xs, fontWeight: '700' }} variant="caption">
@@ -279,10 +336,12 @@ export function LoanPreviewScreen() {
                     )}
                   </View>
                 ))}
-              </>
-            ) : null}
+            </>
           </StyledCard>
+          ) : null}
 
+          {isDetailsScreen ? (
+          <>
           {submitError ? (
             <View style={{ backgroundColor: `${theme.destructive}15`, padding: 10, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
               <CircleAlert color={theme.destructive} size={16} />
@@ -295,13 +354,13 @@ export function LoanPreviewScreen() {
               disabled={submitting} 
               loading={submitting} 
               onPress={async () => {
-                if (!preview || submitLockRef.current) return;
+                if (!preview || !activePreviewInput || submitLockRef.current) return;
                 submitLockRef.current = true;
                 setSubmitting(true);
                 setSubmitError(undefined);
                 try {
                   const draft = await financeApi.createLoanDraft({
-                    ...previewInput!,
+                    ...activePreviewInput,
                     previewFingerprint: preview.previewFingerprint,
                   });
                   if (draft.status !== 'DRAFT') {
@@ -312,11 +371,15 @@ export function LoanPreviewScreen() {
                     );
                     return;
                   }
-                  await financeApi.submitLoanDraft(
-                    draft.id,
-                    preview.previewFingerprint,
-                  );
-                  router.replace('/(app)/(tabs)/loans');
+                  if (!(await uploadSupportingDocuments(draft.id))) {
+                    setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed' as any));
+                    return;
+                  }
+                  await financeApi.ensureLoanApplicationContract(draft.id);
+                  router.replace({
+                    pathname: '/(app)/loans/review',
+                    params: { loanId: draft.id },
+                  });
                 } catch (reason: any) {
                   if (reason?.code === 'LOAN_PREVIEW_STALE') {
                     setSubmitError('Điều khoản sản phẩm đã thay đổi. Vui lòng xem lại lịch trả nợ dự kiến.');
@@ -331,9 +394,33 @@ export function LoanPreviewScreen() {
               }}
               textStyle={{ fontSize: 13 }}
             >
-              Nộp yêu cầu vay
+              {supportingDocuments.some((document) => document.status === 'FAILED')
+                ? t('finance.loanPreview.supportingDocumentsRetry' as any)
+                : t('finance.loanPreview.reviewApplication' as any)}
             </AppButton>
           </View>
+          </>
+          ) : (
+          <View style={{ marginTop: 10 }}>
+            <AppButton
+              onPress={() => {
+                if (!preview || !previewInput) return;
+                router.push({
+                  pathname: '/loans/preview-details',
+                  params: {
+                    step: '2',
+                    preview: JSON.stringify(preview),
+                    previewInput: JSON.stringify(previewInput),
+                    supportingDocuments: JSON.stringify(supportingDocuments),
+                  },
+                });
+              }}
+              textStyle={{ fontSize: 13 }}
+            >
+              {t('finance.loanPreview.next' as any)}
+            </AppButton>
+          </View>
+          )}
         </View>
       </ScrollView>
     </View>
