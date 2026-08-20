@@ -13,6 +13,7 @@ import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
 import { LoanService } from '@modules/loan/loan.service';
 import { User } from '@modules/users/schemas/user.schema';
+import { LoanSupportingDocument } from '@modules/loan/schemas/loan-supporting-document.schema';
 
 import { ContractService } from './contract.service';
 import { Contract } from './schemas/contract.schema';
@@ -30,6 +31,7 @@ describe('ContractService SmartCA signing', () => {
   let loanModel: any;
   let userModel: any;
   let ekycModel: any;
+  let supportingDocumentModel: any;
   let auditModel: any;
   let storage: any;
   let provider: any;
@@ -114,6 +116,7 @@ describe('ContractService SmartCA signing', () => {
     loanModel = { findOne: jest.fn(), findOneAndUpdate: jest.fn() };
     userModel = { findOne: jest.fn() };
     ekycModel = { findOne: jest.fn() };
+    supportingDocumentModel = { find: jest.fn() };
     auditModel = { create: jest.fn().mockResolvedValue(undefined) };
     storage = {
       uploadLoanContractPdf: jest.fn(),
@@ -151,6 +154,7 @@ describe('ContractService SmartCA signing', () => {
         { provide: getModelToken(Loan.name), useValue: loanModel },
         { provide: getModelToken(User.name), useValue: userModel },
         { provide: getModelToken(EkycProfile.name), useValue: ekycModel },
+        { provide: getModelToken(LoanSupportingDocument.name), useValue: supportingDocumentModel },
         { provide: getModelToken(AuditLog.name), useValue: auditModel },
         { provide: TransactionManagerService, useValue: {} },
         { provide: SMART_CA_SIGNING_PROVIDER, useValue: provider },

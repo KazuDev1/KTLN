@@ -22,6 +22,10 @@ import {
 import { Loan, LoanSchema } from '@modules/loan/schemas/loan.schema';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
 import { IntegrationsModule } from '@integrations/integrations.module';
+import {
+  LoanSupportingDocument,
+  LoanSupportingDocumentSchema,
+} from '@modules/loan/schemas/loan-supporting-document.schema';
 
 @Module({
   controllers: [ContractController],
@@ -33,11 +37,18 @@ import { IntegrationsModule } from '@integrations/integrations.module';
     IntegrationsModule.register(),
     MongooseModule.forFeature([
       { name: Contract.name, schema: ContractSchema },
-      { name: SmartCaSigningTransaction.name, schema: SmartCaSigningTransactionSchema },
+      {
+        name: SmartCaSigningTransaction.name,
+        schema: SmartCaSigningTransactionSchema,
+      },
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: EkycProfile.name, schema: EkycProfileSchema },
       { name: Loan.name, schema: LoanSchema },
       { name: User.name, schema: UserSchema },
+      {
+        name: LoanSupportingDocument.name,
+        schema: LoanSupportingDocumentSchema,
+      },
     ]),
   ],
   providers: [ContractService],

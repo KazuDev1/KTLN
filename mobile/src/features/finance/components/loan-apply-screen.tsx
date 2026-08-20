@@ -7,7 +7,6 @@ import {
   Landmark,
   Plus,
   Sparkles,
-  ShieldAlert,
   ShieldCheck,
   XCircle,
 } from 'lucide-react-native';
@@ -512,31 +511,6 @@ export function LoanApplyScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-            {/* Top Warning Banner */}
-            <View
-              style={{
-                alignItems: 'center',
-                backgroundColor: `${theme.destructive}15`,
-                borderColor: `${theme.destructive}40`,
-                borderRadius: 16,
-                borderWidth: 1,
-                flexDirection: 'row',
-                gap: 12,
-                padding: 14,
-                width: '100%',
-              }}
-            >
-              <ShieldAlert color={theme.destructive} size={28} />
-              <View style={{ flex: 1 }}>
-                <AppText style={{ color: theme.destructive, fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
-                  Chưa đủ điều kiện đăng ký vay
-                </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 12, marginTop: 2 }} variant="caption">
-                  Tài khoản của bạn tạm thời chưa đáp ứng đủ điều kiện theo quy định P2P.
-                </AppText>
-              </View>
-            </View>
-
             {/* Card 1: Tiêu chí chưa đạt */}
             <View
               style={{
@@ -555,7 +529,7 @@ export function LoanApplyScreen() {
                   <XCircle color={theme.destructive} size={20} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: typography.fontSize.base + 2, fontWeight: '800' }} variant="bodyStrong">
                     Chi tiết tiêu chí chưa đạt
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
@@ -662,7 +636,7 @@ export function LoanApplyScreen() {
                   <Info color="#2563EB" size={20} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: typography.fontSize.base + 2, fontWeight: '800' }} variant="bodyStrong">
                     Các bước cần thực hiện
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">

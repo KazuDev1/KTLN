@@ -20,6 +20,7 @@
     "keycloak:realm": "powershell -NoProfile -ExecutionPolicy Bypass -File ./keycloak/import-p2p-lending-realm.ps1",
     "db:reset-dev": "ts-node -r tsconfig-paths/register scripts/reset-dev-db.ts",
     "db:wipe": "ts-node -r tsconfig-paths/register scripts/wipe-all-data.ts",
+    "dev:reset-all": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/reset-dev-environment.ps1",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",

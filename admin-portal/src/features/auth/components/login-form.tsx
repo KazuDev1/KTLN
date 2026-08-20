@@ -34,7 +34,7 @@ export function LoginForm() {
   } = useForm<LoginFormValues>({
     defaultValues: {
       email: "admin@p2p.local",
-      password: "P2pAdmin!2026#Review",
+      password: "@Test12345678",
       remember: false,
     },
     resolver: zodResolver(loginSchema),
