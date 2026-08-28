@@ -1,0 +1,126 @@
+"use client";
+
+import type { FormEvent, ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { Download, RefreshCw, Search, Upload } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { ImportExcelDialog } from "./import-excel-dialog";
+
+export function FilterCard({
+  children,
+  secondary,
+  onSubmit,
+  className,
+}: {
+  /** Row 1: search input + selects, laid out with the standard gaps. */
+  children: ReactNode;
+  /** Optional row 2 (date pickers, extra selects) rendered under a top border. */
+  secondary?: ReactNode;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+  className?: string;
+}) {
+  const body = (
+    <>
+      <div className="flex flex-wrap items-center gap-3">{children}</div>
+      {secondary ? (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-border pt-2.5">{secondary}</div>
+      ) : null}
+    </>
+  );
+  return (
+    <Card className={cn("shrink-0", className)}>
+      <CardContent className="p-4">
+        {onSubmit ? <form onSubmit={onSubmit}>{body}</form> : body}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function FilterSearch({
+  value,
+  onChange,
+  placeholder,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  label: string;
+}) {
+  return (
+    <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
+      <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <Input
+        aria-label={label}
+        className="w-full pl-9"
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        value={value}
+      />
+    </div>
+  );
+}
+
+export function RefreshToolbarButton({ loading, onClick }: { loading: boolean; onClick: () => void }) {
+  const t = useTranslations("common");
+  return (
+    <Button className="gap-1.5" disabled={loading} onClick={onClick} size="sm" type="button" variant="outline">
+      <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+      {t("actions.refresh")}
+    </Button>
+  );
+}
+
+export function ExportExcelButton({
+  onClick,
+  disabled,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  const t = useTranslations("common");
+  return (
+    <Button className="gap-1.5" disabled={disabled} onClick={onClick} size="sm" type="button" variant="outline">
+      <Download className="h-3.5 w-3.5" />
+      {t("actions.exportExcel")}
+    </Button>
+  );
+}
+
+export function ImportExcelButton({
+  templateFilename,
+  templateSheet,
+  templateHeaders,
+  sampleRow,
+  entityLabel,
+  onImport,
+}: {
+  templateFilename: string;
+  templateSheet: string;
+  templateHeaders: string[];
+  sampleRow?: (string | number)[];
+  entityLabel: string;
+  onImport?: (rows: string[][]) => Promise<{ created: number; failed: number }>;
+}) {
+  const t = useTranslations("common");
+  return (
+    <>
+      <ImportExcelDialog
+        entityLabel={entityLabel}
+        onImport={onImport}
+        sampleRow={sampleRow}
+        templateFilename={templateFilename}
+        templateHeaders={templateHeaders}
+        templateSheet={templateSheet}
+      >
+        <Button className="gap-1.5" size="sm" type="button" variant="outline">
+          <Upload className="h-3.5 w-3.5" />
+          {t("actions.importExcel")}
+        </Button>
+      </ImportExcelDialog>
+    </>
+  );
+}

@@ -187,4 +187,3 @@ describe('AuthService registration', () => {
     expect(transactions.runInTransaction).not.toHaveBeenCalled();
   });
 });
-

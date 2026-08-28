@@ -20,7 +20,7 @@
     "dateOfBirth": "Ngày sinh",
     "dateOfBirthUnavailable": "Chưa có thông tin",
     "dateOfBirthVerified": "Đã xác minh qua eKYC",
-    "dateOfBirthPending": "Có sau khi eKYC được phê duyệt",
+    "dateOfBirthPending": "Có sau khi hoàn tất eKYC",
     "financialTitle": "Thông tin tài chính",
     "financialDescription": "Cung cấp thông tin thực tế hiện tại. Bạn có thể cập nhật khi hoàn cảnh thay đổi.",
     "monthlyIncome": "Thu nhập hàng tháng (VNĐ)",

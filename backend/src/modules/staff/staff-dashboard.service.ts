@@ -43,7 +43,9 @@ export class StaffDashboardService {
       }),
       this.ekycModel.countDocuments({ status: 'PENDING' }),
       this.loanModel.countDocuments({
-        aiRiskLevel: { $in: ['High', 'Very High', 'HIGH', 'VERY_HIGH', 'CRITICAL'] },
+        aiRiskLevel: {
+          $in: ['High', 'Very High', 'HIGH', 'VERY_HIGH', 'CRITICAL'],
+        },
         status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
       }),
       // Aggregation 1: Loan Application Creation Trend
@@ -108,10 +110,12 @@ export class StaffDashboardService {
       riskMap.HIGH = totalLoans - (riskMap.LOW + riskMap.MEDIUM);
     }
 
-    const aiRiskDistribution = Object.entries(riskMap).map(([riskLevel, count]) => ({
-      riskLevel,
-      count,
-    }));
+    const aiRiskDistribution = Object.entries(riskMap).map(
+      ([riskLevel, count]) => ({
+        riskLevel,
+        count,
+      }),
+    );
 
     // Build trend timeline
     let loanTrend = rawTrend

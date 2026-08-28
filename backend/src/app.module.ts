@@ -33,6 +33,8 @@ import { NotificationModule } from '@modules/notification/notification.module';
 import { PaymentModule } from '@modules/payment/payment.module';
 import { BankingModule } from '@modules/banking/banking.module';
 import { StaffModule } from '@modules/staff/staff.module';
+import { AuditLogModule } from '@modules/audit-log/audit-log.module';
+import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 
 @Module({
   imports: [
@@ -75,6 +77,8 @@ import { StaffModule } from '@modules/staff/staff.module';
     FineractModule,
     AiCreditModule,
     StaffModule,
+    AuditLogModule,
+    SystemSettingsModule,
   ],
   providers: [
     {

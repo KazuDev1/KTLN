@@ -61,13 +61,27 @@ export class PermissionService {
     }
   }
 
+  private computeCorePermissions(
+    status: EkycStatus,
+    roles: CustomerRoleCode[],
+  ): {
+    hasApprovedIdentity: boolean;
+    isBorrower: boolean;
+    isInvestor: boolean;
+  } {
+    return {
+      hasApprovedIdentity: status === 'APPROVED',
+      isBorrower: roles.includes('BORROWER'),
+      isInvestor: roles.includes('INVESTOR'),
+    };
+  }
+
   getPermissions(
     status: EkycStatus,
     roles: CustomerRoleCode[] = ['BORROWER', 'INVESTOR'],
   ): P2pFeaturePermissions {
-    const hasApprovedIdentity = status === 'APPROVED';
-    const isBorrower = roles.includes('BORROWER');
-    const isInvestor = roles.includes('INVESTOR');
+    const { hasApprovedIdentity, isBorrower, isInvestor } =
+      this.computeCorePermissions(status, roles);
 
     return {
       canAccessMarketplace: isInvestor,
@@ -85,29 +99,32 @@ export class PermissionService {
     status: EkycStatus,
     roles: CustomerRoleCode[],
   ): P2pPermission[] {
+    const { hasApprovedIdentity, isBorrower, isInvestor } =
+      this.computeCorePermissions(status, roles);
+
     const permissions: P2pPermission[] = [
       P2pPermission.CONTRACT_READ,
       P2pPermission.NOTIFICATION_READ,
     ];
-    if (roles.includes('BORROWER')) {
+    if (isBorrower) {
       permissions.push(
         P2pPermission.BORROWER_PROFILE_READ,
         P2pPermission.BORROWER_PROFILE_UPDATE,
       );
-      if (status === 'APPROVED') {
+      if (hasApprovedIdentity) {
         permissions.push(
           P2pPermission.BORROWER_LOAN_CREATE,
           P2pPermission.PAYMENT_CREATE,
         );
       }
     }
-    if (roles.includes('INVESTOR')) {
+    if (isInvestor) {
       permissions.push(
         P2pPermission.INVESTOR_PROFILE_READ,
         P2pPermission.INVESTOR_PROFILE_UPDATE,
         P2pPermission.LOAN_MARKETPLACE_READ,
       );
-      if (status === 'APPROVED') {
+      if (hasApprovedIdentity) {
         permissions.push(
           P2pPermission.INVESTMENT_CREATE,
           P2pPermission.PAYMENT_CREATE,

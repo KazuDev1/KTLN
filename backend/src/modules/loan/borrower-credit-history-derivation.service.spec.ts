@@ -5,9 +5,11 @@ describe('BorrowerCreditHistoryDerivationService', () => {
 
   function serviceFor(actualDisbursementDate: Date | null) {
     const query = {
-      exec: jest.fn().mockResolvedValue(
-        actualDisbursementDate ? { actualDisbursementDate } : null,
-      ),
+      exec: jest
+        .fn()
+        .mockResolvedValue(
+          actualDisbursementDate ? { actualDisbursementDate } : null,
+        ),
       lean: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       sort: jest.fn().mockReturnThis(),
@@ -37,12 +39,15 @@ describe('BorrowerCreditHistoryDerivationService', () => {
     ['one year ago', '2025-08-17T00:00:00.000Z', 2],
     ['two years ago', '2024-08-17T00:00:00.000Z', 2],
     ['five years ago', '2021-08-17T00:00:00.000Z', 5],
-  ])('derives %s with the two-year minimum', async (_label, startedAt, years) => {
-    const { service } = serviceFor(new Date(startedAt));
+  ])(
+    'derives %s with the two-year minimum',
+    async (_label, startedAt, years) => {
+      const { service } = serviceFor(new Date(startedAt));
 
-    await expect(service.derive('borrower-1', asOf)).resolves.toEqual({
-      source: 'INTERNAL_CREDIT_HISTORY',
-      years,
-    });
-  });
+      await expect(service.derive('borrower-1', asOf)).resolves.toEqual({
+        source: 'INTERNAL_CREDIT_HISTORY',
+        years,
+      });
+    },
+  );
 });

@@ -6,22 +6,26 @@ import { BorrowerProfile } from './modules/borrower/schemas/borrower-profile.sch
 
 async function bootstrap() {
   const app = await NestFactory.createApplicationContext(AppModule);
-  const profileModel = app.get<Model<BorrowerProfile>>(getModelToken(BorrowerProfile.name));
-  
+  const profileModel = app.get<Model<BorrowerProfile>>(
+    getModelToken(BorrowerProfile.name),
+  );
+
   const result = await profileModel.updateMany(
     {
       $or: [
         { creditScore: { $lt: 403 } },
         { creditScore: { $gt: 706 } },
-        { creditScore: null }
-      ]
+        { creditScore: null },
+      ],
     },
     {
-      $set: { creditScore: 500 }
-    }
+      $set: { creditScore: 500 },
+    },
   );
-  
-  console.log(`Migration completed. Modified ${result.modifiedCount} profiles.`);
+
+  console.log(
+    `Migration completed. Modified ${result.modifiedCount} profiles.`,
+  );
   await app.close();
 }
 

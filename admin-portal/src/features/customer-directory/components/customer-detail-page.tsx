@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { LoadingState } from "@/components/feedback/loading-state";
+import { DetailCardsSkeleton } from "@/components/feedback/skeleton-presets";
 import { PageContainer } from "@/components/layout/page-container";
 import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils";
@@ -322,7 +322,7 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
   useEffect(() => { void load(); }, [load]);
 
   if (!isStaff) return <PageContainer><ErrorState message={t("notAllowed")} /></PageContainer>;
-  if (loading && !data) return <PageContainer><LoadingState /></PageContainer>;
+  if (loading && !data) return <PageContainer><DetailCardsSkeleton /></PageContainer>;
   if (error) return <PageContainer><ErrorState message={error} onAction={() => void load()} actionLabel={t("detail.refresh")} /></PageContainer>;
   if (!data) return <PageContainer><EmptyState message={t("detail.noData")} /></PageContainer>;
 

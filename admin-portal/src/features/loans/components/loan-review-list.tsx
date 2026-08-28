@@ -26,7 +26,10 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AdminDatePicker } from "@/components/ui/date-picker";
+import { ImportExcelButton } from "@/components/toolbar/filter-card";
 import { useAuth } from "@/features/auth/auth-context";
+import { exportToExcel } from "@/lib/export-excel";
+import { getPaginationPages } from "@/lib/pagination";
 import {
   getLoanReviews,
   getLoanReviewSummary,
@@ -140,75 +143,34 @@ function TableSkeleton() {
   );
 }
 
-function getPaginationPages(current: number, total: number): (number | string)[] {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  if (current <= 4) {
-    return [1, 2, 3, 4, 5, "...", total];
-  }
-  if (current >= total - 3) {
-    return [1, "...", total - 4, total - 3, total - 2, total - 1, total];
-  }
-  return [1, "...", current - 1, current, current + 1, "...", total];
-}
-
-function exportLoanReviewsToExcel(items: LoanReviewItem[]) {
+function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => string) {
   if (!items || !items.length) {
     appToast.error({ title: "Không có dữ liệu để xuất Excel" });
     return;
   }
 
-  const BOM = "\uFEFF";
-  const headers = [
-    "STT",
-    "Mã hồ sơ",
-    "Người vay",
-    "Sản phẩm vay",
-    "Số tiền vay (VND)",
-    "Kỳ hạn (Tháng)",
-    "Mức rủi ro AI",
-    "Điểm rủi ro AI",
-    "Điểm tín dụng",
-    "Hạng tín dụng",
-    "Trạng thái hồ sơ",
-    "Ngày nộp",
-  ];
-
-  let csvContent = headers.join(",") + "\n";
-
-  items.forEach((item, index) => {
-    const row = [
+  exportToExcel(
+    `danh_sach_ho_so_vay_${new Date().toISOString().slice(0, 10)}`,
+    ["STT", "Mã hồ sơ", "Người vay", "Sản phẩm vay", "Số tiền vay (VND)", "Kỳ hạn (Tháng)", "Mức rủi ro AI", "Điểm rủi ro AI", "Điểm tín dụng", "Hạng tín dụng", "Trạng thái hồ sơ", "Ngày nộp"],
+    items.map((item, index) => [
       index + 1,
-      `"${item.id}"`,
-      `"${item.borrower?.fullName ?? ""}"`,
-      `"${formatProductName(item.product?.name, item.product?.id || item.loanProductId)}"`,
+      item.id,
+      item.borrower?.fullName ?? "",
+      formatProductName(item.product?.name, item.product?.id || item.loanProductId, t),
       item.amount ?? 0,
       item.termMonths ?? 0,
-      `"${item.aiRiskLevel ?? ""}"`,
+      item.aiRiskLevel ?? "",
       item.aiRiskScore ?? "",
       item.borrower?.creditScore ?? "",
-      `"${item.borrower?.creditRating ?? ""}"`,
-      `"${item.status ?? ""}"`,
-      `"${item.submittedAt ? new Date(item.submittedAt).toLocaleDateString("vi-VN") : ""}"`,
-    ];
-    csvContent += row.join(",") + "\n";
-  });
-
-  const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  const filename = `danh_sach_ho_so_vay_${new Date().toISOString().slice(0, 10)}.csv`;
-  link.setAttribute("href", url);
-  link.setAttribute("download", filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+      item.borrower?.creditRating ?? "",
+      item.status ?? "",
+      item.submittedAt ? new Date(item.submittedAt).toLocaleDateString("vi-VN") : "",
+    ]),
+  );
 
   appToast.success({
     title: "Xuất file Excel thành công",
-    description: `Đã lưu file ${filename} (${items.length} hồ sơ vay).`,
+    description: `Đã lưu file danh_sach_ho_so_vay (${items.length} hồ sơ vay).`,
   });
 }
 
@@ -445,12 +407,19 @@ export function LoanReviewList() {
                 variant="outline"
                 type="button"
                 disabled={loading || !data?.items.length}
-                onClick={() => exportLoanReviewsToExcel(data?.items ?? [])}
+                onClick={() => exportLoanReviewsToExcel(data?.items ?? [], t)}
                 className="gap-1.5"
               >
                 <Download className="h-3.5 w-3.5" />
                 {t("actions.exportExcel")}
               </Button>
+              <ImportExcelButton
+                entityLabel={t("title")}
+                sampleRow={["LN-2026-0001", "Nguyễn Văn A", "Vay tiêu dùng P2P", 50000000, 12, "LOW", 85, 700, "GOOD", "SUBMITTED", "23/08/2026"]}
+                templateFilename="mau_import_ho_so_vay"
+                templateHeaders={["Mã hồ sơ", "Người vay", "Sản phẩm vay", "Số tiền vay (VND)", "Kỳ hạn (Tháng)", "Mức rủi ro AI", "Điểm rủi ro AI", "Điểm tín dụng", "Hạng tín dụng", "Trạng thái hồ sơ", "Ngày nộp"]}
+                templateSheet="Hồ sơ vay"
+              />
             </div>
           </form>
         </CardContent>

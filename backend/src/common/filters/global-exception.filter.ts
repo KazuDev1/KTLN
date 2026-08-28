@@ -58,18 +58,20 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const errorCode = isAppException
       ? exception.code
-      : body?.error ??
+      : (body?.error ??
         body?.code ??
         this.mongoErrorCode(exception) ??
         (exception instanceof HttpException
           ? this.httpStatusCode(status)
-          : ErrorCatalog.INTERNAL_SERVER_ERROR.code);
+          : ErrorCatalog.INTERNAL_SERVER_ERROR.code));
     const safeMessage = isAppException
       ? body?.message
       : exception instanceof HttpException
-        ? body?.message ??
-          (typeof exceptionResponse === 'string' ? exceptionResponse : undefined) ??
-          this.mongoMessage(exception)
+        ? (body?.message ??
+          (typeof exceptionResponse === 'string'
+            ? exceptionResponse
+            : undefined) ??
+          this.mongoMessage(exception))
         : this.mongoMessage(exception);
 
     response.status(status).json({
@@ -85,10 +87,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   }
 
   private httpStatusCode(status: number): string {
-    return (
-      (HttpStatus[status] as string | undefined) ??
-      ErrorCatalog.INTERNAL_SERVER_ERROR.code
-    );
+    return HttpStatus[status] ?? ErrorCatalog.INTERNAL_SERVER_ERROR.code;
   }
 
   private mongoStatus(exception: unknown): number | undefined {

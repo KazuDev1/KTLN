@@ -1,0 +1,152 @@
+{
+  "actions": {
+    "refresh": "Làm mới"
+  },
+  "pagination": {
+    "summary": "Trang {page}/{totalPages} · {total} bản ghi",
+    "previous": "Trước",
+    "next": "Sau"
+  },
+  "investments": {
+    "title": "Đầu tư",
+    "description": "Toàn bộ lượt góp vốn của nhà đầu tư trên sàn, mới nhất trước.",
+    "error": "Không tải được danh sách đầu tư. Vui lòng thử lại.",
+    "empty": "Không có lượt đầu tư nào khớp bộ lọc.",
+    "kpis": {
+      "committedAmount": "Vốn đã cam kết",
+      "activeLoanCount": "Khoản vay đang nhận vốn",
+      "total": "Lượt đầu tư khớp bộ lọc"
+    },
+    "columns": {
+      "createdAt": "Thời điểm",
+      "investor": "Nhà đầu tư",
+      "loan": "Khoản vay",
+      "amount": "Số tiền",
+      "fundingProgress": "Tiến độ gọi vốn",
+      "status": "Trạng thái",
+      "blockchain": "Tx blockchain"
+    },
+    "filters": {
+      "search": "Tìm nhà đầu tư, khoản vay, tx…",
+      "status": "Trạng thái",
+      "allStatuses": "Tất cả trạng thái"
+    },
+    "status": {
+      "PENDING": "Chờ xác nhận",
+      "CONFIRMED": "Đã xác nhận",
+      "ACTIVE": "Đang hoạt động",
+      "COMPLETED": "Hoàn tất",
+      "CANCELLED": "Đã hủy",
+      "FAILED": "Thất bại"
+    }
+  },
+  "contracts": {
+    "title": "Hợp đồng",
+    "description": "Hồ sơ hợp đồng với trạng thái ký số SmartCA trên toàn hệ thống.",
+    "error": "Không tải được danh sách hợp đồng. Vui lòng thử lại.",
+    "empty": "Không có hợp đồng nào khớp bộ lọc.",
+    "kpis": {
+      "total": "Hợp đồng khớp bộ lọc",
+      "signed": "Đã ký (ACTIVE)",
+      "pending": "Chờ ký"
+    },
+    "columns": {
+      "createdAt": "Ngày tạo",
+      "borrower": "Người vay",
+      "loan": "Khoản vay",
+      "scope": "Phạm vi",
+      "version": "Phiên bản",
+      "status": "Trạng thái",
+      "signature": "Chữ ký",
+      "smartCa": "Tx SmartCA"
+    },
+    "filters": {
+      "search": "Tìm người vay, khoản vay, tx…",
+      "status": "Trạng thái",
+      "allStatuses": "Tất cả trạng thái",
+      "scope": "Phạm vi",
+      "allScopes": "Tất cả phạm vi"
+    },
+    "status": {
+      "PENDING": "Chờ ký",
+      "ACTIVE": "Đã ký",
+      "COMPLETED": "Hoàn tất",
+      "CANCELLED": "Đã hủy"
+    },
+    "scope": {
+      "APPLICATION": "Đề nghị vay",
+      "FUNDED": "Đã giải ngân"
+    },
+    "signature": {
+      "HANDWRITTEN": "Ký tay",
+      "SMART_CA": "SmartCA"
+    }
+  },
+  "payments": {
+    "title": "Thanh toán",
+    "description": "Trả nợ, chuyển tiền góp vốn và tất toán trên toàn hệ thống.",
+    "error": "Không tải được danh sách thanh toán. Vui lòng thử lại.",
+    "empty": "Không có thanh toán nào khớp bộ lọc.",
+    "kpis": {
+      "completedAmount": "Doanh số hoàn tất",
+      "completedCount": "Giao dịch hoàn tất",
+      "total": "Thanh toán khớp bộ lọc"
+    },
+    "columns": {
+      "createdAt": "Thời điểm",
+      "payer": "Người trả",
+      "loan": "Khoản vay",
+      "type": "Loại",
+      "amount": "Số tiền",
+      "breakdown": "Chi tiết",
+      "status": "Trạng thái",
+      "reference": "Tham chiếu"
+    },
+    "filters": {
+      "search": "Tìm người trả, khoản vay, tham chiếu…",
+      "status": "Trạng thái",
+      "allStatuses": "Tất cả trạng thái",
+      "type": "Loại",
+      "allTypes": "Tất cả loại"
+    },
+    "status": {
+      "PENDING": "Chờ xử lý",
+      "PROCESSING": "Đang xử lý",
+      "COMPLETED": "Hoàn tất",
+      "FAILED": "Thất bại",
+      "REVERSED": "Đảo chiêu"
+    },
+    "type": {
+      "REPAYMENT": "Trả nợ",
+      "INVESTMENT_FUNDING": "Góp vốn đầu tư",
+      "INVESTOR_RETURN": "Lợi nhuận nhà đầu tư",
+      "PENALTY": "Phạt",
+      "SETTLEMENT": "Tất toán"
+    },
+    "breakdown": {
+      "principal": "Gốc",
+      "interest": "Lãi",
+      "penalty": "Phạt"
+    }
+  },
+  "roles": {
+    "title": "Vai trò & quyền hạn",
+    "description": "Danh mục vai trò nhân viên kèm ma trận quyền được backend kiểm soát.",
+    "error": "Không tải được danh mục vai trò. Vui lòng thử lại.",
+    "p2pTitle": "Vai trò phía khách hàng",
+    "p2pDescription": "Vai trò gán cho người dùng ứng dụng di động; không có quyền nhân viên.",
+    "manageTitle": "Phân vai",
+    "manageDescription": "Việc gán vai trò cho từng nhân viên thực hiện tại mục Tài khoản nhân viên.",
+    "manageHint": "Mở Tài khoản nhân viên để đổi vai trò của thành viên.",
+    "back": "Quay lại",
+    "staffCount": "{count, plural, =0 {Chưa có NV} other {# nhân viên}}",
+    "activeStaffCount": "{count, plural, =0 {Không đang hoạt động} other {# đang hoạt động}}",
+    "kpis": {
+      "staffRoles": "Vai trò nhân viên",
+      "totalStaff": "Tài khoản nhân viên",
+      "permissions": "Quyền hạn"
+    },
+    "empty": "Không có vai trò nào khớp tìm kiếm.",
+    "search": "Tìm vai trò, quyền hạn…"
+  }
+}

@@ -19,7 +19,9 @@ export function purposeCategoryForLoanProduct(
   shortName: string | null | undefined,
 ): AiLoanIntent | null {
   if (!shortName) return null;
-  return PRODUCT_PURPOSE_CATEGORY[String(shortName).trim().toUpperCase()] ?? null;
+  return (
+    PRODUCT_PURPOSE_CATEGORY[String(shortName).trim().toUpperCase()] ?? null
+  );
 }
 
 export const loanProductPurposeCategory = PRODUCT_PURPOSE_CATEGORY;

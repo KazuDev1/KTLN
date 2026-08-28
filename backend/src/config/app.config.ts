@@ -9,7 +9,7 @@ export const appConfig = registerAs('app', () => ({
 }));
 
 export const authConfig = registerAs('auth', () => ({
-  jwtSecret: process.env.JWT_SECRET ?? 'local-development-jwt-secret',
+  jwtSecret: process.env.JWT_SECRET,
   registrationTestOtp: process.env.REGISTRATION_TEST_OTP ?? '123456',
   smartOtpEncryptionKey: process.env.SMART_OTP_ENCRYPTION_KEY,
 }));
@@ -29,8 +29,9 @@ export const integrationsConfig = registerAs('integrations', () => ({
     process.env.CREDIT_SCORING_PROVIDER ??
     (process.env.CREDIT_SCORING_API_URL ? 'http' : 'development'),
   ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
+  ekycWebhookSecret: process.env.EKYC_WEBHOOK_SECRET,
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
-  identityProvider: process.env.IDENTITY_PROVIDER ?? 'development',
+  identityProvider: process.env.IDENTITY_PROVIDER,
   smartCaBaseUrl: process.env.SMART_CA_BASE_URL,
   smartCaCallbackUrl: process.env.SMART_CA_CALLBACK_URL,
   smartCaClientId: process.env.SMART_CA_CLIENT_ID,

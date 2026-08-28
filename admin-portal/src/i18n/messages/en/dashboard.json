@@ -14,7 +14,9 @@
     "needsAttention": "Needs Attention",
     "loanTrend": "Loan Application Trend",
     "aiRisk": "AI Risk Distribution",
-    "loanStatus": "Loan Status Distribution"
+    "loanStatus": "Loan Status Distribution",
+    "noTrendData": "Not enough data yet for the trend chart.",
+    "noRiskData": "No AI-scored applications yet."
   },
   "attention": {
     "pendingReview": "Pending Review",

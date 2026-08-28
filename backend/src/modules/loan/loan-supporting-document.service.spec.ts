@@ -50,7 +50,9 @@ describe('LoanSupportingDocumentService', () => {
     auditLogs = { create: jest.fn().mockResolvedValue(true) };
     storage = {
       uploadLoanSupportingDocument: jest.fn().mockResolvedValue({}),
-      createLoanSupportingDocumentReadUrl: jest.fn().mockResolvedValue('https://minio.test/signed'),
+      createLoanSupportingDocumentReadUrl: jest
+        .fn()
+        .mockResolvedValue('https://minio.test/signed'),
       deleteLoanSupportingDocument: jest.fn().mockResolvedValue(undefined),
     };
     service = new LoanSupportingDocumentService(
@@ -59,11 +61,14 @@ describe('LoanSupportingDocumentService', () => {
       auditLogs,
       storage,
       {
-        get: jest.fn((key: string) => ({
-          'storage.maxSupportingDocuments': 5,
-          'storage.maxSupportingDocumentSizeBytes': 10 * 1024 * 1024,
-          'storage.supportingDocumentBucket': 'loan-document-private',
-        }[key])),
+        get: jest.fn(
+          (key: string) =>
+            ({
+              'storage.maxSupportingDocuments': 5,
+              'storage.maxSupportingDocumentSizeBytes': 10 * 1024 * 1024,
+              'storage.supportingDocumentBucket': 'loan-document-private',
+            })[key],
+        ),
       } as any,
     );
   });
@@ -72,32 +77,47 @@ describe('LoanSupportingDocumentService', () => {
     const result = await service.upload('loan-1', 'borrower-1', pdf);
 
     expect(storage.uploadLoanSupportingDocument).toHaveBeenCalledTimes(1);
-    expect(documents.create).toHaveBeenCalledWith(expect.objectContaining({
-      borrowerId: 'borrower-1',
-      documentType: 'PURPOSE_SUPPORTING_DOCUMENT',
-      loanId: 'loan-1',
-      mimeType: 'application/pdf',
-      status: 'UPLOADED',
-      storageBucket: 'loan-document-private',
-    }));
+    expect(documents.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        borrowerId: 'borrower-1',
+        documentType: 'PURPOSE_SUPPORTING_DOCUMENT',
+        loanId: 'loan-1',
+        mimeType: 'application/pdf',
+        status: 'UPLOADED',
+        storageBucket: 'loan-document-private',
+      }),
+    );
     expect(result.viewUrl).toBe('https://minio.test/signed');
-    expect(auditLogs.create).toHaveBeenCalledWith(expect.objectContaining({ action: 'LOAN_SUPPORTING_DOCUMENT_UPLOADED' }));
+    expect(auditLogs.create).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'LOAN_SUPPORTING_DOCUMENT_UPLOADED' }),
+    );
   });
 
   it('rejects spoofed MIME/magic bytes before storage', async () => {
     await expect(
-      service.upload('loan-1', 'borrower-1', { ...pdf, buffer: Buffer.from('not-a-pdf') }),
-    ).rejects.toMatchObject({ code: ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE });
+      service.upload('loan-1', 'borrower-1', {
+        ...pdf,
+        buffer: Buffer.from('not-a-pdf'),
+      }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE,
+    });
     expect(storage.uploadLoanSupportingDocument).not.toHaveBeenCalled();
   });
 
   it('enforces borrower ownership and mutable draft state', async () => {
-    await expect(service.upload('loan-1', 'other-borrower', pdf)).rejects.toMatchObject({
+    await expect(
+      service.upload('loan-1', 'other-borrower', pdf),
+    ).rejects.toMatchObject({
       code: ErrorCode.ACCESS_DENIED,
     });
 
-    loans.findOne.mockReturnValueOnce(query({ ...draftLoan, status: 'SUBMITTED' }));
-    await expect(service.upload('loan-1', 'borrower-1', pdf)).rejects.toMatchObject({
+    loans.findOne.mockReturnValueOnce(
+      query({ ...draftLoan, status: 'SUBMITTED' }),
+    );
+    await expect(
+      service.upload('loan-1', 'borrower-1', pdf),
+    ).rejects.toMatchObject({
       code: ErrorCode.LOAN_SUPPORTING_DOCUMENT_STATE_INVALID,
     });
   });
@@ -123,7 +143,9 @@ describe('LoanSupportingDocumentService', () => {
 
     documents.findOne.mockReturnValueOnce(query(null));
     documents.countDocuments.mockReturnValueOnce(query(5));
-    await expect(service.upload('loan-1', 'borrower-1', pdf)).rejects.toMatchObject({
+    await expect(
+      service.upload('loan-1', 'borrower-1', pdf),
+    ).rejects.toMatchObject({
       code: ErrorCode.LOAN_SUPPORTING_DOCUMENT_LIMIT_EXCEEDED,
     });
   });

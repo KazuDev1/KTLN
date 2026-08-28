@@ -3,7 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { useLocalePreference } from "@/i18n/provider";
 import { appearanceSchema } from "../schemas/settings-schemas";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SectionCard } from "@/components/cards/section-card";
 import { SettingsSaveBar } from "../components/settings-save-bar";
 import { appToast } from "@/lib/toast";
+import { useSettingsSection } from "../hooks/use-settings-section";
 
 interface AppearanceSectionProps {
   onDirtyChange: (isDirty: boolean) => void;
@@ -48,10 +49,15 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
     onDirtyChange(isDirty);
   }, [isDirty, onDirtyChange]);
 
+  const { save } = useSettingsSection<AppearanceSettings>(
+    "appearance",
+    useCallback((value: AppearanceSettings) => reset(value), [reset]),
+  );
+
   const onSubmit = async (data: AppearanceSettings) => {
     setIsSaving(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await save(data);
       
       // Apply changes globally
       if (data.theme) setTheme(data.theme);

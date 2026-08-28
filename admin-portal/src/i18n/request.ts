@@ -16,6 +16,9 @@ const namespaceLoaders = {
     "loan-review": () => import("./messages/en/loan-review.json"),
     "customer-directory": () => import("./messages/en/customer-directory.json"),
     staff: () => import("./messages/en/staff.json"),
+    fineract: () => import("./messages/en/fineract.json"),
+    storage: () => import("./messages/en/storage.json"),
+    oversight: () => import("./messages/en/oversight.json"),
   },
   vi: {
     auth: () => import("./messages/vi/auth.json"),
@@ -31,6 +34,9 @@ const namespaceLoaders = {
     "loan-review": () => import("./messages/vi/loan-review.json"),
     "customer-directory": () => import("./messages/vi/customer-directory.json"),
     staff: () => import("./messages/vi/staff.json"),
+    fineract: () => import("./messages/vi/fineract.json"),
+    storage: () => import("./messages/vi/storage.json"),
+    oversight: () => import("./messages/vi/oversight.json"),
   },
 } satisfies Record<AppLocale, Record<string, () => Promise<{ default: object }>>>;
 

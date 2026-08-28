@@ -34,7 +34,11 @@ export class BorrowerProfile extends PublicDocument {
   monthlyIncome!: Types.Decimal128 | null;
 
   /** Recorded inputs used only by the per-Loan AI risk model. */
-  @Prop({ default: null, enum: [...AI_HOME_OWNERSHIP_VALUES, null], type: String })
+  @Prop({
+    default: null,
+    enum: [...AI_HOME_OWNERSHIP_VALUES, null],
+    type: String,
+  })
   homeOwnership!: AiHomeOwnership | null;
 
   @Prop({ default: null, min: 0, max: 60, type: Number })

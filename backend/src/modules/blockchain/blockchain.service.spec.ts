@@ -55,7 +55,8 @@ describe('BlockchainService', () => {
   afterEach(() => {
     if (originalEnabled === undefined) delete process.env.BLOCKCHAIN_ENABLED;
     else process.env.BLOCKCHAIN_ENABLED = originalEnabled;
-    if (originalGateway === undefined) delete process.env.BLOCKCHAIN_GATEWAY_URL;
+    if (originalGateway === undefined)
+      delete process.env.BLOCKCHAIN_GATEWAY_URL;
     else process.env.BLOCKCHAIN_GATEWAY_URL = originalGateway;
     jest.restoreAllMocks();
   });
@@ -83,9 +84,9 @@ describe('BlockchainService', () => {
     expect(
       sha256Canonical({ ...originalOrder, principalAmount: 10_000_001 }),
     ).not.toBe(sha256Canonical(originalOrder));
-    expect(
-      sha256Canonical({ ...originalOrder, termMonths: 18 }),
-    ).not.toBe(sha256Canonical(originalOrder));
+    expect(sha256Canonical({ ...originalOrder, termMonths: 18 })).not.toBe(
+      sha256Canonical(originalOrder),
+    );
   });
 
   it('does not make a network call when integration is disabled', async () => {

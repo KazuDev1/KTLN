@@ -180,75 +180,72 @@
   },
   "ekycList": {
     "actions": {
-      "assignReviewer": "Giao ng\u01b0\u1eddi duy\u1ec7t",
-      "downloadDocuments": "T\u1ea3i t\u00e0i li\u1ec7u",
-      "filter": "B\u1ed9 l\u1ecdc",
-      "more": "Thao t\u00e1c kh\u00e1c",
+      "filter": "Bộ lọc",
       "review": "Chi tiết",
-      "refresh": "L\u00e0m m\u1edbi",
-      "viewUser": "Xem ng\u01b0\u1eddi d\u00f9ng"
+      "refresh": "Làm mới",
+      "viewUser": "Xem người dùng"
     },
     "columns": {
-      "actions": "Thao t\u00e1c",
-      "applicantName": "T\u00ean ng\u01b0\u1eddi n\u1ed9p",
-      "citizenId": "S\u1ed1 CCCD",
-      "assignedReviewer": "Ng\u01b0\u1eddi duy\u1ec7t",
+      "actions": "Thao tác",
+      "applicantName": "Tên người nộp",
+      "citizenId": "Số CCCD",
+      "assignedReviewer": "Người duyệt",
       "avatar": "Avatar",
-      "documentType": "Lo\u1ea1i gi\u1ea5y t\u1edd",
-      "faceMatch": "Kh\u1edbp khu\u00f4n m\u1eb7t",
+      "documentType": "Loại giấy tờ",
+      "faceMatch": "Khớp khuôn mặt",
       "liveness": "Liveness",
-      "ocrScore": "\u0110i\u1ec3m OCR",
-      "phoneNumber": "S\u1ed1 \u0111i\u1ec7n tho\u1ea1i",
-      "riskScore": "\u0110i\u1ec3m r\u1ee7i ro",
-      "submittedAt": "Th\u1eddi gian g\u1eedi",
+      "ocrScore": "Điểm OCR",
+      "phoneNumber": "Số điện thoại",
+      "riskScore": "Điểm rủi ro",
+      "submittedAt": "Thời gian gửi",
       "userId": "User ID",
-      "verificationStatus": "Tr\u1ea1ng th\u00e1i x\u00e1c minh"
+      "verificationStatus": "Trạng thái xác minh"
     },
     "documentTypes": {
       "cccd": "CCCD",
-      "passport": "H\u1ed9 chi\u1ebfu"
+      "passport": "Hộ chiếu"
     },
     "filters": {
-      "assignedReviewer": "Ng\u01b0\u1eddi duy\u1ec7t",
-      "documentType": "Lo\u1ea1i gi\u1ea5y t\u1edd",
-      "reset": "X\u00f3a b\u1ed9 l\u1ecdc",
-      "reviewStatus": "Tr\u1ea1ng th\u00e1i duy\u1ec7t",
-      "riskLevel": "M\u1ee9c r\u1ee7i ro",
-      "search": "T\u00ecm t\u00ean, s\u1ed1 \u0111i\u1ec7n tho\u1ea1i ho\u1eb7c User ID...",
-      "status": "Tr\u1ea1ng th\u00e1i",
-      "submissionDate": "Ng\u00e0y g\u1eedi"
+      "assignedReviewer": "Người duyệt",
+      "documentType": "Loại giấy tờ",
+      "reset": "Xóa bộ lọc",
+      "reviewStatus": "Trạng thái duyệt",
+      "riskLevel": "Mức rủi ro",
+      "search": "Tìm tên, số điện thoại hoặc User ID...",
+      "status": "Trạng thái",
+      "submissionDate": "Ngày gửi"
     },
     "metrics": {
-      "approvedToday": "\u0110\u00e3 duy\u1ec7t h\u00f4m nay",
-      "manualReview": "Duy\u1ec7t th\u1ee7 c\u00f4ng",
-      "pendingReviews": "H\u1ed3 s\u01a1 ch\u1edd duy\u1ec7t",
-      "rejectedToday": "T\u1eeb ch\u1ed1i h\u00f4m nay"
+      "approvedToday": "Đã duyệt hôm nay",
+      "manualReview": "Duyệt thủ công",
+      "pendingReviews": "Hồ sơ chờ duyệt",
+      "rejectedToday": "Từ chối hôm nay"
     },
     "page": {
-      "description": "Duy\u1ec7t v\u00e0 qu\u1ea3n l\u00fd c\u00e1c y\u00eau c\u1ea7u x\u00e1c minh danh t\u00ednh kh\u00e1ch h\u00e0ng tr\u01b0\u1edbc khi ph\u00ea duy\u1ec7t.",
-      "title": "Duy\u1ec7t eKYC"
+      "description": "Duyệt và quản lý các yêu cầu xác minh danh tính khách hàng trước khi phê duyệt.",
+      "title": "Duyệt eKYC"
     },
     "reviewStatus": {
-      "completed": "Ho\u00e0n t\u1ea5t",
-      "escalated": "Chuy\u1ec3n c\u1ea5p",
-      "queue": "Trong h\u00e0ng \u0111\u1ee3i",
-      "unassigned": "Ch\u01b0a ph\u00e2n c\u00f4ng"
+      "completed": "Hoàn tất",
+      "escalated": "Chuyển cấp",
+      "queue": "Trong hàng đợi",
+      "unassigned": "Chưa phân công"
     },
     "risk": {
       "high": "Cao",
-      "low": "Th\u1ea5p",
-      "medium": "Trung b\u00ecnh"
+      "low": "Thấp",
+      "medium": "Trung bình"
     },
     "status": {
-      "approved": "\u0110\u00e3 duy\u1ec7t",
-      "manualReview": "Duy\u1ec7t th\u1ee7 c\u00f4ng",
-      "pending": "\u0110ang ch\u1edd",
-      "rejected": "T\u1eeb ch\u1ed1i",
-      "reuploadRequested": "Y\u00eau c\u1ea7u t\u1ea3i l\u1ea1i"
+      "approved": "Đã duyệt",
+      "manualReview": "Duyệt thủ công",
+      "pending": "Đang chờ",
+      "rejected": "Từ chối",
+      "reuploadRequested": "Yêu cầu tải lại"
     },
     "table": {
-      "description": "\u01afu ti\u00ean ki\u1ec3m tra danh t\u00ednh theo r\u1ee7i ro, th\u1eddi gian g\u1eedi, ng\u01b0\u1eddi duy\u1ec7t v\u00e0 ch\u1ea5t l\u01b0\u1ee3ng t\u00edn hi\u1ec7u x\u00e1c minh.",
-      "title": "H\u00e0ng \u0111\u1ee3i duy\u1ec7t"
+      "description": "Ưu tiên kiểm tra danh tính theo rủi ro, thời gian gửi, người duyệt và chất lượng tín hiệu xác minh.",
+      "title": "Hàng đợi duyệt"
     }
   }
 }

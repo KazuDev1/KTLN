@@ -1,0 +1,57 @@
+{
+  "eyebrow": "DANH MỤC FINERACT",
+  "refresh": "Làm mới",
+  "loadError": "Không thể tải dữ liệu Fineract.",
+  "empty": "Fineract không trả về bản ghi nào.",
+  "total": "{count, plural, =0 {Không có bản ghi} one {# bản ghi} other {# bản ghi}}",
+  "columns": {
+    "id": "Mã",
+    "accountNo": "Số tài khoản",
+    "externalId": "Mã ngoài",
+    "phoneNumber": "Điện thoại",
+    "officeId": "Chi nhánh",
+    "status": "Trạng thái",
+    "name": "Tên",
+    "shortName": "Tên ngắn",
+    "currency": "Tiền tệ",
+    "minPrincipal": "Gốc tối thiểu",
+    "maxPrincipal": "Gốc tối đa",
+    "clientId": "Mã khách hàng",
+    "productId": "Mã sản phẩm",
+    "currencyCode": "Tiền tệ",
+    "availableBalance": "Số dư khả dụng",
+    "amount": "Mức phí",
+    "chargeTimeType": "Thời điểm thu",
+    "chargeCalculationType": "Cách tính",
+    "active": "Hoạt động"
+  },
+  "statuses": {
+    "active": "Đang hoạt động",
+    "inactive": "Ngừng hoạt động",
+    "yes": "Có",
+    "no": "Không"
+  },
+  "resources": {
+    "users": {
+      "title": "Người dùng Fineract",
+      "description": "Các khách hàng hiện có trong core Fineract."
+    },
+    "loan-products": {
+      "title": "Sản phẩm khoản vay",
+      "description": "Các sản phẩm khoản vay khả dụng trong core Fineract."
+    },
+    "savings-products": {
+      "title": "Sản phẩm tiết kiệm",
+      "description": "Các sản phẩm tiết kiệm khả dụng trong core Fineract."
+    },
+    "savings-accounts": {
+      "title": "Tài khoản tiết kiệm",
+      "description": "Các tài khoản tiết kiệm hiện có trong core Fineract."
+    },
+    "charges": {
+      "title": "Phí Fineract",
+      "description": "Các khoản phí được cấu hình trong core Fineract."
+    }
+  },
+  "search": "Tìm trong trang hiện tại…"
+}

@@ -67,3 +67,10 @@ export function rejectLoanReview(token: string, id: string, reason: string) {
     accessToken: token,
   });
 }
+
+export function openLoanFunding(token: string, id: string) {
+  return apiRequest<LoanReviewItem>(`/api/v1/staff/loans/${encodeURIComponent(id)}/open-funding`, {
+    method: "POST",
+    accessToken: token,
+  });
+}

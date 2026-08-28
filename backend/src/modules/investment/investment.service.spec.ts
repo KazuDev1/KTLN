@@ -3,6 +3,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { InvestmentService } from './investment.service';
 import { Investment } from './schemas/investment.schema';
 import { Loan } from '../loan/schemas/loan.schema';
+import { User } from '@modules/users/schemas/user.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { FineractService } from '@modules/fineract/fineract.service';
@@ -66,6 +67,7 @@ describe('InvestmentService', () => {
         InvestmentService,
         { provide: getModelToken(Investment.name), useValue: investmentModel },
         { provide: getModelToken(Loan.name), useValue: loanModel },
+        { provide: getModelToken(User.name), useValue: {} },
         { provide: getModelToken(AuditLog.name), useValue: auditLogModel },
         { provide: TransactionManagerService, useValue: transactionsService },
         { provide: FineractService, useValue: fineractService },
@@ -165,8 +167,12 @@ describe('InvestmentService', () => {
       });
 
       expect(loanModel.findById).not.toHaveBeenCalled();
-      expect(loanModel.findOne).toHaveBeenNthCalledWith(1, { id: publicLoanId });
-      expect(loanModel.findOne).toHaveBeenNthCalledWith(2, { id: publicLoanId });
+      expect(loanModel.findOne).toHaveBeenNthCalledWith(1, {
+        id: publicLoanId,
+      });
+      expect(loanModel.findOne).toHaveBeenNthCalledWith(2, {
+        id: publicLoanId,
+      });
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
           id: publicLoanId,

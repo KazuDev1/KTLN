@@ -19,19 +19,24 @@ describe('BorrowerLoanListQueryDto', () => {
     { page: '1', limit: '51' },
     { page: 'not-a-number', limit: '10' },
   ])('rejects invalid query %j', async (query) => {
-    await expect(pipe.transform(query, {
-      type: 'query',
-      metatype: BorrowerLoanListQueryDto,
-      data: '',
-    } as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      pipe.transform(query, {
+        type: 'query',
+        metatype: BorrowerLoanListQueryDto,
+        data: '',
+      } as any),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('transforms numeric query parameters and accepts status filters', async () => {
-    const result = await pipe.transform({ page: '2', limit: '50', status: 'ACTIVE' }, {
-      type: 'query',
-      metatype: BorrowerLoanListQueryDto,
-      data: '',
-    } as any);
+    const result = await pipe.transform(
+      { page: '2', limit: '50', status: 'ACTIVE' },
+      {
+        type: 'query',
+        metatype: BorrowerLoanListQueryDto,
+        data: '',
+      } as any,
+    );
     expect(result).toMatchObject({ page: 2, limit: 50, status: 'ACTIVE' });
   });
 });

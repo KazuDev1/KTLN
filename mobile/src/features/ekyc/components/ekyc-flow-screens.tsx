@@ -844,142 +844,59 @@ function FaceLivenessPreview({
 }
 
 export function EkycConsentScreen() {
-  const { router, save } = useEkycContext();
+  const { router, save, setProfile, syncAuthStatus } = useEkycContext();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
   return (
     <EkycRouteShell>
       {(profile) => {
         const accepted = profile.termsAccepted && profile.dataProcessingAccepted && profile.truthfulDeclarationAccepted;
         const update = (key: 'termsAccepted' | 'dataProcessingAccepted' | 'truthfulDeclarationAccepted') =>
           save({ ...profile, [key]: !profile[key] }, 'consent');
+
+        const handleCompleteVerification = async () => {
+          setSubmitting(true);
+          setError(undefined);
+          try {
+            const verified = await ekycService.submitEkyc(profile);
+            setProfile(verified);
+            await syncAuthStatus(verified.status);
+            if (verified.status === 'approved') {
+              router.replace('/(ekyc)/approved');
+            } else {
+              router.replace('/(ekyc)/rejected');
+            }
+          } catch {
+            setError('Không thể hoàn tất xác minh lúc này. Vui lòng thử lại.');
+          } finally {
+            setSubmitting(false);
+          }
+        };
+
         return (
-          <EkycStepLayout onBack={() => router.replace(getStepRoute('selfie-capture'))} step="consent" subtitle="Xác nhận trước khi gửi hồ sơ." title="Đồng ý xác minh">
+          <EkycStepLayout onBack={() => router.replace(getStepRoute('selfie-capture'))} step="consent" subtitle="Xác nhận để hoàn tất xác minh tự động." title="Đồng ý xác minh">
             <InfoCard>
               <AppText color="mutedForeground" variant="caption">
-                Thông tin của bạn được sử dụng để xác minh danh tính, phòng chống gian lận và đáp ứng yêu cầu tuân thủ của nền tảng.
+                Thông tin của bạn được sử dụng để xác minh danh tính tự động, phòng chống gian lận và đáp ứng yêu cầu tuân thủ của nền tảng.
               </AppText>
               <ConsentCheckbox checked={profile.termsAccepted} label="Tôi đồng ý thực hiện xác minh danh tính." onPress={() => update('termsAccepted')} />
               <ConsentCheckbox checked={profile.dataProcessingAccepted} label="Tôi đồng ý để P2P Lending xử lý dữ liệu cá nhân cho mục đích xác minh." onPress={() => update('dataProcessingAccepted')} />
               <ConsentCheckbox checked={profile.truthfulDeclarationAccepted} label="Tôi xác nhận thông tin đã cung cấp là trung thực và chính xác." onPress={() => update('truthfulDeclarationAccepted')} />
             </InfoCard>
+            <ErrorMessage message={error} />
             <StepNavigationButtons
               backLabel="Quay lại màn hình chính"
-              continueLabel="Gửi hồ sơ xác minh"
+              continueLabel="Hoàn tất xác thực"
               disabled={!accepted || !isEkycComplete(profile)}
+              loading={submitting}
               onBack={() => router.replace(getStepRoute('introduction'))}
-              onContinue={() => router.replace('/(ekyc)/submitting')}
+              onContinue={handleCompleteVerification}
             />
           </EkycStepLayout>
         );
       }}
     </EkycRouteShell>
-  );
-}
-
-export function EkycSubmittingScreen() {
-  const { profile, router, setProfile, syncAuthStatus } = useEkycContext();
-  const [error, setError] = useState<string | null>(null);
-  const started = useRef(false);
-
-  const submit = useCallback(
-    async (current: EkycProfile) => {
-      try {
-        const submitted = await ekycService.submitEkyc(current);
-        setProfile(submitted);
-        await syncAuthStatus(submitted.status);
-        router.replace('/home');
-      } catch {
-        setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
-      }
-    },
-    [router, setProfile, syncAuthStatus],
-  );
-
-  useEffect(() => {
-    if (!profile || started.current) return;
-    started.current = true;
-    const timer = setTimeout(() => {
-      void submit(profile);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [profile, submit]);
-
-  if (!profile) return <EkycLoading />;
-
-  async function retrySubmit() {
-    const current = profile;
-    if (!current) return;
-    setError(null);
-    try {
-      const submitted = await ekycService.submitEkyc(current);
-      setProfile(submitted);
-      await syncAuthStatus(submitted.status);
-      router.replace('/home');
-    } catch {
-      setError('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
-    }
-  }
-
-  return (
-    <EkycStepLayout step="consent" subtitle="Vui lòng không đóng ứng dụng." title="Đang gửi hồ sơ xác minh">
-      <InfoCard>
-        <ActivityIndicator size="large" />
-        <AppText style={styles.center} variant="bodyStrong">
-          Đang xử lý hồ sơ
-        </AppText>
-        <AppText color="mutedForeground" style={styles.center} variant="caption">
-          Tải giấy tờ
-        </AppText>
-        <AppText color="mutedForeground" style={styles.center} variant="caption">
-          Kiểm tra dữ liệu
-        </AppText>
-        <AppText color="mutedForeground" style={styles.center} variant="caption">
-          Gửi hồ sơ
-        </AppText>
-        <ErrorMessage message={error ?? undefined} />
-        {error ? <AppButton onPress={retrySubmit}>Thử gửi lại</AppButton> : null}
-      </InfoCard>
-    </EkycStepLayout>
-  );
-}
-
-export function EkycPendingScreen() {
-  const { profile, router, setProfile } = useEkycContext();
-  const [refreshing, setRefreshing] = useState(false);
-  if (!profile) return <EkycLoading />;
-
-  return (
-    <EkycStepLayout step="consent" subtitle="Bạn sẽ nhận được thông báo khi có kết quả." title="Hồ sơ đang được xem xét">
-      <VerificationStatusCard message="Hồ sơ của bạn đã được gửi. Thời gian xem xét phụ thuộc vào nhà cung cấp eKYC." title="Đang chờ duyệt" tone="warning" />
-      <InfoCard>
-        <AppText variant="bodyStrong">Mã hồ sơ: {profile.id.toUpperCase()}</AppText>
-        <AppText color="mutedForeground" variant="caption">
-          Gửi lúc: {profile.submittedAt ? new Date(profile.submittedAt).toLocaleString('vi-VN') : 'Đang cập nhật'}
-        </AppText>
-        <AppText color="mutedForeground" variant="caption">
-          Trong thời gian chờ, các tính năng vay, đầu tư và ví sẽ bị khóa.
-        </AppText>
-      </InfoCard>
-      <AppButton
-        loading={refreshing}
-        onPress={async () => {
-          setRefreshing(true);
-          try {
-            const refreshed = await ekycService.refreshEkycStatus(profile);
-            setProfile(refreshed);
-            router.replace(getEkycRoute(refreshed));
-          } finally {
-            setRefreshing(false);
-          }
-        }}
-      >
-        Làm mới trạng thái
-      </AppButton>
-      <Pressable accessibilityRole="link" onPress={() => Linking.openURL('tel:19000000')}>
-        <AppText color="primary" style={styles.center} variant="link">
-          Liên hệ hỗ trợ: 1900 0000
-        </AppText>
-      </Pressable>
-    </EkycStepLayout>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { PageContainer } from "@/components/layout/page-container";
 import { SettingsSidebar, SectionId } from "./settings-sidebar";
 import { GeneralSection } from "../sections/general-section";
@@ -47,8 +47,12 @@ export function SettingsLayout() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [dirtySections]);
 
-  const handleDirtyChange = (section: SectionId, isDirty: boolean) => {
+  const handleDirtyChange = useCallback((section: SectionId, isDirty: boolean) => {
     setDirtySections((prev) => {
+      const isCurrentlyDirty = prev.has(section);
+      if (isCurrentlyDirty === isDirty) {
+        return prev;
+      }
       const next = new Set(prev);
       if (isDirty) {
         next.add(section);
@@ -57,7 +61,14 @@ export function SettingsLayout() {
       }
       return next;
     });
-  };
+  }, []);
+
+  const handleGeneralDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("general", isDirty), [handleDirtyChange]);
+  const handleSecurityDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("security", isDirty), [handleDirtyChange]);
+  const handleAuthDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("authentication", isDirty), [handleDirtyChange]);
+  const handleNotificationsDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("notifications", isDirty), [handleDirtyChange]);
+  const handleAppearanceDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("appearance", isDirty), [handleDirtyChange]);
+  const handleLocalizationDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("localization", isDirty), [handleDirtyChange]);
 
   const handleSectionClick = (id: SectionId) => {
     // If the active section is dirty, warn the user before switching
@@ -84,17 +95,17 @@ export function SettingsLayout() {
   const renderActiveSection = () => {
     switch (activeSection) {
       case "general":
-        return <GeneralSection onDirtyChange={(isDirty) => handleDirtyChange("general", isDirty)} />;
+        return <GeneralSection onDirtyChange={handleGeneralDirtyChange} />;
       case "security":
-        return <SecuritySection onDirtyChange={(isDirty) => handleDirtyChange("security", isDirty)} />;
+        return <SecuritySection onDirtyChange={handleSecurityDirtyChange} />;
       case "authentication":
-        return <AuthenticationSection onDirtyChange={(isDirty) => handleDirtyChange("authentication", isDirty)} />;
+        return <AuthenticationSection onDirtyChange={handleAuthDirtyChange} />;
       case "notifications":
-        return <NotificationsSection onDirtyChange={(isDirty) => handleDirtyChange("notifications", isDirty)} />;
+        return <NotificationsSection onDirtyChange={handleNotificationsDirtyChange} />;
       case "appearance":
-        return <AppearanceSection onDirtyChange={(isDirty) => handleDirtyChange("appearance", isDirty)} />;
+        return <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />;
       case "localization":
-        return <LocalizationSection onDirtyChange={(isDirty) => handleDirtyChange("localization", isDirty)} />;
+        return <LocalizationSection onDirtyChange={handleLocalizationDirtyChange} />;
       case "organization":
         return <OrganizationSection />;
       case "roles":

@@ -13,7 +13,8 @@ const SMART_CA_TRANSACTION_STATUSES = [
   'CANCELLED',
   'EXPIRED',
 ] as const;
-export type SmartCaTransactionStatus = (typeof SMART_CA_TRANSACTION_STATUSES)[number];
+export type SmartCaTransactionStatus =
+  (typeof SMART_CA_TRANSACTION_STATUSES)[number];
 
 @Schema({ collection: 'smart_ca_signing_transactions', timestamps: true })
 export class SmartCaSigningTransaction extends PublicDocument {
@@ -41,13 +42,26 @@ export class SmartCaSigningTransaction extends PublicDocument {
   @Prop({ required: true, unique: true, type: String })
   providerTransactionId!: string;
 
-  @Prop({ default: 'PENDING_USER_CONFIRMATION', enum: SMART_CA_TRANSACTION_STATUSES, index: true, type: String })
+  @Prop({
+    default: 'PENDING_USER_CONFIRMATION',
+    enum: SMART_CA_TRANSACTION_STATUSES,
+    index: true,
+    type: String,
+  })
   status!: SmartCaTransactionStatus;
 
-  @Prop({ required: true, enum: ['MOCK', 'DEVELOPMENT', 'PRODUCTION'], type: String })
+  @Prop({
+    required: true,
+    enum: ['MOCK', 'DEVELOPMENT', 'PRODUCTION'],
+    type: String,
+  })
   environment!: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
 
-  @Prop({ required: true, enum: ['MOCK', 'DEVELOPMENT', 'PRODUCTION'], type: String })
+  @Prop({
+    required: true,
+    enum: ['MOCK', 'DEVELOPMENT', 'PRODUCTION'],
+    type: String,
+  })
   certificateEnvironment!: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
 
   @Prop({ default: null, type: String })
@@ -59,7 +73,11 @@ export class SmartCaSigningTransaction extends PublicDocument {
   @Prop({ default: null, type: String })
   certificateIssuer!: string | null;
 
-  @Prop({ default: null, enum: ['NOT_AVAILABLE_IN_MOCK', 'PROVIDER_ISSUED'], type: String })
+  @Prop({
+    default: null,
+    enum: ['NOT_AVAILABLE_IN_MOCK', 'PROVIDER_ISSUED'],
+    type: String,
+  })
   certificateStatus!: 'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null;
 
   @Prop({ default: null, type: String })
@@ -76,5 +94,14 @@ export const SmartCaSigningTransactionSchema = configureSchema(
   SchemaFactory.createForClass(SmartCaSigningTransaction),
 );
 
-SmartCaSigningTransactionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-SmartCaSigningTransactionSchema.index({ borrowerId: 1, loanId: 1, contractId: 1, status: 1, createdAt: -1 });
+SmartCaSigningTransactionSchema.index(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0 },
+);
+SmartCaSigningTransactionSchema.index({
+  borrowerId: 1,
+  loanId: 1,
+  contractId: 1,
+  status: 1,
+  createdAt: -1,
+});

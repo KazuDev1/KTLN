@@ -281,20 +281,12 @@ export function ProfileScreen() {
   const ekycStatusText =
     profile?.status === 'approved'
       ? 'Đã xác thực'
-      : profile?.status === 'pending'
-        ? 'Đang chờ duyệt'
-        : profile?.status === 'needs_update'
-          ? 'Cần bổ sung'
-          : 'Chưa xác thực';
+      : 'Chưa xác thực';
 
   const ekycStatusColor =
     profile?.status === 'approved'
       ? theme.success
-      : profile?.status === 'pending'
-        ? theme.warning
-        : profile?.status === 'needs_update'
-          ? theme.destructive
-          : '#9CA3AF';
+      : '#9CA3AF';
 
   const infoRows = [
     {

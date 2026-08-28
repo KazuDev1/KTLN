@@ -120,9 +120,13 @@ describe('ContractService SmartCA signing', () => {
     auditModel = { create: jest.fn().mockResolvedValue(undefined) };
     storage = {
       uploadLoanContractPdf: jest.fn(),
-      uploadLoanContractSignature: jest.fn().mockResolvedValue({ objectKey: 'signature.png' }),
+      uploadLoanContractSignature: jest
+        .fn()
+        .mockResolvedValue({ objectKey: 'signature.png' }),
       readLoanContractObject: jest.fn(),
-      createLoanContractReadUrl: jest.fn().mockResolvedValue('https://storage.local/contract.pdf'),
+      createLoanContractReadUrl: jest
+        .fn()
+        .mockResolvedValue('https://storage.local/contract.pdf'),
     };
     provider = {
       name: 'VNPT_SMART_CA_MOCK',
@@ -132,29 +136,41 @@ describe('ContractService SmartCA signing', () => {
         providerTransactionId: 'mock-tran-1',
       }),
       getSigningTransaction: jest.fn(),
-      confirmSigningTransaction: jest.fn().mockResolvedValue(baseTransaction({
-        status: 'SIGNED',
-        signedAt: new Date(),
-        signatureValueReference: 'mock-signature-1',
-      })),
+      confirmSigningTransaction: jest.fn().mockResolvedValue(
+        baseTransaction({
+          status: 'SIGNED',
+          signedAt: new Date(),
+          signatureValueReference: 'mock-signature-1',
+        }),
+      ),
     };
-    transactionModel.create.mockImplementation(async (value: Record<string, unknown>) => ({
-      ...value,
-      id: transactionId,
-    }));
+    transactionModel.create.mockImplementation(
+      async (value: Record<string, unknown>) => ({
+        ...value,
+        id: transactionId,
+      }),
+    );
     config = {
-      get: jest.fn((key: string) => key === 'app.environment' ? 'development' : 'mock'),
+      get: jest.fn((key: string) =>
+        key === 'app.environment' ? 'development' : 'mock',
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContractService,
         { provide: getModelToken(Contract.name), useValue: contractModel },
-        { provide: getModelToken(SmartCaSigningTransaction.name), useValue: transactionModel },
+        {
+          provide: getModelToken(SmartCaSigningTransaction.name),
+          useValue: transactionModel,
+        },
         { provide: getModelToken(Loan.name), useValue: loanModel },
         { provide: getModelToken(User.name), useValue: userModel },
         { provide: getModelToken(EkycProfile.name), useValue: ekycModel },
-        { provide: getModelToken(LoanSupportingDocument.name), useValue: supportingDocumentModel },
+        {
+          provide: getModelToken(LoanSupportingDocument.name),
+          useValue: supportingDocumentModel,
+        },
         { provide: getModelToken(AuditLog.name), useValue: auditModel },
         { provide: TransactionManagerService, useValue: {} },
         { provide: SMART_CA_SIGNING_PROVIDER, useValue: provider },
@@ -168,93 +184,163 @@ describe('ContractService SmartCA signing', () => {
     loanModel.findOne.mockReturnValue(query(loan));
     loanModel.findOneAndUpdate.mockReturnValue(query(loan));
     contractModel.findOne.mockReturnValue(query(baseContract()));
-    contractModel.findOneAndUpdate.mockReturnValue(query({ ...baseContract(), status: 'ACTIVE', signatureMethod: 'SMART_CA' }));
+    contractModel.findOneAndUpdate.mockReturnValue(
+      query({
+        ...baseContract(),
+        status: 'ACTIVE',
+        signatureMethod: 'SMART_CA',
+      }),
+    );
     transactionModel.findOne.mockReturnValue(query(null));
     transactionModel.updateOne.mockReturnValue(query({ acknowledged: true }));
   });
 
   it('creates a pending SmartCA mock transaction without signing automatically', async () => {
-    const result = await service.createSmartCaSigningTransaction(borrowerId, loanId, contractId);
-    expect(result).toEqual(expect.objectContaining({
-      contractHash: 'contract-hash-v1',
-      status: 'PENDING_USER_CONFIRMATION',
-      provider: 'VNPT_SMART_CA_MOCK',
-    }));
-    expect(provider.createSigningTransaction).toHaveBeenCalledWith(expect.objectContaining({
-      action: 'LOAN_APPLICATION_SIGN',
+    const result = await service.createSmartCaSigningTransaction(
       borrowerId,
-      contractHash: 'contract-hash-v1',
-      contractVersion: 1,
-    }));
-    expect(transactionModel.create).toHaveBeenCalledWith(expect.objectContaining({
-      status: 'PENDING_USER_CONFIRMATION',
-      certificateStatus: 'NOT_AVAILABLE_IN_MOCK',
-    }));
+      loanId,
+      contractId,
+    );
+    expect(result).toEqual(
+      expect.objectContaining({
+        contractHash: 'contract-hash-v1',
+        status: 'PENDING_USER_CONFIRMATION',
+        provider: 'VNPT_SMART_CA_MOCK',
+      }),
+    );
+    expect(provider.createSigningTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'LOAN_APPLICATION_SIGN',
+        borrowerId,
+        contractHash: 'contract-hash-v1',
+        contractVersion: 1,
+      }),
+    );
+    expect(transactionModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'PENDING_USER_CONFIRMATION',
+        certificateStatus: 'NOT_AVAILABLE_IN_MOCK',
+      }),
+    );
   });
 
   it('confirms the mock transaction and activates the exact contract', async () => {
     transactionModel.findOne.mockReturnValue(query(baseTransaction()));
-    const result = await service.confirmSmartCaSigningTransaction(borrowerId, loanId, transactionId);
+    const result = await service.confirmSmartCaSigningTransaction(
+      borrowerId,
+      loanId,
+      transactionId,
+    );
     expect(result.status).toBe('SIGNED');
-    expect(provider.confirmSigningTransaction).toHaveBeenCalledWith('mock-tran-1');
+    expect(provider.confirmSigningTransaction).toHaveBeenCalledWith(
+      'mock-tran-1',
+    );
     expect(contractModel.findOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ documentHash: 'contract-hash-v1', version: 1 }),
-      expect.objectContaining({ $set: expect.objectContaining({ signatureMethod: 'SMART_CA' }) }),
+      expect.objectContaining({
+        $set: expect.objectContaining({ signatureMethod: 'SMART_CA' }),
+      }),
       expect.objectContaining({ new: true }),
     );
   });
 
   it('rejects an unconfirmed transaction when the sign endpoint is used', async () => {
     transactionModel.findOne.mockReturnValue(query(baseTransaction()));
-    await expect(service.signLoanApplicationContract(
-      borrowerId,
-      loanId,
-      contractId,
-      true,
-      { contractId, consentAccepted: true, signatureMethod: 'SMART_CA', transactionId },
-    )).rejects.toMatchObject({ code: ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED });
+    await expect(
+      service.signLoanApplicationContract(
+        borrowerId,
+        loanId,
+        contractId,
+        true,
+        {
+          contractId,
+          consentAccepted: true,
+          signatureMethod: 'SMART_CA',
+          transactionId,
+        },
+      ),
+    ).rejects.toMatchObject({
+      code: ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED,
+    });
   });
 
   it('rejects an expired transaction', async () => {
-    transactionModel.findOne.mockReturnValue(query(baseTransaction({ expiresAt: new Date(Date.now() - 1_000) })));
-    await expect(service.confirmSmartCaSigningTransaction(borrowerId, loanId, transactionId))
-      .rejects.toMatchObject({ code: ErrorCode.SMART_CA_TRANSACTION_EXPIRED });
+    transactionModel.findOne.mockReturnValue(
+      query(baseTransaction({ expiresAt: new Date(Date.now() - 1_000) })),
+    );
+    await expect(
+      service.confirmSmartCaSigningTransaction(
+        borrowerId,
+        loanId,
+        transactionId,
+      ),
+    ).rejects.toMatchObject({ code: ErrorCode.SMART_CA_TRANSACTION_EXPIRED });
     expect(provider.confirmSigningTransaction).not.toHaveBeenCalled();
   });
 
   it('does not reveal a transaction owned by another borrower', async () => {
     transactionModel.findOne.mockReturnValue(query(null));
     loanModel.findOne.mockReturnValue(query(null));
-    await expect(service.getSmartCaSigningTransaction('other-borrower', loanId, transactionId))
-      .rejects.toMatchObject({ code: ErrorCode.LOAN_NOT_FOUND });
+    await expect(
+      service.getSmartCaSigningTransaction(
+        'other-borrower',
+        loanId,
+        transactionId,
+      ),
+    ).rejects.toMatchObject({ code: ErrorCode.LOAN_NOT_FOUND });
   });
 
   it('rejects a transaction bound to another contract version or hash', async () => {
-    transactionModel.findOne.mockReturnValue(query(baseTransaction({ contractVersion: 2 })));
-    await expect(service.confirmSmartCaSigningTransaction(borrowerId, loanId, transactionId))
-      .rejects.toMatchObject({ code: ErrorCode.SMART_CA_CONTRACT_MISMATCH });
+    transactionModel.findOne.mockReturnValue(
+      query(baseTransaction({ contractVersion: 2 })),
+    );
+    await expect(
+      service.confirmSmartCaSigningTransaction(
+        borrowerId,
+        loanId,
+        transactionId,
+      ),
+    ).rejects.toMatchObject({ code: ErrorCode.SMART_CA_CONTRACT_MISMATCH });
   });
 
   it('makes duplicate confirmation idempotent after the transaction is signed', async () => {
-    transactionModel.findOne.mockReturnValue(query(baseTransaction({
-      status: 'SIGNED',
-      signedAt: new Date(),
-    })));
-    const result = await service.confirmSmartCaSigningTransaction(borrowerId, loanId, transactionId);
+    transactionModel.findOne.mockReturnValue(
+      query(
+        baseTransaction({
+          status: 'SIGNED',
+          signedAt: new Date(),
+        }),
+      ),
+    );
+    const result = await service.confirmSmartCaSigningTransaction(
+      borrowerId,
+      loanId,
+      transactionId,
+    );
     expect(result.status).toBe('SIGNED');
     expect(provider.confirmSigningTransaction).not.toHaveBeenCalled();
   });
 
   it('fails closed when the VNPT adapter is not configured', async () => {
-    provider.createSigningTransaction.mockRejectedValueOnce(new AppException(ErrorCode.SMART_CA_NOT_CONFIGURED));
-    await expect(service.createSmartCaSigningTransaction(borrowerId, loanId, contractId))
-      .rejects.toMatchObject({ code: ErrorCode.SMART_CA_NOT_CONFIGURED });
+    provider.createSigningTransaction.mockRejectedValueOnce(
+      new AppException(ErrorCode.SMART_CA_NOT_CONFIGURED),
+    );
+    await expect(
+      service.createSmartCaSigningTransaction(borrowerId, loanId, contractId),
+    ).rejects.toMatchObject({ code: ErrorCode.SMART_CA_NOT_CONFIGURED });
   });
 
   it('disables mock confirmation in production', async () => {
-    config.get.mockImplementation((key: string) => key === 'app.environment' ? 'production' : 'mock');
-    await expect(service.confirmSmartCaSigningTransaction(borrowerId, loanId, transactionId))
-      .rejects.toMatchObject({ code: ErrorCode.SMART_CA_PROVIDER_UNAVAILABLE });
+    config.get.mockImplementation((key: string) =>
+      key === 'app.environment' ? 'production' : 'mock',
+    );
+    await expect(
+      service.confirmSmartCaSigningTransaction(
+        borrowerId,
+        loanId,
+        transactionId,
+      ),
+    ).rejects.toMatchObject({ code: ErrorCode.SMART_CA_PROVIDER_UNAVAILABLE });
   });
 
   it('keeps handwritten signing available', async () => {
@@ -263,7 +349,12 @@ describe('ContractService SmartCA signing', () => {
       loanId,
       contractId,
       true,
-      { contractId, consentAccepted: true, signatureData: 'data:image/png;base64,iVBORw0KGgo=', signatureMethod: 'HANDWRITTEN' },
+      {
+        contractId,
+        consentAccepted: true,
+        signatureData: 'data:image/png;base64,iVBORw0KGgo=',
+        signatureMethod: 'HANDWRITTEN',
+      },
     );
     expect(result.status).toBe('ACTIVE');
     expect(storage.uploadLoanContractSignature).toHaveBeenCalled();

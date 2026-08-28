@@ -64,9 +64,9 @@ export function TopHeader() {
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className="gap-2.5 px-2.5 py-1.5 h-auto hover:bg-muted/80 rounded-full sm:rounded-lg transition-colors" variant="ghost">
-              <Avatar className="h-8 w-8 border border-primary/20 bg-primary/10 text-primary font-semibold">
-                <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">{initials}</AvatarFallback>
+            <Button className="gap-2.5 px-2.5 py-1.5 h-auto border border-border-subtle bg-card hover:bg-muted/80 rounded-full sm:rounded-lg transition-colors" variant="ghost">
+              <Avatar className="h-8 w-8 bg-primary/10 text-primary font-semibold">
+                <AvatarFallback className="bg-transparent text-primary text-xs font-semibold">{initials}</AvatarFallback>
               </Avatar>
               <div className="hidden flex-col items-start text-left md:flex">
                 <span className="text-xs font-semibold leading-tight text-foreground">{displayName}</span>

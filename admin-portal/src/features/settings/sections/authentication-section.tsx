@@ -3,7 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { authSchema } from "../schemas/settings-schemas";
 import { AuthSettings } from "../types/settings-types";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { SectionCard } from "@/components/cards/section-card";
 import { SettingsSaveBar } from "../components/settings-save-bar";
 import { appToast } from "@/lib/toast";
+import { useSettingsSection } from "../hooks/use-settings-section";
 
 const defaultValues: AuthSettings = {
   jwtExpiration: 15,
@@ -50,10 +51,15 @@ export function AuthenticationSection({ onDirtyChange }: AuthenticationSectionPr
     onDirtyChange(isDirty);
   }, [isDirty, onDirtyChange]);
 
+  const { save } = useSettingsSection<AuthSettings>(
+    "authentication",
+    useCallback((value: AuthSettings) => reset(value), [reset]),
+  );
+
   const onSubmit = async (data: AuthSettings) => {
     setIsSaving(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await save(data);
       appToast.success({
         title: t("savedSuccess"),
         description: t("authentication.title"),

@@ -1,7 +1,4 @@
-export const ROLE_CODES = [
-  'ADMIN',
-  'EMPLOYEE',
-] as const;
+export const ROLE_CODES = ['ADMIN', 'EMPLOYEE'] as const;
 export type RoleCode = (typeof ROLE_CODES)[number];
 
 export const PERMISSION_CODES = [
@@ -22,11 +19,7 @@ export const CUSTOMER_USER_STATUSES = [
 ] as const;
 export type CustomerUserStatus = (typeof CUSTOMER_USER_STATUSES)[number];
 
-export const P2P_ROLE_CODES = [
-  'BORROWER',
-  'INVESTOR',
-  'LENDER',
-] as const;
+export const P2P_ROLE_CODES = ['BORROWER', 'INVESTOR', 'LENDER'] as const;
 export type P2pRoleCode = (typeof P2P_ROLE_CODES)[number];
 
 export const CUSTOMER_ROLE_CODES = ['BORROWER', 'INVESTOR'] as const;

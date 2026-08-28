@@ -20,7 +20,7 @@
     "dateOfBirth": "Date of birth",
     "dateOfBirthUnavailable": "Not yet available",
     "dateOfBirthVerified": "Verified through eKYC",
-    "dateOfBirthPending": "Available after eKYC approval",
+    "dateOfBirthPending": "Available after completing eKYC",
     "financialTitle": "Financial information",
     "financialDescription": "Provide current factual information. You can update it when your circumstances change.",
     "monthlyIncome": "Monthly income (VND)",

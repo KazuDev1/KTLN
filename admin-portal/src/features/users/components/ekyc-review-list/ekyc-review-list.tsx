@@ -3,18 +3,25 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { RefreshCw, Search } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { LoadingState } from "@/components/feedback/loading-state";
+import { TableSkeleton } from "@/components/feedback/skeleton-presets";
+import {
+  ExportExcelButton,
+  FilterCard,
+  FilterSearch,
+  ImportExcelButton,
+  RefreshToolbarButton,
+} from "@/components/toolbar/filter-card";
 import { useAuth } from "@/features/auth/auth-context";
 import { apiRequest } from "@/services/api-client";
+import { exportToExcel } from "@/lib/export-excel";
+import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 type Review = {
@@ -72,65 +79,79 @@ export function EkycReviewList() {
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const paginatedRows = filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const handleExport = () =>
+    exportToExcel(
+      "danh_sach_ekyc",
+      [
+        t("columns.applicantName"),
+        t("columns.citizenId"),
+        t("columns.verificationStatus"),
+        t("columns.submittedAt"),
+      ],
+      rows.map((row) => [
+        row.fullName ?? "",
+        row.maskedCitizenId ?? "",
+        statusLabel(row.status, t),
+        row.submittedAt ?? "",
+      ]),
+    );
+
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
-      <Card className="shrink-0 border shadow-2xs">
-        <CardContent className="p-3.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                className="pl-9 h-9 text-sm"
-                placeholder={t("columns.applicantName")}
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              />
-            </div>
-            
-            <div className="w-[180px] shrink-0"><Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setPage(1); }}>
-                <SelectTrigger className="h-9">
-                  <SelectValue placeholder={t("columns.verificationStatus")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("columns.verificationStatus")}</SelectItem>
-                  <SelectItem value="PENDING">PENDING</SelectItem>
-                  <SelectItem value="UNDER_REVIEW">UNDER_REVIEW</SelectItem>
-                  <SelectItem value="APPROVED">APPROVED</SelectItem>
-                  <SelectItem value="REJECTED">REJECTED</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+      <FilterCard>
+        <FilterSearch
+          label={t("columns.applicantName")}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder={t("columns.applicantName")}
+          value={search}
+        />
 
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => { setSearch(""); setStatusFilter("all"); setPage(1); }}
-                className="h-9 text-sm"
-              >
-                {t("actions.refresh") ? "Đặt lại" : "Reset"}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={loading}
-                onClick={() => void load()}
-                className="h-9 text-sm gap-1.5"
-              >
-                <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-                {t("actions.refresh")}
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+        <div className="w-[180px] shrink-0"><Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setPage(1); }}>
+            <SelectTrigger className="h-9">
+              <SelectValue placeholder={t("columns.verificationStatus")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("columns.verificationStatus")}</SelectItem>
+              <SelectItem value="PENDING">PENDING</SelectItem>
+              <SelectItem value="UNDER_REVIEW">UNDER_REVIEW</SelectItem>
+              <SelectItem value="APPROVED">APPROVED</SelectItem>
+              <SelectItem value="REJECTED">REJECTED</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => { setSearch(""); setStatusFilter("all"); setPage(1); }}
+        >
+          Đặt lại
+        </Button>
+        <RefreshToolbarButton loading={loading} onClick={() => void load()} />
+        <ExportExcelButton disabled={loading || !rows.length} onClick={handleExport} />
+        <ImportExcelButton
+          entityLabel={t("table.title")}
+          sampleRow={["Nguyễn Văn A", "030***123", "PENDING", "2026-08-23T09:30:00Z"]}
+          templateFilename="mau_import_ekyc"
+          templateHeaders={[
+            t("columns.applicantName"),
+            t("columns.citizenId"),
+            t("columns.verificationStatus"),
+            t("columns.submittedAt"),
+          ]}
+          templateSheet="eKYC"
+        />
+      </FilterCard>
 
       {error ? <ErrorState message={error} onAction={() => void load()} /> : null}
       
       {loading ? (
-        <LoadingState />
+        <TableSkeleton rows={6} />
       ) : filteredRows.length === 0 ? (
-        <Card className="min-h-[23rem] p-5">
+        <Card className="p-3">
           <EmptyState message={t("table.description")} title={t("table.title")} />
         </Card>
       ) : (
@@ -197,20 +218,26 @@ export function EkycReviewList() {
               >
                 Trước
               </Button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <Button
-                  key={p}
-                  size="sm"
-                  variant={p === page ? "default" : "outline"}
-                  onClick={() => setPage(p)}
-                  className={cn(
-                    "h-8 min-w-8 px-2 text-xs font-medium",
-                    p === page ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-muted"
-                  )}
-                >
-                  {p}
-                </Button>
-              ))}
+              {getPaginationPages(page, totalPages).map((pageItem, idx) =>
+                typeof pageItem === "number" ? (
+                  <Button
+                    key={pageItem}
+                    size="sm"
+                    variant={pageItem === page ? "default" : "outline"}
+                    onClick={() => setPage(pageItem)}
+                    className={cn(
+                      "h-8 min-w-8 px-2 text-xs font-medium",
+                      pageItem === page ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-muted"
+                    )}
+                  >
+                    {pageItem}
+                  </Button>
+                ) : (
+                  <span className="select-none px-1 text-xs text-muted-foreground" key={`ellipsis-${idx}`}>
+                    ...
+                  </span>
+                )
+              )}
               <Button
                 size="sm"
                 variant="outline"

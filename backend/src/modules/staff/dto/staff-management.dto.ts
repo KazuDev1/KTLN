@@ -10,7 +10,12 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { STAFF_ROLES, STAFF_STATUSES, type StaffRole, type StaffStatus } from '../constants/staff.constants';
+import {
+  STAFF_ROLES,
+  STAFF_STATUSES,
+  type StaffRole,
+  type StaffStatus,
+} from '../constants/staff.constants';
 
 export class CreateStaffUserDto {
   @IsEmail()

@@ -20,7 +20,10 @@ import { LoanSupportingDocumentService } from './loan-supporting-document.servic
 
 @ApiBearerAuth()
 @ApiTags('Loan supporting documents')
-@Controller({ path: 'borrower/loans/:loanId/supporting-documents', version: '1' })
+@Controller({
+  path: 'borrower/loans/:loanId/supporting-documents',
+  version: '1',
+})
 export class LoanSupportingDocumentController {
   constructor(private readonly service: LoanSupportingDocumentService) {}
 
@@ -40,7 +43,10 @@ export class LoanSupportingDocumentController {
 
   @Get()
   @Roles(P2pRole.BORROWER)
-  list(@CurrentUser() user: AuthenticatedUser, @Param('loanId') loanId: string) {
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+  ) {
     return this.service.listForBorrower(loanId, user.id);
   }
 

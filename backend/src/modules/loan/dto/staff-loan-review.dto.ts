@@ -213,7 +213,12 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     recordedAt: Date | null;
   };
   timeline: Array<{
-    event: 'SUBMITTED' | 'AI_SCORING_COMPLETED' | 'BLOCKCHAIN_EVIDENCE_RECORDED' | 'APPROVED' | 'REJECTED';
+    event:
+      | 'SUBMITTED'
+      | 'AI_SCORING_COMPLETED'
+      | 'BLOCKCHAIN_EVIDENCE_RECORDED'
+      | 'APPROVED'
+      | 'REJECTED';
     occurredAt: Date;
   }>;
 }

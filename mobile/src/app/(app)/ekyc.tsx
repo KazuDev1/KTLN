@@ -64,9 +64,7 @@ export default function EkycNestedRoute() {
   const status = profile?.status ?? currentUser?.ekycStatus ?? 'not_started';
 
   const handleStartVerification = () => {
-    if (status === 'submitted' || status === 'pending' || status === 'under_review') {
-      router.push('/(ekyc)/pending');
-    } else if (status === 'rejected') {
+    if (status === 'rejected') {
       router.push('/(ekyc)/rejected');
     } else if (status === 'expired') {
       router.push('/(ekyc)/expired');
@@ -358,162 +356,6 @@ export default function EkycNestedRoute() {
         );
       }
 
-      case 'pending':
-      case 'submitted':
-      case 'under_review': {
-        const pendingRows = [
-          {
-            icon: <Contact color="#6B7280" size={iconSizes.lg} />,
-            label: 'Họ và tên',
-            value: profile?.fullName || currentUser?.fullName || 'Chưa cập nhật',
-          },
-          {
-            icon: <IdCard color="#6B7280" size={iconSizes.lg} />,
-            label: 'Số CCCD',
-            value: profile?.citizenId || 'Chưa cập nhật',
-          },
-          {
-            icon: <Clock color="#6B7280" size={iconSizes.lg} />,
-            label: 'Thời gian gửi',
-            value: profile?.submittedAt
-              ? new Date(profile.submittedAt).toLocaleString('vi-VN')
-              : t('ekycDates.unknown'),
-          },
-        ];
-
-        return (
-          <View style={styles.cardContainer}>
-            <View
-              style={{
-                alignItems: 'center',
-                backgroundColor: `${theme.warning}15`,
-                borderColor: `${theme.warning}40`,
-                borderRadius: 14,
-                borderWidth: 1,
-                flexDirection: 'row',
-                gap: 12,
-                padding: 12,
-                marginBottom: 4,
-              }}
-            >
-              <Clock color={theme.warning} size={24} />
-              <View style={{ flex: 1 }}>
-                <AppText style={{ color: theme.warning, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                  Hồ sơ đang chờ duyệt
-                </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 1 }} variant="caption">
-                  Hệ thống đang kiểm tra thông tin và đối chiếu khuôn mặt.
-                </AppText>
-              </View>
-            </View>
-
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingTop: 12,
-                paddingBottom: 12,
-                width: '100%',
-                gap: 12,
-              }}
-            >
-              <View
-                style={{
-                  alignItems: 'center',
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                  <View
-                    style={{
-                      backgroundColor: '#FEF3C7',
-                      borderRadius: 10,
-                      marginRight: 12,
-                      padding: 6,
-                    }}
-                  >
-                    <ShieldCheck color="#D97706" size={20} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
-                      Thông tin đăng ký xác minh
-                    </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
-                      Hồ sơ đã gửi thành công
-                    </AppText>
-                  </View>
-                </View>
-                <View
-                  style={{
-                    backgroundColor: `${theme.warning}18`,
-                    borderColor: theme.warning,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                  }}
-                >
-                  <AppText style={{ color: theme.warning, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
-                    Đang chờ duyệt
-                  </AppText>
-                </View>
-              </View>
-
-              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
-
-              {pendingRows.map((row, index) => (
-                <View key={index}>
-                  <View
-                    style={{
-                      alignItems: 'center',
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      paddingVertical: 8,
-                    }}
-                  >
-                    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-                      {row.icon}
-                      <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
-                        {row.label}
-                      </AppText>
-                    </View>
-                    <AppText
-                      style={{
-                        color: theme.foreground,
-                        fontSize: typography.fontSize.sm,
-                        fontWeight: '600',
-                        flex: 1,
-                        textAlign: 'right',
-                        marginLeft: 16,
-                      }}
-                      numberOfLines={1}
-                      variant="bodyStrong"
-                    >
-                      {row.value}
-                    </AppText>
-                  </View>
-                  {index < pendingRows.length - 1 ? (
-                    <View
-                      style={{
-                        borderBottomWidth: 1,
-                        borderBottomColor: theme.border,
-                        borderStyle: 'dashed',
-                      }}
-                    />
-                  ) : null}
-                </View>
-              ))}
-
-              <AppButton onPress={handleStartVerification}>Kiểm tra chi tiết</AppButton>
-            </View>
-          </View>
-        );
-      }
-
       case 'rejected':
         return (
           <View style={styles.cardContainer}>
@@ -613,7 +455,7 @@ export default function EkycNestedRoute() {
     }
   };
 
-  if (status === 'not_started' || status === 'in_progress' || status === 'needs_update') {
+  if (status === 'not_started' || status === 'in_progress') {
     return (
       <TabScreenTransition>
         {renderContent()}

@@ -87,7 +87,7 @@ import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('auth.jwtSecret', 'dev-secret'),
+        secret: configService.getOrThrow<string>('auth.jwtSecret'),
       }),
     }),
   ],

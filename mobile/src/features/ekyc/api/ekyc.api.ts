@@ -83,10 +83,10 @@ function emptyProfile(user: AuthUser): EkycProfile {
 
 function mapStatus(status: string): EkycProfile['status'] {
   const normalized = status.toLowerCase();
-  if (['manual_review', 'under_review'].includes(normalized)) return 'pending';
-  if (normalized === 'needs_update') return 'needs_update';
-  if (['not_started', 'in_progress', 'submitted', 'pending', 'approved', 'rejected', 'expired'].includes(normalized))
-    return normalized as EkycProfile['status'];
+  if (['approved', 'verified'].includes(normalized)) return 'approved';
+  if (['rejected', 'failed'].includes(normalized)) return 'rejected';
+  if (normalized === 'expired') return 'expired';
+  if (normalized === 'in_progress') return 'in_progress';
   return 'not_started';
 }
 
@@ -99,7 +99,6 @@ function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfi
   // local document URIs or completion flags into a newly authenticated user.
   const base = current?.userId === user.id ? current : emptyProfile(user);
   const status = mapStatus(source.status);
-
   // Preserve local URIs (file://) — these are authoritative for display right after capture.
   // Remote availability flags come from server and are NOT overridden by local state.
   return {
@@ -149,9 +148,6 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     result = await ImagePicker.launchCameraAsync({
       allowsEditing: false,
       base64: true,
-      cameraType: ImagePicker.CameraType.back,
-      mediaTypes: ['images'],
-      quality: 0.85,
     });
   } else {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -396,11 +392,14 @@ export const ekycService = {
   async submitEkyc(profile: EkycProfile) {
     await request('/api/v1/ekyc/consent', { body: JSON.stringify({ accepted: true }), method: 'POST' });
     const result = await request<{ status: string }>('/api/v1/ekyc/submit', { method: 'POST' });
+    const finalStatus = mapStatus(result.status);
+    const nowIso = new Date().toISOString();
     return {
       ...profile,
+      approvedAt: finalStatus === 'approved' ? nowIso : profile.approvedAt,
       currentStep: 'consent' as const,
-      status: mapStatus(result.status),
-      submittedAt: new Date().toISOString(),
+      status: finalStatus,
+      submittedAt: nowIso,
     };
   },
 

@@ -15,6 +15,7 @@ export interface EnvironmentVariables {
   FINERACT_PLATFORM_FEE_RATE?: string;
   FINERACT_PLATFORM_FEE_NAME?: string;
   EKYC_PROVIDER?: string;
+  EKYC_WEBHOOK_SECRET?: string;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_CLIENT_EMAIL?: string;
   FIREBASE_PRIVATE_KEY?: string;
@@ -68,6 +69,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const fineractProvider =
     readOptionalString(config.FINERACT_PROVIDER) ?? 'development';
   const ekycProvider = readOptionalString(config.EKYC_PROVIDER) ?? 'remote';
+  const ekycWebhookSecret = readOptionalString(config.EKYC_WEBHOOK_SECRET);
   const firebaseProjectId = readOptionalString(config.FIREBASE_PROJECT_ID);
   const firebaseClientEmail = readOptionalString(config.FIREBASE_CLIENT_EMAIL);
   const firebasePrivateKey = readOptionalString(config.FIREBASE_PRIVATE_KEY);
@@ -85,8 +87,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const ekycInternalApiKey = readOptionalString(config.EKYC_INTERNAL_API_KEY);
   const ekycBaseUrl = readOptionalString(config.EKYC_BASE_URL);
   const blockchainEnabled = readOptionalString(config.BLOCKCHAIN_ENABLED);
-  const blockchainGatewayUrl = readOptionalString(config.BLOCKCHAIN_GATEWAY_URL);
-  const blockchainRequestTimeoutMs = readOptionalString(config.BLOCKCHAIN_REQUEST_TIMEOUT_MS);
+  const blockchainGatewayUrl = readOptionalString(
+    config.BLOCKCHAIN_GATEWAY_URL,
+  );
+  const blockchainRequestTimeoutMs = readOptionalString(
+    config.BLOCKCHAIN_REQUEST_TIMEOUT_MS,
+  );
   const creditScoringApiUrl = readOptionalString(config.CREDIT_SCORING_API_URL);
   const creditScoringApiTimeoutMs = readOptionalString(
     config.CREDIT_SCORING_API_TIMEOUT_MS,
@@ -94,7 +100,8 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const creditScoringInternalApiKey = readOptionalString(
     config.CREDIT_SCORING_INTERNAL_API_KEY,
   );
-  const smartCaProvider = readOptionalString(config.SMART_CA_PROVIDER) ?? 'mock';
+  const smartCaProvider =
+    readOptionalString(config.SMART_CA_PROVIDER) ?? 'mock';
   const smartCaEnvironment =
     readOptionalString(config.SMART_CA_ENVIRONMENT) ?? 'development';
   const smartCaClientId = readOptionalString(config.SMART_CA_CLIENT_ID);
@@ -155,7 +162,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push('FINERACT_PROVIDER must be fineract in production');
   }
   if (!['development', 'http'].includes(creditScoringProvider)) {
-    errors.push('CREDIT_SCORING_PROVIDER must be either "development" or "http"');
+    errors.push(
+      'CREDIT_SCORING_PROVIDER must be either "development" or "http"',
+    );
   }
   if (nodeEnv === 'production' && creditScoringProvider !== 'http') {
     errors.push('CREDIT_SCORING_PROVIDER must be http in production');
@@ -164,7 +173,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push('SMART_CA_PROVIDER must be either "mock" or "vnpt"');
   }
   if (!['development', 'production'].includes(smartCaEnvironment)) {
-    errors.push('SMART_CA_ENVIRONMENT must be either "development" or "production"');
+    errors.push(
+      'SMART_CA_ENVIRONMENT must be either "development" or "production"',
+    );
   }
   if (nodeEnv === 'production' && smartCaProvider !== 'vnpt') {
     errors.push('SMART_CA_PROVIDER must be vnpt in production');
@@ -189,7 +200,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push('CREDIT_SCORING_API_URL must be an HTTP(S) URL');
   }
   if (creditScoringProvider === 'http' && !creditScoringApiUrl) {
-    errors.push('CREDIT_SCORING_API_URL is required when CREDIT_SCORING_PROVIDER=http');
+    errors.push(
+      'CREDIT_SCORING_API_URL is required when CREDIT_SCORING_PROVIDER=http',
+    );
   }
   if (nodeEnv === 'production' && !creditScoringInternalApiKey) {
     errors.push('CREDIT_SCORING_INTERNAL_API_KEY is required in production');
@@ -208,6 +221,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push(
       'EKYC_PROVIDER must be remote; simulated eKYC is not available at runtime',
     );
+  }
+  if (nodeEnv === 'production' && !ekycWebhookSecret) {
+    errors.push('EKYC_WEBHOOK_SECRET is required in production');
   }
   if (nodeEnv === 'production') {
     if (!firebaseProjectId)
@@ -250,14 +266,27 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (!ekycInternalApiKey) {
     errors.push('EKYC_INTERNAL_API_KEY is required');
   }
-  if (blockchainEnabled !== undefined && blockchainEnabled !== 'true' && blockchainEnabled !== 'false') {
+  if (
+    blockchainEnabled !== undefined &&
+    blockchainEnabled !== 'true' &&
+    blockchainEnabled !== 'false'
+  ) {
     errors.push('BLOCKCHAIN_ENABLED must be either "true" or "false"');
   }
-  if (blockchainGatewayUrl !== undefined && !/^https?:\/\//.test(blockchainGatewayUrl)) {
+  if (
+    blockchainGatewayUrl !== undefined &&
+    !/^https?:\/\//.test(blockchainGatewayUrl)
+  ) {
     errors.push('BLOCKCHAIN_GATEWAY_URL must be an HTTP(S) URL');
   }
-  if (blockchainRequestTimeoutMs !== undefined && (!/^\d+$/.test(blockchainRequestTimeoutMs) || Number(blockchainRequestTimeoutMs) < 1000)) {
-    errors.push('BLOCKCHAIN_REQUEST_TIMEOUT_MS must be an integer of at least 1000 milliseconds');
+  if (
+    blockchainRequestTimeoutMs !== undefined &&
+    (!/^\d+$/.test(blockchainRequestTimeoutMs) ||
+      Number(blockchainRequestTimeoutMs) < 1000)
+  ) {
+    errors.push(
+      'BLOCKCHAIN_REQUEST_TIMEOUT_MS must be an integer of at least 1000 milliseconds',
+    );
   }
   if (!ekycBaseUrl || !/^https?:\/\//.test(ekycBaseUrl)) {
     errors.push('EKYC_BASE_URL must be an HTTP(S) URL');
@@ -278,10 +307,17 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SWAGGER_PATH: swaggerPath,
     IDENTITY_PROVIDER: identityProvider,
     FINERACT_PROVIDER: fineractProvider,
-    FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(config.FINERACT_PLATFORM_FEE_CHARGE_ID),
-    FINERACT_PLATFORM_FEE_RATE: readOptionalString(config.FINERACT_PLATFORM_FEE_RATE),
-    FINERACT_PLATFORM_FEE_NAME: readOptionalString(config.FINERACT_PLATFORM_FEE_NAME),
+    FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(
+      config.FINERACT_PLATFORM_FEE_CHARGE_ID,
+    ),
+    FINERACT_PLATFORM_FEE_RATE: readOptionalString(
+      config.FINERACT_PLATFORM_FEE_RATE,
+    ),
+    FINERACT_PLATFORM_FEE_NAME: readOptionalString(
+      config.FINERACT_PLATFORM_FEE_NAME,
+    ),
     EKYC_PROVIDER: ekycProvider,
+    EKYC_WEBHOOK_SECRET: ekycWebhookSecret,
     FIREBASE_PROJECT_ID: firebaseProjectId,
     FIREBASE_CLIENT_EMAIL: firebaseClientEmail,
     FIREBASE_PRIVATE_KEY: firebasePrivateKey,

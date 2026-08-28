@@ -4,7 +4,10 @@ import { Model } from 'mongoose';
 import { randomUUID } from 'crypto';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
-import type { FineractSavingsAccount, FineractSavingsProduct } from '@integrations/integration.types';
+import type {
+  FineractSavingsAccount,
+  FineractSavingsProduct,
+} from '@integrations/integration.types';
 import { FineractService } from '@modules/fineract/fineract.service';
 import { FineractSavingsAccountMapping } from './schemas/fineract-savings-account-mapping.schema';
 import { SIMULATED_BANK, SUPPORTED_BANKS } from './constants/banking.constants';
@@ -33,15 +36,23 @@ export class BankingService {
   ) {}
 
   listBanks() {
-    return SUPPORTED_BANKS.map(({ code, name, simulated }) => ({ code, name, simulated, available: true }));
+    return SUPPORTED_BANKS.map(({ code, name, simulated }) => ({
+      code,
+      name,
+      simulated,
+      available: true,
+    }));
   }
 
   link(userId: string, bankCode: string): Promise<BankAccountDto> {
-    if (bankCode !== SIMULATED_BANK.code) throw new AppException(ErrorCode.BANK_NOT_SUPPORTED);
+    if (bankCode !== SIMULATED_BANK.code)
+      throw new AppException(ErrorCode.BANK_NOT_SUPPORTED);
     const key = `${userId}:${bankCode}`;
     const inFlight = this.linkInFlight.get(key);
     if (inFlight) return inFlight;
-    const operation = this.linkInternal(userId).finally(() => this.linkInFlight.delete(key));
+    const operation = this.linkInternal(userId).finally(() =>
+      this.linkInFlight.delete(key),
+    );
     this.linkInFlight.set(key, operation);
     return operation;
   }
@@ -50,7 +61,9 @@ export class BankingService {
     const mappings = await this.mappings.find({ userId }).lean().exec();
     const accounts: BankAccountDto[] = [];
     for (const mapping of mappings) {
-      const core = await this.fineract.getSavingsAccount(mapping.fineractSavingsAccountId).catch(() => null);
+      const core = await this.fineract
+        .getSavingsAccount(mapping.fineractSavingsAccountId)
+        .catch(() => null);
       if (!core) continue;
       accounts.push(await this.toDto(mapping, core));
     }
@@ -59,48 +72,82 @@ export class BankingService {
 
   async getDefaultBankAccount(userId: string): Promise<BankAccountDto | null> {
     const result = await this.listAccounts(userId);
-    return result.accounts.find((account) => account.isDefault) ?? result.accounts[0] ?? null;
+    return (
+      result.accounts.find((account) => account.isDefault) ??
+      result.accounts[0] ??
+      null
+    );
   }
 
   private async linkInternal(userId: string): Promise<BankAccountDto> {
     const client = await this.fineract.findClient(userId);
     if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
     const product = await this.resolveProduct();
-    let mapping = await this.mappings.findOne({ userId, bankCode: SIMULATED_BANK.code }).lean().exec();
+    const mapping = await this.mappings
+      .findOne({ userId, bankCode: SIMULATED_BANK.code })
+      .lean()
+      .exec();
     let account = mapping
-      ? await this.fineract.getSavingsAccount(mapping.fineractSavingsAccountId).catch(() => null)
+      ? await this.fineract
+          .getSavingsAccount(mapping.fineractSavingsAccountId)
+          .catch(() => null)
       : null;
-    if (!account || account.productId !== product.id || account.clientId !== client.id) {
+    if (
+      !account ||
+      account.productId !== product.id ||
+      account.clientId !== client.id
+    ) {
       account = await this.fineract.findSavingsAccount(client.id, product.id);
     }
     if (!account) {
-      account = await this.fineract.createSavingsAccount({ clientId: client.id, productId: product.id });
+      account = await this.fineract.createSavingsAccount({
+        clientId: client.id,
+        productId: product.id,
+      });
     }
     account = await this.ensureActive(account);
     if (account.active !== true && account.status?.toUpperCase() !== 'ACTIVE') {
       throw new AppException(ErrorCode.BANK_ACCOUNT_ACTIVATION_FAILED);
     }
-    const saved = await this.persistMapping(userId, client.id, product, account);
+    const saved = await this.persistMapping(
+      userId,
+      client.id,
+      product,
+      account,
+    );
     return this.toDto(saved, account);
   }
 
   private async resolveProduct(): Promise<FineractSavingsProduct> {
     const products = await this.fineract.listSavingsProducts();
     const product = products.find(
-      (candidate) => candidate.active !== false && candidate.shortName === SIMULATED_BANK.productShortName && candidate.currencyCode === SIMULATED_BANK.currency,
+      (candidate) =>
+        candidate.active !== false &&
+        candidate.shortName === SIMULATED_BANK.productShortName &&
+        candidate.currencyCode === SIMULATED_BANK.currency,
     );
-    if (!product) throw new AppException(ErrorCode.BANK_SAVINGS_PRODUCT_NOT_FOUND);
+    if (!product)
+      throw new AppException(ErrorCode.BANK_SAVINGS_PRODUCT_NOT_FOUND);
     return product;
   }
 
-  private async ensureActive(account: FineractSavingsAccount): Promise<FineractSavingsAccount> {
-    let current = await this.fineract.getSavingsAccount(account.id).catch(() => account);
+  private async ensureActive(
+    account: FineractSavingsAccount,
+  ): Promise<FineractSavingsAccount> {
+    let current = await this.fineract
+      .getSavingsAccount(account.id)
+      .catch(() => account);
     const status = current?.status?.toUpperCase() ?? '';
     if (status.includes('PENDING') || status.includes('SUBMITTED')) {
       await this.fineract.approveSavingsAccount(account.id);
     }
-    current = await this.fineract.getSavingsAccount(account.id).catch(() => current);
-    if (current?.active !== true && current?.status?.toUpperCase() !== 'ACTIVE') {
+    current = await this.fineract
+      .getSavingsAccount(account.id)
+      .catch(() => current);
+    if (
+      current?.active !== true &&
+      current?.status?.toUpperCase() !== 'ACTIVE'
+    ) {
       await this.fineract.activateSavingsAccount(account.id);
     }
     return (await this.fineract.getSavingsAccount(account.id)) ?? account;
@@ -116,7 +163,8 @@ export class BankingService {
       accountNo: account.accountNo ?? account.id,
       bankCode: SIMULATED_BANK.code,
       bankName: SIMULATED_BANK.name,
-      currency: account.currencyCode ?? product.currencyCode ?? SIMULATED_BANK.currency,
+      currency:
+        account.currencyCode ?? product.currencyCode ?? SIMULATED_BANK.currency,
       fineractClientId: clientId,
       fineractProductId: product.id,
       fineractSavingsAccountId: account.id,
@@ -128,21 +176,35 @@ export class BankingService {
       status: 'ACTIVE',
     };
     try {
-      return await this.mappings.findOneAndUpdate(
-        { userId, bankCode: SIMULATED_BANK.code },
-        { $set: values, $setOnInsert: { id: randomUUID() } },
-        { new: true, upsert: true, runValidators: true },
-      ).lean().exec() as FineractSavingsAccountMapping;
+      return await this.mappings
+        .findOneAndUpdate(
+          { userId, bankCode: SIMULATED_BANK.code },
+          { $set: values, $setOnInsert: { id: randomUUID() } },
+          { new: true, upsert: true, runValidators: true },
+        )
+        .lean()
+        .exec();
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error;
-      const existing = await this.mappings.findOne({ userId, bankCode: SIMULATED_BANK.code }).lean().exec();
+      const existing = await this.mappings
+        .findOne({ userId, bankCode: SIMULATED_BANK.code })
+        .lean()
+        .exec();
       if (!existing) throw new AppException(ErrorCode.BANK_ACCOUNT_LINK_FAILED);
       return existing;
     }
   }
 
   private async toDto(
-    mapping: Pick<FineractSavingsAccountMapping, 'fineractSavingsAccountId' | 'bankCode' | 'bankName' | 'currency' | 'isDefault' | 'status'>,
+    mapping: Pick<
+      FineractSavingsAccountMapping,
+      | 'fineractSavingsAccountId'
+      | 'bankCode'
+      | 'bankName'
+      | 'currency'
+      | 'isDefault'
+      | 'status'
+    >,
     account: FineractSavingsAccount,
   ): Promise<BankAccountDto> {
     const accountNo = account.accountNo ?? mapping.fineractSavingsAccountId;
@@ -152,7 +214,8 @@ export class BankingService {
       availableBalance: account.availableBalance ?? 0,
       bankCode: mapping.bankCode ?? SIMULATED_BANK.code,
       bankName: mapping.bankName ?? SIMULATED_BANK.name,
-      currency: account.currencyCode ?? mapping.currency ?? SIMULATED_BANK.currency,
+      currency:
+        account.currencyCode ?? mapping.currency ?? SIMULATED_BANK.currency,
       id: mapping.fineractSavingsAccountId,
       isDefault: mapping.isDefault,
       simulated: true,

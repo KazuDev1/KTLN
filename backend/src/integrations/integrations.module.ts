@@ -135,9 +135,10 @@ export class IntegrationsModule {
             config: ConfigService,
             mock: MockSmartCaSigningProvider,
             vnpt: VnptSmartCaSigningProvider,
-          ) => config.get<string>('integrations.smartCaProvider') === 'vnpt'
-            ? vnpt
-            : mock,
+          ) =>
+            config.get<string>('integrations.smartCaProvider') === 'vnpt'
+              ? vnpt
+              : mock,
         },
       ],
     };

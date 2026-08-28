@@ -29,7 +29,12 @@
     "SUBMITTED": "Awaiting assessment",
     "CREDIT_ASSESSMENT": "Under assessment",
     "APPROVED": "Approved",
-    "REJECTED": "Rejected"
+    "REJECTED": "Rejected",
+    "FUNDING": "Funding",
+    "FUNDED": "Funded",
+    "ACTIVE": "Active",
+    "OVERDUE": "Overdue",
+    "CLOSED": "Closed"
   },
   "columns": {
     "loan": "Application",
@@ -206,7 +211,8 @@
     "eventId": "Event ID",
     "transactionId": "Transaction ID",
     "blockNumber": "Block number",
-    "recordedAt": "Recorded at"
+    "recordedAt": "Recorded at",
+    "fundingOpened": "This loan is open for funding on the marketplace."
   },
   "approvalModal": {
     "approvalSectionTitle": "Approval information",
@@ -249,7 +255,12 @@
     "retryRiskAnalysis": "Retry AI risk analysis",
     "viewBorrowerProfile": "View borrower profile",
     "completeBorrowerProfileBeforeRetry": "Complete borrower profile before retrying AI analysis",
-    "aiFailure": "The AI assessment could not be requested. Please try again."
+    "aiFailure": "The AI assessment could not be requested. Please try again.",
+    "openFunding": "Open funding",
+    "openFundingDescription": "This publishes the approved loan to the investor marketplace so it can collect funding. The loan must be in APPROVED status.",
+    "confirmOpenFunding": "Confirm open funding",
+    "successOpenFunding": "Funding opened on the marketplace.",
+    "openFundingFailure": "Funding could not be opened. Refresh and try again."
   },
   "pagination": {
     "summary": "Page {page} of {totalPages} · {total} applications",

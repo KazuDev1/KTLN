@@ -5,8 +5,10 @@ import { Investment, InvestmentSchema } from './schemas/investment.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { LoanModule } from '@modules/loan/loan.module';
 import { Loan, LoanSchema } from '../loan/schemas/loan.schema';
+import { User, UserSchema } from '@modules/users/schemas/user.schema';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { InvestmentController } from './investment.controller';
+import { InvestmentStaffController } from './investment-staff.controller';
 import { InvestmentService } from './investment.service';
 import {
   AuditLog,
@@ -14,7 +16,7 @@ import {
 } from '@infra/database/schemas/audit/audit-log.schema';
 
 @Module({
-  controllers: [InvestmentController],
+  controllers: [InvestmentController, InvestmentStaffController],
   exports: [InvestmentService],
   imports: [
     AuthModule,
@@ -25,6 +27,7 @@ import {
       { name: Investment.name, schema: InvestmentSchema },
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: Loan.name, schema: LoanSchema },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
   providers: [InvestmentService],

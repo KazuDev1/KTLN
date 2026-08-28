@@ -27,7 +27,12 @@ export class Contract extends PublicDocument {
   type!: ContractType;
 
   /** Keeps pre-submit application consent distinct from the legacy funded contract. */
-  @Prop({ default: 'FUNDED', enum: ['APPLICATION', 'FUNDED'], index: true, type: String })
+  @Prop({
+    default: 'FUNDED',
+    enum: ['APPLICATION', 'FUNDED'],
+    index: true,
+    type: String,
+  })
   scope!: 'APPLICATION' | 'FUNDED';
 
   @Prop({ default: 1, min: 1, type: Number })

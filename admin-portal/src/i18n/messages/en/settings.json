@@ -19,7 +19,6 @@
   "statusDisconnected": "Disconnected",
   "statusHealthy": "Healthy",
   "statusWarning": "Warning",
-  
   "navigation": {
     "general": "General",
     "security": "Security",
@@ -36,7 +35,6 @@
     "about": "About",
     "dangerZone": "Danger Zone"
   },
-  
   "general": {
     "title": "General Settings",
     "description": "Configure system-wide basic settings and metadata.",
@@ -51,7 +49,6 @@
     "timeFormat": "Time Format",
     "currency": "Default Currency"
   },
-  
   "security": {
     "title": "Security Policies",
     "description": "Configure password complexity rules, session controls, and account lockouts.",
@@ -68,7 +65,6 @@
     "accountLockout": "Account Lockout Policy",
     "maxAttempts": "Maximum Login Attempts"
   },
-  
   "authentication": {
     "title": "Authentication Settings",
     "description": "Manage JWT session parameters, multi-factor authentication, and trusted devices.",
@@ -80,7 +76,6 @@
     "trustedDevices": "Trusted Devices Policy",
     "mfaPolicy": "MFA Requirements"
   },
-  
   "notifications": {
     "title": "Notification Preferences",
     "description": "Configure default notification channels for system and business events.",
@@ -99,7 +94,6 @@
       "systemError": "Critical System Error"
     }
   },
-  
   "appearance": {
     "title": "Appearance Settings",
     "description": "Customize interface themes and density configurations.",
@@ -112,7 +106,6 @@
     "densityComfortable": "Comfortable",
     "language": "Interface Language"
   },
-  
   "localization": {
     "title": "Regional & Language Settings",
     "description": "Set system default locale options.",
@@ -125,7 +118,6 @@
     "timezone": "Default Timezone",
     "regionalFormat": "Regional Number Format"
   },
-  
   "organization": {
     "title": "Organization Details",
     "description": "View details about your registered corporate entity and environments.",
@@ -140,7 +132,6 @@
     "envStaging": "Staging",
     "envDevelopment": "Development"
   },
-  
   "roles": {
     "title": "Roles & Permissions Shortcut",
     "description": "Quick view of the staff access control structure. To manage roles, navigate to the Roles module.",
@@ -149,7 +140,6 @@
     "adminCount": "Administrators Active",
     "manageButton": "Manage Roles & Permissions"
   },
-  
   "auditLogs": {
     "title": "Audit Logs Summary",
     "description": "Latest system configurations actions logged in the audits trail.",
@@ -161,9 +151,9 @@
     "columnNew": "Updated Value",
     "columnStatus": "Status",
     "viewDetails": "Details",
-    "shortcutLink": "View Full Audits Trail"
+    "shortcutLink": "View Full Audits Trail",
+    "emptyRecent": "No settings changes recorded yet."
   },
-  
   "apiWebhooks": {
     "title": "API Keys & Webhooks",
     "description": "Manage security keys and webhook event dispatchers.",
@@ -174,7 +164,6 @@
     "copy": "Copy",
     "copied": "Copied!"
   },
-  
   "storage": {
     "title": "Storage Health Indicators",
     "description": "Overview of connected filesystems and databases health states.",
@@ -184,7 +173,6 @@
     "disk": "Local Disk Usage",
     "health": "Storage Health"
   },
-  
   "system": {
     "title": "System Information",
     "description": "Technical information regarding the application environment runtimes.",
@@ -196,7 +184,6 @@
     "healthStatus": "Health Status",
     "running": "Running"
   },
-  
   "about": {
     "title": "About Admin Portal",
     "description": "Application software details and licensing details.",
@@ -208,7 +195,6 @@
     "support": "Help & Support Contact",
     "copyright": "Copyright"
   },
-  
   "dangerZone": {
     "title": "Danger Zone",
     "description": "Irreversible administrative actions that impact the entire platform.",

@@ -31,7 +31,10 @@ export class StaffAuthService {
       .findOne({ email: email.trim().toLowerCase() })
       .select('+passwordHash')
       .exec();
-    if (!staff || !(await this.passwordHasher.compare(password, staff.passwordHash))) {
+    if (
+      !staff ||
+      !(await this.passwordHasher.compare(password, staff.passwordHash))
+    ) {
       throw new AppException(ErrorCode.INVALID_CREDENTIALS);
     }
     if (staff.status !== 'ACTIVE') {

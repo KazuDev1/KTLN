@@ -208,15 +208,18 @@ export class BlockchainService {
     }
 
     try {
-      const write = await this.gatewayRequest('/api/v1/loan/application-submitted', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          ...input,
-          submittedAt: new Date(input.submittedAt).toISOString(),
-          termMonths: String(input.termMonths),
-        }),
-      });
+      const write = await this.gatewayRequest(
+        '/api/v1/loan/application-submitted',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            ...input,
+            submittedAt: new Date(input.submittedAt).toISOString(),
+            termMonths: String(input.termMonths),
+          }),
+        },
+      );
       const evidence = await this.getLoanApplicationEvidence(input.loanId);
       if (!evidence) {
         throw new Error('BLOCKCHAIN_EVIDENCE_NOT_FOUND_AFTER_COMMIT');

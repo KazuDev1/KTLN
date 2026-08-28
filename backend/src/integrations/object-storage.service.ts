@@ -3,6 +3,8 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListBucketsCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -21,6 +23,24 @@ const ALLOWED_IMAGE_TYPES = new Map([
   ['image/webp', 'webp'],
 ]);
 
+const IMAGE_KEY_EXTENSIONS = new Set(['gif', 'jpeg', 'jpg', 'png', 'webp']);
+
+export interface StaffStorageObjectView {
+  isImage: boolean;
+  key: string;
+  lastModified: string | null;
+  sizeBytes: number;
+  viewUrl: string | null;
+}
+
+export interface StaffStorageBucketView {
+  creationDate: string | null;
+  name: string;
+  objectCount: number;
+  objects: StaffStorageObjectView[];
+  totalSizeBytes: number;
+}
+
 @Injectable()
 export class ObjectStorageService implements OnModuleInit {
   private readonly logger = createLogger(ObjectStorageService);
@@ -34,7 +54,9 @@ export class ObjectStorageService implements OnModuleInit {
 
   constructor(private readonly config: ConfigService) {
     this.bucket = this.config.getOrThrow<string>('storage.ekycBucket');
-    this.contractBucket = this.config.getOrThrow<string>('storage.contractBucket');
+    this.contractBucket = this.config.getOrThrow<string>(
+      'storage.contractBucket',
+    );
     this.supportingDocumentBucket = this.config.getOrThrow<string>(
       'storage.supportingDocumentBucket',
     );
@@ -73,7 +95,10 @@ export class ObjectStorageService implements OnModuleInit {
     originalFileName: string;
     sha256: string;
   }): Promise<{ contentType: string; fileSize: number; objectKey: string }> {
-    if (!input.body.length || input.body.length > this.maxSupportingDocumentSize) {
+    if (
+      !input.body.length ||
+      input.body.length > this.maxSupportingDocumentSize
+    ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_TOO_LARGE);
     }
     try {
@@ -179,7 +204,10 @@ export class ObjectStorageService implements OnModuleInit {
     };
   }
 
-  async createLoanContractReadUrl(objectKey: string, filename: string): Promise<string> {
+  async createLoanContractReadUrl(
+    objectKey: string,
+    filename: string,
+  ): Promise<string> {
     try {
       return await getSignedUrl(
         this.client,
@@ -203,7 +231,8 @@ export class ObjectStorageService implements OnModuleInit {
       const result = await this.client.send(
         new GetObjectCommand({ Bucket: this.contractBucket, Key: objectKey }),
       );
-      if (!result.Body) throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+      if (!result.Body)
+        throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
       return {
         body: await result.Body.transformToByteArray(),
         contentType: result.ContentType ?? 'application/pdf',
@@ -265,9 +294,7 @@ export class ObjectStorageService implements OnModuleInit {
     } catch (error) {
       if (!this.isNotFound(error)) throw this.unavailableForBucket(bucket);
       try {
-        await this.client.send(
-          new CreateBucketCommand({ Bucket: bucket }),
-        );
+        await this.client.send(new CreateBucketCommand({ Bucket: bucket }));
       } catch (createError) {
         if (!this.isAlreadyOwned(createError)) {
           throw this.unavailableForBucket(bucket);
@@ -357,6 +384,97 @@ export class ObjectStorageService implements OnModuleInit {
     }
   }
 
+  async listBucketsWithObjects(): Promise<StaffStorageBucketView[]> {
+    let bucketNames: Array<{ name: string; creationDate: string | null }>;
+    try {
+      const response = await this.client.send(new ListBucketsCommand({}));
+      bucketNames = (response.Buckets ?? [])
+        .map((bucket) => ({
+          creationDate: bucket.CreationDate
+            ? bucket.CreationDate.toISOString()
+            : null,
+          name: bucket.Name,
+        }))
+        .filter(
+          (bucket): bucket is { creationDate: string | null; name: string } =>
+            Boolean(bucket.name),
+        );
+    } catch (error) {
+      this.logger.error(
+        '[MinIO/S3 Storage] Failed to list buckets:',
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw this.unavailable();
+    }
+
+    return Promise.all(
+      bucketNames.map(({ creationDate, name }) =>
+        this.listBucketObjects(name).then((view) => ({
+          ...view,
+          creationDate,
+        })),
+      ),
+    );
+  }
+
+  private async listBucketObjects(
+    bucket: string,
+  ): Promise<StaffStorageBucketView> {
+    try {
+      const response = await this.client.send(
+        new ListObjectsV2Command({ Bucket: bucket }),
+      );
+      const contents = response.Contents ?? [];
+      const objects: StaffStorageObjectView[] = [];
+
+      for (const entry of contents) {
+        if (!entry.Key) continue;
+        const extension = entry.Key.split('.').pop()?.toLowerCase() ?? '';
+        objects.push({
+          isImage: IMAGE_KEY_EXTENSIONS.has(extension),
+          key: entry.Key,
+          lastModified: entry.LastModified
+            ? entry.LastModified.toISOString()
+            : null,
+          sizeBytes: entry.Size ?? 0,
+          viewUrl: await this.createObjectReadUrl(bucket, entry.Key),
+        });
+      }
+
+      return {
+        creationDate: null,
+        name: bucket,
+        objectCount: objects.length,
+        objects,
+        totalSizeBytes: objects.reduce(
+          (total, object) => total + object.sizeBytes,
+          0,
+        ),
+      };
+    } catch (error) {
+      this.logger.error(
+        `[MinIO/S3 Storage] Failed to list objects (Bucket: ${bucket}):`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw this.unavailable();
+    }
+  }
+
+  private async createObjectReadUrl(
+    bucket: string,
+    key: string,
+  ): Promise<string | null> {
+    try {
+      return await getSignedUrl(
+        this.client,
+        new GetObjectCommand({ Bucket: bucket, Key: key }),
+        { expiresIn: this.signedUrlTtlSeconds },
+      );
+    } catch {
+      return null;
+    }
+  }
+
   private validateImage(file: Express.Multer.File): string {
     const extension = ALLOWED_IMAGE_TYPES.get(file.mimetype);
     if (
@@ -417,7 +535,8 @@ export class ObjectStorageService implements OnModuleInit {
   }
 
   private unavailableForBucket(bucket: string): AppException {
-    return bucket === this.contractBucket || bucket === this.supportingDocumentBucket
+    return bucket === this.contractBucket ||
+      bucket === this.supportingDocumentBucket
       ? new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE)
       : this.unavailable();
   }

@@ -21,7 +21,9 @@
     "retry": "Retry",
     "save": "Save",
     "signOut": "Sign out",
-    "view": "View"
+    "view": "View",
+    "exportExcel": "Export Excel",
+    "importExcel": "Import Excel"
   },
   "dialog": {
     "deleteDescription": "This action is permanent and should only be used after operational review.",
@@ -71,5 +73,23 @@
   "system": {
     "operational": "Operational",
     "status": "System status"
+  },
+  "toolbar": {
+    "exportExcel": "Export Excel",
+    "importExcel": "Import Excel",
+    "downloadTemplate": "Download template",
+    "preview": "Data preview",
+    "importTitle": "Import data from Excel file",
+    "importDescription": "Pick an .xlsx or .csv file, review the preview, then confirm the import.",
+    "chooseFile": "Choose file",
+    "rowCount": "{count} rows",
+    "invalidHeaders": "File does not match the template. Required columns: {headers}",
+    "emptyFile": "The file has no data rows.",
+    "fileTooLarge": "File is too large (max 5MB).",
+    "parseError": "Could not read the file. Please check the format.",
+    "confirmImport": "Import {count} rows",
+    "importing": "Importing…",
+    "importSuccess": "Imported {success}/{total} rows.",
+    "importPreviewOnly": "Saving to the system will work once the bulk API is available. {count} valid rows were read."
   }
 }

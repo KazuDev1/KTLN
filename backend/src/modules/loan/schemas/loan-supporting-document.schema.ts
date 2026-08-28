@@ -12,7 +12,10 @@ export const LOAN_SUPPORTING_DOCUMENT_TYPES = [
 export type LoanSupportingDocumentType =
   (typeof LOAN_SUPPORTING_DOCUMENT_TYPES)[number];
 
-export const LOAN_SUPPORTING_DOCUMENT_STATUSES = ['UPLOADED', 'DELETED'] as const;
+export const LOAN_SUPPORTING_DOCUMENT_STATUSES = [
+  'UPLOADED',
+  'DELETED',
+] as const;
 export type LoanSupportingDocumentStatus =
   (typeof LOAN_SUPPORTING_DOCUMENT_STATUSES)[number];
 

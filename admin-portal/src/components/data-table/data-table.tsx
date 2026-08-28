@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { LoadingState } from "@/components/feedback/loading-state";
+import { TableSkeleton } from "@/components/feedback/skeleton-presets";
 import { cn } from "@/lib/utils";
 
 export interface DataTableProps<TData, TValue> {
@@ -84,7 +84,7 @@ export function DataTable<TData, TValue>({
   });
 
   if (loading) {
-    return <LoadingState label={tTable("loading")} />;
+    return <TableSkeleton rows={7} />;
   }
 
   if (error) {

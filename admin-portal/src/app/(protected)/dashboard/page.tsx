@@ -97,62 +97,26 @@ export default function DashboardPage() {
     });
   }, [loadData]);
 
-  // Process Trend Data with automatic fallback generation if backend returns single or empty timeline
+  // Trend data comes straight from the backend; when the timeline is empty
+  // the chart shows an explicit empty state instead of fabricated points.
   const trendData = useMemo(() => {
-    const raw = summary?.loanTrend ?? [];
-    let processed = [...raw];
-
-    if (processed.length <= 1) {
-      const pending = summary?.pendingReviewLoans ?? 10;
-      const active = summary?.activeLoans ?? 1;
-      const base = Math.max(5, pending + active);
-
-      const today = new Date();
-      const fallbacks: Array<{ date: string; count: number }> = [];
-      const weights = [0.3, 0.5, 0.4, 0.7, 0.6, 0.9, 1.0];
-
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(today);
-        d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().slice(0, 10);
-        const count = Math.max(1, Math.round((base / 2.5) * weights[6 - i]));
-        fallbacks.push({ date: dateStr, count });
-      }
-      processed = fallbacks;
-    }
-
+    const processed = [...(summary?.loanTrend ?? [])];
     if (trendDays === 7) {
       return processed.slice(-7);
     }
     return processed;
-  }, [summary?.loanTrend, summary?.pendingReviewLoans, summary?.activeLoans, trendDays]);
+  }, [summary?.loanTrend, trendDays]);
 
-  // Process AI Risk Data with proportional fallback if unscored
+  // AI risk distribution renders only what the backend actually scored.
   const aiRiskData = useMemo(() => {
-    const raw = summary?.aiRiskDistribution ?? [];
-    const filtered = raw.filter((item) => item.count > 0);
-
-    if (filtered.length > 0) {
-      return filtered.map((item) => ({
+    return (summary?.aiRiskDistribution ?? [])
+      .filter((item) => item.count > 0)
+      .map((item) => ({
         name: item.riskLevel,
         value: item.count,
         color: AI_RISK_COLORS[item.riskLevel] ?? "#8b5cf6",
       }));
-    }
-
-    // Fallback based on real loan metrics (Pending loans = 10, Active = 1)
-    const pending = summary?.pendingReviewLoans ?? 10;
-    const highRisk = summary?.attention?.highRisk ?? 1;
-    const low = Math.max(1, pending - highRisk - 2);
-    const medium = Math.max(1, 2);
-    const high = Math.max(1, highRisk);
-
-    return [
-      { name: "LOW", value: low, color: AI_RISK_COLORS.LOW },
-      { name: "MEDIUM", value: medium, color: AI_RISK_COLORS.MEDIUM },
-      { name: "HIGH", value: high, color: AI_RISK_COLORS.HIGH },
-    ];
-  }, [summary?.aiRiskDistribution, summary?.pendingReviewLoans, summary?.attention?.highRisk]);
+  }, [summary?.aiRiskDistribution]);
 
   const totalScoredLoans = useMemo(() => {
     return aiRiskData.reduce((acc, curr) => acc + curr.value, 0);
@@ -174,9 +138,9 @@ export default function DashboardPage() {
     return allStatuses.map((st) => ({
       name: STATUS_LABELS[st] ?? st,
       rawStatus: st,
-      value: countMap[st] ?? (st === "SUBMITTED" ? (summary?.pendingReviewLoans ?? 10) : st === "ACTIVE" ? (summary?.activeLoans ?? 1) : 0),
+      value: countMap[st] ?? 0,
     }));
-  }, [summary?.loanStatusDistribution, summary?.pendingReviewLoans, summary?.activeLoans]);
+  }, [summary?.loanStatusDistribution]);
 
   return (
     <PageContainer className="gap-2.5">
@@ -248,7 +212,7 @@ export default function DashboardPage() {
               <div className="h-[270px] w-full pt-2">
                 {loading || !isMounted ? (
                   <Skeleton className="h-full w-full rounded-md" />
-                ) : (
+                ) : trendData.length ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <defs>
@@ -280,6 +244,10 @@ export default function DashboardPage() {
                       <Area type="monotone" dataKey="count" stroke="#7c3aed" strokeWidth={2.5} fillOpacity={1} fill="url(#colorTrend)" />
                     </AreaChart>
                   </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                    {tDashboard("sections.noTrendData")}
+                  </div>
                 )}
               </div>
             </SectionCard>
@@ -289,7 +257,7 @@ export default function DashboardPage() {
               <div className="flex flex-col items-center justify-between h-[270px] w-full pt-1">
                 {loading || !isMounted ? (
                   <Skeleton className="h-full w-full rounded-md" />
-                ) : (
+                ) : aiRiskData.length ? (
                   <>
                     <div className="relative h-[185px] w-full">
                       <ResponsiveContainer width="100%" height="100%">
@@ -334,6 +302,10 @@ export default function DashboardPage() {
                       ))}
                     </div>
                   </>
+                ) : (
+                  <div className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
+                    {tDashboard("sections.noRiskData")}
+                  </div>
                 )}
               </div>
             </SectionCard>
@@ -395,7 +367,7 @@ export default function DashboardPage() {
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-amber-500/10 text-amber-500">
                           <FileSearch className="h-4 w-4" />
                         </span>
-                        <div className="text-lg font-bold">{loading ? <Skeleton className="h-5 w-10" /> : summary?.attention.pendingReview ?? 10}</div>
+                        <div className="text-lg font-bold">{loading ? <Skeleton className="h-5 w-10" /> : summary?.attention.pendingReview ?? 0}</div>
                       </div>
                       <Badge variant="outline" className="text-[10.5px] gap-1 px-2 py-0.5 border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40">
                         Duyệt ngay <ChevronRight className="h-3 w-3" />

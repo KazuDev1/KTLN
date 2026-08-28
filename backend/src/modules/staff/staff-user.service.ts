@@ -6,7 +6,10 @@ import type { PasswordHasher } from '@common/utils/password-hasher.interface';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AuditLog } from '@infra/database/schemas/database.schemas';
-import { CreateStaffUserDto, StaffListQueryDto } from './dto/staff-management.dto';
+import {
+  CreateStaffUserDto,
+  StaffListQueryDto,
+} from './dto/staff-management.dto';
 import type { StaffRole, StaffStatus } from './constants/staff.constants';
 import { StaffUser } from './schemas/staff-user.schema';
 
@@ -23,7 +26,9 @@ export class StaffUserService {
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
     const filter: Record<string, unknown> = {};
     if (query.search?.trim()) {
-      const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = query.search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [
         { email: { $regex: escaped, $options: 'i' } },
         { fullName: { $regex: escaped, $options: 'i' } },
@@ -64,20 +69,14 @@ export class StaffUserService {
     return this.safeStaff(staff);
   }
 
-  async updateRole(
-    staffUserId: string,
-    role: StaffRole,
-    actorStaffId: string,
-  ) {
+  async updateRole(staffUserId: string, role: StaffRole, actorStaffId: string) {
     const staff = await this.staffUsers
-      .findOneAndUpdate(
-        { id: staffUserId },
-        { $set: { role } },
-        { new: true },
-      )
+      .findOneAndUpdate({ id: staffUserId }, { $set: { role } }, { new: true })
       .exec();
     if (!staff) throw new AppException(ErrorCode.USER_NOT_FOUND);
-    await this.audit(actorStaffId, 'STAFF_USER_ROLE_UPDATED', staff.id, { role });
+    await this.audit(actorStaffId, 'STAFF_USER_ROLE_UPDATED', staff.id, {
+      role,
+    });
     return this.safeStaff(staff);
   }
 

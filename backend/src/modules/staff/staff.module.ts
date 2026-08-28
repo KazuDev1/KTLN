@@ -15,14 +15,38 @@ import { StaffCustomerDirectoryController } from './staff-customer-directory.con
 import { StaffCustomerDirectoryService } from './staff-customer-directory.service';
 import { StaffDashboardController } from './staff-dashboard.controller';
 import { StaffDashboardService } from './staff-dashboard.service';
+import { StaffFinancialController } from './staff-financial.controller';
+import { StaffStorageController } from './staff-storage.controller';
+import { StaffRolesController } from './staff-roles.controller';
+import { StaffRolesService } from './staff-roles.service';
+import { FineractModule } from '@modules/fineract/fineract.module';
+import { IntegrationsModule } from '@integrations/integrations.module';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
-import { BorrowerProfile, BorrowerProfileSchema } from '@modules/borrower/schemas/borrower-profile.schema';
-import { InvestorProfile, InvestorProfileSchema } from '@modules/investor/schemas/investor-profile.schema';
-import { EkycProfile, EkycProfileSchema } from '@modules/ekyc/schemas/ekyc-profile.schema';
+import {
+  BorrowerProfile,
+  BorrowerProfileSchema,
+} from '@modules/borrower/schemas/borrower-profile.schema';
+import {
+  InvestorProfile,
+  InvestorProfileSchema,
+} from '@modules/investor/schemas/investor-profile.schema';
+import {
+  EkycProfile,
+  EkycProfileSchema,
+} from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { Loan, LoanSchema } from '@modules/loan/schemas/loan.schema';
-import { Investment, InvestmentSchema } from '@modules/investment/schemas/investment.schema';
-import { FineractClientMapping, FineractClientMappingSchema } from '@modules/fineract/schemas/fineract-client.schema';
-import { SavingsAccount, SavingsAccountSchema } from '@modules/fineract/schemas/savings-account.schema';
+import {
+  Investment,
+  InvestmentSchema,
+} from '@modules/investment/schemas/investment.schema';
+import {
+  FineractClientMapping,
+  FineractClientMappingSchema,
+} from '@modules/fineract/schemas/fineract-client.schema';
+import {
+  SavingsAccount,
+  SavingsAccountSchema,
+} from '@modules/fineract/schemas/savings-account.schema';
 
 @Module({
   controllers: [
@@ -30,11 +54,16 @@ import { SavingsAccount, SavingsAccountSchema } from '@modules/fineract/schemas/
     StaffUserController,
     StaffCustomerDirectoryController,
     StaffDashboardController,
+    StaffFinancialController,
+    StaffStorageController,
+    StaffRolesController,
   ],
-  exports: [StaffAuthService, StaffUserService],
+  exports: [StaffAuthService, StaffUserService, StaffRolesService],
   imports: [
     AuthModule,
     DatabaseModule,
+    FineractModule,
+    IntegrationsModule.register(),
     MongooseModule.forFeature([
       { name: StaffUser.name, schema: StaffUserSchema },
       { name: StaffRefreshToken.name, schema: StaffRefreshTokenSchema },
@@ -49,6 +78,7 @@ import { SavingsAccount, SavingsAccountSchema } from '@modules/fineract/schemas/
     ]),
   ],
   providers: [
+    StaffRolesService,
     StaffAuthService,
     StaffUserService,
     StaffCustomerDirectoryService,

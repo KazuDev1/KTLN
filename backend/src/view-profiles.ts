@@ -6,8 +6,10 @@ import { BorrowerProfile } from './modules/borrower/schemas/borrower-profile.sch
 
 async function bootstrap() {
   const app = await NestFactory.createApplicationContext(AppModule);
-  const profileModel = app.get<Model<BorrowerProfile>>(getModelToken(BorrowerProfile.name));
-  
+  const profileModel = app.get<Model<BorrowerProfile>>(
+    getModelToken(BorrowerProfile.name),
+  );
+
   const profiles = await profileModel.find({}).lean().exec();
   console.log('All profiles:');
   console.dir(profiles, { depth: null });

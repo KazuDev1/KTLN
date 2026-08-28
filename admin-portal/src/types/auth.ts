@@ -3,7 +3,8 @@ export type Permission =
   | "USER_CREATE"
   | "USER_MANAGE"
   | "USER_READ"
-  | "USER_UPDATE";
+  | "USER_UPDATE"
+  | "FINANCIAL_DATA_READ";
 
 export type UserRole =
   | "ADMIN"

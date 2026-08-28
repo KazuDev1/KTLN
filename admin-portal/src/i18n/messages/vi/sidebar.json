@@ -1,35 +1,31 @@
 {
   "groups": {
-    "finance": "Tài chính",
-    "investment": "Đầu tư",
     "lending": "Cho vay",
     "overview": "Tổng quan",
-    "riskCompliance": "Rủi ro & Tuân thủ",
     "system": "Hệ thống",
-    "users": "Người dùng"
+    "users": "Người dùng",
+    "verification": "Xác minh",
+    "fineract": "Fineract"
   },
   "items": {
     "auditLogs": "Nhật ký kiểm toán",
     "borrowers": "Người vay",
     "contracts": "Hợp đồng",
     "dashboard": "Dashboard",
+    "fineractUsers": "Người dùng Fineract",
+    "loanProducts": "Sản phẩm khoản vay",
+    "savingsProducts": "Sản phẩm tiết kiệm",
+    "savingsAccounts": "Tài khoản tiết kiệm",
+    "charges": "Phí Fineract",
     "ekycReviews": "Duyệt eKYC",
     "investments": "Khoản đầu tư",
     "investors": "Nhà đầu tư",
     "loanApplications": "Hồ sơ vay",
-    "loans": "Khoản vay",
-    "portfolios": "Danh mục",
-    "reconciliation": "Đối soát",
     "repayments": "Kỳ trả nợ",
-    "returns": "Lợi nhuận",
-    "riskReviews": "Duyệt rủi ro",
     "roles": "Vai trò",
     "settings": "Cài đặt",
     "staffAccounts": "Tài khoản nhân sự",
-    "suspiciousCases": "Ca nghi ngờ",
-    "tickets": "Phiếu hỗ trợ",
-    "transactions": "Giao dịch",
-    "wallets": "Ví"
+    "storage": "Kho lưu trữ MinIO"
   },
   "toggleCollapse": "Thu gọn sidebar",
   "toggleExpand": "Mở rộng sidebar"

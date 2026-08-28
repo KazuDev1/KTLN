@@ -19,7 +19,6 @@
   "statusDisconnected": "Đã ngắt kết nối",
   "statusHealthy": "Khỏe mạnh",
   "statusWarning": "Cảnh báo",
-
   "navigation": {
     "general": "Thông tin chung",
     "security": "Bảo mật",
@@ -36,7 +35,6 @@
     "about": "Giới thiệu",
     "dangerZone": "Vùng nguy hiểm"
   },
-
   "general": {
     "title": "Thông tin chung",
     "description": "Cấu hình các cài đặt cơ bản và siêu dữ liệu của toàn hệ thống.",
@@ -51,7 +49,6 @@
     "timeFormat": "Định dạng giờ",
     "currency": "Tiền tệ mặc định"
   },
-
   "security": {
     "title": "Chính sách bảo mật",
     "description": "Cấu hình quy tắc độ phức tạp mật khẩu, kiểm soát phiên và khóa tài khoản.",
@@ -68,7 +65,6 @@
     "accountLockout": "Chính sách khóa tài khoản",
     "maxAttempts": "Số lần đăng nhập sai tối đa"
   },
-
   "authentication": {
     "title": "Cấu hình xác thực",
     "description": "Quản lý thời hạn JWT, xác thực nhiều yếu tố và chính sách thiết bị tin cậy.",
@@ -80,7 +76,6 @@
     "trustedDevices": "Chính sách thiết bị tin cậy",
     "mfaPolicy": "Yêu cầu xác thực hai lớp"
   },
-
   "notifications": {
     "title": "Tùy chọn thông báo",
     "description": "Cấu hình các kênh thông báo mặc định cho các sự kiện hệ thống và vận hành.",
@@ -99,7 +94,6 @@
       "systemError": "Lỗi hệ thống nghiêm trọng"
     }
   },
-
   "appearance": {
     "title": "Cấu hình giao diện",
     "description": "Tùy chỉnh chủ đề hiển thị và mật độ hiển thị của thanh bên.",
@@ -112,7 +106,6 @@
     "densityComfortable": "Thoải mái",
     "language": "Ngôn ngữ giao diện"
   },
-
   "localization": {
     "title": "Ngôn ngữ & Định dạng vùng",
     "description": "Cài đặt các tùy chọn định dạng vùng mặc định cho hệ thống.",
@@ -125,7 +118,6 @@
     "timezone": "Múi giờ mặc định",
     "regionalFormat": "Định dạng hiển thị vùng"
   },
-
   "organization": {
     "title": "Thông tin tổ chức",
     "description": "Xem chi tiết pháp nhân đăng ký và môi trường triển khai.",
@@ -140,7 +132,6 @@
     "envStaging": "Staging (Thử nghiệm)",
     "envDevelopment": "Development (Phát triển)"
   },
-
   "roles": {
     "title": "Phân quyền truy cập",
     "description": "Tóm tắt cấu hình kiểm soát quyền truy cập của nhân viên. Để thay đổi vai trò, vui lòng truy cập mô-đun Vai trò.",
@@ -149,7 +140,6 @@
     "adminCount": "Quản trị viên hoạt động",
     "manageButton": "Quản lý Vai trò & Quyền"
   },
-
   "auditLogs": {
     "title": "Nhật ký kiểm toán tóm tắt",
     "description": "Các thay đổi cấu hình hệ thống gần đây nhất được ghi lại.",
@@ -161,9 +151,9 @@
     "columnNew": "Giá trị mới",
     "columnStatus": "Trạng thái",
     "viewDetails": "Chi tiết",
-    "shortcutLink": "Xem toàn bộ nhật ký kiểm toán"
+    "shortcutLink": "Xem toàn bộ nhật ký kiểm toán",
+    "emptyRecent": "Chưa có thay đổi cài đặt nào được ghi nhận."
   },
-
   "apiWebhooks": {
     "title": "API Keys & Webhooks",
     "description": "Quản lý mã bảo mật khóa API và các điểm cuối webhook nhận sự kiện.",
@@ -174,7 +164,6 @@
     "copy": "Sao chép",
     "copied": "Đã sao chép!"
   },
-
   "storage": {
     "title": "Sức khỏe hệ thống lưu trữ",
     "description": "Tổng quan trạng thái kết nối cơ sở dữ liệu và hệ thống tệp.",
@@ -184,7 +173,6 @@
     "disk": "Dung lượng đĩa cục bộ",
     "health": "Sức khỏe lưu trữ"
   },
-
   "system": {
     "title": "Thông tin hệ thống",
     "description": "Thông số kỹ thuật runtime của nền tảng và triển khai.",
@@ -196,7 +184,6 @@
     "healthStatus": "Trạng thái sức khỏe",
     "running": "Đang chạy"
   },
-
   "about": {
     "title": "Giới thiệu ứng dụng",
     "description": "Chi tiết phần mềm quản trị và thông tin bản quyền.",
@@ -208,7 +195,6 @@
     "support": "Thông tin liên hệ hỗ trợ",
     "copyright": "Bản quyền"
   },
-
   "dangerZone": {
     "title": "Vùng nguy hiểm",
     "description": "Các hành động hành chính nghiêm trọng có ảnh hưởng toàn hệ thống và không thể khôi phục.",
