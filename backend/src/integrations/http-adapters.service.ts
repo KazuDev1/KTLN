@@ -98,7 +98,7 @@ interface PythonLivenessPayload {
   results?: {
     error?: string;
     face_matching?:
-      boolean | { match_count?: number; matched?: boolean; total?: number };
+    boolean | { match_count?: number; matched?: boolean; total?: number };
     liveness?: boolean | { is_live?: boolean };
     success?: boolean;
   };
@@ -106,7 +106,7 @@ interface PythonLivenessPayload {
 
 @Injectable()
 export class KeycloakIdentityProviderClient implements IdentityProviderClient {
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: ConfigService) { }
 
   async authenticateUser(input: {
     password: string;
@@ -457,7 +457,7 @@ export class FineractHttpClient implements FineractClientApi {
   private _cachedToken: string | null = null;
   private _tokenExpiresAt: number = 0;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: ConfigService) { }
 
   async calculateLoanSchedule(input: any): Promise<FineractLoanSchedule> {
     const response = await fetch(
@@ -560,32 +560,21 @@ export class FineractHttpClient implements FineractClientApi {
     return { id: String(id), productId: input.productId };
   }
 
-  async approveSavingsAccount(
-    accountId: string,
-  ): Promise<FineractSavingsAccount> {
+  async approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=approve&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
-<<<<<<< HEAD
-        body: JSON.stringify({ approvedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
-        headers: await this.headers(),
-=======
         body: JSON.stringify({
           approvedOnDate: this.today(),
           dateFormat: 'yyyy-MM-dd',
           locale: 'en',
         }),
-        headers: this.headers(),
->>>>>>> 064c00610cb4af01e5be578a698ccf80083a02ab
+        headers: await this.headers(),
         method: 'POST',
       },
     );
-    if (!response.ok)
-      throw this.unavailable('Không thể approve Fineract savings account');
-    return this.mapSavingsAccount(
-      (await response.json()) as FineractSavingsAccountSummary,
-      accountId,
-    );
+    if (!response.ok) throw this.unavailable('Không thể approve Fineract savings account');
+    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
   }
 
   async activateSavingsAccount(
@@ -594,17 +583,12 @@ export class FineractHttpClient implements FineractClientApi {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=activate&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
-<<<<<<< HEAD
-        body: JSON.stringify({ activatedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
-        headers: await this.headers(),
-=======
         body: JSON.stringify({
           activatedOnDate: this.today(),
           dateFormat: 'yyyy-MM-dd',
           locale: 'en',
         }),
-        headers: this.headers(),
->>>>>>> 064c00610cb4af01e5be578a698ccf80083a02ab
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -616,20 +600,14 @@ export class FineractHttpClient implements FineractClientApi {
     );
   }
 
-  async getSavingsAccount(
-    accountId: string,
-  ): Promise<FineractSavingsAccount | null> {
+  async getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       { headers: await this.headers() },
     );
     if (response.status === 404) return null;
-    if (!response.ok)
-      throw this.unavailable('Không thể truy vấn Fineract savings account');
-    return this.mapSavingsAccount(
-      (await response.json()) as FineractSavingsAccountSummary,
-      accountId,
-    );
+    if (!response.ok) throw this.unavailable('Không thể truy vấn Fineract savings account');
+    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
   }
 
   async createClient(
@@ -685,17 +663,17 @@ export class FineractHttpClient implements FineractClientApi {
     const client = data.pageItems?.[0];
     return client
       ? {
-          accountNo: client.accountNo,
-          activatedAt: client.activationDate
-            ? new Date(client.activationDate)
-            : null,
-          externalId: client.externalId,
-          id: String(client.id),
-          officeId: client.officeId ?? null,
-          status:
-            client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
-          phoneNumber: client.mobileNo,
-        }
+        accountNo: client.accountNo,
+        activatedAt: client.activationDate
+          ? new Date(client.activationDate)
+          : null,
+        externalId: client.externalId,
+        id: String(client.id),
+        officeId: client.officeId ?? null,
+        status:
+          client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+        phoneNumber: client.mobileNo,
+      }
       : null;
   }
 
@@ -706,13 +684,11 @@ export class FineractHttpClient implements FineractClientApi {
     );
     if (response.status === 404) return null;
     if (!response.ok)
-      throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract client');
+      throw this.unavailable('Không thể truy vấn Fineract client');
     const client = (await response.json()) as FineractClientSummary;
     return {
       accountNo: client.accountNo,
-      activatedAt: client.activationDate
-        ? new Date(client.activationDate)
-        : null,
+      activatedAt: client.activationDate ? new Date(client.activationDate) : null,
       externalId: client.externalId,
       id: String(client.id),
       officeId: client.officeId ?? null,
@@ -721,15 +697,13 @@ export class FineractHttpClient implements FineractClientApi {
     };
   }
 
-  async findClientByPhoneNumber(
-    phoneNumber: string,
-  ): Promise<FineractClient | null> {
+  async findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null> {
     const response = await fetch(
       `${this.baseUrl()}/clients?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       { headers: await this.headers() },
     );
     if (!response.ok)
-      throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract clients');
+      throw this.unavailable('Không thể truy vấn Fineract clients');
     const data =
       (await response.json()) as FineractListResponse<FineractClientSummary>;
     const client = data.pageItems?.find(
@@ -737,24 +711,24 @@ export class FineractHttpClient implements FineractClientApi {
     );
     return client
       ? {
-          accountNo: client.accountNo,
-          activatedAt: client.activationDate
-            ? new Date(client.activationDate)
-            : null,
-          externalId: client.externalId,
-          id: String(client.id),
-          officeId: client.officeId ?? null,
-          phoneNumber: client.mobileNo,
-          status:
-            client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
-        }
+        accountNo: client.accountNo,
+        activatedAt: client.activationDate
+          ? new Date(client.activationDate)
+          : null,
+        externalId: client.externalId,
+        id: String(client.id),
+        officeId: client.officeId ?? null,
+        phoneNumber: client.mobileNo,
+        status:
+          client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+      }
       : null;
   }
 
   async listClients(): Promise<FineractClient[]> {
     const response = await fetch(
       `${this.baseUrl()}/clients?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok)
       throw this.unavailable('Không thể truy vấn Fineract clients');
@@ -805,16 +779,16 @@ export class FineractHttpClient implements FineractClientApi {
     );
     return account
       ? {
-          accountNo: account.accountNo,
-          active: account.active,
-          availableBalance: account.availableBalance,
-          balance: account.balance,
-          clientId: account.clientId ? String(account.clientId) : undefined,
-          id: String(account.id),
-          productId,
-          status: account.status?.value,
-          currencyCode: account.currency?.code ?? account.currencyCode,
-        }
+        accountNo: account.accountNo,
+        active: account.active,
+        availableBalance: account.availableBalance,
+        balance: account.balance,
+        clientId: account.clientId ? String(account.clientId) : undefined,
+        id: String(account.id),
+        productId,
+        status: account.status?.value,
+        currencyCode: account.currency?.code ?? account.currencyCode,
+      }
       : null;
   }
 
@@ -846,7 +820,7 @@ export class FineractHttpClient implements FineractClientApi {
   async listSavingsAccounts(): Promise<FineractSavingsAccount[]> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok)
       throw this.unavailable('Không thể tải Fineract savings accounts');
@@ -885,19 +859,13 @@ export class FineractHttpClient implements FineractClientApi {
     const configuredChargeId = Number(
       this.config.get<string>('FINERACT_PLATFORM_FEE_CHARGE_ID'),
     );
-    const configuredChargeRateValue = this.config.get<string>(
-      'FINERACT_PLATFORM_FEE_RATE',
-    );
+    const configuredChargeRateValue = this.config.get<string>('FINERACT_PLATFORM_FEE_RATE');
     const configuredChargeRate = configuredChargeRateValue?.trim()
       ? Number(configuredChargeRateValue)
       : 1;
-    const fallbackCharge = (
-      product: FineractLoanProduct,
-    ): FineractLoanProductCharge => ({
+    const fallbackCharge = (product: FineractLoanProduct): FineractLoanProductCharge => ({
       id: configuredChargeId,
-      name:
-        this.config.get<string>('FINERACT_PLATFORM_FEE_NAME') ??
-        'P2P Platform Service Fee',
+      name: this.config.get<string>('FINERACT_PLATFORM_FEE_NAME') ?? 'P2P Platform Service Fee',
       amount: configuredChargeRate,
       currency: { code: product.currency?.code },
       penalty: false,
@@ -941,7 +909,7 @@ export class FineractHttpClient implements FineractClientApi {
   async listCharges(): Promise<FineractCharge[]> {
     const response = await fetch(
       `${this.baseUrl()}/charges?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok) throw this.unavailable('Không thể tải Fineract charges');
     const data = (await response.json()) as
@@ -1178,7 +1146,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
   constructor(
     private readonly config: ConfigService,
     private readonly storage: ObjectStorageService,
-  ) {}
+  ) { }
 
   async extractFrontDocumentData(input: {
     frontDocumentReference: string;
@@ -1352,8 +1320,8 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     if (matching === undefined || liveness === undefined) {
       this.logger.error(
         `[RemoteEkycProvider] Invalid liveness response: hasResults=${Boolean(result.results)} ` +
-          `hasFaceMatching=${matching !== undefined} hasLiveness=${liveness !== undefined} ` +
-          `providerError=${result.results?.error ?? 'none'}`,
+        `hasFaceMatching=${matching !== undefined} hasLiveness=${liveness !== undefined} ` +
+        `providerError=${result.results?.error ?? 'none'}`,
       );
       this.rejected();
     }
@@ -1376,7 +1344,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         : undefined;
     this.logger.log(
       `[RemoteEkycProvider] Liveness result livenessPassed=${livenessPassed} ` +
-        `faceMatched=${matchingPassed} portraitCount=${selfies.length}`,
+      `faceMatched=${matchingPassed} portraitCount=${selfies.length}`,
     );
     return {
       faceMatchScore:
