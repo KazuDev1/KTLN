@@ -454,14 +454,53 @@ function OcrReviewForm({
   onContinue: (profile: EkycProfile) => Promise<void>;
 }) {
   const theme = useTheme();
+  const { router, setProfile } = useEkycContext();
   const [saving, setSaving] = useState(false);
-  const currentAddress = profile.currentAddress || profile.permanentAddress;
+  const [extracting, setExtracting] = useState(false);
+  const [extractError, setExtractError] = useState<string | null>(null);
 
+  const cleanId = (profile.citizenId ?? '').replace(/\s+/g, '');
   const canContinue = Boolean(
     profile.fullName?.trim() &&
-    profile.citizenId?.length === 12 &&
+    cleanId.length === 12 &&
     profile.permanentAddress?.trim(),
   );
+
+  // Auto-recovery: If user arrives with incomplete OCR info but documents are present, re-extract automatically
+  useEffect(() => {
+    if (
+      !canContinue &&
+      (profile.frontRemoteAvailable || profile.frontDocumentUri) &&
+      !extracting
+    ) {
+      setExtracting(true);
+      setExtractError(null);
+      ekycService
+        .extractDocumentData(profile)
+        .then((updated) => {
+          setProfile(updated);
+        })
+        .catch((err) => {
+          console.warn('[ekyc.review] auto extract failed:', err);
+        })
+        .finally(() => setExtracting(false));
+    }
+  }, []);
+
+  const handleRetryOcr = async () => {
+    setExtracting(true);
+    setExtractError(null);
+    try {
+      const updated = await ekycService.extractDocumentData(profile);
+      setProfile(updated);
+    } catch {
+      setExtractError('Không thể trích xuất lại tự động. Vui lòng chụp lại ảnh CCCD rõ nét hơn.');
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const currentAddress = profile.currentAddress || profile.permanentAddress;
 
   const formatGender = (g?: string | null) => {
     if (!g) return null;
@@ -475,7 +514,7 @@ function OcrReviewForm({
     { label: 'Ngày sinh', value: profile.dateOfBirth },
     { label: 'Giới tính', value: formatGender(profile.gender) },
     { label: 'Quốc tịch', value: profile.nationality || 'Việt Nam' },
-    { label: 'Số CCCD', value: profile.citizenId },
+    { label: 'Số CCCD', value: cleanId || profile.citizenId },
     { label: 'Ngày cấp', value: profile.citizenIdIssuedDate },
     { label: 'Nơi cấp', value: profile.citizenIdIssuedPlace },
     { label: 'Địa chỉ thường trú', value: profile.permanentAddress },
@@ -533,7 +572,6 @@ function OcrReviewForm({
         </View>
       </InfoCard>
 
-      {/* Card 5 ảnh xác minh (2 CCCD + 3 Selfie Liveness) */}
       <InfoCard>
         <View style={styles.cardHeaderRow}>
           <Camera color={theme.primary} size={18} />
@@ -547,7 +585,6 @@ function OcrReviewForm({
           </View>
         </View>
 
-        {/* Hàng 1: 2 ảnh CCCD */}
         <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '700', marginTop: 4, marginBottom: 4, letterSpacing: 0.5 }} variant="caption">
           GIẤY TỜ CCCD
         </AppText>
@@ -589,7 +626,6 @@ function OcrReviewForm({
           </View>
         </View>
 
-        {/* Hàng 2: 3 ảnh khuôn mặt */}
         <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '700', marginTop: 10, marginBottom: 4, letterSpacing: 0.5 }} variant="caption">
           XÁC THỰC KHUÔN MẶT (LIVENESS)
         </AppText>
@@ -600,10 +636,8 @@ function OcrReviewForm({
             return (
               <View key={label} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: theme.border, overflow: 'hidden', backgroundColor: theme.input, padding: 3 }}>
                 {hasPhoto ? (
-                  <EkycAuthImage
-                    localUri={localUri}
-                    remoteAvailable={profile.selfieRemoteAvailable}
-                    side="selfie"
+                  <Image
+                    source={{ uri: localUri ?? undefined }}
                     style={{ width: '100%', height: 70, borderRadius: 8 }}
                   />
                 ) : (
@@ -620,9 +654,47 @@ function OcrReviewForm({
         </View>
       </InfoCard>
 
+      {extracting ? (
+        <View style={{ marginVertical: 12, padding: 14, borderRadius: 10, backgroundColor: 'rgba(59,130,246,0.1)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <ActivityIndicator size="small" color={theme.primary} />
+          <AppText color="primary" style={{ fontSize: 12, fontWeight: '600', flex: 1 }} variant="caption">
+            Đang nhận diện lại dữ liệu từ ảnh CCCD...
+          </AppText>
+        </View>
+      ) : null}
+
+      {!canContinue && !extracting ? (
+        <View style={{ marginVertical: 12, padding: 12, borderRadius: 10, backgroundColor: 'rgba(239,68,68,0.08)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.25)' }}>
+          <AppText color="destructive" style={{ fontSize: 12, fontWeight: '700', marginBottom: 4 }} variant="caption">
+            Thông tin CCCD chưa đầy đủ
+          </AppText>
+          <AppText color="mutedForeground" style={{ fontSize: 11, marginBottom: 10 }} variant="caption">
+            {extractError || 'Hệ thống cần đầy đủ Họ tên, Số CCCD (12 số) và Địa chỉ để tiếp tục.'}
+          </AppText>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity
+              onPress={handleRetryOcr}
+              style={{ flex: 1, backgroundColor: theme.primary, paddingVertical: 9, borderRadius: 8, alignItems: 'center' }}
+            >
+              <AppText style={{ color: '#fff', fontSize: 12, fontWeight: '700' }} variant="caption">
+                Nhận diện lại OCR
+              </AppText>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.replace(getStepRoute('document-front'))}
+              style={{ flex: 1, borderWidth: 1, borderColor: theme.border, paddingVertical: 9, borderRadius: 8, alignItems: 'center', backgroundColor: theme.surface }}
+            >
+              <AppText color="foreground" style={{ fontSize: 12, fontWeight: '700' }} variant="caption">
+                Chụp lại CCCD
+              </AppText>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+
       <StepNavigationButtons
         continueLabel="Xác nhận và tiếp tục"
-        disabled={!canContinue}
+        disabled={!canContinue || extracting}
         loading={saving}
         onContinue={async () => {
           setSaving(true);

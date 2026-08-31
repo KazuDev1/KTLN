@@ -166,11 +166,24 @@ export class EkycService {
     };
   }
 
+  private async documentsForProfile(profileId: string) {
+    const profileSessions = await this.sessions
+      .find({ profileId })
+      .select('id')
+      .exec();
+    return this.documents
+      .find({
+        sessionId: {
+          $in: profileSessions.map((profileSession) => profileSession.id),
+        },
+      })
+      .sort({ updatedAt: -1 })
+      .exec();
+  }
+
   async extractOcrFront(userId: string) {
     const session = await this.activeSession(userId);
-    const documents = await this.documents
-      .find({ sessionId: session.id })
-      .exec();
+    const documents = await this.documentsForProfile(session.profileId);
     const front = documents.find((document) => document.side === 'FRONT');
     if (!front) {
       throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
@@ -212,23 +225,18 @@ export class EkycService {
       throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
 
     return {
+      ...this.safeProfile(profile),
       id: profile._id.toString(),
-      citizenId: result.citizenId, // Send raw ID back to frontend so they can see it (it's not saved plain text in DB)
-      dateOfBirth: profile.dateOfBirth,
-      fullName: profile.fullName,
-      gender: profile.gender,
-      nationality: profile.nationality,
-      permanentAddress: profile.permanentAddress,
-      status: profile.status,
+      citizenId: result.citizenId ?? profile.citizenIdMasked,
       userId: profile.userId.toString(),
+      hasFrontDocument: true,
+      hasBackDocument: Boolean(profile.issueDate),
     };
   }
 
   async extractOcrBack(userId: string) {
     const session = await this.activeSession(userId);
-    const documents = await this.documents
-      .find({ sessionId: session.id })
-      .exec();
+    const documents = await this.documentsForProfile(session.profileId);
     const back = documents.find((document) => document.side === 'BACK');
     if (!back) {
       throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
@@ -261,19 +269,18 @@ export class EkycService {
       throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
 
     return {
+      ...this.safeProfile(profile),
       id: profile._id.toString(),
-      issueDate: profile.issueDate,
-      issuePlace: profile.issuePlace,
-      status: profile.status,
+      citizenId: profile.citizenIdMasked,
       userId: profile.userId.toString(),
+      hasFrontDocument: true,
+      hasBackDocument: true,
     };
   }
 
   async extractOcr(userId: string) {
     const session = await this.activeSession(userId);
-    const documents = await this.documents
-      .find({ sessionId: session.id })
-      .exec();
+    const documents = await this.documentsForProfile(session.profileId);
     const front = documents.find((document) => document.side === 'FRONT');
     const back = documents.find((document) => document.side === 'BACK');
     if (!front || !back) {
@@ -321,7 +328,12 @@ export class EkycService {
       .orFail()
       .exec();
     await this.audit(userId, 'EKYC_OCR_COMPLETED', profile.id, 'SUCCESS');
-    return this.safeProfile(profile);
+    return {
+      ...this.safeProfile(profile),
+      citizenId: result.citizenId ?? profile.citizenIdMasked,
+      hasFrontDocument: true,
+      hasBackDocument: true,
+    };
   }
 
   async updateProfile(userId: string, input: ProfileCorrectionDto) {
@@ -399,18 +411,7 @@ export class EkycService {
     // The mobile app can create a fresh active session after token/session expiry.
     // Reuse the verified front CCCD from an older session belonging to this profile,
     // while keeping the newly captured selfie attached to the current session.
-    const profileSessions = await this.sessions
-      .find({ profileId: session.profileId })
-      .select('id')
-      .exec();
-    const documents = await this.documents
-      .find({
-        sessionId: {
-          $in: profileSessions.map((profileSession) => profileSession.id),
-        },
-      })
-      .sort({ updatedAt: -1 })
-      .exec();
+    const documents = await this.documentsForProfile(session.profileId);
     const front = documents.find((document) => document.side === 'FRONT');
     if (!front || !additionalRefs.length) {
       throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
@@ -549,10 +550,9 @@ export class EkycService {
       .select('+citizenIdHash')
       .orFail()
       .exec();
-    const submittedDocuments = await this.documents
-      .find({ sessionId: session.id })
-      .select('side')
-      .exec();
+    const submittedDocuments = await this.documentsForProfile(
+      session.profileId,
+    );
     const requiredSides: EkycDocumentSide[] = ['FRONT', 'BACK', 'SELFIE'];
     if (
       !profile.citizenIdHash ||
@@ -907,16 +907,38 @@ export class EkycService {
 
   private async activeSession(userId: string) {
     const profile = await this.profiles.findOne({ userId }).exec();
-    const session = profile
-      ? await this.sessions
-          .findOne({
-            expiresAt: { $gt: new Date() },
-            profileId: profile.id,
-            status: 'IN_PROGRESS',
-          })
-          .sort({ createdAt: -1 })
-          .exec()
-      : null;
+    if (!profile) throw this.sessionNotFound('Chưa có hồ sơ eKYC');
+
+    let session = await this.sessions
+      .findOne({
+        expiresAt: { $gt: new Date() },
+        profileId: profile.id,
+        status: 'IN_PROGRESS',
+      })
+      .sort({ createdAt: -1 })
+      .exec();
+
+    if (!session) {
+      const lastSession = await this.sessions
+        .findOne({ profileId: profile.id })
+        .sort({ createdAt: -1 })
+        .exec();
+
+      if (lastSession) {
+        this.logger.log(
+          `[eKYC activeSession] Session expired or missing for userId: ${userId}, profile: ${profile.id}. Auto-refreshing session.`,
+        );
+        const providerSessionId = randomUUID();
+        const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+        session = await this.sessions.create({
+          expiresAt,
+          profileId: profile.id,
+          providerSessionId,
+          status: 'IN_PROGRESS',
+        });
+      }
+    }
+
     if (!session) throw this.sessionNotFound();
     return session;
   }

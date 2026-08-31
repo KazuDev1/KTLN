@@ -38,7 +38,7 @@ services:
       # CORS Configuration for OAuth endpoints
       KC_SPI_CORS_ENABLED: "false"
     ports:
-      - "9000:8080"
+      - "9002:8080"
     command: start-dev
 
   fineract:

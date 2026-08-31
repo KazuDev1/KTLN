@@ -3,6 +3,7 @@ import os
 import requests
 from dotenv import load_dotenv
 from charges import PLATFORM_CHARGES
+from fineract_auth import fineract_headers
 
 
 def setup():
@@ -11,10 +12,6 @@ def setup():
     if not all(values):
         raise SystemExit('Missing Fineract environment configuration')
     return values[0].rstrip('/'), os.getenv('FINERACT_TENANT_ID', 'default'), values[1], values[2]
-
-
-def headers(tenant):
-    return {'Fineract-Platform-TenantId': tenant, 'Content-Type': 'application/json'}
 
 
 def resolve_option(template, key, code):
@@ -29,11 +26,11 @@ def main():
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     base, tenant, username, password = setup()
-    h = headers(tenant)
-    template_response = requests.get(f'{base}/charges/template', headers=h, auth=(username, password))
+    h = fineract_headers(tenant, username, password)
+    template_response = requests.get(f'{base}/charges/template', headers=h)
     template_response.raise_for_status()
     template = template_response.json()
-    charges_response = requests.get(f'{base}/charges', headers=h, auth=(username, password))
+    charges_response = requests.get(f'{base}/charges', headers=h)
     charges_response.raise_for_status()
     existing = charges_response.json()
     for definition in PLATFORM_CHARGES:
@@ -63,7 +60,7 @@ def main():
             print(f"DRY-RUN CREATE {payload}")
             existing.append({'id': '<new-charge-id>', 'name': definition['name']})
             continue
-        response = requests.post(f'{base}/charges', json=payload, headers=h, auth=(username, password))
+        response = requests.post(f'{base}/charges', json=payload, headers=h)
         if response.status_code >= 400:
             # Some DEV deployments hide office-scoped charges from GET /charges
             # while still enforcing the unique name constraint.  Allow the
@@ -81,7 +78,7 @@ def main():
         print(f"CREATED {definition['name']} id={found['id']}")
         existing.append(found)
 
-    products = requests.get(f'{base}/loanproducts', headers=h, auth=(username, password)).json()
+    products = requests.get(f'{base}/loanproducts', headers=h).json()
     charge = next(item for item in existing if item.get('name') == PLATFORM_CHARGES[0]['name'])
     for product in products:
         if product.get('shortName') not in {'P2PC', 'P2PS', 'P2PH', 'P2PA', 'P2PB'}:
@@ -100,7 +97,7 @@ def main():
             'charges': [{'id': charge_id} for charge_id in charge_ids],
             'locale': 'en',
         }
-        response = requests.put(f"{base}/loanproducts/{product['id']}", json=payload, headers=h, auth=(username, password))
+        response = requests.put(f"{base}/loanproducts/{product['id']}", json=payload, headers=h)
         response.raise_for_status()
         print(f"ASSOCIATED {product['shortName']} charge={charge['id']}")
 

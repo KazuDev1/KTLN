@@ -59,8 +59,10 @@ try {
 
   Write-Host "`n[2/5] Restarting the active Fineract container..." -ForegroundColor Magenta
   $fineractContainer = $null
-  foreach ($candidate in @('fineract', 'fineract-1', 'fineract-dev')) {
-    docker inspect $candidate *> $null
+  foreach ($candidate in @('fineract', 'fineract-1', 'fineract-dev', 'fineract-dev-fineract-1')) {
+    try {
+      docker inspect $candidate *> $null 2>&1
+    } catch { }
     if ($LASTEXITCODE -eq 0) { $fineractContainer = $candidate; break }
   }
   if (-not $fineractContainer) {

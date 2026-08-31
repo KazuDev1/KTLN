@@ -442,6 +442,10 @@ export class KeycloakIdentityProviderClient implements IdentityProviderClient {
 export class FineractHttpClient implements FineractClientApi {
   private readonly logger = createLogger(FineractHttpClient);
 
+  // OAuth2 token cache
+  private _cachedToken: string | null = null;
+  private _tokenExpiresAt: number = 0;
+
   constructor(private readonly config: ConfigService) {}
 
   async calculateLoanSchedule(input: any): Promise<FineractLoanSchedule> {
@@ -449,7 +453,7 @@ export class FineractHttpClient implements FineractClientApi {
       `${this.baseUrl()}/loans?command=calculateLoanSchedule&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
         body: JSON.stringify(input),
-        headers: this.headers(),
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -507,7 +511,7 @@ export class FineractHttpClient implements FineractClientApi {
           dateFormat: 'yyyy-MM-dd',
           locale: 'en',
         }),
-        headers: this.headers(),
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -533,7 +537,7 @@ export class FineractHttpClient implements FineractClientApi {
           productId: Number(input.productId),
           submittedOnDate: this.today(),
         }),
-        headers: this.headers(),
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -550,7 +554,7 @@ export class FineractHttpClient implements FineractClientApi {
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=approve&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
         body: JSON.stringify({ approvedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
-        headers: this.headers(),
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -563,7 +567,7 @@ export class FineractHttpClient implements FineractClientApi {
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=activate&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
         body: JSON.stringify({ activatedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
-        headers: this.headers(),
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -574,7 +578,7 @@ export class FineractHttpClient implements FineractClientApi {
   async getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (response.status === 404) return null;
     if (!response.ok) throw this.unavailable('Không thể truy vấn Fineract savings account');
@@ -602,7 +606,7 @@ export class FineractHttpClient implements FineractClientApi {
             ? { dateOfBirth: input.dateOfBirth.toISOString().slice(0, 10) }
             : {}),
         }),
-        headers: this.headers(),
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -625,7 +629,7 @@ export class FineractHttpClient implements FineractClientApi {
   ): Promise<FineractClient | null> {
     const response = await fetch(
       `${this.baseUrl()}/clients?externalId=${encodeURIComponent(externalId)}&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok)
       throw this.unavailable('Không thể truy vấn Fineract client');
@@ -651,7 +655,7 @@ export class FineractHttpClient implements FineractClientApi {
   async getClientById(clientId: string): Promise<FineractClient | null> {
     const response = await fetch(
       `${this.baseUrl()}/clients/${encodeURIComponent(clientId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (response.status === 404) return null;
     if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract client');
@@ -670,7 +674,7 @@ export class FineractHttpClient implements FineractClientApi {
   async findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null> {
     const response = await fetch(
       `${this.baseUrl()}/clients?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract clients');
     const data = (await response.json()) as FineractListResponse<FineractClientSummary>;
@@ -692,7 +696,7 @@ export class FineractHttpClient implements FineractClientApi {
   ): Promise<boolean> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok) return false;
     const account = (await response.json()) as FineractSavingsAccountSummary;
@@ -705,7 +709,7 @@ export class FineractHttpClient implements FineractClientApi {
   ): Promise<FineractSavingsAccount | null> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok)
       throw this.unavailable('KhÃ´ng thể truy vấn Fineract savings account');
@@ -734,7 +738,7 @@ export class FineractHttpClient implements FineractClientApi {
   async listSavingsProducts(): Promise<FineractSavingsProduct[]> {
     const response = await fetch(
       `${this.baseUrl()}/savingsproducts?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok)
       throw this.unavailable('KhÃ´ng thể tải Fineract savings products');
@@ -776,7 +780,7 @@ export class FineractHttpClient implements FineractClientApi {
   async listLoanProducts(): Promise<FineractLoanProduct[]> {
     const response = await fetch(
       `${this.baseUrl()}/loanproducts?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok)
       throw this.unavailable('Không thể tải Fineract loan products');
@@ -823,7 +827,7 @@ export class FineractHttpClient implements FineractClientApi {
       `${this.baseUrl()}/loans?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
         body: JSON.stringify(input),
-        headers: this.headers(),
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -848,7 +852,7 @@ export class FineractHttpClient implements FineractClientApi {
   } | null> {
     const response = await fetch(
       `${this.baseUrl()}/loans?externalId=${encodeURIComponent(externalId)}&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok) {
       throw this.unavailable('Cannot query Fineract loan');
@@ -875,7 +879,7 @@ export class FineractHttpClient implements FineractClientApi {
   } | null> {
     const response = await fetch(
       `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?associations=repaymentSchedule&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: this.headers() },
+      { headers: await this.headers() },
     );
     if (!response.ok) {
       if (response.status === 404) return null;
@@ -908,7 +912,7 @@ export class FineractHttpClient implements FineractClientApi {
           dateFormat: 'dd MMMM yyyy',
           locale: 'en',
         }),
-        headers: this.headers(),
+        headers: await this.headers(),
         method: 'POST',
       },
     );
@@ -927,7 +931,7 @@ export class FineractHttpClient implements FineractClientApi {
       `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?command=disburse&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
         method: 'POST',
-        headers: this.headers(),
+        headers: await this.headers(),
         body: JSON.stringify({
           ...input,
           dateFormat: 'dd MMMM yyyy',
@@ -953,7 +957,7 @@ export class FineractHttpClient implements FineractClientApi {
       `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?command=repayment&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
         method: 'POST',
-        headers: this.headers(),
+        headers: await this.headers(),
         body: JSON.stringify({
           ...input,
           dateFormat: 'dd MMMM yyyy',
@@ -967,12 +971,44 @@ export class FineractHttpClient implements FineractClientApi {
     return response.json();
   }
 
-  private headers(): Record<string, string> {
-    const credentials = Buffer.from(
-      `${this.required('FINERACT_USERNAME')}:${this.required('FINERACT_PASSWORD')}`,
-    ).toString('base64');
+  private async bearerToken(): Promise<string> {
+    const now = Date.now();
+    // Reuse cached token if still valid (with 60s buffer)
+    if (this._cachedToken && now < this._tokenExpiresAt - 60_000) {
+      return this._cachedToken;
+    }
+    const keycloakBase = this.required('KEYCLOAK_BASE_URL').replace(/\/$/, '');
+    const realm = this.required('FINERACT_KEYCLOAK_REALM');
+    const clientId = this.required('FINERACT_KEYCLOAK_CLIENT_ID');
+    const username = this.required('FINERACT_USERNAME');
+    const password = this.required('FINERACT_PASSWORD');
+    const tokenUrl = `${keycloakBase}/realms/${encodeURIComponent(realm)}/protocol/openid-connect/token`;
+    const body = new URLSearchParams({
+      grant_type: 'password',
+      client_id: clientId,
+      username,
+      password,
+    });
+    const response = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      this.logger.error(`[Fineract OAuth] Cannot get token from Keycloak: ${response.status} ${errText}`);
+      throw this.unavailable('Không thể lấy OAuth token cho Fineract');
+    }
+    const data = (await response.json()) as { access_token: string; expires_in?: number };
+    this._cachedToken = data.access_token;
+    this._tokenExpiresAt = now + (data.expires_in ?? 300) * 1000;
+    return this._cachedToken;
+  }
+
+  private async headers(): Promise<Record<string, string>> {
+    const token = await this.bearerToken();
     return {
-      Authorization: `Basic ${credentials}`,
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       'Fineract-Platform-TenantId': this.tenant(),
     };
@@ -1076,7 +1112,13 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       issueDate: this.parseOptionalDate(
         this.optionalText(backData, ['issue_date', 'init_date']),
       ),
-      issuePlace: this.optionalText(backData, ['issuing_authority', 'issuer']),
+      issuePlace:
+        this.optionalText(backData, [
+          'issuing_authority',
+          'issuer',
+          'place_of_birth',
+          'place',
+        ]) || 'Cục Cảnh sát QLHC về TTXH',
     };
     this.logger.log(
       `[RemoteEkycProvider] Extracted Back CCCD fields -> IssueDate: "${extracted.issueDate?.toISOString()}", IssuePlace: "${extracted.issuePlace}"`,
@@ -1126,7 +1168,13 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       issueDate: this.parseOptionalDate(
         this.optionalText(backData, ['issue_date', 'init_date']),
       ),
-      issuePlace: this.optionalText(backData, ['issuing_authority', 'issuer']),
+      issuePlace:
+        this.optionalText(backData, [
+          'issuing_authority',
+          'issuer',
+          'place_of_birth',
+          'place',
+        ]) || 'Cục Cảnh sát QLHC về TTXH',
       nationality: this.optionalText(frontData, ['nationality']),
       permanentAddress: this.optionalText(frontData, [
         'place_of_residence',

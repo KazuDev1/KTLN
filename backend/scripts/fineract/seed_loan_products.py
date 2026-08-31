@@ -4,6 +4,7 @@ import argparse
 import requests
 from dotenv import load_dotenv
 from loan_products import LOAN_PRODUCTS
+from fineract_auth import fineract_headers
 
 def log(tag, message):
     colors = {
@@ -35,22 +36,6 @@ def setup_env():
 
     return base_url.rstrip('/'), tenant, username, password
 
-def get_auth_headers(tenant):
-    return {
-        'Fineract-Platform-TenantId': tenant,
-        'Content-Type': 'application/json'
-    }
-
-def fetch_existing_products(base_url, tenant, username, password):
-    url = f"{base_url}/loanproducts"
-    headers = get_auth_headers(tenant)
-    response = requests.get(url, headers=headers, auth=(username, password))
-    if response.status_code == 200:
-        return response.json()
-    else:
-        log("ERROR", f"Failed to fetch existing products: {response.status_code} {response.text}")
-        sys.exit(1)
-
 def check_drift(existing, expected):
     drifts = []
     if existing.get('currency', {}).get('code') != expected.get('currencyCode'):
@@ -69,33 +54,36 @@ def check_drift(existing, expected):
         drifts.append(f"maxInterestRatePerPeriod: {existing.get('maxInterestRatePerPeriod')} != {expected.get('maxInterestRatePerPeriod')}")
     return drifts
 
+def fetch_existing_products(base_url, h):
+    url = f"{base_url}/loanproducts"
+    response = requests.get(url, headers=h)
+    if response.status_code == 200:
+        return response.json()
+    else:
+        log("ERROR", f"Failed to fetch existing products: {response.status_code} {response.text}")
+        sys.exit(1)
+
 def seed_products(args, base_url, tenant, username, password):
-    existing_products = fetch_existing_products(base_url, tenant, username, password)
-    
-    summary = {
-        'CREATED': 0,
-        'FOUND': 0,
-        'DRIFT': 0,
-        'FAILED': 0
-    }
-    
+    h = fineract_headers(tenant, username, password)
+    existing_products = fetch_existing_products(base_url, h)
+
+    summary = {'CREATED': 0, 'FOUND': 0, 'DRIFT': 0, 'FAILED': 0}
     report_data = []
 
     for def_prod in LOAN_PRODUCTS:
         existing = next((p for p in existing_products if p.get('shortName') == def_prod['shortName']), None)
-        
+
         if existing:
             drifts = check_drift(existing, def_prod)
             if drifts:
                 log("DRIFT", f"{def_prod['name']} (ID: {existing['id']})")
                 for d in drifts:
                     log("DRIFT", f"  - {d}")
-                
+
                 if args.reconcile and not args.dry_run:
                     log("INFO", f"Reconciling {def_prod['name']}...")
                     url = f"{base_url}/loanproducts/{existing['id']}"
-                    headers = get_auth_headers(tenant)
-                    res = requests.put(url, json=def_prod, headers=headers, auth=(username, password))
+                    res = requests.put(url, json=def_prod, headers=h)
                     if res.status_code == 200:
                         log("CREATED", f"{def_prod['name']} reconciled (ID: {existing['id']})")
                         summary['CREATED'] += 1
@@ -120,8 +108,7 @@ def seed_products(args, base_url, tenant, username, password):
                 report_data.append((def_prod['name'], def_prod['minPrincipal'], def_prod['maxPrincipal'], f"{def_prod['minNumberOfRepayments']}-{def_prod['maxNumberOfRepayments']}", f"{def_prod['minInterestRatePerPeriod']}-{def_prod['maxInterestRatePerPeriod']}%"))
             else:
                 url = f"{base_url}/loanproducts"
-                headers = get_auth_headers(tenant)
-                res = requests.post(url, json=def_prod, headers=headers, auth=(username, password))
+                res = requests.post(url, json=def_prod, headers=h)
                 if res.status_code == 200:
                     created_id = res.json().get('resourceId')
                     log("CREATED", f"{def_prod['name']} (ID: {created_id})")
@@ -143,19 +130,19 @@ def main():
 
     if args.dry_run:
         log("DRY-RUN", "Running in dry-run mode. No changes will be made.")
-    
+
     summary, report_data = seed_products(args, base_url, tenant, username, password)
-    
+
     print("\nSummary:")
     print(f"Created/Reconciled: {summary['CREATED']}")
     print(f"Existing (OK): {summary['FOUND']}")
     print(f"Drifted: {summary['DRIFT']}")
     print(f"Failed: {summary['FAILED']}")
-    
+
     print("\n| Product | Min Principal | Max Principal | Term | Interest Range |")
     print("|---|---:|---:|---:|---:|")
     for row in report_data:
         print(f"| {row[0]} | {row[1]:,} | {row[2]:,} | {row[3]} | {row[4]} |")
-        
+
 if __name__ == "__main__":
     main()

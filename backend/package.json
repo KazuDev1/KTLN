@@ -17,7 +17,7 @@
     "seed:dev-users": "ts-node -r tsconfig-paths/register scripts/seed-dev-users.ts",
     "seed:staff-admin": "ts-node -r tsconfig-paths/register scripts/seed-staff-admin.ts",
     "backfill:p2p-credit-scores": "ts-node -r tsconfig-paths/register scripts/backfill-p2p-credit-scores.ts",
-    "keycloak:realm": "powershell -NoProfile -ExecutionPolicy Bypass -File ./keycloak/import-p2p-lending-realm.ps1",
+    "keycloak:realm": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/keycloak/import-p2p-lending-realm.ps1",
     "db:reset-dev": "ts-node -r tsconfig-paths/register scripts/reset-dev-db.ts",
     "db:wipe": "ts-node -r tsconfig-paths/register scripts/wipe-all-data.ts",
     "dev:reset-all": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/reset-dev-environment.ps1",
