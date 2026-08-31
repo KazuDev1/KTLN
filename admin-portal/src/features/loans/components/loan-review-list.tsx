@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -175,6 +176,7 @@ function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => s
 }
 
 export function LoanReviewList() {
+  const router = useRouter();
   const t = useTranslations("loan-review");
   const { accessToken, user } = useAuth();
   const canReview = Boolean(
@@ -216,7 +218,7 @@ export function LoanReviewList() {
   const updateFilter = (key: keyof LoanReviewQuery, value: string) => {
     setQuery((current) => {
       const newQuery = { ...current, [key]: value || undefined, page: 1 };
-      
+
       if (key === "fromDate" || key === "toDate") {
         if (newQuery.fromDate && newQuery.toDate && newQuery.fromDate > newQuery.toDate) {
           if (key === "fromDate") newQuery.toDate = undefined;
@@ -458,7 +460,8 @@ export function LoanReviewList() {
                   {data.items.map((item, index) => (
                     <tr
                       key={item.id}
-                      className="group transition-colors duration-150 hover:bg-primary-soft/25"
+                      onClick={() => router.push(`${canonicalRoute}/${encodeURIComponent(item.id)}`)}
+                      className="group cursor-pointer transition-colors duration-150 hover:bg-primary-soft/25"
                     >
                       <td className="px-4 py-3.5 text-center font-mono text-xs text-muted-foreground font-medium">{((query.page ?? 1) - 1) * (query.limit ?? 10) + index + 1}</td>
                       <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground">

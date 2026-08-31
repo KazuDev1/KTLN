@@ -282,8 +282,11 @@ export class InvestmentService {
 
       const investment = new this.investments({
         amount,
+        contractStatus: 'ACTIVE',
         investorId,
         loanId: loan.id,
+        signatureMethod: input.signatureMethod || 'HANDWRITTEN',
+        signedAt: new Date(),
         status: 'CONFIRMED',
       });
       await investment.save({ session });

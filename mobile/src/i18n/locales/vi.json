@@ -147,7 +147,9 @@
     "transactions": "Giao dịch",
     "ekyc": "eKYC",
     "profile": "Tài khoản",
-    "creditScore": "Điểm tín dụng"
+    "creditScore": "Điểm tín dụng",
+    "marketplace": "Đặt lệnh",
+    "portfolio": "Đầu tư"
   },
   "ekycDates": {
     "justNow": "Vừa xong",

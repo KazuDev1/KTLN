@@ -14,8 +14,14 @@ export class NotificationService {
     return this.notifications.find({ userId }).sort({ createdAt: -1 }).exec();
   }
 
-  async create(userId: string, title: string, body: string) {
-    return this.notifications.create({ body, title, userId });
+  async create(
+    userId: string,
+    title: string,
+    body: string,
+    type: string = 'SYSTEM',
+    data: Record<string, unknown> | null = null,
+  ) {
+    return this.notifications.create({ body, title, userId, type, data });
   }
 
   async markRead(userId: string, id: string) {

@@ -22,4 +22,12 @@ export class CreateInvestmentDto {
   @IsOptional()
   @IsString()
   sourceSavingsAccountId?: string;
+
+  @IsOptional()
+  @IsString()
+  loanId?: string;
+
+  @IsOptional()
+  @IsString()
+  signatureMethod?: string;
 }

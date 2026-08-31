@@ -246,6 +246,10 @@ export type ApiLoan = {
   rejectedAt?: string | null;
   rejectionReason?: string | null;
   settledAt?: string | null;
+  aiRiskScore?: number | null;
+  aiRiskLevel?: string | null;
+  aiProbabilityOfDefault?: number | null;
+  aiRecommendation?: string | null;
   acceptedRepaymentPreview?: {
     totalPrincipal?: number;
     totalInterest?: number;
@@ -332,8 +336,8 @@ export const financeApi = {
     return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
   },
   borrowerLoanDetail: (loanId: string) => request<ApiLoanDetail>(`/api/v1/borrower/loans/${loanId}`),
-  createInvestment: (loanId: string, amount: number, smartOtp: string) => request<ApiInvestment>('/api/v1/investor/investments', {
-    body: JSON.stringify({ amount, loanId, smartOtp }),
+  createInvestment: (loanId: string, amount: number, smartOtp: string, signatureMethod?: string) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
+    body: JSON.stringify({ amount, loanId, smartOtp, signatureMethod }),
     method: 'POST',
   }),
   createLoanDraft: (payload: CreateLoanDraftRequest) => request<ApiLoan>('/api/v1/borrower/loans/draft', {
@@ -351,6 +355,7 @@ export const financeApi = {
     method: 'POST',
   }),
   loanApplicationReview: (loanId: string) => request<ApiLoanApplicationReview>(`/api/v1/borrower/loans/${loanId}/review`),
+  investorLoanApplicationReview: (loanId: string) => request<ApiLoanApplicationReview>(`/api/v1/investor/loans/${loanId}/review`),
   supportingDocuments: (loanId: string) => request<ApiLoanSupportingDocument[]>(`/api/v1/borrower/loans/${loanId}/supporting-documents`),
   uploadSupportingDocument: async (
     loanId: string,
@@ -375,6 +380,9 @@ export const financeApi = {
   }),
   getLoanApplicationContract: (loanId: string) => request<ApiLoanApplicationContract>(`/api/v1/borrower/loans/${loanId}/application-contract`),
   loanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/borrower/loans/${loanId}/application-contract/content`, {
+    method: 'GET',
+  }),
+  investorLoanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/application-contract/content`, {
     method: 'GET',
   }),
   createSmartCaSigningTransaction: (loanId: string, contractId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {

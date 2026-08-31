@@ -637,6 +637,133 @@ export class ContractService {
     };
   }
 
+  private async findLoanById(loanId: string): Promise<Loan> {
+    const loan = await this.loans.findOne({ id: loanId }).exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    return loan;
+  }
+
+  async getInvestorLoanApplicationReview(
+    _investorUserId: string,
+    loanId: string,
+  ) {
+    const loan = await this.findLoanById(loanId);
+    let contract = loan.currentApplicationContractId
+      ? await this.contracts
+          .findOne({ id: loan.currentApplicationContractId })
+          .exec()
+      : null;
+    if (!contract) {
+      contract = await this.contracts
+        .findOne({ loanId: loan.id, scope: 'APPLICATION' })
+        .sort({ version: -1, createdAt: -1 })
+        .exec();
+    }
+    if (!contract) {
+      const ensured = await this.ensureLoanApplicationContract(
+        loan.borrowerId,
+        loan.id,
+      );
+      contract = await this.contracts.findOne({ id: ensured.id }).exec();
+    }
+    if (!contract) {
+      throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+    }
+    const identity = (contract.identitySnapshot ?? {}) as Record<
+      string,
+      unknown
+    >;
+    return {
+      borrower: {
+        citizenIdMasked: String(identity.citizenIdMasked ?? ''),
+        fullName: String(identity.fullName ?? ''),
+        phoneNumber: String(identity.phoneNumber ?? ''),
+      },
+      contract: await this.toApplicationResponse(contract),
+      loan: {
+        amount: decimalToSafeNumber(loan.amount),
+        annualInterestRate: decimalToSafeNumber(loan.annualInterestRate),
+        currency: loan.currency ?? 'VND',
+        id: loan.id,
+        purpose: loan.purpose,
+        status: loan.status,
+        termMonths: loan.termMonths,
+      },
+    };
+  }
+
+  async getInvestorLoanApplicationContract(
+    _investorUserId: string,
+    loanId: string,
+  ): Promise<ApplicationContractResponse> {
+    const loan = await this.findLoanById(loanId);
+    let contract = loan.currentApplicationContractId
+      ? await this.contracts
+          .findOne({ id: loan.currentApplicationContractId })
+          .exec()
+      : null;
+    if (!contract) {
+      contract = await this.contracts
+        .findOne({ loanId: loan.id, scope: 'APPLICATION' })
+        .sort({ version: -1, createdAt: -1 })
+        .exec();
+    }
+    if (!contract) {
+      const ensured = await this.ensureLoanApplicationContract(
+        loan.borrowerId,
+        loan.id,
+      );
+      contract = await this.contracts.findOne({ id: ensured.id }).exec();
+    }
+    if (!contract) {
+      throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+    }
+    return this.toApplicationResponse(contract);
+  }
+
+  async streamInvestorLoanApplicationContract(
+    _investorUserId: string,
+    loanId: string,
+  ) {
+    const loan = await this.findLoanById(loanId);
+    let contract = loan.currentApplicationContractId
+      ? await this.contracts
+          .findOne({ id: loan.currentApplicationContractId })
+          .exec()
+      : null;
+    if (!contract) {
+      contract = await this.contracts
+        .findOne({ loanId: loan.id, scope: 'APPLICATION' })
+        .sort({ version: -1, createdAt: -1 })
+        .exec();
+    }
+    if (!contract) {
+      const ensured = await this.ensureLoanApplicationContract(
+        loan.borrowerId,
+        loan.id,
+      );
+      contract = await this.contracts.findOne({ id: ensured.id }).exec();
+    }
+    if (!contract) {
+      throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+    }
+    if (
+      !contract.documentObjectKey ||
+      contract.documentMimeType !== 'application/pdf'
+    ) {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+    const stored = await this.storage.readLoanContractObject(
+      contract.documentObjectKey,
+    );
+    return {
+      body: stored.body,
+      contentType: 'application/pdf',
+      contractId: contract.id,
+      contractVersion: contract.version,
+    };
+  }
+
   async signLoanApplicationContract(
     userId: string,
     loanId: string,

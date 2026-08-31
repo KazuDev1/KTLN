@@ -147,7 +147,9 @@
     "transactions": "Transactions",
     "ekyc": "eKYC",
     "profile": "Profile",
-    "creditScore": "Credit Score"
+    "creditScore": "Credit Score",
+    "marketplace": "Order",
+    "portfolio": "Portfolio"
   },
   "ekycDates": {
     "justNow": "Just now",

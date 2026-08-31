@@ -798,11 +798,18 @@ export class EkycService {
     await this.audit(reviewerId, `EKYC_${status}`, profile.id, 'SUCCESS');
     const title =
       status === 'APPROVED'
-        ? 'eKYC Ä‘Ã£ Ä‘Æ°á»£c duyá»‡t'
+        ? 'eKYC đã được duyệt'
         : status === 'REJECTED'
-          ? 'eKYC bá»‹ tá»« chá»‘i'
-          : 'Cáº§n bá»• sung eKYC';
-    await this.notifications.create(profile.userId, title, input.reason);
+          ? 'eKYC bị từ chối'
+          : 'Cần bổ sung eKYC';
+    const body =
+      input.reason ||
+      (status === 'APPROVED'
+        ? 'Hồ sơ eKYC của bạn đã được phê duyệt thành công.'
+        : status === 'REJECTED'
+          ? 'Hồ sơ eKYC của bạn đã bị từ chối.'
+          : 'Hồ sơ eKYC của bạn cần bổ sung thêm thông tin.');
+    await this.notifications.create(profile.userId, title, body, 'EKYC');
     return { status: profile.status, version: profile.version };
   }
 

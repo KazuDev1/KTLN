@@ -3290,7 +3290,7 @@ export class LoanService {
     const loans = await this.loans
       .find({ status: 'FUNDING' })
       .select(
-        'id amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
+        'id amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation aiProbabilityOfDefault expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
       )
       .lean()
       .exec();
@@ -3318,6 +3318,10 @@ export class LoanService {
           annualInterestRate: loan.annualInterestRate
             ? Number(loan.annualInterestRate.toString())
             : 0,
+          aiRiskScore: loan.aiRiskScore ?? null,
+          aiRiskLevel: loan.aiRiskLevel ?? null,
+          aiProbabilityOfDefault: loan.aiProbabilityOfDefault ?? null,
+          aiRecommendation: loan.aiRecommendation ?? null,
         };
       })
       .filter((loan) => loan.remainingAmount > 0);

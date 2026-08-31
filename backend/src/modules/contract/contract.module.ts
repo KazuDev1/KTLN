@@ -4,6 +4,7 @@ import { DatabaseModule } from '@infra/database/database.module';
 import { Contract, ContractSchema } from './schemas/contract.schema';
 import { ContractController } from './contract.controller';
 import { ContractStaffController } from './contract-staff.controller';
+import { InvestorContractController } from './investor-contract.controller';
 import { ContractService } from './contract.service';
 import {
   SmartCaSigningTransaction,
@@ -29,7 +30,7 @@ import {
 } from '@modules/loan/schemas/loan-supporting-document.schema';
 
 @Module({
-  controllers: [ContractController, ContractStaffController],
+  controllers: [ContractController, ContractStaffController, InvestorContractController],
   exports: [ContractService],
   imports: [
     DatabaseModule,

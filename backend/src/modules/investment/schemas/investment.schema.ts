@@ -49,6 +49,15 @@ export class Investment extends PublicDocument {
 
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;
+
+  @Prop({ default: null, type: String })
+  signatureMethod?: string | null;
+
+  @Prop({ default: null, type: Date })
+  signedAt?: Date | null;
+
+  @Prop({ default: 'ACTIVE', type: String })
+  contractStatus?: string | null;
 }
 export const InvestmentSchema = configureSchema(
   SchemaFactory.createForClass(Investment),
