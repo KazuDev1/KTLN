@@ -45,7 +45,7 @@ const RIGHT = PAGE_WIDTH - 46;
 const CONTENT_WIDTH = RIGHT - LEFT;
 const FOOTER_Y = 29;
 const BODY_BOTTOM = 54;
-const ACCENT = '0.25 0.20 0.55';
+const ACCENT = '0.12 0.13 0.17';
 const MUTED = '0.38 0.41 0.48';
 const LIGHT = '0.94 0.95 0.98';
 const BORDER = '0.78 0.80 0.86';
@@ -124,7 +124,26 @@ class PdfFont {
     }
   }
 
-  static load(fileName: string): PdfFont {
+  static load(fileName: string, isBold = false): PdfFont {
+    const candidates = isBold
+      ? [
+          'C:/Windows/Fonts/arialbd.ttf',
+          'C:/Windows/Fonts/tahomabd.ttf',
+          '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        ]
+      : [
+          'C:/Windows/Fonts/arial.ttf',
+          'C:/Windows/Fonts/tahoma.ttf',
+          '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        ];
+    for (const fontPath of candidates) {
+      try {
+        if (require('fs').existsSync(fontPath)) {
+          const font = new PdfFont(fontPath);
+          if (font.embedded) return font;
+        }
+      } catch {}
+    }
     let filePath: string;
     try {
       filePath = require.resolve(`pdfjs-dist/standard_fonts/${fileName}`);
@@ -249,6 +268,9 @@ class PdfFont {
   private glyphFor(codePoint: number): number {
     for (const range of this.cmapRanges) {
       if (codePoint < range.start || codePoint > range.end) continue;
+      if (range.glyphStart !== undefined) {
+        return (range.glyphStart + (codePoint - range.start)) >>> 0;
+      }
       if (range.idRangeOffset === undefined || range.idRangeOffset === 0) {
         return ((codePoint + (range.delta ?? 0)) & 0xffff) >>> 0;
       }
@@ -263,6 +285,18 @@ class PdfFont {
       return glyph ? ((glyph + (range.delta ?? 0)) & 0xffff) >>> 0 : 0;
     }
     return 0;
+  }
+
+  /** Approximate rendered width in points, using the embedded font metrics. */
+  measure(value: unknown, size: number): number {
+    const text = displayValue(value);
+    if (!this.embedded) return text.length * size * 0.5;
+    let total = 0;
+    for (const character of text) {
+      const glyph = this.glyphFor(character.codePointAt(0) ?? 63);
+      total += glyph ? (this.widths.get(glyph) ?? 600) : 600;
+    }
+    return (total / 1000) * size;
   }
 
   encode(value: unknown): string {
@@ -352,7 +386,7 @@ class PdfFont {
     const capHeight = Math.round(
       (this.metrics.capHeight * 1000) / (this.unitsPerEm || 1000),
     );
-    const baseFont = '/LiberationSans';
+    const baseFont = this.bytes.length > 500000 ? '/Arial' : '/LiberationSans';
     const descriptor = `<< /Type /FontDescriptor /FontName ${baseFont} /Flags 32 /FontBBox [${xMin} ${yMin} ${xMax} ${yMax}] /ItalicAngle 0 /Ascent ${ascent} /Descent ${descent} /CapHeight ${capHeight} /StemV 80 /FontFile2 ${ids.file} 0 R >>`;
     const cidFont = `<< /Type /Font /Subtype /CIDFontType2 /BaseFont ${baseFont} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${ids.descriptor} 0 R /DW 600 /W ${this.toWidthArray()} /CIDToGIDMap /Identity >>`;
     const type0 = `<< /Type /Font /Subtype /Type0 /BaseFont ${baseFont} /Encoding /Identity-H /DescendantFonts [${ids.cid} 0 R] /ToUnicode ${ids.toUnicode} 0 R >>`;
@@ -379,13 +413,81 @@ const safeNumber = (value: unknown): number => {
 };
 
 const money = (value: unknown, currency: string): string =>
-  `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(safeNumber(value))} ${currency}`;
+  `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(safeNumber(value))} ${currency}`;
 
-const shortDate = (value: string | null): string => {
-  if (!value) return 'Not available';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return 'Not available';
-  return parsed.toISOString().slice(0, 10);
+const VI_DIGITS = [
+  'không',
+  'một',
+  'hai',
+  'ba',
+  'bốn',
+  'năm',
+  'sáu',
+  'bảy',
+  'tám',
+  'chín',
+];
+
+/** Reads a 0-999 triple; `full` prefixes the hundreds digit even when it is 0. */
+const readTriple = (value: number, full: boolean): string => {
+  const hundreds = Math.floor(value / 100);
+  const tens = Math.floor((value % 100) / 10);
+  const units = value % 10;
+  const parts: string[] = [];
+  if (hundreds > 0 || full) parts.push(`${VI_DIGITS[hundreds]} trăm`);
+  if (tens === 0) {
+    if (units > 0 && (hundreds > 0 || full)) parts.push('linh');
+  } else if (tens === 1) {
+    parts.push('mười');
+  } else {
+    parts.push(`${VI_DIGITS[tens]} mươi`);
+  }
+  if (units === 1 && tens >= 2) parts.push('mốt');
+  else if (units === 5 && tens >= 1) parts.push('lăm');
+  else if (units > 0) parts.push(VI_DIGITS[units]);
+  return parts.join(' ');
+};
+
+/** Vietnamese legal amount reading, e.g. 1500000 -> "một triệu năm trăm nghìn". */
+const toVietnameseWords = (value: number): string => {
+  const integer = Math.floor(Math.abs(safeNumber(value)));
+  if (integer === 0) return 'không';
+  const scales = ['', ' nghìn', ' triệu', ' tỷ'];
+  const groups: number[] = [];
+  let rest = integer;
+  while (rest > 0) {
+    groups.push(rest % 1000);
+    rest = Math.floor(rest / 1000);
+  }
+  const chunks: string[] = [];
+  for (let index = groups.length - 1; index >= 0; index -= 1) {
+    const group = groups[index];
+    if (group === 0) continue;
+    chunks.push(
+      `${readTriple(group, chunks.length > 0)}${scales[Math.min(index, 3)]}`,
+    );
+  }
+  return chunks.join(' ').trim();
+};
+
+/** Capitalized words for the "Bằng chữ: … đồng chẵn" clause of ĐIỀU 1. */
+const amountInWords = (value: number): string => {
+  const words = toVietnameseWords(value);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** Vietnamese short date (dd/MM/yyyy) with an ellipsis fallback for unset values. */
+const vnDate = (value: Date | string | null): string => {
+  const parsed = value == null ? null : new Date(value);
+  if (!parsed || Number.isNaN(parsed.getTime())) return '…/…/……';
+  const day = String(parsed.getUTCDate()).padStart(2, '0');
+  const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+  return `${day}/${month}/${parsed.getUTCFullYear()}`;
+};
+
+const dottedField = (value: unknown, width = 36): string => {
+  const rendered = displayValue(value).trim();
+  return rendered ? rendered : '.'.repeat(width);
 };
 
 const categoryLabel = (value: string | null): string => {
@@ -574,11 +676,143 @@ class PdfLayout {
     );
   }
 
-  section(title: string, roman: string) {
-    this.ensure(32);
-    this.text(`${roman}. ${title}`, LEFT, 11, { bold: true, color: ACCENT });
-    this.line(LEFT, this.y + 2, RIGHT, ACCENT, 0.8);
-    this.gap(7);
+  section(title: string, roman = '') {
+    this.ensure(34);
+    const heading = `${roman ? `${roman}. ` : ''}${title}`;
+    // Rule hugs the heading width instead of spanning the full page, with
+    // breathing room below so the first body line never touches it.
+    const headingWidth = this.boldFont.measure(heading, 11);
+    this.text(heading, LEFT, 11, {
+      bold: true,
+      color: ACCENT,
+    });
+    this.line(
+      LEFT,
+      this.y + 11.5,
+      Math.min(RIGHT, LEFT + headingWidth),
+      ACCENT,
+      0.8,
+    );
+    this.gap(10);
+  }
+
+  /** Single-line centered text (titles, quốc hiệu). */
+  centerText(
+    value: unknown,
+    size = 9,
+    options: { bold?: boolean; color?: string; underline?: boolean } = {},
+  ) {
+    const font = options.bold ? this.boldFont : this.regularFont;
+    const color = options.color ?? '0.12 0.13 0.17';
+    const source = displayValue(value);
+    const width = font.measure(source, size);
+    const x = Math.max(LEFT, LEFT + (CONTENT_WIDTH - width) / 2);
+    this.ensure(size + 6);
+    this.page.commands.push(
+      `${color} rg BT ${options.bold ? '/F2' : '/F1'} ${size} Tf ${x.toFixed(2)} ${this.y.toFixed(2)} Td ${font.encode(source)} Tj ET`,
+    );
+    if (options.underline) {
+      this.line(x, this.y - 3, x + width, color ?? '0.12 0.13 0.17', 0.5);
+    }
+    this.y -= size + 6;
+  }
+
+  /** Single-line right-aligned text. */
+  rightText(
+    value: unknown,
+    size = 9,
+    options: { bold?: boolean; color?: string } = {},
+  ) {
+    const font = options.bold ? this.boldFont : this.regularFont;
+    const color = options.color ?? '0.12 0.13 0.17';
+    const source = displayValue(value);
+    const width = font.measure(source, size);
+    this.ensure(size + 4);
+    this.page.commands.push(
+      `${color} rg BT ${options.bold ? '/F2' : '/F1'} ${size} Tf ${(RIGHT - width).toFixed(2)} ${this.y.toFixed(2)} Td ${font.encode(source)} Tj ET`,
+    );
+    this.y -= size + 4;
+  }
+
+  /** "ĐIỀU n: TITLE" heading in the legal-clause hierarchy. */
+  clause(number: number, title: string) {
+    this.ensure(30);
+    this.text(`ĐIỀU ${number}: ${title}`, LEFT, 10.5, {
+      bold: true,
+      color: ACCENT,
+    });
+    this.gap(6);
+  }
+
+  /**
+   * Party-information form line: labels interleaved with values. Fields
+   * without a value render dotted blanks sized so all blanks on the line
+   * share the leftover width evenly and the line lands flush on the right
+   * margin, mirroring the dotted placeholders of the Word template. The
+   * dot count shrinks against real font metrics until the line fits, so a
+   * label never separates from its blank. Long real values fall back to
+   * natural word wrapping.
+   */
+  partyFormLine(fields: Array<{ label: string; value: unknown }>, size = 9.5) {
+    const values = fields.map((field) => {
+      const rendered = displayValue(field.value).trim();
+      return rendered ? rendered : null;
+    });
+    const blankCount = values.filter((value) => !value).length;
+    const labelsWidth = fields.reduce(
+      (total, field) => total + this.regularFont.measure(field.label, size),
+      0,
+    );
+    const filledWidth = values.reduce(
+      (total, value) =>
+        total + (value ? this.regularFont.measure(value, size) : 0),
+      0,
+    );
+    const dotWidth = Math.max(this.regularFont.measure('.', size), 0.8);
+    const spare = CONTENT_WIDTH - labelsWidth - filledWidth;
+    const compose = (dots: number) =>
+      fields
+        .map(
+          (field, index) =>
+            `${field.label}${values[index] ?? '.'.repeat(dots)}`,
+        )
+        .join('');
+    let dots =
+      blankCount > 0 ? Math.floor(spare / blankCount / dotWidth) - 2 : 0;
+    dots = Math.max(dots, 4);
+    while (
+      dots > 4 &&
+      this.regularFont.measure(compose(dots), size) > CONTENT_WIDTH
+    ) {
+      dots -= 1;
+    }
+    const composed = compose(dots);
+    if (this.regularFont.measure(composed, size) <= CONTENT_WIDTH) {
+      this.ensure(size + 5);
+      this.page.commands.push(
+        `0.12 0.13 0.17 rg BT /F1 ${size} Tf ${LEFT} ${this.y.toFixed(2)} Td ${this.regularFont.encode(composed)} Tj ET`,
+      );
+      this.y -= size + 5;
+    } else {
+      this.text(composed, LEFT, size);
+    }
+  }
+
+  /** Numbered sub-clause paragraph with a small indent. */
+  subClause(label: string, content: unknown) {
+    const lines = wrapPlain(
+      content,
+      Math.floor((CONTENT_WIDTH - 16) / (9 * 0.48)),
+    );
+    this.ensure(lines.length * 13 + 2);
+    lines.forEach((line, index) => {
+      const prefix = index === 0 ? `${label}. ` : '';
+      this.page.commands.push(
+        `0.12 0.13 0.17 rg BT /F1 9 Tf ${(LEFT + 16).toFixed(2)} ${this.y.toFixed(2)} Td ${this.regularFont.encode(`${prefix}${line}`)} Tj ET`,
+      );
+      this.y -= 13;
+    });
+    this.gap(4);
   }
 
   twoColumnGrid(rows: Array<[string, string, string, string]>) {
@@ -599,6 +833,74 @@ class PdfLayout {
       );
       this.y -= rowHeight;
     }
+  }
+
+  /** Two-party signature block mirroring the Word contract closing. */
+  signatureBlock(data: LoanApplicationDocumentData) {
+    this.ensure(140);
+    const half = CONTENT_WIDTH / 2;
+    const leftCenter = LEFT + half / 2;
+    const rightCenter = LEFT + half + half / 2;
+    const drawColumn = (
+      center: number,
+      title: string,
+      captionLines: string[],
+      statusLine?: string,
+    ) => {
+      let y = this.y;
+      const titleWidth = this.boldFont.measure(title, 10);
+      this.page.commands.push(
+        `0.12 0.13 0.17 rg BT /F2 10 Tf ${(center - titleWidth / 2).toFixed(2)} ${y.toFixed(2)} Td ${this.boldFont.encode(title)} Tj ET`,
+      );
+      y -= 16;
+      for (const caption of captionLines) {
+        const width = this.regularFont.measure(caption, 8);
+        this.page.commands.push(
+          `${MUTED} rg BT /F1 8 Tf ${(center - width / 2).toFixed(2)} ${y.toFixed(2)} Td ${this.regularFont.encode(caption)} Tj ET`,
+        );
+        y -= 11;
+      }
+      if (statusLine) {
+        y -= 6;
+        const width = this.regularFont.measure(statusLine, 8);
+        this.page.commands.push(
+          `${MUTED} rg BT /F1 8 Tf ${(center - Math.min(width, half - 12) / 2).toFixed(2)} ${y.toFixed(2)} Td ${this.regularFont.encode(statusLine)} Tj ET`,
+        );
+        y -= 11;
+      }
+      return y;
+    };
+    const signed = data.signature.status === 'ACTIVE';
+    const borrowerStatus = signed
+      ? `Đã ký số${data.signature.signer ? ` - ${data.signature.signer}` : ''}${data.signature.signedAt ? ` · ${vnDate(data.signature.signedAt)}` : ''}`
+      : 'Chưa ký';
+    const bottomLeft = drawColumn(leftCenter, 'BÊN CHO VAY (BÊN A)', [
+      '(Ký tên, điểm chỉ,',
+      'ghi rõ họ tên)',
+    ]);
+    const bottomRight = drawColumn(
+      rightCenter,
+      'BÊN VAY (BÊN B)',
+      ['(Ký tên, điểm chỉ,', 'ghi rõ họ tên)'],
+      borrowerStatus,
+    );
+    // Vertical divider between the two signing columns.
+    this.page.commands.push(
+      `${BORDER} RG 0.5 w ${(LEFT + half).toFixed(2)} ${this.y.toFixed(2)} m ${(LEFT + half).toFixed(2)} ${(bottomLeft - 6).toFixed(2)} l S`,
+    );
+    if (!signed) {
+      const note = `Hợp đồng được ký kết điện tử qua SmartCA trên ứng dụng; trạng thái ký hiện tại: ${borrowerStatus}.`;
+      for (const line of wrapPlain(
+        note,
+        Math.floor(CONTENT_WIDTH / (7.5 * 0.48)),
+      )) {
+        this.page.commands.push(
+          `${MUTED} rg BT /F1 7.5 Tf ${LEFT} ${(Math.min(bottomLeft, bottomRight) - 18).toFixed(2)} Td ${this.regularFont.encode(line)} Tj ET`,
+        );
+      }
+    }
+    this.y = Math.min(bottomLeft, bottomRight) - 34;
+    this.gap(6);
   }
 
   table(headers: string[], rows: string[][], widths: number[]) {
@@ -638,19 +940,19 @@ function addFooter(layout: PdfLayout, data: LoanApplicationDocumentData) {
     page.commands.push(
       `${MUTED} RG 0.5 w ${LEFT} ${FOOTER_Y + 14} m ${RIGHT} ${FOOTER_Y + 14} l S`,
     );
-    const footer = `P2P Lending | Ho so ${data.loanId} | Page ${index + 1}/${total}`;
+    const footer = `P2P Lending | H\u1ee3p \u0111\u1ed3ng ${data.contractId} | Trang ${index + 1}/${total}`;
     page.commands.push(
       `${MUTED} rg BT /F1 7 Tf ${LEFT} ${FOOTER_Y} Td ${layout.encode(footer)} Tj ET`,
     );
     page.commands.push(
-      `${MUTED} rg BT /F1 7 Tf ${RIGHT - 190} ${FOOTER_Y} Td ${layout.encode('Generated automatically by the system')} Tj ET`,
+      `${MUTED} rg BT /F1 7 Tf ${RIGHT - 210} ${FOOTER_Y} Td ${layout.encode('T\u00e0i li\u1ec7u \u0111\u01b0\u1ee3c t\u1ea1o t\u1ef1 \u0111\u1ed9ng b\u1edfi h\u1ec7 th\u1ed1ng')} Tj ET`,
     );
   });
 }
 
 function renderDocument(data: LoanApplicationDocumentData): Buffer {
-  let regularFont = PdfFont.load('LiberationSans-Regular.ttf');
-  let boldFont = PdfFont.load('LiberationSans-Bold.ttf');
+  let regularFont = PdfFont.load('LiberationSans-Regular.ttf', false);
+  let boldFont = PdfFont.load('LiberationSans-Bold.ttf', true);
   if (!regularFont.embedded || !boldFont.embedded) {
     regularFont = PdfFont.fallback();
     boldFont = PdfFont.fallback();
@@ -658,147 +960,302 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   const layout = new PdfLayout(regularFont, boldFont);
   const currency = data.loan.currency || 'VND';
   const hashDisplay = data.integrity.documentHash
-    ? `${data.integrity.documentHash.slice(0, 12)}...${data.integrity.documentHash.slice(-12)}`
-    : 'Computed and stored in the contract record';
+    ? `${data.integrity.documentHash.slice(0, 16)}...${data.integrity.documentHash.slice(-16)}`
+    : '\u0110\u01b0\u1ee3c t\u00ednh v\u00e0 l\u01b0u trong b\u1ea3n ghi h\u1ee3p \u0111\u1ed3ng';
+  const generated = data.generatedAt;
+  const signingDateLine = `Hôm nay, ngày ${generated.getUTCDate()} th\u00e1ng ${
+    generated.getUTCMonth() + 1
+  } n\u0103m ${generated.getUTCFullYear()}`;
+  const disbursement = vnDate(data.loan.expectedDisbursementDate);
+  const lastDueRow = [...data.repaymentSchedule]
+    .reverse()
+    .find((row) => row.dueDate);
+  let maturity = vnDate(lastDueRow?.dueDate ?? null);
+  if (
+    maturity === '\u2026/\u2026/\u2026\u2026' &&
+    data.loan.expectedDisbursementDate
+  ) {
+    const start = new Date(data.loan.expectedDisbursementDate);
+    if (!Number.isNaN(start.getTime())) {
+      maturity = vnDate(
+        new Date(
+          Date.UTC(
+            start.getUTCFullYear(),
+            start.getUTCMonth() + data.loan.termMonths,
+            start.getUTCDate(),
+          ),
+        ),
+      );
+    }
+  }
+  const firstDueRow = data.repaymentSchedule.find((row) => row.dueDate);
+  const firstDueDay = firstDueRow?.dueDate
+    ? String(new Date(firstDueRow.dueDate).getUTCDate()).padStart(2, '0')
+    : '\u2026\u2026';
+  const interestMethodLabels: Record<string, string> = {
+    'Equal installments':
+      'Tr\u1ea3 g\u00f3p \u0111\u1ec1u h\u00e0ng th\u00e1ng',
+    'Reducing balance':
+      'T\u00ednh tr\u00ean d\u01b0 n\u1ee3 gi\u1ea3m d\u1ea7n',
+    Flat: 'L\u00e3i t\u00ednh tr\u00ean s\u1ed1 g\u1ed1c',
+    'amortizationType.equal.installments':
+      'Tr\u1ea3 g\u00f3p \u0111\u1ec1u h\u00e0ng th\u00e1ng',
+    'amortizationType.equal.principal':
+      'Tr\u1ea3 g\u1ed1c \u0111\u1ec1u h\u00e0ng th\u00e1ng',
+    'interestType.declining.balance':
+      'T\u00ednh tr\u00ean d\u01b0 n\u1ee3 gi\u1ea3m d\u1ea7n',
+    'interestType.flat': 'L\u00e3i t\u00ednh tr\u00ean s\u1ed1 g\u1ed1c',
+  };
+  const interestMethod = data.loan.interestCalculationMethod
+    ? (interestMethodLabels[data.loan.interestCalculationMethod] ??
+      data.loan.interestCalculationMethod)
+    : 'Theo l\u1ecbch tr\u1ea3 n\u1ee3 t\u1ea1i Ph\u1ee5 l\u1ee5c A';
 
-  layout.box(
+  // ── Quốc hiệu & Tiêu ngữ ────────────────────────────────────────
+  layout.centerText(
+    'C\u1ed8NG H\u00d2A X\u00c3 H\u1ed8I CH\u1ee6 NGH\u0128A VI\u1ec6T NAM',
+    12.5,
+    { bold: true },
+  );
+  layout.gap(3);
+  layout.centerText(
+    '\u0110\u1ed9c l\u1eadp - T\u1ef1 do - H\u1ea1nh ph\u00fac',
+    10.5,
+    {
+      underline: true,
+    },
+  );
+  layout.gap(22);
+
+  // ── Tiêu đề ─────────────────────────────────────────────────────
+  layout.centerText('H\u1ee2P \u0110\u1ed2NG VAY TI\u1ec0N', 15.5, {
+    bold: true,
+  });
+  layout.gap(4);
+  layout.centerText(
+    `Phi\u00ean b\u1ea3n h\u1ee3p \u0111\u1ed3ng: ${data.version}`,
+    9,
+    { color: MUTED },
+  );
+  layout.gap(14);
+  layout.text(
+    `${signingDateLine}, t\u1ea1i ${dottedField(null, 28)} Ch\u00fang t\u00f4i g\u1ed3m:`,
     LEFT,
-    PAGE_HEIGHT - 48 - 68,
-    CONTENT_WIDTH,
-    68,
-    '0.96 0.95 1.00',
-    ACCENT,
-  );
-  layout.absoluteText(
-    'P2P LENDING',
-    LEFT + 14,
-    PAGE_HEIGHT - 72,
     10,
-    true,
-    ACCENT,
   );
-  layout.absoluteText(
-    'H\u1ed2 S\u01a0 \u0110\u1ec0 NGH\u1eca VAY V\u1ed0N',
-    LEFT + 14,
-    PAGE_HEIGHT - 91,
-    18,
-    true,
-  );
-  layout.absoluteText(
-    'Loan Application Agreement',
-    LEFT + 14,
-    PAGE_HEIGHT - 106,
+  layout.gap(10);
+
+  // ── Các bên ─────────────────────────────────────────────────────
+  layout.section('B\u00caN CHO VAY (B\u00caN A)', 'I');
+  layout.partyFormLine([
+    { label: '\u00d4ng/b\u00e0 ', value: null },
+    { label: ', sinh n\u0103m ', value: null },
+    {
+      label:
+        ', Ch\u1ee9ng minh nh\u00e2n d\u00e2n/c\u0103n c\u01b0\u1edbc c\u00f4ng d\u00e2n/h\u1ed9 chi\u1ebfu: ',
+      value: null,
+    },
+  ]);
+  layout.partyFormLine([
+    { label: 'do ', value: null },
+    { label: ' c\u1ea5p ng\u00e0y ', value: null },
+    {
+      label: '; H\u1ed9 kh\u1ea9u th\u01b0\u1eddng tr\u00fa t\u1ea1i ',
+      value: null,
+    },
+  ]);
+  layout.partyFormLine([{ label: '\u0110i\u1ec7n tho\u1ea1i: ', value: null }]);
+  layout.text(
+    'B\u00ean A g\u1ed3m c\u00e1c nh\u00e0 \u0111\u1ea7u t\u01b0 tham gia g\u1ecdi v\u1ed1n kho\u1ea3n vay tr\u00ean n\u1ec1n t\u1ea3ng cho vay ngang h\u00e0ng P2P Lending; th\u00f4ng tin \u0111\u1ea1i di\u1ec7n \u0111\u01b0\u1ee3c ghi nh\u1eadn khi ho\u00e0n t\u1ea5t k\u00fd k\u1ebft.',
+    LEFT,
     8,
-    false,
-    MUTED,
+    { color: MUTED },
   );
-  layout.gap(82);
-  layout.twoColumnGrid([
-    ['MA HO SO', data.loanId, 'MA HOP DONG', data.contractId],
-    [
-      'PHIEN BAN',
-      String(data.version),
-      'NGAY TAO',
-      shortDate(data.generatedAt.toISOString()),
-    ],
-  ]);
+  layout.gap(8);
 
-  layout.section('TH\u00d4NG TIN NG\u01af\u1edcI VAY', 'I');
-  layout.twoColumnGrid([
-    [
-      'Ho va ten',
-      data.borrower.fullName,
-      'Ngay sinh',
-      shortDate(data.borrower.dateOfBirth),
-    ],
-    [
-      'So CCCD',
-      data.borrower.citizenIdMasked ?? 'Not available',
-      'So dien thoai',
-      data.borrower.phoneNumber ?? 'Not available',
-    ],
-    [
-      'Email',
-      data.borrower.email ?? 'Not available',
-      'Dia chi',
-      data.borrower.address ?? 'Not available',
-    ],
-    [
-      'Trang thai eKYC',
-      data.borrower.ekycStatus ?? 'Not available',
-      'Ma nguoi vay',
-      data.borrower.borrowerId,
-    ],
+  layout.section('B\u00caN VAY (B\u00caN B)', 'II');
+  const birthYear = data.borrower.dateOfBirth
+    ? String(new Date(data.borrower.dateOfBirth).getUTCFullYear())
+    : null;
+  layout.partyFormLine([
+    { label: '\u00d4ng/b\u00e0 ', value: data.borrower.fullName },
+    { label: ', sinh n\u0103m ', value: birthYear },
+    {
+      label:
+        ', Ch\u1ee9ng minh nh\u00e2n d\u00e2n/c\u0103n c\u01b0\u1edbc c\u00f4ng d\u00e2n/h\u1ed9 chi\u1ebfu: ',
+      value: data.borrower.citizenIdMasked,
+    },
   ]);
-
-  layout.section('TH\u00d4NG TIN KHO\u1ea2N VAY', 'II');
-  layout.twoColumnGrid([
-    [
-      'San pham vay',
-      data.loan.productName ?? 'Not available',
-      'Ma san pham',
-      data.loan.productShortName ?? 'Not available',
-    ],
-    [
-      'Nhom muc dich vay',
-      categoryLabel(data.loan.purposeCategory),
-      'Muc dich cu the',
-      data.loan.purpose || 'Not available',
-    ],
-    [
-      'So tien de nghi',
-      money(data.loan.amount, currency),
-      'Ky han',
-      `${data.loan.termMonths} thang`,
-    ],
-    [
-      'Lai suat / ky',
-      data.loan.requestedInterestRatePerPeriod == null
-        ? 'Not available'
-        : `${data.loan.requestedInterestRatePerPeriod}%`,
-      'Lai suat danh nghia / nam',
-      `${data.loan.annualInterestRate}%`,
-    ],
-    [
-      'Phuong thuc tinh lai',
-      data.loan.interestCalculationMethod ?? 'Not available',
-      'Ngay du kien giai ngan',
-      shortDate(data.loan.expectedDisbursementDate),
-    ],
-    [
-      'So ky thanh toan',
-      String(data.loan.installmentCount),
-      'Tien te',
-      currency,
-    ],
-    ['So tai lieu chung minh', String(data.supportingDocuments.length), '', ''],
+  layout.partyFormLine([
+    { label: 'do ', value: null },
+    { label: ' c\u1ea5p ng\u00e0y ', value: null },
+    {
+      label: '; H\u1ed9 kh\u1ea9u th\u01b0\u1eddng tr\u00fa t\u1ea1i ',
+      value: data.borrower.address,
+    },
   ]);
+  layout.partyFormLine([
+    { label: '\u0110i\u1ec7n tho\u1ea1i: ', value: data.borrower.phoneNumber },
+  ]);
+  layout.gap(8);
+  layout.text(
+    'C\u00e1c b\u00ean t\u1ef1 nguy\u1ec7n c\u00f9ng nhau l\u1eadp v\u00e0 k\u00fd H\u1ee3p \u0111\u1ed3ng vay t\u00e0i s\u1ea3n n\u00e0y v\u1edbi c\u00e1c n\u1ed9i dung th\u1ecfa thu\u1eadn c\u1ee5 th\u1ec3 nh\u01b0 sau:',
+    LEFT,
+    10,
+    { bold: true },
+  );
+  layout.gap(8);
 
-  layout.section('T\u1ed4NG QUAN CHI PH\u00cd KHO\u1ea2N VAY', 'III');
+  // ── Điều khoản ──────────────────────────────────────────────────
+  layout.clause(
+    1,
+    '\u0110\u1ed0I T\u01af\u1ee2NG C\u1ee6A H\u1ee2P \u0110\u1ed2NG',
+  );
+  layout.subClause(
+    '1.1',
+    `B\u00ean A \u0111\u1ed3ng \u00fd cho b\u00ean B vay v\u00e0 b\u00ean B \u0111\u1ed3ng \u00fd vay s\u1ed1 ti\u1ec1n l\u00e0 ${money(data.loan.amount, currency)} (B\u1eb1ng ch\u1eef: ${amountInWords(data.loan.amount)} \u0111\u1ed3ng ch\u1eb5n).`,
+  );
+  layout.subClause(
+    '1.2',
+    `M\u1ee5c \u0111\u00edch vay: ${data.loan.purpose || dottedField(null, 30)}.`,
+  );
+  layout.subClause(
+    '1.3',
+    `S\u1ea3n ph\u1ea9m vay: ${dottedField(data.loan.productName)}${data.loan.purposeCategory ? ` - nh\u00f3m m\u1ee5c \u0111\u00edch ${categoryLabel(data.loan.purposeCategory)}` : ''}.`,
+  );
+
+  layout.clause(2, 'TH\u1edcI H\u1ea0N V\u00c0 PH\u01af\u01a0NG TH\u1ee8C VAY');
+  layout.subClause(
+    '2.1',
+    `Th\u1eddi h\u1ea1n vay l\u00e0 ${data.loan.termMonths} th\u00e1ng k\u1ec3 t\u1eeb ng\u00e0y ${disbursement} \u0111\u1ebfn ng\u00e0y ${maturity}.`,
+  );
+  layout.subClause(
+    '2.2',
+    `Ph\u01b0\u01a1ng th\u1ee9c vay: B\u00ean A giao to\u00e0n b\u1ed9 s\u1ed1 ti\u1ec1n cho b\u00ean B vay n\u00eau tr\u00ean b\u1eb1ng h\u00ecnh th\u1ee9c (1) chuy\u1ec3n kho\u1ea3n v\u00e0o t\u00e0i kho\u1ea3n c\u1ee7a b\u00ean B v\u00e0o ng\u00e0y ${disbursement}.`,
+  );
+  layout.subClause(
+    '2.3',
+    `Ph\u01b0\u01a1ng th\u1ee9c v\u00e0 th\u1eddi h\u1ea1n tr\u1ea3 n\u1ee3: B\u00ean B ph\u1ea3i tr\u1ea3 l\u00e3i cho b\u00ean A \u0111\u1ecbnh k\u1ef3 v\u00e0o ng\u00e0y ${firstDueDay} h\u00e0ng th\u00e1ng. B\u00ean B ph\u1ea3i tr\u1ea3 n\u1ee3 g\u1ed1c v\u00e0 l\u00e3i cho b\u00ean A ch\u1eadm nh\u1ea5t l\u00e0 ng\u00e0y ${maturity} b\u1eb1ng h\u00ecnh th\u1ee9c (1) chuy\u1ec3n kho\u1ea3n, theo l\u1ecbch tr\u1ea3 n\u1ee3 chi ti\u1ebft t\u1ea1i Ph\u1ee5 l\u1ee5c A c\u1ee7a h\u1ee3p \u0111\u1ed3ng n\u00e0y.`,
+  );
+
+  layout.clause(3, 'L\u00c3I SU\u1ea4T');
+  layout.subClause(
+    '3.1',
+    `C\u00e1c b\u00ean th\u1ecfa thu\u1eadn l\u00e3i su\u1ea5t cho to\u00e0n b\u1ed9 s\u1ed1 ti\u1ec1n vay n\u00eau tr\u00ean l\u00e0 ${data.loan.annualInterestRate}%/n\u0103m${data.loan.requestedInterestRatePerPeriod != null ? ` (${data.loan.requestedInterestRatePerPeriod}%/k\u1ef3)` : ''}.`,
+  );
+  layout.subClause(
+    '3.2',
+    `Ph\u01b0\u01a1ng th\u1ee9c t\u00ednh l\u00e3i: ${interestMethod}.`,
+  );
+  layout.subClause(
+    '3.3',
+    `Tr\u01b0\u1edbc khi h\u1ee3p \u0111\u1ed3ng n\u00e0y h\u1ebft h\u1ea1n v\u00e0o ng\u00e0y ${maturity}, n\u1ebfu b\u00ean B mu\u1ed1n ti\u1ebfp t\u1ee5c vay th\u00ec ph\u1ea3i b\u00e1o tr\u01b0\u1edbc trong th\u1eddi gian 30 ng\u00e0y v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c s\u1ef1 \u0111\u1ed3ng \u00fd b\u1eb1ng v\u0103n b\u1ea3n c\u1ee7a b\u00ean A.`,
+  );
+  layout.subClause(
+    '3.4',
+    'N\u1ebfu qu\u00e1 th\u1eddi h\u1ea1n vay n\u00eau tr\u00ean m\u00e0 B\u00ean B kh\u00f4ng thanh to\u00e1n s\u1ed1 ti\u1ec1n g\u1ed1c v\u00e0 ti\u1ec1n l\u00e3i th\u00ec b\u00ean B ph\u1ea3i ch\u1ecbu l\u00e3i su\u1ea5t qu\u00e1 h\u1ea1n b\u1eb1ng 150% l\u00e3i su\u1ea5t vay t\u01b0\u01a1ng \u1ee9ng v\u1edbi th\u1eddi gian ch\u1eadm tr\u1ea3.',
+  );
+  layout.subClause(
+    '3.5',
+    `Ph\u00ed d\u1ecbch v\u1ee5 n\u1ec1n t\u1ea3ng: ${money(data.repaymentSummary.platformFee, currency)} \u0111\u01b0\u1ee3c ghi nh\u1eadn m\u1ed9t l\u1ea7n tr\u00ean kho\u1ea3n vay.`,
+  );
+
+  layout.clause(4, 'TH\u1eceA THU\u1eacN C\u1ee6A C\u00c1C B\u00caN');
+  layout.subClause(
+    '4.1',
+    'Nh\u1eefng chi ph\u00ed c\u00f3 li\u00ean quan \u0111\u1ebfn vi\u1ec7c vay n\u1ee3 nh\u01b0: ph\u00ed, th\u00f9 lao c\u00f4ng ch\u1ee9ng, ph\u00ed chuy\u1ec3n ti\u1ec1n\u2026 b\u00ean B c\u00f3 tr\u00e1ch nhi\u1ec7m thanh to\u00e1n.',
+  );
+  layout.subClause(
+    '4.2',
+    'C\u00e1c b\u00ean t\u1ef1 ch\u1ecbu tr\u00e1ch nhi\u1ec7m tr\u01b0\u1edbc ph\u00e1p lu\u1eadt v\u1ec1 vi\u1ec7c giao v\u00e0 nh\u1eadn t\u00e0i s\u1ea3n vay.',
+  );
+  layout.subClause(
+    '4.3',
+    'B\u00ean A cam \u0111oan s\u1ed1 ti\u1ec1n cho vay tr\u00ean l\u00e0 t\u00e0i s\u1ea3n h\u1ee3p ph\u00e1p v\u00e0 thu\u1ed9c quy\u1ec1n s\u1edf h\u1eefu c\u1ee7a b\u00ean A.',
+  );
+  layout.subClause(
+    '4.4',
+    'Vi\u1ec7c vay v\u00e0 cho vay s\u1ed1 ti\u1ec1n n\u00eau tr\u00ean l\u00e0 ho\u00e0n to\u00e0n t\u1ef1 nguy\u1ec7n, kh\u00f4ng b\u1ecb l\u1eeba d\u1ed1i, kh\u00f4ng b\u1ecb \u00e9p bu\u1ed9c, kh\u00f4ng nh\u1eb1m tr\u1ed1n tr\u00e1nh b\u1ea5t k\u1ef3 ngh\u0129a v\u1ee5 n\u00e0o c\u1ee7a b\u00ean A.',
+  );
+  layout.subClause(
+    '4.5',
+    'B\u00ean B cam k\u1ebft s\u1eed d\u1ee5ng ti\u1ec1n vay v\u00e0o \u0111\u00fang m\u1ee5c \u0111\u00edch t\u1ea1i \u0110i\u1ec1u 1 c\u1ee7a H\u1ee3p \u0111\u1ed3ng n\u00e0y.',
+  );
+  layout.subClause(
+    '4.6',
+    'B\u00ean B cam k\u1ebft tr\u1ea3 ti\u1ec1n (ti\u1ec1n g\u1ed1c v\u00e0 ti\u1ec1n l\u00e3i) \u0111\u00fang h\u1ea1n, ch\u1ec9 \u0111\u01b0\u1ee3c gia h\u1ea1n khi c\u00f3 s\u1ef1 ch\u1ea5p thu\u1eadn c\u1ee7a b\u00ean A b\u1eb1ng v\u0103n b\u1ea3n (n\u1ebfu c\u00f3 sau n\u00e0y); tr\u01b0\u1eddng h\u1ee3p ch\u1eadm tr\u1ea3 th\u00ec b\u00ean B ch\u1ea5p nh\u1eadn ch\u1ecbu m\u1ecdi kho\u1ea3n l\u00e3i ph\u1ea1t, l\u00e3i qu\u00e1 h\u1ea1n\u2026 theo quy \u0111\u1ecbnh ph\u00e1p lu\u1eadt (n\u1ebfu c\u00f3).',
+  );
+  layout.subClause(
+    '4.7',
+    'C\u00e1c b\u00ean cam k\u1ebft th\u1ef1c hi\u1ec7n \u0111\u00fang theo H\u1ee3p \u0111\u1ed3ng n\u00e0y. N\u1ebfu b\u00ean n\u00e0o vi ph\u1ea1m H\u1ee3p \u0111\u1ed3ng n\u00e0y th\u00ec b\u00ean \u0111\u00f3 s\u1ebd ch\u1ecbu ho\u00e0n to\u00e0n tr\u00e1ch nhi\u1ec7m tr\u01b0\u1edbc ph\u00e1p lu\u1eadt.',
+  );
+  layout.subClause(
+    '4.8',
+    'Trong qu\u00e1 tr\u00ecnh th\u1ef1c hi\u1ec7n h\u1ee3p \u0111\u1ed3ng, n\u1ebfu c\u00f3 tranh ch\u1ea5p x\u1ea3y ra, hai b\u00ean c\u00f9ng nhau th\u01b0\u01a1ng l\u01b0\u1ee3ng, gi\u1ea3i quy\u1ebft tr\u00ean nguy\u00ean t\u1eafc t\u00f4n tr\u1ecdng quy\u1ec1n l\u1ee3i c\u1ee7a nhau. N\u1ebfu kh\u00f4ng gi\u1ea3i quy\u1ebft \u0111\u01b0\u1ee3c th\u00ec m\u1ed9t trong hai b\u00ean c\u00f3 quy\u1ec1n kh\u1edfi ki\u1ec7n y\u00eau c\u1ea7u T\u00f2a \u00e1n c\u00f3 th\u1ea9m quy\u1ec1n gi\u1ea3i quy\u1ebft theo quy \u0111\u1ecbnh c\u1ee7a ph\u00e1p lu\u1eadt.',
+  );
+  layout.subClause(
+    '4.9',
+    'B\u00ean B x\u00e1c nh\u1eadn \u0111\u00e3 \u0111\u1ecdc \u0111\u1ea7y \u0111\u1ee7 th\u00f4ng tin kho\u1ea3n vay, \u0111\u00e3 xem l\u1ecbch tr\u1ea3 n\u1ee3 d\u1ef1 ki\u1ebfn t\u1ea1i Ph\u1ee5 l\u1ee5c A v\u00e0 \u0111\u1ed3ng \u00fd s\u1eed d\u1ee5ng c\u00e1c th\u00f4ng tin tr\u00ean cho m\u1ee5c \u0111\u00edch th\u1ea9m \u0111\u1ecbnh h\u1ed3 s\u01a1.',
+  );
+  layout.gap(6);
+  layout.text(
+    'H\u1ee3p \u0111\u1ed3ng n\u00e0y c\u00f3 hi\u1ec7u l\u1ef1c k\u1ec3 t\u1eeb ng\u00e0y k\u00fd v\u00e0 \u0111\u01b0\u1ee3c l\u1eadp th\u00e0nh 02 (hai) b\u1ea3n ch\u00ednh c\u00f3 gi\u00e1 tr\u1ecb ph\u00e1p l\u00fd nh\u01b0 nhau, m\u1ed7i b\u00ean gi\u1eef 01 (m\u1ed9t) b\u1ea3n \u0111\u1ec3 th\u1ef1c hi\u1ec7n.',
+    LEFT,
+    9.5,
+  );
+  layout.gap(10);
+
+  // ── Ghi chú ─────────────────────────────────────────────────────
+  layout.text('GHI CH\u00da:', LEFT, 9, { bold: true, color: MUTED });
+  layout.text(
+    '(1) H\u00ecnh th\u1ee9c vay ho\u1eb7c tr\u1ea3 l\u00e3i c\u00f3 th\u1ec3 b\u1eb1ng ti\u1ec1n m\u1eb7t ho\u1eb7c chuy\u1ec3n kho\u1ea3n. N\u1ebfu b\u1eb1ng chuy\u1ec3n kho\u1ea3n th\u00ec n\u00eau r\u00f5 s\u1ed1 t\u00e0i kho\u1ea3n, ng\u00e2n h\u00e0ng v\u00e0 t\u00ean ch\u1ee7 t\u00e0i kho\u1ea3n.',
+    LEFT,
+    8.5,
+    { color: MUTED },
+  );
+
+  // ── Chữ ký hai bên ─────────────────────────────────────────────
+  layout.signatureBlock(data);
+
+  // ── Phụ lục A: chi phí & lịch trả nợ ───────────────────────────
+  layout.section(
+    'PH\u1ee4 L\u1ee4C A: TH\u00d4NG TIN KHO\u1ea2N VAY V\u00c0 L\u1ecaCH TR\u1ea2 N\u1ee2 D\u1ef0 KI\u1ebeN',
+  );
   layout.table(
-    ['Hang muc', 'Gia tri'],
+    ['H\u1ea1ng m\u1ee5c', 'Gi\u00e1 tr\u1ecb'],
     [
-      ['Tien goc', money(data.repaymentSummary.principal, currency)],
+      ['Ti\u1ec1n g\u1ed1c', money(data.repaymentSummary.principal, currency)],
       [
-        'Tong tien lai du kien',
+        'T\u1ed5ng ti\u1ec1n l\u00e3i d\u1ef1 ki\u1ebfn',
         money(data.repaymentSummary.totalInterest, currency),
       ],
-      ['Phi nen tang', money(data.repaymentSummary.platformFee, currency)],
-      ['Tong chi phi', money(data.repaymentSummary.totalCost, currency)],
       [
-        'TONG TIEN PHAI TRA',
+        'Ph\u00ed n\u1ec1n t\u1ea3ng',
+        money(data.repaymentSummary.platformFee, currency),
+      ],
+      [
+        'T\u1ed5ng chi ph\u00ed',
+        money(data.repaymentSummary.totalCost, currency),
+      ],
+      [
+        'T\u1ed4NG TI\u1ec0N PH\u1ea2I TR\u1ea2',
         money(data.repaymentSummary.totalRepayment, currency),
       ],
     ],
     [CONTENT_WIDTH - 180, 175],
   );
-
-  layout.section('L\u1ecaCH TR\u1ea2 N\u1ee2 D\u1ef0 KI\u1ebeN', 'IV');
   layout.table(
-    ['Ky', 'Ngay den han', 'Goc', 'Lai', 'Phi', 'Tong'],
+    [
+      'K\u1ef3',
+      'Ng\u00e0y \u0111\u1ebfn h\u1ea1n',
+      'G\u1ed1c',
+      'L\u00e3i',
+      'Ph\u00ed',
+      'T\u1ed5ng',
+    ],
     data.repaymentSchedule.map((row) => [
       String(row.installmentNumber),
-      shortDate(row.dueDate),
+      vnDate(row.dueDate),
       money(row.principal, currency),
       money(row.interest, currency),
       money(row.fee, currency),
@@ -806,103 +1263,57 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     ]),
     [30, 91, 91, 91, 91, 91],
   );
-  layout.table(
-    [
-      'Tong cong',
-      money(data.repaymentSummary.principal, currency),
-      money(data.repaymentSummary.totalInterest, currency),
-      money(data.repaymentSummary.totalFees, currency),
-      money(data.repaymentSummary.totalRepayment, currency),
-    ],
-    [],
-    [150, 90, 90, 90, 90],
-  );
 
+  // ── Phụ lục B: tài liệu chứng minh ─────────────────────────────
   layout.section(
-    'T\u00c0I LI\u1ec6U CH\u1ee8NG MINH M\u1ee4C \u0110\u00cdCH VAY',
-    'V',
+    'PH\u1ee4 L\u1ee4C B: T\u00c0I LI\u1ec6U CH\u1ee8NG MINH M\u1ee4C \u0110\u00cdCH VAY',
   );
   if (data.supportingDocuments.length === 0) {
-    layout.text('Nguoi vay khong cung cap tai lieu bo sung.', LEFT, 9, {
-      color: MUTED,
-    });
+    layout.text(
+      'Ng\u01b0\u1eddi vay kh\u00f4ng cung c\u1ea5p t\u00e0i li\u1ec7u b\u1ed5 sung.',
+      LEFT,
+      9,
+      {
+        color: MUTED,
+      },
+    );
   } else {
     layout.table(
-      ['STT', 'Ten file', 'Loai file', 'Ngay upload'],
+      ['STT', 'T\u00ean file', 'Lo\u1ea1i file', 'Ng\u00e0y t\u1ea3i l\u00ean'],
       data.supportingDocuments.map((document, index) => [
         String(index + 1),
         document.originalFileName,
         document.mimeType,
-        shortDate(document.uploadedAt),
+        vnDate(document.uploadedAt),
       ]),
       [30, 250, 115, 100],
     );
   }
+  layout.gap(6);
 
-  layout.section('X\u00c1C NH\u1eacN C\u1ee6A NG\u01af\u1edcI VAY', 'VI');
-  layout.text(
-    'Nguoi vay xac nhan rang thong tin da cung cap la dung theo hieu biet cua minh, da doc thong tin khoan vay, da xem lich tra no du kien, hieu day la ho so de nghi vay va dong y su dung thong tin cho muc dich tham dinh ho so.',
-    LEFT,
-    9,
-    { color: MUTED },
-  );
-
-  layout.section('TH\u00d4NG TIN K\u00dd H\u1ed2 S\u01a0', 'VII');
-  const signatureRows: Array<[string, string, string, string]> = [
-    [
-      'Trang thai',
-      data.signature.status === 'ACTIVE' ? 'Da ky' : 'Chua ky',
-      'Phuong thuc',
-      data.signature.method ?? 'Chua ky',
-    ],
-    [
-      'Nguoi ky',
-      data.signature.signer ?? 'Not available',
-      'Thoi gian ky',
-      shortDate(data.signature.signedAt),
-    ],
-    [
-      'Transaction reference',
-      data.signature.transactionReference ?? 'Not available',
-      'Environment',
-      data.signature.environment ?? 'Not available',
-    ],
-  ];
-  if (
-    data.signature.certificateStatus ||
-    data.signature.method === 'SMART_CA'
-  ) {
-    signatureRows.push([
-      'Certificate status',
-      data.signature.certificateStatus ?? 'Not available',
-      '',
-      '',
-    ]);
-  }
-  layout.twoColumnGrid(signatureRows);
-  if (data.signature.method === 'SMART_CA')
-    layout.text('SmartCA (Mo phong) - khong phai chung thu CA that.', LEFT, 8, {
-      color: MUTED,
-    });
-
-  layout.section(
-    'TH\u00d4NG TIN TO\u00c0N V\u1eb8N T\u00c0I LI\u1ec6U',
-    'VIII',
-  );
-  layout.twoColumnGrid([
+  // ── Metadata (visually secondary) ─────────────────────────────
+  layout.text('TH\u00d4NG TIN X\u00c1C TH\u1ef0C T\u00c0I LI\u1ec6U', LEFT, 8, {
+    bold: true,
+    color: MUTED,
+  });
+  layout.gap(5);
+  const metadataRows: Array<[string, string, string, string]> = [
     [
       'Contract version',
       String(data.version),
       'Hash algorithm',
       data.integrity.hashAlgorithm,
     ],
+    ['Document hash', hashDisplay, 'Generated at', vnDate(data.generatedAt)],
     [
-      'Document hash',
-      hashDisplay,
-      'Generated at',
-      shortDate(data.generatedAt.toISOString()),
+      'Transaction reference',
+      data.signature.transactionReference ?? 'Ch\u01b0a c\u00f3',
+      'Environment',
+      data.signature.environment ?? 'Ch\u01b0a c\u00f3',
     ],
-  ]);
+  ];
+  layout.twoColumnGrid(metadataRows);
+
   addFooter(layout, data);
 
   const pageObjectIds = layout.pages.map((_, index) => 3 + index * 2);

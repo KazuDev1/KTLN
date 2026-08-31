@@ -46,7 +46,7 @@ services:
     image: fineract-local:dev
     restart: "no"
     ports:
-      - "8081:8080"
+      - "8082:8080"
       - "8443:8443"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -64,8 +64,8 @@ services:
       - ./config/docker/env/fineract-oauth-resource-server.env
     environment:
       # OAuth Configuration - Override env files
-      FINERACT_SECURITY_BASICAUTH_ENABLED: "false"
-      FINERACT_SECURITY_OAUTH_ENABLED: "true"
+      FINERACT_SECURITY_BASICAUTH_ENABLED: "true"
+      FINERACT_SECURITY_OAUTH_ENABLED: "false"
       FINERACT_SERVER_OAUTH_RESOURCE_URL: http://keycloak:8080/realms/fineract
       # Frontend OAuth Client
       FINERACT_SECURITY_OAUTH2_CLIENTS_FRONTEND_ID: frontend-app

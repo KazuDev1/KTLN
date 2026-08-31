@@ -5,30 +5,30 @@ WORKDIR /app
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DEFAULT_TIMEOUT=120 \
     PIP_RETRIES=20 \
-    PIP_INDEX_URL=https://pypi.org/simple \
-    POETRY_INSTALLER_MAX_WORKERS=1 \
-    POETRY_CACHE_DIR=/tmp/poetry-cache
+    PYTHONUNBUFFERED=1
 
 RUN python -m pip install --upgrade pip setuptools wheel
-RUN pip install poetry
-RUN pip install gunicorn
+RUN pip install gunicorn poetry
+
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     cmake build-essential pkg-config \
     libglib2.0-0 libsm6 libxext6 libxrender1 libgl1 ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
+# Pre-install PyTorch CPU stack directly via pip (super fast, avoids poetry single-worker lock hang)
+RUN pip install --no-cache-dir \
+    torch==2.2.2+cpu torchvision==0.17.2+cpu torchaudio==2.2.2+cpu \
+    --index-url https://download.pytorch.org/whl/cpu
+
 # Copy lockfiles first to leverage Docker layer cache
 COPY pyproject.toml poetry.lock /app/
 
-# Install project dependencies using Poetry
-# Chúng ta đã định nghĩa pytorch-cpu source trong pyproject.toml 
-# nên poetry sẽ tự động cài đúng bản CPU cực nhanh.
+# Install remaining dependencies using Poetry with multi-threading enabled
 RUN poetry config virtualenvs.create false \
-    && poetry lock --no-ansi --no-interaction \
     && poetry install --no-root --no-interaction --no-ansi
 
-# Copy application source after deps are cached
+# Copy application source
 COPY . /app
 
 # Expose the port Gunicorn will listen on

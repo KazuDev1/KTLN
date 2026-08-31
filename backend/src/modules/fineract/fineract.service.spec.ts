@@ -12,7 +12,9 @@ describe('FineractService client reconciliation', () => {
     findOne: jest.fn().mockReturnThis(),
     lean: jest.fn().mockReturnThis(),
     exec: jest.fn(),
-    updateOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({}) }),
+    updateOne: jest
+      .fn()
+      .mockReturnValue({ exec: jest.fn().mockResolvedValue({}) }),
   } as any;
   const users = {
     findOne: jest.fn().mockReturnThis(),
@@ -42,7 +44,9 @@ describe('FineractService client reconciliation', () => {
     await expect(service.findClient('u1')).resolves.toEqual(client);
     expect(mappings.updateOne).toHaveBeenCalledWith(
       { userId: 'u1' },
-      expect.objectContaining({ $set: expect.objectContaining({ clientId: '43', externalId: 'u1' }) }),
+      expect.objectContaining({
+        $set: expect.objectContaining({ clientId: '43', externalId: 'u1' }),
+      }),
       { upsert: true },
     );
   });
@@ -57,10 +61,25 @@ describe('FineractService client reconciliation', () => {
   it('provisions and persists one client when registration predates core provisioning', async () => {
     mappings.exec.mockResolvedValue(null);
     rawClient.findClientByExternalId.mockResolvedValue(null);
-    rawClient.createClient.mockResolvedValue({ id: '44', externalId: 'u1', status: 'PENDING' });
-    rawClient.activateClient.mockResolvedValue({ id: '44', externalId: 'u1', status: 'ACTIVE' });
-    users.exec.mockResolvedValue({ id: 'u1', fullName: 'Test User', phoneNumber: '+84000000000' });
-    await expect(service.ensureClient('u1')).resolves.toMatchObject({ id: '44', status: 'ACTIVE' });
+    rawClient.createClient.mockResolvedValue({
+      id: '44',
+      externalId: 'u1',
+      status: 'PENDING',
+    });
+    rawClient.activateClient.mockResolvedValue({
+      id: '44',
+      externalId: 'u1',
+      status: 'ACTIVE',
+    });
+    users.exec.mockResolvedValue({
+      id: 'u1',
+      fullName: 'Test User',
+      phoneNumber: '+84000000000',
+    });
+    await expect(service.ensureClient('u1')).resolves.toMatchObject({
+      id: '44',
+      status: 'ACTIVE',
+    });
     expect(rawClient.createClient).toHaveBeenCalledTimes(1);
     expect(mappings.updateOne).toHaveBeenCalledTimes(1);
   });
@@ -69,8 +88,16 @@ describe('FineractService client reconciliation', () => {
     mappings.exec.mockResolvedValue(null);
     rawClient.findClientByExternalId.mockResolvedValue(null);
     rawClient.findClientByPhoneNumber.mockResolvedValue(null);
-    rawClient.createClient.mockResolvedValue({ id: '45', externalId: 'u1', status: 'ACTIVE' });
-    users.exec.mockResolvedValue({ id: 'u1', fullName: 'Test User', phoneNumber: '+84000000001' });
+    rawClient.createClient.mockResolvedValue({
+      id: '45',
+      externalId: 'u1',
+      status: 'ACTIVE',
+    });
+    users.exec.mockResolvedValue({
+      id: 'u1',
+      fullName: 'Test User',
+      phoneNumber: '+84000000001',
+    });
     await Promise.all([service.findClient('u1'), service.findClient('u1')]);
     expect(rawClient.createClient).toHaveBeenCalledTimes(1);
   });

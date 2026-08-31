@@ -23,7 +23,9 @@ describe('StaffAuthService', () => {
   it('issues staff-only access and refresh tokens for an active staff user', async () => {
     const staffUsers = {
       findOne: jest.fn(() => ({
-        select: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(activeStaff) })),
+        select: jest.fn(() => ({
+          exec: jest.fn().mockResolvedValue(activeStaff),
+        })),
       })),
       updateOne: jest.fn().mockResolvedValue({}),
     } as unknown as Model<StaffUser>;
@@ -51,7 +53,10 @@ describe('StaffAuthService', () => {
       hasher,
     );
 
-    const result = await service.login('OPERATOR@example.com', 'LongPassword!1');
+    const result = await service.login(
+      'OPERATOR@example.com',
+      'LongPassword!1',
+    );
 
     expect(result.actorType).toBe('STAFF');
     expect(result.user.roles).toEqual(['EMPLOYEE']);
@@ -77,7 +82,9 @@ describe('StaffAuthService', () => {
     const staffUsers = {
       findOne: jest.fn(() => ({
         select: jest.fn(() => ({
-          exec: jest.fn().mockResolvedValue({ ...activeStaff, status: 'DISABLED' }),
+          exec: jest
+            .fn()
+            .mockResolvedValue({ ...activeStaff, status: 'DISABLED' }),
         })),
       })),
       updateOne: jest.fn(),

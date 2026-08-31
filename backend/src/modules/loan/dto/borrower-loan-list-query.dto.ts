@@ -1,6 +1,9 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
-import { LOAN_STATUSES, type LoanStatus } from '@infra/database/schemas/database.enums';
+import {
+  LOAN_STATUSES,
+  type LoanStatus,
+} from '@infra/database/schemas/database.enums';
 
 export class BorrowerLoanListQueryDto {
   @Type(() => Number)

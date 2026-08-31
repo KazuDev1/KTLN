@@ -66,10 +66,7 @@ export function TransactionsScreen() {
   return <AppScreen title="Giao dịch" subtitle="Các yêu cầu thanh toán được tải từ API.">{resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : resource.data?.length ? resource.data.map((payment) => <InfoCard key={payment.id}><ListRow icon={CircleDollarSign} subtitle={new Date(payment.createdAt).toLocaleString('vi-VN')} title={payment.type} tone={payment.status === 'COMPLETED' ? 'success' : 'primary'} value={formatSignedVnd(-Number(payment.amount))} /><StatusBadge label={payment.status} tone={payment.status === 'COMPLETED' ? 'success' : 'warning'} /></InfoCard>) : <EmptyState message="Bạn chưa có giao dịch nào." title="Chưa có giao dịch" />}</AppScreen>;
 }
 
-export function NotificationsScreen() {
-  const resource = useFinanceResource(useCallback(() => financeApi.notifications(), []));
-  return <AppScreen title="Thông báo" subtitle="Thông báo được tải từ API.">{resource.loading ? <LoadingState /> : resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : resource.data?.length ? resource.data.map((notification) => <InfoCard key={notification.id}><ListRow icon={Bell} subtitle={notification.body} title={notification.title} value={notification.readAt ? 'Đã đọc' : 'Mới'} /><AppText color="mutedForeground" variant="caption">{new Date(notification.createdAt).toLocaleString('vi-VN')}</AppText></InfoCard>) : <EmptyState message="Không có thông báo mới." title="Thông báo trống" />}</AppScreen>;
-}
+export { NotificationsScreen } from './notifications-screen';
 
 export function GradientHeader({
   title,
@@ -281,20 +278,12 @@ export function ProfileScreen() {
   const ekycStatusText =
     profile?.status === 'approved'
       ? 'Đã xác thực'
-      : profile?.status === 'pending'
-        ? 'Đang chờ duyệt'
-        : profile?.status === 'needs_update'
-          ? 'Cần bổ sung'
-          : 'Chưa xác thực';
+      : 'Chưa xác thực';
 
   const ekycStatusColor =
     profile?.status === 'approved'
       ? theme.success
-      : profile?.status === 'pending'
-        ? theme.warning
-        : profile?.status === 'needs_update'
-          ? theme.destructive
-          : '#9CA3AF';
+      : '#9CA3AF';
 
   const infoRows = [
     {

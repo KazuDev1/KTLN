@@ -1,58 +1,103 @@
-# NodeJS
+# ==========================================
+# 1. Dependencies & Package Managers
+# ==========================================
 node_modules/
+.pnp
+.pnp.js
+
+# ==========================================
+# 2. Build Outputs & Compilations
+# ==========================================
 dist/
-.next/
-coverage/
-logs/
-npm-debug.log*
-yarn-error.log*
-
-# Python
-.venv/
-venv/
-**/__pycache__/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
-
-# Java
-.gradle/
 build/
 bin/
 out/
+.next/
+*.tsbuildinfo
+next-env.d.ts
 *.class
 *.war
-*.log
-
-# Mobile
-.expo/
-android/app/build/
-ios/build/
 *.apk
 *.aab
 
-# AI
+# ==========================================
+# 3. Cache & Temporary Directories
+# ==========================================
+.venv/
+venv/
+/.tmp/
+/.temp/
+/.cache/
+.expo/
+.gradle/
+buildSrc/.gradle/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+**/__pycache__/
+
+# ==========================================
+# 4. Logs & Debug
+# ==========================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+hs_err_pid*.log
+
+# ==========================================
+# 5. Test Coverage
+# ==========================================
+coverage/
+htmlcov/
+.coverage
+
+# ==========================================
+# 6. Archives & Large Binaries
+# ==========================================
+ekyc_service.rar
+*.rar
+*.zip
+*.tar.gz
+*.7z
+*.iso
+
+# ==========================================
+# 7. AI Models & Large Weights & Datasets
+# ==========================================
 *.pt
 *.pth
 *.onnx
 *.onnx.data
 *.joblib
-credit_scoring_api/charts/generated/
-
-# Dataset
 datasets/
 weights/
 runs/
-
-# Private eKYC inputs and generated synthetic training artifacts.
-# Source CCCD photos must remain local and never enter source control.
-mobile/assets/images/cccd/
+credit_scoring_api/charts/generated/
+credit_scoring_api/models/*.joblib
+ekyc_service/models/weights/
 ekyc_service/datasets/
 ekyc_service/.debug/
+mobile/assets/images/cccd/
 
-# Secret
+# ==========================================
+# 8. AI Agent Generated Plans & Scratch
+# ==========================================
+/.zcode/
+/.agents/
+/scratch/
+
+# ==========================================
+# 9. Root Generated Images & Ad-hoc Artifacts
+# ==========================================
+/Gemini_Generated_Image*.png
+/fe62b7df-*.jpg
+*.jpg.tmp
+
+# ==========================================
+# 10. Secrets & Environment Configurations
+# ==========================================
 .env
 .env.local
 .env.production
@@ -61,12 +106,17 @@ ekyc_service/.debug/
 .env.*
 !.env.example
 
-# Backup
-.git-backups/
-
-# Sandbox / Legacy workspace
-Mobivi_app/
-
-# IDE settings
+# ==========================================
+# 11. IDE & OS Generated Files
+# ==========================================
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# 12. Local Backups & Sandboxes
+# ==========================================
+.git-backups/
+Mobivi_app/

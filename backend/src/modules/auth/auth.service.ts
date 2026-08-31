@@ -1,8 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Optional,
-} from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
@@ -339,9 +335,7 @@ export class AuthService {
         'FAILED',
         job.correlationId,
       );
-      if (
-        error instanceof AppException
-      ) {
+      if (error instanceof AppException) {
         throw error;
       }
       throw new AppException(ErrorCode.REGISTRATION_PROVISIONING_FAILED);

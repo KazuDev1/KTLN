@@ -11,7 +11,8 @@ import { User } from '@modules/users/schemas/user.schema';
 export class FineractService {
   constructor(
     @Inject(FINERACT_CLIENT) private readonly client: FineractClientApi,
-    @InjectModel(FineractClientMapping.name) private readonly mappings: Model<FineractClientMapping>,
+    @InjectModel(FineractClientMapping.name)
+    private readonly mappings: Model<FineractClientMapping>,
     @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
 
@@ -20,7 +21,9 @@ export class FineractService {
   findClient(userId: string) {
     const existing = this.clientResolutionInFlight.get(userId);
     if (existing) return existing;
-    const resolution = this.ensureClient(userId).finally(() => this.clientResolutionInFlight.delete(userId));
+    const resolution = this.ensureClient(userId).finally(() =>
+      this.clientResolutionInFlight.delete(userId),
+    );
     this.clientResolutionInFlight.set(userId, resolution);
     return resolution;
   }
@@ -28,7 +31,9 @@ export class FineractService {
   async ensureClient(userId: string) {
     const mapping = await this.mappings.findOne({ userId }).lean().exec();
     if (mapping?.clientId) {
-      const mappedClient = await this.client.getClientById(mapping.clientId).catch(() => null);
+      const mappedClient = await this.client
+        .getClientById(mapping.clientId)
+        .catch(() => null);
       if (mappedClient) return mappedClient;
     }
 
@@ -36,7 +41,9 @@ export class FineractService {
     if (!externalClient) {
       const user = await this.users.findOne({ id: userId }).lean().exec();
       if (!user) return null;
-      const phoneClient = await this.client.findClientByPhoneNumber(user.phoneNumber);
+      const phoneClient = await this.client.findClientByPhoneNumber(
+        user.phoneNumber,
+      );
       if (phoneClient) {
         await this.persistMapping(userId, phoneClient);
         return phoneClient;
@@ -47,9 +54,10 @@ export class FineractService {
         fullName: user.fullName,
         phoneNumber: user.phoneNumber,
       });
-      const provisioned = created.status === 'ACTIVE'
-        ? created
-        : { ...created, ...(await this.client.activateClient(created.id)) };
+      const provisioned =
+        created.status === 'ACTIVE'
+          ? created
+          : { ...created, ...(await this.client.activateClient(created.id)) };
       await this.persistMapping(userId, provisioned);
       return provisioned;
     }
@@ -59,11 +67,29 @@ export class FineractService {
   }
 
   private persistMapping(userId: string, externalClient: any) {
-    return this.mappings.updateOne(
-      { userId },
-      { $set: { clientId: externalClient.id, externalId: externalClient.externalId ?? userId, accountNo: externalClient.accountNo ?? null, officeId: externalClient.officeId ?? null, status: externalClient.status ?? 'ACTIVE', activatedAt: externalClient.activatedAt ?? null, syncStatus: 'SYNCED', lastSyncedAt: new Date() }, $setOnInsert: { id: randomUUID() } },
-      { upsert: true },
-    ).exec();
+    return this.mappings
+      .updateOne(
+        { userId },
+        {
+          $set: {
+            clientId: externalClient.id,
+            externalId: externalClient.externalId ?? userId,
+            accountNo: externalClient.accountNo ?? null,
+            officeId: externalClient.officeId ?? null,
+            status: externalClient.status ?? 'ACTIVE',
+            activatedAt: externalClient.activatedAt ?? null,
+            syncStatus: 'SYNCED',
+            lastSyncedAt: new Date(),
+          },
+          $setOnInsert: { id: randomUUID() },
+        },
+        { upsert: true },
+      )
+      .exec();
+  }
+
+  listClients() {
+    return this.client.listClients();
   }
 
   listLoanProducts() {
@@ -76,6 +102,14 @@ export class FineractService {
 
   listSavingsProducts() {
     return this.client.listSavingsProducts();
+  }
+
+  listSavingsAccounts() {
+    return this.client.listSavingsAccounts();
+  }
+
+  listCharges() {
+    return this.client.listCharges();
   }
 
   findSavingsAccount(clientId: string, productId: string) {

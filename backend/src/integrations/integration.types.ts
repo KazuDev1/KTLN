@@ -41,6 +41,7 @@ export interface CreateFineractClientInput {
 }
 
 export interface FineractClient {
+  activationDate?: number[] | Date | null;
   activatedAt?: Date | null;
   accountNo?: string;
   externalId?: string;
@@ -132,6 +133,17 @@ export interface FineractSavingsAccount {
   availableBalance?: number;
 }
 
+export interface FineractCharge {
+  id: string;
+  name?: string;
+  amount?: number;
+  currencyCode?: string;
+  active?: boolean;
+  penalty?: boolean;
+  chargeTimeType?: string;
+  chargeCalculationType?: string;
+}
+
 export interface FineractLoanSchedulePeriod {
   period?: number;
   dueDate?: number[];
@@ -166,6 +178,7 @@ export interface FineractClientApi {
   getClientById(clientId: string): Promise<FineractClient | null>;
   findClientByExternalId(externalId: string): Promise<FineractClient | null>;
   findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null>;
+  listClients(): Promise<FineractClient[]>;
   verifySavingsAccountOwnership(
     clientId: string,
     accountId: string,
@@ -175,7 +188,9 @@ export interface FineractClientApi {
     productId: string,
   ): Promise<FineractSavingsAccount | null>;
   listSavingsProducts(): Promise<FineractSavingsProduct[]>;
+  listSavingsAccounts(): Promise<FineractSavingsAccount[]>;
   listLoanProducts(): Promise<FineractLoanProduct[]>;
+  listCharges(): Promise<FineractCharge[]>;
   createLoan(
     input: any,
   ): Promise<{ loanId: number; loanAccountNo: string; resourceId?: number }>;
@@ -297,8 +312,12 @@ export interface SmartCaSigningTransactionResult {
 export interface SmartCaSigningProvider {
   readonly environment: SmartCaEnvironment;
   readonly name: SmartCaProviderName;
-  cancelSigningTransaction?(providerTransactionId: string): Promise<SmartCaSigningTransactionResult>;
-  confirmSigningTransaction?(providerTransactionId: string): Promise<SmartCaSigningTransactionResult>;
+  cancelSigningTransaction?(
+    providerTransactionId: string,
+  ): Promise<SmartCaSigningTransactionResult>;
+  confirmSigningTransaction?(
+    providerTransactionId: string,
+  ): Promise<SmartCaSigningTransactionResult>;
   createSigningTransaction(
     input: SmartCaSigningTransactionInput,
   ): Promise<SmartCaSigningTransactionResult>;

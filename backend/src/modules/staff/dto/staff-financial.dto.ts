@@ -1,0 +1,110 @@
+import type {
+  FineractCharge,
+  FineractClient,
+  FineractLoanProduct,
+  FineractSavingsAccount,
+  FineractSavingsProduct,
+} from '@integrations/integration.types';
+
+export interface StaffClientDto {
+  id: string;
+  accountNo?: string;
+  externalId?: string;
+  phoneNumber?: string;
+  officeId?: number | null;
+  status?: string | null;
+}
+
+export interface StaffLoanProductDto {
+  id: number;
+  name: string;
+  shortName: string;
+  currencyCode?: string;
+  minPrincipal?: number;
+  maxPrincipal?: number;
+  status?: string;
+}
+
+export interface StaffSavingsAccountDto {
+  id: string;
+  accountNo?: string | null;
+  clientId?: string;
+  productId: string;
+  currencyCode?: string | null;
+  status?: string | null;
+  availableBalance?: number;
+}
+
+export interface StaffSavingsProductDto {
+  id: string;
+  name: string;
+  shortName?: string;
+  currencyCode?: string;
+  active?: boolean;
+}
+
+export interface StaffChargeDto {
+  id: string;
+  name?: string;
+  amount?: number;
+  currencyCode?: string;
+  active?: boolean;
+  penalty?: boolean;
+  chargeTimeType?: string;
+  chargeCalculationType?: string;
+}
+
+export function mapStaffClient(client: FineractClient): StaffClientDto {
+  return {
+    accountNo: client.accountNo,
+    externalId: client.externalId,
+    id: client.id,
+    officeId: client.officeId,
+    phoneNumber: client.phoneNumber,
+    status: client.status,
+  };
+}
+
+export function mapStaffLoanProduct(
+  product: FineractLoanProduct,
+): StaffLoanProductDto {
+  return {
+    currencyCode: product.currency?.code,
+    id: product.id,
+    maxPrincipal: product.maxPrincipal,
+    minPrincipal: product.minPrincipal,
+    name: product.name,
+    shortName: product.shortName,
+    status: product.status,
+  };
+}
+
+export function mapStaffSavingsAccount(
+  account: FineractSavingsAccount,
+): StaffSavingsAccountDto {
+  return {
+    accountNo: account.accountNo,
+    availableBalance: account.availableBalance,
+    clientId: account.clientId,
+    currencyCode: account.currencyCode,
+    id: account.id,
+    productId: account.productId,
+    status: account.status,
+  };
+}
+
+export function mapStaffSavingsProduct(
+  product: FineractSavingsProduct,
+): StaffSavingsProductDto {
+  return {
+    active: product.active,
+    currencyCode: product.currencyCode,
+    id: product.id,
+    name: product.name,
+    shortName: product.shortName,
+  };
+}
+
+export function mapStaffCharge(charge: FineractCharge): StaffChargeDto {
+  return { ...charge };
+}

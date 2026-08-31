@@ -16,13 +16,18 @@ describe('LoanController public loan id contract', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('passes pagination query to the authenticated borrower list', () => {
-    const query = Object.assign(new BorrowerLoanListQueryDto(), { page: 2, limit: 10 });
+    const query = Object.assign(new BorrowerLoanListQueryDto(), {
+      page: 2,
+      limit: 10,
+    });
     controller.mine(user, query);
     expect(service.listMine).toHaveBeenCalledWith(user.id, query);
   });
 
   it('rejects a malformed loan id with 400', () => {
-    expect(() => controller.previewRepayment(user, 'not-a-loan-id')).toThrow(AppException);
+    expect(() => controller.previewRepayment(user, 'not-a-loan-id')).toThrow(
+      AppException,
+    );
     expect(service.previewRepayment).not.toHaveBeenCalled();
   });
 
@@ -39,8 +44,13 @@ describe('LoanController public loan id contract', () => {
   });
 
   it('rejects a malformed borrower detail id', () => {
-    expect(() => controller.detail(user, 'not-a-loan-id')).toThrow(AppException);
-    expect(service.getBorrowerLoanDetail).not.toHaveBeenCalledWith(user.id, 'not-a-loan-id');
+    expect(() => controller.detail(user, 'not-a-loan-id')).toThrow(
+      AppException,
+    );
+    expect(service.getBorrowerLoanDetail).not.toHaveBeenCalledWith(
+      user.id,
+      'not-a-loan-id',
+    );
   });
 
   it('does not create a draft without a confirmed preview fingerprint', () => {

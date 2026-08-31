@@ -52,7 +52,8 @@ export class LoanSupportingDocumentService {
     private readonly storage: ObjectStorageService,
     private readonly config: ConfigService,
   ) {
-    this.maxFiles = this.config.get<number>('storage.maxSupportingDocuments') ?? 5;
+    this.maxFiles =
+      this.config.get<number>('storage.maxSupportingDocuments') ?? 5;
     this.maxSizeBytes =
       this.config.get<number>('storage.maxSupportingDocumentSizeBytes') ??
       10 * 1024 * 1024;
@@ -70,7 +71,7 @@ export class LoanSupportingDocumentService {
     this.assertMutable(loan);
     this.validateFile(file);
 
-    const buffer = file!.buffer;
+    const buffer = file.buffer;
     const sha256 = createHash('sha256').update(buffer).digest('hex');
     const existing = await this.documents
       .findOne({ loanId, borrowerId, sha256, status: DOCUMENT_STATUS })
@@ -86,17 +87,16 @@ export class LoanSupportingDocumentService {
     }
 
     const documentId = randomUUID();
-    const extension = ALLOWED_TYPES.get(file!.mimetype)!;
-    const objectKey =
-      `loans/${loanId}/supporting-documents/${documentId}/${sha256}.${extension}`;
+    const extension = ALLOWED_TYPES.get(file.mimetype)!;
+    const objectKey = `loans/${loanId}/supporting-documents/${documentId}/${sha256}.${extension}`;
 
     await this.storage.uploadLoanSupportingDocument({
       body: buffer,
       documentId,
       loanId,
-      mimeType: file!.mimetype,
+      mimeType: file.mimetype,
       objectKey,
-      originalFileName: file!.originalname,
+      originalFileName: file.originalname,
       sha256,
     });
 
@@ -107,8 +107,8 @@ export class LoanSupportingDocumentService {
         loanId,
         borrowerId,
         documentType: DOCUMENT_TYPE,
-        originalFileName: file!.originalname,
-        mimeType: file!.mimetype,
+        originalFileName: file.originalname,
+        mimeType: file.mimetype,
         sizeBytes: buffer.length,
         storageBucket: this.bucket,
         storageObjectKey: objectKey,
@@ -133,11 +133,16 @@ export class LoanSupportingDocumentService {
       throw error;
     }
 
-    await this.writeAudit('LOAN_SUPPORTING_DOCUMENT_UPLOADED', borrowerId, loanId, {
-      documentId,
-      originalFileName: file!.originalname,
-      sizeBytes: buffer.length,
-    });
+    await this.writeAudit(
+      'LOAN_SUPPORTING_DOCUMENT_UPLOADED',
+      borrowerId,
+      loanId,
+      {
+        documentId,
+        originalFileName: file.originalname,
+        sizeBytes: buffer.length,
+      },
+    );
     return this.toView(document);
   }
 
@@ -178,14 +183,23 @@ export class LoanSupportingDocumentService {
         { $set: { status: 'DELETED', deletedAt: new Date() } },
       )
       .exec();
-    await this.writeAudit('LOAN_SUPPORTING_DOCUMENT_DELETED', borrowerId, loanId, {
-      documentId: document.id,
-    });
+    await this.writeAudit(
+      'LOAN_SUPPORTING_DOCUMENT_DELETED',
+      borrowerId,
+      loanId,
+      {
+        documentId: document.id,
+      },
+    );
     return { id: document.id, status: 'DELETED' };
   }
 
   async listForStaff(loanId: string): Promise<LoanSupportingDocumentView[]> {
-    const loan = await this.loans.findOne({ id: loanId }).select('id').lean().exec();
+    const loan = await this.loans
+      .findOne({ id: loanId })
+      .select('id')
+      .lean()
+      .exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     const documents = await this.documents
       .find({ loanId, status: DOCUMENT_STATUS })
@@ -199,7 +213,11 @@ export class LoanSupportingDocumentService {
     loanId: string,
     documentId: string,
   ): Promise<LoanSupportingDocumentView> {
-    const loan = await this.loans.findOne({ id: loanId }).select('id').lean().exec();
+    const loan = await this.loans
+      .findOne({ id: loanId })
+      .select('id')
+      .lean()
+      .exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     return this.toView(await this.findUploaded(loanId, undefined, documentId));
   }
@@ -217,26 +235,48 @@ export class LoanSupportingDocumentService {
     return loan;
   }
 
-  private assertMutable(loan: Pick<Loan, 'status' | 'applicationSignatureStatus'>) {
-    if (loan.status !== 'DRAFT' || loan.applicationSignatureStatus === 'SIGNED') {
+  private assertMutable(
+    loan: Pick<Loan, 'status' | 'applicationSignatureStatus'>,
+  ) {
+    if (
+      loan.status !== 'DRAFT' ||
+      loan.applicationSignatureStatus === 'SIGNED'
+    ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_STATE_INVALID);
     }
   }
 
-  private validateFile(file: Express.Multer.File | undefined): asserts file is Express.Multer.File {
+  private validateFile(
+    file: Express.Multer.File | undefined,
+  ): asserts file is Express.Multer.File {
     if (!file?.buffer?.length || !ALLOWED_TYPES.has(file.mimetype)) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
     }
-    if (file.buffer.length > this.maxSizeBytes || file.size > this.maxSizeBytes) {
+    if (
+      file.buffer.length > this.maxSizeBytes ||
+      file.size > this.maxSizeBytes
+    ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_TOO_LARGE);
     }
     const type = file.mimetype;
     const buffer = file.buffer;
     const validMagic =
-      (type === 'application/pdf' && buffer.subarray(0, 5).toString('ascii') === '%PDF-') ||
-      (type === 'image/jpeg' && buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
-      (type === 'image/png' && buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])));
-    if (!validMagic) throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
+      (type === 'application/pdf' &&
+        buffer.subarray(0, 5).toString('ascii') === '%PDF-') ||
+      (type === 'image/jpeg' &&
+        buffer.length >= 3 &&
+        buffer[0] === 0xff &&
+        buffer[1] === 0xd8 &&
+        buffer[2] === 0xff) ||
+      (type === 'image/png' &&
+        buffer.length >= 8 &&
+        buffer
+          .subarray(0, 8)
+          .equals(
+            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          ));
+    if (!validMagic)
+      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
   }
 
   private async findUploaded(
@@ -251,18 +291,20 @@ export class LoanSupportingDocumentService {
     };
     if (borrowerId) query.borrowerId = borrowerId;
     const document = await this.documents.findOne(query).lean().exec();
-    if (!document) throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_NOT_FOUND);
+    if (!document)
+      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_NOT_FOUND);
     return document;
   }
 
   private async toView(document: any): Promise<LoanSupportingDocumentView> {
-    const viewUrl = document.status === DOCUMENT_STATUS
-      ? await this.storage.createLoanSupportingDocumentReadUrl(
-          document.storageObjectKey,
-          document.originalFileName,
-          document.mimeType,
-        )
-      : null;
+    const viewUrl =
+      document.status === DOCUMENT_STATUS
+        ? await this.storage.createLoanSupportingDocumentReadUrl(
+            document.storageObjectKey,
+            document.originalFileName,
+            document.mimeType,
+          )
+        : null;
     return {
       id: document.id,
       loanId: document.loanId,
@@ -294,7 +336,10 @@ export class LoanSupportingDocumentService {
         metadata,
       });
     } catch (error) {
-      this.logger.warn(`Unable to write supporting-document audit for ${targetId}`, error);
+      this.logger.warn(
+        `Unable to write supporting-document audit for ${targetId}`,
+        error,
+      );
     }
   }
 }

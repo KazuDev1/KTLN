@@ -198,7 +198,10 @@ export class EkycService {
       providerSessionId: session.providerSessionId,
     });
     this.logger.log(
-      `[eKYC OCR Front] Provider returned: ${JSON.stringify(result)}`,
+      `[eKYC OCR Front] Provider returned: ${JSON.stringify({
+        ...result,
+        citizenId: result.citizenId ? '[REDACTED]' : undefined,
+      })}`,
     );
 
     const profile = await this.profiles.findOneAndUpdate(
@@ -221,8 +224,7 @@ export class EkycService {
       { new: true, runValidators: true },
     );
 
-    if (!profile)
-      throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
+    if (!profile) throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
 
     return {
       ...this.safeProfile(profile),
@@ -251,7 +253,10 @@ export class EkycService {
       providerSessionId: session.providerSessionId,
     });
     this.logger.log(
-      `[eKYC OCR Back] Provider returned: ${JSON.stringify(result)}`,
+      `[eKYC OCR Back] Provider returned: ${JSON.stringify({
+        ...result,
+        citizenId: result.citizenId ? '[REDACTED]' : undefined,
+      })}`,
     );
 
     const profile = await this.profiles.findOneAndUpdate(
@@ -265,8 +270,7 @@ export class EkycService {
       { new: true, runValidators: true },
     );
 
-    if (!profile)
-      throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
+    if (!profile) throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
 
     return {
       ...this.safeProfile(profile),
@@ -648,7 +652,9 @@ export class EkycService {
       .sort({ updatedAt: -1 })
       .exec();
     if (!doc) {
-      throw new AppException(ErrorCode.EKYC_DOCUMENT_NOT_FOUND, { message: `Không tìm thấy tài liệu eKYC phía ${side === 'FRONT' ? 'trước' : side === 'BACK' ? 'sau' : 'selfie'}` });
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_NOT_FOUND, {
+        message: `Không tìm thấy tài liệu eKYC phía ${side === 'FRONT' ? 'trước' : side === 'BACK' ? 'sau' : 'selfie'}`,
+      });
     }
     this.logger.log(
       `[eKYC Stream] userId=${userId} side=${side} objectKey=${doc.storageReference}`,
@@ -686,8 +692,7 @@ export class EkycService {
       .findOne({ id: profileId })
       .select('+citizenIdHash')
       .exec();
-    if (!profile)
-      throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
+    if (!profile) throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
     const session = await this.sessions
       .findOne({ profileId: profile.id })
       .sort({ createdAt: -1 })
@@ -740,7 +745,9 @@ export class EkycService {
       )
       .exec();
     if (!profile)
-      throw new AppException(ErrorCode.EKYC_REVIEW_CONFLICT, { message: 'Há»“ sÆ¡ Ä‘Ã£ Ä‘Æ°á»£c xá»­ lÃ½ hoáº·c chÆ°a sáºµn sÃ ng' });
+      throw new AppException(ErrorCode.EKYC_REVIEW_CONFLICT, {
+        message: 'Há»“ sÆ¡ Ä‘Ã£ Ä‘Æ°á»£c xá»­ lÃ½ hoáº·c chÆ°a sáºµn sÃ ng',
+      });
     await this.audit(reviewerId, 'EKYC_REVIEW_STARTED', profile.id, 'SUCCESS');
     return { status: profile.status, version: profile.version };
   }
@@ -777,7 +784,10 @@ export class EkycService {
       )
       .exec();
     if (!profile)
-      throw new AppException(ErrorCode.EKYC_REVIEW_CONFLICT, { message: 'Quyáº¿t Ä‘á»‹nh Ä‘Ã£ lá»—i thá»i hoáº·c khÃ´ng thuá»™c ngÆ°á»i xá»­ lÃ½' });
+      throw new AppException(ErrorCode.EKYC_REVIEW_CONFLICT, {
+        message:
+          'Quyáº¿t Ä‘á»‹nh Ä‘Ã£ lá»—i thá»i hoáº·c khÃ´ng thuá»™c ngÆ°á»i xá»­ lÃ½',
+      });
     await this.users.updateOne(
       { id: profile.userId },
       { $set: { ekycStatus: status } },
@@ -799,7 +809,9 @@ export class EkycService {
   async retry(userId: string) {
     const profile = await this.profileForUser(userId);
     if (!['REJECTED', 'EXPIRED', 'NEEDS_UPDATE'].includes(profile.status)) {
-      throw new AppException(ErrorCode.EKYC_SUBMISSION_INVALID, { message: 'Chỉ có thể thử lại khi eKYC bị từ chối hoặc hết hạn' });
+      throw new AppException(ErrorCode.EKYC_SUBMISSION_INVALID, {
+        message: 'Chỉ có thể thử lại khi eKYC bị từ chối hoặc hết hạn',
+      });
     }
     await this.profiles.updateOne(
       { id: profile.id },
@@ -839,7 +851,9 @@ export class EkycService {
       ? await this.profiles.findOne({ id: session.profileId }).exec()
       : null;
     if (!session || !profile || profile.provider !== provider) {
-      throw new AppException(ErrorCode.EKYC_SESSION_NOT_FOUND, { message: 'Không tìm thấy phiên eKYC của nhà cung cấp' });
+      throw new AppException(ErrorCode.EKYC_SESSION_NOT_FOUND, {
+        message: 'Không tìm thấy phiên eKYC của nhà cung cấp',
+      });
     }
     const status = input.outcome as EkycStatus;
     const rejection =
@@ -900,7 +914,9 @@ export class EkycService {
   private async assertEligibleUser(userId: string) {
     const user = await this.users.findOne({ id: userId }).exec();
     if (!user || !user.enabled || user.status !== 'ACTIVE') {
-      throw new AppException(ErrorCode.ACCOUNT_DISABLED, { message: 'Tài khoản không thể thực hiện eKYC' });
+      throw new AppException(ErrorCode.ACCOUNT_DISABLED, {
+        message: 'Tài khoản không thể thực hiện eKYC',
+      });
     }
     return user;
   }
@@ -1011,7 +1027,9 @@ export class EkycService {
     }
   }
 
-  private validVerifiedDateOfBirth(value: Date | null | undefined): Date | null {
+  private validVerifiedDateOfBirth(
+    value: Date | null | undefined,
+  ): Date | null {
     if (!(value instanceof Date) || Number.isNaN(value.getTime())) return null;
 
     // Persist the calendar date at UTC midnight so time-zone serialization
@@ -1062,7 +1080,7 @@ export class EkycService {
     if (profile.approvedAt) return profile.approvedAt;
     const status = String(profile.status).toUpperCase();
     return status === 'APPROVED' || status === 'VERIFIED'
-      ? profile.updatedAt ?? null
+      ? (profile.updatedAt ?? null)
       : null;
   }
 
@@ -1081,7 +1099,10 @@ export class EkycService {
   }
 
   private maskCitizenId(value: string): string {
-    return value;
+    if (!value || value.length < 4) return '****';
+    const visibleDigits = 4;
+    const maskedLength = value.length - visibleDigits;
+    return '*'.repeat(maskedLength) + value.slice(-visibleDigits);
   }
 
   private hashCitizenId(value: string): string {

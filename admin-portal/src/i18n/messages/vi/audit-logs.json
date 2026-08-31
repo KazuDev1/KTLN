@@ -1,137 +1,67 @@
 {
-  "breadcrumbs": {
-    "administration": "Quản trị",
-    "auditLogs": "Nhật ký kiểm toán"
+  "title": "Nhật ký hệ thống",
+  "error": "Không tải được nhật ký. Vui lòng thử lại.",
+  "columns": {
+    "timestamp": "Thời điểm",
+    "actor": "Người thực hiện",
+    "targetType": "Loại đối tượng",
+    "action": "Hành động",
+    "target": "Đối tượng",
+    "result": "Kết quả",
+    "actions": "Thao tác"
   },
-  "title": "Nhật ký kiểm toán",
-  "subtitle": "Giám sát hoạt động của quản trị viên và thay đổi cấu hình hệ thống phục vụ tuân thủ và kiểm tra bảo mật.",
-  "actions": {
-    "refresh": "Tải lại",
-    "exportCsv": "Xuất CSV",
-    "exportExcel": "Xuất Excel",
-    "viewDetails": "Chi tiết"
+  "result": {
+    "SUCCESS": "Thành công",
+    "FAILED": "Thất bại",
+    "SKIPPED": "Bỏ qua"
+  },
+  "actorKind": {
+    "STAFF": "Nhân viên",
+    "USER": "Khách hàng",
+    "SYSTEM": "Hệ thống",
+    "UNKNOWN": "Không rõ"
   },
   "kpis": {
-    "todayActivities": "Hoạt động hôm nay",
-    "criticalActions": "Hành động khẩn cấp",
-    "failedOperations": "Hoạt động thất bại",
-    "activeAdmins": "Quản trị viên hoạt động"
+    "todayCount": "Sự kiện hôm nay",
+    "totalEvents": "Sự kiện khớp bộ lọc",
+    "failureCount": "Thao tác thất bại",
+    "activeActors": "Số người thực hiện"
   },
   "filters": {
-    "search": "Tìm quản trị viên, tài nguyên hoặc IP...",
+    "search": "Tìm hành động, đối tượng, correlation…",
+    "action": "Hành động chứa",
+    "targetType": "Loại đối tượng",
+    "result": "Kết quả",
+    "allResults": "Tất cả kết quả",
     "dateRange": "Khoảng thời gian",
-    "user": "Quản trị viên",
-    "module": "Phân hệ",
-    "actionType": "Loại thao tác",
-    "severity": "Mức độ",
-    "status": "Trạng thái",
-    "ipAddress": "Địa chỉ IP",
-    "clear": "Xóa bộ lọc",
-    "allUsers": "Tất cả quản trị",
-    "allModules": "Tất cả phân hệ",
-    "allActions": "Tất cả thao tác",
-    "allSeverities": "Tất cả mức độ",
-    "allStatuses": "Tất cả trạng thái",
-    "startDate": "Ngày bắt đầu",
-    "endDate": "Ngày kết thúc",
+    "startDate": "Từ ngày",
+    "endDate": "Đến ngày",
     "to": "đến",
-    "options": {
-      "users": {
-        "maiTran": "Mai Tran",
-        "hoangLe": "Hoàng Lê",
-        "linhPham": "Linh Phạm",
-        "ngocVo": "Ngọc Võ",
-        "systemRiskEngine": "Bộ máy rủi ro"
-      },
-      "modules": {
-        "loans": "Khoản vay",
-        "ekyc": "eKYC",
-        "settings": "Cài đặt",
-        "users": "Người dùng",
-        "riskEngine": "Bộ máy rủi ro",
-        "permissions": "Quyền",
-        "transactions": "Giao dịch",
-        "system": "Hệ thống",
-        "contracts": "Hợp đồng",
-        "wallet": "Ví"
-      },
-      "actions": {
-        "create": "Tạo",
-        "update": "Cập nhật",
-        "delete": "Xóa",
-        "approve": "Phê duyệt",
-        "reject": "Từ chối",
-        "login": "Đăng nhập",
-        "logout": "Đăng xuất",
-        "assign": "Gán",
-        "export": "Xuất",
-        "import": "Nhập",
-        "reset": "Đặt lại",
-        "unlock": "Mở khóa",
-        "lock": "Khóa",
-        "enable": "Bật",
-        "disable": "Tắt"
-      }
-    }
+    "clear": "Xóa bộ lọc"
   },
-  "columns": {
-    "timestamp": "Thời gian",
-    "administrator": "Quản trị viên",
-    "module": "Phân hệ",
-    "action": "Thao tác",
-    "resource": "Tài nguyên",
-    "severity": "Mức độ",
-    "status": "Trạng thái",
-    "ipAddress": "Địa chỉ IP",
-    "device": "Thiết bị",
-    "location": "Vị trí",
-    "duration": "Thời gian xử lý",
-    "actions": "Hành động"
-  },
-  "drawer": {
-    "title": "Chi tiết nhật ký kiểm toán",
-    "generalInfo": "Thông tin chung",
-    "userId": "User ID",
-    "sessionId": "Mã phiên (Session ID)",
-    "browser": "Trình duyệt",
-    "os": "Hệ điều hành",
-    "country": "Quốc gia",
-    "device": "Thiết bị",
-    "changeDetails": "Chi tiết thay đổi",
-    "oldValue": "Giá trị cũ",
-    "newValue": "Giá trị mới",
-    "jsonPayload": "Dữ liệu JSON",
-    "requestPayload": "Request Payload",
-    "responsePayload": "Response Payload",
-    "timeline": "Tiến trình hoạt động",
-    "timelineRequested": "Yêu cầu hành động",
-    "timelineValidated": "Đã xác thực",
-    "timelineExecuted": "Đang thực thi",
-    "timelineCompleted": "Hoàn tất",
-    "relatedInfo": "Thông tin liên quan",
-    "affectedUser": "Người dùng bị ảnh hưởng",
-    "affectedLoan": "Khoản vay liên quan",
-    "affectedTransaction": "Giao dịch liên quan",
-    "affectedEkyc": "Hồ sơ eKYC liên quan",
-    "noChanges": "Không có thay đổi cấu hình trong sự kiện này.",
-    "noPayload": "Không có lịch sử dữ liệu payload."
-  },
-  "severity": {
-    "low": "Thấp",
-    "medium": "Trung bình",
-    "high": "Cao",
-    "critical": "Nghiêm trọng"
+  "actions": {
+    "refresh": "Làm mới",
+    "viewDetails": "Chi tiết"
   },
   "table": {
-    "title": "Nhật ký hoạt động quản trị",
-    "description": "Tìm kiếm và sắp xếp nhật ký theo người dùng, phân hệ và mức độ.",
-    "exportInProgress": "Đang xuất {format}",
-    "synchronized": "Đã đồng bộ nhật ký kiểm toán"
+    "title": "Nhật ký kiểm toán",
+    "description": "Các sự kiện vận hành được hệ thống ghi nhận, mới nhất trước.",
+    "empty": "Không có bản ghi nào khớp bộ lọc hiện tại."
   },
-  "status": {
-    "Success": "Thành công",
-    "Failed": "Thất bại",
-    "Pending": "Đang chờ",
-    "Cancelled": "Đã hủy"
+  "pagination": {
+    "summary": "Trang {page}/{totalPages} · {total} sự kiện",
+    "previous": "Trước",
+    "next": "Sau"
+  },
+  "drawer": {
+    "title": "Bản ghi kiểm toán",
+    "generalInfo": "Thông tin chung",
+    "actorId": "Mã người thực hiện",
+    "actorEmail": "Email người thực hiện",
+    "actorKind": "Loại người thực hiện",
+    "targetId": "Mã đối tượng",
+    "correlationId": "Mã tương quan",
+    "metadata": "Dữ liệu mở rộng",
+    "metadataPayload": "Metadata đã ghi"
   }
 }

@@ -1,14 +1,19 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { randomUUID } from 'crypto';
 import { Schema as MongooseSchema } from 'mongoose';
 import { configureSchema } from '../base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({
   collection: 'audit_logs',
   timestamps: { createdAt: true, updatedAt: false },
 })
 export class AuditLog {
-  @Prop({ default: randomUUID, required: true, unique: true })
+  @Prop({
+    default: () => generateCanonicalId('aud'),
+    index: true,
+    required: true,
+    unique: true,
+  })
   id!: string;
 
   @Prop({ default: null, index: true, type: String })

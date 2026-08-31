@@ -12,9 +12,30 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import {
+  generateCanonicalId,
+  generateReferenceCode,
+} from '@common/utils/id-generator';
 
 @Schema({ collection: 'payments', timestamps: true })
 export class Payment extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('pay'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
+  @Prop({
+    default: () => generateReferenceCode('TX'),
+    index: true,
+    sparse: true,
+    type: String,
+    unique: true,
+  })
+  referenceCode!: string | null;
+
   @Prop({ index: true, required: true })
   userId!: string;
 

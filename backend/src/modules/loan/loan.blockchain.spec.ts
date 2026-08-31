@@ -3,8 +3,10 @@ import { LoanService } from './loan.service';
 
 describe('LoanService blockchain submission evidence', () => {
   it('marks a submitted loan confirmed and stores Fabric references', async () => {
-    const service = Object.create(LoanService.prototype) as any;
-    const update = jest.fn().mockResolvedValue({ id: 'loan-1', blockchainStatus: 'CONFIRMED' });
+    const service = Object.create(LoanService.prototype);
+    const update = jest
+      .fn()
+      .mockResolvedValue({ id: 'loan-1', blockchainStatus: 'CONFIRMED' });
     service.loans = { findOneAndUpdate: update };
     service.blockchain = {
       recordLoanApplicationSubmitted: jest.fn().mockResolvedValue({
@@ -17,33 +19,48 @@ describe('LoanService blockchain submission evidence', () => {
     } as Partial<BlockchainService>;
 
     const result = await service.recordLoanApplicationEvidence({
-      id: 'loan-1', borrowerId: 'borrower-1', amount: '10000000',
-      currency: 'VND', termMonths: 12, loanProductId: 1,
+      id: 'loan-1',
+      borrowerId: 'borrower-1',
+      amount: '10000000',
+      currency: 'VND',
+      termMonths: 12,
+      loanProductId: 1,
       submittedAt: '2026-08-13T00:00:00.000Z',
-      acceptedInterestRatePerPeriod: '1.5', acceptedRepaymentPreview: { fingerprint: 'preview' },
+      acceptedInterestRatePerPeriod: '1.5',
+      acceptedRepaymentPreview: { fingerprint: 'preview' },
     });
 
     expect(result.blockchainStatus).toBe('CONFIRMED');
     expect(update).toHaveBeenCalledTimes(2);
     expect(update.mock.calls[1][1].$set).toMatchObject({
-      blockchainStatus: 'CONFIRMED', blockchainTxId: 'A'.repeat(64), blockchainBlockNumber: '12',
+      blockchainStatus: 'CONFIRMED',
+      blockchainTxId: 'A'.repeat(64),
+      blockchainBlockNumber: '12',
     });
   });
 
   it('keeps Mongo submission successful and records FAILED for a gateway outage', async () => {
-    const service = Object.create(LoanService.prototype) as any;
-    const update = jest.fn().mockResolvedValue({ id: 'loan-1', blockchainStatus: 'FAILED' });
+    const service = Object.create(LoanService.prototype);
+    const update = jest
+      .fn()
+      .mockResolvedValue({ id: 'loan-1', blockchainStatus: 'FAILED' });
     service.loans = { findOneAndUpdate: update };
     service.logger = { error: jest.fn() };
     service.blockchain = {
       recordLoanApplicationSubmitted: jest
         .fn()
-        .mockRejectedValue(new Error('BLOCKCHAIN_GATEWAY_503: internal gateway details')),
+        .mockRejectedValue(
+          new Error('BLOCKCHAIN_GATEWAY_503: internal gateway details'),
+        ),
     } as Partial<BlockchainService>;
 
     const result = await service.recordLoanApplicationEvidence({
-      id: 'loan-1', borrowerId: 'borrower-1', amount: '10000000',
-      currency: 'VND', termMonths: 12, loanProductId: 1,
+      id: 'loan-1',
+      borrowerId: 'borrower-1',
+      amount: '10000000',
+      currency: 'VND',
+      termMonths: 12,
+      loanProductId: 1,
       submittedAt: '2026-08-13T00:00:00.000Z',
     });
 
@@ -57,7 +74,7 @@ describe('LoanService blockchain submission evidence', () => {
   });
 
   it('creates a stable hash for a complete accepted snapshot', () => {
-    const service = Object.create(LoanService.prototype) as any;
+    const service = Object.create(LoanService.prototype);
     const baseLoan = {
       id: 'loan-1',
       borrowerId: 'borrower-1',
@@ -108,16 +125,19 @@ describe('LoanService blockchain submission evidence', () => {
     expect(
       service.buildLoanApplicationEvidenceInput(baseLoan).applicationHash,
     ).toBe(
-      service.buildLoanApplicationEvidenceInput(sameSnapshotWithDifferentObjectOrder)
-        .applicationHash,
+      service.buildLoanApplicationEvidenceInput(
+        sameSnapshotWithDifferentObjectOrder,
+      ).applicationHash,
     );
     expect(
       service.buildLoanApplicationEvidenceInput(changedTerm).applicationHash,
-    ).not.toBe(service.buildLoanApplicationEvidenceInput(baseLoan).applicationHash);
+    ).not.toBe(
+      service.buildLoanApplicationEvidenceInput(baseLoan).applicationHash,
+    );
   });
 
   it('reconciles a retry from FAILED to CONFIRMED without changing the loan', async () => {
-    const service = Object.create(LoanService.prototype) as any;
+    const service = Object.create(LoanService.prototype);
     const update = jest.fn().mockResolvedValue({
       id: 'loan-1',
       blockchainStatus: 'CONFIRMED',

@@ -15,6 +15,11 @@ export class NotificationController {
     return this.service.list(user.id);
   }
 
+  @Patch('read-all')
+  readAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.markAllRead(user.id);
+  }
+
   @Patch(':id/read')
   read(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.service.markRead(user.id, id);

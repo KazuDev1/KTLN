@@ -5,9 +5,18 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({ collection: 'registration_jobs', timestamps: true })
 export class RegistrationJob extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('job'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, unique: true })
   correlationId!: string;
 

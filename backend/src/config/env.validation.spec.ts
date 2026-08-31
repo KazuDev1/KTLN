@@ -70,5 +70,4 @@ describe('environment validation', () => {
       }),
     ).toThrow('CREDIT_SCORING_PROVIDER must be http in production');
   });
-
 });

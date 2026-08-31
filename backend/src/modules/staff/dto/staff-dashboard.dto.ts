@@ -51,12 +51,24 @@ export class StaffDashboardResponseDto {
   @ApiProperty({ description: 'Items requiring attention' })
   attention!: StaffDashboardAttentionDto;
 
-  @ApiProperty({ description: 'Historical loan creation trend', type: [LoanTrendDto], required: false })
+  @ApiProperty({
+    description: 'Historical loan creation trend',
+    type: [LoanTrendDto],
+    required: false,
+  })
   loanTrend?: LoanTrendDto[];
 
-  @ApiProperty({ description: 'AI risk distribution', type: [AiRiskDistributionDto], required: false })
+  @ApiProperty({
+    description: 'AI risk distribution',
+    type: [AiRiskDistributionDto],
+    required: false,
+  })
   aiRiskDistribution?: AiRiskDistributionDto[];
 
-  @ApiProperty({ description: 'Loan status distribution', type: [LoanStatusDistributionDto], required: false })
+  @ApiProperty({
+    description: 'Loan status distribution',
+    type: [LoanStatusDistributionDto],
+    required: false,
+  })
   loanStatusDistribution?: LoanStatusDistributionDto[];
 }

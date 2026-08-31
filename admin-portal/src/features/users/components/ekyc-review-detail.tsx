@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { PageContainer } from "@/components/layout/page-container";
 import { ErrorState } from "@/components/feedback/error-state";
-import { LoadingState } from "@/components/feedback/loading-state";
+import { DetailCardsSkeleton } from "@/components/feedback/skeleton-presets";
 import { useAuth } from "@/features/auth/auth-context";
 import { apiRequest } from "@/services/api-client";
 
@@ -97,7 +97,7 @@ export function EkycReviewDetail() {
     <PageContainer>
       {error ? <ErrorState message={error} onAction={() => void load()} /> : null}
       {!item ? (
-        <LoadingState label={t("status.pending")} />
+        <DetailCardsSkeleton />
       ) : (
         <div className="space-y-5">
           <Card>

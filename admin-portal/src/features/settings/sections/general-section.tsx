@@ -3,13 +3,14 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { generalSchema } from "../schemas/settings-schemas";
 import { GeneralSettings } from "../types/settings-types";
 import { Input } from "@/components/ui/input";
 import { SectionCard } from "@/components/cards/section-card";
 import { SettingsSaveBar } from "../components/settings-save-bar";
 import { appToast } from "@/lib/toast";
+import { useSettingsSection } from "../hooks/use-settings-section";
 
 import { useEffect } from "react";
 
@@ -49,11 +50,16 @@ export function GeneralSection({ onDirtyChange }: GeneralSectionProps) {
     onDirtyChange(isDirty);
   }, [isDirty, onDirtyChange]);
 
+  const { save } = useSettingsSection<GeneralSettings>(
+    "general",
+    useCallback((value: GeneralSettings) => reset(value), [reset]),
+  );
+
   const onSubmit = async (data: GeneralSettings) => {
     setIsSaving(true);
     try {
       // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await save(data);
       appToast.success({
         title: t("savedSuccess"),
         description: t("general.title"),

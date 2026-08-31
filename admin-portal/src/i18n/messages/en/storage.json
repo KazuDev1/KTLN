@@ -1,0 +1,13 @@
+{
+  "eyebrow": "Object Storage",
+  "title": "MinIO Buckets",
+  "description": "Browse every private bucket with its stored files and preview images through short-lived signed URLs.",
+  "refresh": "Refresh",
+  "loadError": "Unable to load MinIO storage. Make sure the backend and MinIO are running.",
+  "empty": "No buckets or objects found.",
+  "objectCount": "{count, plural, =0 {no objects} one {# object} other {# objects}}",
+  "totalSize": "Total size",
+  "images": "Images",
+  "otherFiles": "Other files",
+  "openFile": "Open"
+}

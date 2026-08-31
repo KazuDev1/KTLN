@@ -6,11 +6,35 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
-import { AI_LOAN_INTENTS, type AiLoanIntent } from '../loan-risk-prediction.constants';
+import {
+  generateCanonicalId,
+  generateReferenceCode,
+} from '@common/utils/id-generator';
+import {
+  AI_LOAN_INTENTS,
+  type AiLoanIntent,
+} from '../loan-risk-prediction.constants';
 import type { AiInputDiagnostic, LoanAiInputSnapshot } from '../loan-ai-input';
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('loan'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
+  @Prop({
+    default: () => generateReferenceCode('LN'),
+    index: true,
+    sparse: true,
+    type: String,
+    unique: true,
+  })
+  referenceCode!: string | null;
+
   @Prop({ index: true, required: true })
   borrowerId!: string;
 
@@ -64,8 +88,13 @@ export class Loan extends PublicDocument {
   blockchainTxId!: string | null;
 
   /** Immutable audit evidence state; never a financial/source-of-truth state. */
-  @Prop({ default: 'NOT_RECORDED', enum: ['NOT_RECORDED', 'PENDING', 'CONFIRMED', 'FAILED', 'SKIPPED'], type: String })
-  blockchainStatus!: 'NOT_RECORDED' | 'PENDING' | 'CONFIRMED' | 'FAILED' | 'SKIPPED';
+  @Prop({
+    default: 'NOT_RECORDED',
+    enum: ['NOT_RECORDED', 'PENDING', 'CONFIRMED', 'FAILED', 'SKIPPED'],
+    type: String,
+  })
+  blockchainStatus!:
+    'NOT_RECORDED' | 'PENDING' | 'CONFIRMED' | 'FAILED' | 'SKIPPED';
 
   @Prop({ default: null, type: String })
   blockchainEventId!: string | null;
@@ -130,7 +159,10 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
   acceptedInterestRatePerPeriod!: Types.Decimal128;
 
-  @Prop({ default: Types.Decimal128.fromString('0'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: Types.Decimal128.fromString('0'),
+    type: SchemaTypes.Decimal128,
+  })
   acceptedPlatformFee!: Types.Decimal128;
 
   @Prop({ default: null, type: String })

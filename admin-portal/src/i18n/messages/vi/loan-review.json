@@ -29,7 +29,12 @@
     "SUBMITTED": "Chờ đánh giá",
     "CREDIT_ASSESSMENT": "Đang đánh giá",
     "APPROVED": "Đã duyệt",
-    "REJECTED": "Từ chối"
+    "REJECTED": "Từ chối",
+    "FUNDING": "Đang gọi vốn",
+    "FUNDED": "Đã đủ vốn",
+    "ACTIVE": "Đang vay",
+    "OVERDUE": "Quá hạn",
+    "CLOSED": "Đã tất toán"
   },
   "columns": {
     "loan": "Hồ sơ",
@@ -206,7 +211,8 @@
     "eventId": "Mã sự kiện",
     "transactionId": "Mã giao dịch",
     "blockNumber": "Số khối",
-    "recordedAt": "Thời điểm ghi nhận"
+    "recordedAt": "Thời điểm ghi nhận",
+    "fundingOpened": "Khoản vay đang gọi vốn trên sàn đầu tư."
   },
   "approvalModal": {
     "approvalSectionTitle": "Thông tin phê duyệt",
@@ -249,7 +255,12 @@
     "retryRiskAnalysis": "Thử lại phân tích rủi ro AI",
     "viewBorrowerProfile": "Xem hồ sơ người vay",
     "completeBorrowerProfileBeforeRetry": "Cần hoàn tất hồ sơ người vay trước khi thử lại AI",
-    "aiFailure": "Không thể yêu cầu đánh giá AI. Vui lòng thử lại."
+    "aiFailure": "Không thể yêu cầu đánh giá AI. Vui lòng thử lại.",
+    "openFunding": "Mở gọi vốn",
+    "openFundingDescription": "Đăng khoản vay đã duyệt lên sàn đầu tư để nhà đầu tư góp vốn. Khoản vay phải ở trạng thái APPROVED.",
+    "confirmOpenFunding": "Xác nhận mở gọi vốn",
+    "successOpenFunding": "Đã mở gọi vốn trên sàn.",
+    "openFundingFailure": "Không mở được gọi vốn. Tải lại và thử lại."
   },
   "pagination": {
     "summary": "Trang {page}/{totalPages} · {total} hồ sơ",

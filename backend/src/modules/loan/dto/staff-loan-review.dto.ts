@@ -83,6 +83,7 @@ export class RejectLoanDto {
 
 export interface StaffLoanReviewListItem {
   id: string;
+  referenceCode: string | null;
   borrower: {
     id: string;
     fullName: string;
@@ -213,7 +214,12 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     recordedAt: Date | null;
   };
   timeline: Array<{
-    event: 'SUBMITTED' | 'AI_SCORING_COMPLETED' | 'BLOCKCHAIN_EVIDENCE_RECORDED' | 'APPROVED' | 'REJECTED';
+    event:
+      | 'SUBMITTED'
+      | 'AI_SCORING_COMPLETED'
+      | 'BLOCKCHAIN_EVIDENCE_RECORDED'
+      | 'APPROVED'
+      | 'REJECTED';
     occurredAt: Date;
   }>;
 }

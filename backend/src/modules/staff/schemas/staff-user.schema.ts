@@ -3,6 +3,7 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 import {
   STAFF_ROLES,
   STAFF_STATUSES,
@@ -12,6 +13,14 @@ import {
 
 @Schema({ collection: 'staff_users', timestamps: true })
 export class StaffUser extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('stf'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, lowercase: true, trim: true, unique: true })
   email!: string;
 

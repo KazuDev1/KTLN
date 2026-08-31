@@ -9,7 +9,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { CUSTOMER_USER_STATUSES, EKYC_STATUSES } from '@infra/database/schemas/database.enums';
+import {
+  CUSTOMER_USER_STATUSES,
+  EKYC_STATUSES,
+} from '@infra/database/schemas/database.enums';
 import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
 
 export const STAFF_CUSTOMER_SORT_FIELDS = ['createdAt', 'creditScore'] as const;

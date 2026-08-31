@@ -1,0 +1,122 @@
+export interface InvestmentItem {
+  id: string;
+  referenceCode?: string | null;
+  investorId: string;
+  investorName: string | null;
+  investorEmail: string | null;
+  loanId: string;
+  loanStatus: string | null;
+  loanAmount: number | null;
+  loanFundedAmount: number | null;
+  amount: number | null;
+  status: string;
+  blockchainTxId: string | null;
+  createdAt: string;
+}
+
+export interface InvestmentListResponse {
+  items: InvestmentItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  summary: {
+    committedAmount: number;
+    activeLoanCount: number;
+    statusBreakdown: Record<string, number>;
+  };
+}
+
+export interface ContractItem {
+  id: string;
+  referenceCode?: string | null;
+  userId: string;
+  borrowerName: string | null;
+  borrowerEmail: string | null;
+  loanId: string | null;
+  loanStatus: string | null;
+  type: string;
+  scope: string;
+  version: number;
+  status: string;
+  signatureMethod: string | null;
+  smartCaTransactionId: string | null;
+  smartCaProviderTransactionId: string | null;
+  smartCaCertificateStatus: string | null;
+  documentHash: string;
+  documentSizeBytes: number | null;
+  generatedAt: string | null;
+  createdAt: string;
+}
+
+export interface ContractListResponse {
+  items: ContractItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  summary: {
+    signedCount: number;
+    statusBreakdown: Record<string, number>;
+  };
+}
+
+export interface PaymentItem {
+  id: string;
+  referenceCode?: string | null;
+  userId: string;
+  payerName: string | null;
+  payerEmail: string | null;
+  loanId: string | null;
+  loanStatus: string | null;
+  type: string;
+  status: string;
+  amount: number | null;
+  principalAmount: number | null;
+  interestAmount: number | null;
+  penaltyAmount: number | null;
+  externalReference: string | null;
+  blockchainTxId: string | null;
+  dueAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface PaymentListResponse {
+  items: PaymentItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  summary: {
+    completedCount: number;
+    completedAmount: number;
+    statusBreakdown: Record<string, number>;
+  };
+}
+
+export interface RoleCatalogEntry {
+  code: string;
+  description: string;
+  permissions?: string[];
+  staffCount?: number;
+  activeStaffCount?: number;
+}
+
+export interface RoleCatalogResponse {
+  roles: Array<RoleCatalogEntry & { permissions: string[]; staffCount: number; activeStaffCount: number }>;
+  permissions: Array<{ code: string; description: string }>;
+  p2pRoles: Array<{ code: string; description: string }>;
+}
+
+export interface OversightQuery {
+  page?: number;
+  limit?: number;
+  status?: string;
+  type?: string;
+  scope?: string;
+  loanId?: string;
+  search?: string;
+  fromDate?: string;
+  toDate?: string;
+}

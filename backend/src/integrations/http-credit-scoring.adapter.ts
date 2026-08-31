@@ -23,15 +23,17 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
     const baseUrl = this.config
       .get<string>('integrations.creditScoringApiUrl')
       ?.replace(/\/$/, '');
-    const timeoutMs = this.config.get<number>(
-      'integrations.creditScoringApiTimeoutMs',
-    ) ?? 5_000;
+    const timeoutMs =
+      this.config.get<number>('integrations.creditScoringApiTimeoutMs') ??
+      5_000;
     const internalApiKey = this.config.get<string>(
       'integrations.creditScoringInternalApiKey',
     );
 
     if (!baseUrl) {
-      this.logger.error('Credit scoring HTTP adapter has no API URL configuration');
+      this.logger.error(
+        'Credit scoring HTTP adapter has no API URL configuration',
+      );
       throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE);
     }
 
@@ -55,9 +57,7 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
         }),
         headers: {
           'Content-Type': 'application/json',
-          ...(internalApiKey
-            ? { 'X-Internal-API-Key': internalApiKey }
-            : {}),
+          ...(internalApiKey ? { 'X-Internal-API-Key': internalApiKey } : {}),
           'X-Loan-Application-Id': loanId,
         },
         method: 'POST',
@@ -82,7 +82,9 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
           error instanceof Error ? error.name : 'unknown error'
         }`,
       );
-      throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, { cause: error });
+      throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
+        cause: error,
+      });
     } finally {
       clearTimeout(timeout);
     }
@@ -115,7 +117,9 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
       modelVersion.trim().length === 0 ||
       (predictedStatus !== 0 && predictedStatus !== 1)
     ) {
-      this.logger.error('Credit scoring service returned an invalid prediction payload');
+      this.logger.error(
+        'Credit scoring service returned an invalid prediction payload',
+      );
       throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE);
     }
 

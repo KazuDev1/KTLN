@@ -1,35 +1,31 @@
 {
   "groups": {
-    "finance": "Finance",
-    "investment": "Investment",
     "lending": "Lending",
     "overview": "Overview",
-    "riskCompliance": "Risk & Compliance",
     "system": "System",
-    "users": "Users"
+    "users": "Users",
+    "verification": "Verification",
+    "fineract": "Fineract"
   },
   "items": {
     "auditLogs": "Audit Logs",
     "borrowers": "Borrowers",
     "contracts": "Contracts",
     "dashboard": "Dashboard",
+    "fineractUsers": "Fineract Users",
+    "loanProducts": "Loan Products",
+    "savingsProducts": "Savings Products",
+    "savingsAccounts": "Savings Accounts",
+    "charges": "Fineract Charges",
     "ekycReviews": "eKYC Reviews",
     "investments": "Investments",
     "investors": "Investors",
     "loanApplications": "Loan Applications",
-    "loans": "Loans",
-    "portfolios": "Portfolios",
-    "reconciliation": "Reconciliation",
     "repayments": "Repayments",
-    "returns": "Returns",
-    "riskReviews": "Risk Reviews",
     "roles": "Roles",
     "settings": "Settings",
     "staffAccounts": "Staff Accounts",
-    "suspiciousCases": "Suspicious Cases",
-    "tickets": "Tickets",
-    "transactions": "Transactions",
-    "wallets": "Wallets"
+    "storage": "MinIO Storage"
   },
   "toggleCollapse": "Collapse sidebar",
   "toggleExpand": "Expand sidebar"

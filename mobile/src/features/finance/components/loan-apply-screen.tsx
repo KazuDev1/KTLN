@@ -2,18 +2,16 @@ import {
   CheckCircle2,
   ChevronRight,
   CircleDollarSign,
-  FileText,
   Info,
   Landmark,
-  Plus,
   Sparkles,
   ShieldCheck,
   XCircle,
 } from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, PanResponder, ScrollView, StyleSheet, TouchableOpacity, View, TextInput } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,7 +32,12 @@ import {
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
-import { typography, spacing } from '@/theme/tokens';
+import { typography } from '@/theme/tokens';
+import {
+  FormInput,
+  RangeSlider,
+  LoanSupportingDocumentGrid,
+} from '@/components/finance/forms';
 
 const ELIGIBILITY_REASON_MAP: Record<string, string> = {
   TRANSACTION_PIN_NOT_CONFIGURED: 'Chưa thiết lập mã PIN giao dịch (Smart OTP)',
@@ -51,10 +54,6 @@ const ELIGIBILITY_REASON_MAP: Record<string, string> = {
 };
 
 const MAX_SUPPORTING_DOCUMENTS = 5;
-const SUPPORTING_DOCUMENT_GRID_SLOTS = 6;
-// Keep the document picker grid at exactly three columns and two rows.
-const SUPPORTING_DOCUMENT_GRID_COLUMNS = 3;
-const SUPPORTING_DOCUMENT_GRID_GAP = 8;
 const MAX_SUPPORTING_DOCUMENT_SIZE = 10 * 1024 * 1024;
 const SUPPORTED_DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -67,118 +66,6 @@ function inferDocumentMime(name: string, mimeType?: string | null) {
   return null;
 }
 
-function FormInput({ label, value, onChangeText, placeholder, suffix, trailing, ...props }: any) {
-  const theme = useTheme();
-  const [isFocused, setFocused] = useState(false);
-  return (
-    <View style={{ gap: spacing.xs }}>
-      <AppText style={{ color: theme.foreground, fontSize: 13, fontWeight: '700', marginBottom: 2 }}>{label}</AppText>
-      <View
-        style={{
-          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-          backgroundColor: theme.input, borderColor: isFocused ? theme.focusRing : theme.border, borderWidth: 1,
-          borderRadius: 8, minHeight: 42, paddingHorizontal: 12
-        }}
-      >
-        <TextInput
-          {...props}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          placeholderTextColor={theme.placeholder}
-          selectionColor={theme.focusRing}
-          style={{ flex: 1, fontSize: 12, fontWeight: '400', minHeight: 40, paddingVertical: 0, color: theme.inputForeground }}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-        />
-        {suffix ? <AppText style={{ fontSize: 12, color: theme.mutedForeground, fontWeight: '400', marginLeft: 8 }}>{suffix}</AppText> : null}
-        {trailing ? trailing : null}
-      </View>
-      {props.helperText ? <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 0 }}>{props.helperText}</AppText> : null}
-    </View>
-  );
-}
-
-function RangeSlider({
-  hint,
-  min,
-  max,
-  step,
-  value,
-  onChange,
-  formatValue,
-}: {
-  hint: string;
-  min: number;
-  max: number;
-  step: number;
-  value: string;
-  onChange: (value: number) => void;
-  formatValue: (value: number) => string;
-}) {
-  const theme = useTheme();
-  const trackWidthRef = useRef(0);
-  const onChangeRef = useRef(onChange);
-  const [dragPercentage, setDragPercentage] = useState<number | null>(null);
-  onChangeRef.current = onChange;
-  const safeStep = Math.max(step, 0.000001);
-  const numericValue = Number(value);
-  const clampedValue = Number.isFinite(numericValue)
-    ? Math.min(max, Math.max(min, numericValue))
-    : min;
-  const steppedValue = Math.min(
-    max,
-    Math.max(min, Number((min + Math.round((clampedValue - min) / safeStep) * safeStep).toFixed(6))),
-  );
-  const valuePercentage = max > min ? ((steppedValue - min) / (max - min)) * 100 : 0;
-  const percentage = dragPercentage ?? valuePercentage;
-  const updateFromTouch = useCallback((locationX: number) => {
-    const width = trackWidthRef.current;
-    if (width <= 0 || max <= min) return;
-    const ratio = Math.min(1, Math.max(0, locationX / width));
-    setDragPercentage(ratio * 100);
-    const next = min + ratio * (max - min);
-    onChangeRef.current(Math.min(max, Math.max(min, Number((min + Math.round((next - min) / safeStep) * safeStep).toFixed(6)))));
-  }, [max, min, safeStep]);
-  const panResponder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => max > min,
-    onMoveShouldSetPanResponder: () => max > min,
-    onPanResponderGrant: (event) => updateFromTouch(event.nativeEvent.locationX),
-    onPanResponderMove: (event) => updateFromTouch(event.nativeEvent.locationX),
-    onPanResponderRelease: () => setDragPercentage(null),
-    onPanResponderTerminate: () => setDragPercentage(null),
-  }), [max, min, updateFromTouch]);
-
-  return (
-    <View style={{ gap: 2 }}>
-      <View
-        {...panResponder.panHandlers}
-        onLayout={(event) => {
-          const width = event.nativeEvent.layout.width;
-          trackWidthRef.current = width;
-        }}
-        style={{ height: 30, justifyContent: 'center' }}
-      >
-        <View style={{ backgroundColor: theme.border, borderRadius: 4, height: 4, overflow: 'hidden', width: '100%' }}>
-          <View style={{ backgroundColor: theme.primary, height: '100%', width: `${percentage}%` }} />
-        </View>
-        <View style={{ backgroundColor: theme.primary, borderColor: theme.background, borderRadius: 10, borderWidth: 2, height: 16, left: `${percentage}%`, position: 'absolute', transform: [{ translateX: -8 }], width: 16 }} />
-      </View>
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-        <AppText color="mutedForeground" style={{ fontSize: 10 }}>{formatValue(min)}</AppText>
-        <AppText color="mutedForeground" style={{ fontSize: 10 }}>{hint}</AppText>
-        <AppText color="mutedForeground" style={{ fontSize: 10 }}>{formatValue(max)}</AppText>
-      </View>
-    </View>
-  );
-}
-
-function formatDocumentSize(size: number) {
-  if (!size) return '';
-  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 function getAmountSliderStep(min: number, max: number) {
   const range = Math.max(0, max - min);
   if (range >= 5_000_000) return 10_000;
@@ -189,182 +76,6 @@ function getAmountSliderStep(min: number, max: number) {
 
 function getInterestSliderStep(min: number, max: number) {
   return max > min ? 0.01 : 0.1;
-}
-
-type SupportingDocumentGridItem =
-  | { kind: 'add' }
-  | { kind: 'document'; document: LocalLoanSupportingDocument }
-  | { kind: 'empty'; index: number };
-
-function LoanSupportingDocumentGrid({
-  documents,
-  maxFiles,
-  onAdd,
-  onRemove,
-}: {
-  documents: LocalLoanSupportingDocument[];
-  maxFiles: number;
-  onAdd: () => void;
-  onRemove: (localId: string) => void;
-}) {
-  const theme = useTheme();
-  const { t } = useI18n();
-  const canAdd = documents.length < maxFiles;
-  const [gridWidth, setGridWidth] = useState(0);
-  const gridSlotSize = gridWidth > 0
-    ? (gridWidth - SUPPORTING_DOCUMENT_GRID_GAP * (SUPPORTING_DOCUMENT_GRID_COLUMNS - 1)) / SUPPORTING_DOCUMENT_GRID_COLUMNS
-    : 0;
-  const slotDimensions = gridSlotSize > 0
-    ? { height: gridSlotSize, width: gridSlotSize }
-    : { aspectRatio: 1, width: '31%' as const };
-  const emptySlotCount = Math.max(
-    0,
-    SUPPORTING_DOCUMENT_GRID_SLOTS - documents.length - (canAdd ? 1 : 0),
-  );
-  const gridItems: SupportingDocumentGridItem[] = [
-    ...(canAdd ? [{ kind: 'add' as const }] : []),
-    ...documents.map((document) => ({ kind: 'document' as const, document })),
-    ...Array.from({ length: emptySlotCount }, (_, index) => ({ kind: 'empty' as const, index })),
-  ];
-  const gridRows = [
-    gridItems.slice(0, SUPPORTING_DOCUMENT_GRID_COLUMNS),
-    gridItems.slice(SUPPORTING_DOCUMENT_GRID_COLUMNS, SUPPORTING_DOCUMENT_GRID_SLOTS),
-  ];
-
-  const renderGridItem = (item: SupportingDocumentGridItem) => {
-    if (item.kind === 'add') {
-      return (
-        <TouchableOpacity
-          key="add-supporting-document"
-          accessibilityRole="button"
-          accessibilityLabel={t('finance.loanApply.form.supportingDocumentsAdd' as any)}
-          activeOpacity={0.8}
-          onPress={onAdd}
-          style={{
-            alignItems: 'center',
-            backgroundColor: `${theme.primary}08`,
-            borderColor: theme.primary,
-            borderRadius: 12,
-            borderStyle: 'dashed',
-            borderWidth: 1.5,
-            justifyContent: 'center',
-            padding: 8,
-            ...slotDimensions,
-          }}
-        >
-          <Plus color={theme.primary} size={30} strokeWidth={1.8} />
-          <AppText style={{ color: theme.primary, fontSize: 11, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
-            {t('finance.loanApply.form.supportingDocumentsAdd' as any)}
-          </AppText>
-        </TouchableOpacity>
-      );
-    }
-
-    if (item.kind === 'empty') {
-      return (
-        <View
-          key={`empty-supporting-document-slot-${item.index}`}
-          style={{
-            alignItems: 'center',
-            backgroundColor: `${theme.primary}08`,
-            borderColor: `${theme.primary}99`,
-            borderRadius: 12,
-            borderStyle: 'dashed',
-            borderWidth: 1.5,
-            justifyContent: 'center',
-            ...slotDimensions,
-          }}
-        >
-          <AppText style={{ color: theme.mutedForeground, fontSize: 13, fontWeight: '600' }}>
-            {t('finance.loanApply.form.supportingDocumentsSlot' as any)} {item.index + 1}
-          </AppText>
-        </View>
-      );
-    }
-
-    const { document } = item;
-    const isImage = document.mimeType.startsWith('image/');
-    const isUploading = document.status === 'UPLOADING';
-    const isFailed = document.status === 'FAILED';
-    return (
-      <View
-        key={document.localId}
-        style={{
-          backgroundColor: theme.input,
-          borderColor: isFailed ? theme.destructive : theme.border,
-          borderRadius: 12,
-          borderWidth: 1,
-          overflow: 'hidden',
-          position: 'relative',
-          ...slotDimensions,
-        }}
-      >
-        <View style={{ flex: 1, justifyContent: 'center', minHeight: 0 }}>
-          {isImage ? (
-            <Image resizeMode="cover" source={{ uri: document.uri }} style={{ flex: 1, height: '100%', width: '100%' }} />
-          ) : (
-            <View style={{ alignItems: 'center', gap: 3, justifyContent: 'center' }}>
-              <FileText color={theme.primary} size={32} strokeWidth={1.6} />
-              <AppText style={{ color: theme.primary, fontSize: 10, fontWeight: '700' }}>PDF</AppText>
-            </View>
-          )}
-          {isUploading ? (
-            <View style={{ ...StyleSheet.absoluteFillObject, alignItems: 'center', backgroundColor: '#00000035', justifyContent: 'center' }}>
-              <ActivityIndicator color="#FFFFFF" />
-            </View>
-          ) : null}
-        </View>
-        <View style={{ backgroundColor: `${theme.input}F2`, gap: 1, paddingHorizontal: 7, paddingVertical: 5 }}>
-          <AppText color="foreground" numberOfLines={1} style={{ fontSize: 10.5, fontWeight: '600' }}>
-            {document.name}
-          </AppText>
-          {document.size ? (
-            <AppText color="mutedForeground" numberOfLines={1} style={{ fontSize: 9.5 }}>
-              {formatDocumentSize(document.size)}
-            </AppText>
-          ) : null}
-        </View>
-        <TouchableOpacity
-          accessibilityLabel={t('finance.loanApply.form.supportingDocumentsRemove' as any)}
-          hitSlop={6}
-          onPress={() => onRemove(document.localId)}
-          style={{ alignItems: 'center', backgroundColor: theme.destructive, borderRadius: 12, height: 24, justifyContent: 'center', position: 'absolute', right: 6, top: 6, width: 24 }}
-        >
-          <XCircle color="#FFFFFF" size={16} />
-        </TouchableOpacity>
-        {isFailed ? (
-          <View style={{ backgroundColor: `${theme.destructive}E6`, bottom: 0, left: 0, paddingHorizontal: 6, paddingVertical: 3, position: 'absolute', right: 0 }}>
-            <AppText color="background" numberOfLines={1} style={{ fontSize: 9, textAlign: 'center' }}>
-              {t('finance.loanApply.form.supportingDocumentsFailed' as any)}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
-    );
-  };
-
-  return (
-    <View style={{ gap: 8 }}>
-      <AppText style={{ color: theme.foreground, fontSize: 13, fontWeight: '700' }}>
-        {t('finance.loanApply.form.supportingDocumentsTitle' as any)}
-      </AppText>
-      <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
-        {t('finance.loanApply.form.supportingDocumentsSubtitle' as any)}
-      </AppText>
-
-      <View onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)} style={{ gap: SUPPORTING_DOCUMENT_GRID_GAP }}>
-        {gridRows.map((row, rowIndex) => (
-          <View key={`supporting-document-row-${rowIndex}`} style={{ flexDirection: 'row', gap: SUPPORTING_DOCUMENT_GRID_GAP }}>
-            {row.map(renderGridItem)}
-          </View>
-        ))}
-      </View>
-
-      <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
-        {t('finance.loanApply.form.supportingDocumentsFormats' as any)}
-      </AppText>
-    </View>
-  );
 }
 
 function formatEligibilityReason(reason: string): string {

@@ -1,0 +1,152 @@
+{
+  "actions": {
+    "refresh": "Refresh"
+  },
+  "pagination": {
+    "summary": "Page {page} of {totalPages} · {total} records",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "investments": {
+    "title": "Investments",
+    "description": "Every investor subscription across the marketplace, newest first.",
+    "error": "Could not load investments. Please try again.",
+    "empty": "No investments match the current filters.",
+    "kpis": {
+      "committedAmount": "Committed capital",
+      "activeLoanCount": "Loans receiving funds",
+      "total": "Matching investments"
+    },
+    "columns": {
+      "createdAt": "Time",
+      "investor": "Investor",
+      "loan": "Loan",
+      "amount": "Amount",
+      "fundingProgress": "Funding",
+      "status": "Status",
+      "blockchain": "Blockchain Tx"
+    },
+    "filters": {
+      "search": "Search investor, loan, tx…",
+      "status": "Status",
+      "allStatuses": "All statuses"
+    },
+    "status": {
+      "PENDING": "Pending",
+      "CONFIRMED": "Confirmed",
+      "ACTIVE": "Active",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled",
+      "FAILED": "Failed"
+    }
+  },
+  "contracts": {
+    "title": "Contracts",
+    "description": "Contract dossiers with SmartCA signing status across the platform.",
+    "error": "Could not load contracts. Please try again.",
+    "empty": "No contracts match the current filters.",
+    "kpis": {
+      "total": "Matching contracts",
+      "signed": "Signed (ACTIVE)",
+      "pending": "Awaiting signature"
+    },
+    "columns": {
+      "createdAt": "Created",
+      "borrower": "Borrower",
+      "loan": "Loan",
+      "scope": "Scope",
+      "version": "Version",
+      "status": "Status",
+      "signature": "Signature",
+      "smartCa": "SmartCA Tx"
+    },
+    "filters": {
+      "search": "Search borrower, loan, tx…",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "scope": "Scope",
+      "allScopes": "All scopes"
+    },
+    "status": {
+      "PENDING": "Pending",
+      "ACTIVE": "Signed",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled"
+    },
+    "scope": {
+      "APPLICATION": "Application",
+      "FUNDED": "Funded"
+    },
+    "signature": {
+      "HANDWRITTEN": "Handwritten",
+      "SMART_CA": "SmartCA"
+    }
+  },
+  "payments": {
+    "title": "Payments",
+    "description": "Repayments, funding transfers and settlements across the platform.",
+    "error": "Could not load payments. Please try again.",
+    "empty": "No payments match the current filters.",
+    "kpis": {
+      "completedAmount": "Completed volume",
+      "completedCount": "Completed payments",
+      "total": "Matching payments"
+    },
+    "columns": {
+      "createdAt": "Time",
+      "payer": "Payer",
+      "loan": "Loan",
+      "type": "Type",
+      "amount": "Amount",
+      "breakdown": "Breakdown",
+      "status": "Status",
+      "reference": "Reference"
+    },
+    "filters": {
+      "search": "Search payer, loan, reference…",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "type": "Type",
+      "allTypes": "All types"
+    },
+    "status": {
+      "PENDING": "Pending",
+      "PROCESSING": "Processing",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed",
+      "REVERSED": "Reversed"
+    },
+    "type": {
+      "REPAYMENT": "Repayment",
+      "INVESTMENT_FUNDING": "Investment funding",
+      "INVESTOR_RETURN": "Investor return",
+      "PENALTY": "Penalty",
+      "SETTLEMENT": "Settlement"
+    },
+    "breakdown": {
+      "principal": "Principal",
+      "interest": "Interest",
+      "penalty": "Penalty"
+    }
+  },
+  "roles": {
+    "title": "Roles & permissions",
+    "description": "Staff role catalog with the permission matrix enforced by the backend guards.",
+    "error": "Could not load the role catalog. Please try again.",
+    "p2pTitle": "Customer-side roles",
+    "p2pDescription": "Roles assigned to mobile app users; they never receive staff permissions.",
+    "manageTitle": "Assignment",
+    "manageDescription": "Role assignment for a staff member is performed from Staff Accounts.",
+    "manageHint": "Open Staff Accounts to change a member's role.",
+    "back": "Back",
+    "staffCount": "{count, plural, =0 {No staff} one {# staff member} other {# staff members}}",
+    "activeStaffCount": "{count, plural, =0 {No active} one {# active} other {# active}}",
+    "kpis": {
+      "staffRoles": "Staff roles",
+      "totalStaff": "Staff accounts",
+      "permissions": "Permissions"
+    },
+    "empty": "No roles match your search.",
+    "search": "Search roles, permissions…"
+  }
+}

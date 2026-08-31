@@ -4,8 +4,7 @@ import { Model } from 'mongoose';
 import { Loan } from './schemas/loan.schema';
 
 export type CreditHistoryInputSource =
-  | 'INTERNAL_CREDIT_HISTORY'
-  | 'MODEL_MINIMUM_FALLBACK';
+  'INTERNAL_CREDIT_HISTORY' | 'MODEL_MINIMUM_FALLBACK';
 
 export interface BorrowerCreditHistoryDerivation {
   source: CreditHistoryInputSource;

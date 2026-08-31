@@ -6,9 +6,30 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import {
+  generateCanonicalId,
+  generateReferenceCode,
+} from '@common/utils/id-generator';
 
 @Schema({ collection: 'investments', timestamps: true })
 export class Investment extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('inv'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
+  @Prop({
+    default: () => generateReferenceCode('IV'),
+    index: true,
+    sparse: true,
+    type: String,
+    unique: true,
+  })
+  referenceCode!: string | null;
+
   @Prop({ index: true, required: true })
   investorId!: string;
 

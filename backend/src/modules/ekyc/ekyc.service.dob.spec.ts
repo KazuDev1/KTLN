@@ -43,7 +43,10 @@ describe('EkycService verified DOB projection', () => {
     });
 
     await expect(
-      service.decide('profile-1', 'staff-1', { action: 'APPROVE', reason: 'Verified documents' }),
+      service.decide('profile-1', 'staff-1', {
+        action: 'APPROVE',
+        reason: 'Verified documents',
+      }),
     ).resolves.toEqual({ status: 'APPROVED', version: 2 });
 
     expect(users.updateOne).toHaveBeenNthCalledWith(
@@ -95,7 +98,10 @@ describe('EkycService verified DOB projection', () => {
       .mockRejectedValueOnce(new Error('database unavailable'));
 
     await expect(
-      service.decide('profile-1', 'staff-1', { action: 'APPROVE', reason: 'Verified documents' }),
+      service.decide('profile-1', 'staff-1', {
+        action: 'APPROVE',
+        reason: 'Verified documents',
+      }),
     ).resolves.toEqual({ status: 'APPROVED', version: 2 });
 
     expect(auditLogs.create).toHaveBeenCalledWith(
@@ -114,7 +120,9 @@ describe('EkycService verified DOB projection', () => {
       userId: 'user-1',
     });
 
-    await expect(service.ensureApprovedDateOfBirthProjection('user-1')).resolves.toBe(true);
+    await expect(
+      service.ensureApprovedDateOfBirthProjection('user-1'),
+    ).resolves.toBe(true);
 
     expect(profiles.findOne).toHaveBeenCalledWith({
       userId: 'user-1',

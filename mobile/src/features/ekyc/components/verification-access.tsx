@@ -17,7 +17,6 @@ import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 function verificationCopy(status: EkycStatus) {
   if (status === 'rejected') return { action: 'Xác minh lại', label: 'Cần xác minh lại', tone: 'danger' as const };
   if (status === 'expired') return { action: 'Xác minh lại', label: 'Xác minh đã hết hạn', tone: 'warning' as const };
-  if (status === 'pending' || status === 'submitted') return { action: 'Xem trạng thái', label: 'Hồ sơ đang chờ duyệt', tone: 'warning' as const };
   if (status === 'in_progress') return { action: 'Tiếp tục xác minh', label: 'Xác minh chưa hoàn tất', tone: 'primary' as const };
   return { action: 'Xác minh ngay', label: 'Chưa xác minh danh tính', tone: 'primary' as const };
 }

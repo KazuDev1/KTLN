@@ -8,6 +8,7 @@ import {
   ExtractedEkycData,
   FineractClient,
   FineractClientApi,
+  FineractCharge,
   FineractLoanProduct,
   FineractLoanProductCharge,
   FineractLoanSchedule,
@@ -75,6 +76,16 @@ interface FineractSavingsAccountSummary {
   productId?: number;
   savingsProductId?: number;
   status?: { value?: string };
+}
+interface FineractChargeSummary {
+  active?: boolean;
+  amount?: number;
+  chargeCalculationType?: { value?: string };
+  chargeTimeType?: { value?: string };
+  currency?: { code?: string };
+  id: number;
+  name?: string;
+  penalty?: boolean;
 }
 interface PythonOcrPayload {
   result?: Record<string, unknown> & {
@@ -549,40 +560,76 @@ export class FineractHttpClient implements FineractClientApi {
     return { id: String(id), productId: input.productId };
   }
 
-  async approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+  async approveSavingsAccount(
+    accountId: string,
+  ): Promise<FineractSavingsAccount> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=approve&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
+<<<<<<< HEAD
         body: JSON.stringify({ approvedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
         headers: await this.headers(),
+=======
+        body: JSON.stringify({
+          approvedOnDate: this.today(),
+          dateFormat: 'yyyy-MM-dd',
+          locale: 'en',
+        }),
+        headers: this.headers(),
+>>>>>>> 064c00610cb4af01e5be578a698ccf80083a02ab
         method: 'POST',
       },
     );
-    if (!response.ok) throw this.unavailable('Không thể approve Fineract savings account');
-    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
+    if (!response.ok)
+      throw this.unavailable('Không thể approve Fineract savings account');
+    return this.mapSavingsAccount(
+      (await response.json()) as FineractSavingsAccountSummary,
+      accountId,
+    );
   }
 
-  async activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+  async activateSavingsAccount(
+    accountId: string,
+  ): Promise<FineractSavingsAccount> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?command=activate&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
+<<<<<<< HEAD
         body: JSON.stringify({ activatedOnDate: this.today(), dateFormat: 'yyyy-MM-dd', locale: 'en' }),
         headers: await this.headers(),
+=======
+        body: JSON.stringify({
+          activatedOnDate: this.today(),
+          dateFormat: 'yyyy-MM-dd',
+          locale: 'en',
+        }),
+        headers: this.headers(),
+>>>>>>> 064c00610cb4af01e5be578a698ccf80083a02ab
         method: 'POST',
       },
     );
-    if (!response.ok) throw this.unavailable('Không thể activate Fineract savings account');
-    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
+    if (!response.ok)
+      throw this.unavailable('Không thể activate Fineract savings account');
+    return this.mapSavingsAccount(
+      (await response.json()) as FineractSavingsAccountSummary,
+      accountId,
+    );
   }
 
-  async getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null> {
+  async getSavingsAccount(
+    accountId: string,
+  ): Promise<FineractSavingsAccount | null> {
     const response = await fetch(
       `${this.baseUrl()}/savingsaccounts/${encodeURIComponent(accountId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       { headers: await this.headers() },
     );
     if (response.status === 404) return null;
-    if (!response.ok) throw this.unavailable('Không thể truy vấn Fineract savings account');
-    return this.mapSavingsAccount((await response.json()) as FineractSavingsAccountSummary, accountId);
+    if (!response.ok)
+      throw this.unavailable('Không thể truy vấn Fineract savings account');
+    return this.mapSavingsAccount(
+      (await response.json()) as FineractSavingsAccountSummary,
+      accountId,
+    );
   }
 
   async createClient(
@@ -645,7 +692,7 @@ export class FineractHttpClient implements FineractClientApi {
           externalId: client.externalId,
           id: String(client.id),
           officeId: client.officeId ?? null,
-      status:
+          status:
             client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
           phoneNumber: client.mobileNo,
         }
@@ -658,11 +705,14 @@ export class FineractHttpClient implements FineractClientApi {
       { headers: await this.headers() },
     );
     if (response.status === 404) return null;
-    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract client');
+    if (!response.ok)
+      throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract client');
     const client = (await response.json()) as FineractClientSummary;
     return {
       accountNo: client.accountNo,
-      activatedAt: client.activationDate ? new Date(client.activationDate) : null,
+      activatedAt: client.activationDate
+        ? new Date(client.activationDate)
+        : null,
       externalId: client.externalId,
       id: String(client.id),
       officeId: client.officeId ?? null,
@@ -671,23 +721,56 @@ export class FineractHttpClient implements FineractClientApi {
     };
   }
 
-  async findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null> {
+  async findClientByPhoneNumber(
+    phoneNumber: string,
+  ): Promise<FineractClient | null> {
     const response = await fetch(
       `${this.baseUrl()}/clients?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       { headers: await this.headers() },
     );
-    if (!response.ok) throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract clients');
-    const data = (await response.json()) as FineractListResponse<FineractClientSummary>;
-    const client = data.pageItems?.find((item) => item.mobileNo === phoneNumber);
-    return client ? {
+    if (!response.ok)
+      throw this.unavailable('KhÃ´ng thá»ƒ truy váº¥n Fineract clients');
+    const data =
+      (await response.json()) as FineractListResponse<FineractClientSummary>;
+    const client = data.pageItems?.find(
+      (item) => item.mobileNo === phoneNumber,
+    );
+    return client
+      ? {
+          accountNo: client.accountNo,
+          activatedAt: client.activationDate
+            ? new Date(client.activationDate)
+            : null,
+          externalId: client.externalId,
+          id: String(client.id),
+          officeId: client.officeId ?? null,
+          phoneNumber: client.mobileNo,
+          status:
+            client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
+        }
+      : null;
+  }
+
+  async listClients(): Promise<FineractClient[]> {
+    const response = await fetch(
+      `${this.baseUrl()}/clients?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok)
+      throw this.unavailable('Không thể truy vấn Fineract clients');
+    const data =
+      (await response.json()) as FineractListResponse<FineractClientSummary>;
+    return (data.pageItems ?? []).map((client) => ({
       accountNo: client.accountNo,
-      activatedAt: client.activationDate ? new Date(client.activationDate) : null,
+      activatedAt: client.activationDate
+        ? new Date(client.activationDate)
+        : null,
       externalId: client.externalId,
       id: String(client.id),
       officeId: client.officeId ?? null,
       phoneNumber: client.mobileNo,
       status: client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
-    } : null;
+    }));
   }
 
   async verifySavingsAccountOwnership(
@@ -760,6 +843,20 @@ export class FineractHttpClient implements FineractClientApi {
       }));
   }
 
+  async listSavingsAccounts(): Promise<FineractSavingsAccount[]> {
+    const response = await fetch(
+      `${this.baseUrl()}/savingsaccounts?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok)
+      throw this.unavailable('Không thể tải Fineract savings accounts');
+    const data =
+      (await response.json()) as FineractListResponse<FineractSavingsAccountSummary>;
+    return (data.pageItems ?? []).map((account) =>
+      this.mapSavingsAccount(account, String(account.id)),
+    );
+  }
+
   private mapSavingsAccount(
     account: FineractSavingsAccountSummary,
     fallbackId: string,
@@ -788,19 +885,37 @@ export class FineractHttpClient implements FineractClientApi {
     const configuredChargeId = Number(
       this.config.get<string>('FINERACT_PLATFORM_FEE_CHARGE_ID'),
     );
-    const configuredChargeRateValue = this.config.get<string>('FINERACT_PLATFORM_FEE_RATE');
+    const configuredChargeRateValue = this.config.get<string>(
+      'FINERACT_PLATFORM_FEE_RATE',
+    );
     const configuredChargeRate = configuredChargeRateValue?.trim()
       ? Number(configuredChargeRateValue)
       : 1;
-    const fallbackCharge = (product: FineractLoanProduct): FineractLoanProductCharge => ({
+    const fallbackCharge = (
+      product: FineractLoanProduct,
+    ): FineractLoanProductCharge => ({
       id: configuredChargeId,
-      name: this.config.get<string>('FINERACT_PLATFORM_FEE_NAME') ?? 'P2P Platform Service Fee',
+      name:
+        this.config.get<string>('FINERACT_PLATFORM_FEE_NAME') ??
+        'P2P Platform Service Fee',
       amount: configuredChargeRate,
       currency: { code: product.currency?.code },
       penalty: false,
-      chargeTimeType: { id: 1, code: 'chargeTimeType.disbursement', value: 'Disbursement' },
-      chargeCalculationType: { id: 2, code: 'chargeCalculationType.percent.of.amount', value: 'Percentage of amount' },
-      chargePaymentMode: { id: 0, code: 'chargepaymentmode.regular', value: 'Regular' },
+      chargeTimeType: {
+        id: 1,
+        code: 'chargeTimeType.disbursement',
+        value: 'Disbursement',
+      },
+      chargeCalculationType: {
+        id: 2,
+        code: 'chargeCalculationType.percent.of.amount',
+        value: 'Percentage of amount',
+      },
+      chargePaymentMode: {
+        id: 0,
+        code: 'chargepaymentmode.regular',
+        value: 'Regular',
+      },
     });
     return products
       .filter((product) => product.status === 'loanProduct.active')
@@ -814,10 +929,34 @@ export class FineractHttpClient implements FineractClientApi {
           configuredChargeId > 0 &&
           /^P2P[A-Z]+$/.test(product.shortName)
         ) {
-          return { ...product, charges: [...(product.charges ?? []), fallbackCharge(product)] };
+          return {
+            ...product,
+            charges: [...(product.charges ?? []), fallbackCharge(product)],
+          };
         }
         return product;
       });
+  }
+
+  async listCharges(): Promise<FineractCharge[]> {
+    const response = await fetch(
+      `${this.baseUrl()}/charges?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: this.headers() },
+    );
+    if (!response.ok) throw this.unavailable('Không thể tải Fineract charges');
+    const data = (await response.json()) as
+      FineractChargeSummary[] | FineractListResponse<FineractChargeSummary>;
+    const charges = Array.isArray(data) ? data : (data.pageItems ?? []);
+    return charges.map((charge) => ({
+      active: charge.active,
+      amount: charge.amount,
+      chargeCalculationType: charge.chargeCalculationType?.value,
+      chargeTimeType: charge.chargeTimeType?.value,
+      currencyCode: charge.currency?.code,
+      id: String(charge.id),
+      name: charge.name,
+      penalty: charge.penalty,
+    }));
   }
 
   async createLoan(
@@ -1079,7 +1218,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       ]),
     };
     this.logger.log(
-      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
+      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId ? '[REDACTED]' : 'N/A'}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
     );
     return extracted;
   }
@@ -1182,7 +1321,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       ]),
     };
     this.logger.log(
-      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
+      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId ? '[REDACTED]' : 'N/A'}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
     );
     return extracted;
   }
@@ -1324,10 +1463,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         );
         if (response.status < 500) this.rejected();
       } catch (err) {
-        if (
-          err instanceof AppException
-        )
-          throw err;
+        if (err instanceof AppException) throw err;
         this.logger.error(
           `[RemoteEkycProvider] Network/fetch error on ${url} (Attempt ${attempt}/2):`,
           err instanceof Error ? err.stack : String(err),

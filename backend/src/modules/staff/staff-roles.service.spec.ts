@@ -1,0 +1,38 @@
+import { Model } from 'mongoose';
+import { StaffUser } from './schemas/staff-user.schema';
+import { StaffRolesService } from './staff-roles.service';
+
+function query<T>(value: T) {
+  return { exec: jest.fn().mockResolvedValue(value) };
+}
+
+describe('StaffRolesService', () => {
+  it('builds the catalog with per-role staff counts and permissions', async () => {
+    const aggregate = jest.fn().mockReturnValue(
+      query([
+        { _id: 'ADMIN', total: 2, active: 1 },
+        { _id: 'EMPLOYEE', total: 3, active: 3 },
+      ]),
+    );
+    const staffUsers = {
+      aggregate,
+    } as unknown as Model<StaffUser>;
+    const service = new StaffRolesService(staffUsers);
+
+    const catalog = await service.getRoleCatalog();
+
+    expect(catalog.roles).toHaveLength(2);
+    const admin = catalog.roles.find((role) => role.code === 'ADMIN');
+    expect(admin).toMatchObject({ staffCount: 2, activeStaffCount: 1 });
+    // The ADMIN permission matrix is derived from the shared staff constants.
+    expect(admin?.permissions).toContain('SYSTEM_CONFIG_MANAGE');
+    const employee = catalog.roles.find((role) => role.code === 'EMPLOYEE');
+    expect(employee?.permissions).not.toContain('SYSTEM_CONFIG_MANAGE');
+    expect(catalog.permissions.length).toBeGreaterThan(0);
+    expect(catalog.p2pRoles.map((role) => role.code)).toEqual([
+      'BORROWER',
+      'INVESTOR',
+      'LENDER',
+    ]);
+  });
+});

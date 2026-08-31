@@ -138,7 +138,14 @@ export const financeConstraints = {
 } as const;
 
 export function isApiUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[345][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  if (!value || typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  // Accepts Canonical TypeID (e.g. loan_01j...), Reference Code (LN-260829-...), or Legacy UUID
+  return (
+    /^[a-z][a-z0-9]{1,7}_[0-9a-z]{26}$/.test(trimmed) ||
+    /^[A-Z]{2,4}-\d{6}-[0-9A-Z]{6}$/.test(trimmed) ||
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[345][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(trimmed)
+  );
 }
 
 export type ApiLoanProduct = {
@@ -404,6 +411,12 @@ export const financeApi = {
   investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),
   marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
   notifications: () => request<ApiNotification[]>('/api/v1/notifications'),
+  markNotificationRead: (id: string) => request<{ count: number }>(`/api/v1/notifications/${id}/read`, {
+    method: 'PATCH',
+  }),
+  markAllNotificationsRead: () => request<{ count: number }>('/api/v1/notifications/read-all', {
+    method: 'PATCH',
+  }),
   payments: () => request<ApiPayment[]>('/api/v1/payments'),
   requestRepayment: (loanId: string, amount: number, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
     body: JSON.stringify({ amount, loanId, smartOtp, idempotencyKey }),

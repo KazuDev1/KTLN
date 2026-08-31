@@ -34,8 +34,8 @@ export function LoginForm() {
   } = useForm<LoginFormValues>({
     defaultValues: {
       email: "admin@p2p.local",
-      password: "@Test12345678",
-      remember: false,
+      password: "Admin123456789!",
+      remember: true,
     },
     resolver: zodResolver(loginSchema),
   });
@@ -95,7 +95,7 @@ export function LoginForm() {
       </div>
 
       <div className="relative overflow-hidden rounded-[1.6rem] border border-white/12 bg-white/[0.075] p-6 lg:p-7 shadow-[0_28px_88px_rgba(2,8,23,0.40)] backdrop-blur-2xl">
-          <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
         <div className="pointer-events-none absolute -right-20 -top-24 h-52 w-52 rounded-full bg-primary/20 blur-3xl" />
 
         <div className="absolute right-4 top-4 z-20">
@@ -121,7 +121,7 @@ export function LoginForm() {
             <h1 className="text-[1.75rem] lg:text-[1.9rem] font-semibold leading-tight tracking-normal text-white">
               {tAuth("title")}
             </h1>
-              <p className="text-sm leading-relaxed text-slate-400 lg:text-[15px]">
+            <p className="text-sm leading-relaxed text-slate-400 lg:text-[15px]">
               {tAuth("subtitle")}
             </p>
           </div>

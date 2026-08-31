@@ -69,19 +69,13 @@ import {
   type LoanAiInputSnapshot,
 } from './loan-ai-input';
 
-const DEV_DEBT_GROUP_POLICY = {
-  GROUP_1_MAX_DPD: 9,
-  GROUP_2_MAX_DPD: 90,
-  GROUP_3_MAX_DPD: 180,
-  GROUP_4_MAX_DPD: 360,
-};
+const DEV_DEBT_GROUP_THRESHOLDS = [9, 90, 180, 360];
 
 function determineDebtGroup(dpd: number): number {
-  if (dpd <= DEV_DEBT_GROUP_POLICY.GROUP_1_MAX_DPD) return 1;
-  if (dpd <= DEV_DEBT_GROUP_POLICY.GROUP_2_MAX_DPD) return 2;
-  if (dpd <= DEV_DEBT_GROUP_POLICY.GROUP_3_MAX_DPD) return 3;
-  if (dpd <= DEV_DEBT_GROUP_POLICY.GROUP_4_MAX_DPD) return 4;
-  return 5;
+  const index = DEV_DEBT_GROUP_THRESHOLDS.findIndex(
+    (threshold) => dpd <= threshold,
+  );
+  return index === -1 ? 5 : index + 1;
 }
 
 function calculateDaysPastDue(coreLoan: any): number {
@@ -122,16 +116,32 @@ function calculateDaysPastDue(coreLoan: any): number {
   return 0;
 }
 
+const MONTHLY_REPAYMENT_CODES = new Set([
+  'repaymentfrequency.periodmonths',
+  'repaymentfrequency.month',
+]);
+const MONTHLY_REPAYMENT_VALUES = new Set(['months', 'month']);
+
 function isMonthlyRepaymentFrequency(product: FineractLoanProduct): boolean {
   const code = product.repaymentFrequencyType?.code?.toLowerCase() ?? '';
   const value = product.repaymentFrequencyType?.value?.toLowerCase() ?? '';
-  return code === 'repaymentfrequency.periodmonths' || code === 'repaymentfrequency.month' || code.endsWith('.months') || value === 'months' || value === 'month';
+  return (
+    MONTHLY_REPAYMENT_CODES.has(code) ||
+    code.endsWith('.months') ||
+    MONTHLY_REPAYMENT_VALUES.has(value)
+  );
 }
+
+const MONTHLY_INTEREST_CODES = new Set(['interest.month']);
 
 function isMonthlyInterestFrequency(product: FineractLoanProduct): boolean {
   const code = product.interestRateFrequencyType?.code?.toLowerCase() ?? '';
   const value = product.interestRateFrequencyType?.value?.toLowerCase() ?? '';
-  return code === 'interest.month' || code.endsWith('.months') || value.includes('month');
+  return (
+    MONTHLY_INTEREST_CODES.has(code) ||
+    code.endsWith('.months') ||
+    value.includes('month')
+  );
 }
 
 function scheduleFeeAmount(schedule: FineractLoanSchedule): number {
@@ -139,13 +149,11 @@ function scheduleFeeAmount(schedule: FineractLoanSchedule): number {
     schedule.totalFeeChargesCharged,
     schedule.totalFeeChargesDue,
   ]
-    .filter((value): value is number => value != null)
-    .map((value) => Number(value) || 0);
-  if (summaryFees.length > 0) {
-    return Math.max(...summaryFees);
-  }
+    .filter((v): v is number => v != null)
+    .map(Number);
+  if (summaryFees.length > 0) return Math.max(...summaryFees);
   return (schedule.periods ?? []).reduce(
-    (total, period) => total + Number(period.feeChargesDue ?? 0),
+    (total, p) => total + Number(p.feeChargesDue ?? 0),
     0,
   );
 }
@@ -158,26 +166,20 @@ function scheduleTotalRepayment(
 ): number {
   const base = principal + interest;
   const expected = Number(schedule.totalRepaymentExpected ?? 0);
-  // Fineract normally includes disbursement fees in totalRepaymentExpected.
-  // If a connector returns the base total only, add the fee exactly once.
   return expected >= base + fees - 0.01 ? expected : base + fees;
 }
 
 function productChargesForSchedule(product: FineractLoanProduct) {
   return (product.charges ?? [])
-    .filter((charge) => charge.id != null && !charge.penalty)
-    .map((charge) => ({
-      chargeId: charge.id,
-      amount: Number(charge.amount ?? charge.amountOrPercentage ?? 0),
-      chargeTimeType: charge.chargeTimeType?.id,
-      chargeCalculationType: charge.chargeCalculationType?.id,
-      chargePaymentMode: charge.chargePaymentMode?.id,
+    .filter((c) => c.id != null && !c.penalty)
+    .map((c) => ({
+      chargeId: c.id,
+      amount: Number(c.amount ?? c.amountOrPercentage ?? 0),
+      chargeTimeType: c.chargeTimeType?.id,
+      chargeCalculationType: c.chargeCalculationType?.id,
+      chargePaymentMode: c.chargePaymentMode?.id,
     }))
-    .filter(
-      (charge) =>
-        charge.chargeTimeType != null &&
-        charge.chargeCalculationType != null,
-    );
+    .filter((c) => c.chargeTimeType != null && c.chargeCalculationType != null);
 }
 
 function platformFeeMetadata(product: FineractLoanProduct) {
@@ -187,17 +189,18 @@ function platformFeeMetadata(product: FineractLoanProduct) {
       item.name?.toLowerCase().includes('platform service fee'),
   );
   if (!charge) return undefined;
-  const calculationCode = charge.chargeCalculationType?.code?.toLowerCase() ?? '';
+  const calculationCode =
+    charge.chargeCalculationType?.code?.toLowerCase() ?? '';
   const timeCode = charge.chargeTimeType?.code?.toLowerCase() ?? '';
   return {
     name: charge.name ?? 'P2P Platform Service Fee',
     calculationType: calculationCode.includes('percent.of.amount')
       ? 'PERCENT_OF_AMOUNT'
-      : charge.chargeCalculationType?.code ?? 'PERCENT_OF_AMOUNT',
+      : (charge.chargeCalculationType?.code ?? 'PERCENT_OF_AMOUNT'),
     rate: Number(charge.amount ?? charge.amountOrPercentage ?? 0),
     chargeTime: timeCode.includes('disbursement')
       ? 'DISBURSEMENT'
-      : charge.chargeTimeType?.code ?? 'DISBURSEMENT',
+      : (charge.chargeTimeType?.code ?? 'DISBURSEMENT'),
     currency: charge.currency?.code ?? product.currency?.code,
   };
 }
@@ -253,22 +256,31 @@ export class LoanService {
     if (!product.transactionProcessingStrategyCode) {
       throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID);
     }
-    if (product.repaymentFrequencyType?.id == null ||
-        product.interestRateFrequencyType?.id == null ||
-        product.amortizationType?.id == null ||
-        product.interestType?.id == null ||
-        product.interestCalculationPeriodType?.id == null) {
+    if (
+      product.repaymentFrequencyType?.id == null ||
+      product.interestRateFrequencyType?.id == null ||
+      product.amortizationType?.id == null ||
+      product.interestType?.id == null ||
+      product.interestCalculationPeriodType?.id == null
+    ) {
       throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID);
     }
 
     const principal = Number(loan.amount.toString());
     const acceptedRate = Number(loan.acceptedInterestRatePerPeriod.toString());
-    const expectedDisbursementDate = this.canonicalExpectedDisbursementDate(loan);
-    const submittedOnDate = this.canonicalSubmittedOnDate(expectedDisbursementDate);
+    const expectedDisbursementDate =
+      this.canonicalExpectedDisbursementDate(loan);
+    const submittedOnDate = this.canonicalSubmittedOnDate(
+      expectedDisbursementDate,
+      client,
+    );
     const expectedNumberOfRepayments = isMonthlyRepaymentFrequency(product)
       ? loan.termMonths / product.repaymentEvery
       : product.numberOfRepayments;
-    if (!Number.isInteger(expectedNumberOfRepayments) || expectedNumberOfRepayments <= 0) {
+    if (
+      !Number.isInteger(expectedNumberOfRepayments) ||
+      expectedNumberOfRepayments <= 0
+    ) {
       throw new AppException(ErrorCode.LOAN_TERM_INVALID, {
         message: 'Term is not a valid multiple of repaymentEvery',
       });
@@ -311,10 +323,27 @@ export class LoanService {
     return date.toISOString().slice(0, 10);
   }
 
-  private canonicalSubmittedOnDate(expectedDisbursementDate: string): string {
+  private canonicalSubmittedOnDate(
+    expectedDisbursementDate: string,
+    client?: FineractClient,
+  ): string {
     const date = new Date(`${expectedDisbursementDate}T00:00:00.000Z`);
     date.setUTCDate(date.getUTCDate() - 1);
-    return date.toISOString().slice(0, 10);
+    const calculatedSubmitted = date.toISOString().slice(0, 10);
+
+    let minAllowedDate = new Date().toISOString().slice(0, 10);
+    if (
+      client?.activationDate &&
+      Array.isArray(client.activationDate) &&
+      client.activationDate.length >= 3
+    ) {
+      const [y, m, d] = client.activationDate;
+      minAllowedDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    return calculatedSubmitted < minAllowedDate
+      ? minAllowedDate
+      : calculatedSubmitted;
   }
 
   private async getEffectiveBorrowingLimit(
@@ -326,34 +355,21 @@ export class LoanService {
     }
 
     const creditProfile = await this.creditScore.getCreditProfile(borrowerId);
-    if (!creditProfile.band) throw new AppException(ErrorCode.CREDIT_SCORE_INVALID);
-    const effectiveMinPrincipal = product.minPrincipal;
-    const effectiveMaxPrincipal = Math.min(product.maxPrincipal, creditProfile.maxLoanAmount);
+    if (!creditProfile.band)
+      throw new AppException(ErrorCode.CREDIT_SCORE_INVALID);
+    const effectiveMaxPrincipal = Math.min(
+      product.maxPrincipal,
+      creditProfile.maxLoanAmount,
+    );
 
     return {
       creditScore: creditProfile.score,
       borrowerMinPrincipal: product.minPrincipal,
       borrowerMaxPrincipal: creditProfile.maxLoanAmount,
-      effectiveMinPrincipal,
+      effectiveMinPrincipal: product.minPrincipal,
       effectiveMaxPrincipal,
-      eligibleForProduct: effectiveMinPrincipal <= effectiveMaxPrincipal,
+      eligibleForProduct: product.minPrincipal <= effectiveMaxPrincipal,
     };
-  }
-
-  private throwAmountOutsideEligibleLimit(limit: {
-    creditScore: number;
-    borrowerMaxPrincipal: number;
-    effectiveMinPrincipal: number;
-    effectiveMaxPrincipal: number;
-  }, requestedAmount: number, productMaxPrincipal: number): never {
-    throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
-      details: {
-        requestedAmount,
-        creditLimit: limit.borrowerMaxPrincipal,
-        productLimit: productMaxPrincipal,
-        effectiveLimit: limit.effectiveMaxPrincipal,
-      },
-    });
   }
 
   private async validateLoanInput(
@@ -398,7 +414,14 @@ export class LoanService {
       input.amount < effectiveLimit.effectiveMinPrincipal ||
       input.amount > effectiveLimit.effectiveMaxPrincipal
     ) {
-      this.throwAmountOutsideEligibleLimit(effectiveLimit, input.amount, product.maxPrincipal!);
+      throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+        details: {
+          requestedAmount: input.amount,
+          creditLimit: effectiveLimit.borrowerMaxPrincipal,
+          productLimit: product.maxPrincipal!,
+          effectiveLimit: effectiveLimit.effectiveMaxPrincipal,
+        },
+      });
     }
 
     if (
@@ -493,7 +516,10 @@ export class LoanService {
   }
 
   async createDraft(borrowerId: string, input: CreateLoanDto) {
-    const { product, loanData } = await this.validateLoanInput(borrowerId, input);
+    const { product, loanData } = await this.validateLoanInput(
+      borrowerId,
+      input,
+    );
     let draftPreview: RepaymentPreviewResponse | null = null;
 
     // A final submission may carry the stateless preview fingerprint. Validate
@@ -564,7 +590,11 @@ export class LoanService {
       if (error?.code === 11000 && fingerprint) {
         const concurrent = await findExistingByFingerprint();
         if (concurrent && isIdempotentlyReusable(concurrent.status)) {
-          logCreateDecision(concurrent, 'REUSE', concurrent.id ?? concurrent._id);
+          logCreateDecision(
+            concurrent,
+            'REUSE',
+            concurrent.id ?? concurrent._id,
+          );
           return concurrent;
         }
 
@@ -581,7 +611,11 @@ export class LoanService {
               ? { ...draftPreview, currency: product.currency?.code ?? 'VND' }
               : null,
           });
-          logCreateDecision(concurrent, 'CREATE_NEW', created?.id ?? created?._id);
+          logCreateDecision(
+            concurrent,
+            'CREATE_NEW',
+            created?.id ?? created?._id,
+          );
           return created;
         }
       }
@@ -593,7 +627,10 @@ export class LoanService {
     borrowerId: string,
     input: CreateLoanDto,
   ): Promise<RepaymentPreviewResponse> {
-    const { product, loanData } = await this.validateLoanInput(borrowerId, input);
+    const { product, loanData } = await this.validateLoanInput(
+      borrowerId,
+      input,
+    );
     const client = await this.fineract.findClient(borrowerId);
     if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
 
@@ -652,7 +689,8 @@ export class LoanService {
       loan.applicationSignatureStatus !== 'SIGNED' ||
       !signedApplicationContract ||
       !loan.currentApplicationContractVersion ||
-      signedApplicationContract.version !== loan.currentApplicationContractVersion
+      signedApplicationContract.version !==
+        loan.currentApplicationContractVersion
     ) {
       throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
     }
@@ -689,7 +727,9 @@ export class LoanService {
       throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE);
     }
 
-    const canonicalPurposeCategory = purposeCategoryForLoanProduct(product.shortName);
+    const canonicalPurposeCategory = purposeCategoryForLoanProduct(
+      product.shortName,
+    );
     if (!canonicalPurposeCategory) {
       throw new AppException(ErrorCode.LOAN_PRODUCT_PURPOSE_UNMAPPED, {
         details: { productShortName: product.shortName },
@@ -724,7 +764,14 @@ export class LoanService {
       principal < effectiveLimit.effectiveMinPrincipal ||
       principal > effectiveLimit.effectiveMaxPrincipal
     ) {
-      this.throwAmountOutsideEligibleLimit(effectiveLimit, principal, product.maxPrincipal!);
+      throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+        details: {
+          requestedAmount: principal,
+          creditLimit: effectiveLimit.borrowerMaxPrincipal,
+          productLimit: product.maxPrincipal!,
+          effectiveLimit: effectiveLimit.effectiveMaxPrincipal,
+        },
+      });
     }
 
     const acceptedRate = Number(loan.acceptedInterestRatePerPeriod.toString());
@@ -735,7 +782,8 @@ export class LoanService {
       acceptedRate > product.maxInterestRatePerPeriod
     ) {
       throw new AppException(ErrorCode.LOAN_PREVIEW_STALE, {
-        message: 'Product interest rate limits have changed. Re-preview required.',
+        message:
+          'Product interest rate limits have changed. Re-preview required.',
       });
     }
 
@@ -765,12 +813,17 @@ export class LoanService {
       annualRate *= 12;
     }
 
-    const scheduleInput = this.buildFineractScheduleInput(loan, product, client);
+    const scheduleInput = this.buildFineractScheduleInput(
+      loan,
+      product,
+      client,
+    );
     // Keep the validation above as an explicit submit-time guard, while the
     // canonical builder remains the sole owner of the actual Fineract mapping.
     expectedNumberOfRepayments = scheduleInput.numberOfRepayments;
     const expectedDisbursementDate = scheduleInput.expectedDisbursementDate;
-    const scheduleResponse = await this.fineract.calculateLoanSchedule(scheduleInput);
+    const scheduleResponse =
+      await this.fineract.calculateLoanSchedule(scheduleInput);
 
     const installments = (scheduleResponse.periods || [])
       .filter((p) => p.period && p.period > 0)
@@ -844,9 +897,13 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
     }
 
-    const signedTerms = signedApplicationContract.termsSnapshot as Record<string, unknown>;
+    const signedTerms = signedApplicationContract.termsSnapshot as Record<
+      string,
+      unknown
+    >;
     if (
-      signedApplicationContract.previewFingerprint !== input.previewFingerprint ||
+      signedApplicationContract.previewFingerprint !==
+        input.previewFingerprint ||
       Number(signedTerms.amount) !== principal ||
       Number(signedTerms.termMonths) !== loan.termMonths ||
       Number(signedTerms.annualInterestRate) !== annualRate
@@ -872,11 +929,16 @@ export class LoanService {
           productInterestType: product.interestType?.code ?? '',
           productRepaymentEvery: product.repaymentEvery,
           productRepaymentFrequencyType: product.repaymentFrequencyType.code,
-          acceptedPlatformFee: toDecimal128(scheduleFeeAmount(scheduleResponse), 4),
+          acceptedPlatformFee: toDecimal128(
+            scheduleFeeAmount(scheduleResponse),
+            4,
+          ),
           acceptedRepaymentPreview: {
             source: 'FINERACT',
             fingerprint: currentFingerprint,
-            totalPrincipal: Number(scheduleResponse.totalPrincipalExpected || principal),
+            totalPrincipal: Number(
+              scheduleResponse.totalPrincipalExpected || principal,
+            ),
             totalInterest: Number(scheduleResponse.totalInterestCharged || 0),
             platformFee: scheduleFeeAmount(scheduleResponse),
             totalFees: scheduleFeeAmount(scheduleResponse),
@@ -1054,7 +1116,9 @@ export class LoanService {
       this.config?.get<string>('integrations.creditScoringProvider') ??
       'development';
     if (provider !== 'http') return true;
-    return Boolean(loan.aiModelVersion) && loan.aiModelVersion !== 'dev-mock-v1';
+    return (
+      Boolean(loan.aiModelVersion) && loan.aiModelVersion !== 'dev-mock-v1'
+    );
   }
 
   private shouldRescoreLegacyMock(loan: Loan): boolean {
@@ -1085,9 +1149,10 @@ export class LoanService {
           .exec(),
       ]);
       if (!borrower?.dateOfBirth && this.ekycService) {
-        const restored = await this.ekycService.ensureApprovedDateOfBirthProjection(
-          loan.borrowerId,
-        );
+        const restored =
+          await this.ekycService.ensureApprovedDateOfBirthProjection(
+            loan.borrowerId,
+          );
         if (restored) {
           borrower = await this.users
             .findOne({ id: loan.borrowerId })
@@ -1101,7 +1166,10 @@ export class LoanService {
         profile,
         borrower,
       );
-      const aiResponse = await this.creditScoring.scoreLoan(loanPublicId, input);
+      const aiResponse = await this.creditScoring.scoreLoan(
+        loanPublicId,
+        input,
+      );
 
       await this.loans.findByIdAndUpdate(loanStorageId, {
         $set: {
@@ -1166,7 +1234,10 @@ export class LoanService {
     loan: Loan,
     profile: any,
     borrower: any,
-  ): Promise<{ input: LoanRiskPredictionInput; snapshot: LoanAiInputSnapshot }> {
+  ): Promise<{
+    input: LoanRiskPredictionInput;
+    snapshot: LoanAiInputSnapshot;
+  }> {
     const monthlyIncome = this.toReviewNumber(profile?.monthlyIncome);
     const loanAmount = this.toReviewNumber(loan.amount);
     const annualRate = this.toReviewNumber(loan.annualInterestRate);
@@ -1246,11 +1317,12 @@ export class LoanService {
     }
     const loanPercentIncome =
       monthlyIncome && loanAmount ? loanAmount / (monthlyIncome * 12) : null;
-    if (loanPercentIncome !== null && (
-      !Number.isFinite(loanPercentIncome) ||
-      loanPercentIncome <= 0 ||
-      loanPercentIncome > 1
-    )) {
+    if (
+      loanPercentIncome !== null &&
+      (!Number.isFinite(loanPercentIncome) ||
+        loanPercentIncome <= 0 ||
+        loanPercentIncome > 1)
+    ) {
       missingInputs.push(
         aiInputDiagnostic('loan_percent_income', 'DERIVED', 'invalid'),
       );
@@ -1287,15 +1359,36 @@ export class LoanService {
         capturedAt: new Date(),
         features: {
           person_age: { value: input.personAge, source: 'EKYC_VERIFIED_DOB' },
-          person_income: { value: input.personIncomeMonthlyVnd, source: 'USER_DECLARED' },
-          person_home_ownership: { value: input.personHomeOwnership, source: 'USER_DECLARED' },
-          person_emp_length: { value: input.personEmploymentLengthYears, source: 'USER_DECLARED' },
+          person_income: {
+            value: input.personIncomeMonthlyVnd,
+            source: 'USER_DECLARED',
+          },
+          person_home_ownership: {
+            value: input.personHomeOwnership,
+            source: 'USER_DECLARED',
+          },
+          person_emp_length: {
+            value: input.personEmploymentLengthYears,
+            source: 'USER_DECLARED',
+          },
           loan_intent: { value: input.loanIntent, source: 'LOAN_APPLICATION' },
           loan_amnt: { value: input.loanAmountVnd, source: 'LOAN_FINAL_TERMS' },
-          loan_int_rate: { value: input.loanAnnualInterestRate, source: 'LOAN_FINAL_TERMS' },
-          cb_person_default_on_file: { value: 'N', source: 'SYSTEM_ASSUMPTION' },
-          cb_person_cred_hist_length: { value: input.creditHistoryLengthYears, source: creditHistory.source },
-          loan_percent_income: { value: input.loanPercentIncome, source: 'RUNTIME_DERIVED' },
+          loan_int_rate: {
+            value: input.loanAnnualInterestRate,
+            source: 'LOAN_FINAL_TERMS',
+          },
+          cb_person_default_on_file: {
+            value: 'N',
+            source: 'SYSTEM_ASSUMPTION',
+          },
+          cb_person_cred_hist_length: {
+            value: input.creditHistoryLengthYears,
+            source: creditHistory.source,
+          },
+          loan_percent_income: {
+            value: input.loanPercentIncome,
+            source: 'RUNTIME_DERIVED',
+          },
         },
       },
     };
@@ -1339,9 +1432,14 @@ export class LoanService {
     draftId: string,
   ): Promise<RepaymentPreviewResponse> {
     const loan = await this.loans.findOne({ id: draftId, borrowerId });
-    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND, { message: 'Loan draft not found' });
+    if (!loan)
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND, {
+        message: 'Loan draft not found',
+      });
     if (loan.status !== 'DRAFT')
-      throw new AppException(ErrorCode.LOAN_NOT_DRAFT, { message: 'Can only preview DRAFT loans' });
+      throw new AppException(ErrorCode.LOAN_NOT_DRAFT, {
+        message: 'Can only preview DRAFT loans',
+      });
 
     const client = await this.fineract.findClient(borrowerId);
     if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
@@ -1363,11 +1461,16 @@ export class LoanService {
     client: FineractClient,
     draftId: string | null,
   ): Promise<RepaymentPreviewResponse> {
-    const scheduleInput = this.buildFineractScheduleInput(loan, product, client);
+    const scheduleInput = this.buildFineractScheduleInput(
+      loan,
+      product,
+      client,
+    );
     const principal = scheduleInput.principal;
     const expectedDisbursementDate = scheduleInput.expectedDisbursementDate;
     const expectedNumberOfRepayments = scheduleInput.numberOfRepayments;
-    const scheduleResponse = await this.fineract.calculateLoanSchedule(scheduleInput);
+    const scheduleResponse =
+      await this.fineract.calculateLoanSchedule(scheduleInput);
 
     const installments = (scheduleResponse.periods || [])
       .filter((p) => p.period && p.period > 0)
@@ -1428,7 +1531,8 @@ export class LoanService {
       },
     };
 
-    const interestTypeCode = product.interestType?.code || loan.productInterestType || '';
+    const interestTypeCode =
+      product.interestType?.code || loan.productInterestType || '';
     let interestCalculationMethod = 'DECLINING_BALANCE';
     if (interestTypeCode.toLowerCase().includes('flat')) {
       interestCalculationMethod = 'FLAT';
@@ -1444,7 +1548,9 @@ export class LoanService {
       termMonths: loan.termMonths,
       repaymentFrequencyType: product.repaymentFrequencyType?.code || 'MONTHS',
       interestCalculationMethod,
-      totalPrincipal: Number(scheduleResponse.totalPrincipalExpected || principal),
+      totalPrincipal: Number(
+        scheduleResponse.totalPrincipalExpected || principal,
+      ),
       totalInterest,
       platformFee,
       totalFees: platformFee,
@@ -1529,7 +1635,8 @@ export class LoanService {
     else {
       const creditProfile = await this.creditScore.getCreditProfile(borrowerId);
       if (!creditProfile.band) reasons.push('CREDIT_SCORE_INVALID');
-      else if (creditProfile.maxLoanAmount <= 0) reasons.push('CREDIT_SCORE_INSUFFICIENT');
+      else if (creditProfile.maxLoanAmount <= 0)
+        reasons.push('CREDIT_SCORE_INSUFFICIENT');
     }
     return {
       eligible: reasons.length === 0,
@@ -1729,7 +1836,8 @@ export class LoanService {
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
         throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-          message: 'Core product currency does not match accepted loan currency',
+          message:
+            'Core product currency does not match accepted loan currency',
         });
       }
 
@@ -1745,7 +1853,8 @@ export class LoanService {
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
         throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-          message: 'Core product terms have changed incompatibly. Cannot provision accepted terms.',
+          message:
+            'Core product terms have changed incompatibly. Cannot provision accepted terms.',
         });
       }
 
@@ -2068,7 +2177,8 @@ export class LoanService {
       activeLoan.fineractDisbursementStatus = 'FAILED';
       await activeLoan.save();
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
-        message: 'Cannot verify final loan status in core banking after disbursement',
+        message:
+          'Cannot verify final loan status in core banking after disbursement',
       });
     }
 
@@ -2082,10 +2192,18 @@ export class LoanService {
 
     activeLoan.status = 'ACTIVE';
     activeLoan.fineractDisbursementStatus = 'DISBURSED';
-    const actualDisbursementParts = finalCoreLoan.timeline?.actualDisbursementDate;
-    if (Array.isArray(actualDisbursementParts) && actualDisbursementParts.length >= 3) {
+    const actualDisbursementParts =
+      finalCoreLoan.timeline?.actualDisbursementDate;
+    if (
+      Array.isArray(actualDisbursementParts) &&
+      actualDisbursementParts.length >= 3
+    ) {
       activeLoan.actualDisbursementDate = new Date(
-        Date.UTC(actualDisbursementParts[0], actualDisbursementParts[1] - 1, actualDisbursementParts[2]),
+        Date.UTC(
+          actualDisbursementParts[0],
+          actualDisbursementParts[1] - 1,
+          actualDisbursementParts[2],
+        ),
       );
     }
     activeLoan.outstandingPrincipal = toDecimal128(
@@ -2124,9 +2242,11 @@ export class LoanService {
 
     const skip = (page - 1) * limit;
     const baseItemsQuery: any = this.loans.find(filter);
-    const itemsQuery: any = (typeof baseItemsQuery?.select === 'function'
-      ? baseItemsQuery.select('-aiRiskScore -aiRiskLevel -aiRecommendation')
-      : baseItemsQuery)
+    const itemsQuery: any = (
+      typeof baseItemsQuery?.select === 'function'
+        ? baseItemsQuery.select('-aiRiskScore -aiRiskLevel -aiRecommendation')
+        : baseItemsQuery
+    )
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit);
@@ -2150,16 +2270,26 @@ export class LoanService {
     };
   }
 
-  private buildLoanApplicationEvidenceInput(loan: any): LoanApplicationEvidenceInput | null {
-    if (!loan?.id || !loan?.borrowerId || loan.amount == null || !loan.termMonths) {
+  private buildLoanApplicationEvidenceInput(
+    loan: any,
+  ): LoanApplicationEvidenceInput | null {
+    if (
+      !loan?.id ||
+      !loan?.borrowerId ||
+      loan.amount == null ||
+      !loan.termMonths
+    ) {
       return null;
     }
     const submittedAt = loan.submittedAt ?? loan.createdAt;
     if (!submittedAt) return null;
     const submittedDate = new Date(submittedAt);
     if (Number.isNaN(submittedDate.getTime())) return null;
-    const principalAmount = Math.round(Number(loan.amount?.toString?.() ?? loan.amount));
-    if (!Number.isSafeInteger(principalAmount) || principalAmount <= 0) return null;
+    const principalAmount = Math.round(
+      Number(loan.amount?.toString?.() ?? loan.amount),
+    );
+    if (!Number.isSafeInteger(principalAmount) || principalAmount <= 0)
+      return null;
     const currency = String(loan.currency ?? 'VND').toUpperCase();
     const toNumberOrNull = (value: unknown) => {
       const number = Number(value);
@@ -2198,9 +2328,7 @@ export class LoanService {
         installments: Array.isArray(preview.installments)
           ? preview.installments.map((installment: any) => ({
               dueDate: toDateOrNull(installment?.dueDate),
-              installmentNumber: toNumberOrNull(
-                installment?.installmentNumber,
-              ),
+              installmentNumber: toNumberOrNull(installment?.installmentNumber),
               interest: toNumberOrNull(installment?.interest),
               principal: toNumberOrNull(installment?.principal),
               total: toNumberOrNull(installment?.total),
@@ -2285,7 +2413,8 @@ export class LoanService {
       blockchainLastError: null,
     });
     try {
-      const result = await this.blockchain.recordLoanApplicationSubmitted(input);
+      const result =
+        await this.blockchain.recordLoanApplicationSubmitted(input);
       const update: Record<string, unknown> = {
         blockchainStatus: result.status,
         blockchainEventId: result.eventId,
@@ -2293,7 +2422,8 @@ export class LoanService {
       };
       if (result.transactionId) update.blockchainTxId = result.transactionId;
       if (result.blockNumber) update.blockchainBlockNumber = result.blockNumber;
-      if (result.recordedAt) update.blockchainRecordedAt = new Date(result.recordedAt);
+      if (result.recordedAt)
+        update.blockchainRecordedAt = new Date(result.recordedAt);
       return (await executeUpdate(update)) ?? loan;
     } catch (error: unknown) {
       // Never persist a gateway error body: it may include implementation
@@ -2302,11 +2432,13 @@ export class LoanService {
       this.logger.error(
         `Blockchain evidence recording failed for loan ${input.loanId}: ${failureCode}`,
       );
-      return (await executeUpdate({
-        blockchainStatus: 'FAILED',
-        blockchainEventId: eventId,
-        blockchainLastError: failureCode,
-      })) ?? loan;
+      return (
+        (await executeUpdate({
+          blockchainStatus: 'FAILED',
+          blockchainEventId: eventId,
+          blockchainLastError: failureCode,
+        })) ?? loan
+      );
     }
   }
 
@@ -2350,10 +2482,7 @@ export class LoanService {
       // temporary Fineract product-list outage must not hide loan details.
     }
 
-    const publicLoan =
-      typeof (loan as any).toJSON === 'function'
-        ? (loan as any).toJSON()
-        : loan;
+    const publicLoan = typeof loan.toJSON === 'function' ? loan.toJSON() : loan;
     return { ...publicLoan, loanProductName };
   }
 
@@ -2569,16 +2698,20 @@ export class LoanService {
 
   private reviewRating(score: number | null): string | null {
     if (score === null) return null;
-    return P2P_CREDIT_BANDS.find(
-      (band) => score >= band.minimumScore && score <= band.maximumScore,
-    )?.rating ?? null;
+    return (
+      P2P_CREDIT_BANDS.find(
+        (band) => score >= band.minimumScore && score <= band.maximumScore,
+      )?.rating ?? null
+    );
   }
 
   private async mapReviewItems(
     loans: any[],
     productNames = new Map<string, string | null>(),
   ): Promise<StaffLoanReviewListItem[]> {
-    const borrowerIds = [...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean))];
+    const borrowerIds = [
+      ...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean)),
+    ];
     const [users, profiles] = await Promise.all([
       borrowerIds.length
         ? this.users
@@ -2596,7 +2729,9 @@ export class LoanService {
         : Promise.resolve([]),
     ]);
     const userById = new Map(users.map((user: any) => [user.id, user]));
-    const profileByUserId = new Map(profiles.map((profile: any) => [profile.userId, profile]));
+    const profileByUserId = new Map(
+      profiles.map((profile: any) => [profile.userId, profile]),
+    );
 
     return loans.map((loan) => {
       const user = userById.get(loan.borrowerId);
@@ -2604,6 +2739,7 @@ export class LoanService {
       const creditScore = this.toReviewNumber(profile?.creditScore);
       return {
         id: String(loan.id),
+        referenceCode: loan.referenceCode ?? null,
         borrower: {
           id: String(loan.borrowerId),
           fullName: user?.fullName ?? '—',
@@ -2665,7 +2801,9 @@ export class LoanService {
       filter.submittedAt = submittedAt;
     }
     if (query.search?.trim()) {
-      const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = query.search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const matchingUsers = await this.users
         .find({ fullName: { $regex: escaped, $options: 'i' } })
         .select('id')
@@ -2677,14 +2815,20 @@ export class LoanService {
       ];
     }
     if (query.creditRating) {
-      const band = P2P_CREDIT_BANDS.find((item) => item.rating === query.creditRating);
+      const band = P2P_CREDIT_BANDS.find(
+        (item) => item.rating === query.creditRating,
+      );
       if (band) {
         const matchingProfiles = await this.borrowerProfiles
-          .find({ creditScore: { $gte: band.minimumScore, $lte: band.maximumScore } })
+          .find({
+            creditScore: { $gte: band.minimumScore, $lte: band.maximumScore },
+          })
           .select('userId')
           .lean()
           .exec();
-        filter.borrowerId = { $in: matchingProfiles.map((profile: any) => profile.userId) };
+        filter.borrowerId = {
+          $in: matchingProfiles.map((profile: any) => profile.userId),
+        };
       }
     }
     const sortField = query.sortBy ?? 'submittedAt';
@@ -2694,13 +2838,17 @@ export class LoanService {
       .select(
         'id borrowerId amount currency termMonths purpose loanProductId status aiScoringStatus aiRiskScore aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt',
       );
-    if (typeof reviewQuery.sort === 'function') reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
-    if (typeof reviewQuery.skip === 'function') reviewQuery.skip((page - 1) * limit);
+    if (typeof reviewQuery.sort === 'function')
+      reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
+    if (typeof reviewQuery.skip === 'function')
+      reviewQuery.skip((page - 1) * limit);
     if (typeof reviewQuery.limit === 'function') reviewQuery.limit(limit);
     if (typeof reviewQuery.lean === 'function') reviewQuery.lean();
-    const reviewExecution = typeof reviewQuery.exec === 'function' ? reviewQuery.exec() : reviewQuery;
+    const reviewExecution =
+      typeof reviewQuery.exec === 'function' ? reviewQuery.exec() : reviewQuery;
     const countQuery: any = this.loans.countDocuments(filter);
-    const countExecution = typeof countQuery?.exec === 'function' ? countQuery.exec() : countQuery;
+    const countExecution =
+      typeof countQuery?.exec === 'function' ? countQuery.exec() : countQuery;
     const [total, loans, products] = await Promise.all([
       countExecution,
       reviewExecution,
@@ -2713,7 +2861,9 @@ export class LoanService {
     );
     let items = await this.mapReviewItems(loans, productNames);
     if (query.creditRating) {
-      items = items.filter((item) => item.borrower.creditRating === query.creditRating);
+      items = items.filter(
+        (item) => item.borrower.creditRating === query.creditRating,
+      );
     }
     return {
       items,
@@ -2723,7 +2873,10 @@ export class LoanService {
       totalPages: Math.ceil(total / limit),
       productOptions: products
         .filter((product) => product.id != null)
-        .map((product) => ({ id: Number(product.id), name: product.name ?? `#${product.id}` })),
+        .map((product) => ({
+          id: Number(product.id),
+          name: product.name ?? `#${product.id}`,
+        })),
     };
   }
 
@@ -2734,20 +2887,33 @@ export class LoanService {
         const countQuery: any = this.loans.countDocuments({
           status: status as Loan['status'],
         });
-        const count = typeof countQuery?.exec === 'function'
-          ? await countQuery.exec()
-          : await countQuery;
+        const count =
+          typeof countQuery?.exec === 'function'
+            ? await countQuery.exec()
+            : await countQuery;
         return [status, Number(count) || 0] as const;
       }),
     );
-    return Object.fromEntries(totals) as Record<(typeof statuses)[number], number>;
+    return Object.fromEntries(totals) as Record<
+      (typeof statuses)[number],
+      number
+    >;
   }
 
   async getLoanReviewDetail(loanId: string): Promise<StaffLoanReviewDetail> {
     const loan = await this.loans.findOne({ id: loanId }).lean().exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     const decisionUserId = loan.approvedBy ?? loan.rejectedBy;
-    const [items, products, legacyEkyc, secureEkyc, borrower, borrowerProfile, decisionUser, supportingDocuments] = await Promise.all([
+    const [
+      items,
+      products,
+      legacyEkyc,
+      secureEkyc,
+      borrower,
+      borrowerProfile,
+      decisionUser,
+      supportingDocuments,
+    ] = await Promise.all([
       this.mapReviewItems([loan]),
       Promise.resolve()
         .then(() => this.fineract.listLoanProducts())
@@ -2784,20 +2950,28 @@ export class LoanService {
         : Promise.resolve([]),
     ]);
     const item = items[0];
-    const decisionActorName = decisionUser?.fullName || decisionUser?.email || null;
+    const decisionActorName =
+      decisionUser?.fullName || decisionUser?.email || null;
     const acceptedPreview = (loan.acceptedRepaymentPreview ?? null) as any;
-    const product = products.find((entry) => String(entry.id) === String(loan.loanProductId));
+    const product = products.find(
+      (entry) => String(entry.id) === String(loan.loanProductId),
+    );
     const preview = acceptedPreview
       ? {
           source: 'FINERACT' as const,
           fingerprint: acceptedPreview.fingerprint ?? null,
           totalPrincipal: this.toReviewNumber(acceptedPreview.totalPrincipal),
           totalInterest: this.toReviewNumber(acceptedPreview.totalInterest),
-          platformFee: this.toReviewNumber(acceptedPreview.platformFee) ?? this.toReviewNumber(loan.acceptedPlatformFee) ?? 0,
+          platformFee:
+            this.toReviewNumber(acceptedPreview.platformFee) ??
+            this.toReviewNumber(loan.acceptedPlatformFee) ??
+            0,
           totalFees: this.toReviewNumber(acceptedPreview.totalFees),
           totalCost: this.toReviewNumber(acceptedPreview.totalCost),
           totalRepayment: this.toReviewNumber(acceptedPreview.totalRepayment),
-          installments: Array.isArray(acceptedPreview.installments) ? acceptedPreview.installments : [],
+          installments: Array.isArray(acceptedPreview.installments)
+            ? acceptedPreview.installments
+            : [],
         }
       : null;
     return {
@@ -2807,10 +2981,13 @@ export class LoanService {
         currency: loan.currency ?? item.currency,
         termMonths: item.termMonths,
         annualInterestRate: this.toReviewNumber(loan.annualInterestRate) ?? 0,
-        interestRatePerPeriod: this.toReviewNumber(loan.acceptedInterestRatePerPeriod),
+        interestRatePerPeriod: this.toReviewNumber(
+          loan.acceptedInterestRatePerPeriod,
+        ),
         repaymentEvery: loan.productRepaymentEvery ?? null,
         repaymentFrequencyType: loan.productRepaymentFrequencyType ?? null,
-        interestRateFrequencyType: loan.productInterestRateFrequencyType ?? null,
+        interestRateFrequencyType:
+          loan.productInterestRateFrequencyType ?? null,
         interestType: loan.productInterestType ?? null,
         amortizationType: loan.productAmortizationType ?? null,
         expectedNumberOfRepayments: loan.expectedNumberOfRepayments ?? null,
@@ -2823,7 +3000,8 @@ export class LoanService {
         phoneNumber: borrower?.phoneNumber ?? null,
         email: borrower?.email ?? null,
         dateOfBirth: borrower?.dateOfBirth ?? null,
-        address: secureEkyc?.currentAddress ?? secureEkyc?.permanentAddress ?? null,
+        address:
+          secureEkyc?.currentAddress ?? secureEkyc?.permanentAddress ?? null,
         employmentStatus: borrowerProfile?.employmentStatus ?? null,
         employerName: borrowerProfile?.employerName ?? null,
         monthlyIncome: this.toReviewNumber(borrowerProfile?.monthlyIncome),
@@ -2837,13 +3015,19 @@ export class LoanService {
             (band) => band.rating === item.borrower.creditRating,
           )?.maxLoanAmount ?? 0,
         debtGroup: item.borrower.debtGroup,
-        riskDataAvailable: item.borrower.debtGroup == null || item.borrower.debtGroup < 3,
+        riskDataAvailable:
+          item.borrower.debtGroup == null || item.borrower.debtGroup < 3,
       },
       ekyc: {
         profileId: secureEkyc?.id ?? legacyEkyc?.id ?? null,
-        status: secureEkyc?.status ?? legacyEkyc?.status ?? item.borrower.ekycStatus,
-        maskedCitizenId: secureEkyc?.citizenId ?? legacyEkyc?.citizenIdMasked ?? null,
-        fullName: secureEkyc?.fullName ?? legacyEkyc?.fullName ?? item.borrower.fullName,
+        status:
+          secureEkyc?.status ?? legacyEkyc?.status ?? item.borrower.ekycStatus,
+        maskedCitizenId:
+          secureEkyc?.citizenId ?? legacyEkyc?.citizenIdMasked ?? null,
+        fullName:
+          secureEkyc?.fullName ??
+          legacyEkyc?.fullName ??
+          item.borrower.fullName,
         approvedAt: secureEkyc?.approvedAt ?? null,
         livenessPassed: secureEkyc?.livenessPassed ?? null,
         faceMatchScore: secureEkyc?.faceMatchScore ?? null,
@@ -2885,14 +3069,23 @@ export class LoanService {
         recordedAt: loan.blockchainRecordedAt ?? null,
       },
       timeline: [
-        loan.submittedAt ?? loan.createdAt
-          ? { event: 'SUBMITTED' as const, occurredAt: loan.submittedAt ?? loan.createdAt }
+        (loan.submittedAt ?? loan.createdAt)
+          ? {
+              event: 'SUBMITTED' as const,
+              occurredAt: loan.submittedAt ?? loan.createdAt,
+            }
           : null,
         loan.aiScoredAt
-          ? { event: 'AI_SCORING_COMPLETED' as const, occurredAt: loan.aiScoredAt }
+          ? {
+              event: 'AI_SCORING_COMPLETED' as const,
+              occurredAt: loan.aiScoredAt,
+            }
           : null,
         loan.blockchainRecordedAt
-          ? { event: 'BLOCKCHAIN_EVIDENCE_RECORDED' as const, occurredAt: loan.blockchainRecordedAt }
+          ? {
+              event: 'BLOCKCHAIN_EVIDENCE_RECORDED' as const,
+              occurredAt: loan.blockchainRecordedAt,
+            }
           : null,
         loan.approvedAt
           ? { event: 'APPROVED' as const, occurredAt: loan.approvedAt }
@@ -2901,8 +3094,23 @@ export class LoanService {
           ? { event: 'REJECTED' as const, occurredAt: loan.rejectedAt }
           : null,
       ]
-        .filter((event): event is { event: 'SUBMITTED' | 'AI_SCORING_COMPLETED' | 'BLOCKCHAIN_EVIDENCE_RECORDED' | 'APPROVED' | 'REJECTED'; occurredAt: Date } => Boolean(event))
-        .sort((left, right) => left.occurredAt.getTime() - right.occurredAt.getTime()),
+        .filter(
+          (
+            event,
+          ): event is {
+            event:
+              | 'SUBMITTED'
+              | 'AI_SCORING_COMPLETED'
+              | 'BLOCKCHAIN_EVIDENCE_RECORDED'
+              | 'APPROVED'
+              | 'REJECTED';
+            occurredAt: Date;
+          } => Boolean(event),
+        )
+        .sort(
+          (left, right) =>
+            left.occurredAt.getTime() - right.occurredAt.getTime(),
+        ),
     };
   }
 
@@ -2928,13 +3136,18 @@ export class LoanService {
     try {
       await this.notifications.create(
         borrowerId,
-        decision === 'APPROVED' ? 'Khoản vay đã được duyệt' : 'Khoản vay đã bị từ chối',
+        decision === 'APPROVED'
+          ? 'Khoản vay đã được duyệt'
+          : 'Khoản vay đã bị từ chối',
         decision === 'APPROVED'
           ? 'Khoản vay của bạn đã được nhân viên phê duyệt.'
           : 'Khoản vay của bạn đã bị từ chối. Vui lòng xem lý do trong ứng dụng.',
       );
     } catch (error) {
-      this.logger.warn(`Unable to notify borrower ${borrowerId} after loan review`, error);
+      this.logger.warn(
+        `Unable to notify borrower ${borrowerId} after loan review`,
+        error,
+      );
     }
   }
 
@@ -2974,15 +3187,23 @@ export class LoanService {
         },
       });
     } catch (error) {
-      this.logger.warn(`Unable to write approval audit for loan ${loanId}`, error);
+      this.logger.warn(
+        `Unable to write approval audit for loan ${loanId}`,
+        error,
+      );
     }
     await this.notifyReviewDecision(loan.borrowerId, 'APPROVED');
 
     return loan;
   }
 
-  async rejectLoan(loanId: string, reviewerId: string, reason: string | RejectLoanDto) {
-    const normalizedReason = typeof reason === 'string' ? reason.trim() : reason?.reason?.trim();
+  async rejectLoan(
+    loanId: string,
+    reviewerId: string,
+    reason: string | RejectLoanDto,
+  ) {
+    const normalizedReason =
+      typeof reason === 'string' ? reason.trim() : reason?.reason?.trim();
     if (!normalizedReason || normalizedReason.length < 5) {
       throw new AppException(ErrorCode.LOAN_REJECTION_REASON_REQUIRED);
     }
@@ -3024,7 +3245,10 @@ export class LoanService {
         },
       });
     } catch (error) {
-      this.logger.warn(`Unable to write rejection audit for loan ${loanId}`, error);
+      this.logger.warn(
+        `Unable to write rejection audit for loan ${loanId}`,
+        error,
+      );
     }
     await this.notifyReviewDecision(loan.borrowerId, 'REJECTED');
 

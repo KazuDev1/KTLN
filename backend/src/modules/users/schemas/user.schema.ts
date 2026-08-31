@@ -14,9 +14,18 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({ collection: 'users', timestamps: true })
 export class User extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('usr'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ lowercase: true, trim: true, type: String })
   username!: string | null;
 

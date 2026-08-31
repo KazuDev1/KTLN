@@ -1,17 +1,27 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Plus, RefreshCw, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
+import { TableSkeleton } from "@/components/feedback/skeleton-presets";
 import { PageContainer } from "@/components/layout/page-container";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  ExportExcelButton,
+  FilterCard,
+  FilterSearch,
+  ImportExcelButton,
+  RefreshToolbarButton,
+} from "@/components/toolbar/filter-card";
 import { useAuth } from "@/features/auth/auth-context";
+import { exportToExcel } from "@/lib/export-excel";
+import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import {
   createStaffUser,
@@ -121,38 +131,69 @@ export function StaffManagement() {
 
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
 
+  const handleExport = () =>
+    exportToExcel(
+      "danh_sach_nhan_vien",
+      [t("columns.name"), t("columns.email"), t("columns.role"), t("columns.status"), t("columns.lastLogin")],
+      (data?.items ?? []).map((staff) => [
+        staff.fullName,
+        staff.email,
+        t(`roles.${staff.role}`),
+        t(`status.${staff.status}`),
+        staff.lastLoginAt ?? "",
+      ]),
+    );
+
+  const importHeaders = [t("form.fullName"), t("form.email"), t("form.initialPassword")];
+
+  const handleImport = async (rows: string[][]) => {
+    if (!accessToken) return { created: 0, failed: rows.length };
+    let created = 0;
+    let failed = 0;
+    for (const row of rows) {
+      const [fullName, email, initialPassword] = row;
+      if (!fullName || !email || !initialPassword) {
+        failed += 1;
+        continue;
+      }
+      try {
+        await createStaffUser(accessToken, { email, fullName, initialPassword, role: "EMPLOYEE" });
+        created += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    if (created) await load();
+    return { created, failed };
+  };
+
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
-      <Card className="shrink-0 border shadow-2xs">
-        <CardContent className="p-3.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                className="pl-9 h-9 text-sm"
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => { if (event.key === "Enter") { setPage(1); void load(); } }}
-                placeholder={t("search")}
-                value={search}
-              />
-            </div>
-            
-            <Button onClick={() => { setPage(1); void load(); }} type="button" variant="outline" className="h-9 text-sm">
-              {t("searchAction")}
-            </Button>
-            <div className="flex gap-2">
-              <Button onClick={() => setShowCreate((open) => !open)} className="h-9 text-sm gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t("create")}
-              </Button>
-              <Button disabled={loading} onClick={() => void load()} variant="outline" className="h-9 text-sm gap-1.5">
-                <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-                {t("refresh")}
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <FilterCard onSubmit={(event) => { event.preventDefault(); setPage(1); void load(); }}>
+        <FilterSearch
+          label={t("search")}
+          onChange={setSearch}
+          placeholder={t("search")}
+          value={search}
+        />
+        <Button size="sm" type="submit" variant="outline">
+          {t("searchAction")}
+        </Button>
+        <Button className="gap-1.5" onClick={() => setShowCreate((open) => !open)} size="sm" type="button">
+          <Plus className="h-3.5 w-3.5" />
+          {t("create")}
+        </Button>
+        <RefreshToolbarButton loading={loading} onClick={() => void load()} />
+        <ExportExcelButton disabled={loading || !data?.items.length} onClick={handleExport} />
+        <ImportExcelButton
+          entityLabel={t("title")}
+          onImport={handleImport}
+          sampleRow={["Nguyễn Văn A", "nguyenvana@fusiondream.tech", "MatKhau@123456"]}
+          templateFilename="mau_import_nhan_vien"
+          templateHeaders={importHeaders}
+          templateSheet="Nhân viên"
+        />
+      </FilterCard>
 
       {showCreate ? (
         <Card className="shrink-0 border shadow-xs">
@@ -192,7 +233,7 @@ export function StaffManagement() {
       ) : null}
 
       {error ? <ErrorState message={error} onAction={() => void load()} /> : null}
-      {loading ? <Card><CardContent className="p-6 text-sm text-muted-foreground">{t("loading")}</CardContent></Card> : null}
+      {loading ? <TableSkeleton rows={5} /> : null}
       {!loading && !error && !data?.items.length ? <EmptyState message={t("empty")} /> : null}
       {!loading && data?.items.length ? (
         <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
@@ -255,20 +296,24 @@ export function StaffManagement() {
               >
                 Trước
               </Button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <Button
-                  key={p}
-                  size="sm"
-                  variant={p === page ? "default" : "outline"}
-                  onClick={() => setPage(p)}
-                  className={cn(
-                    "h-8 min-w-8 px-2 text-xs font-medium",
-                    p === page ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-muted"
-                  )}
-                >
-                  {p}
-                </Button>
-              ))}
+              {getPaginationPages(page, totalPages).map((pageItem, idx) =>
+                typeof pageItem === "number" ? (
+                  <Button
+                    key={pageItem}
+                    size="sm"
+                    variant={pageItem === page ? "default" : "outline"}
+                    onClick={() => setPage(pageItem)}
+                    className={cn(
+                      "h-8 min-w-8 px-2 text-xs font-medium",
+                      pageItem === page ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-muted"
+                    )}
+                  >
+                    {pageItem}
+                  </Button>
+                ) : (
+                  <span key={`ellipsis-${idx}`} className="select-none px-1 text-xs text-muted-foreground">...</span>
+                )
+              )}
               <Button
                 size="sm"
                 variant="outline"

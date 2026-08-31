@@ -1,57 +1,42 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { SectionCard } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-
-interface AuditLogEntry {
-  id: string;
-  time: string;
-  user: string;
-  module: string;
-  action: string;
-  oldValue: string;
-  newValue: string;
-  status: "success" | "warning";
-}
-
-const recentChanges: AuditLogEntry[] = [
-  {
-    id: "1",
-    time: "2026-07-13 11:24",
-    user: "Mai Tran (Administrator)",
-    module: "Security",
-    action: "Update password minLength",
-    oldValue: "8",
-    newValue: "10",
-    status: "success",
-  },
-  {
-    id: "2",
-    time: "2026-07-12 15:10",
-    user: "Hoang Le (SecOps)",
-    module: "Authentication",
-    action: "Enable forced MFA",
-    oldValue: "false",
-    newValue: "true",
-    status: "success",
-  },
-  {
-    id: "3",
-    time: "2026-07-10 09:42",
-    user: "Linh Pham (SysAdmin)",
-    module: "General",
-    action: "Modify company Address",
-    oldValue: "Old Town Address",
-    newValue: "123 Financial District",
-    status: "success",
-  },
-];
+import { useAuth } from "@/features/auth/auth-context";
+import { getAuditLogs } from "@/features/audit-logs/services/audit-logs-api";
+import type { AuditLogEntry } from "@/features/audit-logs/types/audit-logs-types";
 
 export function AuditLogSection() {
   const t = useTranslations("settings");
+  const { accessToken } = useAuth();
+  const [entries, setEntries] = useState<AuditLogEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    if (!accessToken) return;
+    setLoading(true);
+    try {
+      const response = await getAuditLogs(accessToken, {
+        action: "SYSTEM_SETTINGS_UPDATED",
+        limit: 5,
+      });
+      setEntries(response.items);
+    } catch {
+      setEntries([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    // The request synchronizes this page with the current data.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
 
   return (
     <SectionCard
@@ -69,40 +54,42 @@ export function AuditLogSection() {
             <tr className="border-b border-border bg-muted/30">
               <th className="p-3 font-semibold text-muted-foreground">{t("auditLogs.columnTime")}</th>
               <th className="p-3 font-semibold text-muted-foreground">{t("auditLogs.columnUser")}</th>
-              <th className="p-3 font-semibold text-muted-foreground">{t("auditLogs.columnModule")}</th>
               <th className="p-3 font-semibold text-muted-foreground">{t("auditLogs.columnAction")}</th>
-              <th className="p-3 font-semibold text-muted-foreground">{t("auditLogs.columnOld")}</th>
-              <th className="p-3 font-semibold text-muted-foreground">{t("auditLogs.columnNew")}</th>
               <th className="p-3 font-semibold text-muted-foreground">{t("auditLogs.columnStatus")}</th>
             </tr>
           </thead>
           <tbody>
-            {recentChanges.map((log) => (
-              <tr key={log.id} className="border-b border-border last:border-0 hover:bg-muted/10 transition-colors">
-                <td className="p-3 font-mono">{log.time}</td>
-                <td className="p-3 font-medium">{log.user}</td>
-                <td className="p-3">{log.module}</td>
-                <td className="p-3">{log.action}</td>
-                <td className="p-3 font-mono max-w-28 truncate" title={log.oldValue}>
-                  {log.oldValue}
-                </td>
-                <td className="p-3 font-mono max-w-28 truncate" title={log.newValue}>
-                  {log.newValue}
-                </td>
-                <td className="p-3">
-                  <Badge
-                    className={
-                      log.status === "success"
-                        ? "bg-success/20 text-success border-success/30 hover:bg-success/20"
-                        : "bg-warning/20 text-warning border-warning/30 hover:bg-warning/20"
-                    }
-                    variant="outline"
-                  >
-                    {t("statusHealthy")}
-                  </Badge>
-                </td>
+            {loading ? (
+              <tr>
+                <td className="p-3 text-muted-foreground" colSpan={4}>…</td>
               </tr>
-            ))}
+            ) : entries.length ? (
+              entries.map((log) => (
+                <tr key={log.id} className="border-b border-border last:border-0 hover:bg-muted/10 transition-colors">
+                  <td className="p-3 font-mono whitespace-nowrap">
+                    {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(log.createdAt))}
+                  </td>
+                  <td className="p-3 font-medium">{log.actorName ?? log.actorKind}</td>
+                  <td className="p-3 font-mono">{log.action}</td>
+                  <td className="p-3">
+                    <Badge
+                      className={
+                        log.result === "SUCCESS"
+                          ? "bg-success/20 text-success border-success/30 hover:bg-success/20"
+                          : "bg-warning/20 text-warning border-warning/30 hover:bg-warning/20"
+                      }
+                      variant="outline"
+                    >
+                      {log.result}
+                    </Badge>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td className="p-3 text-muted-foreground" colSpan={4}>{t("auditLogs.emptyRecent")}</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

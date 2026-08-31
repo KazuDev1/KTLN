@@ -7,6 +7,7 @@ import {
   CreateIdentityUserInput,
   FineractClient,
   FineractClientApi,
+  FineractCharge,
   FineractLoanProduct,
   FineractSavingsAccount,
   FineractSavingsProduct,
@@ -213,8 +214,14 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(null);
   }
 
-  findClientByPhoneNumber(_phoneNumber: string): Promise<FineractClient | null> {
+  findClientByPhoneNumber(
+    _phoneNumber: string,
+  ): Promise<FineractClient | null> {
     return Promise.resolve(null);
+  }
+
+  listClients(): Promise<FineractClient[]> {
+    return Promise.resolve([...this.clients.values()]);
   }
 
   async verifySavingsAccountOwnership(
@@ -225,17 +232,23 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Boolean(account && account.clientId === clientId);
   }
 
-  async approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+  async approveSavingsAccount(
+    accountId: string,
+  ): Promise<FineractSavingsAccount> {
     const account = await this.getSavingsAccount(accountId);
-    if (!account) throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
+    if (!account)
+      throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
     const approved = { ...account, status: 'APPROVED' };
     this.replaceSavingsAccount(approved);
     return approved;
   }
 
-  async activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount> {
+  async activateSavingsAccount(
+    accountId: string,
+  ): Promise<FineractSavingsAccount> {
     const account = await this.getSavingsAccount(accountId);
-    if (!account) throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
+    if (!account)
+      throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
     const active = { ...account, active: true, status: 'ACTIVE' };
     this.replaceSavingsAccount(active);
     return active;
@@ -261,6 +274,10 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(this.savingsProducts);
   }
 
+  listSavingsAccounts(): Promise<FineractSavingsAccount[]> {
+    return Promise.resolve([...this.savingsAccounts.values()]);
+  }
+
   private replaceSavingsAccount(account: FineractSavingsAccount): void {
     for (const [key, current] of this.savingsAccounts.entries()) {
       if (current.id === account.id) {
@@ -274,10 +291,28 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(this.loanProducts);
   }
 
+  listCharges(): Promise<FineractCharge[]> {
+    return Promise.resolve([
+      {
+        active: true,
+        amount: 1,
+        chargeCalculationType: 'Percentage of amount',
+        chargeTimeType: 'Disbursement',
+        currencyCode: 'VND',
+        id: '1',
+        name: 'P2P Platform Service Fee',
+        penalty: false,
+      },
+    ]);
+  }
+
   async calculateLoanSchedule(input: any): Promise<any> {
     const fee = (input.charges ?? []).reduce((total: number, charge: any) => {
       if (Number(charge.chargeCalculationType) === 2) {
-        return total + Number(input.principal || 0) * Number(charge.amount || 0) / 100;
+        return (
+          total +
+          (Number(input.principal || 0) * Number(charge.amount || 0)) / 100
+        );
       }
       return total + Number(charge.amount || 0);
     }, 0);

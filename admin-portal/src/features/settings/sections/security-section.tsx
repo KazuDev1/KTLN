@@ -3,7 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { securitySchema } from "../schemas/settings-schemas";
 import { SecuritySettings } from "../types/settings-types";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { SectionCard } from "@/components/cards/section-card";
 import { SettingsSaveBar } from "../components/settings-save-bar";
 import { appToast } from "@/lib/toast";
+import { useSettingsSection } from "../hooks/use-settings-section";
 
 const defaultValues: SecuritySettings = {
   minLength: 8,
@@ -54,10 +55,15 @@ export function SecuritySection({ onDirtyChange }: SecuritySectionProps) {
     onDirtyChange(isDirty);
   }, [isDirty, onDirtyChange]);
 
+  const { save } = useSettingsSection<SecuritySettings>(
+    "security",
+    useCallback((value: SecuritySettings) => reset(value), [reset]),
+  );
+
   const onSubmit = async (data: SecuritySettings) => {
     setIsSaving(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await save(data);
       appToast.success({
         title: t("savedSuccess"),
         description: t("security.title"),

@@ -1,137 +1,67 @@
 {
-  "breadcrumbs": {
-    "administration": "Administration",
-    "auditLogs": "Audit Logs"
-  },
   "title": "Audit Logs",
-  "subtitle": "Monitor administrator activities and system configuration changes for compliance and security auditing.",
-  "actions": {
-    "refresh": "Refresh",
-    "exportCsv": "Export CSV",
-    "exportExcel": "Export Excel",
-    "viewDetails": "View Details"
-  },
-  "kpis": {
-    "todayActivities": "Today's Activities",
-    "criticalActions": "Critical Actions",
-    "failedOperations": "Failed Operations",
-    "activeAdmins": "Active Administrators"
-  },
-  "filters": {
-    "search": "Search user, resource or IP...",
-    "dateRange": "Date Range",
-    "user": "Administrator",
-    "module": "Module",
-    "actionType": "Action Type",
-    "severity": "Severity",
-    "status": "Status",
-    "ipAddress": "IP Address",
-    "clear": "Clear Filters",
-    "allUsers": "All Admins",
-    "allModules": "All Modules",
-    "allActions": "All Actions",
-    "allSeverities": "All Severities",
-    "allStatuses": "All Statuses",
-    "startDate": "Start date",
-    "endDate": "End date",
-    "to": "to",
-    "options": {
-      "users": {
-        "maiTran": "Mai Tran",
-        "hoangLe": "Hoang Le",
-        "linhPham": "Linh Pham",
-        "ngocVo": "Ngoc Vo",
-        "systemRiskEngine": "System Risk Engine"
-      },
-      "modules": {
-        "loans": "Loans",
-        "ekyc": "eKYC",
-        "settings": "Settings",
-        "users": "Users",
-        "riskEngine": "Risk Engine",
-        "permissions": "Permissions",
-        "transactions": "Transactions",
-        "system": "System",
-        "contracts": "Contracts",
-        "wallet": "Wallet"
-      },
-      "actions": {
-        "create": "Create",
-        "update": "Update",
-        "delete": "Delete",
-        "approve": "Approve",
-        "reject": "Reject",
-        "login": "Login",
-        "logout": "Logout",
-        "assign": "Assign",
-        "export": "Export",
-        "import": "Import",
-        "reset": "Reset",
-        "unlock": "Unlock",
-        "lock": "Lock",
-        "enable": "Enable",
-        "disable": "Disable"
-      }
-    }
-  },
+  "error": "Could not load audit logs. Please try again.",
   "columns": {
-    "timestamp": "Timestamp",
-    "administrator": "Administrator",
-    "module": "Module",
+    "timestamp": "Time",
+    "actor": "Actor",
+    "targetType": "Target type",
     "action": "Action",
-    "resource": "Resource",
-    "severity": "Severity",
-    "status": "Status",
-    "ipAddress": "IP Address",
-    "device": "Device",
-    "location": "Location",
-    "duration": "Duration",
+    "target": "Target",
+    "result": "Result",
     "actions": "Actions"
   },
-  "drawer": {
-    "title": "Audit Log Details",
-    "generalInfo": "General Information",
-    "userId": "User ID",
-    "sessionId": "Session ID",
-    "browser": "Browser",
-    "os": "Operating System",
-    "country": "Country",
-    "device": "Device",
-    "changeDetails": "Change Details",
-    "oldValue": "Old Value",
-    "newValue": "New Value",
-    "jsonPayload": "JSON Payload",
-    "requestPayload": "Request Payload",
-    "responsePayload": "Response Payload",
-    "timeline": "Activity Timeline",
-    "timelineRequested": "Action Requested",
-    "timelineValidated": "Validated",
-    "timelineExecuted": "Executed",
-    "timelineCompleted": "Completed",
-    "relatedInfo": "Related Information",
-    "affectedUser": "Affected User",
-    "affectedLoan": "Affected Loan",
-    "affectedTransaction": "Affected Transaction",
-    "affectedEkyc": "Affected eKYC",
-    "noChanges": "No configuration changes in this event.",
-    "noPayload": "No payload records available."
+  "result": {
+    "SUCCESS": "Success",
+    "FAILED": "Failed",
+    "SKIPPED": "Skipped"
   },
-  "severity": {
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "critical": "Critical"
+  "actorKind": {
+    "STAFF": "Staff",
+    "USER": "Customer",
+    "SYSTEM": "System",
+    "UNKNOWN": "Unknown"
+  },
+  "kpis": {
+    "todayCount": "Events today",
+    "totalEvents": "Matching events",
+    "failureCount": "Failed operations",
+    "activeActors": "Distinct actors"
+  },
+  "filters": {
+    "search": "Search action, target, correlation…",
+    "action": "Action contains",
+    "targetType": "Target type",
+    "result": "Result",
+    "allResults": "All results",
+    "dateRange": "Date range",
+    "startDate": "From date",
+    "endDate": "To date",
+    "to": "to",
+    "clear": "Clear filters"
+  },
+  "actions": {
+    "refresh": "Refresh",
+    "viewDetails": "Details"
   },
   "table": {
-    "title": "Admin activity trail",
-    "description": "Search and sort compliance logs by user, module, and severity.",
-    "exportInProgress": "{format} export in progress",
-    "synchronized": "Audit trail synchronized"
+    "title": "Audit trail",
+    "description": "Operational events recorded by the platform, newest first.",
+    "empty": "No audit entries match the current filters."
   },
-  "status": {
-    "Success": "Success",
-    "Failed": "Failed",
-    "Pending": "Pending",
-    "Cancelled": "Cancelled"
+  "pagination": {
+    "summary": "Page {page} of {totalPages} · {total} events",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "drawer": {
+    "title": "Audit entry",
+    "generalInfo": "General information",
+    "actorId": "Actor ID",
+    "actorEmail": "Actor email",
+    "actorKind": "Actor type",
+    "targetId": "Target ID",
+    "correlationId": "Correlation ID",
+    "metadata": "Metadata",
+    "metadataPayload": "Recorded metadata"
   }
 }

@@ -40,7 +40,9 @@ describe('loan application contract PDF', () => {
 
     const serialized = pdf.toString('ascii');
     expect(serialized.startsWith('%PDF-1.4')).toBe(true);
-    expect(serialized).toContain('/Count 3');
+    // Legal-contract template: parties + ĐIỀU 1-4 fill the first pages,
+    // then the 60-installment schedule paginates across the remaining pages.
+    expect(serialized).toContain('/Count 4');
     expect(sha256ContractPdf(pdf)).toMatch(/^[a-f0-9]{64}$/);
   });
 
@@ -123,8 +125,10 @@ describe('loan application contract PDF', () => {
       const pdf = renderLoanApplicationContractPdf(data);
       const serialized = pdf.toString('ascii');
       expect(serialized).toContain('/Subtype /Type0');
-      expect(serialized).toContain('/BaseFont /LiberationSans');
-      expect(serialized).toContain(`/Count ${periods <= 12 ? 2 : 3}`);
+      // Windows hosts embed Arial, Linux CI embeds Liberation Sans.
+      expect(serialized).toMatch(/\/BaseFont \/(Arial|LiberationSans)/);
+      // Word-style legal body spans two pages, appendices add one more.
+      expect(serialized).toContain('/Count 3');
       expect(pdf.length).toBeGreaterThan(1_000);
     },
   );
@@ -196,7 +200,8 @@ describe('loan application contract PDF', () => {
     });
     const serialized = pdf.toString('ascii');
     expect(serialized).toContain('/Subtype /Type0');
-    expect(serialized).toContain('/BaseFont /LiberationSans');
+    // Windows hosts embed Arial, Linux CI embeds Liberation Sans.
+    expect(serialized).toMatch(/\/BaseFont \/(Arial|LiberationSans)/);
   });
 
   it('embeds a Unicode ToUnicode map for Vietnamese borrower data', () => {

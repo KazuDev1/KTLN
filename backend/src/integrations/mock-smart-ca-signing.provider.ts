@@ -47,7 +47,8 @@ export class MockSmartCaSigningProvider implements SmartCaSigningProvider {
     providerTransactionId: string,
   ): Promise<SmartCaSigningTransactionResult> {
     const transaction = this.transactions.get(providerTransactionId);
-    if (!transaction) throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_FOUND);
+    if (!transaction)
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_FOUND);
     this.expireIfNeeded(transaction);
     return this.publicResult(transaction);
   }
@@ -56,7 +57,8 @@ export class MockSmartCaSigningProvider implements SmartCaSigningProvider {
     providerTransactionId: string,
   ): Promise<SmartCaSigningTransactionResult> {
     const transaction = this.transactions.get(providerTransactionId);
-    if (!transaction) throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_FOUND);
+    if (!transaction)
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_FOUND);
     this.expireIfNeeded(transaction);
     if (transaction.status === 'SIGNED') return this.publicResult(transaction);
     if (transaction.status === 'EXPIRED') {
@@ -80,7 +82,9 @@ export class MockSmartCaSigningProvider implements SmartCaSigningProvider {
     }
   }
 
-  private publicResult(transaction: StoredTransaction): SmartCaSigningTransactionResult {
+  private publicResult(
+    transaction: StoredTransaction,
+  ): SmartCaSigningTransactionResult {
     const { input: _input, ...result } = transaction;
     return { ...result };
   }

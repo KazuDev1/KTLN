@@ -11,9 +11,18 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({ collection: 'investor_profiles', timestamps: true })
 export class InvestorProfile extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('invp'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, unique: true })
   userId!: string;
 

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
-import { Model } from 'mongoose';
+import { Model, type PipelineStage } from 'mongoose';
 
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
@@ -21,18 +21,15 @@ import {
   renderLoanApplicationContractPdf,
   sha256ContractPdf,
 } from './loan-application-contract-pdf';
-import {
-  buildLoanApplicationDocumentData,
-} from './loan-application-document-data';
+import { buildLoanApplicationDocumentData } from './loan-application-document-data';
 import { Contract } from './schemas/contract.schema';
 import { SmartCaSigningTransaction } from './schemas/smart-ca-signing-transaction.schema';
 import {
   SMART_CA_SIGNING_PROVIDER,
   type SmartCaSigningProvider,
 } from '@integrations/integration.types';
-import {
-  SignLoanApplicationContractDto,
-} from './dto/sign-loan-application-contract.dto';
+import { SignLoanApplicationContractDto } from './dto/sign-loan-application-contract.dto';
+import type { ContractStaffQueryDto } from './dto/contract-staff-query.dto';
 
 type ApplicationContractResponse = {
   documentHash: string;
@@ -97,11 +94,20 @@ const stableHash = (value: unknown) =>
     .update(JSON.stringify(canonicalize(value)))
     .digest('hex');
 
+/**
+ * Bumped whenever the contract PDF template changes so stored contracts
+ * regenerate as a new version instead of serving the outdated layout.
+ */
+const CONTRACT_TEMPLATE_VERSION = 2;
+
 const iso = (value: unknown): string | null => {
   if (!value) return null;
   const date = new Date(value as string | Date);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
+
+const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 @Injectable()
 export class ContractService {
@@ -128,6 +134,116 @@ export class ContractService {
     return this.contracts.find({ userId }).sort({ createdAt: -1 }).exec();
   }
 
+  /** Staff oversight list of every contract dossier with signing status. */
+  async listForStaff(query: ContractStaffQueryDto) {
+    const page = Math.max(1, Number(query.page ?? 1));
+    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
+    const match: Record<string, unknown> = {};
+    if (query.status) match.status = query.status;
+    if (query.type) match.type = query.type;
+    if (query.scope) match.scope = query.scope;
+    if (query.loanId) match.loanId = query.loanId;
+    if (query.fromDate || query.toDate) {
+      const createdAt: Record<string, Date> = {};
+      if (query.fromDate) createdAt.$gte = new Date(query.fromDate);
+      if (query.toDate) {
+        const to = new Date(query.toDate);
+        to.setUTCHours(23, 59, 59, 999);
+        createdAt.$lte = to;
+      }
+      match.createdAt = createdAt;
+    }
+    if (query.search) {
+      const pattern = new RegExp(escapeRegex(query.search.trim()), 'i');
+      match.$or = [
+        { userId: pattern },
+        { loanId: pattern },
+        { id: pattern },
+        { smartCaTransactionId: pattern },
+      ];
+    }
+
+    const pipeline: PipelineStage[] = [
+      { $match: match },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'userId',
+          foreignField: 'id',
+          as: 'borrower',
+        },
+      },
+      {
+        $lookup: {
+          from: 'loans',
+          localField: 'loanId',
+          foreignField: 'id',
+          as: 'loan',
+        },
+      },
+      {
+        $set: {
+          borrower: { $arrayElemAt: ['$borrower', 0] },
+          loan: { $arrayElemAt: ['$loan', 0] },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          id: 1,
+          userId: 1,
+          borrowerName: '$borrower.fullName',
+          borrowerEmail: '$borrower.email',
+          loanId: 1,
+          loanStatus: '$loan.status',
+          type: 1,
+          scope: 1,
+          version: 1,
+          status: 1,
+          signatureMethod: 1,
+          smartCaTransactionId: 1,
+          smartCaProviderTransactionId: 1,
+          smartCaCertificateStatus: 1,
+          documentHash: 1,
+          documentSizeBytes: 1,
+          generatedAt: 1,
+          createdAt: 1,
+        },
+      },
+      { $sort: { createdAt: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+    ];
+
+    const [items, totalDocuments, statusBreakdown, signedCount] =
+      await Promise.all([
+        this.contracts.aggregate(pipeline).exec(),
+        this.contracts.countDocuments(match).exec(),
+        this.contracts
+          .aggregate<{ _id: string; count: number }>([
+            { $match: match },
+            { $group: { _id: '$status', count: { $sum: 1 } } },
+          ])
+          .exec(),
+        this.contracts.countDocuments({ ...match, status: 'ACTIVE' }).exec(),
+      ]);
+
+    const total = totalDocuments ?? 0;
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      summary: {
+        signedCount,
+        statusBreakdown: Object.fromEntries(
+          statusBreakdown.map((row) => [row._id, row.count]),
+        ),
+      },
+    };
+  }
+
   /** Legacy funded-contract endpoint, retained for the existing post-funding flow. */
   async getByLoan(userId: string, loanId: string) {
     const contract = await this.contracts
@@ -149,13 +265,20 @@ export class ContractService {
   ): Promise<ApplicationContractResponse> {
     const { identity, loan, terms, documentContext } =
       await this.loadDraftApplicationContext(userId, loanId);
-    const materialHash = stableHash({ identity, loanId: loan.id, terms });
+    const materialHash = stableHash({
+      identity,
+      loanId: loan.id,
+      terms,
+      templateVersion: CONTRACT_TEMPLATE_VERSION,
+    });
     const latest = await this.contracts
       .findOne({ loanId: loan.id, scope: 'APPLICATION', type: 'LOAN' })
       .sort({ version: -1, createdAt: -1 })
       .exec();
 
-    if (latest?.materialHash === materialHash) {
+    // Signed contracts stay immutable even when the template changes; only
+    // unsigned dossiers regenerate under the new layout.
+    if (latest?.materialHash === materialHash || latest?.status === 'ACTIVE') {
       await this.projectApplicationContract(loan, latest);
       return this.toApplicationResponse(latest);
     }
@@ -839,7 +962,7 @@ export class ContractService {
             {
               $set: {
                 draftRepaymentPreview: {
-                  ...(preview as unknown as Record<string, unknown>),
+                  ...preview,
                   currency: loan.currency ?? 'VND',
                 },
               },
@@ -853,7 +976,7 @@ export class ContractService {
         });
       }
     }
-    const data = preview as Record<string, unknown>;
+    const data = preview;
     const installments = Array.isArray(data.installments)
       ? data.installments
       : [];

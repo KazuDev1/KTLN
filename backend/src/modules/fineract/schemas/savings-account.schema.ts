@@ -4,6 +4,7 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 /**
  * Fineract savings account mapping/read model. New simulated-bank fields are
@@ -11,6 +12,14 @@ import {
  */
 @Schema({ collection: 'savings_accounts', timestamps: true })
 export class SavingsAccount extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('sacc'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, index: true })
   userId!: string;
 

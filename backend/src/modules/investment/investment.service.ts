@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, type PipelineStage } from 'mongoose';
 import {
   decimalToScaledInteger,
   scaledIntegerToDecimal,
@@ -8,12 +8,23 @@ import {
 } from '@common/utils/decimal.util';
 import { Investment } from './schemas/investment.schema';
 import { Loan } from '../loan/schemas/loan.schema';
+import { User } from '@modules/users/schemas/user.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import { CreateInvestmentDto } from './dto/create-investment.dto';
+import type { InvestmentStaffQueryDto } from './dto/investment-staff-query.dto';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { FineractService } from '@modules/fineract/fineract.service';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
+
+const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const COMMITTED_INVESTMENT_STATUSES = [
+  'CONFIRMED',
+  'ACTIVE',
+  'COMPLETED',
+] as const;
 
 @Injectable()
 export class InvestmentService {
@@ -21,10 +32,145 @@ export class InvestmentService {
     @InjectModel(Investment.name)
     private readonly investments: Model<Investment>,
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
+    @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     private readonly transactions: TransactionManagerService,
     private readonly fineract: FineractService,
   ) {}
+
+  /** Staff oversight view across every investor subscription on the platform. */
+  async listForStaff(query: InvestmentStaffQueryDto) {
+    const page = Math.max(1, Number(query.page ?? 1));
+    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
+    const match: Record<string, unknown> = {};
+    if (query.status) match.status = query.status;
+    if (query.loanId) match.loanId = query.loanId;
+    if (query.investorId) match.investorId = query.investorId;
+    if (query.fromDate || query.toDate) {
+      const createdAt: Record<string, Date> = {};
+      if (query.fromDate) createdAt.$gte = new Date(query.fromDate);
+      if (query.toDate) {
+        const to = new Date(query.toDate);
+        to.setUTCHours(23, 59, 59, 999);
+        createdAt.$lte = to;
+      }
+      match.createdAt = createdAt;
+    }
+    if (query.search) {
+      const pattern = new RegExp(escapeRegex(query.search.trim()), 'i');
+      match.$or = [
+        { investorId: pattern },
+        { loanId: pattern },
+        { blockchainTxId: pattern },
+      ];
+    }
+
+    const pipeline: PipelineStage[] = [
+      { $match: match },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'investorId',
+          foreignField: 'id',
+          as: 'investor',
+        },
+      },
+      {
+        $lookup: {
+          from: 'loans',
+          localField: 'loanId',
+          foreignField: 'id',
+          as: 'loan',
+        },
+      },
+      {
+        $set: {
+          investor: { $arrayElemAt: ['$investor', 0] },
+          loan: { $arrayElemAt: ['$loan', 0] },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          id: 1,
+          investorId: 1,
+          investorName: '$investor.fullName',
+          investorEmail: '$investor.email',
+          loanId: 1,
+          loanStatus: '$loan.status',
+          loanAmount: {
+            $convert: { input: '$loan.amount', to: 'double', onError: null },
+          },
+          loanFundedAmount: {
+            $convert: {
+              input: '$loan.fundedAmount',
+              to: 'double',
+              onError: null,
+            },
+          },
+          amount: {
+            $convert: { input: '$amount', to: 'double', onError: null },
+          },
+          status: 1,
+          blockchainTxId: 1,
+          createdAt: 1,
+        },
+      },
+      { $sort: { createdAt: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+    ];
+
+    const [
+      items,
+      totalDocuments,
+      statusBreakdown,
+      committedTotal,
+      distinctLoans,
+    ] = await Promise.all([
+      this.investments.aggregate(pipeline).exec(),
+      this.investments.countDocuments(match).exec(),
+      this.investments
+        .aggregate<{ _id: string; count: number }>([
+          { $match: match },
+          { $group: { _id: '$status', count: { $sum: 1 } } },
+        ])
+        .exec(),
+      this.investments
+        .aggregate<{ total: number }>([
+          {
+            $match: {
+              ...match,
+              status: { $in: [...COMMITTED_INVESTMENT_STATUSES] },
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              total: { $sum: { $toDouble: '$amount' } },
+            },
+          },
+        ])
+        .exec(),
+      this.investments.distinct('loanId', match).exec(),
+    ]);
+
+    const total = totalDocuments ?? 0;
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      summary: {
+        committedAmount: committedTotal[0]?.total ?? 0,
+        activeLoanCount: distinctLoans.length,
+        statusBreakdown: Object.fromEntries(
+          statusBreakdown.map((row) => [row._id, row.count]),
+        ),
+      },
+    };
+  }
 
   async listMine(investorId: string) {
     const investments = await this.investments

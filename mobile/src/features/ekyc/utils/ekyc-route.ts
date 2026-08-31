@@ -19,7 +19,6 @@ export function getEkycRoute(profile: EkycProfile | null): Href {
     if ((profile.currentStep as string) === 'ocr-processing') return stepRoutes.review;
     return stepRoutes[profile.currentStep];
   }
-  if (profile.status === 'submitted' || profile.status === 'pending') return '/(ekyc)/pending';
   if (profile.status === 'rejected') return '/(ekyc)/rejected';
   if (profile.status === 'expired') return '/(ekyc)/expired';
   return '/(ekyc)/approved';

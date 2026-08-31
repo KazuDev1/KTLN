@@ -25,4 +25,12 @@ export class NotificationService {
     );
     return { count: result.modifiedCount };
   }
+
+  async markAllRead(userId: string) {
+    const result = await this.notifications.updateMany(
+      { userId, readAt: null },
+      { $set: { readAt: new Date() } },
+    );
+    return { count: result.modifiedCount };
+  }
 }

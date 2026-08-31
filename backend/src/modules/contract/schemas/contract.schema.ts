@@ -11,9 +11,30 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import {
+  generateCanonicalId,
+  generateReferenceCode,
+} from '@common/utils/id-generator';
 
 @Schema({ collection: 'contracts', timestamps: true })
 export class Contract extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('ctr'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
+  @Prop({
+    default: () => generateReferenceCode('HD'),
+    index: true,
+    sparse: true,
+    type: String,
+    unique: true,
+  })
+  referenceCode!: string | null;
+
   @Prop({ index: true, required: true })
   userId!: string;
 
@@ -27,7 +48,12 @@ export class Contract extends PublicDocument {
   type!: ContractType;
 
   /** Keeps pre-submit application consent distinct from the legacy funded contract. */
-  @Prop({ default: 'FUNDED', enum: ['APPLICATION', 'FUNDED'], index: true, type: String })
+  @Prop({
+    default: 'FUNDED',
+    enum: ['APPLICATION', 'FUNDED'],
+    index: true,
+    type: String,
+  })
   scope!: 'APPLICATION' | 'FUNDED';
 
   @Prop({ default: 1, min: 1, type: Number })

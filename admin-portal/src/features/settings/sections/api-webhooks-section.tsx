@@ -1,12 +1,19 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { SectionCard } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { appToast } from "@/lib/toast";
+import { useSettingsSection } from "../hooks/use-settings-section";
+
+type ApiWebhooksValues = {
+  apiKey: string;
+  webhookUrl: string;
+  webhookSecret: string;
+};
 
 export function ApiWebhooksSection() {
   const t = useTranslations("settings");
@@ -15,6 +22,26 @@ export function ApiWebhooksSection() {
   const [webhookUrl, setWebhookUrl] = useState("https://api.yourdomain.com/webhooks/incoming");
   const [webhookSecret, setWebhookSecret] = useState("whsec_aBcdEfGhIjKlMnOpQrStUvWxYz");
   const [showWebhookSecret, setShowWebhookSecret] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const onLoaded = useCallback((value: ApiWebhooksValues) => {
+    if (value.apiKey) setApiKey(value.apiKey);
+    if (value.webhookUrl) setWebhookUrl(value.webhookUrl);
+    if (value.webhookSecret) setWebhookSecret(value.webhookSecret);
+  }, []);
+  const { save } = useSettingsSection<ApiWebhooksValues>("api-webhooks", onLoaded);
+
+  const persist = async () => {
+    setSaving(true);
+    try {
+      await save({ apiKey, webhookUrl, webhookSecret });
+      appToast.success({ title: t("savedSuccess"), description: "API & Webhooks" });
+    } catch {
+      appToast.error({ title: t("saveError") });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -29,7 +56,7 @@ export function ApiWebhooksSection() {
     setApiKey(newKey);
     appToast.success({
       title: "API Key Regenerated",
-      description: "Please update your client applications.",
+      description: "Remember to save, then update your client applications.",
     });
   };
 
@@ -38,7 +65,7 @@ export function ApiWebhooksSection() {
     setWebhookSecret(newSecret);
     appToast.success({
       title: "Webhook Secret Regenerated",
-      description: "Please verify signatures with the new secret.",
+      description: "Remember to save, then verify signatures with the new secret.",
     });
   };
 
@@ -90,7 +117,7 @@ export function ApiWebhooksSection() {
                 onChange={(e) => setWebhookUrl(e.target.value)}
                 className="font-mono text-xs"
               />
-              <Button size="sm" onClick={() => appToast.success({ title: "Webhook Endpoint Saved", description: webhookUrl })}>
+              <Button size="sm" disabled={saving} onClick={() => void persist()}>
                 Save URL
               </Button>
             </div>

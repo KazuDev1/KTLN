@@ -17,11 +17,13 @@
     "export": "Xuất",
     "next": "Tiếp",
     "previous": "Trước",
-    "refresh": "L\u00e0m m\u1edbi",
+    "refresh": "Làm mới",
     "retry": "Thử lại",
     "save": "Lưu",
     "signOut": "Đăng xuất",
-    "view": "Xem"
+    "view": "Xem",
+    "exportExcel": "Xuất Excel",
+    "importExcel": "Nhập Excel"
   },
   "dialog": {
     "deleteDescription": "Thao tác này là vĩnh viễn và chỉ nên thực hiện sau khi đã rà soát vận hành.",
@@ -71,5 +73,23 @@
   "system": {
     "operational": "Đang vận hành",
     "status": "Trạng thái hệ thống"
+  },
+  "toolbar": {
+    "exportExcel": "Xuất Excel",
+    "importExcel": "Nhập Excel",
+    "downloadTemplate": "Tải file mẫu",
+    "preview": "Xem trước dữ liệu",
+    "importTitle": "Nhập dữ liệu từ file Excel",
+    "importDescription": "Chọn file .xlsx hoặc .csv, kiểm tra dữ liệu xem trước rồi xác nhận nhập.",
+    "chooseFile": "Chọn file",
+    "rowCount": "{count} dòng dữ liệu",
+    "invalidHeaders": "File không khớp mẫu. Cần các cột: {headers}",
+    "emptyFile": "File không có dòng dữ liệu nào.",
+    "fileTooLarge": "File quá lớn (tối đa 5MB).",
+    "parseError": "Không đọc được file. Vui lòng kiểm tra định dạng.",
+    "confirmImport": "Xác nhận nhập {count} dòng",
+    "importing": "Đang nhập…",
+    "importSuccess": "Đã nhập {success}/{total} dòng.",
+    "importPreviewOnly": "Chức năng lưu vào hệ thống sẽ hoạt động sau khi API nhập hàng loạt được bổ sung. Hiện tại đã đọc được {count} dòng hợp lệ."
   }
 }

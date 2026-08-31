@@ -19,7 +19,9 @@ describe('MockSmartCaSigningProvider', () => {
     expect(transaction.status).toBe('PENDING_USER_CONFIRMATION');
     expect(transaction.certificateStatus).toBe('NOT_AVAILABLE_IN_MOCK');
     expect(transaction.certificateSerial).toBeNull();
-    const signed = await provider.confirmSigningTransaction!(transaction.providerTransactionId);
+    const signed = await provider.confirmSigningTransaction(
+      transaction.providerTransactionId,
+    );
     expect(signed.status).toBe('SIGNED');
     expect(signed.signatureValueReference).toMatch(/^mock-signature-/);
   });
@@ -27,23 +29,29 @@ describe('MockSmartCaSigningProvider', () => {
   it('is idempotent after confirmation', async () => {
     const provider = new MockSmartCaSigningProvider();
     const transaction = await provider.createSigningTransaction(input);
-    const first = await provider.confirmSigningTransaction!(transaction.providerTransactionId);
-    const second = await provider.confirmSigningTransaction!(transaction.providerTransactionId);
+    const first = await provider.confirmSigningTransaction(
+      transaction.providerTransactionId,
+    );
+    const second = await provider.confirmSigningTransaction(
+      transaction.providerTransactionId,
+    );
     expect(second.signedAt).toEqual(first.signedAt);
     expect(second.signatureValueReference).toBe(first.signatureValueReference);
   });
 
   it('rejects unknown provider transactions', async () => {
     const provider = new MockSmartCaSigningProvider();
-    await expect(provider.confirmSigningTransaction!('missing'))
-      .rejects.toMatchObject({ code: ErrorCode.SMART_CA_TRANSACTION_NOT_FOUND });
+    await expect(
+      provider.confirmSigningTransaction('missing'),
+    ).rejects.toMatchObject({ code: ErrorCode.SMART_CA_TRANSACTION_NOT_FOUND });
   });
 
   it('fails closed until the real VNPT contract and credentials are configured', async () => {
     const provider = new VnptSmartCaSigningProvider({
       get: jest.fn().mockReturnValue('development'),
     } as any);
-    await expect(provider.createSigningTransaction(input))
-      .rejects.toMatchObject({ code: ErrorCode.SMART_CA_NOT_CONFIGURED });
+    await expect(
+      provider.createSigningTransaction(input),
+    ).rejects.toMatchObject({ code: ErrorCode.SMART_CA_NOT_CONFIGURED });
   });
 });

@@ -3,7 +3,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
-import { P2P_CREDIT_BANDS, getMaxLoanAmountForCreditScore } from '@modules/credit-score/policies/credit-score.policy';
+import {
+  P2P_CREDIT_BANDS,
+  getMaxLoanAmountForCreditScore,
+} from '@modules/credit-score/policies/credit-score.policy';
 import { User } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile } from '@modules/borrower/schemas/borrower-profile.schema';
 import { InvestorProfile } from '@modules/investor/schemas/investor-profile.schema';
@@ -14,8 +17,18 @@ import { FineractClientMapping } from '@modules/fineract/schemas/fineract-client
 import { SavingsAccount } from '@modules/fineract/schemas/savings-account.schema';
 import type { StaffCustomerDirectoryQueryDto } from './dto/staff-customer-directory.dto';
 
-const ACTIVE_LOAN_STATUSES = ['FUNDING', 'FUNDED', 'ACTIVE', 'OVERDUE'] as const;
-const INVESTMENT_VALUE_STATUSES = ['PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED'] as const;
+const ACTIVE_LOAN_STATUSES = [
+  'FUNDING',
+  'FUNDED',
+  'ACTIVE',
+  'OVERDUE',
+] as const;
+const INVESTMENT_VALUE_STATUSES = [
+  'PENDING',
+  'CONFIRMED',
+  'ACTIVE',
+  'COMPLETED',
+] as const;
 const ACTIVE_INVESTMENT_STATUSES = ['PENDING', 'CONFIRMED', 'ACTIVE'] as const;
 
 type CustomerKind = 'borrower' | 'investor';
@@ -72,11 +85,16 @@ export class StaffCustomerDirectoryService {
     return this.getCustomerDetail('investor', userId);
   }
 
-  private async list(kind: CustomerKind, query: StaffCustomerDirectoryQueryDto) {
+  private async list(
+    kind: CustomerKind,
+    query: StaffCustomerDirectoryQueryDto,
+  ) {
     const page = Math.max(1, Number(query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 7)));
-    const profileCollection = kind === 'borrower' ? 'borrower_profiles' : 'investor_profiles';
-    const profileAlias = kind === 'borrower' ? 'borrowerProfile' : 'investorProfile';
+    const profileCollection =
+      kind === 'borrower' ? 'borrower_profiles' : 'investor_profiles';
+    const profileAlias =
+      kind === 'borrower' ? 'borrowerProfile' : 'investorProfile';
     const userMatch = this.userMatch(kind, query);
     const pipeline: PipelineStage[] = [
       { $match: userMatch },
@@ -100,7 +118,9 @@ export class StaffCustomerDirectoryService {
       { $set: { ekycProfile: { $arrayElemAt: ['$ekycProfile', 0] } } },
       {
         $set: {
-          resolvedEkycStatus: { $ifNull: ['$ekycProfile.status', '$ekycStatus'] },
+          resolvedEkycStatus: {
+            $ifNull: ['$ekycProfile.status', '$ekycStatus'],
+          },
         },
       },
     ];
@@ -109,7 +129,9 @@ export class StaffCustomerDirectoryService {
       pipeline.push({ $match: { resolvedEkycStatus: query.ekycStatus } });
     }
     if (kind === 'borrower' && query.creditRating) {
-      const band = P2P_CREDIT_BANDS.find((item) => item.rating === query.creditRating);
+      const band = P2P_CREDIT_BANDS.find(
+        (item) => item.rating === query.creditRating,
+      );
       if (band) {
         pipeline.push({
           $match: {
@@ -134,7 +156,9 @@ export class StaffCustomerDirectoryService {
                 _id: null,
                 loanCount: { $sum: 1 },
                 activeLoanCount: {
-                  $sum: { $cond: [{ $in: ['$status', ACTIVE_LOAN_STATUSES] }, 1, 0] },
+                  $sum: {
+                    $cond: [{ $in: ['$status', ACTIVE_LOAN_STATUSES] }, 1, 0],
+                  },
                 },
                 totalBorrowedAmount: {
                   $sum: {
@@ -159,11 +183,21 @@ export class StaffCustomerDirectoryService {
                 _id: null,
                 investmentCount: { $sum: 1 },
                 activeInvestmentCount: {
-                  $sum: { $cond: [{ $in: ['$status', ACTIVE_INVESTMENT_STATUSES] }, 1, 0] },
+                  $sum: {
+                    $cond: [
+                      { $in: ['$status', ACTIVE_INVESTMENT_STATUSES] },
+                      1,
+                      0,
+                    ],
+                  },
                 },
                 totalInvestedAmount: {
                   $sum: {
-                    $cond: [{ $in: ['$status', INVESTMENT_VALUE_STATUSES] }, '$amount', 0],
+                    $cond: [
+                      { $in: ['$status', INVESTMENT_VALUE_STATUSES] },
+                      '$amount',
+                      0,
+                    ],
                   },
                 },
               },
@@ -174,44 +208,73 @@ export class StaffCustomerDirectoryService {
       });
     }
 
-    const sortField = kind === 'borrower' && query.sortBy === 'creditScore'
-      ? `${profileAlias}.creditScore`
-      : 'createdAt';
+    const sortField =
+      kind === 'borrower' && query.sortBy === 'creditScore'
+        ? `${profileAlias}.creditScore`
+        : 'createdAt';
     const sortDirection = query.sortOrder === 'asc' ? 1 : -1;
     const statsAlias = kind === 'borrower' ? 'loanStats' : 'investmentStats';
-    const projection = kind === 'borrower'
-      ? {
-          id: 1,
-          fullName: 1,
-          phoneNumber: 1,
-          email: 1,
-          status: 1,
-          createdAt: 1,
-          updatedAt: 1,
-          lastLoginAt: 1,
-          ekycStatus: '$resolvedEkycStatus',
-          creditScore: `$${profileAlias}.creditScore`,
-          debtGroup: `$${profileAlias}.debtGroup`,
-          loanCount: { $ifNull: [{ $arrayElemAt: [`$${statsAlias}.loanCount`, 0] }, 0] },
-          activeLoanCount: { $ifNull: [{ $arrayElemAt: [`$${statsAlias}.activeLoanCount`, 0] }, 0] },
-          totalBorrowedAmount: { $ifNull: [{ $arrayElemAt: [`$${statsAlias}.totalBorrowedAmount`, 0] }, 0] },
-        }
-      : {
-          id: 1,
-          fullName: 1,
-          phoneNumber: 1,
-          email: 1,
-          status: 1,
-          createdAt: 1,
-          updatedAt: 1,
-          lastLoginAt: 1,
-          ekycStatus: '$resolvedEkycStatus',
-          riskTolerance: `$${profileAlias}.riskTolerance`,
-          investmentTier: `$${profileAlias}.investmentTier`,
-          investmentCount: { $ifNull: [{ $arrayElemAt: [`$${statsAlias}.investmentCount`, 0] }, 0] },
-          activeInvestmentCount: { $ifNull: [{ $arrayElemAt: [`$${statsAlias}.activeInvestmentCount`, 0] }, 0] },
-          totalInvestedAmount: { $ifNull: [{ $arrayElemAt: [`$${statsAlias}.totalInvestedAmount`, 0] }, 0] },
-        };
+    const projection =
+      kind === 'borrower'
+        ? {
+            id: 1,
+            fullName: 1,
+            phoneNumber: 1,
+            email: 1,
+            status: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            lastLoginAt: 1,
+            ekycStatus: '$resolvedEkycStatus',
+            creditScore: `$${profileAlias}.creditScore`,
+            debtGroup: `$${profileAlias}.debtGroup`,
+            loanCount: {
+              $ifNull: [{ $arrayElemAt: [`$${statsAlias}.loanCount`, 0] }, 0],
+            },
+            activeLoanCount: {
+              $ifNull: [
+                { $arrayElemAt: [`$${statsAlias}.activeLoanCount`, 0] },
+                0,
+              ],
+            },
+            totalBorrowedAmount: {
+              $ifNull: [
+                { $arrayElemAt: [`$${statsAlias}.totalBorrowedAmount`, 0] },
+                0,
+              ],
+            },
+          }
+        : {
+            id: 1,
+            fullName: 1,
+            phoneNumber: 1,
+            email: 1,
+            status: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            lastLoginAt: 1,
+            ekycStatus: '$resolvedEkycStatus',
+            riskTolerance: `$${profileAlias}.riskTolerance`,
+            investmentTier: `$${profileAlias}.investmentTier`,
+            investmentCount: {
+              $ifNull: [
+                { $arrayElemAt: [`$${statsAlias}.investmentCount`, 0] },
+                0,
+              ],
+            },
+            activeInvestmentCount: {
+              $ifNull: [
+                { $arrayElemAt: [`$${statsAlias}.activeInvestmentCount`, 0] },
+                0,
+              ],
+            },
+            totalInvestedAmount: {
+              $ifNull: [
+                { $arrayElemAt: [`$${statsAlias}.totalInvestedAmount`, 0] },
+                0,
+              ],
+            },
+          };
 
     pipeline.push({
       $facet: {
@@ -227,7 +290,9 @@ export class StaffCustomerDirectoryService {
 
     const aggregateResult = await this.users.aggregate(pipeline).exec();
     const facet = aggregateResult[0] ?? { items: [], total: [] };
-    const total = Number((facet.total as Array<{ value?: number }>)[0]?.value ?? 0);
+    const total = Number(
+      (facet.total as Array<{ value?: number }>)[0]?.value ?? 0,
+    );
     const items = (facet.items as Record<string, unknown>[]).map((item) =>
       this.mapListItem(kind, item),
     );
@@ -244,7 +309,10 @@ export class StaffCustomerDirectoryService {
     if (kind === 'borrower') {
       const creditScore = toNumber(item.creditScore);
       const band = P2P_CREDIT_BANDS.find(
-        (candidate) => creditScore != null && creditScore >= candidate.minimumScore && creditScore <= candidate.maximumScore,
+        (candidate) =>
+          creditScore != null &&
+          creditScore >= candidate.minimumScore &&
+          creditScore <= candidate.maximumScore,
       );
       return {
         id: String(item.id),
@@ -285,11 +353,15 @@ export class StaffCustomerDirectoryService {
 
   private async borrowerSummary() {
     const roleFilter = this.roleFilter('BORROWER');
-    const [totalBorrowers, ekycApproved, activeBorrowerIds] = await Promise.all([
-      this.users.countDocuments(roleFilter).exec(),
-      this.countResolvedEkyc('BORROWER', 'APPROVED'),
-      this.loans.distinct('borrowerId', { status: { $in: ACTIVE_LOAN_STATUSES } }).exec(),
-    ]);
+    const [totalBorrowers, ekycApproved, activeBorrowerIds] = await Promise.all(
+      [
+        this.users.countDocuments(roleFilter).exec(),
+        this.countResolvedEkyc('BORROWER', 'APPROVED'),
+        this.loans
+          .distinct('borrowerId', { status: { $in: ACTIVE_LOAN_STATUSES } })
+          .exec(),
+      ],
+    );
     return {
       totalBorrowers,
       ekycApproved,
@@ -300,15 +372,20 @@ export class StaffCustomerDirectoryService {
 
   private async investorSummary() {
     const roleFilter = this.roleFilter('INVESTOR');
-    const [totalInvestors, ekycApproved, activeAccounts, investmentTotal] = await Promise.all([
-      this.users.countDocuments(roleFilter).exec(),
-      this.countResolvedEkyc('INVESTOR', 'APPROVED'),
-      this.users.countDocuments({ $and: [roleFilter, { status: 'ACTIVE' }] }).exec(),
-      this.investments.aggregate([
-        { $match: { status: { $in: INVESTMENT_VALUE_STATUSES } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
-      ]).exec(),
-    ]);
+    const [totalInvestors, ekycApproved, activeAccounts, investmentTotal] =
+      await Promise.all([
+        this.users.countDocuments(roleFilter).exec(),
+        this.countResolvedEkyc('INVESTOR', 'APPROVED'),
+        this.users
+          .countDocuments({ $and: [roleFilter, { status: 'ACTIVE' }] })
+          .exec(),
+        this.investments
+          .aggregate([
+            { $match: { status: { $in: INVESTMENT_VALUE_STATUSES } } },
+            { $group: { _id: null, total: { $sum: '$amount' } } },
+          ])
+          .exec(),
+      ]);
     return {
       totalInvestors,
       ekycApproved,
@@ -317,27 +394,35 @@ export class StaffCustomerDirectoryService {
     };
   }
 
-  private async countResolvedEkyc(kind: 'BORROWER' | 'INVESTOR', status: string) {
-    const result = await this.users.aggregate([
-      { $match: this.roleFilter(kind) },
-      {
-        $lookup: {
-          from: 'ekyc_profiles',
-          localField: 'id',
-          foreignField: 'userId',
-          as: 'ekycProfile',
-        },
-      },
-      {
-        $set: {
-          resolvedEkycStatus: {
-            $ifNull: [{ $arrayElemAt: ['$ekycProfile.status', 0] }, '$ekycStatus'],
+  private async countResolvedEkyc(
+    kind: 'BORROWER' | 'INVESTOR',
+    status: string,
+  ) {
+    const result = await this.users
+      .aggregate([
+        { $match: this.roleFilter(kind) },
+        {
+          $lookup: {
+            from: 'ekyc_profiles',
+            localField: 'id',
+            foreignField: 'userId',
+            as: 'ekycProfile',
           },
         },
-      },
-      { $match: { resolvedEkycStatus: status } },
-      { $count: 'value' },
-    ]).exec();
+        {
+          $set: {
+            resolvedEkycStatus: {
+              $ifNull: [
+                { $arrayElemAt: ['$ekycProfile.status', 0] },
+                '$ekycStatus',
+              ],
+            },
+          },
+        },
+        { $match: { resolvedEkycStatus: status } },
+        { $count: 'value' },
+      ])
+      .exec();
     return Number(result[0]?.value ?? 0);
   }
 
@@ -377,35 +462,102 @@ export class StaffCustomerDirectoryService {
     const role = kind === 'borrower' ? 'BORROWER' : 'INVESTOR';
     const user = await this.users
       .findOne({ $and: [this.roleFilter(role), { id: userId }] })
-      .select('id fullName phoneNumber email status primaryRole roles ekycStatus dateOfBirth gender createdAt updatedAt lastLoginAt')
+      .select(
+        'id fullName phoneNumber email status primaryRole roles ekycStatus dateOfBirth gender createdAt updatedAt lastLoginAt',
+      )
       .lean()
       .exec();
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND);
 
     const [profile, ekyc, fineractClient, savingsAccounts] = await Promise.all([
       kind === 'borrower'
-        ? this.borrowerProfiles.findOne({ userId }).select('userId employmentStatus employerName monthlyIncome creditScore creditScoreUpdatedAt debtGroup createdAt updatedAt').lean().exec()
-        : this.investorProfiles.findOne({ userId }).select('userId bankName bankVerifiedAt riskTolerance investmentTier riskAssessmentAt createdAt updatedAt').lean().exec(),
-      this.ekycProfiles.findOne({ userId }).select('id status documentType citizenIdMasked fullName dateOfBirth gender nationality permanentAddress currentAddress livenessResult faceMatchScore submittedAt reviewedAt approvedAt expiredAt retryCount createdAt updatedAt').lean().exec(),
-      this.fineractClients.findOne({ userId }).select('id clientId accountNo officeId status activatedAt syncStatus lastSyncedAt createdAt updatedAt').lean().exec(),
-      this.savingsAccounts.find({ userId }).select('id fineractClientId fineractSavingsAccountId fineractProductId accountNo status activatedAt bankCode bankName currency provider isDefault linkedAt lastSyncedAt createdAt updatedAt').sort({ isDefault: -1, createdAt: -1 }).lean().exec(),
+        ? this.borrowerProfiles
+            .findOne({ userId })
+            .select(
+              'userId employmentStatus employerName monthlyIncome creditScore creditScoreUpdatedAt debtGroup createdAt updatedAt',
+            )
+            .lean()
+            .exec()
+        : this.investorProfiles
+            .findOne({ userId })
+            .select(
+              'userId bankName bankVerifiedAt riskTolerance investmentTier riskAssessmentAt createdAt updatedAt',
+            )
+            .lean()
+            .exec(),
+      this.ekycProfiles
+        .findOne({ userId })
+        .select(
+          'id status documentType citizenIdMasked fullName dateOfBirth gender nationality permanentAddress currentAddress livenessResult faceMatchScore submittedAt reviewedAt approvedAt expiredAt retryCount createdAt updatedAt',
+        )
+        .lean()
+        .exec(),
+      this.fineractClients
+        .findOne({ userId })
+        .select(
+          'id clientId accountNo officeId status activatedAt syncStatus lastSyncedAt createdAt updatedAt',
+        )
+        .lean()
+        .exec(),
+      this.savingsAccounts
+        .find({ userId })
+        .select(
+          'id fineractClientId fineractSavingsAccountId fineractProductId accountNo status activatedAt bankCode bankName currency provider isDefault linkedAt lastSyncedAt createdAt updatedAt',
+        )
+        .sort({ isDefault: -1, createdAt: -1 })
+        .lean()
+        .exec(),
     ]);
 
     if (kind === 'borrower') {
       const borrowerProfile = profile as BorrowerProfile | null;
       const [recentLoans, loanSummary] = await Promise.all([
-        this.loans.find({ borrowerId: userId }).select('id amount fundedAmount outstandingPrincipal currency termMonths loanProductId purpose status createdAt submittedAt expectedDisbursementDate actualDisbursementDate').sort({ createdAt: -1, _id: -1 }).limit(20).lean().exec(),
-        this.loans.aggregate([
-          { $match: { borrowerId: userId } },
-          { $group: { _id: null, totalCount: { $sum: 1 }, activeCount: { $sum: { $cond: [{ $in: ['$status', ACTIVE_LOAN_STATUSES] }, 1, 0] } }, totalAmount: { $sum: { $cond: [{ $in: ['$status', ['CANCELLED']] }, 0, '$amount'] } } } },
-        ]).exec(),
+        this.loans
+          .find({ borrowerId: userId })
+          .select(
+            'id amount fundedAmount outstandingPrincipal currency termMonths loanProductId purpose status createdAt submittedAt expectedDisbursementDate actualDisbursementDate',
+          )
+          .sort({ createdAt: -1, _id: -1 })
+          .limit(20)
+          .lean()
+          .exec(),
+        this.loans
+          .aggregate([
+            { $match: { borrowerId: userId } },
+            {
+              $group: {
+                _id: null,
+                totalCount: { $sum: 1 },
+                activeCount: {
+                  $sum: {
+                    $cond: [{ $in: ['$status', ACTIVE_LOAN_STATUSES] }, 1, 0],
+                  },
+                },
+                totalAmount: {
+                  $sum: {
+                    $cond: [{ $in: ['$status', ['CANCELLED']] }, 0, '$amount'],
+                  },
+                },
+              },
+            },
+          ])
+          .exec(),
       ]);
       const score = toNumber(borrowerProfile?.creditScore);
-      const band = P2P_CREDIT_BANDS.find((candidate) => score != null && score >= candidate.minimumScore && score <= candidate.maximumScore);
+      const band = P2P_CREDIT_BANDS.find(
+        (candidate) =>
+          score != null &&
+          score >= candidate.minimumScore &&
+          score <= candidate.maximumScore,
+      );
       return {
         user,
         profile: borrowerProfile
-          ? { ...borrowerProfile, monthlyIncome: toNumber(borrowerProfile.monthlyIncome), creditScore: score }
+          ? {
+              ...borrowerProfile,
+              monthlyIncome: toNumber(borrowerProfile.monthlyIncome),
+              creditScore: score,
+            }
           : null,
         ekyc: this.safeEkyc(ekyc),
         credit: {
@@ -431,17 +583,46 @@ export class StaffCustomerDirectoryService {
     }
 
     const [recentInvestments, investmentSummary] = await Promise.all([
-      this.investments.find({ investorId: userId }).select('id loanId amount status blockchainTxId createdAt updatedAt').sort({ createdAt: -1, _id: -1 }).limit(20).lean().exec(),
-      this.investments.aggregate([
-        { $match: { investorId: userId } },
-        { $group: { _id: null, totalCount: { $sum: 1 }, activeCount: { $sum: { $cond: [{ $in: ['$status', ACTIVE_INVESTMENT_STATUSES] }, 1, 0] } }, totalAmount: { $sum: { $cond: [{ $in: ['$status', INVESTMENT_VALUE_STATUSES] }, '$amount', 0] } } } },
-      ]).exec(),
+      this.investments
+        .find({ investorId: userId })
+        .select('id loanId amount status blockchainTxId createdAt updatedAt')
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(20)
+        .lean()
+        .exec(),
+      this.investments
+        .aggregate([
+          { $match: { investorId: userId } },
+          {
+            $group: {
+              _id: null,
+              totalCount: { $sum: 1 },
+              activeCount: {
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', ACTIVE_INVESTMENT_STATUSES] },
+                    1,
+                    0,
+                  ],
+                },
+              },
+              totalAmount: {
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', INVESTMENT_VALUE_STATUSES] },
+                    '$amount',
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ])
+        .exec(),
     ]);
     return {
       user,
-      profile: profile
-        ? { ...profile, bankAccount: undefined }
-        : null,
+      profile: profile ? { ...profile, bankAccount: undefined } : null,
       ekyc: this.safeEkyc(ekyc),
       investmentSummary: {
         totalCount: Number(investmentSummary[0]?.totalCount ?? 0),

@@ -14,7 +14,9 @@
     "needsAttention": "Cần chú ý",
     "loanTrend": "Xu hướng hồ sơ vay",
     "aiRisk": "Phân bố rủi ro AI",
-    "loanStatus": "Trạng thái hồ sơ vay"
+    "loanStatus": "Trạng thái hồ sơ vay",
+    "noTrendData": "Chưa đủ dữ liệu cho biểu đồ xu hướng.",
+    "noRiskData": "Chưa có hồ sơ nào được chấm điểm AI."
   },
   "attention": {
     "pendingReview": "Hồ sơ chờ đánh giá",

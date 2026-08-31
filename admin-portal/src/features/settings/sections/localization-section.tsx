@@ -3,7 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { localizationSchema } from "../schemas/settings-schemas";
 import { LocalizationSettings } from "../types/settings-types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { SectionCard } from "@/components/cards/section-card";
 import { SettingsSaveBar } from "../components/settings-save-bar";
 import { appToast } from "@/lib/toast";
+import { useSettingsSection } from "../hooks/use-settings-section";
 
 const defaultValues: LocalizationSettings = {
   defaultLanguage: "en",
@@ -45,10 +46,15 @@ export function LocalizationSection({ onDirtyChange }: LocalizationSectionProps)
     onDirtyChange(isDirty);
   }, [isDirty, onDirtyChange]);
 
+  const { save } = useSettingsSection<LocalizationSettings>(
+    "localization",
+    useCallback((value: LocalizationSettings) => reset(value), [reset]),
+  );
+
   const onSubmit = async (data: LocalizationSettings) => {
     setIsSaving(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await save(data);
       appToast.success({
         title: t("savedSuccess"),
         description: t("localization.title"),

@@ -180,10 +180,7 @@
   },
   "ekycList": {
     "actions": {
-      "assignReviewer": "Assign Reviewer",
-      "downloadDocuments": "Download Documents",
       "filter": "Filter",
-      "more": "More actions",
       "review": "Details",
       "refresh": "Refresh",
       "viewUser": "View User"

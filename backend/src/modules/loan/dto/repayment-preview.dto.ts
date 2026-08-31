@@ -46,7 +46,9 @@ export class RepaymentPreviewResponse {
   @ApiProperty({ description: 'All schedule fees calculated by Fineract' })
   totalFees!: number;
 
-  @ApiProperty({ description: 'Total cost including principal, interest and fees' })
+  @ApiProperty({
+    description: 'Total cost including principal, interest and fees',
+  })
   totalCost!: number;
 
   @ApiProperty()

@@ -11,9 +11,14 @@ import { LinkBankAccountDto } from './dto/link-bank-account.dto';
 export class BankingController {
   constructor(private readonly service: BankingService) {}
 
-  @Get('banks') banks() { return this.service.listBanks(); }
+  @Get('banks') banks() {
+    return this.service.listBanks();
+  }
 
-  @Post('accounts/link') link(@CurrentUser() user: AuthenticatedUser, @Body() input: LinkBankAccountDto) {
+  @Post('accounts/link') link(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: LinkBankAccountDto,
+  ) {
     return this.service.link(user.id, input.bankCode);
   }
 

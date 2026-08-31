@@ -61,7 +61,9 @@ const AI_INPUT_SOURCES = new Set<AiInputSource>([
   'DERIVED',
 ]);
 
-export function sanitizeAiInputDiagnostics(value: unknown): AiInputDiagnostic[] {
+export function sanitizeAiInputDiagnostics(
+  value: unknown,
+): AiInputDiagnostic[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
     if (!item || typeof item !== 'object') return [];
@@ -78,12 +80,14 @@ export function sanitizeAiInputDiagnostics(value: unknown): AiInputDiagnostic[] 
     ) {
       return [];
     }
-    return [{
-      field,
-      source: source as AiInputSource,
-      issue,
-      label: AI_INPUT_LABELS[field],
-    }];
+    return [
+      {
+        field,
+        source: source as AiInputSource,
+        issue,
+        label: AI_INPUT_LABELS[field],
+      },
+    ];
   });
 }
 

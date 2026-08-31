@@ -4,9 +4,18 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({ collection: 'notifications', timestamps: true })
 export class Notification extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('ntf'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ index: true, required: true })
   userId!: string;
 

@@ -21,9 +21,10 @@ export class VnptSmartCaSigningProvider implements SmartCaSigningProvider {
   readonly name = 'VNPT_SMART_CA' as const;
 
   constructor(config: ConfigService) {
-    this.environment = config.get<string>('integrations.smartCaEnvironment') === 'production'
-      ? 'PRODUCTION'
-      : 'DEVELOPMENT';
+    this.environment =
+      config.get<string>('integrations.smartCaEnvironment') === 'production'
+        ? 'PRODUCTION'
+        : 'DEVELOPMENT';
   }
 
   private notConfigured(): never {

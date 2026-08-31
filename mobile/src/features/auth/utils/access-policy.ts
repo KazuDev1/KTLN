@@ -16,7 +16,6 @@ export type NextAction =
   | 'NONE'
   | 'START_EKYC'
   | 'CONTINUE_EKYC'
-  | 'WAIT_FOR_REVIEW'
   | 'RETRY_EKYC'
   | 'REVERIFY';
 
@@ -26,7 +25,7 @@ export function getNextAction(status: EkycStatus): NextAction {
   if (status === 'in_progress') return 'CONTINUE_EKYC';
   if (status === 'rejected') return 'RETRY_EKYC';
   if (status === 'expired') return 'REVERIFY';
-  return 'WAIT_FOR_REVIEW';
+  return 'START_EKYC';
 }
 
 export function getFeaturePermissions(

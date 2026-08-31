@@ -1,17 +1,21 @@
 "use client";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X, ArrowRight, Link as LinkIcon, ShieldCheck, ShieldAlert, BadgeInfo, AlertOctagon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import {
+  CheckCircle2,
+  HelpCircle,
+  MinusCircle,
+  ShieldAlert,
+  XCircle,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { AuditLogEntry, AuditSeverity } from "../types/audit-logs-types";
+import type { AuditLogEntry } from "../types/audit-logs-types";
 import { AuditLogJsonViewer } from "./audit-log-json-viewer";
-import { AuditLogTimeline } from "./audit-log-timeline";
 import { cn } from "@/lib/utils";
-import { statusConfig } from "@/config/status";
 
 interface AuditLogDrawerProps {
   log: AuditLogEntry | null;
@@ -19,18 +23,27 @@ interface AuditLogDrawerProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function severityConfig(severity: AuditSeverity) {
-  switch (severity) {
-    case "critical":
-      return { className: "border-destructive/30 bg-destructive/10 text-destructive", icon: AlertOctagon };
-    case "high":
-      return { className: "border-destructive/30 bg-destructive/10 text-destructive", icon: ShieldAlert };
-    case "medium":
-      return { className: "border-warning/30 bg-warning/10 text-warning", icon: ShieldAlert };
-    case "low":
+function resultConfig(result: string) {
+  switch (result) {
+    case "SUCCESS":
+      return { className: "border-success/30 bg-success/10 text-success", icon: CheckCircle2 };
+    case "FAILED":
+      return { className: "border-destructive/30 bg-destructive/10 text-destructive", icon: XCircle };
+    case "SKIPPED":
+      return { className: "border-warning/30 bg-warning/10 text-warning", icon: MinusCircle };
     default:
-      return { className: "border-info/30 bg-info/10 text-info", icon: BadgeInfo };
+      return { className: "border-border bg-muted text-muted-foreground", icon: HelpCircle };
   }
+}
+
+function actorKindLabel(kind: string, t: ReturnType<typeof useTranslations>) {
+  return t(`actorKind.${kind}`);
+}
+
+/** Known results are translated; future backend results fall back to raw text. */
+function resultLabel(result: string, t: ReturnType<typeof useTranslations>) {
+  if (["SUCCESS", "FAILED", "SKIPPED"].includes(result)) return t(`result.${result}`);
+  return result;
 }
 
 export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps) {
@@ -38,200 +51,96 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
 
   if (!log) return null;
 
-  const severityData = severityConfig(log.severity);
-  const SeverityIcon = severityData.icon;
-  const statusData = statusConfig[log.status];
-  const StatusIcon = statusData ? statusData.icon : ShieldCheck;
+  const resultData = resultConfig(log.result);
+  const ResultIcon = resultData.icon;
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+    <DialogPrimitive.Root onOpenChange={onOpenChange} open={open}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/35 backdrop-blur-xs transition-opacity duration-300" />
-        <DialogPrimitive.Content className="fixed right-0 top-0 bottom-0 z-50 h-full w-full max-w-lg border-l border-border bg-card shadow-2xl focus:outline-none flex flex-col transition-transform duration-300 animate-in slide-in-from-right">
-          
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+        <DialogPrimitive.Content className="fixed right-0 top-0 bottom-0 z-50 flex h-full w-full max-w-lg flex-col border-l border-border bg-card shadow-2xl focus:outline-none transition-transform duration-300 animate-in slide-in-from-right">
+          <div className="flex items-center justify-between border-b border-border px-6 py-4">
             <div>
               <DialogPrimitive.Title className="text-sm font-bold tracking-tight">
                 {t("drawer.title")}
               </DialogPrimitive.Title>
-              <p className="text-xs text-muted-foreground mt-0.5 font-mono">{log.id}</p>
+              <p className="mt-0.5 font-mono text-xs text-muted-foreground">{log.id}</p>
             </div>
             <DialogPrimitive.Close asChild>
-              <Button aria-label="Close dialog" size="icon" variant="ghost" className="h-8 w-8">
+              <Button aria-label="Close dialog" className="h-8 w-8" size="icon" variant="ghost">
                 <X className="h-4 w-4" />
               </Button>
             </DialogPrimitive.Close>
           </div>
 
-          {/* Scrollable Content */}
-          <div className="flex-1 space-y-5 overflow-y-auto p-5 sidebar-scrollbar">
-            
-            {/* General Info */}
+          <div className="sidebar-scrollbar flex-1 space-y-5 overflow-y-auto p-5">
             <div className="space-y-3">
-              <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 {t("drawer.generalInfo")}
               </h4>
-              <div className="rounded-xl border border-border bg-muted/10 p-4 space-y-3">
-                <div className="flex items-start justify-between text-xs gap-2">
+              <div className="space-y-3 rounded-xl border border-border bg-muted/10 p-4 text-xs">
+                <div className="flex items-start justify-between gap-2">
                   <span className="text-muted-foreground">{t("columns.timestamp")}</span>
-                  <span className="font-semibold text-right">{log.timestamp}</span>
-                </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">{t("columns.administrator")}</span>
-                  <span className="font-semibold text-right">{log.administrator}</span>
-                </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">{t("drawer.userId")}</span>
-                  <span className="font-mono text-right">{log.userId}</span>
-                </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">{t("drawer.sessionId")}</span>
-                  <span className="font-mono text-right max-w-[200px] truncate" title={log.sessionId}>
-                    {log.sessionId}
+                  <span className="text-right font-semibold">
+                    {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(log.createdAt))}
                   </span>
                 </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">{t("columns.module")}</span>
-                  <span className="font-semibold text-right">{log.module}</span>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-muted-foreground">{t("columns.actor")}</span>
+                  <span className="text-right font-semibold">{log.actorName ?? actorKindLabel(log.actorKind, t)}</span>
                 </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">{t("columns.action")}</span>
-                  <span className="font-semibold text-right">{log.action}</span>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-muted-foreground">{t("drawer.actorId")}</span>
+                  <span className="font-mono text-right">{log.actorUserId ?? "—"}</span>
                 </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">{t("columns.duration")}</span>
-                  <span className="font-mono text-right">{log.duration} ms</span>
-                </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">{t("columns.ipAddress")}</span>
-                  <span className="font-mono text-right">{log.ipAddress}</span>
-                </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">User Agent</span>
-                  <span className="text-right max-w-[200px] truncate" title={`${log.browser} on ${log.os}`}>
-                    {log.browser} · {log.os}
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-muted-foreground">{t("drawer.actorEmail")}</span>
+                  <span className="max-w-[220px] truncate text-right" title={log.actorEmail ?? ""}>
+                    {log.actorEmail ?? "—"}
                   </span>
-                </div>
-                <div className="flex items-start justify-between text-xs gap-2">
-                  <span className="text-muted-foreground">{t("columns.location")}</span>
-                  <span className="font-semibold text-right">{log.location}</span>
-                </div>
-                
-                <Separator />
-                
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-xs text-muted-foreground font-semibold">{t("columns.severity")}</span>
-                  <Badge className={cn(severityData.className, "text-[10px]")} variant="outline">
-                    <SeverityIcon className="h-3 w-3 mr-1 shrink-0" />
-                    {t(`severity.${log.severity}`)}
-                  </Badge>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground font-semibold">{t("columns.status")}</span>
-                  <Badge className={cn(statusData ? statusData.className : "", "text-[10px]")} variant="outline">
-                    <StatusIcon className="h-3 w-3 mr-1 shrink-0" />
-                    {t(`status.${log.status}`)}
+                  <span className="font-semibold text-muted-foreground">{t("drawer.actorKind")}</span>
+                  <Badge variant="outline">{actorKindLabel(log.actorKind, t)}</Badge>
+                </div>
+                <Separator />
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-muted-foreground">{t("columns.action")}</span>
+                  <span className="text-right font-semibold">{log.action}</span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-muted-foreground">{t("columns.targetType")}</span>
+                  <span className="font-semibold">{log.targetType}</span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-muted-foreground">{t("drawer.targetId")}</span>
+                  <span className="max-w-[220px] truncate text-right font-mono" title={log.targetId}>
+                    {log.targetId}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-muted-foreground">{t("drawer.correlationId")}</span>
+                  <span className="max-w-[220px] truncate text-right font-mono" title={log.correlationId ?? ""}>
+                    {log.correlationId ?? "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-muted-foreground">{t("columns.result")}</span>
+                  <Badge className={cn(resultData.className, "text-[10px]")} variant="outline">
+                    <ResultIcon className="mr-1 h-3 w-3 shrink-0" />
+                    {resultLabel(log.result, t)}
                   </Badge>
                 </div>
               </div>
             </div>
 
-            {/* Change Details (Diff Viewer) */}
             <div className="space-y-3">
-              <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                {t("drawer.changeDetails")}
+              <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <ShieldAlert className="h-3.5 w-3.5" />
+                {t("drawer.metadata")}
               </h4>
-              {log.changes && log.changes.length > 0 ? (
-                <div className="border border-border rounded-xl bg-muted/10 overflow-hidden text-xs">
-                  <div className="grid grid-cols-[1.5fr_1fr_1fr] bg-muted/30 border-b border-border p-2.5 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
-                    <span>Field</span>
-                    <span>{t("drawer.oldValue")}</span>
-                    <span>{t("drawer.newValue")}</span>
-                  </div>
-                  <div className="divide-y divide-border">
-                    {log.changes.map((change, idx) => (
-                      <div key={idx} className="grid grid-cols-[1.5fr_1fr_1fr] p-2.5 items-center">
-                        <span className="font-medium text-foreground">{change.field}</span>
-                        <span className="font-mono text-muted-foreground max-w-[120px] truncate" title={change.oldValue}>
-                          {change.oldValue}
-                        </span>
-                        <div className="flex items-center gap-1 min-w-0">
-                          <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
-                          <span className="font-mono text-success font-semibold max-w-[100px] truncate" title={change.newValue}>
-                            {change.newValue}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-border bg-muted/5 p-4 text-xs text-muted-foreground text-center">
-                  {t("drawer.noChanges")}
-                </div>
-              )}
+              <AuditLogJsonViewer data={log.metadata ?? undefined} title={t("drawer.metadataPayload")} />
             </div>
-
-            {/* Timelines */}
-            {log.timeline ? (
-              <AuditLogTimeline timeline={log.timeline} />
-            ) : null}
-
-            {/* Collapsible JSON Payloads */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                {t("drawer.jsonPayload")}
-              </h4>
-              <div className="space-y-2">
-                <AuditLogJsonViewer title={t("drawer.requestPayload")} data={log.requestPayload} />
-                <AuditLogJsonViewer title={t("drawer.responsePayload")} data={log.responsePayload} />
-              </div>
-            </div>
-
-            {/* Related Resources */}
-            {log.related && log.related.length > 0 ? (
-              <div className="space-y-3">
-                <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                  {t("drawer.relatedInfo")}
-                </h4>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {log.related.map((rel, idx) => {
-                    let path = "";
-                    let labelKey = "";
-                    
-                    if (rel.type === "user") {
-                      path = "/users";
-                      labelKey = t("drawer.affectedUser");
-                    } else if (rel.type === "loan") {
-                      path = "/loan-applications";
-                      labelKey = t("drawer.affectedLoan");
-                    } else if (rel.type === "ekyc") {
-                      path = "/ekyc-reviews";
-                      labelKey = t("drawer.affectedEkyc");
-                    } else if (rel.type === "transaction") {
-                      path = "/transactions";
-                      labelKey = t("drawer.affectedTransaction");
-                    }
-
-                    return (
-                      <Link
-                        key={idx}
-                        href={path}
-                        className="flex items-center gap-2.5 p-3 rounded-xl border border-border bg-muted/10 hover:bg-muted/30 transition-colors text-xs font-medium"
-                      >
-                        <LinkIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{labelKey}</p>
-                          <p className="font-semibold text-foreground truncate mt-0.5">{rel.name}</p>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

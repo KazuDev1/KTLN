@@ -1,62 +1,46 @@
-import { BusinessStatus } from "@/config/status";
-
-export type AuditSeverity = "low" | "medium" | "high" | "critical";
-
-export type AuditActionType =
-  | "create"
-  | "update"
-  | "delete"
-  | "approve"
-  | "reject"
-  | "login"
-  | "logout"
-  | "assign"
-  | "export"
-  | "import"
-  | "reset"
-  | "unlock"
-  | "lock"
-  | "enable"
-  | "disable";
-
-export interface AuditChange {
-  field: string;
-  oldValue: string;
-  newValue: string;
-}
-
-export interface RelatedResource {
-  type: "user" | "loan" | "transaction" | "ekyc";
-  id: string;
-  name: string;
-}
+export type AuditActorKind = "STAFF" | "USER" | "SYSTEM" | "UNKNOWN";
 
 export interface AuditLogEntry {
   id: string;
-  timestamp: string;
-  administrator: string;
-  userId: string;
-  sessionId: string;
-  module: string;
   action: string;
-  actionType: AuditActionType;
-  resource: string;
-  severity: AuditSeverity;
-  status: BusinessStatus;
-  ipAddress: string;
-  device: string;
-  browser: string;
-  os: string;
-  location: string;
-  duration: number;
-  changes?: AuditChange[];
-  requestPayload?: Record<string, unknown>;
-  responsePayload?: Record<string, unknown>;
-  timeline?: {
-    requested: string;
-    validated: string;
-    executed: string;
-    completed: string;
-  };
-  related?: RelatedResource[];
+  actorUserId: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
+  actorKind: AuditActorKind;
+  targetType: string;
+  targetId: string;
+  result: string;
+  correlationId: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface AuditLogSummary {
+  totalEvents: number;
+  successCount: number;
+  failureCount: number;
+  activeActors: number;
+  todayCount: number;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogEntry[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  summary: AuditLogSummary;
+}
+
+export interface AuditLogQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  action?: string;
+  targetType?: string;
+  result?: string;
+  fromDate?: string;
+  toDate?: string;
+  sortBy?: string;
+  sortOrder?: string;
 }

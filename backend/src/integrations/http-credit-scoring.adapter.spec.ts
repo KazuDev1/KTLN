@@ -100,7 +100,9 @@ describe('HttpCreditScoringAdapter', () => {
       json: jest.fn().mockResolvedValue({ default_probability: 2 }),
     });
 
-    await expect(adapter().scoreLoan('loan-public-1', input)).rejects.toMatchObject({
+    await expect(
+      adapter().scoreLoan('loan-public-1', input),
+    ).rejects.toMatchObject({
       code: ErrorCode.AI_SCORING_UNAVAILABLE,
     } satisfies Partial<AppException>);
   });
@@ -108,7 +110,9 @@ describe('HttpCreditScoringAdapter', () => {
   it('never falls back to a development result when the HTTP service is unavailable', async () => {
     fetchMock.mockRejectedValue(new Error('connect ECONNREFUSED'));
 
-    await expect(adapter().scoreLoan('loan-public-1', input)).rejects.toMatchObject({
+    await expect(
+      adapter().scoreLoan('loan-public-1', input),
+    ).rejects.toMatchObject({
       code: ErrorCode.AI_SCORING_UNAVAILABLE,
     } satisfies Partial<AppException>);
   });

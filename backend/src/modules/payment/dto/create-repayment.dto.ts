@@ -3,11 +3,11 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  IsUUID,
   Matches,
   Max,
   Min,
 } from 'class-validator';
+import { IsEntityId } from '@common/validators/is-entity-id.decorator';
 
 export class CreateRepaymentDto {
   @Type(() => Number)
@@ -16,7 +16,7 @@ export class CreateRepaymentDto {
   @Max(2_000_000_000)
   amount!: number;
 
-  @IsUUID()
+  @IsEntityId('loan', 'LN')
   loanId!: string;
 
   @IsString()

@@ -6,6 +6,7 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 import { DEFAULT_P2P_CREDIT_SCORE } from '@modules/credit-score/policies/credit-score.policy';
 import {
   AI_HOME_OWNERSHIP_VALUES,
@@ -14,6 +15,14 @@ import {
 
 @Schema({ collection: 'borrower_profiles', timestamps: true })
 export class BorrowerProfile extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('bor'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, unique: true })
   userId!: string;
 
@@ -34,7 +43,11 @@ export class BorrowerProfile extends PublicDocument {
   monthlyIncome!: Types.Decimal128 | null;
 
   /** Recorded inputs used only by the per-Loan AI risk model. */
-  @Prop({ default: null, enum: [...AI_HOME_OWNERSHIP_VALUES, null], type: String })
+  @Prop({
+    default: null,
+    enum: [...AI_HOME_OWNERSHIP_VALUES, null],
+    type: String,
+  })
   homeOwnership!: AiHomeOwnership | null;
 
   @Prop({ default: null, min: 0, max: 60, type: Number })

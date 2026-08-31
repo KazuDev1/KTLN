@@ -4,12 +4,21 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 const SMART_OTP_STATUSES = ['PENDING', 'ACTIVE', 'DISABLED'] as const;
 export type SmartOtpStatus = (typeof SMART_OTP_STATUSES)[number];
 
 @Schema({ collection: 'smart_otp_credentials', timestamps: true })
 export class SmartOtpCredential extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('sotp'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, index: true, unique: true })
   userId!: string;
 

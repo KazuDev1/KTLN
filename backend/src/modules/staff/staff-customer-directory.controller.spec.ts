@@ -6,10 +6,11 @@ import { StaffCustomerDirectoryController } from './staff-customer-directory.con
 
 describe('StaffCustomerDirectoryController', () => {
   it('protects both customer directories with staff ADMIN/EMPLOYEE authorization', () => {
-    expect(Reflect.getMetadata(STAFF_ONLY_KEY, StaffCustomerDirectoryController)).toBe(true);
-    expect(Reflect.getMetadata(ROLES_KEY, StaffCustomerDirectoryController)).toEqual([
-      Role.ADMIN,
-      Role.EMPLOYEE,
-    ]);
+    expect(
+      Reflect.getMetadata(STAFF_ONLY_KEY, StaffCustomerDirectoryController),
+    ).toBe(true);
+    expect(
+      Reflect.getMetadata(ROLES_KEY, StaffCustomerDirectoryController),
+    ).toEqual([Role.ADMIN, Role.EMPLOYEE]);
   });
 });
