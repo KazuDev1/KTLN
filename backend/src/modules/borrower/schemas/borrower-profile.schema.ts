@@ -6,6 +6,7 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 import { DEFAULT_P2P_CREDIT_SCORE } from '@modules/credit-score/policies/credit-score.policy';
 import {
   AI_HOME_OWNERSHIP_VALUES,
@@ -14,6 +15,14 @@ import {
 
 @Schema({ collection: 'borrower_profiles', timestamps: true })
 export class BorrowerProfile extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('bor'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, unique: true })
   userId!: string;
 

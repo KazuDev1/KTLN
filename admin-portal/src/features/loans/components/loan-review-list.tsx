@@ -463,10 +463,10 @@ export function LoanReviewList() {
                       <td className="px-4 py-3.5 text-center font-mono text-xs text-muted-foreground font-medium">{((query.page ?? 1) - 1) * (query.limit ?? 10) + index + 1}</td>
                       <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
                         <span
-                          className="inline-block max-w-[110px] truncate align-middle font-medium text-foreground/80"
+                          className="inline-block max-w-[140px] truncate align-middle font-medium text-foreground/80 font-mono"
                           title={item.id}
                         >
-                          {item.id}
+                          {item.referenceCode ?? item.id}
                         </span>
                       </td>
                       <td className="max-w-[200px] px-4 py-3.5">

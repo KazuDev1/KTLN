@@ -1,5 +1,4 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { randomUUID } from 'crypto';
 import { SchemaTypes, Types } from 'mongoose';
 import { EKYC_STATUSES } from '@infra/database/schemas/database.enums';
 import type { EkycStatus } from '@infra/database/schemas/database.enums';
@@ -7,10 +6,19 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({ collection: 'ekyc_profiles', timestamps: true })
 export class EkycProfile extends PublicDocument {
-  @Prop({ default: randomUUID, required: true, unique: true })
+  @Prop({
+    default: () => generateCanonicalId('ekyc'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
+  @Prop({ default: () => generateCanonicalId('ekyc'), required: true, unique: true })
   publicId!: string;
 
   @Prop({ required: true, unique: true })

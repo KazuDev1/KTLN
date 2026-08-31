@@ -7,7 +7,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { isUUID } from 'class-validator';
+import { isEntityIdentifier } from '@common/utils/id-generator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -39,7 +39,7 @@ export class LoanController {
   constructor(private readonly service: LoanService) {}
 
   private assertPublicLoanId(id: string) {
-    if (!isUUID(id, '4')) {
+    if (!isEntityIdentifier(id, 'loan', 'LN')) {
       throw new AppException(ErrorCode.INVALID_LOAN_ID);
     }
   }

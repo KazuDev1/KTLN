@@ -4,10 +4,10 @@ import {
   IsEnum,
   IsOptional,
   IsString,
-  IsUUID,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
+import { IsEntityId } from '@common/validators/is-entity-id.decorator';
 
 export const LOAN_APPLICATION_SIGNATURE_METHODS = [
   'HANDWRITTEN',
@@ -21,7 +21,7 @@ export class SignLoanApplicationContractDto {
     description:
       'The currently displayed server-issued application contract id.',
   })
-  @IsUUID('4')
+  @IsEntityId('ctr', 'HD')
   contractId!: string;
 
   @ApiProperty({
@@ -40,7 +40,7 @@ export class SignLoanApplicationContractDto {
     required: false,
   })
   @IsOptional()
-  @IsUUID('4')
+  @IsEntityId('sca')
   transactionId?: string;
 
   @ApiProperty({

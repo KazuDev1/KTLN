@@ -7,6 +7,10 @@ import {
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
 import {
+  generateCanonicalId,
+  generateReferenceCode,
+} from '@common/utils/id-generator';
+import {
   AI_LOAN_INTENTS,
   type AiLoanIntent,
 } from '../loan-risk-prediction.constants';
@@ -14,6 +18,23 @@ import type { AiInputDiagnostic, LoanAiInputSnapshot } from '../loan-ai-input';
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('loan'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
+  @Prop({
+    default: () => generateReferenceCode('LN'),
+    index: true,
+    sparse: true,
+    type: String,
+    unique: true,
+  })
+  referenceCode!: string | null;
+
   @Prop({ index: true, required: true })
   borrowerId!: string;
 

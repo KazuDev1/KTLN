@@ -4,6 +4,7 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 const SMART_CA_TRANSACTION_STATUSES = [
   'CREATED',
@@ -18,6 +19,14 @@ export type SmartCaTransactionStatus =
 
 @Schema({ collection: 'smart_ca_signing_transactions', timestamps: true })
 export class SmartCaSigningTransaction extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('sca'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, index: true, type: String })
   borrowerId!: string;
 

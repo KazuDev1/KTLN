@@ -2739,6 +2739,7 @@ export class LoanService {
       const creditScore = this.toReviewNumber(profile?.creditScore);
       return {
         id: String(loan.id),
+        referenceCode: loan.referenceCode ?? null,
         borrower: {
           id: String(loan.borrowerId),
           fullName: user?.fullName ?? '—',

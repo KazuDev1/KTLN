@@ -1,6 +1,6 @@
 import { Prop } from '@nestjs/mongoose';
-import { randomUUID } from 'crypto';
 import { Schema as MongooseSchema, Types } from 'mongoose';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 export function normalizeBson(value: unknown): unknown {
   if (value instanceof Types.Decimal128) return value.toString();
@@ -28,9 +28,6 @@ export function configureSchema<T>(
 }
 
 export abstract class PublicDocument {
-  @Prop({ default: randomUUID, index: true, required: true, unique: true })
-  id!: string;
-
   createdAt!: Date;
   updatedAt!: Date;
 }

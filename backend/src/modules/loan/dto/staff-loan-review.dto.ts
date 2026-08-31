@@ -83,6 +83,7 @@ export class RejectLoanDto {
 
 export interface StaffLoanReviewListItem {
   id: string;
+  referenceCode: string | null;
   borrower: {
     id: string;
     fullName: string;

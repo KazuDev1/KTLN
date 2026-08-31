@@ -1,5 +1,6 @@
 export interface LoanReviewItem {
   id: string;
+  referenceCode?: string | null;
   borrower: {
     id: string;
     fullName: string;

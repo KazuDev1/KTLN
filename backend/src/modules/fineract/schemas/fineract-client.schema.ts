@@ -4,9 +4,18 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({ collection: 'fineract_clients', timestamps: true })
 export class FineractClientMapping extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('fcli'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ required: true, index: true, unique: true })
   userId!: string;
 

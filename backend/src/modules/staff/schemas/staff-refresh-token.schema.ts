@@ -3,9 +3,18 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({ collection: 'staff_refresh_tokens', timestamps: true })
 export class StaffRefreshToken extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('stok'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
   @Prop({ index: true, required: true })
   staffUserId!: string;
 

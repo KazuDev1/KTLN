@@ -11,9 +11,30 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
+import {
+  generateCanonicalId,
+  generateReferenceCode,
+} from '@common/utils/id-generator';
 
 @Schema({ collection: 'contracts', timestamps: true })
 export class Contract extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('ctr'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
+  @Prop({
+    default: () => generateReferenceCode('HD'),
+    index: true,
+    sparse: true,
+    type: String,
+    unique: true,
+  })
+  referenceCode!: string | null;
+
   @Prop({ index: true, required: true })
   userId!: string;
 

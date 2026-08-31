@@ -16,7 +16,7 @@ type SupportingDocumentGridItem =
   | { kind: 'document'; document: LocalLoanSupportingDocument }
   | { kind: 'empty'; index: number };
 
-function formatDocumentSize(size: number) {
+export function formatDocumentSize(size: number) {
   if (!size) return '';
   if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
@@ -127,7 +127,7 @@ export function LoanSupportingDocumentGrid({
             </View>
           ) : null}
         </View>
-        <View style={styles.documentInfo}>
+        <View style={[styles.documentInfo, { backgroundColor: theme.input }]}>
           <AppText color="foreground" numberOfLines={1} style={styles.documentName}>
             {document.name}
           </AppText>
@@ -141,12 +141,12 @@ export function LoanSupportingDocumentGrid({
           accessibilityLabel={t('finance.loanApply.form.supportingDocumentsRemove' as any)}
           hitSlop={6}
           onPress={() => onRemove(document.localId)}
-          style={styles.removeButton}
+          style={[styles.removeButton, { backgroundColor: theme.destructive }]}
         >
           <XCircle color="#FFFFFF" size={16} />
         </TouchableOpacity>
         {isFailed ? (
-          <View style={styles.failedOverlay}>
+          <View style={[styles.failedOverlay, { backgroundColor: theme.destructive }]}>
             <AppText color="background" numberOfLines={1} style={styles.failedText}>
               {t('finance.loanApply.form.supportingDocumentsFailed' as any)}
             </AppText>
@@ -158,7 +158,7 @@ export function LoanSupportingDocumentGrid({
 
   return (
     <View style={styles.container}>
-      <AppText style={styles.title}>
+      <AppText style={[styles.title, { color: theme.foreground }]}>
         {t('finance.loanApply.form.supportingDocumentsTitle' as any)}
       </AppText>
       <AppText color="mutedForeground" style={styles.subtitle} variant="caption">
@@ -182,7 +182,7 @@ export function LoanSupportingDocumentGrid({
 
 const styles = StyleSheet.create({
   container: { gap: 8 },
-  title: { color: 'foreground', fontSize: 13, fontWeight: '700' },
+  title: { fontSize: 13, fontWeight: '700' },
   subtitle: { fontSize: 11 },
   grid: { gap: SUPPORTING_DOCUMENT_GRID_GAP },
   gridRow: { flexDirection: 'row', gap: SUPPORTING_DOCUMENT_GRID_GAP },
@@ -214,11 +214,11 @@ const styles = StyleSheet.create({
   pdfPreview: { alignItems: 'center', gap: 3, justifyContent: 'center' },
   pdfText: { fontSize: 10, fontWeight: '700' },
   uploadingOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', backgroundColor: '#00000035', justifyContent: 'center' },
-  documentInfo: { backgroundColor: 'input', gap: 1, paddingHorizontal: 7, paddingVertical: 5, opacity: 0.95 },
+  documentInfo: { gap: 1, paddingHorizontal: 7, paddingVertical: 5, opacity: 0.95 },
   documentName: { fontSize: 10.5, fontWeight: '600' },
   documentSize: { fontSize: 9.5 },
-  removeButton: { alignItems: 'center', backgroundColor: 'destructive', borderRadius: 12, height: 24, justifyContent: 'center', position: 'absolute', right: 6, top: 6, width: 24 },
-  failedOverlay: { backgroundColor: 'destructive', bottom: 0, left: 0, paddingHorizontal: 6, paddingVertical: 3, position: 'absolute', right: 0, opacity: 0.9 },
+  removeButton: { alignItems: 'center', borderRadius: 12, height: 24, justifyContent: 'center', position: 'absolute', right: 6, top: 6, width: 24 },
+  failedOverlay: { bottom: 0, left: 0, paddingHorizontal: 6, paddingVertical: 3, position: 'absolute', right: 0, opacity: 0.9 },
   failedText: { fontSize: 9, textAlign: 'center' },
   formatsText: { fontSize: 10.5 },
 });

@@ -1,5 +1,6 @@
 export interface InvestmentItem {
   id: string;
+  referenceCode?: string | null;
   investorId: string;
   investorName: string | null;
   investorEmail: string | null;
@@ -28,6 +29,7 @@ export interface InvestmentListResponse {
 
 export interface ContractItem {
   id: string;
+  referenceCode?: string | null;
   userId: string;
   borrowerName: string | null;
   borrowerEmail: string | null;
@@ -61,6 +63,7 @@ export interface ContractListResponse {
 
 export interface PaymentItem {
   id: string;
+  referenceCode?: string | null;
   userId: string;
   payerName: string | null;
   payerEmail: string | null;

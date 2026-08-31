@@ -8,7 +8,7 @@ import { spacing } from '@/theme/tokens';
 export interface FormInputProps {
   label: string;
   value: string;
-  onChangeText: (text: string) => void;
+  onChangeText?: (text: string) => void;
   placeholder?: string;
   suffix?: string;
   trailing?: React.ReactNode;
@@ -33,10 +33,13 @@ export function FormInput({
 
   return (
     <View style={styles.container}>
-      <AppText style={styles.label}>{label}</AppText>
+      <AppText style={[styles.label, { color: theme.foreground }]}>{label}</AppText>
       <View style={[
         styles.inputWrapper,
-        { borderColor: isFocused ? theme.focusRing : theme.border },
+        {
+          backgroundColor: theme.input,
+          borderColor: isFocused ? theme.focusRing : theme.border,
+        },
       ]}>
         <TextInput
           editable={editable}
@@ -63,12 +66,11 @@ export function FormInput({
 
 const styles = StyleSheet.create({
   container: { gap: spacing.xs },
-  label: { color: 'foreground', fontSize: 13, fontWeight: '700', marginBottom: 2 },
+  label: { fontSize: 13, fontWeight: '700', marginBottom: 2 },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'input',
     borderWidth: 1,
     borderRadius: 8,
     minHeight: 42,

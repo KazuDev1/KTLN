@@ -1,2 +1,5 @@
-import { NotificationsScreen } from '@/features/finance/components/account-screens';
-export default function NotificationsRoute() { return <NotificationsScreen />; }
+import { NotificationsScreen } from '@/features/finance/components/notifications-screen';
+
+export default function NotificationsRoute() {
+  return <NotificationsScreen />;
+}

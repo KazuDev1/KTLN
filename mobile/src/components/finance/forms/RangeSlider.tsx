@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { useTheme } from '@/hooks/use-theme';
 
 export interface RangeSliderProps {
   hint: string;
@@ -22,6 +23,7 @@ export function RangeSlider({
   onChange,
   formatValue,
 }: RangeSliderProps) {
+  const theme = useTheme();
   const trackWidthRef = useRef(0);
   const onChangeRef = useRef(onChange);
   const [dragPercentage, setDragPercentage] = useState<number | null>(null);
@@ -64,10 +66,20 @@ export function RangeSlider({
         }}
         style={styles.trackContainer}
       >
-        <View style={styles.track}>
-          <View style={[{ width: `${percentage}%` }, styles.trackFill]} />
+        <View pointerEvents="none" style={[styles.track, { backgroundColor: theme.border }]}>
+          <View style={[{ width: `${percentage}%`, backgroundColor: theme.primary }, styles.trackFill]} />
         </View>
-        <View style={[{ left: `${percentage}%` }, styles.thumb]} />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.thumb,
+            {
+              left: `${percentage}%`,
+              backgroundColor: theme.surface,
+              borderColor: theme.primary,
+            },
+          ]}
+        />
       </View>
       <View style={styles.labels}>
         <AppText color="mutedForeground" style={styles.label}>{formatValue(min)}</AppText>
@@ -80,10 +92,22 @@ export function RangeSlider({
 
 const styles = StyleSheet.create({
   container: { gap: 2 },
-  trackContainer: { height: 30, justifyContent: 'center' },
-  track: { backgroundColor: 'border', borderRadius: 4, height: 4, overflow: 'hidden', width: '100%' },
-  trackFill: { backgroundColor: 'primary', height: '100%' },
-  thumb: { backgroundColor: 'primary', borderColor: 'background', borderRadius: 10, borderWidth: 2, height: 16, position: 'absolute', transform: [{ translateX: -8 }], width: 16 },
+  trackContainer: { height: 32, justifyContent: 'center' },
+  track: { borderRadius: 3, height: 6, overflow: 'hidden', width: '100%' },
+  trackFill: { borderRadius: 3, height: '100%' },
+  thumb: {
+    borderRadius: 10,
+    borderWidth: 3,
+    elevation: 3,
+    height: 20,
+    position: 'absolute',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.18,
+    shadowRadius: 2.5,
+    transform: [{ translateX: -10 }],
+    width: 20,
+  },
   labels: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  label: { fontSize: 10 },
+  label: { fontSize: 10.5 },
 });

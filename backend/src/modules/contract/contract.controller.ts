@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { isUUID } from 'class-validator';
+import { isEntityIdentifier } from '@common/utils/id-generator';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
@@ -19,7 +19,7 @@ export class ContractController {
   constructor(private readonly service: ContractService) {}
 
   private assertLoanId(loanId: string) {
-    if (!isUUID(loanId, '4')) throw new AppException(ErrorCode.INVALID_LOAN_ID);
+    if (!isEntityIdentifier(loanId, 'loan', 'LN')) throw new AppException(ErrorCode.INVALID_LOAN_ID);
   }
 
   @Get('contracts')
