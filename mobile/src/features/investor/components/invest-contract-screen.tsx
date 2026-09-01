@@ -38,7 +38,7 @@ import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { typography } from '@/theme/tokens';
 
-const UNIT_AMOUNT = 500000; // 500.000 VNĐ / phần
+const UNIT_AMOUNT = 100000; // 100.000 VNĐ / phần
 
 export function InvestContractScreen() {
   const router = useRouter();
@@ -47,15 +47,19 @@ export function InvestContractScreen() {
   const {
     loanId,
     quantity: quantityParam,
+    amount: amountParam,
     smartOtp = '610237',
   } = useLocalSearchParams<{
     loanId?: string;
     quantity?: string;
+    amount?: string;
     smartOtp?: string;
   }>();
 
-  const quantity = Math.max(1, Number(quantityParam) || 1);
-  const investmentAmount = quantity * UNIT_AMOUNT;
+  const investmentAmount = amountParam
+    ? Math.max(0, Number(amountParam))
+    : Math.max(1, Number(quantityParam) || 1) * UNIT_AMOUNT;
+  const quantity = Math.max(1, Math.round(investmentAmount / UNIT_AMOUNT));
 
   // Lấy dữ liệu khoản vay từ API
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));

@@ -24,20 +24,27 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 
-const UNIT_AMOUNT = 500000; // 500.000 VNĐ / phần
+const UNIT_AMOUNT = 100000; // 100.000 VNĐ / phần
 
 export function InvestPaymentSourceScreen() {
   const router = useRouter();
-  const { loanId, quantity: quantityParam } = useLocalSearchParams<{
+  const {
+    loanId,
+    quantity: quantityParam,
+    amount: amountParam,
+  } = useLocalSearchParams<{
     loanId?: string;
     quantity?: string;
+    amount?: string;
   }>();
 
   const theme = useTheme();
   const currentUser = useAuthStore((s) => s.currentUser);
 
-  const quantity = Math.max(1, Number(quantityParam) || 1);
-  const investmentAmount = quantity * UNIT_AMOUNT;
+  const investmentAmount = amountParam
+    ? Math.max(0, Number(amountParam))
+    : Math.max(1, Number(quantityParam) || 1) * UNIT_AMOUNT;
+  const quantity = Math.max(1, Math.round(investmentAmount / UNIT_AMOUNT));
 
   // Lấy dữ liệu khoản vay từ API
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
@@ -63,6 +70,7 @@ export function InvestPaymentSourceScreen() {
       params: {
         loanId: loanId || '',
         quantity: String(quantity),
+        amount: String(investmentAmount),
       },
     });
   };
