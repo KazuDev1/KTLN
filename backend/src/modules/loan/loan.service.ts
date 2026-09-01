@@ -3290,10 +3290,22 @@ export class LoanService {
     const loans = await this.loans
       .find({ status: 'FUNDING' })
       .select(
-        'id amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation aiProbabilityOfDefault expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
+        'id borrowerId amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation aiProbabilityOfDefault expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
       )
       .lean()
       .exec();
+
+    const borrowerIds = [
+      ...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean)),
+    ];
+    const borrowers = borrowerIds.length > 0
+      ? await this.users
+          .find({ id: { $in: borrowerIds } })
+          .select('id fullName')
+          .lean()
+          .exec()
+      : [];
+    const borrowerMap = new Map(borrowers.map((b) => [b.id, b.fullName]));
 
     return loans
       .map((loan) => {
@@ -3308,6 +3320,7 @@ export class LoanService {
         return {
           ...publicLoan,
           id: loan.id,
+          borrowerName: borrowerMap.get(loan.borrowerId) || 'Người vay ẩn danh',
           amount,
           fundedAmount,
           remainingAmount: amount - fundedAmount,

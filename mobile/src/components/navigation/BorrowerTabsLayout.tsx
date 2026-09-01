@@ -242,6 +242,7 @@ function ElevatedCenterTabButton({
         </View>
 
         <AppText
+          numberOfLines={1}
           style={[
             styles.centerTabLabel,
             { color: isSelected ? theme.primary : theme.mutedForeground },
@@ -484,6 +485,7 @@ const styles = StyleSheet.create({
   centerTabContainer: {
     alignItems: 'center',
     justifyContent: 'center',
+    width: 70,
     overflow: 'visible',
   },
   centerIconWrapper: {
@@ -522,10 +524,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centerTabLabel: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '700',
-    marginTop: 2,
+    marginTop: 3,
     textAlign: 'center',
+    minWidth: 70,
   },
   centerTabLabelActive: {
     fontWeight: '800',

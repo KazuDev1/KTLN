@@ -237,6 +237,7 @@ export type ApiLoan = {
   expectedDisbursementDate?: string | null;
   actualDisbursementDate?: string | null;
   purpose: string;
+  borrowerName?: string | null;
   loanIntent?: string | null;
   status: string;
   createdAt: string;

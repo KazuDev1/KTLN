@@ -6,22 +6,17 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeft,
-  ArrowRight,
   CheckCircle2,
-  Moon,
-  ShieldCheck,
-  Sun,
   Wallet,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
-import { useAppTheme } from '@/theme/theme-provider';
+import { GradientHeader } from '@/features/finance/components/account-screens';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import {
   financeApi,
@@ -39,7 +34,6 @@ export function InvestPaymentSourceScreen() {
   }>();
 
   const theme = useTheme();
-  const { isDark, setMode } = useAppTheme();
   const currentUser = useAuthStore((s) => s.currentUser);
 
   const quantity = Math.max(1, Number(quantityParam) || 1);
@@ -53,7 +47,6 @@ export function InvestPaymentSourceScreen() {
 
   // Ví thanh toán mặc định
   const [selectedWalletId, setSelectedWalletId] = useState<string>('my_wallet_primary');
-  // Số dư giả định chuẩn ngân hàng P2P
   const walletBalance = 500000000; // 500.000.000 đ
   const isSufficient = walletBalance >= investmentAmount;
   const walletAccountNumber = currentUser?.phoneNumber
@@ -66,7 +59,7 @@ export function InvestPaymentSourceScreen() {
       return;
     }
     router.push({
-      pathname: '/investments/confirmation',
+      pathname: '/(app)/investments/confirmation',
       params: {
         loanId: loanId || '',
         quantity: String(quantity),
@@ -75,46 +68,36 @@ export function InvestPaymentSourceScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface }]}>
-        <View style={styles.headerTop}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            style={styles.backButton}
-          >
-            <ArrowLeft color={theme.foreground} size={22} />
-          </TouchableOpacity>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style="light" />
 
-          <AppText style={[styles.headerTitle, { color: theme.foreground }]}>
-            Chọn ví thanh toán
-          </AppText>
-
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              onPress={() => setMode(isDark ? 'light' : 'dark')}
-              style={[styles.iconCircle, { backgroundColor: theme.input }]}
-            >
-              {isDark ? <Sun color={theme.primary} size={17} /> : <Moon color={theme.foreground} size={17} />}
-            </TouchableOpacity>
-            <AppText style={[styles.stepText, { color: theme.mutedForeground }]}>3/4</AppText>
-          </View>
-        </View>
-
-        {/* Step Indicator Line (75% for step 3 of 4) */}
-        <View style={[styles.stepTrack, { backgroundColor: theme.border }]}>
-          <View style={[styles.stepFill, { backgroundColor: theme.primary, width: '75%' }]} />
-        </View>
-      </View>
+      {/* Header Gradient đồng bộ hệ thống */}
+      <GradientHeader
+        onBack={() => router.back()}
+        subtitle="Bước 3/4 · Chọn tài khoản thanh toán"
+        title="Nguồn thanh toán"
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Subheader */}
-        <AppText style={[styles.subHeaderTitle, { color: theme.mutedForeground }]}>
-          Chọn nguồn vốn thanh toán
+        {/* Card Tóm tắt số tiền cần thanh toán */}
+        <View style={[styles.amountCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+            SỐ TIỀN CẦN THANH TOÁN
+          </AppText>
+          <AppText style={[styles.amountValue, { color: theme.foreground }]}>
+            {formatVnd(investmentAmount)}
+          </AppText>
+          <AppText style={[styles.amountSub, { color: theme.mutedForeground }]}>
+            Quy mô: {quantity} phần đầu tư · Khoản vay #{loanId?.slice(-4).toUpperCase() || '0020'}
+          </AppText>
+        </View>
+
+        {/* Tiêu đề chọn ví */}
+        <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+          Tài khoản & Ví nguồn
         </AppText>
 
-        {/* Thẻ chọn ví */}
+        {/* Thẻ chọn ví chính */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => setSelectedWalletId('my_wallet_primary')}
@@ -122,33 +105,33 @@ export function InvestPaymentSourceScreen() {
             styles.walletCard,
             {
               backgroundColor: theme.surface,
-              borderColor: selectedWalletId === 'my_wallet_primary' ? theme.foreground : theme.border,
+              borderColor: selectedWalletId === 'my_wallet_primary' ? theme.primary : theme.border,
             },
           ]}
         >
           {/* Trái: Icon ví + Tên ví + Số tài khoản ví */}
           <View style={styles.walletLeft}>
-            <View style={[styles.walletIconBox, { backgroundColor: theme.input }]}>
-              <Wallet color={theme.foreground} size={20} />
+            <View style={[styles.walletIconBox, { backgroundColor: `${theme.primary}15` }]}>
+              <Wallet color={theme.primary} size={18} />
             </View>
             <View>
               <AppText style={[styles.walletName, { color: theme.foreground }]}>
-                Ví của tôi
+                Ví chính (P2P Wallet)
               </AppText>
               <AppText style={[styles.walletAccount, { color: theme.mutedForeground }]}>
-                {walletAccountNumber}
+                STK: {walletAccountNumber}
               </AppText>
             </View>
           </View>
 
-          {/* Phải: Số dư ví + Checkmark + Đủ số dư */}
+          {/* Phải: Số dư ví + Checkmark + Trạng thái */}
           <View style={styles.walletRight}>
             <View style={styles.balanceRow}>
               <AppText style={[styles.balanceText, { color: theme.foreground }]}>
                 {formatVnd(walletBalance)}
               </AppText>
               {selectedWalletId === 'my_wallet_primary' ? (
-                <CheckCircle2 color="#10B981" fill="#10B981" size={18} />
+                <CheckCircle2 color="#10B981" fill="#10B981" size={16} />
               ) : null}
             </View>
             <AppText
@@ -157,25 +140,20 @@ export function InvestPaymentSourceScreen() {
                 { color: isSufficient ? '#10B981' : theme.destructive },
               ]}
             >
-              {isSufficient ? 'Đủ số dư' : 'Không đủ số dư'}
+              {isSufficient ? 'Đủ số dư khả dụng' : 'Không đủ số dư'}
             </AppText>
           </View>
         </TouchableOpacity>
-      </ScrollView>
 
-      {/* Footer: Nút Tiếp tục */}
-      <View style={[styles.footer, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+        {/* Nút Tiếp tục ngay dưới thẻ ví */}
         <AppButton
           onPress={handleContinue}
           style={styles.continueButton}
         >
-          <View style={styles.buttonContent}>
-            <AppText style={styles.continueButtonText}>Tiếp tục</AppText>
-            <ArrowRight color="#FFFFFF" size={18} />
-          </View>
+          <AppText style={styles.continueButtonText}>Tiếp tục bước 4</AppText>
         </AppButton>
-      </View>
-    </SafeAreaView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -183,58 +161,46 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingTop: 8,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  stepTrack: {
-    height: 2.5,
-    width: '100%',
-  },
-  stepFill: {
-    height: '100%',
-  },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
+    padding: 12,
+    gap: 10,
+    paddingBottom: 24,
   },
-  subHeaderTitle: {
-    fontSize: 13.5,
+
+  /* Amount Card */
+  amountCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  microLabel: {
+    fontSize: 8.5,
     fontWeight: '600',
-    marginBottom: 16,
+    letterSpacing: 0.2,
+    marginBottom: 2,
+  },
+  amountValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  amountSub: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+
+  /* Section Title */
+  sectionTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 4,
+    paddingHorizontal: 2,
   },
 
   /* Wallet Card */
@@ -242,123 +208,71 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 18,
-    borderRadius: 22,
-    borderWidth: 1.8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   walletLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 10,
   },
   walletIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   walletName: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   walletAccount: {
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 10,
     fontWeight: '500',
+    marginTop: 1,
   },
   walletRight: {
     alignItems: 'flex-end',
-    gap: 4,
+    gap: 2,
   },
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   balanceText: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  statusSubText: {
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '700',
   },
-
-  /* Security */
-  securityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingBottom: 16,
-  },
-  securityText: {
-    fontSize: 12,
-    fontWeight: '500',
+  statusSubText: {
+    fontSize: 9.5,
+    fontWeight: '600',
   },
 
-  /* Footer */
-  footer: {
-    padding: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   continueButton: {
-    borderRadius: 16,
-    minHeight: 52,
+    height: 46,
+    borderRadius: 9,
+    paddingHorizontal: 16,
+    marginTop: 8,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  buttonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2.5,
+    elevation: 2.5,
   },
   continueButtonText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-
-  /* Modal */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 36,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  modalSubtitle: {
     fontSize: 13,
-    marginTop: 4,
-    marginBottom: 16,
-    lineHeight: 18,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 18,
-  },
-  modalCancelBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });

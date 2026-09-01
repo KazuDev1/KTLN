@@ -1113,9 +1113,19 @@ export class FineractHttpClient implements FineractClientApi {
   }
 
   private async headers(): Promise<Record<string, string>> {
-    const token = await this.bearerToken();
+    if (process.env.FINERACT_AUTH_MODE === 'oauth') {
+      const token = await this.bearerToken();
+      return {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Fineract-Platform-TenantId': this.tenant(),
+      };
+    }
+    const credentials = Buffer.from(
+      `${this.required('FINERACT_USERNAME')}:${this.required('FINERACT_PASSWORD')}`,
+    ).toString('base64');
     return {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Basic ${credentials}`,
       'Content-Type': 'application/json',
       'Fineract-Platform-TenantId': this.tenant(),
     };

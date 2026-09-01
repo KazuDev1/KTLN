@@ -95,7 +95,7 @@ export class SmartCaSigningTransaction extends PublicDocument {
   @Prop({ default: null, type: Date })
   signedAt!: Date | null;
 
-  @Prop({ required: true, index: true, type: Date })
+  @Prop({ required: true, type: Date })
   expiresAt!: Date;
 }
 

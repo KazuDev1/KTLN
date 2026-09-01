@@ -9,15 +9,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   Check,
   LockKeyhole,
-  Moon,
   ShieldCheck,
-  Sun,
   X,
   Zap,
 } from 'lucide-react-native';
@@ -25,9 +22,8 @@ import {
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
-import { useAppTheme } from '@/theme/theme-provider';
+import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  apiErrorMessage,
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
@@ -43,7 +39,6 @@ export function InvestConfirmationScreen() {
   }>();
 
   const theme = useTheme();
-  const { isDark, setMode } = useAppTheme();
 
   const quantity = Math.max(1, Number(quantityParam) || 1);
   const investmentAmount = quantity * UNIT_AMOUNT;
@@ -54,10 +49,10 @@ export function InvestConfirmationScreen() {
     return resource.data?.find((item) => item.id === loanId) ?? null;
   }, [resource.data, loanId]);
 
-  const purpose = currentLoan?.purpose || 'Vay học phí';
+  const purpose = currentLoan?.purpose || 'Vay tiêu dùng';
   const totalLoanPrincipal = currentLoan ? Number(currentLoan.amount) : 10000000;
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 15.0;
-  const termMonths = currentLoan ? currentLoan.termMonths : 9;
+  const termMonths = currentLoan ? currentLoan.termMonths : 12;
 
   // Tỉ lệ góp vốn
   const shareRatio = totalLoanPrincipal > 0 ? investmentAmount / totalLoanPrincipal : 1;
@@ -107,7 +102,6 @@ export function InvestConfirmationScreen() {
   const [smartOtp, setSmartOtp] = useState<string>('610237');
   const [otpModalVisible, setOtpModalVisible] = useState<boolean>(false);
   const [otpTimer, setOtpTimer] = useState<number>(30);
-  const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Bộ đếm ngược 30s cho Smart OTP
@@ -117,7 +111,6 @@ export function InvestConfirmationScreen() {
       interval = setInterval(() => {
         setOtpTimer((prev) => {
           if (prev <= 1) {
-            // Tự động làm mới OTP sau 30 giây
             const nextCode = Math.floor(100000 + Math.random() * 900000).toString();
             setSmartOtp(nextCode);
             return 30;
@@ -146,7 +139,6 @@ export function InvestConfirmationScreen() {
     if (cleaned.length === 6) {
       setTimeout(() => {
         setPinModalVisible(false);
-        // Sinh mã OTP 6 số tự động
         const randomOtp = Math.floor(100000 + Math.random() * 900000).toString();
         setSmartOtp(randomOtp);
         setOtpTimer(30);
@@ -165,7 +157,7 @@ export function InvestConfirmationScreen() {
 
     setOtpModalVisible(false);
     router.push({
-      pathname: '/investments/contract',
+      pathname: '/(app)/investments/contract',
       params: {
         loanId: loanId || '',
         quantity: String(quantity),
@@ -175,44 +167,21 @@ export function InvestConfirmationScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface }]}>
-        <View style={styles.headerTop}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            style={styles.backButton}
-          >
-            <ArrowLeft color={theme.foreground} size={22} />
-          </TouchableOpacity>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style="light" />
 
-          <AppText style={[styles.headerTitle, { color: theme.foreground }]}>
-            Xác nhận đầu tư
-          </AppText>
-
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              onPress={() => setMode(isDark ? 'light' : 'dark')}
-              style={[styles.iconCircle, { backgroundColor: theme.input }]}
-            >
-              {isDark ? <Sun color={theme.primary} size={17} /> : <Moon color={theme.foreground} size={17} />}
-            </TouchableOpacity>
-            <AppText style={[styles.stepText, { color: theme.mutedForeground }]}>4/4</AppText>
-          </View>
-        </View>
-
-        {/* Step Indicator Line (100% for step 4 of 4) */}
-        <View style={[styles.stepTrack, { backgroundColor: theme.border }]}>
-          <View style={[styles.stepFill, { backgroundColor: theme.primary, width: '100%' }]} />
-        </View>
-      </View>
+      {/* Header Gradient đồng bộ hệ thống */}
+      <GradientHeader
+        onBack={() => router.back()}
+        subtitle="Bước 4/4 · Kiểm tra & ký số Smart OTP"
+        title="Xác nhận đầu tư"
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Thẻ tóm tắt đầu tư */}
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText style={[styles.cardHeading, { color: theme.foreground }]}>
-            Tóm tắt đầu tư
+            Thông tin đầu tư
           </AppText>
 
           {/* Dòng 1: Khoản vay */}
@@ -228,19 +197,19 @@ export function InvestConfirmationScreen() {
           {/* Dòng 2: Số phần */}
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Số phần
+              Quy mô
             </AppText>
             <AppText style={[styles.infoValue, { color: theme.foreground }]}>
-              {quantity} phần
+              {quantity} phần (500.000 đ/phần)
             </AppText>
           </View>
 
           {/* Dòng 3: Hệ số lãi suất */}
-          <View style={[styles.infoRow, { marginTop: 12 }]}>
+          <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Hệ số lãi suất
+              Lãi suất năm
             </AppText>
-            <AppText style={[styles.infoValue, { color: '#10B981', fontWeight: '800' }]}>
+            <AppText style={[styles.infoValue, { color: theme.primary }]}>
               {annualRate.toFixed(1)}%/năm
             </AppText>
           </View>
@@ -250,13 +219,13 @@ export function InvestConfirmationScreen() {
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
               Tổng nhận dự kiến
             </AppText>
-            <AppText style={[styles.infoValue, { color: theme.foreground }]}>
+            <AppText style={[styles.infoValue, { color: '#10B981', fontWeight: '700' }]}>
               {formatVnd(totalExpectedIncome)}
             </AppText>
           </View>
 
           {/* Đường phân cách */}
-          <View style={[styles.cardDivider, { backgroundColor: theme.border }]} />
+          <View style={[styles.cardDivider, { backgroundColor: `${theme.border}50` }]} />
 
           {/* Dòng 5: TỔNG THANH TOÁN */}
           <View style={styles.totalRow}>
@@ -284,36 +253,35 @@ export function InvestConfirmationScreen() {
               },
             ]}
           >
-            {agreed ? <Check color="#FFFFFF" size={14} strokeWidth={3} /> : null}
+            {agreed ? <Check color="#FFFFFF" size={9} strokeWidth={3} /> : null}
           </View>
 
           <AppText style={[styles.agreementText, { color: theme.mutedForeground }]}>
             Tôi đã đọc và đồng ý với{' '}
-            <AppText style={{ fontWeight: '700', color: theme.foreground }}>
+            <AppText style={[styles.agreementHighlight, { color: theme.foreground }]}>
               Điều khoản đầu tư
             </AppText>{' '}
             &{' '}
-            <AppText style={{ fontWeight: '700', color: theme.foreground }}>
+            <AppText style={[styles.agreementHighlight, { color: theme.foreground }]}>
               Chính sách bảo mật
             </AppText>{' '}
-            của P2P.
+            P2P Lending.
           </AppText>
         </TouchableOpacity>
-      </ScrollView>
 
-      {/* Footer: Nút Xác nhận đầu tư */}
-      <View style={[styles.footer, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
-        <AppButton
+        {/* Nút Xác nhận đầu tư ngay bên dưới */}
+        <TouchableOpacity
+          activeOpacity={0.8}
           disabled={!agreed}
           onPress={handleConfirmPress}
-          style={styles.confirmButton}
+          style={[
+            styles.confirmButton,
+            { backgroundColor: theme.primary, opacity: agreed ? 1 : 0.4 },
+          ]}
         >
-          <View style={styles.buttonContent}>
-            <ShieldCheck color="#FFFFFF" size={18} />
-            <AppText style={styles.confirmButtonText}>Xác nhận đầu tư</AppText>
-          </View>
-        </AppButton>
-      </View>
+          <AppText style={styles.confirmButtonText}>Xác nhận & Ký hợp đồng</AppText>
+        </TouchableOpacity>
+      </ScrollView>
 
       {/* Modal 1: Nhập mã PIN (Bottom Sheet) */}
       <Modal
@@ -427,8 +395,8 @@ export function InvestConfirmationScreen() {
       >
         <Pressable onPress={() => setOtpModalVisible(false)} style={styles.otpModalBackdrop}>
           <Pressable style={[styles.otpCard, { backgroundColor: theme.surface }]}>
-            {/* Header màu xanh lá sẫm / theme brand */}
-            <View style={[styles.otpHeaderBar, { backgroundColor: isDark ? '#142E26' : '#193B32' }]}>
+            {/* Header màu brand */}
+            <View style={[styles.otpHeaderBar, { backgroundColor: theme.primary }]}>
               <View style={styles.otpHeaderLeft}>
                 <View style={styles.otpShieldBox}>
                   <ShieldCheck color="#FFFFFF" size={18} />
@@ -491,7 +459,7 @@ export function InvestConfirmationScreen() {
                   style={[
                     styles.otpProgressFill,
                     {
-                      backgroundColor: isDark ? '#10B981' : '#193B32',
+                      backgroundColor: theme.primary,
                       width: `${(otpTimer / 30) * 100}%`,
                     },
                   ]}
@@ -520,12 +488,11 @@ export function InvestConfirmationScreen() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  disabled={submitting}
                   onPress={() => void handleExecuteInvestment()}
-                  style={[styles.otpConfirmBtn, { backgroundColor: isDark ? '#10B981' : '#193B32' }]}
+                  style={[styles.otpConfirmBtn, { backgroundColor: theme.primary }]}
                 >
                   <AppText style={styles.otpConfirmText}>
-                    {submitting ? 'Đang xử lý...' : 'Xác nhận'}
+                    Xác nhận
                   </AppText>
                 </TouchableOpacity>
               </View>
@@ -533,7 +500,7 @@ export function InvestConfirmationScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -586,43 +553,44 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
+    padding: 12,
+    gap: 10,
+    paddingBottom: 24,
   },
 
   /* Summary Card */
   summaryCard: {
-    borderRadius: 24,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: 22,
+    padding: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   cardHeading: {
-    fontSize: 16.5,
-    fontWeight: '800',
-    marginBottom: 20,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 10,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: 8,
   },
   infoLabel: {
-    fontSize: 13.5,
+    fontSize: 11.5,
     fontWeight: '500',
   },
   infoValue: {
-    fontSize: 14.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   cardDivider: {
-    height: 1,
-    marginVertical: 18,
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 10,
     width: '100%',
   },
   totalRow: {
@@ -631,59 +599,60 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   totalLabel: {
-    fontSize: 12.5,
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
   },
   totalValue: {
-    fontSize: 21,
-    fontWeight: '900',
-    letterSpacing: -0.5,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
 
   /* Agreement */
   agreementRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginTop: 22,
-    paddingHorizontal: 6,
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+    paddingHorizontal: 2,
   },
   checkboxBox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
+    width: 14,
+    height: 14,
+    borderRadius: 3.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
   },
   agreementText: {
     flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
+    fontSize: 9.5,
+    lineHeight: 13,
+  },
+  agreementHighlight: {
+    fontSize: 9.5,
+    fontWeight: '700',
   },
 
-  /* Footer */
-  footer: {
-    padding: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   confirmButton: {
-    borderRadius: 16,
-    minHeight: 52,
+    height: 46,
+    borderRadius: 9,
+    paddingHorizontal: 16,
+    marginTop: 10,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  buttonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2.5,
+    elevation: 2.5,
   },
   confirmButtonText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 
   /* Modal 1: Bottom Sheet PIN */

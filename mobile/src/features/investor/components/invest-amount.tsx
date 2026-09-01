@@ -5,25 +5,19 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeft,
-  ArrowRight,
-  Calendar,
   Minus,
-  Moon,
-  PieChart,
   Plus,
   ShieldCheck,
-  Sun,
-  TrendingUp,
+  UserRound,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
-import { useAppTheme } from '@/theme/theme-provider';
+import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   financeApi,
   useFinanceResource,
@@ -36,7 +30,6 @@ export function InvestAmountScreen() {
   const router = useRouter();
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
   const theme = useTheme();
-  const { isDark, setMode } = useAppTheme();
 
   const [quantity, setQuantity] = useState<number>(1);
 
@@ -50,9 +43,10 @@ export function InvestAmountScreen() {
   const loanAmount = currentLoan ? Number(currentLoan.amount) : 10000000;
   const fundedAmount = currentLoan ? Number(currentLoan.fundedAmount || 0) : 0;
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 15.0;
-  const termMonths = currentLoan ? currentLoan.termMonths : 9;
-  const purpose = currentLoan?.purpose || 'Vay học phí';
-  const loanCode = currentLoan ? `#${currentLoan.id.slice(-4).toUpperCase()}` : '#36EB';
+  const termMonths = currentLoan ? currentLoan.termMonths : 12;
+  const purpose = currentLoan?.purpose || 'Vay tiêu dùng';
+  const borrowerName = currentLoan?.borrowerName || 'Người vay ẩn danh';
+  const loanCode = currentLoan ? `#${currentLoan.id.slice(-4).toUpperCase()}` : '#0020';
 
   // Tính số lượng phần
   const totalParts = Math.max(1, Math.round(loanAmount / UNIT_AMOUNT));
@@ -62,7 +56,6 @@ export function InvestAmountScreen() {
 
   // Tính toán số tiền đầu tư và lợi nhuận ước tính
   const totalInvestment = quantity * UNIT_AMOUNT;
-  // Lợi nhuận ước tính = Vốn * Lãi suất năm * (Kỳ hạn / 12)
   const estimatedProfit = Math.round(totalInvestment * (annualRate / 100) * (termMonths / 12));
 
   const handleDecrease = () => {
@@ -87,7 +80,7 @@ export function InvestAmountScreen() {
 
   const handleContinue = () => {
     router.push({
-      pathname: '/investments/preview',
+      pathname: '/(app)/investments/preview',
       params: {
         loanId: loanId || '',
         quantity: String(quantity),
@@ -96,103 +89,78 @@ export function InvestAmountScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface }]}>
-        <View style={styles.headerTop}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            style={styles.backButton}
-          >
-            <ArrowLeft color={theme.foreground} size={22} />
-          </TouchableOpacity>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style="light" />
 
-          <AppText style={[styles.headerTitle, { color: theme.foreground }]}>
-            Chọn số lượng
-          </AppText>
-
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              onPress={() => setMode(isDark ? 'light' : 'dark')}
-              style={[styles.iconCircle, { backgroundColor: theme.input }]}
-            >
-              {isDark ? <Sun color={theme.primary} size={17} /> : <Moon color={theme.foreground} size={17} />}
-            </TouchableOpacity>
-            <AppText style={[styles.stepText, { color: theme.mutedForeground }]}>1/4</AppText>
-          </View>
-        </View>
-
-        {/* Step Indicator Line (25% for step 1 of 4) */}
-        <View style={[styles.stepTrack, { backgroundColor: theme.border }]}>
-          <View style={[styles.stepFill, { backgroundColor: theme.primary, width: '25%' }]} />
-        </View>
-      </View>
+      {/* Header Gradient đồng bộ hệ thống */}
+      <GradientHeader
+        onBack={() => router.back()}
+        subtitle="Bước 1/4 · Xác định phần vốn đầu tư"
+        title="Chọn số lượng đầu tư"
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Card thông tin khoản vay */}
+        {/* Card tóm tắt khoản vay đồng bộ Marketplace */}
         <View style={[styles.loanCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.loanCardHeader}>
-            <View style={[styles.pillBadge, { backgroundColor: theme.input }]}>
-              <AppText style={[styles.pillBadgeText, { color: theme.mutedForeground }]}>
-                KHOẢN VAY {loanCode}
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>MỤC ĐÍCH VAY</AppText>
+              <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
+                {purpose}
+              </AppText>
+              <View style={styles.borrowerRow}>
+                <UserRound color={theme.mutedForeground} size={10} />
+                <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
+                  Người vay: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{borrowerName}</AppText>
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.verifiedBadge}>
+              <ShieldCheck color="#10B981" size={12} />
+              <AppText style={styles.verifiedText}>Mã {loanCode}</AppText>
+            </View>
+          </View>
+
+          {/* 4 Cột thông số khoản vay */}
+          <View style={styles.statsRow}>
+            <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN VAY</AppText>
+              <AppText style={[styles.statValue, { color: theme.foreground }]}>
+                {formatVnd(loanAmount)}
               </AppText>
             </View>
 
-            <View style={styles.verifiedRow}>
-              <ShieldCheck color="#10B981" size={15} />
-              <AppText style={styles.verifiedText}>Portfolio verified</AppText>
+            <View style={[styles.statCol, { alignItems: 'center' }]}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
+              <AppText style={[styles.statValue, { color: theme.primary }]}>
+                {annualRate.toFixed(1)}%/năm
+              </AppText>
+            </View>
+
+            <View style={[styles.statCol, { alignItems: 'center' }]}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
+              <AppText style={[styles.statValue, { color: theme.foreground }]}>
+                {termMonths} tháng
+              </AppText>
+            </View>
+
+            <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>CÒN LẠI</AppText>
+              <AppText style={[styles.statValue, { color: theme.foreground }]}>
+                {remainingParts} phần
+              </AppText>
             </View>
           </View>
 
-          <AppText style={[styles.purposeTitle, { color: theme.foreground }]}>
-            {purpose}
-          </AppText>
-
-          {/* 3 stats: Lãi suất, Kỳ hạn, Huy động */}
-          <View style={styles.statsRow}>
-            {/* Lãi suất */}
-            <View style={styles.statItem}>
-              <View style={[styles.statIconBox, { backgroundColor: '#ECFDF5' }]}>
-                <TrendingUp color="#10B981" size={18} />
-              </View>
-              <View>
-                <AppText style={[styles.statSub, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
-                <AppText style={[styles.statMain, { color: '#10B981' }]}>
-                  {annualRate.toFixed(1)}%
-                </AppText>
-              </View>
-            </View>
-
-            {/* Kỳ hạn */}
-            <View style={styles.statItem}>
-              <View style={[styles.statIconBox, { backgroundColor: '#EFF6FF' }]}>
-                <Calendar color="#3B82F6" size={18} />
-              </View>
-              <View>
-                <AppText style={[styles.statSub, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
-                <AppText style={[styles.statMain, { color: theme.foreground }]}>
-                  {termMonths} tháng
-                </AppText>
-              </View>
-            </View>
-
-            {/* Huy động */}
-            <View style={styles.statItem}>
-              <View style={[styles.statIconBox, { backgroundColor: '#FFFBEB' }]}>
-                <PieChart color="#F59E0B" size={18} />
-              </View>
-              <View>
-                <AppText style={[styles.statSub, { color: theme.mutedForeground }]}>HUY ĐỘNG</AppText>
-                <AppText style={[styles.statMain, { color: theme.foreground }]}>
-                  {fundingPercent}%
-                </AppText>
-              </View>
-            </View>
-          </View>
-
-          {/* Thanh tiến độ phần */}
+          {/* Thanh tiến độ huy động */}
           <View style={styles.progressSection}>
+            <View style={styles.progressLabels}>
+              <AppText style={[styles.progressCountText, { color: theme.mutedForeground }]}>Tiến độ gọi vốn</AppText>
+              <AppText style={[styles.progressCountText, { color: theme.foreground, fontWeight: '700' }]}>
+                {fundingPercent}% ({fundedParts}/{totalParts} phần)
+              </AppText>
+            </View>
             <View style={[styles.progressBarTrack, { backgroundColor: theme.border }]}>
               <View
                 style={[
@@ -201,24 +169,16 @@ export function InvestAmountScreen() {
                 ]}
               />
             </View>
-            <View style={styles.progressLabels}>
-              <AppText style={[styles.progressCountText, { color: theme.mutedForeground }]}>
-                Còn lại: <AppText style={{ fontWeight: '700', color: theme.foreground }}>{remainingParts} phần</AppText>
-              </AppText>
-              <AppText style={[styles.progressCountText, { color: theme.mutedForeground }]}>
-                {fundedParts}/{totalParts} phần
-              </AppText>
-            </View>
           </View>
         </View>
 
-        {/* Khu vực chọn số lượng muốn đầu tư */}
-        <View style={styles.selectorSection}>
+        {/* Khung chọn số lượng đầu tư */}
+        <View style={[styles.selectorCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText style={[styles.selectorTitle, { color: theme.foreground }]}>
-            Số lượng muốn đầu tư
+            Số lượng phần đầu tư (500.000 đ/phần)
           </AppText>
 
-          {/* Stepper counter */}
+          {/* Bộ điều khiển Stepper */}
           <View style={styles.stepperRow}>
             <TouchableOpacity
               activeOpacity={0.7}
@@ -233,7 +193,7 @@ export function InvestAmountScreen() {
                 },
               ]}
             >
-              <Minus color={theme.foreground} size={22} />
+              <Minus color={theme.foreground} size={18} />
             </TouchableOpacity>
 
             <View style={styles.stepperDisplay}>
@@ -258,48 +218,34 @@ export function InvestAmountScreen() {
                 },
               ]}
             >
-              <Plus color={theme.foreground} size={22} />
+              <Plus color={theme.foreground} size={18} />
             </TouchableOpacity>
           </View>
 
-          {/* Quick additions row (+1, +5, +10, MAX) */}
+          {/* Các nút chọn nhanh */}
           <View style={styles.quickRow}>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => handleAddQuick(1)}
-              style={[styles.quickChip, { backgroundColor: theme.primary }]}
-            >
-              <AppText style={styles.quickChipTextActive}>+1</AppText>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => handleAddQuick(5)}
-              style={[styles.quickChip, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            >
-              <AppText style={[styles.quickChipText, { color: theme.foreground }]}>+5</AppText>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => handleAddQuick(10)}
-              style={[styles.quickChip, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            >
-              <AppText style={[styles.quickChipText, { color: theme.foreground }]}>+10</AppText>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleSetMax}
-              style={[styles.quickChip, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            >
-              <AppText style={[styles.quickChipText, { color: theme.mutedForeground }]}>MAX</AppText>
-            </TouchableOpacity>
+            {[
+              { label: '+1', action: () => handleAddQuick(1) },
+              { label: '+5', action: () => handleAddQuick(5) },
+              { label: '+10', action: () => handleAddQuick(10) },
+              { label: 'Tối đa', action: handleSetMax },
+            ].map((chip) => (
+              <TouchableOpacity
+                key={chip.label}
+                activeOpacity={0.7}
+                onPress={chip.action}
+                style={[styles.quickChip, { backgroundColor: theme.input, borderColor: theme.border }]}
+              >
+                <AppText style={[styles.quickChipText, { color: theme.foreground }]}>
+                  {chip.label}
+                </AppText>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
-        {/* Tóm tắt tài chính (Vốn đầu tư & Lợi nhuận ước tính) */}
-        <View style={styles.financialSummary}>
+        {/* Tóm tắt tài chính */}
+        <View style={[styles.summaryCard, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}20` }]}>
           <View style={styles.summaryRow}>
             <AppText style={[styles.summaryLabel, { color: theme.mutedForeground }]}>
               Vốn đầu tư
@@ -311,28 +257,23 @@ export function InvestAmountScreen() {
 
           <View style={styles.summaryRow}>
             <AppText style={[styles.summaryLabel, { color: theme.mutedForeground }]}>
-              Lợi nhuận ước tính
+              Lợi nhuận ước tính ({annualRate}%/năm)
             </AppText>
             <AppText style={[styles.summaryProfitValue, { color: '#10B981' }]}>
-              +{estimatedProfit.toLocaleString('vi-VN')} đ
+              +{formatVnd(estimatedProfit)}
             </AppText>
           </View>
         </View>
-      </ScrollView>
 
-      {/* Footer: Nút Tiếp tục */}
-      <View style={[styles.footer, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+        {/* Nút Tiếp tục ngay dưới Card Vốn đầu tư */}
         <AppButton
           onPress={handleContinue}
           style={styles.continueButton}
         >
-          <View style={styles.buttonContent}>
-            <AppText style={styles.continueButtonText}>Tiếp tục</AppText>
-            <ArrowRight color="#FFFFFF" size={18} />
-          </View>
+          <AppText style={styles.continueButtonText}>Tiếp tục bước 2</AppText>
         </AppButton>
-      </View>
-    </SafeAreaView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -340,185 +281,139 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingTop: 8,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  stepTrack: {
-    height: 2.5,
-    width: '100%',
-  },
-  stepFill: {
-    height: '100%',
-  },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
+    padding: 12,
+    gap: 10,
+    paddingBottom: 24,
   },
 
   /* Loan Card */
   loanCard: {
-    borderRadius: 22,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: 18,
+    padding: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   loanCardHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
-  pillBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  pillBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-  },
-  verifiedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  verifiedText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#10B981',
+  microLabel: {
+    fontSize: 8.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    marginBottom: 1,
   },
   purposeTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 14,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 16,
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  statIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statSub: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 0.4,
+    letterSpacing: -0.1,
   },
-  statMain: {
-    fontSize: 14,
-    fontWeight: '800',
-    marginTop: 1,
+  borrowerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 1.5,
   },
-  progressSection: {
-    marginTop: 18,
+  borrowerNameText: {
+    fontSize: 10,
+    fontWeight: '500',
   },
-  progressBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: '#10B98115',
   },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
+  verifiedText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#10B981',
   },
-  progressLabels: {
+
+  /* Stats */
+  statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 8,
   },
-  progressCountText: {
+  statCol: {
+    flex: 1,
+  },
+  statValue: {
     fontSize: 11.5,
+    fontWeight: '700',
   },
 
-  /* Selector Section */
-  selectorSection: {
+  /* Progress Section */
+  progressSection: {
+    marginTop: 8,
+  },
+  progressLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 3,
+  },
+  progressCountText: {
+    fontSize: 9.5,
+    fontWeight: '500',
+  },
+  progressBarTrack: {
+    height: 3,
+    borderRadius: 1.5,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 1.5,
+  },
+
+  /* Selector Card */
+  selectorCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
     alignItems: 'center',
-    marginTop: 36,
   },
   selectorTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 32,
-    marginTop: 20,
+    gap: 24,
+    marginTop: 12,
   },
   stepperButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
   },
   stepperDisplay: {
     alignItems: 'center',
-    minWidth: 80,
+    minWidth: 70,
   },
   stepperNumber: {
-    fontSize: 40,
-    fontWeight: '900',
-    letterSpacing: -1,
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
   stepperUnit: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.5,
     marginTop: -2,
   },
 
@@ -526,32 +421,29 @@ const styles = StyleSheet.create({
   quickRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginTop: 24,
+    gap: 8,
+    marginTop: 12,
   },
   quickChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 8,
     borderWidth: 1,
-    minWidth: 54,
+    minWidth: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickChipText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  quickChipTextActive: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '600',
   },
 
-  /* Financial Summary */
-  financialSummary: {
-    marginTop: 36,
-    gap: 12,
+  /* Summary Card */
+  summaryCard: {
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 12,
+    gap: 6,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -559,74 +451,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryLabel: {
-    fontSize: 13.5,
+    fontSize: 11.5,
     fontWeight: '500',
   },
   summaryValue: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   summaryProfitValue: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontWeight: '700',
   },
 
-  /* Footer */
-  footer: {
-    padding: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   continueButton: {
-    borderRadius: 16,
-    minHeight: 52,
+    height: 46,
+    borderRadius: 9,
+    paddingHorizontal: 16,
+    marginTop: 8,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  buttonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2.5,
+    elevation: 2.5,
   },
   continueButtonText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-
-  /* Modal */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 36,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  modalSubtitle: {
     fontSize: 13,
-    marginTop: 4,
-    marginBottom: 16,
-    lineHeight: 18,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 18,
-  },
-  modalCancelBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });

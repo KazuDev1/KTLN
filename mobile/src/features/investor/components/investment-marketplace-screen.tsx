@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -9,46 +9,42 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import {
   ArrowUpDown,
   ChevronDown,
-  Moon,
   ShieldCheck,
   SlidersHorizontal,
-  Sun,
   TrendingUp,
+  UserRound,
   Zap,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { AppPagination } from '@/components/ui/app-pagination';
 import { useTheme } from '@/hooks/use-theme';
-import { useAppTheme } from '@/theme/theme-provider';
+import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   ApiLoan,
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
 
-// Định dạng tiền tệ ngắn gọn (10M, 7,5M, 1.2M...)
-function formatShortAmount(amount: number): string {
-  if (amount >= 1000000) {
-    const millions = amount / 1000000;
-    const formatted = millions % 1 === 0 ? millions.toString() : millions.toFixed(1).replace('.', ',');
-    return `${formatted}M`;
-  }
+const PAGE_SIZE = 5;
+
+// Định dạng tiền tệ đầy đủ (50.000.000 đ)
+function formatFullAmount(amount: number): string {
   return `${amount.toLocaleString('vi-VN')} đ`;
 }
 
-// Ước tính thanh toán góp hàng tháng (~1,196M)
+// Ước tính thanh toán góp hàng tháng (4.791.667 đ)
 function calcMonthlyEstimate(amount: number, termMonths: number, annualRate: number): string {
   const months = termMonths > 0 ? termMonths : 1;
   const principalMonthly = amount / months;
   const interestMonthly = amount * ((annualRate || 15) / 100 / 12);
-  const total = principalMonthly + interestMonthly;
-  const millions = total / 1000000;
-  return `~${millions.toFixed(3).replace('.', ',')}M`;
+  const total = Math.round(principalMonthly + interestMonthly);
+  return `~${total.toLocaleString('vi-VN')} đ`;
 }
 
 // Lấy thông tin AI Credit Scoring (xác suất vỡ nợ, hạng tín nhiệm)
@@ -95,9 +91,9 @@ type SortOption = 'NEWEST' | 'RATE_DESC' | 'AMOUNT_ASC' | 'RISK_LOW';
 export function InvestmentMarketplaceScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { isDark, setMode } = useAppTheme();
   const [sortOption, setSortOption] = useState<SortOption>('NEWEST');
   const [sortModalVisible, setSortModalVisible] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Tải danh sách khoản vay từ API
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
@@ -124,9 +120,20 @@ export function InvestmentMarketplaceScreen() {
     }
   }, [resource.data, sortOption]);
 
-  const toggleTheme = () => {
-    setMode(isDark ? 'light' : 'dark');
-  };
+  const totalPages = Math.max(1, Math.ceil(displayLoans.length / PAGE_SIZE));
+
+  // Giới hạn trang hợp lệ khi danh sách thay đổi
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  // Danh sách phân trang tối đa 5 khoản vay trên 1 trang
+  const paginatedLoans = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return displayLoans.slice(start, start + PAGE_SIZE);
+  }, [displayLoans, currentPage]);
 
   const getSortLabel = () => {
     switch (sortOption) {
@@ -162,36 +169,44 @@ export function InvestmentMarketplaceScreen() {
 
     return (
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        {/* Hàng 1: Mục đích vay & Lãi suất */}
+        {/* Hàng 1: Mục đích vay & Tên người vay */}
         <View style={styles.cardTopRow}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, marginRight: 6 }}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>MỤC ĐÍCH VAY</AppText>
             <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
               {loan.purpose || 'Vay tiêu dùng'}
             </AppText>
-          </View>
-
-          <View style={{ alignItems: 'flex-end' }}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
-            <AppText style={[styles.rateTitle, { color: theme.foreground }]}>
-              {monthlyRate}%<AppText style={styles.rateSub}>/tháng</AppText>
-            </AppText>
+            {loan.borrowerName ? (
+              <View style={styles.borrowerRow}>
+                <UserRound color={theme.mutedForeground} size={10} />
+                <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
+                  Người vay: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{loan.borrowerName}</AppText>
+                </AppText>
+              </View>
+            ) : null}
           </View>
         </View>
 
-        {/* Hàng 2: Ba cột thông số (Khoản vay, Kỳ hạn, Hàng tháng) */}
+        {/* Hàng 2: 4 cột thông số đồng đều (Khoản vay, Lãi suất, Kỳ hạn, Hàng tháng) */}
         <View style={styles.statsRow}>
-          <View style={styles.statCol}>
+          <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN VAY</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
-              {formatShortAmount(amount)}
+              {formatFullAmount(amount)}
             </AppText>
           </View>
 
-          <View style={styles.statCol}>
+          <View style={[styles.statCol, { alignItems: 'center' }]}>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
+            <AppText style={[styles.statValue, { color: theme.primary }]}>
+              {monthlyRate}%<AppText style={[styles.rateSub, { color: theme.mutedForeground }]}>/tháng</AppText>
+            </AppText>
+          </View>
+
+          <View style={[styles.statCol, { alignItems: 'center' }]}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
-              {termMonths} Tháng
+              {termMonths} tháng
             </AppText>
           </View>
 
@@ -203,18 +218,18 @@ export function InvestmentMarketplaceScreen() {
           </View>
         </View>
 
-        {/* Hàng 3: Khung AI Credit Scoring */}
-        <View style={[styles.aiScoreBox, { backgroundColor: `${theme.primary}0A`, borderColor: `${theme.primary}20` }]}>
+        {/* Hàng 3: Khung AI Credit Scoring gọn gàng */}
+        <View style={[styles.aiScoreBox, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}18` }]}>
           <View style={{ flex: 1 }}>
             <AppText style={[styles.aiPdText, { color: theme.foreground }]}>
-              Xác suất vỡ nợ: <AppText style={{ fontWeight: '800', color: defaultProb > 20 ? '#EF4444' : theme.primary }}>{defaultProb}%</AppText>
+              Xác suất vỡ nợ: <AppText style={{ fontWeight: '700', color: defaultProb > 20 ? '#EF4444' : theme.primary }}>{defaultProb}%</AppText>
             </AppText>
             <AppText style={[styles.aiGradeText, { color: theme.mutedForeground }]}>
               Hạng {grade} ({riskLabel})
             </AppText>
           </View>
           <View style={[styles.shieldBadge, { backgroundColor: `${tone}15` }]}>
-            <ShieldCheck color={tone} size={20} />
+            <ShieldCheck color={tone} size={10} />
           </View>
         </View>
 
@@ -235,8 +250,8 @@ export function InvestmentMarketplaceScreen() {
         </View>
 
         {/* Hàng 5: Footer & Nút Đầu tư ngay */}
-        <View style={styles.cardFooter}>
-          <AppText style={[styles.verifiedCodeText, { color: theme.mutedForeground }]}>
+        <View style={[styles.cardFooter, { borderTopColor: `${theme.border}60` }]}>
+          <AppText numberOfLines={1} style={[styles.verifiedCodeText, { color: theme.mutedForeground }]}>
             Mã {loanCode} · Đã thẩm định
           </AppText>
 
@@ -245,8 +260,10 @@ export function InvestmentMarketplaceScreen() {
             onPress={() => handleInvestPress(loan)}
             style={[styles.investButton, { backgroundColor: theme.primary }]}
           >
-            <Zap color="#FFFFFF" fill="#FFFFFF" size={14} />
-            <AppText style={styles.investButtonText}>ĐẦU TƯ NGAY</AppText>
+            <Zap color="#FFFFFF" fill="#FFFFFF" size={11} />
+            <AppText numberOfLines={1} style={styles.investButtonText}>
+              ĐẦU TƯ
+            </AppText>
           </TouchableOpacity>
         </View>
       </View>
@@ -254,58 +271,65 @@ export function InvestmentMarketplaceScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <View style={styles.headerTop}>
-          <AppText style={[styles.screenTitle, { color: theme.foreground }]}>Cơ hội đầu tư</AppText>
-          <View style={styles.headerActions}>
-            <TouchableOpacity onPress={toggleTheme} style={[styles.headerIconBtn, { backgroundColor: theme.input }]}>
-              {isDark ? <Sun color={theme.primary} size={18} /> : <Moon color={theme.foreground} size={18} />}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setSortModalVisible(true)} style={[styles.headerIconBtn, { backgroundColor: theme.input }]}>
-              <SlidersHorizontal color={theme.foreground} size={18} />
-            </TouchableOpacity>
-          </View>
-        </View>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style="light" />
 
-        {/* Subheader: Số lượng khoản vay & Sắp xếp */}
-        <View style={styles.headerSub}>
-          <AppText style={[styles.loanCountText, { color: theme.mutedForeground }]}>
-            {displayLoans.length} khoản vay
+      {/* Header Gradient đồng bộ hệ thống */}
+      <GradientHeader
+        subtitle="Khám phá và đầu tư các khoản vay P2P"
+        title="Cơ hội đầu tư"
+        rightIcon={SlidersHorizontal}
+        onRightPress={() => setSortModalVisible(true)}
+      />
+
+      {/* Toolbar bộ lọc & thống kê */}
+      <View style={[styles.filterBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+        <View style={styles.countBadge}>
+          <View style={[styles.countDot, { backgroundColor: theme.primary }]} />
+          <AppText style={[styles.loanCountText, { color: theme.foreground }]}>
+            {displayLoans.length} khoản vay sẵn sàng {totalPages > 1 ? `(Trang ${currentPage}/${totalPages})` : ''}
           </AppText>
-
-          <TouchableOpacity
-            onPress={() => setSortModalVisible(true)}
-            style={styles.sortSelector}
-          >
-            <AppText style={[styles.sortText, { color: theme.foreground }]}>{getSortLabel()}</AppText>
-            <ChevronDown color={theme.mutedForeground} size={14} />
-          </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => setSortModalVisible(true)}
+          style={[styles.sortSelector, { backgroundColor: theme.input, borderColor: theme.border }]}
+        >
+          <ArrowUpDown color={theme.primary} size={10} />
+          <AppText style={[styles.sortText, { color: theme.foreground }]}>{getSortLabel()}</AppText>
+          <ChevronDown color={theme.mutedForeground} size={10} />
+        </TouchableOpacity>
       </View>
 
-      {/* Danh sách khoản vay */}
+      {/* Danh sách khoản vay (tối đa 5 item / trang) */}
       {resource.loading && !resource.data ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator color={theme.primary} size="large" />
-          <AppText color="mutedForeground" style={{ marginTop: 12 }}>
+          <ActivityIndicator color={theme.primary} size="small" />
+          <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 12 }}>
             Đang tải cơ hội đầu tư...
           </AppText>
         </View>
       ) : displayLoans.length === 0 ? (
         <View style={styles.centerContainer}>
-          <TrendingUp color={theme.mutedForeground} size={48} />
-          <AppText style={{ fontSize: 16, fontWeight: '700', marginTop: 16 }}>Chưa có cơ hội đầu tư</AppText>
-          <AppText color="mutedForeground" style={{ marginTop: 6, textAlign: 'center', paddingHorizontal: 32 }}>
+          <TrendingUp color={theme.mutedForeground} size={36} />
+          <AppText style={{ fontSize: 14, fontWeight: '700', marginTop: 10 }}>Chưa có cơ hội đầu tư</AppText>
+          <AppText color="mutedForeground" style={{ marginTop: 3, textAlign: 'center', paddingHorizontal: 32, fontSize: 11.5 }}>
             Hiện chưa có khoản vay nào đang mở huy động vốn. Vui lòng quay lại sau!
           </AppText>
         </View>
       ) : (
         <FlatList
           contentContainerStyle={styles.listContent}
-          data={displayLoans}
+          data={paginatedLoans}
           keyExtractor={(item) => item.id}
+          ListFooterComponent={
+            <AppPagination
+              currentPage={currentPage}
+              onPageChange={setCurrentPage}
+              totalPages={totalPages}
+            />
+          }
           refreshControl={
             <RefreshControl
               colors={[theme.primary]}
@@ -328,7 +352,7 @@ export function InvestmentMarketplaceScreen() {
       >
         <Pressable onPress={() => setSortModalVisible(false)} style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
-            <AppText style={{ fontSize: 16, fontWeight: '700', marginBottom: 12 }}>Sắp xếp khoản vay</AppText>
+            <AppText style={{ fontSize: 14, fontWeight: '700', marginBottom: 8 }}>Sắp xếp khoản vay</AppText>
 
             {[
               { key: 'NEWEST' as SortOption, label: 'Mới nhất' },
@@ -344,13 +368,14 @@ export function InvestmentMarketplaceScreen() {
                 }}
                 style={[
                   styles.sortOptionRow,
-                  sortOption === opt.key && { backgroundColor: `${theme.primary}12`, borderRadius: 8 },
+                  sortOption === opt.key && { backgroundColor: `${theme.primary}12`, borderRadius: 6 },
                 ]}
               >
                 <AppText
                   style={{
                     color: sortOption === opt.key ? theme.primary : theme.foreground,
                     fontWeight: sortOption === opt.key ? '700' : '500',
+                    fontSize: 12,
                   }}
                 >
                   {opt.label}
@@ -360,7 +385,7 @@ export function InvestmentMarketplaceScreen() {
           </View>
         </Pressable>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -368,74 +393,63 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
+  filterBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTop: {
+  countBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 5,
   },
-  screenTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerSub: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
+  countDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   loanCountText: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
   },
   sortSelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   sortText: {
-    fontSize: 13,
+    fontSize: 10,
     fontWeight: '600',
   },
   listContent: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 32,
+    padding: 8,
+    gap: 6,
+    paddingBottom: 16,
   },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 24,
   },
 
   /* Card Styles */
   card: {
-    borderRadius: 20,
+    borderRadius: 10,
     borderWidth: 1,
-    padding: 18,
+    padding: 8,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -443,23 +457,28 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   microLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    marginBottom: 4,
+    fontSize: 8.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    marginBottom: 1,
   },
   purposeTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
-  rateTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+  borrowerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 1.5,
+  },
+  borrowerNameText: {
+    fontSize: 10,
+    fontWeight: '500',
   },
   rateSub: {
-    fontSize: 12,
+    fontSize: 9,
     fontWeight: '500',
   },
 
@@ -467,14 +486,14 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 16,
+    marginTop: 6,
   },
   statCol: {
     flex: 1,
   },
   statValue: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 11.5,
+    fontWeight: '700',
   },
 
   /* AI Score Box */
@@ -482,54 +501,54 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 14,
+    borderRadius: 6,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginTop: 16,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginTop: 6,
   },
   aiPdText: {
-    fontSize: 13,
+    fontSize: 10,
     fontWeight: '600',
   },
   aiGradeText: {
-    fontSize: 11.5,
-    marginTop: 2,
+    fontSize: 9,
+    marginTop: 0,
   },
   shieldBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   /* Progress Section */
   progressSection: {
-    marginTop: 14,
+    marginTop: 6,
   },
   progressTextRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 2,
   },
   progressLabel: {
-    fontSize: 11.5,
+    fontSize: 9.5,
     fontWeight: '500',
   },
   progressPercent: {
-    fontSize: 11.5,
+    fontSize: 9.5,
     fontWeight: '700',
   },
   progressBarTrack: {
-    height: 5,
-    borderRadius: 2.5,
+    height: 3,
+    borderRadius: 1.5,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 2.5,
+    borderRadius: 1.5,
   },
 
   /* Card Footer */
@@ -537,32 +556,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 16,
-    paddingTop: 8,
+    marginTop: 6,
+    paddingTop: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   verifiedCodeText: {
-    fontSize: 11.5,
+    fontSize: 9.5,
     fontWeight: '500',
   },
   investButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
+    gap: 4,
+    minWidth: 120,
+    paddingHorizontal: 18,
+    paddingVertical: 6.5,
+    borderRadius: 7,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   investButtonText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 
   /* Modal */
@@ -570,15 +591,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',
     justifyContent: 'center',
-    padding: 24,
+    padding: 20,
   },
   modalContent: {
-    borderRadius: 16,
-    padding: 18,
-    elevation: 8,
+    borderRadius: 10,
+    padding: 12,
+    elevation: 6,
   },
   sortOptionRow: {
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
   },
 });

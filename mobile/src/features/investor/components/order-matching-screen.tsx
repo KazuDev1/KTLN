@@ -4,13 +4,13 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ArrowRightLeft,
+  Check,
   CheckCircle2,
   Clock,
   Coins,
@@ -24,7 +24,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as SecureStore from 'expo-secure-store';
 
 import { AppText } from '@/components/ui/app-text';
-import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
 import { formatVnd } from '@/features/finance/utils/formatters';
 
@@ -56,12 +55,13 @@ const TERM_OPTIONS = [
 ];
 const RISK_OPTIONS: { key: 'LOW' | 'MEDIUM' | 'HIGH'; label: string; desc: string; tone: string }[] = [
   { key: 'LOW', label: 'Hạng A (Thấp)', desc: 'Rủi ro thấp · An toàn vốn', tone: '#10B981' },
-  { key: 'MEDIUM', label: 'Hạng B (Vừa)', desc: 'Cân bằng · Lợi nhuận tốt', tone: '#F59E0B' },
-  { key: 'HIGH', label: 'Hạng C (Cao)', desc: 'Lợi nhuận cao · Rủi ro cao', tone: '#EF4444' },
+  { key: 'MEDIUM', label: 'Hạng B (Vừa)', desc: 'Cân bằng · Lợi nhuận ổn định', tone: '#F59E0B' },
+  { key: 'HIGH', label: 'Hạng C (Cao)', desc: 'Lợi nhuận cao · Chấp nhận rủi ro', tone: '#EF4444' },
 ];
 
 export function OrderMatchingScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [criteria, setCriteria] = useState<OrderMatchingCriteria>(DEFAULT_CRITERIA);
   const [isSaved, setIsSaved] = useState(false);
 
@@ -101,29 +101,53 @@ export function OrderMatchingScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}>
-        <View style={styles.headerTitleWrap}>
-          <SlidersHorizontal color={theme.primary} size={22} />
-          <AppText style={{ fontSize: 18, fontWeight: '700' }}>Đặt lệnh tự động</AppText>
-        </View>
-        <AppText color="mutedForeground" style={{ fontSize: 12.5, marginTop: 4 }}>
-          Cấu hình tiêu chí để hệ thống tự động khớp lệnh khi có khoản vay phù hợp.
-        </AppText>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style="light" />
+
+      {/* Header Gradient */}
+      <View style={{ width: '100%' }}>
+        <LinearGradient
+          colors={[theme.primary, `${theme.primary}D8`]}
+          end={{ x: 0, y: 1 }}
+          start={{ x: 0, y: 0 }}
+          style={{
+            paddingTop: Math.max(insets.top, 12) + 4,
+            paddingBottom: 12,
+            paddingHorizontal: 14,
+            width: '100%',
+          }}
+        >
+          <View style={styles.headerTopRow}>
+            <View style={styles.headerTitleWrap}>
+              <SlidersHorizontal color="#FFFFFF" size={16} />
+              <AppText style={styles.headerTitle}>
+                Đặt lệnh tự động (Auto-Invest)
+              </AppText>
+            </View>
+            <View style={[styles.activeStatusBadge, { backgroundColor: criteria.enabled ? '#10B98130' : 'rgba(255,255,255,0.2)' }]}>
+              <View style={[styles.activeStatusDot, { backgroundColor: criteria.enabled ? '#10B981' : '#FFFFFF' }]} />
+              <AppText style={styles.activeStatusText}>
+                {criteria.enabled ? 'Đang bật' : 'Đang tắt'}
+              </AppText>
+            </View>
+          </View>
+          <AppText style={styles.headerSubtitle}>
+            Hệ thống tự động khớp lệnh khi có khoản vay phù hợp với tiêu chí của bạn.
+          </AppText>
+        </LinearGradient>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* 1. Trạng thái tự động khớp lệnh */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.cardHeader}>
-            <View style={styles.rowCenter}>
-              <View style={[styles.iconCircle, { backgroundColor: `${theme.primary}15` }]}>
-                <Zap color={theme.primary} size={20} />
+          <View style={styles.cardHeaderRow}>
+            <View style={styles.cardHeaderLeft}>
+              <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
+                <Zap color={theme.primary} size={15} />
               </View>
-              <View>
-                <AppText style={{ fontSize: 15, fontWeight: '700' }}>Chế độ khớp lệnh</AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 12 }}>
+              <View style={{ flex: 1 }}>
+                <AppText style={styles.cardTitle}>Chế độ khớp lệnh</AppText>
+                <AppText color="mutedForeground" style={styles.cardSubtitle}>
                   {criteria.enabled ? 'Đang hoạt động · Sẵn sàng khớp' : 'Tạm dừng tự động'}
                 </AppText>
               </View>
@@ -139,100 +163,126 @@ export function OrderMatchingScreen() {
 
         {/* 2. Số tiền mỗi lệnh */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.cardTitleWrap}>
-            <Coins color={theme.primary} size={18} />
-            <AppText style={styles.cardTitle}>Số tiền đầu tư / khoản vay</AppText>
+          <View style={styles.cardHeaderLeft}>
+            <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
+              <Coins color={theme.primary} size={15} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={styles.cardTitle}>Số tiền đầu tư / khoản vay</AppText>
+              <AppText color="mutedForeground" style={styles.cardSubtitle}>
+                Số tiền tối đa bạn muốn góp vào mỗi hồ sơ
+              </AppText>
+            </View>
           </View>
-          <AppText color="mutedForeground" style={styles.cardDesc}>
-            Số tiền tối đa bạn muốn rót vào mỗi hồ sơ vay để phân tán rủi ro.
-          </AppText>
 
           <View style={[styles.amountDisplay, { backgroundColor: theme.input, borderColor: theme.border }]}>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>MỨC ĐẦU TƯ MỖI KHOẢN VAY</AppText>
             <AppText style={[styles.amountText, { color: theme.primary }]}>
               {formatVnd(criteria.amountPerLoan)}
             </AppText>
           </View>
 
           <View style={styles.presetRow}>
-            {AMOUNT_PRESETS.map((amt) => (
-              <TouchableOpacity
-                key={amt}
-                onPress={() => setCriteria((prev) => ({ ...prev, amountPerLoan: amt }))}
-                style={[
-                  styles.presetChip,
-                  {
-                    backgroundColor: criteria.amountPerLoan === amt ? `${theme.primary}15` : theme.input,
-                    borderColor: criteria.amountPerLoan === amt ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <AppText
-                  style={{
-                    fontSize: 12,
-                    fontWeight: criteria.amountPerLoan === amt ? '700' : '500',
-                    color: criteria.amountPerLoan === amt ? theme.primary : theme.mutedForeground,
-                  }}
+            {AMOUNT_PRESETS.map((amt) => {
+              const active = criteria.amountPerLoan === amt;
+              return (
+                <TouchableOpacity
+                  key={amt}
+                  activeOpacity={0.7}
+                  onPress={() => setCriteria((prev) => ({ ...prev, amountPerLoan: amt }))}
+                  style={[
+                    styles.presetChip,
+                    {
+                      backgroundColor: active ? `${theme.primary}15` : theme.input,
+                      borderColor: active ? theme.primary : theme.border,
+                    },
+                  ]}
                 >
-                  {amt / 1000000} triệu
-                </AppText>
-              </TouchableOpacity>
-            ))}
+                  <AppText
+                    style={[
+                      styles.presetChipText,
+                      {
+                        fontWeight: active ? '700' : '500',
+                        color: active ? theme.primary : theme.mutedForeground,
+                      },
+                    ]}
+                  >
+                    {amt / 1000000} triệu
+                  </AppText>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
         {/* 3. Lãi suất tối thiểu */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.cardTitleWrap}>
-            <Percent color={theme.primary} size={18} />
-            <AppText style={styles.cardTitle}>Lãi suất kỳ vọng tối thiểu</AppText>
+          <View style={styles.cardHeaderLeft}>
+            <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
+              <Percent color={theme.primary} size={15} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={styles.cardTitle}>Lãi suất kỳ vọng tối thiểu</AppText>
+              <AppText color="mutedForeground" style={styles.cardSubtitle}>
+                Chỉ khớp với các khoản vay từ mức lãi này trở lên
+              </AppText>
+            </View>
           </View>
-          <AppText color="mutedForeground" style={styles.cardDesc}>
-            Chỉ khớp lệnh với các khoản vay có lãi suất từ mức này trở lên.
-          </AppText>
 
           <View style={styles.presetRow}>
-            {RATE_PRESETS.map((rate) => (
-              <TouchableOpacity
-                key={rate}
-                onPress={() => setCriteria((prev) => ({ ...prev, minInterestRate: rate }))}
-                style={[
-                  styles.presetChip,
-                  {
-                    backgroundColor: criteria.minInterestRate === rate ? `${theme.primary}15` : theme.input,
-                    borderColor: criteria.minInterestRate === rate ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <AppText
-                  style={{
-                    fontSize: 13,
-                    fontWeight: criteria.minInterestRate === rate ? '700' : '500',
-                    color: criteria.minInterestRate === rate ? theme.primary : theme.mutedForeground,
-                  }}
+            {RATE_PRESETS.map((rate) => {
+              const active = criteria.minInterestRate === rate;
+              return (
+                <TouchableOpacity
+                  key={rate}
+                  activeOpacity={0.7}
+                  onPress={() => setCriteria((prev) => ({ ...prev, minInterestRate: rate }))}
+                  style={[
+                    styles.presetChip,
+                    {
+                      backgroundColor: active ? `${theme.primary}15` : theme.input,
+                      borderColor: active ? theme.primary : theme.border,
+                    },
+                  ]}
                 >
-                  ≥ {rate}%/năm
-                </AppText>
-              </TouchableOpacity>
-            ))}
+                  <AppText
+                    style={[
+                      styles.presetChipText,
+                      {
+                        fontWeight: active ? '700' : '500',
+                        color: active ? theme.primary : theme.mutedForeground,
+                      },
+                    ]}
+                  >
+                    ≥ {rate}%/năm
+                  </AppText>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
         {/* 4. Khẩu vị rủi ro */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.cardTitleWrap}>
-            <Filter color={theme.primary} size={18} />
-            <AppText style={styles.cardTitle}>Khẩu vị rủi ro & Xếp hạng AI</AppText>
+          <View style={styles.cardHeaderLeft}>
+            <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
+              <Filter color={theme.primary} size={15} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={styles.cardTitle}>Khẩu vị rủi ro & Xếp hạng AI</AppText>
+              <AppText color="mutedForeground" style={styles.cardSubtitle}>
+                Chọn phân khúc xếp hạng tín nhiệm chấp nhận tham gia
+              </AppText>
+            </View>
           </View>
-          <AppText color="mutedForeground" style={styles.cardDesc}>
-            Chọn một hoặc nhiều phân khúc rủi ro bạn chấp nhận tham gia.
-          </AppText>
 
-          <View style={{ gap: 8, marginTop: 8 }}>
+          <View style={{ gap: 6, marginTop: 2 }}>
             {RISK_OPTIONS.map((opt) => {
               const selected = criteria.riskLevels.includes(opt.key);
               return (
                 <TouchableOpacity
                   key={opt.key}
+                  activeOpacity={0.7}
                   onPress={() => toggleRisk(opt.key)}
                   style={[
                     styles.riskRow,
@@ -243,14 +293,14 @@ export function OrderMatchingScreen() {
                   ]}
                 >
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: 13.5, fontWeight: '700', color: opt.tone }}>
+                    <AppText style={[styles.riskTitle, { color: opt.tone }]}>
                       {opt.label}
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 2 }}>
+                    <AppText color="mutedForeground" style={styles.riskDesc}>
                       {opt.desc}
                     </AppText>
                   </View>
-                  {selected && <CheckCircle2 color={opt.tone} size={18} />}
+                  {selected && <CheckCircle2 color={opt.tone} size={16} />}
                 </TouchableOpacity>
               );
             })}
@@ -259,13 +309,17 @@ export function OrderMatchingScreen() {
 
         {/* 5. Kỳ hạn khoản vay */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.cardTitleWrap}>
-            <Clock color={theme.primary} size={18} />
-            <AppText style={styles.cardTitle}>Kỳ hạn vay</AppText>
+          <View style={styles.cardHeaderLeft}>
+            <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
+              <Clock color={theme.primary} size={15} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={styles.cardTitle}>Kỳ hạn vay</AppText>
+              <AppText color="mutedForeground" style={styles.cardSubtitle}>
+                Các kỳ hạn thanh toán chấp nhận khớp lệnh
+              </AppText>
+            </View>
           </View>
-          <AppText color="mutedForeground" style={styles.cardDesc}>
-            Các kỳ hạn thanh toán chấp nhận khớp lệnh.
-          </AppText>
 
           <View style={styles.presetRow}>
             {TERM_OPTIONS.map((item) => {
@@ -273,6 +327,7 @@ export function OrderMatchingScreen() {
               return (
                 <TouchableOpacity
                   key={item.value}
+                  activeOpacity={0.7}
                   onPress={() => toggleTerm(item.value)}
                   style={[
                     styles.presetChip,
@@ -283,11 +338,13 @@ export function OrderMatchingScreen() {
                   ]}
                 >
                   <AppText
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: active ? '700' : '500',
-                      color: active ? theme.primary : theme.mutedForeground,
-                    }}
+                    style={[
+                      styles.presetChipText,
+                      {
+                        fontWeight: active ? '700' : '500',
+                        color: active ? theme.primary : theme.mutedForeground,
+                      },
+                    ]}
                   >
                     {item.label}
                   </AppText>
@@ -298,19 +355,18 @@ export function OrderMatchingScreen() {
         </View>
 
         {/* Nút lưu cấu hình */}
-        <AppButton
+        <TouchableOpacity
+          activeOpacity={0.8}
           onPress={handleSave}
-          style={{ marginTop: 8, minHeight: 48, borderRadius: 12 }}
+          style={[styles.saveButton, { backgroundColor: theme.primary }]}
         >
-          <View style={styles.rowCenter}>
-            <Sparkles color="#FFFFFF" size={18} />
-            <AppText style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15, marginLeft: 8 }}>
-              {isSaved ? 'Đã lưu tiêu chí' : 'Lưu tiêu chí khớp lệnh'}
-            </AppText>
-          </View>
-        </AppButton>
+          <Sparkles color="#FFFFFF" size={14} />
+          <AppText style={styles.saveButtonText}>
+            {isSaved ? 'Đã lưu tiêu chí' : 'Lưu tiêu chí khớp lệnh'}
+          </AppText>
+        </TouchableOpacity>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -318,91 +374,167 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   headerTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flex: 1,
   },
+  headerTitle: {
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  headerSubtitle: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  activeStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  activeStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  activeStatusText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+
   scrollContent: {
-    padding: 16,
-    gap: 12,
-    paddingBottom: 40,
+    padding: 10,
+    gap: 10,
+    paddingBottom: 32,
   },
+
+  /* Card */
   card: {
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: 14,
+    padding: 12,
     gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  cardHeader: {
+  cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  cardTitleWrap: {
+  cardHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+  },
+  iconSquare: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardTitle: {
-    fontSize: 14.5,
+    fontSize: 13,
     fontWeight: '700',
   },
-  cardDesc: {
-    fontSize: 12,
-    lineHeight: 16,
+  cardSubtitle: {
+    fontSize: 10.5,
+    marginTop: 0.5,
   },
-  rowCenter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+
+  /* Amount */
   amountDisplay: {
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 4,
+  },
+  microLabel: {
+    fontSize: 8.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    marginBottom: 2,
   },
   amountText: {
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: '800',
   },
+
+  /* Presets */
   presetRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 4,
+    gap: 6,
   },
   presetChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  presetChipText: {
+    fontSize: 11.5,
+  },
+
+  /* Risk */
   riskRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
     borderWidth: 1,
+  },
+  riskTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  riskDesc: {
+    fontSize: 10,
+    marginTop: 1,
+  },
+
+  /* Save Button */
+  saveButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 42,
+    borderRadius: 8,
+    marginTop: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  saveButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });

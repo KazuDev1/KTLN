@@ -2,22 +2,14 @@ import React, { useState, useMemo, useCallback } from 'react';
 import {
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Moon,
-  Sun,
-} from 'lucide-react-native';
-
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
-import { useAppTheme } from '@/theme/theme-provider';
+import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   financeApi,
   useFinanceResource,
@@ -34,7 +26,6 @@ export function InvestPreviewScreen() {
   }>();
 
   const theme = useTheme();
-  const { isDark, setMode } = useAppTheme();
 
   const quantity = Math.max(1, Number(quantityParam) || 1);
   const investmentAmount = quantity * UNIT_AMOUNT;
@@ -47,14 +38,13 @@ export function InvestPreviewScreen() {
 
   const totalLoanPrincipal = currentLoan ? Number(currentLoan.amount) : 10000000;
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 15.0;
-  const termMonths = currentLoan ? currentLoan.termMonths : 9;
+  const termMonths = currentLoan ? currentLoan.termMonths : 12;
 
   // Tỉ lệ góp vốn của nhà đầu tư
   const shareRatio = totalLoanPrincipal > 0 ? investmentAmount / totalLoanPrincipal : 1;
   const sharePercentage = (shareRatio * 100).toFixed(1);
 
-  // Tính toán lịch trả nợ của người vay (Dư nợ giảm dần, Trả góp đều cố định hàng tháng)
-  // Và suy ra phần gốc + lãi nhà đầu tư nhận được theo tỉ lệ góp vốn
+  // Tính toán lịch trả nợ của người vay & phần nhận của nhà đầu tư
   const { totalProfit, totalIncome, schedule } = useMemo(() => {
     const n = termMonths;
     const r = annualRate / 100 / 12; // Lãi suất tháng
@@ -76,11 +66,9 @@ export function InvestPreviewScreen() {
 
     for (let i = 1; i <= n; i++) {
       const isLast = i === n;
-      // Tiền lãi kỳ này tính trên dư nợ còn lại
       const interest = remainingBalance * r;
       totalBorrowerInterest += interest;
 
-      // Tiền gốc kỳ này
       let principal = isLast ? remainingBalance : pmt - interest;
       if (principal > remainingBalance) {
         principal = remainingBalance;
@@ -138,7 +126,7 @@ export function InvestPreviewScreen() {
 
   const handleContinue = () => {
     router.push({
-      pathname: '/investments/payment-source',
+      pathname: '/(app)/investments/payment-source',
       params: {
         loanId: loanId || '',
         quantity: String(quantity),
@@ -147,84 +135,62 @@ export function InvestPreviewScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface }]}>
-        <View style={styles.headerTop}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            style={styles.backButton}
-          >
-            <ArrowLeft color={theme.foreground} size={22} />
-          </TouchableOpacity>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style="light" />
 
-          <AppText style={[styles.headerTitle, { color: theme.foreground }]}>
-            Xem trước lợi nhuận
-          </AppText>
-
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              onPress={() => setMode(isDark ? 'light' : 'dark')}
-              style={[styles.iconCircle, { backgroundColor: theme.input }]}
-            >
-              {isDark ? <Sun color={theme.primary} size={17} /> : <Moon color={theme.foreground} size={17} />}
-            </TouchableOpacity>
-            <AppText style={[styles.stepText, { color: theme.mutedForeground }]}>2/4</AppText>
-          </View>
-        </View>
-
-        {/* Step Indicator Line (50% for step 2 of 4) */}
-        <View style={[styles.stepTrack, { backgroundColor: theme.border }]}>
-          <View style={[styles.stepFill, { backgroundColor: theme.primary, width: '50%' }]} />
-        </View>
-      </View>
+      {/* Header Gradient đồng bộ hệ thống */}
+      <GradientHeader
+        onBack={() => router.back()}
+        subtitle="Bước 2/4 · Lịch thu hồi vốn & lãi"
+        title="Xem trước thu nhập"
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Top Card: Tổng thu nhập dự kiến */}
-        <View style={[styles.summaryCard, { backgroundColor: isDark ? '#142E26' : '#193B32' }]}>
+        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.cardHeaderRow}>
-            <AppText style={styles.summaryCardSub}>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
               TỔNG THU NHẬP DỰ KIẾN
             </AppText>
-            <View style={styles.shareBadge}>
-              <AppText style={styles.shareBadgeText}>
-                Tỉ lệ góp: {sharePercentage}%
+            <View style={[styles.shareBadge, { backgroundColor: `${theme.primary}12` }]}>
+              <AppText style={[styles.shareBadgeText, { color: theme.primary }]}>
+                {quantity} phần ({sharePercentage}%)
               </AppText>
             </View>
           </View>
 
-          <AppText style={styles.summaryCardAmount}>
+          <AppText style={[styles.summaryCardAmount, { color: theme.foreground }]}>
             {formatVnd(totalIncome)}
           </AppText>
 
-          <View style={styles.summaryCardColumns}>
+          <View style={[styles.summaryCardColumns, { borderTopColor: `${theme.border}50` }]}>
             <View style={styles.summaryCardCol}>
-              <AppText style={styles.summaryCardColLabel}>Vốn gốc</AppText>
-              <AppText style={styles.summaryCardColValue}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>Vốn gốc</AppText>
+              <AppText style={[styles.statValue, { color: theme.foreground }]}>
                 {formatVnd(investmentAmount)}
               </AppText>
             </View>
 
             <View style={[styles.summaryCardCol, { alignItems: 'flex-end' }]}>
-              <AppText style={styles.summaryCardColLabel}>Lợi nhuận</AppText>
-              <AppText style={styles.summaryCardProfitValue}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>Lợi nhuận</AppText>
+              <AppText style={[styles.statValue, { color: '#10B981' }]}>
                 +{formatVnd(totalProfit)}
               </AppText>
             </View>
           </View>
         </View>
 
-        {/* Danh sách các kỳ thu nhập */}
+        {/* Tiêu đề danh sách các kỳ thu nhập */}
         <View style={styles.scheduleHeader}>
           <AppText style={[styles.scheduleTitle, { color: theme.foreground }]}>
-            Chi tiết các kỳ thu nhập
+            Chi tiết {termMonths} kỳ thu nhập
           </AppText>
           <AppText style={[styles.scheduleCount, { color: theme.mutedForeground }]}>
-            {termMonths} kỳ
+            Trả đều hàng tháng
           </AppText>
         </View>
 
+        {/* Danh sách các kỳ thu nhập */}
         <View style={styles.scheduleList}>
           {schedule.map((item) => (
             <View
@@ -263,21 +229,16 @@ export function InvestPreviewScreen() {
             </View>
           ))}
         </View>
-      </ScrollView>
 
-      {/* Footer: Nút Tiếp tục */}
-      <View style={[styles.footer, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+        {/* Nút Tiếp tục ngay dưới danh sách */}
         <AppButton
           onPress={handleContinue}
           style={styles.continueButton}
         >
-          <View style={styles.buttonContent}>
-            <AppText style={styles.continueButtonText}>Tiếp tục</AppText>
-            <ArrowRight color="#FFFFFF" size={18} />
-          </View>
+          <AppText style={styles.continueButtonText}>Tiếp tục bước 3</AppText>
         </AppButton>
-      </View>
-    </SafeAreaView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -285,247 +246,147 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingTop: 8,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  stepTrack: {
-    height: 2.5,
-    width: '100%',
-  },
-  stepFill: {
-    height: '100%',
-  },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
+    padding: 12,
+    gap: 10,
+    paddingBottom: 24,
   },
 
   /* Top Card */
   summaryCard: {
-    borderRadius: 22,
-    padding: 20,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  microLabel: {
+    fontSize: 8.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    marginBottom: 1,
+  },
   shareBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 6,
   },
   shareBadgeText: {
-    color: '#A7F3D0',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  summaryCardSub: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 0.8,
-    color: 'rgba(255, 255, 255, 0.75)',
   },
   summaryCardAmount: {
-    fontSize: 30,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    marginTop: 10,
+    fontSize: 22,
+    fontWeight: '800',
     letterSpacing: -0.5,
+    marginTop: 6,
+    marginBottom: 8,
   },
   summaryCardColumns: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 22,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.15)',
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   summaryCardCol: {
-    gap: 4,
+    flex: 1,
   },
-  summaryCardColLabel: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.75)',
-    fontWeight: '500',
-  },
-  summaryCardColValue: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  summaryCardProfitValue: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#34D399',
+  statValue: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 
-  /* Schedule */
+  /* Schedule List */
   scheduleHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 26,
-    marginBottom: 14,
+    marginTop: 4,
+    paddingHorizontal: 2,
   },
   scheduleTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   scheduleCount: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 10.5,
+    fontWeight: '500',
   },
   scheduleList: {
-    gap: 10,
+    gap: 6,
   },
   scheduleItem: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
-    borderRadius: 18,
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 10,
     borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1,
   },
   periodLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   periodBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   periodBadgeText: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
   },
   periodTitle: {
-    fontSize: 15,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   periodSub: {
-    fontSize: 11.5,
-    marginTop: 2,
+    fontSize: 10,
+    fontWeight: '500',
+    marginTop: 1,
   },
   periodRight: {
     alignItems: 'flex-end',
-    gap: 3,
   },
   periodTotalText: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
   },
   periodInterestText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '600',
     color: '#10B981',
+    marginTop: 1,
   },
 
-  /* Footer */
-  footer: {
-    padding: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   continueButton: {
-    borderRadius: 16,
-    minHeight: 52,
+    height: 46,
+    borderRadius: 9,
+    paddingHorizontal: 16,
+    marginTop: 8,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  buttonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2.5,
+    elevation: 2.5,
   },
   continueButtonText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-
-  /* Modal */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 36,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  modalSubtitle: {
     fontSize: 13,
-    marginTop: 4,
-    marginBottom: 16,
-    lineHeight: 18,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 18,
-  },
-  modalCancelBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });
