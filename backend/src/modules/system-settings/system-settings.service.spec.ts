@@ -40,6 +40,13 @@ describe('SystemSettingsService', () => {
     expect(result).toMatchObject({ section: 'general', value: {} });
   });
 
+  it('returns the default auto-approval threshold for a new loan-risk section', async () => {
+    const { service } = buildService();
+    const result = await service.getSection('loan-risk');
+    expect(result.value).toEqual({ autoApprovalThreshold: 0.25 });
+    await expect(service.getAutoApprovalThreshold()).resolves.toBe(0.25);
+  });
+
   it('upserts a section and writes an audit entry', async () => {
     const { service, findOneAndUpdate, createAuditLog } = buildService();
     const result = await service.saveSection(
@@ -72,5 +79,27 @@ describe('SystemSettingsService', () => {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(AppException);
+  });
+
+  it('validates and normalizes the loan-risk threshold', async () => {
+    const { service, findOneAndUpdate } = buildService();
+    await service.saveSection(
+      'loan-risk',
+      { autoApprovalThreshold: 0.35 },
+      'staff-1',
+    );
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { section: 'loan-risk' },
+      { $set: { value: { autoApprovalThreshold: 0.35 }, updatedBy: 'staff-1' } },
+      expect.objectContaining({ new: true, upsert: true }),
+    );
+
+    await expect(
+      service.saveSection(
+        'loan-risk',
+        { autoApprovalThreshold: 1.01 },
+        'staff-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
   });
 });

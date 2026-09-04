@@ -22,6 +22,7 @@ import {
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import { StyledCard, StyledRow } from '@/features/finance/components/premium-ui';
 import { ConsentCheckbox } from '@/features/ekyc/components/ekyc-ui';
@@ -43,6 +44,7 @@ const UNIT_AMOUNT = 100000; // 100.000 VNĐ / phần
 export function InvestContractScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
 
   const {
     loanId,
@@ -393,7 +395,9 @@ export function InvestContractScreen() {
       {/* Modal 1: Ký viết tay */}
       <Modal
         animationType="slide"
+        navigationBarTranslucent
         onRequestClose={() => setSignaturePadVisible(false)}
+        statusBarTranslucent
         transparent
         visible={signaturePadVisible}
       >
@@ -475,7 +479,9 @@ export function InvestContractScreen() {
       {/* Modal 2: Ký số SmartCA */}
       <Modal
         animationType="slide"
+        navigationBarTranslucent
         onRequestClose={() => setSmartCaVisible(false)}
+        statusBarTranslucent
         transparent
         visible={smartCaVisible}
       >
@@ -545,113 +551,112 @@ export function InvestContractScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Modal 3: Thông báo ký thành công, hợp đồng đang hoạt động */}
+      {/* Modal 3: Thông báo ký thành công, hợp đồng đang hoạt động (Compact & Elegant) */}
       <Modal
         animationType="fade"
-        onRequestClose={() => setSuccessModalVisible(false)}
+        navigationBarTranslucent
+        onRequestClose={() => {
+          setSuccessModalVisible(false);
+          router.replace('/portfolio');
+        }}
+        statusBarTranslucent
         transparent
         visible={successModalVisible}
       >
-        <View style={styles.modalBackdrop}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            {
+              paddingTop: Math.max(insets.top + 16, 24),
+              paddingBottom: Math.max(insets.bottom + 16, 24),
+              paddingHorizontal: 20,
+            },
+          ]}
+        >
           <View
             style={[
-              styles.modalCard,
+              styles.successCard,
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
-                alignItems: 'center',
-                paddingVertical: 24,
               },
             ]}
           >
-            <View
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: 32,
-                backgroundColor: `${theme.success}20`,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 12,
+            {/* Nút đóng góc trên phải */}
+            <TouchableOpacity
+              hitSlop={{ bottom: 10, left: 10, right: 10, top: 10 }}
+              onPress={() => {
+                setSuccessModalVisible(false);
+                router.replace('/portfolio');
               }}
+              style={styles.successCloseBtn}
             >
-              <CircleCheck color={theme.success} size={40} />
+              <X color={theme.mutedForeground} size={18} />
+            </TouchableOpacity>
+
+            {/* Biểu tượng thành công tinh tế */}
+            <View style={styles.successIconOuter}>
+              <View style={[styles.successIconInner, { backgroundColor: '#10B98118' }]}>
+                <CircleCheck color="#10B981" size={30} />
+              </View>
             </View>
 
-            <AppText variant="title" style={{ textAlign: 'center', fontSize: 19 }}>
+            {/* Tiêu đề & Phụ đề súc tích */}
+            <AppText style={[styles.successTitle, { color: theme.foreground }]}>
               Ký hợp đồng thành công!
             </AppText>
-
-            <View
-              style={{
-                backgroundColor: `${theme.success}18`,
-                paddingHorizontal: 12,
-                paddingVertical: 4,
-                borderRadius: 16,
-                marginTop: 6,
-                marginBottom: 12,
-              }}
-            >
-              <AppText color="success" variant="caption" style={{ fontWeight: '700' }}>
-                HỢP ĐỒNG ĐANG HOẠT ĐỘNG
-              </AppText>
-            </View>
-
-            <AppText
-              color="mutedForeground"
-              variant="body"
-              style={{ textAlign: 'center', paddingHorizontal: 10, marginBottom: 16 }}
-            >
-              Khoản đầu tư của bạn đã được ghi nhận vào hệ thống. Hợp đồng đầu tư đã được kích hoạt thành công.
+            <AppText style={[styles.successSubtitle, { color: theme.mutedForeground }]}>
+              Khoản đầu tư đã được ghi nhận và bắt đầu sinh lời
             </AppText>
 
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderRadius: 12,
-                padding: 12,
-                width: '100%',
-                gap: 6,
-                marginBottom: 18,
-              }}
-            >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <AppText color="mutedForeground" variant="caption">Vốn đầu tư</AppText>
-                <AppText variant="bodyStrong">{formatVnd(investmentAmount)}</AppText>
+            {/* Phiếu tóm tắt thông tin hợp đồng nhỏ gọn */}
+            <View style={[styles.successSummaryBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
+              <View style={styles.successSummaryRow}>
+                <AppText color="mutedForeground" numberOfLines={1} style={styles.summaryRowLabel}>
+                  Vốn đầu tư
+                </AppText>
+                <AppText numberOfLines={1} style={[styles.summaryRowValueHighlight, { color: theme.primary }]}>
+                  {formatVnd(investmentAmount)}
+                </AppText>
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <AppText color="mutedForeground" variant="caption">Phương thức ký</AppText>
-                <AppText variant="bodyStrong">
+
+              <View style={[styles.summaryDivider, { backgroundColor: `${theme.border}80` }]} />
+
+              <View style={styles.successSummaryRow}>
+                <AppText color="mutedForeground" numberOfLines={1} style={styles.summaryRowLabel}>
+                  Hình thức ký
+                </AppText>
+                <AppText numberOfLines={1} style={[styles.summaryRowValue, { color: theme.foreground }]}>
                   {signatureMethod === 'HANDWRITTEN' ? 'Ký viết tay' : 'Ký số SmartCA'}
                 </AppText>
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <AppText color="mutedForeground" variant="caption">Trạng thái hợp đồng</AppText>
-                <AppText color="success" variant="bodyStrong">Đang hoạt động</AppText>
+
+              <View style={styles.successSummaryRow}>
+                <AppText color="mutedForeground" numberOfLines={1} style={styles.summaryRowLabel}>
+                  Trạng thái
+                </AppText>
+                <View style={styles.activeStatusPill}>
+                  <View style={styles.activeDot} />
+                  <AppText style={styles.activeStatusText}>
+                    Đang hoạt động
+                  </AppText>
+                </View>
               </View>
             </View>
 
-            <View style={{ width: '100%', gap: 8 }}>
-              <AppButton
-                onPress={() => {
-                  setSuccessModalVisible(false);
-                  router.replace('/portfolio');
-                }}
-              >
-                Về danh mục đầu tư
-              </AppButton>
-              <AppButton
-                onPress={() => setSuccessModalVisible(false)}
-                style={{
-                  backgroundColor: theme.input,
-                  borderColor: theme.border,
-                  borderWidth: 1,
-                }}
-                textStyle={{ color: theme.foreground }}
-              >
-                Đóng
-              </AppButton>
-            </View>
+            {/* Nút hành động chính */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                setSuccessModalVisible(false);
+                router.replace('/portfolio');
+              }}
+              style={[styles.successActionBtn, { backgroundColor: theme.primary }]}
+            >
+              <AppText style={styles.successActionBtnText}>
+                Xem danh mục đầu tư
+              </AppText>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -695,5 +700,121 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     padding: 16,
     width: '100%',
+  },
+
+  /* Compact Success Modal Card */
+  successCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 18,
+    width: '100%',
+    maxWidth: 350,
+    alignItems: 'center',
+    position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  successCloseBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  successIconOuter: {
+    marginBottom: 8,
+  },
+  successIconInner: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  successSubtitle: {
+    fontSize: 11.5,
+    textAlign: 'center',
+    marginTop: 3,
+    marginBottom: 14,
+    paddingHorizontal: 8,
+    lineHeight: 16,
+  },
+  successSummaryBox: {
+    width: '100%',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 9,
+    marginBottom: 16,
+  },
+  successSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  summaryRowLabel: {
+    fontSize: 12,
+    flexShrink: 0,
+    minWidth: 80,
+  },
+  summaryRowValue: {
+    fontSize: 12,
+    fontWeight: '600',
+    flexShrink: 0,
+  },
+  summaryRowValueHighlight: {
+    fontSize: 13,
+    fontWeight: '700',
+    flexShrink: 0,
+    textAlign: 'right',
+  },
+  summaryDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 1,
+  },
+  activeStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4.5,
+  },
+  activeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+  },
+  activeStatusText: {
+    color: '#10B981',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  successActionBtn: {
+    width: '100%',
+    height: 42,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });

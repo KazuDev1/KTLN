@@ -43,6 +43,7 @@
     "amount": "Amount",
     "term": "Term",
     "risk": "AI risk",
+    "defaultProbability": "Probability of default",
     "credit": "Credit score / rating",
     "status": "Status",
     "submitted": "Submitted",
@@ -238,6 +239,7 @@
   },
   "actions": {
     "refresh": "Refresh",
+    "autoApprovalThreshold": "Auto-approve below {percentage}%",
     "exportExcel": "Export Excel",
     "view": "View",
     "back": "Back to applications",
@@ -261,6 +263,21 @@
     "confirmOpenFunding": "Confirm open funding",
     "successOpenFunding": "Funding opened on the marketplace.",
     "openFundingFailure": "Funding could not be opened. Refresh and try again."
+  },
+  "autoApproval": {
+    "title": "Auto-approval settings",
+    "description": "Applications with a probability of default below this threshold will be automatically approved after AI scoring.",
+    "fieldLabel": "Probability-of-default threshold",
+    "helper": "Enter a value from 0 to 100%. 0% disables auto-approval; for example, 25% automatically approves applications with risk below 25%.",
+    "save": "Save settings",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "savedTitle": "Auto-approval threshold updated",
+    "savedDescription": "Applications with risk below {percentage}% will be automatically approved. Applied to {count} pending applications.",
+    "saveErrorTitle": "Could not save settings",
+    "saveErrorDescription": "Check your connection and try again.",
+    "invalidTitle": "Invalid threshold",
+    "invalidDescription": "Enter a value from 0 to 100%."
   },
   "pagination": {
     "summary": "Page {page} of {totalPages} · {total} applications",

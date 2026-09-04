@@ -13,6 +13,7 @@ import {
   Eye,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   XCircle,
 } from "lucide-react";
 import { appToast } from "@/lib/toast";
@@ -28,12 +29,20 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AdminDatePicker } from "@/components/ui/date-picker";
 import { ImportExcelButton } from "@/components/toolbar/filter-card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import {
   getLoanReviews,
   getLoanReviewSummary,
+  getLoanRiskSettings,
+  saveLoanRiskSettings,
   type LoanReviewQuery,
 } from "../services/loan-review-api";
 import type { LoanReviewItem, LoanReviewListResponse, LoanReviewSummary } from "../types";
@@ -41,9 +50,14 @@ import { cn } from "@/lib/utils";
 
 const money = new Intl.NumberFormat("vi-VN");
 const canonicalRoute = "/loan-applications";
+const DEFAULT_AUTO_APPROVAL_THRESHOLD_PERCENT = 25;
 
 function dateValue(value: string | null) {
   return value ? new Date(value).toLocaleDateString() : "—";
+}
+
+function formatProbability(value: number | null) {
+  return value === null ? "—" : (value * 100).toFixed(1) + "%";
 }
 
 function statusClass(status: string) {
@@ -152,7 +166,7 @@ function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => s
 
   exportToExcel(
     `danh_sach_ho_so_vay_${new Date().toISOString().slice(0, 10)}`,
-    ["STT", "Mã hồ sơ", "Người vay", "Sản phẩm vay", "Số tiền vay (VND)", "Kỳ hạn (Tháng)", "Mức rủi ro AI", "Điểm rủi ro AI", "Điểm tín dụng", "Hạng tín dụng", "Trạng thái hồ sơ", "Ngày nộp"],
+    ["STT", "Mã hồ sơ", "Người vay", "Sản phẩm vay", "Số tiền vay (VND)", "Kỳ hạn (Tháng)", "Mức rủi ro AI", "Xác suất vỡ nợ", "Điểm rủi ro AI", "Điểm tín dụng", "Hạng tín dụng", "Trạng thái hồ sơ", "Ngày nộp"],
     items.map((item, index) => [
       index + 1,
       item.id,
@@ -161,6 +175,7 @@ function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => s
       item.amount ?? 0,
       item.termMonths ?? 0,
       item.aiRiskLevel ?? "",
+      formatProbability(item.aiProbabilityOfDefault),
       item.aiRiskScore ?? "",
       item.borrower?.creditScore ?? "",
       item.borrower?.creditRating ?? "",
@@ -182,6 +197,9 @@ export function LoanReviewList() {
   const canReview = Boolean(
     user?.roles.some((role) => role === "ADMIN" || role === "EMPLOYEE")
   );
+  const canManageLoanRisk = Boolean(
+    user?.roles.includes("ADMIN") && user.permissions.includes("SYSTEM_CONFIG_MANAGE")
+  );
 
   // SERVER-SIDE PAGINATION: EXACTLY 10 RECORDS PER PAGE
   const [query, setQuery] = useState<LoanReviewQuery>({ page: 1, limit: 10 });
@@ -190,6 +208,74 @@ export function LoanReviewList() {
   const [summary, setSummary] = useState<LoanReviewSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [autoApprovalThreshold, setAutoApprovalThreshold] = useState(
+    DEFAULT_AUTO_APPROVAL_THRESHOLD_PERCENT,
+  );
+  const [thresholdDraft, setThresholdDraft] = useState(
+    String(DEFAULT_AUTO_APPROVAL_THRESHOLD_PERCENT),
+  );
+  const [thresholdOpen, setThresholdOpen] = useState(false);
+  const [thresholdSaving, setThresholdSaving] = useState(false);
+
+  useEffect(() => {
+    if (!accessToken || !canManageLoanRisk) return;
+    let cancelled = false;
+    void getLoanRiskSettings(accessToken)
+      .then((response) => {
+        const percentage =
+          Math.round(Number(response.value.autoApprovalThreshold) * 1000) / 10;
+        if (!cancelled && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100) {
+          setAutoApprovalThreshold(percentage);
+          setThresholdDraft(String(percentage));
+        }
+      })
+      .catch(() => {
+        // Keep the safe default when the setting has not been stored yet.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, canManageLoanRisk]);
+
+  const openThresholdDialog = () => {
+    setThresholdDraft(String(autoApprovalThreshold));
+    setThresholdOpen(true);
+  };
+
+  const saveThreshold = async () => {
+    const percentage = Number(thresholdDraft);
+    if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+      appToast.error({
+        title: t("autoApproval.invalidTitle"),
+        description: t("autoApproval.invalidDescription"),
+      });
+      return;
+    }
+
+    setThresholdSaving(true);
+    try {
+      const response = await saveLoanRiskSettings(accessToken!, {
+        autoApprovalThreshold: percentage / 100,
+      });
+      setAutoApprovalThreshold(percentage);
+      setThresholdOpen(false);
+      await load();
+      appToast.success({
+        title: t("autoApproval.savedTitle"),
+        description: t("autoApproval.savedDescription", {
+          percentage,
+          count: response.autoApprovedCount ?? 0,
+        }),
+      });
+    } catch {
+      appToast.error({
+        title: t("autoApproval.saveErrorTitle"),
+        description: t("autoApproval.saveErrorDescription"),
+      });
+    } finally {
+      setThresholdSaving(false);
+    }
+  };
 
   const load = useCallback(async () => {
     if (!accessToken || !canReview) return;
@@ -404,6 +490,18 @@ export function LoanReviewList() {
                 <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
                 {t("actions.refresh")}
               </Button>
+              {canManageLoanRisk ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  onClick={openThresholdDialog}
+                  className="gap-1.5"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  {t("actions.autoApprovalThreshold", { percentage: autoApprovalThreshold })}
+                </Button>
+              ) : null}
               <Button
                 size="sm"
                 variant="outline"
@@ -441,12 +539,12 @@ export function LoanReviewList() {
           <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
             <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
               <table className={cn(
-                "w-full min-w-[1100px] border-collapse text-left text-sm"
+                "w-full min-w-[1180px] border-collapse text-left text-sm"
               )}>
                 <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
                   <tr>
                     <th className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground text-center w-12">STT</th>
-                    {["loan", "product", "borrower", "amount", "term", "risk", "credit", "status", "submitted", "actions"].map((column) => (
+                    {["loan", "product", "borrower", "amount", "term", "risk", "defaultProbability", "credit", "status", "submitted", "actions"].map((column) => (
                       <th
                         className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground"
                         key={column}
@@ -498,6 +596,9 @@ export function LoanReviewList() {
                         >
                           {enumLabel(item.aiRiskLevel ?? item.aiScoringStatus, t)}
                         </Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground">
+                        {formatProbability(item.aiProbabilityOfDefault)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-sm">
                         <span className="font-semibold text-foreground">{item.borrower.creditScore ?? "—"}</span>
@@ -588,6 +689,49 @@ export function LoanReviewList() {
           </Card>
         )}
       </div>
+
+      {canManageLoanRisk ? (
+        <Dialog open={thresholdOpen} onOpenChange={setThresholdOpen}>
+          <DialogContent>
+            <div className="space-y-1">
+              <DialogTitle>{t("autoApproval.title")}</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground">
+                {t("autoApproval.description")}
+              </DialogDescription>
+            </div>
+            <div className="space-y-2 py-4">
+              <label className="text-sm font-medium" htmlFor="auto-approval-threshold">
+                {t("autoApproval.fieldLabel")}
+              </label>
+              <div className="relative">
+                <Input
+                  id="auto-approval-threshold"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  value={thresholdDraft}
+                  onChange={(event) => setThresholdDraft(event.target.value)}
+                  className="pr-10"
+                  autoFocus
+                />
+                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
+                  %
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("autoApproval.helper")}</p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setThresholdOpen(false)} disabled={thresholdSaving}>
+                {t("autoApproval.cancel")}
+              </Button>
+              <Button onClick={() => void saveThreshold()} disabled={thresholdSaving}>
+                {thresholdSaving ? t("autoApproval.saving") : t("autoApproval.save")}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </PageContainer>
   );
 }

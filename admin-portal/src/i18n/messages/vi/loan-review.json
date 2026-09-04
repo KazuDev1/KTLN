@@ -43,6 +43,7 @@
     "amount": "Số tiền",
     "term": "Kỳ hạn",
     "risk": "Rủi ro AI",
+    "defaultProbability": "Xác suất vỡ nợ",
     "credit": "Điểm / hạng tín dụng",
     "status": "Trạng thái",
     "submitted": "Ngày nộp",
@@ -238,6 +239,7 @@
   },
   "actions": {
     "refresh": "Làm mới",
+    "autoApprovalThreshold": "Tự động duyệt dưới {percentage}%",
     "exportExcel": "Xuất Excel",
     "view": "Xem",
     "back": "Quay lại hồ sơ",
@@ -261,6 +263,21 @@
     "confirmOpenFunding": "Xác nhận mở gọi vốn",
     "successOpenFunding": "Đã mở gọi vốn trên sàn.",
     "openFundingFailure": "Không mở được gọi vốn. Tải lại và thử lại."
+  },
+  "autoApproval": {
+    "title": "Cấu hình tự động duyệt",
+    "description": "Hồ sơ có xác suất vỡ nợ thấp hơn ngưỡng này sẽ được hệ thống tự động duyệt sau khi AI chấm điểm.",
+    "fieldLabel": "Ngưỡng xác suất vỡ nợ",
+    "helper": "Nhập từ 0 đến 100%. 0% sẽ tắt tự động duyệt; ví dụ 25% nghĩa là hồ sơ có rủi ro dưới 25% sẽ được tự động duyệt.",
+    "save": "Lưu cấu hình",
+    "saving": "Đang lưu...",
+    "cancel": "Hủy",
+    "savedTitle": "Đã cập nhật ngưỡng tự động duyệt",
+    "savedDescription": "Hồ sơ có rủi ro dưới {percentage}% sẽ được tự động duyệt. Đã áp dụng cho {count} hồ sơ đang chờ.",
+    "saveErrorTitle": "Không thể lưu cấu hình",
+    "saveErrorDescription": "Vui lòng kiểm tra kết nối và thử lại.",
+    "invalidTitle": "Ngưỡng không hợp lệ",
+    "invalidDescription": "Vui lòng nhập một giá trị từ 0 đến 100%."
   },
   "pagination": {
     "summary": "Trang {page}/{totalPages} · {total} hồ sơ",

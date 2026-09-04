@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsObject, MaxLength } from 'class-validator';
+import { IsObject } from 'class-validator';
 import { Permission } from '@common/constants/permission.constant';
 import { Role } from '@common/constants/role.constant';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -12,7 +12,6 @@ import { SystemSettingsService } from './system-settings.service';
 
 class SaveSettingsSectionDto {
   @IsObject()
-  @MaxLength(20000)
   value!: Record<string, unknown>;
 }
 

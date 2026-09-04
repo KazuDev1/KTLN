@@ -559,38 +559,8 @@ export function MarketplaceScreen() {
   );
 }
 
-export function PortfolioScreen() {
-  const router = useRouter();
-  const resource = useFinanceResource(useCallback(() => financeApi.investments(), []));
-  return (
-    <AppScreen subtitle="Các khoản đầu tư được tải từ API." title="Danh mục đầu tư">
-      {resource.loading ? (
-        <LoadingState />
-      ) : resource.error ? (
-        <ResourceError error={resource.error} reload={resource.reload} />
-      ) : resource.data?.length ? (
-        resource.data.map((investment) => (
-          <InfoCard key={investment.id}>
-            <ListRow
-              icon={BriefcaseBusiness}
-              onPress={() => router.push(`/investments/${investment.id}` as Href)}
-              subtitle={investment.loan?.purpose ?? investment.loanId}
-              title={formatVnd(Number(investment.amount))}
-              value={investment.status}
-            />
-          </InfoCard>
-        ))
-      ) : (
-        <EmptyState
-          actionLabel="Khám phá khoản vay"
-          message="Bạn chưa có khoản đầu tư nào."
-          onAction={() => router.push('/marketplace')}
-          title="Chưa có đầu tư"
-        />
-      )}
-    </AppScreen>
-  );
-}
+export { PortfolioScreen } from '@/features/investor/components/portfolio-screen';
+
 
 const styles = StyleSheet.create({
   scrollContainer: {

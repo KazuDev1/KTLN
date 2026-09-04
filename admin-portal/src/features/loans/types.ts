@@ -19,6 +19,7 @@ export interface LoanReviewItem {
   status: string;
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
+  aiProbabilityOfDefault: number | null;
   aiRiskLevel: string | null;
   aiRecommendation: string | null;
   createdAt: string | null;

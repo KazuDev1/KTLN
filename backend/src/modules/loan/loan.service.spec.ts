@@ -1628,7 +1628,7 @@ describe('LoanService', () => {
       });
     });
 
-    it('never auto-approves or auto-rejects an application from a HIGH AI risk result', async () => {
+    it('does not auto-approve an application above the configured threshold', async () => {
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
         _id: 'mongo-loan-2',
         id: 'loan-public-2',
@@ -1654,6 +1654,121 @@ describe('LoanService', () => {
         'mongo-loan-2',
         expect.objectContaining({
           $set: expect.not.objectContaining({ status: expect.anything() }),
+        }),
+      );
+    });
+
+    it('auto-approves a low-risk application using the configured threshold', async () => {
+      const scoredLoan = {
+        _id: 'mongo-loan-auto-approved',
+        id: 'loan-public-auto-approved',
+        borrowerId: 'user-1',
+        status: 'CREDIT_ASSESSMENT',
+        amount: 10_000_000,
+        annualInterestRate: 18,
+        loanIntent: 'PERSONAL',
+      };
+      loanModel.findOneAndUpdate
+        .mockResolvedValueOnce(scoredLoan)
+        .mockResolvedValueOnce({ ...scoredLoan, status: 'APPROVED' });
+      mockRiskInputSources();
+      creditScoringPort.scoreLoan.mockResolvedValueOnce({
+        score: 470,
+        probabilityOfDefault: 0.14,
+        predictedStatus: 0,
+        recommendation: 'Continue the standard staff review.',
+        riskLevel: 'LOW',
+        modelVersion: 'xgboost-credit-risk-v1',
+      });
+      (service as any).systemSettings = {
+        getAutoApprovalThreshold: jest.fn().mockResolvedValue(0.15),
+      };
+
+      await service.executeAiScoring('mongo-loan-auto-approved');
+
+      expect(loanModel.findOneAndUpdate).toHaveBeenNthCalledWith(
+        2,
+        { _id: 'mongo-loan-auto-approved', status: 'CREDIT_ASSESSMENT' },
+        {
+          $set: {
+            status: 'APPROVED',
+            approvedBy: 'system:auto-approval',
+            approvedAt: expect.any(Date),
+          },
+        },
+        { new: true },
+      );
+      expect(auditLogsModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'LOAN_AUTO_APPROVED',
+          metadata: expect.objectContaining({
+            probabilityOfDefault: 0.14,
+            autoApprovalThreshold: 0.15,
+          }),
+        }),
+      );
+      expect(notificationService.create).toHaveBeenCalledWith(
+        'user-1',
+        expect.any(String),
+        expect.any(String),
+      );
+    });
+
+    it('applies a newly saved threshold to previously scored reviewable loans', async () => {
+      const candidate = {
+        _id: 'mongo-loan-existing',
+        id: 'loan-existing',
+        borrowerId: 'user-1',
+        aiProbabilityOfDefault: 0.17,
+      };
+      loanModel.find.mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([candidate]),
+          }),
+        }),
+      });
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        ...candidate,
+        status: 'APPROVED',
+      });
+      (service as any).systemSettings = {
+        saveSection: jest.fn().mockResolvedValue({
+          section: 'loan-risk',
+          value: { autoApprovalThreshold: 0.25 },
+        }),
+        getAutoApprovalThreshold: jest.fn().mockResolvedValue(0.25),
+      };
+
+      const result = await service.saveAutoApprovalSettings(
+        { autoApprovalThreshold: 0.25 },
+        'admin-1',
+      );
+
+      expect(result.autoApprovedCount).toBe(1);
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        {
+          _id: 'mongo-loan-existing',
+          status: 'CREDIT_ASSESSMENT',
+          aiScoringStatus: 'COMPLETED',
+          aiProbabilityOfDefault: { $lt: 0.25 },
+        },
+        {
+          $set: {
+            status: 'APPROVED',
+            approvedBy: 'system:auto-approval',
+            approvedAt: expect.any(Date),
+          },
+        },
+        { new: true },
+      );
+      expect(auditLogsModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'LOAN_AUTO_APPROVED',
+          targetId: 'loan-existing',
+          metadata: expect.objectContaining({
+            source: 'AUTO_APPROVAL_THRESHOLD_UPDATED',
+          }),
         }),
       );
     });

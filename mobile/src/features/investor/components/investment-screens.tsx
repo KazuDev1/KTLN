@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppScreen, EmptyState } from '@/components/finance/finance-ui';
 
+export { PortfolioScreen } from './portfolio-screen';
 export { InvestmentDetailScreen } from './investment-detail-screen';
 export { InvestAmountScreen, InvestAmountScreen as InvestScreen } from './invest-amount';
 export { InvestPreviewScreen } from './invest-preview';

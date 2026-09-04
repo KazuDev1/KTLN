@@ -1,6 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { IsObject } from 'class-validator';
+import { Permission } from '@common/constants/permission.constant';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { Permissions } from '@common/decorators/permissions.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import { Role } from '@common/constants/role.constant';
@@ -11,12 +14,27 @@ import {
   StaffLoanReviewQueryDto,
 } from './dto/staff-loan-review.dto';
 
+class SaveAutoApprovalSettingsDto {
+  @IsObject()
+  value!: Record<string, unknown>;
+}
+
 @ApiBearerAuth()
 @ApiTags('Staff Loans')
 @StaffOnly()
 @Controller({ path: 'staff/loans', version: '1' })
 export class StaffLoanController {
   constructor(private readonly service: LoanService) {}
+
+  @Put('auto-approval-settings')
+  @Roles(Role.ADMIN)
+  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
+  saveAutoApprovalSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: SaveAutoApprovalSettingsDto,
+  ) {
+    return this.service.saveAutoApprovalSettings(body.value, user.id);
+  }
 
   @Get('review')
   @Roles(Role.ADMIN, Role.EMPLOYEE)

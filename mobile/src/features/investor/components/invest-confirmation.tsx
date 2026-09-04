@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
   Alert,
+  Keyboard,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -129,7 +131,54 @@ export function InvestConfirmationScreen() {
     return () => clearInterval(interval);
   }, [otpModalVisible, otpTimer]);
 
-  // Nhấn nút Xác nhận đầu tư -> Mở modal PIN
+  // Chiều cao bàn phím để đẩy modal PIN lên trên bàn phím
+  const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      const height = e?.endCoordinates?.height ?? 0;
+      if (height > 0) {
+        setKeyboardHeight(height);
+      }
+    });
+
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  // Tự động kích hoạt bàn phím số ngay khi mở modal PIN
+  useEffect(() => {
+    if (pinModalVisible) {
+      const t0 = setTimeout(() => pinInputRef.current?.focus(), 80);
+      const t1 = setTimeout(() => pinInputRef.current?.focus(), 200);
+      const t2 = setTimeout(() => pinInputRef.current?.focus(), 350);
+      const t3 = setTimeout(() => pinInputRef.current?.focus(), 500);
+      return () => {
+        clearTimeout(t0);
+        clearTimeout(t1);
+        clearTimeout(t2);
+        clearTimeout(t3);
+      };
+    }
+  }, [pinModalVisible]);
+
+  // Đóng modal PIN & ẩn bàn phím
+  const handleClosePinModal = () => {
+    Keyboard.dismiss();
+    setPinModalVisible(false);
+    setKeyboardHeight(0);
+  };
+
+  // Nhấn nút Xác nhận đầu tư -> Mở modal PIN và tự động mở bàn phím số
   const handleConfirmPress = () => {
     if (!agreed) {
       Alert.alert('Chưa đồng ý điều khoản', 'Vui lòng đọc và đồng ý với Điều khoản đầu tư & Chính sách bảo mật.');
@@ -137,6 +186,9 @@ export function InvestConfirmationScreen() {
     }
     setPin('');
     setPinModalVisible(true);
+    setTimeout(() => {
+      pinInputRef.current?.focus();
+    }, 120);
   };
 
   // Xử lý nhập PIN (6 số)
@@ -144,8 +196,10 @@ export function InvestConfirmationScreen() {
     const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
     setPin(cleaned);
     if (cleaned.length === 6) {
+      Keyboard.dismiss();
       setTimeout(() => {
         setPinModalVisible(false);
+        setKeyboardHeight(0);
         const randomOtp = Math.floor(100000 + Math.random() * 900000).toString();
         setSmartOtp(randomOtp);
         setOtpTimer(30);
@@ -197,7 +251,10 @@ export function InvestConfirmationScreen() {
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
               Khoản vay
             </AppText>
-            <AppText style={[styles.infoValue, { color: theme.foreground }]}>
+            <AppText
+              numberOfLines={2}
+              style={[styles.infoValue, { color: theme.foreground }]}
+            >
               {purpose}
             </AppText>
           </View>
@@ -291,18 +348,31 @@ export function InvestConfirmationScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Modal 1: Nhập mã PIN (Bottom Sheet) */}
+      {/* Modal 1: Nhập mã PIN (Bottom Sheet được đẩy lên trên bàn phím) */}
       <Modal
         animationType="slide"
-        onRequestClose={() => setPinModalVisible(false)}
+        onRequestClose={handleClosePinModal}
         onShow={() => {
-          setTimeout(() => pinInputRef.current?.focus(), 150);
+          pinInputRef.current?.focus();
+          setTimeout(() => pinInputRef.current?.focus(), 120);
         }}
+        statusBarTranslucent
         transparent
         visible={pinModalVisible}
       >
-        <Pressable onPress={() => setPinModalVisible(false)} style={styles.modalBackdrop}>
-          <Pressable style={[styles.pinSheetCard, { backgroundColor: theme.surface }]}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
+          ]}
+        >
+          {/* Chạm nền để đóng modal */}
+          <Pressable
+            onPress={handleClosePinModal}
+            style={StyleSheet.absoluteFillObject}
+          />
+
+          <View style={[styles.pinSheetCard, { backgroundColor: theme.surface, zIndex: 10, elevation: 10 }]}>
             {/* Thanh grabber trên cùng */}
             <View style={styles.sheetHandleWrap}>
               <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
@@ -316,7 +386,7 @@ export function InvestConfirmationScreen() {
               </AppText>
               <TouchableOpacity
                 hitSlop={10}
-                onPress={() => setPinModalVisible(false)}
+                onPress={handleClosePinModal}
                 style={styles.closeBtn}
               >
                 <X color={theme.mutedForeground} size={20} />
@@ -363,10 +433,12 @@ export function InvestConfirmationScreen() {
               <TextInput
                 autoFocus
                 caretHidden
-                keyboardType="number-pad"
+                inputMode="numeric"
+                keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'numeric'}
                 maxLength={6}
                 onChangeText={handlePinChange}
                 ref={pinInputRef}
+                showSoftInputOnFocus
                 style={styles.realOverlayInput}
                 value={pin}
               />
@@ -380,7 +452,7 @@ export function InvestConfirmationScreen() {
                   'Vui lòng liên hệ bộ phận hỗ trợ hoặc vào cài đặt tài khoản để đặt lại mã PIN.',
                 )
               }
-              style={{ marginTop: 26, alignItems: 'center' }}
+              style={{ marginTop: 20, alignItems: 'center' }}
             >
               <AppText style={[styles.forgotPinText, { color: theme.primary }]}>
                 Quên mã PIN?
@@ -388,10 +460,10 @@ export function InvestConfirmationScreen() {
             </TouchableOpacity>
 
             <AppText style={[styles.pinGuideText, { color: theme.mutedForeground }]}>
-              Nhấn vào ô bất kỳ để mở bàn phím số
+              Nhập mã PIN 6 chữ số để xác thực giao dịch
             </AppText>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Modal 2: Xác thực Smart OTP (Center Dialog Card) */}
@@ -584,17 +656,21 @@ const styles = StyleSheet.create({
   },
   infoRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: 8,
+    gap: 12,
   },
   infoLabel: {
     fontSize: 11.5,
     fontWeight: '500',
+    flexShrink: 0,
   },
   infoValue: {
     fontSize: 12,
     fontWeight: '700',
+    flex: 1,
+    textAlign: 'right',
   },
   cardDivider: {
     height: StyleSheet.hairlineWidth,
@@ -672,8 +748,10 @@ const styles = StyleSheet.create({
   pinSheetCard: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
     paddingHorizontal: 22,
-    paddingBottom: 36,
+    paddingBottom: 24,
     paddingTop: 12,
   },
   sheetHandleWrap: {
@@ -709,8 +787,8 @@ const styles = StyleSheet.create({
   },
   pinShieldWrap: {
     alignItems: 'center',
-    marginTop: 18,
-    marginBottom: 20,
+    marginTop: 12,
+    marginBottom: 16,
   },
   pinShieldIconBox: {
     width: 48,

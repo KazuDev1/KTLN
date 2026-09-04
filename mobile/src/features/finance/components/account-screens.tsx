@@ -287,35 +287,35 @@ export function ProfileScreen() {
 
   const infoRows = [
     {
-      icon: <Contact color="#6B7280" size={iconSizes.lg} />,
+      icon: <Contact color="#6B7280" size={15} />,
       label: 'Họ và tên',
       value: profile?.fullName || 'Chưa cập nhật',
       skeletonWidth: 150,
       isMultiline: false,
     },
     {
-      icon: <Phone color="#6B7280" size={iconSizes.lg} />,
+      icon: <Phone color="#6B7280" size={15} />,
       label: 'Số điện thoại',
       value: currentUser?.phoneNumber || 'Chưa cập nhật',
       skeletonWidth: 120,
       isMultiline: false,
     },
     {
-      icon: <IdCard color="#6B7280" size={iconSizes.lg} />,
+      icon: <IdCard color="#6B7280" size={15} />,
       label: 'CMND/CCCD',
       value: profile?.citizenId || 'Chưa cập nhật',
       skeletonWidth: 120,
       isMultiline: false,
     },
     {
-      icon: <Calendar color="#6B7280" size={iconSizes.lg} />,
+      icon: <Calendar color="#6B7280" size={15} />,
       label: 'Ngày sinh',
       value: formatDob(profile?.dateOfBirth),
       skeletonWidth: 90,
       isMultiline: false,
     },
     {
-      icon: <Users color="#6B7280" size={iconSizes.lg} />,
+      icon: <Users color="#6B7280" size={15} />,
       label: 'Giới tính',
       value: profile?.gender
         ? profile.gender === 'male' || profile.gender === 'MALE' || profile.gender === 'Nam'
@@ -326,7 +326,7 @@ export function ProfileScreen() {
       isMultiline: false,
     },
     {
-      icon: <Home color="#6B7280" size={iconSizes.lg} />,
+      icon: <Home color="#6B7280" size={15} />,
       label: 'Địa chỉ thường trú',
       value: profile?.permanentAddress || 'Chưa cập nhật',
       skeletonWidth: 180,
@@ -336,27 +336,27 @@ export function ProfileScreen() {
 
   const utilityRows = [
     {
-      icon: <Settings color="#6B7280" size={iconSizes.lg} />,
+      icon: <Settings color="#6B7280" size={15} />,
       label: 'Cài đặt ứng dụng',
       onPress: () => router.push('/settings'),
     },
     {
-      icon: <LockKeyhole color="#6B7280" size={iconSizes.lg} />,
+      icon: <LockKeyhole color="#6B7280" size={15} />,
       label: 'Bảo mật tài khoản',
       onPress: () => router.push('/settings/security'),
     },
     {
-      icon: <ShieldCheck color="#6B7280" size={iconSizes.lg} />,
+      icon: <ShieldCheck color="#6B7280" size={15} />,
       label: 'Xác minh danh tính (eKYC)',
       onPress: () => router.push('/(app)/ekyc'),
     },
     {
-      icon: <Landmark color="#6B7280" size={iconSizes.lg} />,
+      icon: <Landmark color="#6B7280" size={15} />,
       label: t('banking.linkedBank'),
       onPress: () => router.push('/wallet'),
     },
     {
-      icon: <CircleDollarSign color="#6B7280" size={iconSizes.lg} />,
+      icon: <CircleDollarSign color="#6B7280" size={15} />,
       label: t('riskProfile.entryPoint'),
       // Expo's generated route types are refreshed by the Metro route scanner;
       // keep this explicit route available to the current TypeScript build too.
@@ -399,11 +399,11 @@ export function ProfileScreen() {
             style={{
               backgroundColor: theme.input,
               borderColor: theme.border,
-              borderRadius: 16,
+              borderRadius: 14,
               borderWidth: 1,
-              paddingHorizontal: 10,
-              paddingTop: 12,
-              paddingBottom: 4,
+              paddingHorizontal: 12,
+              paddingTop: 9,
+              paddingBottom: 3,
               width: '100%',
             }}
           >
@@ -413,28 +413,28 @@ export function ProfileScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                marginBottom: 12,
+                marginBottom: 6,
               }}
             >
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                 <View
                   style={{
                     backgroundColor: '#EFF6FF',
-                    borderRadius: 10,
-                    marginRight: 12,
-                    padding: 4,
+                    borderRadius: 8,
+                    marginRight: 8,
+                    padding: 3,
                   }}
                 >
                   <Image
                     source={require('../../../../assets/illustrations/profile_user_icon.png')}
-                    style={{ height: 26, width: 26 }}
+                    style={{ height: 20, width: 20 }}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 13.5, fontWeight: '700' }} variant="bodyStrong">
                     Thông tin cá nhân
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
                     Xác thực giúp bảo vệ tài khoản
                   </AppText>
                 </View>
@@ -445,10 +445,10 @@ export function ProfileScreen() {
                 <Animated.View
                   style={{
                     backgroundColor: theme.border,
-                    borderRadius: 12,
-                    height: 24,
+                    borderRadius: 10,
+                    height: 20,
                     opacity: pulseAnim,
-                    width: 84,
+                    width: 76,
                   }}
                 />
               ) : (
@@ -456,13 +456,13 @@ export function ProfileScreen() {
                   style={{
                     backgroundColor: `${ekycStatusColor}18`,
                     borderColor: ekycStatusColor,
-                    borderRadius: 12,
+                    borderRadius: 10,
                     borderWidth: 1,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
+                    paddingHorizontal: 7,
+                    paddingVertical: 2,
                   }}
                 >
-                  <AppText style={{ color: ekycStatusColor, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                  <AppText style={{ color: ekycStatusColor, fontSize: 10, fontWeight: '600' }} variant="caption">
                     {ekycStatusText}
                   </AppText>
                 </View>
@@ -480,12 +480,12 @@ export function ProfileScreen() {
                     alignItems: 'center',
                     flexDirection: 'row',
                     justifyContent: 'space-between',
-                    paddingVertical: 8,
+                    paddingVertical: 5.5,
                   }}
                 >
-                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                     {row.icon}
-                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
+                    <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="body">
                       {row.label}
                     </AppText>
                   </View>
@@ -493,23 +493,23 @@ export function ProfileScreen() {
                   {/* Value or Data-Only Skeleton */}
                   {isDataLoading ? (
                     row.isMultiline ? (
-                      <View style={{ alignItems: 'flex-end', gap: 4, marginLeft: 16 }}>
+                      <View style={{ alignItems: 'flex-end', gap: 3, marginLeft: 12 }}>
                         <Animated.View
                           style={{
                             backgroundColor: theme.border,
-                            borderRadius: 7,
-                            height: 14,
+                            borderRadius: 6,
+                            height: 12,
                             opacity: pulseAnim,
-                            width: 170,
+                            width: 150,
                           }}
                         />
                         <Animated.View
                           style={{
                             backgroundColor: theme.border,
-                            borderRadius: 7,
-                            height: 14,
+                            borderRadius: 6,
+                            height: 12,
                             opacity: pulseAnim,
-                            width: 100,
+                            width: 90,
                           }}
                         />
                       </View>
@@ -517,9 +517,9 @@ export function ProfileScreen() {
                       <Animated.View
                         style={{
                           backgroundColor: theme.border,
-                          borderRadius: 8,
-                          height: 16,
-                          marginLeft: 16,
+                          borderRadius: 6,
+                          height: 14,
+                          marginLeft: 12,
                           opacity: pulseAnim,
                           width: row.skeletonWidth,
                         }}
@@ -529,11 +529,11 @@ export function ProfileScreen() {
                     <AppText
                       style={{
                         color: row.value === 'Chưa cập nhật' || row.value === 'Chưa liên kết' ? '#9CA3AF' : theme.foreground,
-                        fontSize: typography.fontSize.sm,
+                        fontSize: 11.5,
                         fontWeight: '600',
                         flex: 1,
                         textAlign: 'right',
-                        marginLeft: 16,
+                        marginLeft: 12,
                       }}
                       numberOfLines={2}
                       variant="bodyStrong"
@@ -560,11 +560,11 @@ export function ProfileScreen() {
             style={{
               backgroundColor: theme.input,
               borderColor: theme.border,
-              borderRadius: 16,
+              borderRadius: 14,
               borderWidth: 1,
-              paddingHorizontal: 10,
-              paddingTop: 12,
-              paddingBottom: 4,
+              paddingHorizontal: 12,
+              paddingTop: 9,
+              paddingBottom: 3,
               width: '100%',
             }}
           >
@@ -574,28 +574,28 @@ export function ProfileScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                marginBottom: 12,
+                marginBottom: 6,
               }}
             >
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                 <View
                   style={{
                     backgroundColor: '#EFF6FF',
-                    borderRadius: 10,
-                    marginRight: 12,
-                    padding: 4,
+                    borderRadius: 8,
+                    marginRight: 8,
+                    padding: 3,
                   }}
                 >
                   <Image
                     source={require('../../../../assets/illustrations/profile_settings_icon.png')}
-                    style={{ height: 26, width: 26 }}
+                    style={{ height: 20, width: 20 }}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 13.5, fontWeight: '700' }} variant="bodyStrong">
                     Cài đặt & Tiện ích
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
                     Tùy chỉnh hệ thống và bảo mật
                   </AppText>
                 </View>
@@ -615,17 +615,17 @@ export function ProfileScreen() {
                     alignItems: 'center',
                     flexDirection: 'row',
                     justifyContent: 'space-between',
-                    paddingVertical: 8,
+                    paddingVertical: 5.5,
                     opacity: pressed ? 0.75 : 1,
                   })}
                 >
-                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                     {row.icon}
-                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
+                    <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="body">
                       {row.label}
                     </AppText>
                   </View>
-                  <ChevronRight color="#9CA3AF" size={iconSizes.base} />
+                  <ChevronRight color="#9CA3AF" size={14} />
                 </Pressable>
                 {index < utilityRows.length - 1 ? (
                   <View

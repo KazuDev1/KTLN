@@ -61,6 +61,8 @@ import { purposeCategoryForLoanProduct } from './loan-purpose.policy';
 import { BorrowerCreditHistoryDerivationService } from './borrower-credit-history-derivation.service';
 import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import { LoanSupportingDocumentService } from './loan-supporting-document.service';
+import { SystemSettingsService } from '@modules/system-settings/system-settings.service';
+import { DEFAULT_AUTO_APPROVAL_THRESHOLD } from '@modules/system-settings/schemas/system-setting.schema';
 import {
   AI_INPUT_POLICY_VERSION,
   aiInputDiagnostic,
@@ -70,6 +72,7 @@ import {
 } from './loan-ai-input';
 
 const DEV_DEBT_GROUP_THRESHOLDS = [9, 90, 180, 360];
+const AUTO_APPROVAL_ACTOR_ID = 'system:auto-approval';
 
 function determineDebtGroup(dpd: number): number {
   const index = DEV_DEBT_GROUP_THRESHOLDS.findIndex(
@@ -226,6 +229,8 @@ export class LoanService {
     private readonly creditHistory: BorrowerCreditHistoryDerivationService,
     @Optional()
     private readonly config?: ConfigService,
+    @Optional()
+    private readonly systemSettings?: SystemSettingsService,
     @Optional()
     @InjectModel(EkycProfile.name)
     private readonly ekycProfiles?: Model<EkycProfile>,
@@ -1054,6 +1059,35 @@ export class LoanService {
     return this.getLoanReviewDetail(loanPublicId);
   }
 
+  async saveAutoApprovalSettings(
+    value: Record<string, unknown>,
+    staffId: string,
+  ) {
+    if (!this.systemSettings) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: 'System settings are unavailable',
+      });
+    }
+
+    const saved = await this.systemSettings.saveSection(
+      'loan-risk',
+      value,
+      staffId,
+    );
+    let autoApprovedCount = 0;
+    try {
+      autoApprovedCount = await this.applyAutoApprovalPolicy();
+    } catch (error) {
+      // The threshold is still saved. Existing applications remain reviewable
+      // and can be picked up by a later save/retry if the bulk pass fails.
+      this.logger.warn(
+        'Unable to apply the updated auto-approval threshold to existing loans',
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+    return { ...saved, autoApprovedCount };
+  }
+
   private async claimAiScoring(
     loanStorageId: string,
     options: { allowLegacyMockRescore?: boolean } = {},
@@ -1201,6 +1235,24 @@ export class LoanService {
           riskLevel: aiResponse.riskLevel,
         },
       });
+
+      // The model's predictedStatus is a technical model flag. The operational
+      // auto-approval policy is evaluated here from the admin-configured
+      // probability threshold and is deliberately snapshotted in the audit log.
+      try {
+        await this.autoApproveFromAi(
+          loanStorageId,
+          loanPublicId,
+          aiResponse.probabilityOfDefault,
+        );
+      } catch (error) {
+        // A settings/decision write failure must not turn a valid AI result into
+        // a retryable scoring failure. The application remains reviewable.
+        this.logger.warn(
+          `[AI Scoring] Auto-approval was not completed for ${loanPublicId}`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
       this.logger.log(`[AI Scoring] Completed for loan ${loanPublicId}`);
     } catch (error) {
       const failureCode = this.aiScoringFailureCode(error);
@@ -1228,6 +1280,128 @@ export class LoanService {
         },
       });
     }
+  }
+
+  private async autoApproveFromAi(
+    loanStorageId: string,
+    loanPublicId: string,
+    probabilityOfDefault: number,
+  ): Promise<void> {
+    // Keep the feature opt-in at the module level for isolated/unit-test
+    // instances that do not provide the settings service.
+    if (!this.systemSettings) return;
+
+    const configuredThreshold =
+      await this.systemSettings.getAutoApprovalThreshold();
+    const threshold = Number.isFinite(configuredThreshold)
+      ? configuredThreshold
+      : DEFAULT_AUTO_APPROVAL_THRESHOLD;
+
+    // “Below the threshold” is intentional: a score exactly at the threshold
+    // is sent to staff review instead of being auto-approved.
+    if (probabilityOfDefault >= threshold) return;
+
+    // The status predicate makes this safe against a concurrent manual review
+    // decision. Whichever decision claims CREDIT_ASSESSMENT first wins.
+    const approved = await this.loans.findOneAndUpdate(
+      {
+        _id: loanStorageId,
+        status: LOAN_REVIEWABLE_STATUS,
+      },
+      {
+        $set: {
+          status: 'APPROVED',
+          approvedBy: AUTO_APPROVAL_ACTOR_ID,
+          approvedAt: new Date(),
+        },
+      },
+      { new: true },
+    );
+
+    if (!approved) return;
+
+    await this.auditLogs.create({
+      action: 'LOAN_AUTO_APPROVED',
+      actorUserId: AUTO_APPROVAL_ACTOR_ID,
+      result: 'SUCCESS',
+      targetId: loanPublicId,
+      targetType: 'LOAN',
+      metadata: {
+        decision: 'AUTO_APPROVE',
+        probabilityOfDefault,
+        autoApprovalThreshold: threshold,
+        status: approved.status,
+      },
+    });
+    await this.notifyReviewDecision(approved.borrowerId, 'APPROVED');
+    this.logger.log(
+      `[AI Scoring] Auto-approved loan ${loanPublicId} at threshold ${threshold}`,
+    );
+  }
+
+  private async applyAutoApprovalPolicy(): Promise<number> {
+    if (!this.systemSettings) return 0;
+
+    const configuredThreshold =
+      await this.systemSettings.getAutoApprovalThreshold();
+    const threshold = Number.isFinite(configuredThreshold)
+      ? configuredThreshold
+      : DEFAULT_AUTO_APPROVAL_THRESHOLD;
+    const candidates = await this.loans
+      .find({
+        status: LOAN_REVIEWABLE_STATUS,
+        aiScoringStatus: 'COMPLETED',
+        aiProbabilityOfDefault: { $lt: threshold },
+      })
+      .select('id borrowerId aiProbabilityOfDefault')
+      .lean()
+      .exec();
+
+    let autoApprovedCount = 0;
+    for (const candidate of candidates) {
+      const probabilityOfDefault = this.toReviewNumber(
+        candidate.aiProbabilityOfDefault,
+      );
+      if (probabilityOfDefault === null || probabilityOfDefault >= threshold) {
+        continue;
+      }
+
+      const approved = await this.loans.findOneAndUpdate(
+        {
+          _id: candidate._id,
+          status: LOAN_REVIEWABLE_STATUS,
+          aiScoringStatus: 'COMPLETED',
+          aiProbabilityOfDefault: { $lt: threshold },
+        },
+        {
+          $set: {
+            status: 'APPROVED',
+            approvedBy: AUTO_APPROVAL_ACTOR_ID,
+            approvedAt: new Date(),
+          },
+        },
+        { new: true },
+      );
+      if (!approved) continue;
+
+      autoApprovedCount += 1;
+      await this.auditLogs.create({
+        action: 'LOAN_AUTO_APPROVED',
+        actorUserId: AUTO_APPROVAL_ACTOR_ID,
+        result: 'SUCCESS',
+        targetId: String(candidate.id),
+        targetType: 'LOAN',
+        metadata: {
+          decision: 'AUTO_APPROVE',
+          probabilityOfDefault,
+          autoApprovalThreshold: threshold,
+          source: 'AUTO_APPROVAL_THRESHOLD_UPDATED',
+          status: approved.status,
+        },
+      });
+      await this.notifyReviewDecision(approved.borrowerId, 'APPROVED');
+    }
+    return autoApprovedCount;
   }
 
   private async buildLoanRiskPredictionInput(
@@ -2761,6 +2935,9 @@ export class LoanService {
         status: loan.status,
         aiScoringStatus: loan.aiScoringStatus ?? null,
         aiRiskScore: this.toReviewNumber(loan.aiRiskScore),
+        aiProbabilityOfDefault: this.toReviewNumber(
+          loan.aiProbabilityOfDefault,
+        ),
         aiRiskLevel: loan.aiRiskLevel ?? null,
         aiRecommendation: loan.aiRecommendation ?? null,
         createdAt: loan.createdAt ?? null,
@@ -2778,7 +2955,7 @@ export class LoanService {
       return this.loans
         .find({ status: LOAN_REVIEWABLE_STATUS })
         .select(
-          'borrowerId amount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation createdAt',
+          'borrowerId amount termMonths purpose loanProductId status aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation createdAt',
         )
         .lean()
         .exec();
@@ -2836,7 +3013,7 @@ export class LoanService {
     const reviewQuery: any = this.loans
       .find(filter)
       .select(
-        'id borrowerId amount currency termMonths purpose loanProductId status aiScoringStatus aiRiskScore aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt',
+        'id borrowerId amount currency termMonths purpose loanProductId status aiScoringStatus aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt',
       );
     if (typeof reviewQuery.sort === 'function')
       reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
@@ -2951,7 +3128,9 @@ export class LoanService {
     ]);
     const item = items[0];
     const decisionActorName =
-      decisionUser?.fullName || decisionUser?.email || null;
+      decisionUser?.fullName ||
+      decisionUser?.email ||
+      (decisionUserId === AUTO_APPROVAL_ACTOR_ID ? 'Hệ thống tự động' : null);
     const acceptedPreview = (loan.acceptedRepaymentPreview ?? null) as any;
     const product = products.find(
       (entry) => String(entry.id) === String(loan.loanProductId),

@@ -102,6 +102,7 @@ export interface StaffLoanReviewListItem {
   status: string;
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
+  aiProbabilityOfDefault: number | null;
   aiRiskLevel: string | null;
   aiRecommendation: string | null;
   createdAt: Date | null;

@@ -16,9 +16,13 @@ export const SETTINGS_SECTIONS = [
   'organization',
   'audit-log',
   'api-webhooks',
+  'loan-risk',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+/** Operational threshold used by the loan-review auto-approval policy. */
+export const DEFAULT_AUTO_APPROVAL_THRESHOLD = 0.25;
 
 @Schema({
   collection: 'system_settings',

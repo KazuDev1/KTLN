@@ -76,6 +76,13 @@ interface FineractSavingsAccountSummary {
   productId?: number;
   savingsProductId?: number;
   status?: { value?: string };
+  summary?: {
+    accountBalance?: number;
+    availableBalance?: number;
+    currency?: { code?: string };
+    totalDeposits?: number;
+    totalWithdrawals?: number;
+  };
 }
 interface FineractChargeSummary {
   active?: boolean;
@@ -781,13 +788,18 @@ export class FineractHttpClient implements FineractClientApi {
       ? {
         accountNo: account.accountNo,
         active: account.active,
-        availableBalance: account.availableBalance,
-        balance: account.balance,
+        availableBalance:
+          account.summary?.availableBalance ?? account.availableBalance ?? 0,
+        balance:
+          account.summary?.accountBalance ?? account.balance ?? 0,
         clientId: account.clientId ? String(account.clientId) : undefined,
         id: String(account.id),
         productId,
         status: account.status?.value,
-        currencyCode: account.currency?.code ?? account.currencyCode,
+        currencyCode:
+          account.summary?.currency?.code ??
+          account.currency?.code ??
+          account.currencyCode,
       }
       : null;
   }
@@ -838,10 +850,15 @@ export class FineractHttpClient implements FineractClientApi {
     return {
       accountNo: account.accountNo,
       active: account.active,
-      availableBalance: account.availableBalance,
-      balance: account.balance,
+      availableBalance:
+        account.summary?.availableBalance ?? account.availableBalance ?? 0,
+      balance:
+        account.summary?.accountBalance ?? account.balance ?? 0,
       clientId: account.clientId ? String(account.clientId) : undefined,
-      currencyCode: account.currency?.code ?? account.currencyCode,
+      currencyCode:
+        account.summary?.currency?.code ??
+        account.currency?.code ??
+        account.currencyCode,
       id: String(account.id ?? fallbackId),
       productId: String(account.productId ?? account.savingsProductId ?? ''),
       status: account.status?.value,

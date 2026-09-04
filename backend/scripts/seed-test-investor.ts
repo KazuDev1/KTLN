@@ -231,19 +231,58 @@ async function seedTestInvestor() {
     await savingsAccounts.create({
       id: generateCanonicalId('sacc'),
       userId: investorId,
-      fineractClientId: '1',
+      fineractClientId: '2',
       fineractSavingsAccountId: '1',
       fineractProductId: '1',
       accountNo: '000000001',
       status: 'ACTIVE',
       bankCode: 'HDB_SIM',
-      bankName: 'HD Bank (Số dư khả dụng 500.000.000 đ)',
+      bankName: 'HD Bank',
       currency: 'VND',
       isDefault: true,
       provider: 'FINERACT_SIMULATION',
       activatedAt: new Date(),
     });
-    console.log(`   ✅ Default investment wallet mapping ready`);
+    console.log(`   ✅ Default investment wallet mapping ready (HD Bank)`);
+
+    // Ensure Fineract account 1 is funded with 500M VND if Fineract is reachable
+    try {
+      const fineractBase = (process.env.FINERACT_BASE_URL || 'http://127.0.0.1:8082/fineract-provider/api/v1').replace(/\/$/, '');
+      const fineractTenant = process.env.FINERACT_TENANT_ID || 'default';
+      const authHeader = 'Basic ' + Buffer.from(`${process.env.FINERACT_USERNAME || 'mifos'}:${process.env.FINERACT_PASSWORD || 'password'}`).toString('base64');
+      const headers = {
+        Authorization: authHeader,
+        'Content-Type': 'application/json',
+        'Fineract-Platform-TenantId': fineractTenant,
+      };
+
+      const accRes = await fetch(`${fineractBase}/savingsaccounts/1?tenantIdentifier=${encodeURIComponent(fineractTenant)}`, { headers });
+      if (accRes.ok) {
+        const accData = (await accRes.json()) as any;
+        const available = accData?.summary?.availableBalance ?? 0;
+        const targetAmount = 500_000_000;
+        if (available < targetAmount) {
+          const needed = targetAmount - available;
+          const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+          await fetch(`${fineractBase}/savingsaccounts/1/transactions?command=deposit&tenantIdentifier=${encodeURIComponent(fineractTenant)}`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              dateFormat: 'dd MMMM yyyy',
+              locale: 'en',
+              transactionDate: dateStr,
+              transactionAmount: needed,
+              paymentTypeId: 1,
+            }),
+          });
+          console.log(`   ✅ Funded Fineract savings account #1 with ${needed.toLocaleString('vi-VN')} VND (New balance: ${targetAmount.toLocaleString('vi-VN')} VND)`);
+        } else {
+          console.log(`   ✅ Fineract savings account #1 already has ${available.toLocaleString('vi-VN')} VND`);
+        }
+      }
+    } catch {
+      // Fineract may be offline during dry offline seeding
+    }
 
     // -------------------------------------------------------------
     // 7. Ensure Separate Borrower and Active Test Loan for Marketplace

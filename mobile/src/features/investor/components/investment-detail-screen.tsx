@@ -1,36 +1,590 @@
-import React, { useCallback } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Coins,
+  FileCheck,
+  FileText,
+  Landmark,
+  Percent,
+  RefreshCw,
+  ShieldCheck,
+  TrendingUp,
+  UserRound,
+  Wallet,
+  X,
+  Zap,
+} from 'lucide-react-native';
 
-import { AppScreen, EmptyState, ErrorState, InfoCard, ListRow, LoadingState } from '@/components/finance/finance-ui';
+import { AppText } from '@/components/ui/app-text';
+import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   apiErrorMessage,
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
+import { useTheme } from '@/hooks/use-theme';
+
+function calcProfit(amount: number, annualRate: number, termMonths: number): number {
+  if (!amount || !termMonths || !annualRate) return 0;
+  return Math.round(amount * (annualRate / 100 / 12) * termMonths);
+}
 
 export function InvestmentDetailScreen() {
+  const router = useRouter();
+  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [contractModalVisible, setContractModalVisible] = useState(false);
+
   const resource = useFinanceResource(useCallback(() => financeApi.investments(), []));
-  const investment = resource.data?.find((item) => item.id === id);
+  const investment = useMemo(() => {
+    return resource.data?.find((item) => item.id === id) ?? null;
+  }, [resource.data, id]);
+
+  const amount = Number(investment?.amount) || 0;
+  const rate = Number(investment?.loan?.annualInterestRate) || 15.0;
+  const termMonths = investment?.loan?.termMonths || 12;
+  const totalProfit = calcProfit(amount, rate, termMonths);
+  const totalReturn = amount + totalProfit;
+  const monthlyReturn = termMonths > 0 ? Math.round(totalReturn / termMonths) : 0;
+
+  const contractNo = investment?.referenceCode || (investment?.id ? `IV-${investment.id.slice(-6).toUpperCase()}` : '');
+  const loanNo = investment?.loan?.referenceCode || (investment?.loanId ? `#${investment.loanId.slice(-4).toUpperCase()}` : '#0020');
+  const borrowerName = investment?.loan?.borrowerName || 'Người vay eKYC đã thẩm định';
+  const purpose = investment?.loan?.purpose || 'Vay tiêu dùng';
+  const signedDate = investment?.signedAt || investment?.createdAt
+    ? new Date(investment.signedAt || investment.createdAt!).toLocaleDateString('vi-VN')
+    : 'Mới tạo';
 
   return (
-    <AppScreen backHref="/portfolio" title="Chi tiết đầu tư">
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style="light" />
+
+      <GradientHeader
+        onBack={() => router.back()}
+        subtitle={`Mã hợp đồng: ${contractNo || id}`}
+        title="Chi tiết hợp đồng đầu tư"
+      />
+
       {resource.loading ? (
-        <LoadingState />
+        <View style={styles.centerBox}>
+          <AppText color="mutedForeground" style={{ fontSize: 13 }}>
+            Đang tải thông tin hợp đồng...
+          </AppText>
+        </View>
       ) : resource.error ? (
-        <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} />
-      ) : investment ? (
-        <InfoCard>
-          <ListRow
-            subtitle={investment.loan?.purpose ?? investment.loanId}
-            title={formatVnd(Number(investment.amount))}
-            value={investment.status}
-          />
-        </InfoCard>
+        <View style={styles.centerBox}>
+          <AppText style={{ color: '#EF4444', fontSize: 13, fontWeight: '600' }}>
+            Không thể tải thông tin hợp đồng
+          </AppText>
+          <AppText color="mutedForeground" style={{ fontSize: 11, marginTop: 4 }}>
+            {apiErrorMessage(resource.error)}
+          </AppText>
+          <TouchableOpacity
+            onPress={resource.reload}
+            style={[styles.retryBtn, { backgroundColor: theme.primary }]}
+          >
+            <RefreshCw color="#FFFFFF" size={13} />
+            <AppText style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+              Thử lại
+            </AppText>
+          </TouchableOpacity>
+        </View>
+      ) : !investment ? (
+        <View style={styles.centerBox}>
+          <FileText color={theme.mutedForeground} size={40} />
+          <AppText style={{ color: theme.foreground, fontSize: 14, fontWeight: '700', marginTop: 12 }}>
+            Không tìm thấy hợp đồng
+          </AppText>
+          <AppText color="mutedForeground" style={{ fontSize: 11.5, textAlign: 'center', marginTop: 4 }}>
+            Khoản đầu tư này không tồn tại hoặc đã được chuyển giao.
+          </AppText>
+          <TouchableOpacity
+            onPress={() => router.replace('/portfolio')}
+            style={[styles.retryBtn, { backgroundColor: theme.primary, marginTop: 16 }]}
+          >
+            <AppText style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+              Quay lại danh mục
+            </AppText>
+          </TouchableOpacity>
+        </View>
       ) : (
-        <EmptyState message="Khoản đầu tư không tồn tại." title="Không tìm thấy đầu tư" />
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {/* Card 1: Thông tin đầu tư cốt lõi */}
+          <View style={[styles.mainCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.contractCodeBadgeRow}>
+              <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
+                <FileText color={theme.primary} size={15} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppText style={[styles.contractCodeTitle, { color: theme.foreground }]}>
+                  Hợp đồng {contractNo}
+                </AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 10 }}>
+                  Khoản vay liên kết: {loanNo}
+                </AppText>
+              </View>
+
+              <View style={styles.activeStatusTag}>
+                <CheckCircle2 color="#10B981" size={11} />
+                <AppText style={styles.activeStatusText}>
+                  {investment.status === 'CONFIRMED' || investment.status === 'ACTIVE'
+                    ? 'Đang sinh lời'
+                    : investment.status}
+                </AppText>
+              </View>
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
+
+            <View style={styles.amountDisplaySection}>
+              <AppText color="mutedForeground" style={styles.amountSmallLabel}>
+                SỐ TIỀN ĐẦU TƯ
+              </AppText>
+              <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
+                {formatVnd(amount)}
+              </AppText>
+            </View>
+
+            {/* 3 Cột chỉ số tài chính */}
+            <View style={[styles.metricsStrip, { backgroundColor: theme.input, borderColor: theme.border }]}>
+              <View style={styles.metricCol}>
+                <AppText color="mutedForeground" style={styles.metricLabel}>LÃI SUẤT</AppText>
+                <AppText style={[styles.metricVal, { color: '#F59E0B' }]}>{rate.toFixed(1)}%/năm</AppText>
+              </View>
+              <View style={[styles.metricSep, { backgroundColor: `${theme.border}70` }]} />
+              <View style={styles.metricCol}>
+                <AppText color="mutedForeground" style={styles.metricLabel}>KỲ HẠN</AppText>
+                <AppText style={[styles.metricVal, { color: theme.foreground }]}>{termMonths} tháng</AppText>
+              </View>
+              <View style={[styles.metricSep, { backgroundColor: `${theme.border}70` }]} />
+              <View style={styles.metricCol}>
+                <AppText color="mutedForeground" style={styles.metricLabel}>LỢI NHUẬN</AppText>
+                <AppText style={[styles.metricVal, { color: '#10B981' }]}>+{formatVnd(totalProfit)}</AppText>
+              </View>
+            </View>
+          </View>
+
+          {/* Card 2: Dòng tiền dự kiến thu về */}
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.iconWrap, { backgroundColor: '#10B98118' }]}>
+                <TrendingUp color="#10B981" size={15} />
+              </View>
+              <AppText style={[styles.cardTitle, { color: theme.foreground }]}>
+                Dự kiến thu hồi vốn & Lợi nhuận
+              </AppText>
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
+
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Gốc đầu tư ban đầu:</AppText>
+              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{formatVnd(amount)}</AppText>
+            </View>
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Tổng lãi sinh lời ước tính:</AppText>
+              <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(totalProfit)}</AppText>
+            </View>
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Tổng tiền nhận về:</AppText>
+              <AppText style={[styles.cashflowVal, { color: theme.primary, fontWeight: '800' }]}>{formatVnd(totalReturn)}</AppText>
+            </View>
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Ước tính thu hồi mỗi tháng:</AppText>
+              <AppText style={[styles.cashflowVal, { color: '#F59E0B', fontWeight: '700' }]}>~{formatVnd(monthlyReturn)}/tháng</AppText>
+            </View>
+          </View>
+
+          {/* Card 3: Thông tin khoản vay & Người vay */}
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
+                <UserRound color={theme.primary} size={15} />
+              </View>
+              <AppText style={[styles.cardTitle, { color: theme.foreground }]}>
+                Thông tin người vay & Mục đích
+              </AppText>
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
+
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Mục đích vay:</AppText>
+              <AppText style={[styles.cashflowVal, { color: theme.foreground, fontWeight: '700' }]}>{purpose}</AppText>
+            </View>
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Họ tên người vay:</AppText>
+              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{borrowerName}</AppText>
+            </View>
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Xác thực định danh:</AppText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <ShieldCheck color="#10B981" size={13} />
+                <AppText style={{ color: '#10B981', fontSize: 11, fontWeight: '600' }}>eKYC Đã thẩm định</AppText>
+              </View>
+            </View>
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Quy mô khoản vay:</AppText>
+              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>
+                {formatVnd(Number(investment.loan?.amount) || amount)}
+              </AppText>
+            </View>
+          </View>
+
+          {/* Card 4: Pháp lý hợp đồng */}
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.iconWrap, { backgroundColor: '#8B5CF618' }]}>
+                <ShieldCheck color="#8B5CF6" size={15} />
+              </View>
+              <AppText style={[styles.cardTitle, { color: theme.foreground }]}>
+                Pháp lý & Cam kết bảo vệ
+              </AppText>
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
+
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Phương thức ký kết:</AppText>
+              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>
+                {investment.signatureMethod === 'SMART_CA' ? 'VNPT SmartCA' : 'Chữ ký điện tử'}
+              </AppText>
+            </View>
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Ngày kích hoạt:</AppText>
+              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{signedDate}</AppText>
+            </View>
+            <View style={styles.cashflowRow}>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Hiệu lực pháp lý:</AppText>
+              <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>Đang có hiệu lực</AppText>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setContractModalVisible(true)}
+              style={[styles.viewContractBtn, { backgroundColor: `${theme.primary}12`, borderColor: `${theme.primary}35` }]}
+            >
+              <FileText color={theme.primary} size={14} />
+              <AppText style={[styles.viewContractBtnText, { color: theme.primary }]}>
+                Xem toàn văn hợp đồng điện tử
+              </AppText>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
       )}
-    </AppScreen>
+
+      {/* Modal Toàn văn hợp đồng */}
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setContractModalVisible(false)}
+        transparent
+        visible={contractModalVisible}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: theme.surface }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <FileText color={theme.primary} size={18} />
+                <AppText style={[styles.modalTitle, { color: theme.foreground }]}>
+                  Hợp đồng đầu tư #{contractNo}
+                </AppText>
+              </View>
+              <TouchableOpacity onPress={() => setContractModalVisible(false)} style={styles.closeBtn}>
+                <X color={theme.foreground} size={18} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ paddingHorizontal: 16 }} showsVerticalScrollIndicator={false}>
+              <View style={{ gap: 12, paddingVertical: 12 }}>
+                <View style={[styles.legalBanner, { backgroundColor: '#10B98115', borderColor: '#10B98135' }]}>
+                  <ShieldCheck color="#10B981" size={16} />
+                  <AppText style={{ color: '#047857', fontSize: 11, flex: 1 }}>
+                    Hợp đồng được lưu trữ an toàn, được mã hóa xác thực điện tử và có giá trị pháp lý đầy đủ.
+                  </AppText>
+                </View>
+
+                <View style={[styles.sectionBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
+                  <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
+                    ĐIỀU 1. ĐỐI TƯỢNG HỢP ĐỒNG
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.legalBody}>
+                    Bên Đầu tư đồng ý cung cấp số vốn {formatVnd(amount)} cho Bên Vay ({borrowerName}) thông qua Nền tảng P2P Lending nhằm phục vụ mục đích "{purpose}".
+                  </AppText>
+                </View>
+
+                <View style={[styles.sectionBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
+                  <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
+                    ĐIỀU 2. LÃI SUẤT VÀ KỲ HẠN
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.legalBody}>
+                    - Lãi suất đầu tư: {rate.toFixed(1)}%/năm cố định suốt thời hạn hợp đồng.{'\n'}
+                    - Kỳ hạn đầu tư: {termMonths} tháng kể từ ngày giải ngân.{'\n'}
+                    - Tổng tiền thu về ước tính: {formatVnd(totalReturn)} (bao gồm gốc và lãi).
+                  </AppText>
+                </View>
+
+                <View style={[styles.sectionBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
+                  <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
+                    ĐIỀU 3. CAM KẾT VÀ BẢO VỆ
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.legalBody}>
+                    - Nền tảng chịu trách nhiệm giám sát, nhắc nợ tự động và đối soát giao dịch hàng tháng.{'\n'}
+                    - Khoản thu hồi gốc và lãi sẽ được tự động cộng vào tài khoản thanh toán của Bên Đầu tư ngay khi Bên Vay hoàn tất nghĩa vụ.
+                  </AppText>
+                </View>
+              </View>
+            </ScrollView>
+
+            <View style={[styles.modalFooter, { borderTopColor: theme.border }]}>
+              <TouchableOpacity
+                onPress={() => setContractModalVisible(false)}
+                style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
+              >
+                <AppText style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                  Đóng
+                </AppText>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 36,
+    gap: 12,
+  },
+  centerBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  retryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+
+  /* Cards */
+  mainCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  card: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  contractCodeBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contractCodeTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  activeStatusTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#10B98115',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#10B98135',
+  },
+  activeStatusText: {
+    color: '#10B981',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 10,
+  },
+  amountDisplaySection: {
+    alignItems: 'center',
+    paddingVertical: 6,
+    gap: 2,
+  },
+  amountSmallLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  bigAmountText: {
+    fontSize: 26,
+    fontWeight: '800',
+  },
+
+  metricsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginTop: 8,
+  },
+  metricCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  metricLabel: {
+    fontSize: 8.5,
+    fontWeight: '600',
+  },
+  metricVal: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  metricSep: {
+    width: StyleSheet.hairlineWidth,
+    height: 22,
+  },
+
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cardTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  cashflowRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingVertical: 5,
+    gap: 12,
+  },
+  cashflowLabel: {
+    fontSize: 11,
+    flexShrink: 0,
+  },
+  cashflowVal: {
+    fontSize: 11.5,
+    flex: 1,
+    textAlign: 'right',
+  },
+  viewContractBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 38,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 10,
+  },
+  viewContractBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+
+  /* Modal */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '85%',
+    paddingBottom: 24,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  modalTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  closeBtn: {
+    padding: 4,
+  },
+  legalBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: 10,
+  },
+  sectionBox: {
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 10,
+    gap: 4,
+  },
+  sectionHeading: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  legalBody: {
+    fontSize: 10.5,
+    lineHeight: 16,
+  },
+  modalFooter: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  primaryBtn: {
+    height: 42,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

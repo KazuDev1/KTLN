@@ -6,6 +6,10 @@ import type {
   LoanReviewSummary,
 } from "../types";
 
+export interface LoanRiskSettings {
+  autoApprovalThreshold: number;
+}
+
 export interface LoanReviewQuery {
   page?: number;
   limit?: number;
@@ -41,6 +45,27 @@ export function getLoanReviewSummary(token: string) {
   return apiRequest<LoanReviewSummary>("/api/v1/staff/loans/review/summary", {
     accessToken: token,
   });
+}
+
+export function getLoanRiskSettings(token: string) {
+  return apiRequest<{ value: LoanRiskSettings }>(
+    "/api/v1/staff/settings/loan-risk",
+    { accessToken: token },
+  );
+}
+
+export function saveLoanRiskSettings(
+  token: string,
+  value: LoanRiskSettings,
+) {
+  return apiRequest<{ value: LoanRiskSettings; autoApprovedCount: number }>(
+    "/api/v1/staff/loans/auto-approval-settings",
+    {
+      method: "PUT",
+      accessToken: token,
+      body: JSON.stringify({ value }),
+    },
+  );
 }
 
 export function requestLoanRiskAssessment(token: string, id: string) {

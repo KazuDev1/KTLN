@@ -43,6 +43,7 @@ import {
   StaffLoanSupportingDocumentController,
 } from './loan-supporting-document.controller';
 import { LoanSupportingDocumentService } from './loan-supporting-document.service';
+import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 
 @Module({
   controllers: [
@@ -58,6 +59,7 @@ import { LoanSupportingDocumentService } from './loan-supporting-document.servic
     DatabaseModule,
     FineractModule,
     NotificationModule,
+    SystemSettingsModule,
     IntegrationsModule.register(),
     CreditScoreModule,
     EkycModule,

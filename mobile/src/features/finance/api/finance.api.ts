@@ -218,6 +218,7 @@ export type CreateLoanDraftRequest = {
 
 export type ApiLoan = {
   id: string;
+  referenceCode?: string | null;
   loanProductId: number;
   loanProductName?: string | null;
   amount: string;
@@ -284,6 +285,12 @@ export type ApiInvestment = {
   loan: ApiLoan | null;
   loanId: string;
   status: string;
+  referenceCode?: string;
+  contractStatus?: string;
+  signatureMethod?: string;
+  signedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type ApiPayment = {
