@@ -64,7 +64,7 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
   const [imageLoaded, setImageLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
-  const pulse = useRef(new Animated.Value(0.55)).current;
+  const [pulse] = useState(() => new Animated.Value(0.55));
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -98,19 +98,26 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
   useEffect(() => {
     mountedRef.current = true;
     // Reset khi props thay đổi
-    setDataUrl(null);
-    setError(null);
-    setImageLoaded(false);
-    setLoading(Boolean(remoteAvailable && !localUri));
+    const timeout = setTimeout(() => {
+      if (!mountedRef.current) return;
+      setDataUrl(null);
+      setError(null);
+      setImageLoaded(false);
+      setLoading(Boolean(remoteAvailable && !localUri));
+    }, 0);
     return () => {
       mountedRef.current = false;
+      clearTimeout(timeout);
     };
   }, [localUri, remoteAvailable, side]);
 
   useEffect(() => {
     // Chỉ fetch từ backend khi không có local URI nhưng server đã có ảnh
     if (!localUri && remoteAvailable) {
-      load();
+      const timeout = setTimeout(() => {
+        void load();
+      }, 0);
+      return () => clearTimeout(timeout);
     }
   }, [localUri, remoteAvailable, load]);
 
@@ -203,7 +210,11 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   thumbnailSkeleton: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     backgroundColor: 'rgba(148,163,184,0.22)',
     borderRadius: 8,
   },

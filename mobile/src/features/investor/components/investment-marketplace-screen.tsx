@@ -125,7 +125,8 @@ export function InvestmentMarketplaceScreen() {
   // Giới hạn trang hợp lệ khi danh sách thay đổi
   useEffect(() => {
     if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
+      const timeout = setTimeout(() => setCurrentPage(totalPages), 0);
+      return () => clearTimeout(timeout);
     }
   }, [currentPage, totalPages]);
 

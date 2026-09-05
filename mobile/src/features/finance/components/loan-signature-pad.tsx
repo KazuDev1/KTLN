@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import ViewShot, { type CaptureOptions } from 'react-native-view-shot';
+import ViewShot, { type CaptureOptions, type ViewShotRef } from 'react-native-view-shot';
 
 export type LoanSignaturePadHandle = {
   clear: () => void;
@@ -29,7 +29,7 @@ export const LoanSignaturePad = forwardRef<LoanSignaturePadHandle, LoanSignature
   borderColor,
   strokeColor,
 }, ref) {
-  const viewShotRef = useRef<ViewShot>(null);
+  const viewShotRef = useRef<ViewShotRef>(null);
   const strokesRef = useRef<Stroke[]>([]);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [size, setSize] = useState({ height: 180, width: 340 });

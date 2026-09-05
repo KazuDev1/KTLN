@@ -367,7 +367,7 @@ export function DocumentCaptureFrame({
 
 export function DocumentCaptureSkeleton() {
   const theme = useTheme();
-  const pulseAnim = useRef(new Animated.Value(0.55)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0.55));
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -655,12 +655,14 @@ export function RealtimeFaceDetectionCamera({
   const [started, setStarted] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(1));
   const capturedPhotosRef = useRef<string[]>([]);
   const capturedPhotosBase64Ref = useRef<string[]>([]);
   const isCapturingRef = useRef(false);
   const onCompletedRef = useRef(onCompleted);
-  onCompletedRef.current = onCompleted;
+  useEffect(() => {
+    onCompletedRef.current = onCompleted;
+  }, [onCompleted]);
 
   const steps = [
     { instruction: 'Nhìn thẳng vào camera' },
@@ -1263,7 +1265,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   processingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     alignItems: 'center',
     gap: 10,
     justifyContent: 'center',
@@ -1318,7 +1324,11 @@ const styles = StyleSheet.create({
     width: 48,
   },
   frameGuide: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     margin: 4,
   },
   corner: {
@@ -1399,7 +1409,11 @@ const styles = StyleSheet.create({
     width: '72%',
   },
   skeletonCornerWrap: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     margin: 4,
   },
   skeletonPrimaryButton: {
@@ -1560,7 +1574,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cameraOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   documentImage: { flex: 1, height: '100%', width: '100%' },
   pdfPreview: { alignItems: 'center', gap: 3, justifyContent: 'center' },
   pdfText: { fontSize: 10, fontWeight: '700' },
-  uploadingOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', backgroundColor: '#00000035', justifyContent: 'center' },
+  uploadingOverlay: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0, alignItems: 'center', backgroundColor: '#00000035', justifyContent: 'center' },
   documentInfo: { gap: 1, paddingHorizontal: 7, paddingVertical: 5, opacity: 0.95 },
   documentName: { fontSize: 10.5, fontWeight: '600' },
   documentSize: { fontSize: 9.5 },

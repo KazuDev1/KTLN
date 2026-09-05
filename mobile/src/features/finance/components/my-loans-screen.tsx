@@ -167,7 +167,10 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   }, []);
 
   useEffect(() => {
-    void loadFirstPage();
+    const timeout = setTimeout(() => {
+      void loadFirstPage();
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [loadFirstPage]);
 
   const refresh = useCallback(() => {

@@ -321,7 +321,7 @@ export function InvestmentDetailScreen() {
                     ĐIỀU 1. ĐỐI TƯỢNG HỢP ĐỒNG
                   </AppText>
                   <AppText color="mutedForeground" style={styles.legalBody}>
-                    Bên Đầu tư đồng ý cung cấp số vốn {formatVnd(amount)} cho Bên Vay ({borrowerName}) thông qua Nền tảng P2P Lending nhằm phục vụ mục đích "{purpose}".
+                    Bên Đầu tư đồng ý cung cấp số vốn {formatVnd(amount)} cho Bên Vay ({borrowerName}) thông qua Nền tảng P2P Lending nhằm phục vụ mục đích &quot;{purpose}&quot;.
                   </AppText>
                 </View>
 

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { CreditCard, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react-native';
+import { CreditCard, Eye, EyeOff, Info } from 'lucide-react-native';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
@@ -11,7 +11,7 @@ import { GradientHeader } from '@/features/finance/components/account-screens';
 import { apiErrorMessage, financeApi, useFinanceResource, type ApiBankAccount } from '@/features/finance/api/finance.api';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
-import { iconSizes, typography } from '@/theme/tokens';
+import { typography } from '@/theme/tokens';
 
 const SKELETON_ACCOUNT: ApiBankAccount = {
   id: 'skeleton',
@@ -398,7 +398,7 @@ export function LinkedBankAccountScreen() {
   const linkedAccounts = accounts.data?.accounts ?? [];
   const bank = banks.data?.find((item) => item.available);
 
-  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0.3));
 
   useEffect(() => {
     const pulse = Animated.loop(

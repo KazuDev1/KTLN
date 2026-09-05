@@ -47,7 +47,10 @@ export function useCreditScore() {
   }, []);
 
   useEffect(() => {
-    fetchScore();
+    const timeout = setTimeout(() => {
+      void fetchScore();
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [fetchScore]);
 
   return { data, loading, error, refetch: fetchScore };

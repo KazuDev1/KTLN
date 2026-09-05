@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Camera, CheckCircle2, Fingerprint, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { InfoCard } from '@/components/finance/finance-ui';
 import { AppActionSheet } from '@/components/ui/app-action-sheet';
@@ -473,19 +473,18 @@ function OcrReviewForm({
       (profile.frontRemoteAvailable || profile.frontDocumentUri) &&
       !extracting
     ) {
-      setExtracting(true);
-      setExtractError(null);
-      ekycService
-        .extractDocumentData(profile)
-        .then((updated) => {
-          setProfile(updated);
-        })
-        .catch((err) => {
-          console.warn('[ekyc.review] auto extract failed:', err);
-        })
-        .finally(() => setExtracting(false));
+      const timeout = setTimeout(() => {
+        setExtracting(true);
+        setExtractError(null);
+        void ekycService
+          .extractDocumentData(profile)
+          .then((updated) => setProfile(updated))
+          .catch((err) => console.warn('[ekyc.review] auto extract failed:', err))
+          .finally(() => setExtracting(false));
+      }, 0);
+      return () => clearTimeout(timeout);
     }
-  }, []);
+  }, [canContinue, extracting, profile, setProfile]);
 
   const handleRetryOcr = async () => {
     setExtracting(true);

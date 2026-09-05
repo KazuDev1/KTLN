@@ -221,7 +221,10 @@ export function NotificationsScreen() {
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
+    const timeout = setTimeout(() => {
+      void fetchNotifications();
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [fetchNotifications]);
 
   // Đếm số thông báo chưa đọc
@@ -872,7 +875,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
   },
   modalCard: {
     width: '100%',

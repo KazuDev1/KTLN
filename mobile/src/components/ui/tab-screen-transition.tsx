@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, ViewProps } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router';
 
 let isReducedMotionGlobal = false;
 AccessibilityInfo.isReduceMotionEnabled()
@@ -11,8 +11,8 @@ AccessibilityInfo.isReduceMotionEnabled()
 
 export function TabScreenTransition({ children, style, ...props }: ViewProps) {
   const isFocused = useIsFocused();
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const translateYAnim = useRef(new Animated.Value(0)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [translateYAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (isFocused) {

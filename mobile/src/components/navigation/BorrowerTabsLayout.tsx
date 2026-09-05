@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -39,9 +39,9 @@ function RegularTabButton({
   icon: (props: { color: string; size: number }) => React.ReactNode;
 }) {
   const theme = useTheme();
-  const pressAnim = useRef(new Animated.Value(0)).current;
-  const activeOpacity = useRef(new Animated.Value(isFocused ? 1 : 0)).current;
-  const activeScaleAnim = useRef(new Animated.Value(isFocused ? 1.04 : 1.0)).current;
+  const [pressAnim] = useState(() => new Animated.Value(0));
+  const [activeOpacity] = useState(() => new Animated.Value(isFocused ? 1 : 0));
+  const [activeScaleAnim] = useState(() => new Animated.Value(isFocused ? 1.04 : 1.0));
 
   useEffect(() => {
     Animated.parallel([
@@ -132,10 +132,10 @@ function ElevatedCenterTabButton({
   label: string;
 }) {
   const theme = useTheme();
-  const pressAnim = useRef(new Animated.Value(0)).current;
-  const pulseAnim = useRef(new Animated.Value(0)).current;
-  const tiltAnim = useRef(new Animated.Value(0)).current;
-  const heartbeatAnim = useRef(new Animated.Value(1)).current;
+  const [pressAnim] = useState(() => new Animated.Value(0));
+  const [pulseAnim] = useState(() => new Animated.Value(0));
+  const [tiltAnim] = useState(() => new Animated.Value(0));
+  const [heartbeatAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const pulse = Animated.loop(

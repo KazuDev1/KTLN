@@ -67,9 +67,9 @@ export function RegularTabButton({
   onLongPress: () => void;
   label: string;
 }) {
-  const pressAnim = React.useRef(new Animated.Value(0)).current;
-  const activeOpacity = React.useRef(new Animated.Value(isFocused ? 1 : 0)).current;
-  const activeScaleAnim = React.useRef(new Animated.Value(isFocused ? 1.04 : 1.0)).current;
+  const [pressAnim] = React.useState(() => new Animated.Value(0));
+  const [activeOpacity] = React.useState(() => new Animated.Value(isFocused ? 1 : 0));
+  const [activeScaleAnim] = React.useState(() => new Animated.Value(isFocused ? 1.04 : 1.0));
 
   const palette = TAB_PALETTES[route.name] || {
     icon: Compass,
@@ -164,11 +164,11 @@ export function CenterHeroTabButton({
   isSelected: boolean;
   label?: string;
 }) {
-  const pressAnim = React.useRef(new Animated.Value(0)).current;
-  const pulseAnim = React.useRef(new Animated.Value(0)).current;
-  const floatAnim = React.useRef(new Animated.Value(0)).current;
-  const spinAnim = React.useRef(new Animated.Value(0)).current;
-  const heartAnim = React.useRef(new Animated.Value(0)).current;
+  const [pressAnim] = React.useState(() => new Animated.Value(0));
+  const [pulseAnim] = React.useState(() => new Animated.Value(0));
+  const [floatAnim] = React.useState(() => new Animated.Value(0));
+  const [spinAnim] = React.useState(() => new Animated.Value(0));
+  const [heartAnim] = React.useState(() => new Animated.Value(0));
 
   React.useEffect(() => {
     const pulse = Animated.loop(

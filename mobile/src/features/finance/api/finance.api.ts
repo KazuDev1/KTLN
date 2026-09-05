@@ -455,7 +455,16 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
     return () => { active = false; };
   }, [load]);
 
-  useEffect(() => reload(), [reload]);
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    const timeout = setTimeout(() => {
+      cleanup = reload();
+    }, 0);
+    return () => {
+      clearTimeout(timeout);
+      cleanup?.();
+    };
+  }, [reload]);
   return { data, error, loading, reload };
 }
 

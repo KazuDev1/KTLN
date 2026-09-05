@@ -369,7 +369,7 @@ export function InvestConfirmationScreen() {
           {/* Chạm nền để đóng modal */}
           <Pressable
             onPress={handleClosePinModal}
-            style={StyleSheet.absoluteFillObject}
+            style={StyleSheet.absoluteFill}
           />
 
           <View style={[styles.pinSheetCard, { backgroundColor: theme.surface, zIndex: 10, elevation: 10 }]}>
@@ -824,7 +824,11 @@ const styles = StyleSheet.create({
     borderRadius: 6.5,
   },
   realOverlayInput: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     opacity: 0.01,
     color: 'transparent',
     backgroundColor: 'transparent',

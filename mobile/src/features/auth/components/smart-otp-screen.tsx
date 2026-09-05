@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Animated,
@@ -37,7 +37,7 @@ import { iconSizes, typography } from '@/theme/tokens';
 
 function SmartOtpSkeleton() {
   const theme = useTheme();
-  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0.3));
 
   useEffect(() => {
     const pulse = Animated.loop(
@@ -149,7 +149,10 @@ export function SmartOtpScreen() {
   }, [userId]);
 
   useEffect(() => {
-    fetchStatus();
+    const timeout = setTimeout(() => {
+      void fetchStatus();
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [fetchStatus]);
 
   useEffect(() => {
