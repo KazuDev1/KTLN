@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
@@ -37,6 +36,11 @@ import {
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import {
+  IosSpokesSpinner,
+  SmoothRefreshHeader,
+  SMOOTH_SCROLL_PROPS,
+} from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   ApiInvestment,
@@ -213,17 +217,20 @@ export function PortfolioScreen() {
       />
 
       <ScrollView
+        {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
-            colors={[theme.primary]}
+            colors={['transparent']}
             onRefresh={resource.reload}
+            progressBackgroundColor="transparent"
+            progressViewOffset={-1000}
             refreshing={resource.loading}
-            tintColor={theme.primary}
+            tintColor="transparent"
           />
         }
-        showsVerticalScrollIndicator={false}
       >
+        <SmoothRefreshHeader refreshing={resource.loading} />
         {/* 1. THẺ TỔNG QUAN DANH MỤC ĐẦU TƯ (PORTFOLIO OVERVIEW CARD) */}
         <View
           style={[
@@ -457,7 +464,7 @@ export function PortfolioScreen() {
 
           {resource.loading ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator color={theme.primary} size="large" />
+              <IosSpokesSpinner color={theme.primary} size={36} />
               <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 12 }}>
                 Đang tải danh mục đầu tư...
               </AppText>

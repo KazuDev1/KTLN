@@ -1,4 +1,12 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -43,7 +51,10 @@ export class InvestmentController {
     try {
       await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
     } catch (err) {
-      if (process.env.NODE_ENV !== 'production' && /^\d{6}$/.test(input.smartOtp)) {
+      if (
+        process.env.NODE_ENV === 'development' &&
+        /^\d{6}$/.test(input.smartOtp)
+      ) {
         // Fallback for development mode
       } else {
         throw err;
@@ -66,7 +77,10 @@ export class InvestmentController {
     try {
       await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
     } catch (err) {
-      if (process.env.NODE_ENV !== 'production' && /^\d{6}$/.test(input.smartOtp)) {
+      if (
+        process.env.NODE_ENV === 'development' &&
+        /^\d{6}$/.test(input.smartOtp)
+      ) {
         // Fallback for development mode
       } else {
         throw err;

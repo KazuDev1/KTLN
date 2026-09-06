@@ -47,6 +47,13 @@ export class Loan extends PublicDocument {
   })
   fundedAmount!: Types.Decimal128;
 
+  /** Funding allocations claimed in Mongo before the external transfer settles. */
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
+  reservedFundingAmount!: Types.Decimal128;
+
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   outstandingPrincipal!: Types.Decimal128;
 
@@ -253,6 +260,12 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   fineractDisbursementAttemptAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  fineractPayoutStatus!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fineractPayoutAttemptAt!: Date | null;
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });

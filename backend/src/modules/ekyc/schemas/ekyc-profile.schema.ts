@@ -18,7 +18,11 @@ export class EkycProfile extends PublicDocument {
   })
   id!: string;
 
-  @Prop({ default: () => generateCanonicalId('ekyc'), required: true, unique: true })
+  @Prop({
+    default: () => generateCanonicalId('ekyc'),
+    required: true,
+    unique: true,
+  })
   publicId!: string;
 
   @Prop({ required: true, unique: true })

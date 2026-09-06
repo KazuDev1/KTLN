@@ -36,6 +36,24 @@ export class Investment extends PublicDocument {
   @Prop({ index: true, required: true })
   loanId!: string;
 
+  @Prop({ default: null, index: true, type: String })
+  sourceSavingsAccountId!: string | null;
+
+  @Prop({
+    default: null,
+    index: true,
+    type: String,
+    unique: true,
+    sparse: true,
+  })
+  fundingIdempotencyKey!: string | null;
+
+  @Prop({ default: null, type: String })
+  fundingMovementId!: string | null;
+
+  @Prop({ default: null, type: String })
+  refundMovementId!: string | null;
+
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   amount!: Types.Decimal128;
 

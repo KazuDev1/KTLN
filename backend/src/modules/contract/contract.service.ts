@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
@@ -111,6 +111,8 @@ const escapeRegex = (value: string): string =>
 
 @Injectable()
 export class ContractService {
+  private readonly logger = new Logger(ContractService.name);
+
   constructor(
     @InjectModel(Contract.name) private readonly contracts: Model<Contract>,
     @InjectModel(SmartCaSigningTransaction.name)
@@ -1044,6 +1046,34 @@ export class ContractService {
     contract.signedByUserId = userId;
     contract.status = 'ACTIVE';
     await contract.save();
+    try {
+      await this.loanService.orchestrateFundedLoan(loanId, userId);
+    } catch (error: unknown) {
+      // Signing is durable even when a downstream core/payout dependency is
+      // temporarily unavailable; the staff orchestration endpoint retries it.
+      this.logger.error(
+        `Funded loan orchestration deferred for ${loanId}: ${
+          error instanceof AppException ? error.code : 'UNKNOWN_ERROR'
+        }`,
+      );
+      await this.auditLogs
+        .create([
+          {
+            action: 'FUNDED_ORCHESTRATION_DEFERRED',
+            actorUserId: userId,
+            result: 'FAILURE',
+            targetId: loanId,
+            targetType: 'LOAN',
+            metadata: {
+              errorCode:
+                error instanceof AppException
+                  ? error.code
+                  : ErrorCode.INTERNAL_SERVER_ERROR,
+            },
+          },
+        ])
+        .catch(() => undefined);
+    }
     return contract;
   }
 

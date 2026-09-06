@@ -1,303 +1,620 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  Calendar,
   CircleDollarSign,
   Filter,
   Landmark,
   PiggyBank,
   ReceiptText,
 } from 'lucide-react-native';
-import { useMemo, useState, useEffect } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
-import { iconSizes, typography } from '@/theme/tokens';
+import {
+  apiErrorMessage,
+  financeApi,
+  useFinanceResource,
+  type ApiPayment,
+} from '@/features/finance/api/finance.api';
+import {
+  IosSpokesSpinner,
+  SmoothRefreshHeader,
+  SMOOTH_SCROLL_PROPS,
+} from '@/components/ui/smooth-refresh-header';
 
-// --- MOCK DATA ---
-type TransactionType = 'DEPOSIT' | 'WITHDRAW' | 'LOAN_DISBURSEMENT' | 'LOAN_REPAYMENT';
-type TransactionStatus = 'SUCCESS' | 'PENDING' | 'FAILED';
+type FilterType = 'all' | 'repayment' | 'disbursement' | 'investment' | 'wallet';
 
-interface Transaction {
-  id: string;
-  type: TransactionType;
-  amount: number;
-  date: string; // ISO string
-  title: string;
-  description: string;
-  status: TransactionStatus;
-  balanceAfterTx: number;
-  category: string;
+function getTransactionMeta(tx: ApiPayment, theme: any) {
+  const t = (tx.type || '').toUpperCase();
+  const s = (tx.status || '').toUpperCase();
+  const numAmount = Number(tx.amount) || 0;
+
+  let title = 'Giao dịch thanh toán';
+  let category = 'Giao dịch';
+  let isPositive = false;
+  let IconComponent = CircleDollarSign;
+  let iconColor = theme.primary;
+  let iconBg = `${theme.primary}15`;
+
+  if (t === 'REPAYMENT') {
+    title = 'Thanh toán khoản vay';
+    category = 'Trả nợ';
+    isPositive = false;
+    IconComponent = ReceiptText;
+    iconColor = '#F59E0B';
+    iconBg = '#FEF3C7';
+  } else if (t === 'SETTLEMENT') {
+    title = 'Tất toán khoản vay';
+    category = 'Tất toán';
+    isPositive = false;
+    IconComponent = ReceiptText;
+    iconColor = '#10B981';
+    iconBg = '#D1FAE5';
+  } else if (t === 'PENALTY') {
+    title = 'Phí phạt trễ hạn';
+    category = 'Phí phạt';
+    isPositive = false;
+    IconComponent = ReceiptText;
+    iconColor = '#EF4444';
+    iconBg = '#FEE2E2';
+  } else if (t.includes('DISBURSE')) {
+    title = 'Giải ngân khoản vay';
+    category = 'Vay vốn';
+    isPositive = true;
+    IconComponent = PiggyBank;
+    iconColor = '#3B82F6';
+    iconBg = '#DBEAFE';
+  } else if (t.includes('RETURN')) {
+    title = 'Thu hồi vốn & lãi đầu tư';
+    category = 'Lợi nhuận';
+    isPositive = true;
+    IconComponent = ArrowDownToLine;
+    iconColor = '#10B981';
+    iconBg = '#D1FAE5';
+  } else if (t.includes('INVEST')) {
+    title = 'Đầu tư khoản vay';
+    category = 'Đầu tư';
+    isPositive = false;
+    IconComponent = ArrowUpFromLine;
+    iconColor = '#8B5CF6';
+    iconBg = '#EDE9FE';
+  } else if (t === 'DEPOSIT') {
+    title = 'Nạp tiền vào ví';
+    category = 'Nạp tiền';
+    isPositive = true;
+    IconComponent = ArrowDownToLine;
+    iconColor = '#10B981';
+    iconBg = '#D1FAE5';
+  } else if (t.includes('WITHDRAW')) {
+    title = 'Rút tiền về ngân hàng';
+    category = 'Rút tiền';
+    isPositive = false;
+    IconComponent = ArrowUpFromLine;
+    iconColor = '#6B7280';
+    iconBg = '#F3F4F6';
+  }
+
+  // Trạng thái giao dịch
+  let statusText = 'Đang xử lý';
+  let statusColor = '#F59E0B';
+  let statusBg = '#FEF3C7';
+  if (s === 'COMPLETED' || s === 'SUCCESS') {
+    statusText = 'Thành công';
+    statusColor = '#10B981';
+    statusBg = '#D1FAE5';
+  } else if (s === 'FAILED' || s === 'REJECTED') {
+    statusText = 'Thất bại';
+    statusColor = '#EF4444';
+    statusBg = '#FEE2E2';
+  } else if (s === 'REVERSED') {
+    statusText = 'Đã hoàn tác';
+    statusColor = '#6B7280';
+    statusBg = '#F3F4F6';
+  }
+
+  return {
+    title,
+    category,
+    isPositive,
+    IconComponent,
+    iconColor,
+    iconBg,
+    statusText,
+    statusColor,
+    statusBg,
+    numAmount,
+  };
 }
-
-const MOCK_TRANSACTIONS: Transaction[] = [
-  {
-    id: 'tx_1',
-    type: 'LOAN_DISBURSEMENT',
-    amount: 50000000,
-    date: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), // 2 hours ago
-    title: 'Giải ngân khoản vay',
-    description: 'Giải ngân HĐ Vay mua ô tô',
-    status: 'SUCCESS',
-    balanceAfterTx: 52000000,
-    category: '🏦 Vay vốn',
-  },
-  {
-    id: 'tx_2',
-    type: 'WITHDRAW',
-    amount: 20000000,
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // 1 day ago
-    title: 'Rút tiền về ngân hàng',
-    description: 'Rút tiền về Vietcombank *1234',
-    status: 'SUCCESS',
-    balanceAfterTx: 2000000,
-    category: '💸 Rút tiền',
-  },
-  {
-    id: 'tx_3',
-    type: 'DEPOSIT',
-    amount: 15000000,
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(), // 2 days ago
-    title: 'Nạp tiền vào ví',
-    description: 'Nạp tiền từ Techcombank *5678',
-    status: 'SUCCESS',
-    balanceAfterTx: 22000000,
-    category: '💳 Nạp tiền',
-  },
-  {
-    id: 'tx_4',
-    type: 'LOAN_REPAYMENT',
-    amount: 5400000,
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
-    title: 'Thanh toán khoản vay',
-    description: 'Thanh toán kỳ 1 HĐ Vay tiêu dùng',
-    status: 'SUCCESS',
-    balanceAfterTx: 7000000,
-    category: '🧾 Hóa đơn',
-  },
-  {
-    id: 'tx_5',
-    type: 'DEPOSIT',
-    amount: 6000000,
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 10).toISOString(),
-    title: 'Nạp tiền vào ví',
-    description: 'Nạp tiền từ Momo',
-    status: 'SUCCESS',
-    balanceAfterTx: 12400000,
-    category: '💳 Nạp tiền',
-  },
-  {
-    id: 'tx_6',
-    type: 'WITHDRAW',
-    amount: 1200000,
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 12).toISOString(),
-    title: 'Thanh toán tiền điện',
-    description: 'Thanh toán hóa đơn điện tháng 7',
-    status: 'SUCCESS',
-    balanceAfterTx: 11200000,
-    category: '🧾 Hóa đơn',
-  },
-  {
-    id: 'tx_7',
-    type: 'LOAN_REPAYMENT',
-    amount: 3000000,
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 15).toISOString(),
-    title: 'Thanh toán khoản vay',
-    description: 'Thanh toán dư nợ thẻ tín dụng',
-    status: 'SUCCESS',
-    balanceAfterTx: 8200000,
-    category: '🏦 Vay vốn',
-  },
-];
-
-const TransactionSkeleton = ({ isLast }: { isLast: boolean }) => {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, justifyContent: 'center' }}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
-        <View style={{ backgroundColor: theme.border, borderRadius: 10, width: 34, height: 34, opacity: 0.5 }} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View style={{ backgroundColor: theme.border, height: 14, width: '60%', borderRadius: 4, opacity: 0.5 }} />
-            <View style={{ backgroundColor: theme.border, height: 14, width: '25%', borderRadius: 4, opacity: 0.5 }} />
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
-            <View style={{ backgroundColor: theme.border, height: 10, width: '40%', borderRadius: 4, opacity: 0.5 }} />
-            <View style={{ backgroundColor: theme.border, height: 10, width: '35%', borderRadius: 4, opacity: 0.5 }} />
-          </View>
-          <View style={{ backgroundColor: theme.border, height: 12, width: '20%', borderRadius: 4, marginTop: 2, opacity: 0.5 }} />
-        </View>
-      </View>
-      {!isLast && (
-        <View
-          style={{
-            borderBottomWidth: 1,
-            borderBottomColor: theme.border,
-            marginTop: 12,
-            position: 'absolute',
-            bottom: 0,
-            left: -16,
-            right: -16,
-          }}
-        />
-      )}
-    </View>
-  );
-};
 
 export function TransactionsScreen() {
   const theme = useTheme();
-  const [isLoading, setIsLoading] = useState(true);
+  const [activeFilter, setActiveFilter] = useState<FilterType>('all');
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    // Simulate loading
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, []);
+  // Tải dữ liệu giao dịch thực tế từ API
+  const paymentsResource = useFinanceResource(useCallback(() => financeApi.payments(), []));
+  const bankAccountsResource = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
 
-  // Filter logic
+  const activeAccount = useMemo(() => {
+    const accounts = bankAccountsResource.data?.accounts ?? [];
+    return accounts.find((a) => a.isDefault && a.status.toUpperCase() === 'ACTIVE') ?? accounts[0] ?? null;
+  }, [bankAccountsResource.data]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all([
+      paymentsResource.reload(),
+      bankAccountsResource.reload(),
+    ]);
+    setRefreshing(false);
+  }, [paymentsResource, bankAccountsResource]);
+
+  const rawTransactions = paymentsResource.data ?? [];
+
+  // Lọc danh sách giao dịch
   const filteredTransactions = useMemo(() => {
-    return MOCK_TRANSACTIONS;
-  }, []);
+    if (activeFilter === 'all') return rawTransactions;
+    return rawTransactions.filter((tx) => {
+      const t = (tx.type || '').toUpperCase();
+      if (activeFilter === 'repayment') {
+        return t === 'REPAYMENT' || t === 'SETTLEMENT' || t === 'PENALTY';
+      }
+      if (activeFilter === 'disbursement') {
+        return t.includes('DISBURSE');
+      }
+      if (activeFilter === 'investment') {
+        return t.includes('INVEST') || t.includes('RETURN');
+      }
+      if (activeFilter === 'wallet') {
+        return t === 'DEPOSIT' || t.includes('WITHDRAW');
+      }
+      return true;
+    });
+  }, [rawTransactions, activeFilter]);
 
-
-  const renderIcon = (type: TransactionType) => {
-    switch (type) {
-      case 'DEPOSIT':
-        return <ArrowDownToLine color="#10B981" size={18} />;
-      case 'WITHDRAW':
-        return <ArrowUpFromLine color="#6B7280" size={18} />;
-      case 'LOAN_DISBURSEMENT':
-        return <PiggyBank color="#3B82F6" size={18} />;
-      case 'LOAN_REPAYMENT':
-        return <ReceiptText color="#F59E0B" size={18} />;
-      default:
-        return <CircleDollarSign color="#6B7280" size={18} />;
-    }
-  };
-
-  const renderAmount = (tx: Transaction) => {
-    const isPositive = tx.type === 'DEPOSIT' || tx.type === 'LOAN_DISBURSEMENT';
-    const prefix = isPositive ? '+' : '-';
-    const color = isPositive ? theme.success : theme.destructive;
-    return (
-      <AppText style={{ color, fontSize: typography.fontSize.sm, fontWeight: '600' }}>
-        {prefix}
-        {formatVnd(tx.amount)}
-      </AppText>
-    );
-  };
+  const filters: { key: FilterType; label: string }[] = [
+    { key: 'all', label: 'Tất cả' },
+    { key: 'repayment', label: 'Trả nợ' },
+    { key: 'disbursement', label: 'Giải ngân' },
+    { key: 'investment', label: 'Đầu tư' },
+    { key: 'wallet', label: 'Nạp / Rút' },
+  ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       <GradientHeader
-        subtitle="Lịch sử giao dịch ví và khoản vay"
+        subtitle="Lịch sử giao dịch ví và khoản vay từ hệ thống"
         title="Quản lý giao dịch"
       />
 
-
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          backgroundColor: theme.input,
-        }}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            colors={['transparent']}
+            onRefresh={onRefresh}
+            progressBackgroundColor="transparent"
+            refreshing={refreshing}
+            tintColor="transparent"
+          />
+        }
+        style={{ flex: 1 }}
+        {...SMOOTH_SCROLL_PROPS}
       >
-        <View style={{ width: '100%', maxWidth: 440, flex: 1, paddingHorizontal: 16 }}>
-          {isLoading ? (
-            Array.from({ length: 7 }).map((_, index) => (
-              <TransactionSkeleton key={index} isLast={index === 6} />
-            ))
-          ) : (
-            filteredTransactions.map((tx, index) => {
-              const d = new Date(tx.date);
-              const timeString = `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
-              
-              return (
-                <View key={tx.id} style={{ flex: 1, justifyContent: 'center' }}>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    style={{
-                      alignItems: 'center',
-                      flexDirection: 'row',
-                      gap: 12,
-                    }}
-                  >
-                    <View
-                      style={{
-                        backgroundColor: '#EFF6FF',
-                        borderRadius: 10,
-                        padding: 8,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {renderIcon(tx.type)}
-                    </View>
+        <SmoothRefreshHeader refreshing={refreshing || paymentsResource.loading} />
 
-                    <View style={{ flex: 1, gap: 2 }}>
-                      {/* Row 1: Title and Amount */}
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <AppText style={{ flex: 1, color: '#000000', fontSize: typography.fontSize.sm, fontWeight: '600', marginRight: 8 }} variant="bodyStrong">
-                          {tx.title}
-                        </AppText>
-                        {renderAmount(tx)}
-                      </View>
-                      
-                      {/* Row 2: Time and Balance */}
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
-                          {timeString} - {d.getDate().toString().padStart(2, '0')}/{(d.getMonth() + 1).toString().padStart(2, '0')}
-                        </AppText>
-                        <AppText style={{ color: '#000000', fontSize: typography.fontSize.xs, fontWeight: '500' }}>
-                          Số dư: {formatVnd(tx.balanceAfterTx)}
-                        </AppText>
-                      </View>
+        {/* Card Số dư tài khoản thanh toán */}
+        {activeAccount ? (
+          <View style={[styles.balanceCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.balanceHeader}>
+              <View style={styles.balanceLeft}>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                  SỐ DƯ KHẢ DỤNG TÀI KHOẢN
+                </AppText>
+                <AppText style={[styles.balanceAmount, { color: theme.foreground }]}>
+                  {formatVnd(activeAccount.availableBalance ?? 0)}
+                </AppText>
+              </View>
+              <View style={[styles.accountBadge, { backgroundColor: `${theme.primary}12` }]}>
+                <Landmark color={theme.primary} size={13} />
+                <AppText style={[styles.accountBadgeText, { color: theme.primary }]}>
+                  {activeAccount.bankName}
+                </AppText>
+              </View>
+            </View>
 
-                      {/* Row 3: Category Chip */}
-                      <View style={{ alignSelf: 'flex-start', backgroundColor: theme.border, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, marginTop: 0 }}>
-                        <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '600' }}>
-                          {tx.category}
-                        </AppText>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-
-                  {index < filteredTransactions.length - 1 && (
-                    <View
-                      style={{
-                        borderBottomWidth: 1,
-                        borderBottomColor: theme.border,
-                        marginTop: 12,
-                        position: 'absolute',
-                        bottom: 0,
-                        left: -16, // Stretch out of the paddingHorizontal: 16
-                        right: -16,
-                      }}
-                    />
-                  )}
-                </View>
-              );
-            })
-          )}
-          
-          {!isLoading && filteredTransactions.length === 0 && (
-            <View style={{ padding: 32, alignItems: 'center', opacity: 0.5 }}>
-              <Filter color={theme.mutedForeground} size={32} />
-              <AppText style={{ marginTop: 12, fontSize: typography.fontSize.sm }} color="mutedForeground">
-                Không tìm thấy giao dịch nào
+            <View style={[styles.balanceFooter, { borderTopColor: `${theme.border}60` }]}>
+              <AppText style={[styles.accountNoText, { color: theme.mutedForeground }]}>
+                STK: {activeAccount.accountNoMasked || '—'}
+              </AppText>
+              <AppText style={[styles.txCountText, { color: theme.mutedForeground }]}>
+                {rawTransactions.length} giao dịch
               </AppText>
             </View>
-          )}
-        </View>
-      </View>
+          </View>
+        ) : null}
+
+        {/* Thanh lọc phân loại giao dịch */}
+        <ScrollView
+          contentContainerStyle={styles.filterScroll}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+        >
+          {filters.map((f) => {
+            const active = activeFilter === f.key;
+            return (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                key={f.key}
+                onPress={() => setActiveFilter(f.key)}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: active ? theme.primary : theme.surface,
+                    borderColor: active ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <AppText
+                  style={[
+                    styles.filterChipText,
+                    {
+                      color: active ? '#FFFFFF' : theme.mutedForeground,
+                      fontWeight: active ? '700' : '500',
+                    },
+                  ]}
+                >
+                  {f.label}
+                </AppText>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* Lỗi tải dữ liệu */}
+        {paymentsResource.error ? (
+          <View
+            style={[
+              styles.errorCard,
+              { backgroundColor: `${theme.destructive}12`, borderColor: `${theme.destructive}30` },
+            ]}
+          >
+            <AppText style={[styles.errorText, { color: theme.destructive }]}>
+              {apiErrorMessage(paymentsResource.error)}
+            </AppText>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={paymentsResource.reload}
+              style={[styles.retryButton, { backgroundColor: theme.destructive }]}
+            >
+              <AppText style={styles.retryButtonText}>Thử lại</AppText>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {/* Đang tải lần đầu */}
+        {paymentsResource.loading && !refreshing && rawTransactions.length === 0 ? (
+          <View style={styles.loadingBox}>
+            <IosSpokesSpinner size={32} />
+            <AppText style={[styles.loadingText, { color: theme.mutedForeground }]}>
+              Đang tải lịch sử giao dịch...
+            </AppText>
+          </View>
+        ) : null}
+
+        {/* Danh sách giao dịch */}
+        {!paymentsResource.loading && filteredTransactions.length === 0 ? (
+          <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={[styles.emptyIconBox, { backgroundColor: `${theme.primary}10` }]}>
+              <ReceiptText color={theme.primary} size={36} />
+            </View>
+            <AppText style={[styles.emptyTitle, { color: theme.foreground }]}>
+              Chưa có giao dịch nào
+            </AppText>
+            <AppText style={[styles.emptyDesc, { color: theme.mutedForeground }]}>
+              Lịch sử các giao dịch thanh toán khoản vay, nạp rút hoặc giải ngân từ hệ thống sẽ hiển thị tại đây khi phát sinh giao dịch thực tế.
+            </AppText>
+          </View>
+        ) : (
+          <View style={[styles.txListCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            {filteredTransactions.map((tx, index) => {
+              const meta = getTransactionMeta(tx, theme);
+              const d = new Date(tx.createdAt);
+              const isInvalidDate = isNaN(d.getTime());
+              const timeString = isInvalidDate
+                ? '—'
+                : `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')} - ${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
+
+              const isLast = index === filteredTransactions.length - 1;
+
+              return (
+                <View
+                  key={tx.id || index}
+                  style={[
+                    styles.txRow,
+                    !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: `${theme.border}70` },
+                  ]}
+                >
+                  <View style={[styles.txIconBox, { backgroundColor: meta.iconBg }]}>
+                    <meta.IconComponent color={meta.iconColor} size={18} />
+                  </View>
+
+                  <View style={styles.txInfoCol}>
+                    <View style={styles.txHeaderRow}>
+                      <AppText numberOfLines={1} style={[styles.txTitle, { color: theme.foreground }]}>
+                        {meta.title}
+                      </AppText>
+                      <AppText
+                        style={[
+                          styles.txAmount,
+                          { color: meta.isPositive ? '#10B981' : theme.foreground },
+                        ]}
+                      >
+                        {meta.isPositive ? '+' : '-'}
+                        {formatVnd(meta.numAmount)}
+                      </AppText>
+                    </View>
+
+                    <View style={styles.txMetaRow}>
+                      <AppText style={[styles.txTime, { color: theme.mutedForeground }]}>
+                        {timeString}
+                      </AppText>
+
+                      <View style={styles.txBadgesRight}>
+                        <View style={[styles.statusPill, { backgroundColor: meta.statusBg }]}>
+                          <AppText style={[styles.statusPillText, { color: meta.statusColor }]}>
+                            {meta.statusText}
+                          </AppText>
+                        </View>
+                        <View style={[styles.categoryPill, { backgroundColor: theme.input }]}>
+                          <AppText style={[styles.categoryPillText, { color: theme.mutedForeground }]}>
+                            {meta.category}
+                          </AppText>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 14,
+    gap: 12,
+    paddingBottom: 32,
+  },
+
+  /* Balance Card */
+  balanceCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  balanceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  balanceLeft: {
+    flex: 1,
+  },
+  microLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+    marginBottom: 4,
+  },
+  balanceAmount: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  accountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  accountBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  balanceFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 10,
+    marginTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  accountNoText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  txCountText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+
+  /* Filter Scroll */
+  filterScroll: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 2,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  filterChipText: {
+    fontSize: 11.5,
+  },
+
+  /* Transaction List Card */
+  txListCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  txRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  txIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  txInfoCol: {
+    flex: 1,
+    gap: 4,
+  },
+  txHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  txTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
+    marginRight: 8,
+  },
+  txAmount: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  txMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  txTime: {
+    fontSize: 10.5,
+    fontWeight: '500',
+  },
+  txBadgesRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+  },
+  statusPillText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  categoryPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+  },
+  categoryPillText: {
+    fontSize: 9.5,
+    fontWeight: '600',
+  },
+
+  /* Empty State */
+  emptyCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 32,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyIconBox: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  emptyDesc: {
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 18,
+    maxWidth: 280,
+  },
+
+  /* Loading Box */
+  loadingBox: {
+    paddingVertical: 48,
+    alignItems: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 12.5,
+  },
+
+  /* Error Card */
+  errorCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorText: {
+    fontSize: 12.5,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+});

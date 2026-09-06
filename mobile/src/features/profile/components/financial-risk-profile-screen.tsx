@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -15,6 +14,7 @@ import { CheckCircle2, ChevronDown, CircleAlert, X } from 'lucide-react-native';
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
+import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   borrowerProfileApi,
@@ -205,7 +205,7 @@ export function FinancialRiskProfileScreen() {
         title={t('riskProfile.title')}
       />
       {loading ? (
-        <View style={styles.centered}><ActivityIndicator color={theme.primary} size="large" /></View>
+        <View style={styles.centered}><IosSpokesSpinner color={theme.primary} size={36} /></View>
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {apiError ? (

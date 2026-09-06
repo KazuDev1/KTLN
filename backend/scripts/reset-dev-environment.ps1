@@ -84,7 +84,7 @@ try {
   if (-not $fineractReady) { throw 'Fineract did not become healthy after restart.' }
 
   Write-Host "`n[3/5] Seeding Fineract catalog..." -ForegroundColor Magenta
-  foreach ($seedCommand in @('fineract:seed:charges', 'fineract:seed:loans', 'fineract:seed:savings')) {
+  foreach ($seedCommand in @('fineract:seed:loans', 'fineract:seed:charges', 'fineract:seed:savings')) {
     npm.cmd run $seedCommand
     if ($LASTEXITCODE -ne 0) { throw "$seedCommand failed with exit code $LASTEXITCODE." }
   }

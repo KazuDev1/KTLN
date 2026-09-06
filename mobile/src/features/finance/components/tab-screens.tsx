@@ -12,13 +12,17 @@ import {
 } from 'lucide-react-native';
 import { Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppText } from '@/components/ui/app-text';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
+import {
+  SmoothRefreshHeader,
+  SMOOTH_SCROLL_PROPS,
+} from '@/components/ui/smooth-refresh-header';
 import {
   AppScreen,
   EmptyState,
@@ -36,6 +40,7 @@ import { fundingPercent, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { spacing } from '@/theme/tokens';
 import { useCreditScore } from '@/features/credit-score/api/credit-score.api';
+import { getVietnameseStatus } from '@/features/finance/components/my-loans-screen';
 
 function LoanCard({ loan }: { loan: ApiLoan }) {
   const router = useRouter();
@@ -235,6 +240,13 @@ function BorrowerDashboardScreen() {
   const theme = useTheme();
   const currentUser = useAuthStore((state) => state.currentUser);
   const { data: creditSummary, loading: creditLoading } = useCreditScore();
+  const loansResource = useFinanceResource(useCallback(() => financeApi.borrowerLoans({ page: 1, limit: 50 }), []));
+
+  const loanItems = loansResource.data?.items || [];
+  const totalBorrowed = loanItems.reduce((sum, l) => sum + Number(l.amount || 0), 0);
+  const activeLoans = loanItems.filter((l) => ['ACTIVE', 'OVERDUE', 'FUNDED', 'FUNDING'].includes(l.status));
+  const activeDebt = activeLoans.reduce((sum, l) => sum + Number(l.outstandingPrincipal || l.amount || 0), 0);
+  const totalCount = loanItems.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -246,10 +258,49 @@ function BorrowerDashboardScreen() {
       />
 
       <ScrollView
+        {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={styles.scrollContainer}
-        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            colors={['transparent']}
+            onRefresh={loansResource.reload}
+            progressBackgroundColor="transparent"
+            progressViewOffset={-1000}
+            refreshing={loansResource.loading}
+            tintColor="transparent"
+          />
+        }
       >
+        <SmoothRefreshHeader refreshing={loansResource.loading} />
         <View style={styles.contentWrap}>
+          {/* Quick Metrics Strip: Tổng quan đã vay */}
+          <View style={[styles.metricsStrip, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.metricItem}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TỔNG ĐÃ VAY</AppText>
+              <AppText style={[styles.metricValue, { color: theme.foreground }]}>
+                {formatVnd(totalBorrowed)}
+              </AppText>
+            </View>
+
+            <View style={[styles.metricDivider, { backgroundColor: theme.border }]} />
+
+            <View style={styles.metricItem}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>DƯ NỢ HIỆN TẠI</AppText>
+              <AppText style={[styles.metricValue, { color: theme.primary }]}>
+                {formatVnd(activeDebt)}
+              </AppText>
+            </View>
+
+            <View style={[styles.metricDivider, { backgroundColor: theme.border }]} />
+
+            <View style={styles.metricItem}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>HỒ SƠ VAY</AppText>
+              <AppText style={[styles.metricValue, { color: '#10B981' }]}>
+                {totalCount} khoản
+              </AppText>
+            </View>
+          </View>
+
           {/* Card: Đăng ký vay vốn P2P */}
           <View
             style={[
@@ -319,6 +370,104 @@ function BorrowerDashboardScreen() {
             >
               <AppText style={styles.primaryActionBtnText}>Đăng ký khoản vay mới</AppText>
             </TouchableOpacity>
+          </View>
+
+          {/* Card: Khoản vay của bạn */}
+          <View
+            style={[
+              styles.dashboardCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.cardTopRow}>
+              <View style={styles.cardHeaderLeft}>
+                <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
+                  <CircleDollarSign color={theme.primary} size={15} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={styles.cardTitle}>
+                    Khoản vay của bạn
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.cardSubtitle}>
+                    {activeLoans.length > 0
+                      ? `${activeLoans.length} khoản đang hoạt động`
+                      : 'Quản lý hồ sơ và lịch trả nợ'}
+                  </AppText>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => router.push('/(app)/(tabs)/loans' as any)}
+                style={styles.viewAllRow}
+              >
+                <AppText style={[styles.viewAllText, { color: theme.primary }]}>
+                  Xem tất cả
+                </AppText>
+                <ChevronRight color={theme.primary} size={12} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: `${theme.border}50` }]} />
+
+            {loansResource.loading && !loansResource.data ? (
+              <LoadingState />
+            ) : loansResource.error ? (
+              <ResourceError error={loansResource.error} reload={loansResource.reload} />
+            ) : loanItems.length > 0 ? (
+              <View style={{ gap: 6 }}>
+                {loanItems.slice(0, 2).map((loan) => {
+                  const amount = Number(loan.amount) || 0;
+                  return (
+                    <TouchableOpacity
+                      key={loan.id}
+                      activeOpacity={0.7}
+                      onPress={() => router.push(`/loans/${loan.id}` as Href)}
+                      style={[styles.investmentRowItem, { backgroundColor: theme.input, borderColor: theme.border }]}
+                    >
+                      <View style={{ flex: 1, marginRight: 8 }}>
+                        <AppText numberOfLines={1} style={styles.investRowTitle}>
+                          {loan.purpose || loan.loanProductName || 'Khoản vay tiêu dùng'}
+                        </AppText>
+                        <AppText style={[styles.investRowSub, { color: theme.mutedForeground }]}>
+                          Mã #{loan.id.slice(-4).toUpperCase()} · {loan.termMonths} tháng
+                        </AppText>
+                      </View>
+
+                      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                        <AppText style={[styles.investRowAmount, { color: theme.foreground }]}>
+                          {formatVnd(amount)}
+                        </AppText>
+                        <StatusBadge
+                          label={getVietnameseStatus(loan.status)}
+                          tone={
+                            ['ACTIVE', 'FUNDED', 'APPROVED'].includes(loan.status)
+                              ? 'success'
+                              : ['FUNDING'].includes(loan.status)
+                                ? 'primary'
+                                : ['OVERDUE', 'REJECTED'].includes(loan.status)
+                                  ? 'danger'
+                                  : 'warning'
+                          }
+                        />
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={styles.emptyContainer}>
+                <AppText style={[styles.emptyTitle, { color: theme.foreground }]}>
+                  Chưa có khoản vay
+                </AppText>
+                <AppText style={[styles.emptySubtitle, { color: theme.mutedForeground }]}>
+                  Bạn chưa có khoản vay nào. Hãy đăng ký vay để nhận giải ngân nhanh!
+                </AppText>
+              </View>
+            )}
           </View>
         </View>
       </ScrollView>

@@ -53,6 +53,7 @@ import {
   SavingsAccountSchema,
 } from '../fineract/schemas/savings-account.schema';
 import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
+import { BankingModule } from '@modules/banking/banking.module';
 
 @Module({
   controllers: [AuthController],
@@ -65,6 +66,7 @@ import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
   ],
   imports: [
     DatabaseModule,
+    BankingModule,
     FirebaseModule,
     IntegrationsModule.register(),
     MongooseModule.forFeature([

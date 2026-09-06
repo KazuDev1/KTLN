@@ -10,6 +10,8 @@ import { FineractModule } from '@modules/fineract/fineract.module';
 import { InvestmentController } from './investment.controller';
 import { InvestmentStaffController } from './investment-staff.controller';
 import { InvestmentService } from './investment.service';
+import { BankingModule } from '@modules/banking/banking.module';
+import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 import {
   AuditLog,
   AuditLogSchema,
@@ -20,7 +22,9 @@ import {
   exports: [InvestmentService],
   imports: [
     AuthModule,
+    BankingModule,
     DatabaseModule,
+    FinancialMovementModule,
     FineractModule,
     LoanModule,
     MongooseModule.forFeature([

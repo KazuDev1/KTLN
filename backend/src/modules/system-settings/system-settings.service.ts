@@ -60,7 +60,7 @@ export class SystemSettingsService {
               ? this.parseThreshold(record.value.autoApprovalThreshold)
               : DEFAULT_AUTO_APPROVAL_THRESHOLD,
           }
-        : record?.value ?? {};
+        : (record?.value ?? {});
     const storedThreshold =
       normalized === 'loan-risk'
         ? this.parseThreshold(value.autoApprovalThreshold)

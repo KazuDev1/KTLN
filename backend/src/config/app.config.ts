@@ -31,6 +31,10 @@ export const integrationsConfig = registerAs('integrations', () => ({
   ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
   ekycWebhookSecret: process.env.EKYC_WEBHOOK_SECRET,
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
+  fineractSettlementClientId: process.env.FINERACT_SETTLEMENT_CLIENT_ID,
+  fineractSettlementSavingsAccountId:
+    process.env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
+  devDefaultSavingsBalance: process.env.DEV_DEFAULT_SAVINGS_BALANCE,
   identityProvider: process.env.IDENTITY_PROVIDER,
   smartCaBaseUrl: process.env.SMART_CA_BASE_URL,
   smartCaCallbackUrl: process.env.SMART_CA_CALLBACK_URL,

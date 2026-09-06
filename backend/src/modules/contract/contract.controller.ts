@@ -19,7 +19,8 @@ export class ContractController {
   constructor(private readonly service: ContractService) {}
 
   private assertLoanId(loanId: string) {
-    if (!isEntityIdentifier(loanId, 'loan', 'LN')) throw new AppException(ErrorCode.INVALID_LOAN_ID);
+    if (!isEntityIdentifier(loanId, 'loan', 'LN'))
+      throw new AppException(ErrorCode.INVALID_LOAN_ID);
   }
 
   @Get('contracts')

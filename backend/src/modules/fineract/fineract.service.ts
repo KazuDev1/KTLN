@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -6,6 +7,8 @@ import { FINERACT_CLIENT } from '@integrations/integration.types';
 import type { FineractClientApi } from '@integrations/integration.types';
 import { FineractClientMapping } from './schemas/fineract-client.schema';
 import { User } from '@modules/users/schemas/user.schema';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 @Injectable()
 export class FineractService {
@@ -14,6 +17,7 @@ export class FineractService {
     @InjectModel(FineractClientMapping.name)
     private readonly mappings: Model<FineractClientMapping>,
     @InjectModel(User.name) private readonly users: Model<User>,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   private readonly clientResolutionInFlight = new Map<string, Promise<any>>();
@@ -100,6 +104,13 @@ export class FineractService {
     return this.client.verifySavingsAccountOwnership(clientId, accountId);
   }
 
+  isDevelopmentProvider(): boolean {
+    return (
+      this.config?.get<string>('integrations.fineractProvider') ===
+      'development'
+    );
+  }
+
   listSavingsProducts() {
     return this.client.listSavingsProducts();
   }
@@ -116,7 +127,11 @@ export class FineractService {
     return this.client.findSavingsAccount(clientId, productId);
   }
 
-  createSavingsAccount(input: { clientId: string; productId: string }) {
+  createSavingsAccount(input: {
+    clientId: string;
+    productId: string;
+    initialBalance?: number;
+  }) {
     return this.client.createSavingsAccount(input);
   }
 
@@ -126,6 +141,32 @@ export class FineractService {
 
   activateSavingsAccount(accountId: string) {
     return this.client.activateSavingsAccount(accountId);
+  }
+
+  transferSavingsFunds(
+    input: Parameters<FineractClientApi['transferSavingsFunds']>[0],
+  ) {
+    return this.client.transferSavingsFunds(input);
+  }
+
+  findSavingsTransfer(
+    input: Parameters<FineractClientApi['findSavingsTransfer']>[0],
+  ) {
+    return this.client.findSavingsTransfer(input);
+  }
+
+  getSettlementSavingsAccountId(): string {
+    const configured = this.config?.get<string>(
+      'integrations.fineractSettlementSavingsAccountId',
+    );
+    if (configured) return configured;
+    if (
+      this.config?.get<string>('integrations.fineractProvider') ===
+      'development'
+    ) {
+      return 'dev-settlement-savings';
+    }
+    throw new AppException(ErrorCode.SETTLEMENT_ACCOUNT_NOT_CONFIGURED);
   }
 
   getSavingsAccount(accountId: string) {

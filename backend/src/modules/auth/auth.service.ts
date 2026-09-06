@@ -50,6 +50,7 @@ import { decryptAes256Gcm, encryptAes256Gcm } from '@common/utils/aes-256-gcm';
 import { generateTotpSecret, verifyTotp } from '@common/utils/totp';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
+import { BankingService } from '@modules/banking/banking.service';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -96,6 +97,8 @@ export class AuthService {
     @Optional()
     @InjectModel(StaffUser.name)
     private readonly staffUsers?: Model<StaffUser>,
+    @Optional()
+    private readonly bankingService?: BankingService,
   ) {}
 
   async register(input: RegisterDto) {
@@ -244,6 +247,30 @@ export class AuthService {
               provisionedFineractClient.id,
             )),
           };
+      await this.registrationJobs.updateOne(
+        { id: job.id },
+        {
+          $set: {
+            fineractClientId: fineract.id,
+            status: 'FINERACT_CREATED',
+          },
+        },
+      );
+
+      const savings =
+        await this.bankingService?.ensureDefaultSavingsAccountForUser(user.id);
+      if (!savings) {
+        throw new AppException(ErrorCode.FINERACT_SAVINGS_PRODUCT_UNAVAILABLE);
+      }
+      await this.registrationJobs.updateOne(
+        { id: job.id },
+        {
+          $set: {
+            fineractSavingsAccountId: savings.id,
+            status: 'FINERACT_SAVINGS_CREATED',
+          },
+        },
+      );
       const updated = await this.transactions.runInTransaction(
         async (session) => {
           if (
@@ -266,6 +293,7 @@ export class AuthService {
             {
               $set: {
                 fineractClientId: fineract.id,
+                fineractSavingsAccountId: savings.id,
                 status: 'COMPLETED',
               },
             },
@@ -1287,7 +1315,7 @@ export class AuthService {
 
   private async registrationResponse(user: UserDocument) {
     return {
-      ...(await this.safeUser(user, true, false)),
+      ...(await this.safeUser(user, true, true)),
       createdAt: user.createdAt,
     };
   }

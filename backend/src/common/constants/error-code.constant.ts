@@ -41,6 +41,15 @@ export const ErrorCode = {
   BANK_ACCOUNT_ACTIVATION_FAILED: 'BANK_ACCOUNT_ACTIVATION_FAILED',
   BANK_SAVINGS_PRODUCT_NOT_FOUND: 'BANK_SAVINGS_PRODUCT_NOT_FOUND',
   BANK_ACCOUNT_RECONCILIATION_REQUIRED: 'BANK_ACCOUNT_RECONCILIATION_REQUIRED',
+  SAVINGS_ACCOUNT_NOT_FOUND: 'SAVINGS_ACCOUNT_NOT_FOUND',
+  SAVINGS_ACCOUNT_NOT_ACTIVE: 'SAVINGS_ACCOUNT_NOT_ACTIVE',
+  INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
+  INVALID_PAYMENT_SOURCE: 'INVALID_PAYMENT_SOURCE',
+  SETTLEMENT_ACCOUNT_NOT_CONFIGURED: 'SETTLEMENT_ACCOUNT_NOT_CONFIGURED',
+  FINANCIAL_TRANSFER_FAILED: 'FINANCIAL_TRANSFER_FAILED',
+  FINANCIAL_TRANSFER_PENDING_RECONCILIATION:
+    'FINANCIAL_TRANSFER_PENDING_RECONCILIATION',
+  FINANCIAL_MOVEMENT_NOT_FOUND: 'FINANCIAL_MOVEMENT_NOT_FOUND',
   TEST_OTP_DISABLED: 'TEST_OTP_DISABLED',
   INVALID_OTP: 'INVALID_OTP',
   EKYC_PROVIDER_REJECTED: 'EKYC_PROVIDER_REJECTED',
@@ -87,6 +96,7 @@ export const ErrorCode = {
   LOAN_NOT_FUNDED: 'LOAN_NOT_FUNDED',
   LOAN_NOT_ACTIVE: 'LOAN_NOT_ACTIVE',
   LOAN_NOT_PROVISIONED: 'LOAN_NOT_PROVISIONED',
+  LOAN_NOT_READY_FOR_DISBURSEMENT: 'LOAN_NOT_READY_FOR_DISBURSEMENT',
   LOAN_RECEIVING_ACCOUNT_INVALID: 'LOAN_RECEIVING_ACCOUNT_INVALID',
   LOAN_SUBMISSION_FAILED: 'LOAN_SUBMISSION_FAILED',
   LOAN_NOT_REVIEWABLE: 'LOAN_NOT_REVIEWABLE',
@@ -353,6 +363,46 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
     'Cần đồng bộ lại tài khoản ngân hàng với Core Banking',
     HttpStatus.SERVICE_UNAVAILABLE,
   ),
+  SAVINGS_ACCOUNT_NOT_FOUND: definition(
+    ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND,
+    'Savings account was not found',
+    HttpStatus.BAD_REQUEST,
+  ),
+  SAVINGS_ACCOUNT_NOT_ACTIVE: definition(
+    ErrorCode.SAVINGS_ACCOUNT_NOT_ACTIVE,
+    'Savings account is not active',
+    HttpStatus.BAD_REQUEST,
+  ),
+  INSUFFICIENT_FUNDS: definition(
+    ErrorCode.INSUFFICIENT_FUNDS,
+    'Insufficient available funds',
+    HttpStatus.BAD_REQUEST,
+  ),
+  INVALID_PAYMENT_SOURCE: definition(
+    ErrorCode.INVALID_PAYMENT_SOURCE,
+    'Payment source is invalid',
+    HttpStatus.BAD_REQUEST,
+  ),
+  SETTLEMENT_ACCOUNT_NOT_CONFIGURED: definition(
+    ErrorCode.SETTLEMENT_ACCOUNT_NOT_CONFIGURED,
+    'Settlement account is not configured',
+    HttpStatus.SERVICE_UNAVAILABLE,
+  ),
+  FINANCIAL_TRANSFER_FAILED: definition(
+    ErrorCode.FINANCIAL_TRANSFER_FAILED,
+    'Financial transfer failed',
+    HttpStatus.SERVICE_UNAVAILABLE,
+  ),
+  FINANCIAL_TRANSFER_PENDING_RECONCILIATION: definition(
+    ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+    'Financial transfer requires reconciliation before retry',
+    HttpStatus.SERVICE_UNAVAILABLE,
+  ),
+  FINANCIAL_MOVEMENT_NOT_FOUND: definition(
+    ErrorCode.FINANCIAL_MOVEMENT_NOT_FOUND,
+    'Financial movement was not found',
+    HttpStatus.NOT_FOUND,
+  ),
   TEST_OTP_DISABLED: definition(
     ErrorCode.TEST_OTP_DISABLED,
     'Test registration OTP is disabled in production',
@@ -571,6 +621,11 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   LOAN_NOT_PROVISIONED: definition(
     ErrorCode.LOAN_NOT_PROVISIONED,
     'Loan is not provisioned in core banking.',
+    HttpStatus.BAD_REQUEST,
+  ),
+  LOAN_NOT_READY_FOR_DISBURSEMENT: definition(
+    ErrorCode.LOAN_NOT_READY_FOR_DISBURSEMENT,
+    'Loan is not ready for financial disbursement',
     HttpStatus.BAD_REQUEST,
   ),
   LOAN_RECEIVING_ACCOUNT_INVALID: definition(

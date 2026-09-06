@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
@@ -9,8 +10,11 @@ import {
   FineractClientApi,
   FineractCharge,
   FineractLoanProduct,
+  FineractLoanProductCharge,
   FineractSavingsAccount,
   FineractSavingsProduct,
+  FineractSavingsTransferInput,
+  FineractSavingsTransferResult,
   IdentityProviderClient,
   IdentityTokenSet,
   IdentityUser,
@@ -65,6 +69,153 @@ export class DevelopmentIdentityProviderClient implements IdentityProviderClient
   }
 }
 
+const DEVELOPMENT_LOAN_PRODUCT_CHARGE: FineractLoanProductCharge = {
+  id: 1,
+  name: 'P2P Platform Service Fee',
+  amount: 1,
+  currency: { code: 'VND' },
+  penalty: false,
+  chargeTimeType: {
+    id: 1,
+    code: 'chargeTimeType.disbursement',
+    value: 'Disbursement',
+  },
+  chargeCalculationType: {
+    id: 2,
+    code: 'chargeCalculationType.percent.of.amount',
+    value: 'Percentage of amount',
+  },
+  chargePaymentMode: { id: 0, code: 'chargepaymentmode.regular' },
+};
+
+const DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS = [
+  {
+    id: 1,
+    name: 'P2P Consumer Loan',
+    shortName: 'P2PC',
+    description: 'Flexible personal consumer loan for P2P lending',
+    principal: 20_000_000,
+    minPrincipal: 100_000,
+    maxPrincipal: 100_000_000,
+    numberOfRepayments: 12,
+    minNumberOfRepayments: 3,
+    maxNumberOfRepayments: 60,
+    interestRatePerPeriod: 1.5,
+    minInterestRatePerPeriod: 0.5,
+    maxInterestRatePerPeriod: 3.0,
+  },
+  {
+    id: 2,
+    name: 'P2P Salary Loan',
+    shortName: 'P2PS',
+    description: 'Unsecured salary-based personal loan',
+    principal: 30_000_000,
+    minPrincipal: 5_000_000,
+    maxPrincipal: 200_000_000,
+    numberOfRepayments: 12,
+    minNumberOfRepayments: 3,
+    maxNumberOfRepayments: 84,
+    interestRatePerPeriod: 1.2,
+    minInterestRatePerPeriod: 0.4,
+    maxInterestRatePerPeriod: 2.5,
+  },
+  {
+    id: 3,
+    name: 'P2P Home Loan',
+    shortName: 'P2PH',
+    description: 'Long-term housing purchase, construction, or renovation loan',
+    principal: 500_000_000,
+    minPrincipal: 100_000_000,
+    maxPrincipal: 5_000_000_000,
+    numberOfRepayments: 60,
+    minNumberOfRepayments: 12,
+    maxNumberOfRepayments: 360,
+    interestRatePerPeriod: 0.7,
+    minInterestRatePerPeriod: 0.4,
+    maxInterestRatePerPeriod: 1.2,
+  },
+  {
+    id: 4,
+    name: 'P2P Auto Loan',
+    shortName: 'P2PA',
+    description: 'Vehicle purchase financing',
+    principal: 300_000_000,
+    minPrincipal: 50_000_000,
+    maxPrincipal: 3_000_000_000,
+    numberOfRepayments: 36,
+    minNumberOfRepayments: 6,
+    maxNumberOfRepayments: 96,
+    interestRatePerPeriod: 0.8,
+    minInterestRatePerPeriod: 0.5,
+    maxInterestRatePerPeriod: 1.5,
+  },
+  {
+    id: 5,
+    name: 'P2P Business Loan',
+    shortName: 'P2PB',
+    description: 'Small business financing via P2P marketplace',
+    principal: 100_000_000,
+    minPrincipal: 20_000_000,
+    maxPrincipal: 500_000_000,
+    numberOfRepayments: 12,
+    minNumberOfRepayments: 6,
+    maxNumberOfRepayments: 60,
+    interestRatePerPeriod: 2.0,
+    minInterestRatePerPeriod: 0.8,
+    maxInterestRatePerPeriod: 4.0,
+  },
+] as const;
+
+function createDevelopmentLoanProduct(
+  definition: (typeof DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS)[number],
+): FineractLoanProduct {
+  return {
+    ...definition,
+    currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
+    repaymentEvery: 1,
+    repaymentFrequencyType: {
+      id: 2,
+      code: 'repaymentFrequency.periodMonths',
+      value: 'Months',
+    },
+    interestRateFrequencyType: {
+      id: 2,
+      code: 'interestRateFrequency.periodMonths',
+      value: 'Per Month',
+    },
+    amortizationType: {
+      id: 1,
+      code: 'amortizationType.equal.installments',
+      value: 'Equal installments',
+    },
+    interestType: {
+      id: 0,
+      code: 'interestType.declining.balance',
+      value: 'Declining Balance',
+    },
+    interestCalculationPeriodType: {
+      id: 1,
+      code: 'interestCalculationPeriodType.same.as.repayment.period',
+      value: 'Same as repayment period',
+    },
+    transactionProcessingStrategyCode: 'mifos-standard-strategy',
+    charges: [
+      {
+        ...DEVELOPMENT_LOAN_PRODUCT_CHARGE,
+        currency: { ...DEVELOPMENT_LOAN_PRODUCT_CHARGE.currency },
+        chargeTimeType: { ...DEVELOPMENT_LOAN_PRODUCT_CHARGE.chargeTimeType },
+        chargeCalculationType: {
+          ...DEVELOPMENT_LOAN_PRODUCT_CHARGE.chargeCalculationType,
+        },
+        chargePaymentMode: {
+          ...DEVELOPMENT_LOAN_PRODUCT_CHARGE.chargePaymentMode,
+        },
+      },
+    ],
+    status: 'loanProduct.active',
+  };
+}
+
 @Injectable()
 export class DevelopmentFineractClient implements FineractClientApi {
   private readonly clients = new Map<string, FineractClient>();
@@ -78,72 +229,23 @@ export class DevelopmentFineractClient implements FineractClientApi {
       shortName: 'HDBP',
     },
   ];
-  private readonly loanProducts: FineractLoanProduct[] = [
-    {
-      id: 999,
-      name: 'Dev Mock Loan Product',
-      shortName: 'MOCK',
-      description: 'Generic mock product for isolated DEV mode',
-      currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
-      principal: 10000000,
-      minPrincipal: 1000000,
-      maxPrincipal: 1000000000,
-      numberOfRepayments: 12,
-      minNumberOfRepayments: 1,
-      maxNumberOfRepayments: 120,
-      repaymentEvery: 1,
-      repaymentFrequencyType: {
-        id: 2,
-        code: 'repaymentFrequency.periodMonths',
-        value: 'Months',
-      },
-      interestRatePerPeriod: 1.5,
-      minInterestRatePerPeriod: 0.1,
-      maxInterestRatePerPeriod: 10.0,
-      interestRateFrequencyType: {
-        id: 2,
-        code: 'interestRateFrequency.periodMonths',
-        value: 'Per Month',
-      },
-      amortizationType: {
-        id: 1,
-        code: 'amortizationType.equal.installments',
-        value: 'Equal installments',
-      },
-      interestType: {
-        id: 0,
-        code: 'interestType.declining.balance',
-        value: 'Declining Balance',
-      },
-      interestCalculationPeriodType: {
-        id: 1,
-        code: 'interestCalculationPeriodType.same.as.repayment.period',
-        value: 'Same as repayment period',
-      },
-      transactionProcessingStrategyCode: 'mifos-standard-strategy',
-      charges: [
-        {
-          id: 1,
-          name: 'P2P Platform Service Fee',
-          amount: 1,
-          currency: { code: 'VND' },
-          penalty: false,
-          chargeTimeType: {
-            id: 1,
-            code: 'chargeTimeType.disbursement',
-            value: 'Disbursement',
-          },
-          chargeCalculationType: {
-            id: 2,
-            code: 'chargeCalculationType.percent.of.amount',
-            value: 'Percentage of amount',
-          },
-          chargePaymentMode: { id: 0, code: 'chargepaymentmode.regular' },
-        },
-      ],
-      status: 'loanProduct.active',
-    },
-  ];
+  private readonly transfers = new Map<string, FineractSavingsTransferResult>();
+
+  constructor(@Optional() private readonly config?: ConfigService) {
+    this.savingsAccounts.set('settlement:dev-hdbp-vnd', {
+      accountNo: 'DEV-SETTLEMENT',
+      active: true,
+      availableBalance: 0,
+      balance: 0,
+      clientId: 'dev-settlement-client',
+      currencyCode: 'VND',
+      id: 'dev-settlement-savings',
+      productId: 'dev-hdbp-vnd',
+      status: 'ACTIVE',
+    });
+  }
+  private readonly loanProducts: FineractLoanProduct[] =
+    DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS.map(createDevelopmentLoanProduct);
 
   activateClient(clientId: string): Promise<FineractClient> {
     for (const [externalId, client] of this.clients) {
@@ -165,16 +267,18 @@ export class DevelopmentFineractClient implements FineractClientApi {
   createSavingsAccount(input: {
     clientId: string;
     productId: string;
+    initialBalance?: number;
   }): Promise<FineractSavingsAccount> {
     const key = `${input.clientId}:${input.productId}`;
     const existing = this.savingsAccounts.get(key);
     if (existing) return Promise.resolve(existing);
 
+    const configuredBalance = input.initialBalance ?? this.developmentOpeningBalance();
     const account = {
       accountNo: `000000${this.savingsAccounts.size + 1}`,
       active: false,
-      availableBalance: 0,
-      balance: 0,
+      availableBalance: configuredBalance,
+      balance: configuredBalance,
       clientId: input.clientId,
       currencyCode: 'VND',
       id: `dev-savings-${randomUUID()}`,
@@ -254,6 +358,63 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return active;
   }
 
+  async transferSavingsFunds(
+    input: FineractSavingsTransferInput,
+  ): Promise<FineractSavingsTransferResult> {
+    const existing = this.transfers.get(input.externalReference);
+    if (existing) return existing;
+
+    const from = await this.getSavingsAccount(input.fromSavingsAccountId);
+    const to = await this.getSavingsAccount(input.toSavingsAccountId);
+    if (!from || !to) {
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    }
+    if (from.active !== true || to.active !== true) {
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_ACTIVE);
+    }
+    if (from.currencyCode !== to.currencyCode) {
+      throw new AppException(ErrorCode.INVALID_PAYMENT_SOURCE);
+    }
+    if ((from.availableBalance ?? 0) < input.amount) {
+      throw new AppException(ErrorCode.INSUFFICIENT_FUNDS);
+    }
+
+    const updatedFrom = {
+      ...from,
+      availableBalance: (from.availableBalance ?? 0) - input.amount,
+      balance: (from.balance ?? 0) - input.amount,
+    };
+    const updatedTo = {
+      ...to,
+      availableBalance: (to.availableBalance ?? 0) + input.amount,
+      balance: (to.balance ?? 0) + input.amount,
+    };
+    this.replaceSavingsAccount(updatedFrom);
+    this.replaceSavingsAccount(updatedTo);
+
+    const result = {
+      providerReference: `dev-transfer-${randomUUID()}`,
+      transactionId: input.externalReference,
+    };
+    this.transfers.set(input.externalReference, result);
+    return result;
+  }
+
+  findSavingsTransfer(
+    input: Pick<
+      FineractSavingsTransferInput,
+      | 'fromSavingsAccountId'
+      | 'toSavingsAccountId'
+      | 'amount'
+      | 'externalReference'
+    >,
+  ): Promise<FineractSavingsTransferResult | null> {
+    void input.fromSavingsAccountId;
+    void input.toSavingsAccountId;
+    void input.amount;
+    return Promise.resolve(this.transfers.get(input.externalReference) ?? null);
+  }
+
   getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null> {
     for (const account of this.savingsAccounts.values()) {
       if (account.id === accountId) return Promise.resolve(account);
@@ -287,6 +448,14 @@ export class DevelopmentFineractClient implements FineractClientApi {
     }
   }
 
+  private developmentOpeningBalance(): number {
+    const configured = Number(
+      this.config?.get<string>('integrations.devDefaultSavingsBalance') ??
+        100_000_000,
+    );
+    return Number.isFinite(configured) && configured >= 0 ? configured : 0;
+  }
+
   listLoanProducts(): Promise<FineractLoanProduct[]> {
     return Promise.resolve(this.loanProducts);
   }
@@ -307,8 +476,56 @@ export class DevelopmentFineractClient implements FineractClientApi {
   }
 
   async calculateLoanSchedule(input: any): Promise<any> {
+    const principal = Number(input.principal ?? 0);
+    const numberOfRepayments = Math.max(
+      1,
+      Math.trunc(Number(input.numberOfRepayments ?? input.loanTermFrequency ?? 1)),
+    );
+    const repaymentEvery = Math.max(1, Math.trunc(Number(input.repaymentEvery ?? 1)));
+    const monthlyRate = Number(input.interestRatePerPeriod ?? 0) / 100;
+    const periodicPayment =
+      monthlyRate === 0
+        ? principal / numberOfRepayments
+        : (principal * monthlyRate * (1 + monthlyRate) ** numberOfRepayments) /
+          ((1 + monthlyRate) ** numberOfRepayments - 1);
+    const requestedStartDate = new Date(
+      `${input.expectedDisbursementDate ?? new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+    );
+    const startDate = Number.isNaN(requestedStartDate.getTime())
+      ? new Date()
+      : requestedStartDate;
+    let outstanding = principal;
+    const periods = Array.from({ length: numberOfRepayments }, (_, index) => {
+      const interestDue = this.roundCurrency(outstanding * monthlyRate);
+      const principalDue =
+        index === numberOfRepayments - 1
+          ? this.roundCurrency(outstanding)
+          : this.roundCurrency(periodicPayment - interestDue);
+      const totalDueForPeriod = this.roundCurrency(principalDue + interestDue);
+      const closingPrincipal = this.roundCurrency(
+        Math.max(0, outstanding - principalDue),
+      );
+      const dueDate = this.addMonths(startDate, (index + 1) * repaymentEvery);
+      outstanding = closingPrincipal;
+      return {
+        period: index + 1,
+        dueDate: [
+          dueDate.getUTCFullYear(),
+          dueDate.getUTCMonth() + 1,
+          dueDate.getUTCDate(),
+        ],
+        principalDue,
+        interestDue,
+        totalDueForPeriod,
+        totalOutstandingForPeriod: closingPrincipal,
+      };
+    });
     const fee = (input.charges ?? []).reduce((total: number, charge: any) => {
-      if (Number(charge.chargeCalculationType) === 2) {
+      const chargeCalculationType =
+        typeof charge.chargeCalculationType === 'object'
+          ? Number(charge.chargeCalculationType?.id)
+          : Number(charge.chargeCalculationType);
+      if (chargeCalculationType === 2) {
         return (
           total +
           (Number(input.principal || 0) * Number(charge.amount || 0)) / 100
@@ -316,13 +533,35 @@ export class DevelopmentFineractClient implements FineractClientApi {
       }
       return total + Number(charge.amount || 0);
     }, 0);
+    const totalInterest = this.roundCurrency(
+      periods.reduce((total, period) => total + period.interestDue, 0),
+    );
+    const totalFee = this.roundCurrency(fee);
     return {
-      totalPrincipalExpected: input.principal,
-      totalInterestCharged: 0,
-      totalFeeChargesCharged: fee,
-      totalRepaymentExpected: input.principal + fee,
-      periods: [],
+      totalPrincipalExpected: principal,
+      totalInterestCharged: totalInterest,
+      totalFeeChargesCharged: totalFee,
+      totalFeeChargesDue: totalFee,
+      totalRepaymentExpected: this.roundCurrency(
+        principal + totalInterest + totalFee,
+      ),
+      periods,
     };
+  }
+
+  private roundCurrency(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
+  }
+
+  private addMonths(date: Date, months: number): Date {
+    const target = new Date(
+      Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1),
+    );
+    const lastDay = new Date(
+      Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    target.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+    return target;
   }
 
   private readonly loans = new Map<string, any>();

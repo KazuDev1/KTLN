@@ -78,6 +78,22 @@ function getInterestSliderStep(min: number, max: number) {
   return max > min ? 0.01 : 0.1;
 }
 
+function getFrequencyKey(
+  value: string | undefined,
+  plural: boolean,
+): 'month' | 'months' | 'year' | 'years' | 'week' | 'weeks' | 'day' | 'days' {
+  const normalized = (value ?? '')
+    .trim()
+    .toLowerCase()
+    .replaceAll(' ', '')
+    .replaceAll('_', '')
+    .replaceAll('-', '');
+  if (normalized.includes('year')) return plural ? 'years' : 'year';
+  if (normalized.includes('week')) return plural ? 'weeks' : 'week';
+  if (normalized.includes('day')) return plural ? 'days' : 'day';
+  return plural ? 'months' : 'month';
+}
+
 function formatEligibilityReason(reason: string): string {
   if (ELIGIBILITY_REASON_MAP[reason]) {
     return ELIGIBILITY_REASON_MAP[reason];
@@ -460,21 +476,24 @@ export function LoanApplyScreen() {
         <ScrollView
           contentContainerStyle={{
             alignItems: 'center',
-            paddingBottom: (insets?.bottom || 0) + 40,
+            paddingBottom: (insets?.bottom || 0) + 24,
             paddingHorizontal: 12,
-            paddingTop: 10,
+            paddingTop: 8,
           }}
+          decelerationRate="normal"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+          <View style={{ width: '100%', maxWidth: 440, gap: 8 }}>
             {productResource.data.map((p) => {
               const nameKey = `finance.loanProducts.${p.shortName}.name` as any;
               const descKey = `finance.loanProducts.${p.shortName}.description` as any;
               const localizedName = t(nameKey) === nameKey ? p.name : t(nameKey);
               const localizedDesc = t(descKey) === descKey ? (p.description || p.shortName) : t(descKey);
               
-              const freq = (p.interestFrequencyType === 'Months' || p.interestFrequencyType === 'MONTHS' || p.interestFrequencyType === 'Per month') ? 'month' : (p.interestFrequencyType?.toLowerCase() || 'month');
-              const termFreq = (p.termFrequencyType === 'Months' || p.termFrequencyType === 'MONTHS' || p.termFrequencyType === 'Per month') ? 'months' : (p.termFrequencyType?.toLowerCase() || 'months');
+              const freq = getFrequencyKey(p.interestFrequencyType, false);
+              const termFreq = getFrequencyKey(p.termFrequencyType, true);
 
               return (
               <View
@@ -482,60 +501,99 @@ export function LoanApplyScreen() {
                 style={{
                   backgroundColor: theme.input,
                   borderColor: theme.border,
-                  borderRadius: 16,
+                  borderRadius: 12,
                   borderWidth: 1,
-                  padding: 14,
-                  gap: 12,
+                  padding: 10,
+                  gap: 8,
                   width: '100%',
                 }}
               >
-                <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-                  <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, padding: 8 }}>
-                    <CircleDollarSign color="#2563EB" size={22} />
+                {/* Hàng trên: Icon + Tên gói + Badge trạng thái */}
+                <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+                  <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center' }}>
+                    <CircleDollarSign color="#2563EB" size={16} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: 15, fontWeight: '700' }} variant="bodyStrong">
+                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
                       {localizedName}
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 10.5, lineHeight: 14 }} variant="caption">
                       {localizedDesc}
+                    </AppText>
+                  </View>
+                  <View
+                    style={{
+                      backgroundColor: p.eligibleForProduct ? '#10B98115' : '#EF444415',
+                      borderColor: p.eligibleForProduct ? '#10B98135' : '#EF444435',
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      paddingHorizontal: 6,
+                      paddingVertical: 2,
+                    }}
+                  >
+                    <AppText
+                      style={{
+                        color: p.eligibleForProduct ? '#10B981' : '#EF4444',
+                        fontSize: 9.5,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {p.eligibleForProduct ? 'Khả dụng' : 'Chưa đạt'}
                     </AppText>
                   </View>
                 </View>
 
-                <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
-
-                <View style={{ flexDirection: 'column', gap: 12 }}>
+                {/* Khối thông tin chi tiết gói vay (không bị cắt chữ hay ...) */}
+                <View
+                  style={{
+                    backgroundColor: theme.surface,
+                    borderColor: `${theme.border}80`,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    gap: 6,
+                  }}
+                >
+                  {/* Hạn mức vay: Hiển thị trọn vẹn bề ngang */}
                   <View>
-                    <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 9, fontWeight: '600', letterSpacing: 0.3 }} variant="caption">
                       {t('finance.loanApply.limit' as any)}
                     </AppText>
-                    <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
+                    <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '800', marginTop: 1 }}>
                       {p.eligibleForProduct
                         ? `${formatVnd(p.effectiveMinPrincipal)} - ${formatVnd(p.effectiveMaxPrincipal)}`
                         : `${formatVnd(p.principal.min ?? p.effectiveMinPrincipal)} - ${formatVnd(p.principal.max ?? p.effectiveMaxPrincipal)}`}
                     </AppText>
                   </View>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                    <View style={{ flexBasis: '45%' }}>
-                      <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+
+                  <View style={{ backgroundColor: `${theme.border}60`, height: StyleSheet.hairlineWidth }} />
+
+                  {/* Lãi suất & Kỳ hạn: 2 cột rộng rãi, không bao giờ bị tràn dấu ... */}
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <View style={{ flex: 1.1, paddingRight: 6 }}>
+                      <AppText color="mutedForeground" style={{ fontSize: 9, fontWeight: '600' }} variant="caption">
                         {t('finance.loanApply.interestRate' as any)}
                       </AppText>
-                      <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
-                        {p.interest.min}% - {p.interest.max}% / {t(`finance.loanApply.frequency.${freq}` as any)}
+                      <AppText style={{ color: theme.foreground, fontSize: 11.5, fontWeight: '600', marginTop: 1 }}>
+                        {p.interest.min}% - {p.interest.max}%/{t(`finance.loanApply.frequency.${freq}` as any)}
                       </AppText>
                     </View>
-                    <View style={{ flexBasis: '45%' }}>
-                      <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+
+                    <View style={{ backgroundColor: `${theme.border}60`, height: 22, width: 1 }} />
+
+                    <View style={{ flex: 0.9, paddingLeft: 12 }}>
+                      <AppText color="mutedForeground" style={{ fontSize: 9, fontWeight: '600' }} variant="caption">
                         {t('finance.loanApply.term' as any)}
                       </AppText>
-                      <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 2 }}>
+                      <AppText style={{ color: theme.foreground, fontSize: 11.5, fontWeight: '600', marginTop: 1 }}>
                         {p.term.min} - {p.term.max} {t(`finance.loanApply.frequency.${termFreq}` as any)}
                       </AppText>
                     </View>
                   </View>
                 </View>
 
+                {/* Nút bấm chọn gói */}
                 <AppButton
                   disabled={!p.eligibleForProduct}
                   onPress={() => {
@@ -545,8 +603,15 @@ export function LoanApplyScreen() {
                     setTermMonths(String(p.term.default || p.term.min || ''));
                     setRequestedInterestRate(String(p.interest.default || p.interest.min || ''));
                   }}
-                  style={{ width: '100%' }}
-                  textStyle={{ fontSize: 13, fontWeight: '600' }}
+                  style={{
+                    borderRadius: 10,
+                    elevation: 0,
+                    height: 42,
+                    minHeight: 42,
+                    paddingHorizontal: 12,
+                    width: '100%',
+                  }}
+                  textStyle={{ fontSize: 13, fontWeight: '700' }}
                 >
                   {p.eligibleForProduct
                     ? t('finance.loanApply.chooseThisProduct' as any)
@@ -658,16 +723,16 @@ export function LoanApplyScreen() {
               value={amount}
             />
             <FormInput
-              helperText={`${t('finance.loanApply.form.termHelper' as any)}: ${selectedProduct.term.min} \u2013 ${selectedProduct.term.max} ${t(`finance.loanApply.frequency.${selectedProduct.termFrequencyType === 'Months' || selectedProduct.termFrequencyType === 'MONTHS' || selectedProduct.termFrequencyType === 'Per month' ? 'months' : (selectedProduct.termFrequencyType?.toLowerCase() || 'months')}` as any)}`}
+              helperText={`${t('finance.loanApply.form.termHelper' as any)}: ${selectedProduct.term.min} \u2013 ${selectedProduct.term.max} ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}`}
               keyboardType="numeric"
               label={t('finance.loanApply.form.term' as any)}
               onChangeText={(t: string) => setTermMonths(t.replace(/[^0-9]/g, ''))}
               placeholder="Nhập kỳ hạn"
               value={termMonths}
-              suffix={t(`finance.loanApply.frequency.${selectedProduct.termFrequencyType === 'Months' || selectedProduct.termFrequencyType === 'MONTHS' || selectedProduct.termFrequencyType === 'Per month' ? 'months' : (selectedProduct.termFrequencyType?.toLowerCase() || 'months')}` as any)}
+              suffix={t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}
             />
             <RangeSlider
-              formatValue={(value) => `${Math.round(value)} ${t(`finance.loanApply.frequency.${selectedProduct.termFrequencyType === 'Months' || selectedProduct.termFrequencyType === 'MONTHS' || selectedProduct.termFrequencyType === 'Per month' ? 'months' : (selectedProduct.termFrequencyType?.toLowerCase() || 'months')}` as any)}`}
+              formatValue={(value) => `${Math.round(value)} ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}`}
               hint={t('finance.loanApply.form.quickSelectHint' as any)}
               max={selectedProduct.term.max ?? selectedProduct.term.default}
               min={selectedProduct.term.min ?? selectedProduct.term.default}
@@ -676,13 +741,13 @@ export function LoanApplyScreen() {
               value={termMonths}
             />
             <FormInput
-              helperText={`${t('finance.loanApply.form.interestHelper' as any)}: ${selectedProduct.interest.min}% \u2013 ${selectedProduct.interest.max}% / ${t(`finance.loanApply.frequency.${selectedProduct.interestFrequencyType === 'Months' || selectedProduct.interestFrequencyType === 'MONTHS' || selectedProduct.interestFrequencyType === 'Per month' ? 'month' : (selectedProduct.interestFrequencyType?.toLowerCase() || 'month')}` as any)}`}
+              helperText={`${t('finance.loanApply.form.interestHelper' as any)}: ${selectedProduct.interest.min}% \u2013 ${selectedProduct.interest.max}% / ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.interestFrequencyType, false)}` as any)}`}
               keyboardType="numeric"
               label={t('finance.loanApply.form.interest' as any)}
               onChangeText={(t: string) => setRequestedInterestRate(t.replace(/[^0-9.]/g, ''))}
               placeholder="Nhập lãi suất"
               value={requestedInterestRate}
-              suffix={`% / ${t(`finance.loanApply.frequency.${selectedProduct.interestFrequencyType === 'Months' || selectedProduct.interestFrequencyType === 'MONTHS' || selectedProduct.interestFrequencyType === 'Per month' ? 'month' : (selectedProduct.interestFrequencyType?.toLowerCase() || 'month')}` as any)}`}
+              suffix={`% / ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.interestFrequencyType, false)}` as any)}`}
             />
             <RangeSlider
               formatValue={(value) => `${Number(value.toFixed(2))}%`}

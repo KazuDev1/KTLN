@@ -11,6 +11,8 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { AppException } from '@common/exceptions/app.exception';
+import { BankingService } from '@modules/banking/banking.service';
+import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 
 describe('InvestmentService', () => {
   let service: InvestmentService;
@@ -19,6 +21,8 @@ describe('InvestmentService', () => {
   let auditLogModel: any;
   let fineractService: any;
   let transactionsService: any;
+  let bankingService: any;
+  let financialMovementsService: any;
 
   beforeEach(async () => {
     investmentModel = {
@@ -36,6 +40,15 @@ describe('InvestmentService', () => {
       .fn()
       .mockImplementation(() => investmentInstance) as any;
     Object.assign(investmentConstructor, investmentModel);
+    const investmentFindOneExec = jest
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockImplementation(async () => investmentInstance);
+    investmentConstructor.findOne = jest.fn().mockReturnValue({
+      exec: investmentFindOneExec,
+      session: jest.fn().mockReturnThis(),
+    });
     investmentModel = investmentConstructor;
 
     loanModel = {
@@ -54,6 +67,26 @@ describe('InvestmentService', () => {
     fineractService = {
       findClient: jest.fn().mockResolvedValue({ id: 'fineract-client-1' }),
       verifySavingsAccountOwnership: jest.fn().mockResolvedValue(true),
+      getSavingsAccount: jest.fn().mockResolvedValue({
+        active: true,
+        clientId: 'fineract-client-1',
+        currencyCode: 'VND',
+        id: 'default-savings',
+        status: 'ACTIVE',
+        availableBalance: 1_000_000_000,
+      }),
+      getSettlementSavingsAccountId: jest.fn().mockReturnValue('settlement-1'),
+    };
+
+    bankingService = {
+      getDefaultBankAccount: jest.fn().mockResolvedValue({
+        id: 'default-savings',
+        status: 'ACTIVE',
+      }),
+    };
+    financialMovementsService = {
+      createPending: jest.fn().mockResolvedValue({ id: 'movement-1' }),
+      execute: jest.fn().mockResolvedValue({ completed: true }),
     };
 
     transactionsService = {
@@ -71,6 +104,11 @@ describe('InvestmentService', () => {
         { provide: getModelToken(AuditLog.name), useValue: auditLogModel },
         { provide: TransactionManagerService, useValue: transactionsService },
         { provide: FineractService, useValue: fineractService },
+        { provide: BankingService, useValue: bankingService },
+        {
+          provide: FinancialMovementService,
+          useValue: financialMovementsService,
+        },
       ],
     }).compile();
 
@@ -153,11 +191,28 @@ describe('InvestmentService', () => {
           status: 'FUNDING',
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(0),
+        })
+        .mockResolvedValueOnce({
+          _id: mongoLoanId,
+          id: publicLoanId,
+          borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(0),
+          reservedFundingAmount: toDecimal128(100000),
         });
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
         _id: mongoLoanId,
         id: publicLoanId,
         fundedAmount: toDecimal128(100000),
+        reservedFundingAmount: toDecimal128(100000),
+        status: 'FUNDING',
+      });
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: mongoLoanId,
+        id: publicLoanId,
+        fundedAmount: toDecimal128(100000),
+        reservedFundingAmount: toDecimal128(0),
         status: 'FUNDING',
       });
 
@@ -173,13 +228,23 @@ describe('InvestmentService', () => {
       expect(loanModel.findOne).toHaveBeenNthCalledWith(2, {
         id: publicLoanId,
       });
-      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
-        {
-          id: publicLoanId,
-          fundedAmount: toDecimal128(0),
-          status: 'FUNDING',
-        },
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledTimes(2);
+      expect(loanModel.findOneAndUpdate).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ id: publicLoanId, status: 'FUNDING' }),
+        expect.objectContaining({
+          $set: expect.objectContaining({
+            reservedFundingAmount: expect.any(Object),
+          }),
+        }),
         expect.any(Object),
+      );
+      expect(loanModel.findOneAndUpdate).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ id: publicLoanId, status: 'FUNDING' }),
+        expect.objectContaining({
+          $set: expect.objectContaining({ fundedAmount: toDecimal128(100000) }),
+        }),
         expect.any(Object),
       );
     });
@@ -201,12 +266,29 @@ describe('InvestmentService', () => {
           status: 'FUNDING',
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(0),
+        })
+        .mockResolvedValueOnce({
+          _id: loanId,
+          id: loanId,
+          borrowerId: borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(0),
+          reservedFundingAmount: toDecimal128(200000),
         });
 
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
         _id: loanId,
         id: loanId,
+        fundedAmount: toDecimal128(0),
+        reservedFundingAmount: toDecimal128(200000),
+        status: 'FUNDING',
+      });
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: loanId,
+        id: loanId,
         fundedAmount: toDecimal128(200000),
+        reservedFundingAmount: toDecimal128(0),
         status: 'FUNDING',
       });
 
@@ -216,9 +298,17 @@ describe('InvestmentService', () => {
       });
 
       expect(res).toBeDefined();
-      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledTimes(2);
+      expect(loanModel.findOneAndUpdate).toHaveBeenNthCalledWith(
+        2,
         expect.any(Object),
-        { $set: { fundedAmount: toDecimal128(200000), status: 'FUNDING' } },
+        {
+          $set: {
+            fundedAmount: toDecimal128(200000),
+            reservedFundingAmount: toDecimal128(0),
+            status: 'FUNDING',
+          },
+        },
         expect.any(Object),
       );
     });
@@ -240,12 +330,29 @@ describe('InvestmentService', () => {
           status: 'FUNDING',
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(800000),
+        })
+        .mockResolvedValueOnce({
+          _id: loanId,
+          id: loanId,
+          borrowerId: borrowerId,
+          status: 'FUNDING',
+          amount: toDecimal128(1000000),
+          fundedAmount: toDecimal128(800000),
+          reservedFundingAmount: toDecimal128(200000),
         });
 
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
         _id: loanId,
         id: loanId,
+        fundedAmount: toDecimal128(800000),
+        reservedFundingAmount: toDecimal128(200000),
+        status: 'FUNDING',
+      });
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: loanId,
+        id: loanId,
         fundedAmount: toDecimal128(1000000),
+        reservedFundingAmount: toDecimal128(0),
         status: 'FUNDED',
       });
 
@@ -255,9 +362,17 @@ describe('InvestmentService', () => {
       });
 
       expect(res).toBeDefined();
-      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledTimes(2);
+      expect(loanModel.findOneAndUpdate).toHaveBeenNthCalledWith(
+        2,
         expect.any(Object),
-        { $set: { fundedAmount: toDecimal128(1000000), status: 'FUNDED' } },
+        {
+          $set: {
+            fundedAmount: toDecimal128(1000000),
+            reservedFundingAmount: toDecimal128(0),
+            status: 'FUNDED',
+          },
+        },
         expect.any(Object),
       );
     });

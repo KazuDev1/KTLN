@@ -21,13 +21,10 @@ export class TransactionManagerService {
         return await callback(session);
       }
 
-      let result: T | undefined;
+      let result!: T;
       await session.withTransaction(async () => {
         result = await callback(session);
       });
-      if (result === undefined) {
-        throw new Error('MongoDB transaction completed without a result');
-      }
       return result;
     } finally {
       await session.endSession();

@@ -21,6 +21,7 @@
     "backfill:p2p-credit-scores": "ts-node -r tsconfig-paths/register scripts/backfill-p2p-credit-scores.ts",
     "keycloak:realm": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/keycloak/import-p2p-lending-realm.ps1",
     "db:reset-dev": "ts-node -r tsconfig-paths/register scripts/reset-dev-db.ts",
+    "dev:reset-test-data": "ts-node -r tsconfig-paths/register scripts/reset-and-seed-development.ts",
     "db:wipe": "ts-node -r tsconfig-paths/register scripts/wipe-all-data.ts",
     "dev:reset-all": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/reset-dev-environment.ps1",
     "start": "nest start",

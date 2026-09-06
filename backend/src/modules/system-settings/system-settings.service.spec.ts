@@ -90,7 +90,9 @@ describe('SystemSettingsService', () => {
     );
     expect(findOneAndUpdate).toHaveBeenCalledWith(
       { section: 'loan-risk' },
-      { $set: { value: { autoApprovalThreshold: 0.35 }, updatedBy: 'staff-1' } },
+      {
+        $set: { value: { autoApprovalThreshold: 0.35 }, updatedBy: 'staff-1' },
+      },
       expect.objectContaining({ new: true, upsert: true }),
     );
 

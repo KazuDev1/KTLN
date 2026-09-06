@@ -13,19 +13,6 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { typography } from '@/theme/tokens';
 
-const SKELETON_ACCOUNT: ApiBankAccount = {
-  id: 'skeleton',
-  bankCode: 'HDBANK',
-  bankName: 'HDBank',
-  accountNo: '00000018',
-  accountNoMasked: '00000018',
-  currency: 'VND',
-  status: 'ACTIVE',
-  isDefault: true,
-  availableBalance: 0,
-  simulated: true,
-};
-
 function accountStatusLabel(status: string, activeLabel: string) {
   return status.toUpperCase() === 'ACTIVE' ? activeLabel : status;
 }
@@ -109,7 +96,7 @@ function getUnmaskedAccountNo(account: ApiBankAccount): string {
   if (cleaned.length > 0) {
     return cleaned.length < 8 && !cleaned.startsWith('DEV-') ? cleaned.padStart(8, '0') : cleaned;
   }
-  return raw || '00000018';
+  return raw || '—';
 }
 
 function LinkedAccountCard({
@@ -459,16 +446,8 @@ export function LinkedBankAccountScreen() {
         <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
           {hasError ? <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} /> : null}
 
-          {/* Skeleton State when loading */}
-          {isDataLoading && !hasError ? (
-            <LinkedAccountCard
-              account={SKELETON_ACCOUNT}
-              isLoading={true}
-              onToggleBalance={() => setShowBalance((value) => !value)}
-              pulseAnim={pulseAnim}
-              showBalance={showBalance}
-            />
-          ) : null}
+          {/* Loading state intentionally contains no account or balance data. */}
+          {isDataLoading && !hasError ? <LoadingState /> : null}
 
           {/* Empty State Card */}
           {!isDataLoading && !hasError && linkedAccounts.length === 0 ? (

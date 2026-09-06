@@ -30,7 +30,11 @@ import {
 } from '@modules/loan/schemas/loan-supporting-document.schema';
 
 @Module({
-  controllers: [ContractController, ContractStaffController, InvestorContractController],
+  controllers: [
+    ContractController,
+    ContractStaffController,
+    InvestorContractController,
+  ],
   exports: [ContractService],
   imports: [
     DatabaseModule,

@@ -7,6 +7,7 @@ import { ScreenContainer } from '@/components/layouts/screen-container';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';
 
@@ -118,7 +119,7 @@ export function EmptyState({ title, message, actionLabel, onAction }: { title: s
 
 export function LoadingState({ label = 'Đang tải dữ liệu...' }: { label?: string }) {
   const theme = useTheme();
-  return <InfoCard style={styles.empty}><ActivityIndicator color={theme.primary} /><AppText color="mutedForeground" variant="body">{label}</AppText></InfoCard>;
+  return <InfoCard style={styles.empty}><IosSpokesSpinner color={theme.primary} size={32} /><AppText color="mutedForeground" variant="body">{label}</AppText></InfoCard>;
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {

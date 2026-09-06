@@ -141,9 +141,9 @@ export function InvestAmountScreen() {
   };
 
   const quickChips = [
-    { label: '+500K', action: () => handleAddQuick(500_000) },
-    { label: '+1M', action: () => handleAddQuick(1_000_000) },
-    { label: '+2M', action: () => handleAddQuick(2_000_000) },
+    { label: '+500.000', action: () => handleAddQuick(500_000) },
+    { label: '+1.000.000', action: () => handleAddQuick(1_000_000) },
+    { label: '+2.000.000', action: () => handleAddQuick(2_000_000) },
     { label: 'Tối đa', action: handleSetMax },
   ];
 
@@ -182,7 +182,7 @@ export function InvestAmountScreen() {
           <View style={[styles.loanCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.loanCardHeader}>
               <View style={{ flex: 1, marginRight: 8 }}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>MỤC ĐÍCH VAY</AppText>
+                <AppText style={[styles.purposeLabel, { color: theme.foreground }]}>MỤC ĐÍCH VAY</AppText>
                 <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
                   {purpose}
                 </AppText>
@@ -251,7 +251,7 @@ export function InvestAmountScreen() {
           <View style={[styles.selectorCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.selectorHeader}>
               <AppText style={[styles.selectorTitle, { color: theme.foreground }]}>
-                Nhập số tiền đầu tư
+                NHẬP SỐ TIỀN ĐẦU TƯ
               </AppText>
               <View style={styles.walletBadge}>
                 <Wallet color={theme.success} size={11} />
@@ -297,7 +297,7 @@ export function InvestAmountScreen() {
                     onPress={handleClear}
                     style={styles.clearButton}
                   >
-                    <CircleX color={theme.mutedForeground} size={18} />
+                    <CircleX color={theme.mutedForeground} size={16} />
                   </TouchableOpacity>
                 ) : null}
 
@@ -332,6 +332,7 @@ export function InvestAmountScreen() {
                   ]}
                 >
                   <AppText
+                    numberOfLines={1}
                     style={[
                       styles.quickChipText,
                       {
@@ -366,27 +367,18 @@ export function InvestAmountScreen() {
               </AppText>
             </View>
           </View>
+
+          {/* Nút Tiếp tục ngay dưới thẻ tóm tắt */}
+          <AppButton
+            disabled={!isValid}
+            onPress={handleContinue}
+            style={styles.continueButton}
+            textStyle={styles.continueButtonText}
+          >
+            Tiếp tục bước 2
+          </AppButton>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <View
-        style={[
-          styles.bottomBar,
-          {
-            backgroundColor: theme.surface,
-            borderTopColor: theme.border,
-            paddingBottom: Math.max(insets.bottom, 12),
-          },
-        ]}
-      >
-        <AppButton
-          disabled={!isValid}
-          onPress={handleContinue}
-          style={styles.continueButton}
-        >
-          Tiếp tục bước 2
-        </AppButton>
-      </View>
     </View>
   );
 }
@@ -398,7 +390,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 12,
     gap: 12,
-    paddingBottom: 20,
+    paddingBottom: 28,
   },
   loanCard: {
     borderRadius: 12,
@@ -415,6 +407,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
+  purposeLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    textTransform: 'uppercase',
+    marginBottom: 1,
+  },
   microLabel: {
     fontSize: 8.5,
     fontWeight: '600',
@@ -422,7 +421,7 @@ const styles = StyleSheet.create({
     marginBottom: 1,
   },
   purposeTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
@@ -494,9 +493,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   selectorTitle: {
-    fontSize: 13.5,
+    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: -0.1,
+    letterSpacing: 0.2,
+    textTransform: 'uppercase',
   },
   walletBadge: {
     flexDirection: 'row',
@@ -512,14 +512,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1.5,
     paddingHorizontal: 12,
-    paddingVertical: Platform.OS === 'ios' ? 10 : 4,
-    marginTop: 12,
+    paddingVertical: Platform.OS === 'ios' ? 8 : 4,
+    height: 44,
+    marginTop: 10,
   },
   textInput: {
     flex: 1,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.2,
     padding: 0,
   },
   inputAccessories: {
@@ -531,12 +532,12 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   currencyBadge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
   },
   currencyText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   messageContainer: {
@@ -561,19 +562,21 @@ const styles = StyleSheet.create({
   quickRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
     marginTop: 10,
   },
   quickChip: {
     flex: 1,
     paddingVertical: 7,
+    paddingHorizontal: 2,
     borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickChipText: {
-    fontSize: 11.5,
+    fontSize: 10.5,
+    letterSpacing: -0.2,
   },
   summaryCard: {
     borderRadius: 10,
@@ -598,15 +601,11 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
   },
-  bottomBar: {
-    borderTopWidth: 1,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-  },
   continueButton: {
-    height: 46,
-    borderRadius: 9,
+    height: 48,
+    borderRadius: 10,
     paddingHorizontal: 16,
+    marginTop: 6,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -614,5 +613,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 2.5,
     elevation: 2.5,
+  },
+  continueButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });

@@ -1,7 +1,7 @@
 import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { SubmitLoanDto } from './dto/submit-loan.dto';
 import { decimalToSafeNumber, toDecimal128 } from '@common/utils/decimal.util';
 import { Loan } from './schemas/loan.schema';
@@ -62,6 +62,8 @@ import { BorrowerCreditHistoryDerivationService } from './borrower-credit-histor
 import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import { LoanSupportingDocumentService } from './loan-supporting-document.service';
 import { SystemSettingsService } from '@modules/system-settings/system-settings.service';
+import { BankingService } from '@modules/banking/banking.service';
+import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 import { DEFAULT_AUTO_APPROVAL_THRESHOLD } from '@modules/system-settings/schemas/system-setting.schema';
 import {
   AI_INPUT_POLICY_VERSION,
@@ -243,6 +245,12 @@ export class LoanService {
     private readonly staffUsers?: Model<StaffUser>,
     @Optional()
     private readonly supportingDocuments?: LoanSupportingDocumentService,
+    @Optional()
+    @Inject(BankingService)
+    private readonly banking?: BankingService,
+    @Optional()
+    @Inject(FinancialMovementService)
+    private readonly financialMovements?: FinancialMovementService,
   ) {}
 
   /**
@@ -1885,8 +1893,14 @@ export class LoanService {
       });
   }
 
+  private async findLoanForCoreOperation(loanId: string) {
+    const publicLoan = await this.loans.findOne({ id: loanId }).exec();
+    if (publicLoan || !Types.ObjectId.isValid(loanId)) return publicLoan;
+    return this.loans.findOne({ _id: loanId }).exec();
+  }
+
   async provisionFineractLoan(loanId: string) {
-    const loan = await this.loans.findOne({ _id: loanId }).exec();
+    const loan = await this.findLoanForCoreOperation(loanId);
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
     if (loan.status !== 'FUNDED') {
@@ -1899,7 +1913,6 @@ export class LoanService {
       throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
 
-    // Contract must be ACTIVE
     const contract = await this.contracts
       .findOne({ loanId: String(loan.id), type: 'LOAN' })
       .exec();
@@ -1909,7 +1922,6 @@ export class LoanService {
       });
     }
 
-    // Idempotency check in our DB
     if (
       loan.fineractLoanId &&
       loan.fineractProvisioningStatus === 'PROVISIONED'
@@ -1922,7 +1934,7 @@ export class LoanService {
     const lockedLoan = await this.loans
       .findOneAndUpdate(
         {
-          _id: loanId,
+          id: loan.id,
           $or: [
             { fineractProvisioningStatus: null },
             { fineractProvisioningStatus: 'FAILED' },
@@ -1944,7 +1956,7 @@ export class LoanService {
 
     if (!lockedLoan) {
       // Either it was provisioned concurrently, or deleted, or actively PROVISIONING
-      const currentLoan = await this.loans.findOne({ _id: loanId }).exec();
+      const currentLoan = await this.loans.findOne({ id: loan.id }).exec();
       if (
         currentLoan &&
         currentLoan.fineractProvisioningStatus === 'PROVISIONED'
@@ -1964,7 +1976,6 @@ export class LoanService {
       });
     }
 
-    // Use lockedLoan for the rest of the flow
     const activeLoan = lockedLoan;
 
     // Resolve Fineract Client
@@ -1972,7 +1983,6 @@ export class LoanService {
       activeLoan.borrowerId,
     );
     if (!fineractClient) {
-      // Release lock
       activeLoan.fineractProvisioningStatus = 'FAILED';
       await activeLoan.save();
       throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND, {
@@ -1980,7 +1990,7 @@ export class LoanService {
       });
     }
 
-    const externalId = `p2p-loan-${String(activeLoan._id)}`;
+    const externalId = `p2p-loan-${String(activeLoan.id)}`;
 
     let coreLoanId: string;
     let coreLoanAccountNo: string;
@@ -1993,11 +2003,9 @@ export class LoanService {
       coreLoanId = String(existingFineractLoan.id);
       coreLoanAccountNo = existingFineractLoan.accountNo;
     } else {
-      // Fetch Product to get IDs for mapping enum codes, and validate terms
       const products = await this.fineract.listLoanProducts();
       const product = products.find((p) => p.id === activeLoan.loanProductId);
       if (!product) {
-        // Release lock
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
         throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
@@ -2023,7 +2031,6 @@ export class LoanService {
         product.amortizationType.code !== activeLoan.productAmortizationType ||
         product.interestType.code !== activeLoan.productInterestType
       ) {
-        // Release lock
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
         throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
@@ -2111,7 +2118,6 @@ export class LoanService {
       }
     }
 
-    // Persist Mapping
     activeLoan.fineractLoanId = coreLoanId;
     activeLoan.fineractLoanAccountNo = coreLoanAccountNo;
     activeLoan.fineractProvisioningStatus = 'PROVISIONED';
@@ -2139,7 +2145,7 @@ export class LoanService {
   }
 
   async disburseFineractLoan(loanId: string, staffUserId: string) {
-    const loan = await this.loans.findOne({ _id: loanId }).exec();
+    const loan = await this.findLoanForCoreOperation(loanId);
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
     if (loan.status !== 'FUNDED') {
@@ -2167,51 +2173,57 @@ export class LoanService {
       });
     }
 
-    if (loan.fineractDisbursementStatus === 'DISBURSED') {
-      return loan; // Idempotent
-    }
-
-    const staleThreshold = new Date(Date.now() - 60000);
-    const lockedLoan = await this.loans
-      .findOneAndUpdate(
-        {
-          _id: loanId,
-          $or: [
-            { fineractDisbursementStatus: null },
-            { fineractDisbursementStatus: 'FAILED' },
-            {
-              fineractDisbursementStatus: 'DISBURSING',
-              fineractDisbursementAttemptAt: { $lt: staleThreshold },
-            },
-          ],
-        },
-        {
-          $set: {
-            fineractDisbursementStatus: 'DISBURSING',
-            fineractDisbursementAttemptAt: new Date(),
+    const coreAlreadyDisbursed =
+      loan.fineractDisbursementStatus === 'DISBURSED';
+    let activeLoan = loan;
+    if (!coreAlreadyDisbursed) {
+      const staleThreshold = new Date(Date.now() - 60000);
+      const lockedLoan = await this.loans
+        .findOneAndUpdate(
+          {
+            id: loan.id,
+            $or: [
+              { fineractDisbursementStatus: null },
+              { fineractDisbursementStatus: 'FAILED' },
+              {
+                fineractDisbursementStatus: 'DISBURSING',
+                fineractDisbursementAttemptAt: { $lt: staleThreshold },
+              },
+            ],
           },
-        },
-        { new: true },
-      )
-      .exec();
+          {
+            $set: {
+              fineractDisbursementStatus: 'DISBURSING',
+              fineractDisbursementAttemptAt: new Date(),
+            },
+          },
+          { new: true },
+        )
+        .exec();
 
-    if (!lockedLoan) {
-      const currentLoan = await this.loans.findOne({ _id: loanId }).exec();
-      if (currentLoan && currentLoan.fineractDisbursementStatus === 'DISBURSED')
-        return currentLoan;
-      if (
-        currentLoan &&
-        currentLoan.fineractDisbursementStatus === 'DISBURSING'
-      ) {
-        throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-          message: 'Loan is currently being disbursed by another process',
-        });
+      if (!lockedLoan) {
+        const currentLoan = await this.loans.findOne({ id: loan.id }).exec();
+        if (
+          currentLoan &&
+          currentLoan.fineractDisbursementStatus === 'DISBURSED'
+        ) {
+          activeLoan = currentLoan;
+        } else if (
+          currentLoan &&
+          currentLoan.fineractDisbursementStatus === 'DISBURSING'
+        ) {
+          throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+            message: 'Loan is currently being disbursed by another process',
+          });
+        } else {
+          throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+            message: 'Loan cannot be disbursed due to invalid state',
+          });
+        }
+      } else {
+        activeLoan = lockedLoan;
       }
-      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-        message: 'Loan cannot be disbursed due to invalid state',
-      });
     }
-    const activeLoan = lockedLoan;
 
     if (activeLoan.receivingAccountId) {
       const client = await this.fineract.findClient(activeLoan.borrowerId);
@@ -2283,7 +2295,10 @@ export class LoanService {
     const nowStr = formatDate(new Date());
 
     try {
-      if (statusCode === 'loanStatusType.submitted.and.pending.approval') {
+      if (
+        !coreAlreadyDisbursed &&
+        statusCode === 'loanStatusType.submitted.and.pending.approval'
+      ) {
         await this.fineract.approveLoan(activeLoan.fineractLoanId!, {
           approvedLoanAmount: Number(activeLoan.amount.toString()),
           approvedOnDate: nowStr,
@@ -2304,11 +2319,10 @@ export class LoanService {
         ]);
       }
 
-      // Re-fetch status if we just approved, or proceed if already approved.
-      // Wait, we can just proceed because if it was 'submitted', we just approved it.
       if (
-        statusCode === 'loanStatusType.submitted.and.pending.approval' ||
-        statusCode === 'loanStatusType.approved'
+        !coreAlreadyDisbursed &&
+        (statusCode === 'loanStatusType.submitted.and.pending.approval' ||
+          statusCode === 'loanStatusType.approved')
       ) {
         await this.fineract.disburseLoan(activeLoan.fineractLoanId!, {
           transactionAmount: Number(activeLoan.amount.toString()),
@@ -2364,8 +2378,9 @@ export class LoanService {
       });
     }
 
-    activeLoan.status = 'ACTIVE';
     activeLoan.fineractDisbursementStatus = 'DISBURSED';
+    activeLoan.fineractPayoutStatus = 'PROCESSING';
+    activeLoan.fineractPayoutAttemptAt = new Date();
     const actualDisbursementParts =
       finalCoreLoan.timeline?.actualDisbursementDate;
     if (
@@ -2383,6 +2398,33 @@ export class LoanService {
     activeLoan.outstandingPrincipal = toDecimal128(
       finalCoreLoan.summary.principalOutstanding,
     );
+    await activeLoan.save();
+
+    try {
+      await this.payoutBorrowerSavings(activeLoan);
+    } catch (error: unknown) {
+      activeLoan.fineractPayoutStatus = 'FAILED';
+      await activeLoan.save();
+      await this.auditLogs.create([
+        {
+          action: 'LOAN_BORROWER_PAYOUT_FAILED',
+          actorUserId: staffUserId || 'SYSTEM',
+          result: 'FAILURE',
+          targetId: activeLoan.id,
+          targetType: 'LOAN',
+          metadata: {
+            errorCode:
+              error instanceof AppException
+                ? error.code
+                : ErrorCode.FINANCIAL_TRANSFER_FAILED,
+          },
+        },
+      ]);
+      throw error;
+    }
+
+    activeLoan.fineractPayoutStatus = 'COMPLETED';
+    activeLoan.status = 'ACTIVE';
     await activeLoan.save();
 
     await this.auditLogs.create([
@@ -2403,6 +2445,63 @@ export class LoanService {
     );
 
     return activeLoan;
+  }
+
+  async orchestrateFundedLoan(loanId: string, actorUserId = 'SYSTEM') {
+    const loan = await this.findLoanForCoreOperation(loanId);
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.status === 'ACTIVE' && loan.fineractPayoutStatus === 'COMPLETED') {
+      return loan;
+    }
+    if (loan.status !== 'FUNDED') {
+      throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
+    }
+
+    const contract = await this.contracts
+      .findOne({ loanId: String(loan.id), type: 'LOAN' })
+      .exec();
+    if (!contract || contract.status !== 'ACTIVE') {
+      return loan;
+    }
+
+    const provisioned = await this.provisionFineractLoan(String(loan.id));
+    return this.disburseFineractLoan(String(provisioned.id), actorUserId);
+  }
+
+  private async payoutBorrowerSavings(loan: Loan) {
+    if (!this.banking || !this.financialMovements) {
+      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
+    }
+
+    const target = loan.receivingAccountId
+      ? await this.fineract.getSavingsAccount(loan.receivingAccountId)
+      : await this.banking.getDefaultBankAccount(loan.borrowerId);
+    if (!target) throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    const targetIsActive =
+      ('active' in target && target.active === true) ||
+      target.status?.toUpperCase() === 'ACTIVE';
+    if (!targetIsActive) {
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_ACTIVE);
+    }
+
+    const movementKey = `loan-payout:${loan.id}`;
+    await this.financialMovements.createPending({
+      amount: decimalToSafeNumber(loan.amount),
+      currency: loan.currency ?? 'VND',
+      fromSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
+      fromUserId: null,
+      idempotencyKey: movementKey,
+      loanId: loan.id,
+      toSavingsAccountId: target.id,
+      toUserId: loan.borrowerId,
+      type: 'BORROWER_DISBURSEMENT',
+    });
+    const transfer = await this.financialMovements.execute(movementKey);
+    if (!transfer.completed) {
+      throw new AppException(
+        ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+      );
+    }
   }
 
   async listMine(
@@ -3477,13 +3576,14 @@ export class LoanService {
     const borrowerIds = [
       ...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean)),
     ];
-    const borrowers = borrowerIds.length > 0
-      ? await this.users
-          .find({ id: { $in: borrowerIds } })
-          .select('id fullName')
-          .lean()
-          .exec()
-      : [];
+    const borrowers =
+      borrowerIds.length > 0
+        ? await this.users
+            .find({ id: { $in: borrowerIds } })
+            .select('id fullName')
+            .lean()
+            .exec()
+        : [];
     const borrowerMap = new Map(borrowers.map((b) => [b.id, b.fullName]));
 
     return loans

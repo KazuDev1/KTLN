@@ -17,7 +17,6 @@ import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
 import { GradientHeader } from '@/features/finance/components/account-screens';
-import { useAuthStore } from '@/features/auth/stores/auth.store';
 import {
   financeApi,
   useFinanceResource,
@@ -39,28 +38,37 @@ export function InvestPaymentSourceScreen() {
   }>();
 
   const theme = useTheme();
-  const currentUser = useAuthStore((s) => s.currentUser);
-
   const investmentAmount = amountParam
     ? Math.max(0, Number(amountParam))
     : Math.max(1, Number(quantityParam) || 1) * UNIT_AMOUNT;
   const quantity = Math.max(1, Math.round(investmentAmount / UNIT_AMOUNT));
 
   // Lấy dữ liệu khoản vay từ API
-  const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
-  const currentLoan = useMemo(() => {
-    return resource.data?.find((item) => item.id === loanId) ?? null;
-  }, [resource.data, loanId]);
+  const accounts = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
+  const linkedAccounts = accounts.data?.accounts ?? [];
+  const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
+  const selectedAccount = useMemo(
+    () =>
+      linkedAccounts.find((account) => account.id === selectedWalletId) ??
+      linkedAccounts.find((account) => account.isDefault) ??
+      linkedAccounts[0] ??
+      null,
+    [linkedAccounts, selectedWalletId],
+  );
+  const [idempotencyKey] = useState(
+    () => `mobile-investment-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+  );
 
   // Ví thanh toán mặc định
-  const [selectedWalletId, setSelectedWalletId] = useState<string>('my_wallet_primary');
-  const walletBalance = 500000000; // 500.000.000 đ
-  const isSufficient = walletBalance >= investmentAmount;
-  const walletAccountNumber = currentUser?.phoneNumber
-    ? `000${currentUser.phoneNumber.slice(-6)}`
-    : '000000008';
+  const walletBalance = selectedAccount?.availableBalance ?? 0;
+  const isSufficient = Boolean(selectedAccount) && walletBalance >= investmentAmount;
+  const walletAccountNumber = selectedAccount?.accountNoMasked ?? 'Chưa có tài khoản';
 
   const handleContinue = () => {
+    if (!selectedAccount) {
+      Alert.alert('Chưa có tài khoản nguồn', 'Vui lòng liên kết tài khoản ngân hàng trước khi đầu tư.');
+      return;
+    }
     if (!isSufficient) {
       Alert.alert('Số dư không đủ', 'Số dư trong ví không đủ để thực hiện khoản đầu tư này.');
       return;
@@ -71,6 +79,8 @@ export function InvestPaymentSourceScreen() {
         loanId: loanId || '',
         quantity: String(quantity),
         amount: String(investmentAmount),
+        idempotencyKey,
+        sourceSavingsAccountId: selectedAccount.id,
       },
     });
   };
@@ -108,12 +118,12 @@ export function InvestPaymentSourceScreen() {
         {/* Thẻ chọn ví chính */}
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => setSelectedWalletId('my_wallet_primary')}
+          onPress={() => selectedAccount && setSelectedWalletId(selectedAccount.id)}
           style={[
             styles.walletCard,
             {
               backgroundColor: theme.surface,
-              borderColor: selectedWalletId === 'my_wallet_primary' ? theme.primary : theme.border,
+              borderColor: selectedAccount ? theme.primary : theme.border,
             },
           ]}
         >
@@ -124,7 +134,7 @@ export function InvestPaymentSourceScreen() {
             </View>
             <View>
               <AppText style={[styles.walletName, { color: theme.foreground }]}>
-                Ví chính (P2P Wallet)
+                {selectedAccount?.bankName ?? 'Ví chính (P2P Wallet)'}
               </AppText>
               <AppText style={[styles.walletAccount, { color: theme.mutedForeground }]}>
                 STK: {walletAccountNumber}
@@ -138,7 +148,7 @@ export function InvestPaymentSourceScreen() {
               <AppText style={[styles.balanceText, { color: theme.foreground }]}>
                 {formatVnd(walletBalance)}
               </AppText>
-              {selectedWalletId === 'my_wallet_primary' ? (
+              {selectedAccount ? (
                 <CheckCircle2 color="#10B981" fill="#10B981" size={16} />
               ) : null}
             </View>

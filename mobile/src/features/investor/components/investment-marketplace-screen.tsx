@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
@@ -23,6 +22,11 @@ import {
 
 import { AppText } from '@/components/ui/app-text';
 import { AppPagination } from '@/components/ui/app-pagination';
+import {
+  IosSpokesSpinner,
+  SmoothRefreshHeader,
+  SMOOTH_SCROLL_PROPS,
+} from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
@@ -306,7 +310,7 @@ export function InvestmentMarketplaceScreen() {
       {/* Danh sách khoản vay (tối đa 5 item / trang) */}
       {resource.loading && !resource.data ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator color={theme.primary} size="small" />
+          <IosSpokesSpinner color={theme.primary} size={32} />
           <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 12 }}>
             Đang tải cơ hội đầu tư...
           </AppText>
@@ -321,26 +325,32 @@ export function InvestmentMarketplaceScreen() {
         </View>
       ) : (
         <FlatList
+          {...SMOOTH_SCROLL_PROPS}
           contentContainerStyle={styles.listContent}
           data={paginatedLoans}
           keyExtractor={(item) => item.id}
+          ListHeaderComponent={<SmoothRefreshHeader refreshing={resource.loading} />}
           ListFooterComponent={
             <AppPagination
               currentPage={currentPage}
+              itemName="cơ hội"
               onPageChange={setCurrentPage}
+              pageSize={PAGE_SIZE}
+              totalItems={displayLoans.length}
               totalPages={totalPages}
             />
           }
           refreshControl={
             <RefreshControl
-              colors={[theme.primary]}
+              colors={['transparent']}
               onRefresh={resource.reload}
+              progressBackgroundColor="transparent"
+              progressViewOffset={-1000}
               refreshing={resource.loading}
-              tintColor={theme.primary}
+              tintColor="transparent"
             />
           }
           renderItem={renderLoanCard}
-          showsVerticalScrollIndicator={false}
         />
       )}
 

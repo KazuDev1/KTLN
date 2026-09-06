@@ -23,6 +23,8 @@ import { AppException } from '@common/exceptions/app.exception';
 import { Types } from 'mongoose';
 import { BorrowerCreditHistoryDerivationService } from './borrower-credit-history-derivation.service';
 import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
+import { BankingService } from '@modules/banking/banking.service';
+import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -38,6 +40,8 @@ describe('LoanService', () => {
   let creditScoreService: any;
   let creditHistoryService: any;
   let staffUserModel: any;
+  let bankingService: any;
+  let financialMovementsService: any;
 
   beforeEach(async () => {
     userModel = {
@@ -66,6 +70,25 @@ describe('LoanService', () => {
       listLoanProducts: jest.fn(),
       approveLoan: jest.fn(),
       disburseLoan: jest.fn(),
+      getSavingsAccount: jest.fn().mockResolvedValue({
+        active: true,
+        clientId: '100',
+        currencyCode: 'VND',
+        id: 'acc-1',
+        status: 'ACTIVE',
+      }),
+      getSettlementSavingsAccountId: jest.fn().mockReturnValue('settlement-1'),
+    };
+
+    bankingService = {
+      getDefaultBankAccount: jest.fn().mockResolvedValue({
+        id: 'acc-1',
+        status: 'ACTIVE',
+      }),
+    };
+    financialMovementsService = {
+      createPending: jest.fn().mockResolvedValue({ id: 'movement-1' }),
+      execute: jest.fn().mockResolvedValue({ completed: true }),
     };
 
     loanModel = {
@@ -177,6 +200,11 @@ describe('LoanService', () => {
           useValue: creditHistoryService,
         },
         { provide: getModelToken(StaffUser.name), useValue: staffUserModel },
+        { provide: BankingService, useValue: bankingService },
+        {
+          provide: FinancialMovementService,
+          useValue: financialMovementsService,
+        },
       ],
     }).compile();
 

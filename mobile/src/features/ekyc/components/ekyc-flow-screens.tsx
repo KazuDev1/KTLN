@@ -2,13 +2,14 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Camera, CheckCircle2, Fingerprint, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { InfoCard } from '@/components/finance/finance-ui';
 import { AppActionSheet } from '@/components/ui/app-action-sheet';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
+import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
 import { authService } from '@/features/auth/services/auth.service';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { ekycService, isLivenessVerified } from '@/features/ekyc/api/ekyc.api';
@@ -411,7 +412,7 @@ export function EkycOcrProcessingScreen() {
       title="Đang trích xuất thông tin AI"
     >
       <InfoCard>
-        <ActivityIndicator size="large" />
+        <IosSpokesSpinner size={40} />
         <AppText style={styles.center} variant="bodyStrong">
           Đang nhận diện AI OCR
         </AppText>
@@ -655,7 +656,7 @@ function OcrReviewForm({
 
       {extracting ? (
         <View style={{ marginVertical: 12, padding: 14, borderRadius: 10, backgroundColor: 'rgba(59,130,246,0.1)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <ActivityIndicator size="small" color={theme.primary} />
+          <IosSpokesSpinner size={22} color={theme.primary} />
           <AppText color="primary" style={{ fontSize: 12, fontWeight: '600', flex: 1 }} variant="caption">
             Đang nhận diện lại dữ liệu từ ảnh CCCD...
           </AppText>

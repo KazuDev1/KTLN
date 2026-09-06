@@ -91,4 +91,13 @@ export class StaffLoanController {
   ) {
     return this.service.openFunding(loanId, user.id);
   }
+
+  @Post(':id/financial-orchestration')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  orchestrateFinancialFlow(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+  ) {
+    return this.service.orchestrateFundedLoan(loanId, user.id);
+  }
 }

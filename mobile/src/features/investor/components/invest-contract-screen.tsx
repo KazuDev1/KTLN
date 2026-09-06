@@ -51,11 +51,15 @@ export function InvestContractScreen() {
     quantity: quantityParam,
     amount: amountParam,
     smartOtp = '610237',
+    idempotencyKey,
+    sourceSavingsAccountId,
   } = useLocalSearchParams<{
     loanId?: string;
     quantity?: string;
     amount?: string;
     smartOtp?: string;
+    idempotencyKey?: string;
+    sourceSavingsAccountId?: string;
   }>();
 
   const investmentAmount = amountParam
@@ -160,7 +164,14 @@ export function InvestContractScreen() {
     setActionInProgress(true);
     setActionError(null);
     try {
-      await financeApi.createInvestment(loanId || '', investmentAmount, smartOtp, method);
+      await financeApi.createInvestment(
+        loanId || '',
+        investmentAmount,
+        smartOtp,
+        method,
+        sourceSavingsAccountId,
+        idempotencyKey,
+      );
       setSignaturePadVisible(false);
       setSmartCaVisible(false);
       setIsSigned(true);
@@ -221,31 +232,31 @@ export function InvestContractScreen() {
 
           {/* Thẻ 2: Hợp đồng đầu tư */}
           <StyledCard
-            icon={<FileText color={theme.primary} size={22} />}
+            icon={<FileText color={theme.primary} size={20} />}
             subtitle="Phiên bản hợp đồng 1"
             title="Hợp đồng đầu tư"
           >
-            <View style={{ gap: 12, paddingVertical: 12 }}>
+            <View style={{ gap: 10, paddingVertical: 8 }}>
               {/* Trạng thái đã ký / chưa ký */}
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
                 {isSigned ? (
-                  <CircleCheck color={theme.success} size={18} />
+                  <CircleCheck color={theme.success} size={16} />
                 ) : (
-                  <LockKeyhole color={theme.warning} size={18} />
+                  <LockKeyhole color={theme.warning} size={16} />
                 )}
-                <AppText color={isSigned ? 'success' : 'mutedForeground'} variant="bodyStrong">
+                <AppText color={isSigned ? 'success' : 'mutedForeground'} style={{ fontSize: 12.5, fontWeight: '600' }} variant="bodyStrong">
                   {isSigned ? 'Đã ký — Hợp đồng đang hoạt động' : 'Chưa ký'}
                 </AppText>
               </View>
 
               {isSigned && signedAt ? (
-                <AppText color="mutedForeground" variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
                   Thời gian ký: {new Date(signedAt).toLocaleString('vi-VN')}
                 </AppText>
               ) : null}
 
               {isSigned ? (
-                <AppText color="mutedForeground" variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
                   Phương thức ký: {signatureMethod === 'HANDWRITTEN' ? 'Ký viết tay' : 'Ký số SmartCA'}
                 </AppText>
               ) : null}
@@ -258,8 +269,10 @@ export function InvestContractScreen() {
                   borderColor: theme.primary,
                   borderWidth: 1,
                   elevation: 0,
+                  height: 38,
+                  minHeight: 38,
                 }}
-                textStyle={{ color: theme.primary }}
+                textStyle={{ color: theme.primary, fontSize: 12.5 }}
               >
                 Xem hợp đồng
               </AppButton>
@@ -268,7 +281,8 @@ export function InvestContractScreen() {
               {isSigned ? (
                 <AppButton
                   onPress={() => router.replace('/portfolio')}
-                  style={{ marginTop: 4 }}
+                  style={{ marginTop: 2, height: 40, minHeight: 40 }}
+                  textStyle={{ fontSize: 12.5 }}
                 >
                   Xem danh mục đầu tư
                 </AppButton>
@@ -277,7 +291,7 @@ export function InvestContractScreen() {
               {/* Lựa chọn phương thức ký & nút ký */}
               {!isSigned ? (
                 <>
-                  <AppText variant="bodyStrong" style={{ marginTop: 6 }}>
+                  <AppText style={{ fontSize: 12.5, fontWeight: '700', marginTop: 2 }} variant="bodyStrong">
                     Phương thức ký
                   </AppText>
                   <View style={{ gap: 8 }}>
@@ -312,8 +326,8 @@ export function InvestContractScreen() {
                         ) : null}
                       </View>
                       <View style={{ flex: 1, gap: 2 }}>
-                        <AppText variant="bodyStrong">Ký viết tay</AppText>
-                        <AppText color="mutedForeground" variant="caption">
+                        <AppText style={{ fontSize: 12, fontWeight: '700' }} variant="bodyStrong">Ký viết tay</AppText>
+                        <AppText color="mutedForeground" style={{ fontSize: 11, lineHeight: 15 }} variant="caption">
                           Vẽ chữ ký của bạn trong vùng bên dưới. Chữ ký sẽ được lưu riêng tư cùng hồ sơ.
                         </AppText>
                       </View>
@@ -350,8 +364,8 @@ export function InvestContractScreen() {
                         ) : null}
                       </View>
                       <View style={{ flex: 1, gap: 2 }}>
-                        <AppText variant="bodyStrong">Ký số SmartCA</AppText>
-                        <AppText color="mutedForeground" variant="caption">
+                        <AppText style={{ fontSize: 12, fontWeight: '700' }} variant="bodyStrong">Ký số SmartCA</AppText>
+                        <AppText color="mutedForeground" style={{ fontSize: 11, lineHeight: 15 }} variant="caption">
                           Xác nhận bằng dịch vụ chứng thư số từ xa. Đây là môi trường mô phỏng SmartCA phục vụ phát triển.
                         </AppText>
                       </View>
@@ -368,6 +382,8 @@ export function InvestContractScreen() {
                     disabled={!consentAccepted || actionInProgress}
                     loading={actionInProgress}
                     onPress={handleBeginSignature}
+                    style={{ height: 48, minHeight: 48 }}
+                    textStyle={{ fontSize: 13, fontWeight: '700' }}
                   >
                     Ký hợp đồng
                   </AppButton>
@@ -381,10 +397,10 @@ export function InvestContractScreen() {
               style={{
                 backgroundColor: `${theme.destructive}15`,
                 borderRadius: 10,
-                padding: 12,
+                padding: 10,
               }}
             >
-              <AppText color="destructive" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+              <AppText color="destructive" style={{ fontSize: 11.5 }} variant="caption">
                 {actionError}
               </AppText>
             </View>
@@ -412,16 +428,16 @@ export function InvestContractScreen() {
             ]}
           >
             <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-              <AppText variant="title">Ký viết tay</AppText>
+              <AppText style={{ fontSize: 15, fontWeight: '700' }}>Ký viết tay</AppText>
               <TouchableOpacity
                 hitSlop={{ bottom: 8, left: 8, right: 8, top: 8 }}
                 onPress={() => setSignaturePadVisible(false)}
                 style={{ padding: 4 }}
               >
-                <X color={theme.mutedForeground} size={22} />
+                <X color={theme.mutedForeground} size={20} />
               </TouchableOpacity>
             </View>
-            <AppText color="mutedForeground" variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
               Vẽ chữ ký của bạn trong vùng bên dưới. Chữ ký sẽ được lưu riêng tư cùng hồ sơ.
             </AppText>
 
@@ -433,7 +449,7 @@ export function InvestContractScreen() {
             />
 
             {actionError ? (
-              <AppText color="destructive" variant="caption">
+              <AppText color="destructive" style={{ fontSize: 11.5 }} variant="caption">
                 {actionError}
               </AppText>
             ) : null}
@@ -441,33 +457,28 @@ export function InvestContractScreen() {
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <AppButton
                 containerStyle={{ flex: 1 }}
-                onPress={() => setSignaturePadVisible(false)}
-                style={{
-                  backgroundColor: theme.input,
-                  borderColor: theme.border,
-                  borderWidth: 1,
-                }}
-                textStyle={{ color: theme.foreground }}
-              >
-                Thoát
-              </AppButton>
-              <AppButton
-                containerStyle={{ flex: 1 }}
                 onPress={() => signaturePadRef.current?.clear()}
                 style={{
                   backgroundColor: theme.input,
                   borderColor: theme.border,
                   borderWidth: 1,
+                  height: 48,
+                  minHeight: 48,
                 }}
-                textStyle={{ color: theme.foreground }}
+                textStyle={{ color: theme.foreground, fontSize: 12.5 }}
               >
                 Xóa chữ ký
               </AppButton>
               <AppButton
-                containerStyle={{ flex: 1.2 }}
+                containerStyle={{ flex: 1 }}
                 disabled={actionInProgress}
                 loading={actionInProgress}
                 onPress={confirmHandwrittenSignature}
+                style={{
+                  height: 48,
+                  minHeight: 48,
+                }}
+                textStyle={{ fontSize: 12.5 }}
               >
                 Xác nhận
               </AppButton>
@@ -495,8 +506,17 @@ export function InvestContractScreen() {
               { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           >
-            <AppText variant="title">Ký số SmartCA — Môi trường mô phỏng</AppText>
-            <AppText color="mutedForeground" variant="caption">
+            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+              <AppText style={{ fontSize: 15, fontWeight: '700', flex: 1 }}>Ký số SmartCA — Môi trường mô phỏng</AppText>
+              <TouchableOpacity
+                hitSlop={{ bottom: 8, left: 8, right: 8, top: 8 }}
+                onPress={() => setSmartCaVisible(false)}
+                style={{ padding: 4 }}
+              >
+                <X color={theme.mutedForeground} size={20} />
+              </TouchableOpacity>
+            </View>
+            <AppText color="mutedForeground" style={{ fontSize: 11.5 }} variant="caption">
               Xác nhận bằng dịch vụ chứng thư số từ xa. Đây là môi trường mô phỏng SmartCA phục vụ phát triển.
             </AppText>
 
@@ -506,21 +526,21 @@ export function InvestContractScreen() {
                 borderColor: theme.border,
                 borderRadius: 12,
                 borderWidth: 1,
-                gap: 6,
-                padding: 12,
+                gap: 5,
+                padding: 10,
               }}
             >
-              <AppText variant="bodyStrong">Chờ xác nhận</AppText>
-              <AppText color="mutedForeground" variant="caption">
+              <AppText style={{ fontSize: 12.5, fontWeight: '700' }} variant="bodyStrong">Chờ xác nhận</AppText>
+              <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
                 Mã giao dịch: SMARTCA_{loanId?.slice(-8) || 'TX849201'}
               </AppText>
-              <AppText color="mutedForeground" variant="caption">
+              <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
                 Môi trường mô phỏng chứng thư số cá nhân P2P
               </AppText>
             </View>
 
             {actionError ? (
-              <AppText color="destructive" variant="caption">
+              <AppText color="destructive" style={{ fontSize: 11.5 }} variant="caption">
                 {actionError}
               </AppText>
             ) : null}
@@ -533,8 +553,10 @@ export function InvestContractScreen() {
                   backgroundColor: theme.input,
                   borderColor: theme.border,
                   borderWidth: 1,
+                  height: 40,
+                  minHeight: 40,
                 }}
-                textStyle={{ color: theme.foreground }}
+                textStyle={{ color: theme.foreground, fontSize: 12.5 }}
               >
                 Hủy
               </AppButton>
@@ -543,6 +565,11 @@ export function InvestContractScreen() {
                 disabled={actionInProgress}
                 loading={actionInProgress}
                 onPress={confirmSmartCaSignature}
+                style={{
+                  height: 40,
+                  minHeight: 40,
+                }}
+                textStyle={{ fontSize: 12.5 }}
               >
                 Xác nhận
               </AppButton>
@@ -667,11 +694,11 @@ export function InvestContractScreen() {
 const styles = StyleSheet.create({
   methodOption: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 10,
-    padding: 12,
+    padding: 10,
   },
   methodRadio: {
     alignItems: 'center',
@@ -741,26 +768,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   successTitle: {
-    fontSize: 16.5,
+    fontSize: 15,
     fontWeight: '800',
     textAlign: 'center',
   },
   successSubtitle: {
-    fontSize: 11.5,
+    fontSize: 11,
     textAlign: 'center',
     marginTop: 3,
-    marginBottom: 14,
+    marginBottom: 12,
     paddingHorizontal: 8,
-    lineHeight: 16,
+    lineHeight: 15,
   },
   successSummaryBox: {
     width: '100%',
     borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 9,
-    marginBottom: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+    marginBottom: 14,
   },
   successSummaryRow: {
     flexDirection: 'row',
@@ -769,17 +796,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   summaryRowLabel: {
-    fontSize: 12,
+    fontSize: 11.5,
     flexShrink: 0,
     minWidth: 80,
   },
   summaryRowValue: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     flexShrink: 0,
   },
   summaryRowValueHighlight: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
     flexShrink: 0,
     textAlign: 'right',
@@ -801,19 +828,19 @@ const styles = StyleSheet.create({
   },
   activeStatusText: {
     color: '#10B981',
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
   },
   successActionBtn: {
     width: '100%',
-    height: 42,
+    height: 40,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   successActionBtnText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

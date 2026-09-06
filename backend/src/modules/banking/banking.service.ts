@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { randomUUID } from 'crypto';
@@ -11,6 +12,7 @@ import type {
 import { FineractService } from '@modules/fineract/fineract.service';
 import { FineractSavingsAccountMapping } from './schemas/fineract-savings-account-mapping.schema';
 import { SIMULATED_BANK, SUPPORTED_BANKS } from './constants/banking.constants';
+import { User } from '@modules/users/schemas/user.schema';
 
 export interface BankAccountDto {
   id: string;
@@ -33,6 +35,9 @@ export class BankingService {
     private readonly fineract: FineractService,
     @InjectModel(FineractSavingsAccountMapping.name)
     private readonly mappings: Model<FineractSavingsAccountMapping>,
+    private readonly config?: ConfigService,
+    @InjectModel(User.name)
+    private readonly users?: Model<User>,
   ) {}
 
   listBanks() {
@@ -47,11 +52,15 @@ export class BankingService {
   link(userId: string, bankCode: string): Promise<BankAccountDto> {
     if (bankCode !== SIMULATED_BANK.code)
       throw new AppException(ErrorCode.BANK_NOT_SUPPORTED);
-    const key = `${userId}:${bankCode}`;
+    return this.ensureDefaultSavingsAccountForUser(userId);
+  }
+
+  ensureDefaultSavingsAccountForUser(userId: string): Promise<BankAccountDto> {
+    const key = `${userId}:${SIMULATED_BANK.code}`;
     const inFlight = this.linkInFlight.get(key);
     if (inFlight) return inFlight;
-    const operation = this.linkInternal(userId).finally(() =>
-      this.linkInFlight.delete(key),
+    const operation = this.ensureDefaultSavingsAccountInternal(userId).finally(
+      () => this.linkInFlight.delete(key),
     );
     this.linkInFlight.set(key, operation);
     return operation;
@@ -64,7 +73,16 @@ export class BankingService {
       const core = await this.fineract
         .getSavingsAccount(mapping.fineractSavingsAccountId)
         .catch(() => null);
-      if (!core) continue;
+      if (!core) {
+        if (this.config?.get<string>('integrations.fineractProvider') === 'development') {
+          try {
+            accounts.push(await this.ensureDefaultSavingsAccountForUser(userId));
+          } catch {
+            // Keep the existing list behavior when the development adapter is unavailable.
+          }
+        }
+        continue;
+      }
       accounts.push(await this.toDto(mapping, core));
     }
     return { accounts };
@@ -72,14 +90,30 @@ export class BankingService {
 
   async getDefaultBankAccount(userId: string): Promise<BankAccountDto | null> {
     const result = await this.listAccounts(userId);
-    return (
+    const account =
       result.accounts.find((account) => account.isDefault) ??
       result.accounts[0] ??
-      null
-    );
+      null;
+    if (
+      account ||
+      this.config?.get<string>('integrations.fineractProvider') !== 'development'
+    ) {
+      return account;
+    }
+
+    // The development Fineract adapter is in-memory and is reset on restart.
+    // Recreate/repair the persisted mapping transparently so users do not have
+    // to link the simulated account again before making an investment.
+    try {
+      return await this.ensureDefaultSavingsAccountForUser(userId);
+    } catch {
+      return null;
+    }
   }
 
-  private async linkInternal(userId: string): Promise<BankAccountDto> {
+  private async ensureDefaultSavingsAccountInternal(
+    userId: string,
+  ): Promise<BankAccountDto> {
     const client = await this.fineract.findClient(userId);
     if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
     const product = await this.resolveProduct();
@@ -100,8 +134,12 @@ export class BankingService {
       account = await this.fineract.findSavingsAccount(client.id, product.id);
     }
     if (!account) {
+      const user = await this.users?.findOne({ id: userId }).select('primaryRole').lean().exec();
       account = await this.fineract.createSavingsAccount({
         clientId: client.id,
+        ...(this.config?.get<string>('integrations.fineractProvider') === 'development'
+          ? { initialBalance: user?.primaryRole === 'BORROWER' ? 0 : 100_000_000 }
+          : {}),
         productId: product.id,
       });
     }
@@ -180,7 +218,11 @@ export class BankingService {
         .findOneAndUpdate(
           { userId, bankCode: SIMULATED_BANK.code },
           { $set: values, $setOnInsert: { id: randomUUID() } },
-          { new: true, upsert: true, runValidators: true },
+          {
+            returnDocument: 'after',
+            upsert: true,
+            runValidators: true,
+          },
         )
         .lean()
         .exec();

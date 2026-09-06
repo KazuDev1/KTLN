@@ -6,6 +6,7 @@ import {
   Max,
   Min,
   IsOptional,
+  MaxLength,
 } from 'class-validator';
 
 export class CreateInvestmentDto {
@@ -30,4 +31,9 @@ export class CreateInvestmentDto {
   @IsOptional()
   @IsString()
   signatureMethod?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  idempotencyKey?: string;
 }

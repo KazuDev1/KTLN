@@ -11,11 +11,11 @@ export function StyledCard({ title, subtitle, icon, children, rightAction, onHea
       style={{
         backgroundColor: theme.input,
         borderColor: theme.border,
-        borderRadius: 16,
+        borderRadius: 14,
         borderWidth: 1,
-        paddingHorizontal: 10,
-        paddingTop: 12,
-        paddingBottom: children ? 4 : 12,
+        paddingHorizontal: 12,
+        paddingTop: 10,
+        paddingBottom: children ? 4 : 10,
         width: '100%',
       }}
     >
@@ -23,17 +23,17 @@ export function StyledCard({ title, subtitle, icon, children, rightAction, onHea
         activeOpacity={onHeaderPress ? 0.7 : 1}
         disabled={!onHeaderPress}
         onPress={onHeaderPress}
-        style={{ alignItems: 'center', flexDirection: 'row', marginBottom: children ? 12 : 0 }}
+        style={{ alignItems: 'center', flexDirection: 'row', marginBottom: children ? 8 : 0 }}
       >
-        <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 4 }}>
+        <View style={{ backgroundColor: '#EFF6FF', borderRadius: 8, marginRight: 10, padding: 4 }}>
           {icon}
         </View>
         <View style={{ flex: 1 }}>
-          <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+          <AppText style={{ fontSize: 13.5, fontWeight: '700' }} variant="bodyStrong">
             {title}
           </AppText>
           {subtitle && (
-            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
               {subtitle}
             </AppText>
           )}
@@ -54,21 +54,21 @@ export function StyledRow({ icon, label, labelSubtitle, value, valueSubtitle, is
   const theme = useTheme();
   return (
     <View>
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
-        <View style={{ flexDirection: 'row', gap: 8, flex: 1, alignItems: 'center', marginRight: 8 }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6.5 }}>
+        <View style={{ flexDirection: 'row', gap: 6, flex: 1, alignItems: 'center', marginRight: 8 }}>
           {icon}
           <View style={{ flex: 1 }}>
-            <AppText color="mutedForeground" numberOfLines={1} style={{ fontSize: typography.fontSize.sm }} variant="body">
+            <AppText color="mutedForeground" numberOfLines={1} style={{ fontSize: 12 }} variant="body">
               {label}
             </AppText>
-            {labelSubtitle && <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, marginTop: 2 }}>{labelSubtitle}</AppText>}
+            {labelSubtitle && <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }}>{labelSubtitle}</AppText>}
           </View>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <AppText style={[{ color: theme.foreground, fontSize: typography.fontSize.sm, fontWeight: '600', textAlign: 'right' }, valueStyle]} variant="bodyStrong">
+          <AppText style={[{ color: theme.foreground, fontSize: 12, fontWeight: '600', textAlign: 'right' }, valueStyle]} variant="bodyStrong">
             {value}
           </AppText>
-          {valueSubtitle && <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, marginTop: 2, textAlign: 'right' }}>{valueSubtitle}</AppText>}
+          {valueSubtitle && <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1, textAlign: 'right' }}>{valueSubtitle}</AppText>}
         </View>
       </View>
       {!isLast && <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed' }} />}

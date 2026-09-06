@@ -344,8 +344,22 @@ export const financeApi = {
     return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
   },
   borrowerLoanDetail: (loanId: string) => request<ApiLoanDetail>(`/api/v1/borrower/loans/${loanId}`),
-  createInvestment: (loanId: string, amount: number, smartOtp: string, signatureMethod?: string) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
-    body: JSON.stringify({ amount, loanId, smartOtp, signatureMethod }),
+  createInvestment: (
+    loanId: string,
+    amount: number,
+    smartOtp: string,
+    signatureMethod?: string,
+    sourceSavingsAccountId?: string,
+    idempotencyKey?: string,
+  ) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
+    body: JSON.stringify({
+      amount,
+      idempotencyKey,
+      loanId,
+      signatureMethod,
+      smartOtp,
+      sourceSavingsAccountId,
+    }),
     method: 'POST',
   }),
   createLoanDraft: (payload: CreateLoanDraftRequest) => request<ApiLoan>('/api/v1/borrower/loans/draft', {
@@ -478,6 +492,11 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'BANK_NOT_SUPPORTED') return 'Ngân hàng mô phỏng này chưa được hỗ trợ.';
     if (error.code === 'BANK_SAVINGS_PRODUCT_NOT_FOUND') return 'Tài khoản HD Bank mô phỏng chưa sẵn sàng. Vui lòng thử lại sau.';
     if (error.code === 'BANK_ACCOUNT_ACTIVATION_FAILED' || error.code === 'BANK_ACCOUNT_LINK_FAILED') return 'Không thể liên kết tài khoản ngân hàng mô phỏng. Vui lòng thử lại.';
+    if (error.code === 'SAVINGS_ACCOUNT_NOT_FOUND') return 'Savings account was not found.';
+    if (error.code === 'SAVINGS_ACCOUNT_NOT_ACTIVE') return 'Savings account is not active.';
+    if (error.code === 'INSUFFICIENT_FUNDS') return 'Insufficient available funds for this transaction.';
+    if (error.code === 'INVALID_PAYMENT_SOURCE') return 'The payment source is invalid.';
+    if (error.code === 'FINANCIAL_TRANSFER_PENDING_RECONCILIATION') return 'The transaction is pending reconciliation. Please retry later.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
     if (error.code === 'LOAN_DOCUMENT_UNAVAILABLE') return 'The contract document is temporarily unavailable. Please try again.';
     if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';

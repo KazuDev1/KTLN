@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
@@ -29,6 +28,11 @@ import {
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import {
+  IosSpokesSpinner,
+  SmoothRefreshHeader,
+  SMOOTH_SCROLL_PROPS,
+} from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
@@ -488,7 +492,7 @@ export function NotificationsScreen() {
       {/* 3. Danh sách thông báo */}
       {loading && !refreshing ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator color={theme.primary} size="large" />
+          <IosSpokesSpinner color={theme.primary} size={36} />
           <AppText style={[styles.loadingText, { color: theme.mutedForeground }]}>
             Đang tải thông báo...
           </AppText>
@@ -512,18 +516,22 @@ export function NotificationsScreen() {
         </View>
       ) : (
         <FlatList
+          {...SMOOTH_SCROLL_PROPS}
           contentContainerStyle={[
             styles.listContainer,
             filteredNotifications.length === 0 && { flex: 1 },
           ]}
           data={filteredNotifications}
           keyExtractor={(item) => item.id.toString()}
+          ListHeaderComponent={<SmoothRefreshHeader refreshing={refreshing} />}
           refreshControl={
             <RefreshControl
-              colors={[theme.primary]}
+              colors={['transparent']}
               onRefresh={() => fetchNotifications(true)}
+              progressBackgroundColor="transparent"
+              progressViewOffset={-1000}
               refreshing={refreshing}
-              tintColor={theme.primary}
+              tintColor="transparent"
             />
           }
           renderItem={renderItem}

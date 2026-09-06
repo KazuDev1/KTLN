@@ -6,7 +6,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -17,6 +17,10 @@ export interface AppPaginationProps {
   onPageChange: (page: number) => void;
   style?: StyleProp<ViewStyle>;
   maxVisiblePages?: number;
+  variant?: 'stepper' | 'numbers';
+  totalItems?: number;
+  pageSize?: number;
+  itemName?: string;
 }
 
 export function AppPagination({
@@ -25,13 +29,118 @@ export function AppPagination({
   onPageChange,
   style,
   maxVisiblePages = 5,
+  variant = 'stepper',
+  totalItems,
+  pageSize = 5,
+  itemName = 'mục',
 }: AppPaginationProps) {
   const theme = useTheme();
 
   const safeTotalPages = Math.max(1, totalPages || 1);
   const safeCurrentPage = Math.min(safeTotalPages, Math.max(1, currentPage || 1));
 
-  // Tính toán danh sách số trang hiển thị gọn gàng
+  // Variant Mobile Stepper Pill (To bản, dễ bấm bằng ngón cái, chuẩn Mobile)
+  if (variant === 'stepper') {
+    if (safeTotalPages <= 1) {
+      if (totalItems !== undefined && totalItems > 0) {
+        return (
+          <View style={[styles.allShownWrap, style]}>
+            <View style={[styles.allShownBadge, { backgroundColor: `${theme.border}40`, borderColor: `${theme.border}80` }]}>
+              <CheckCircle2 color={theme.mutedForeground} size={13} />
+              <AppText style={[styles.allShownText, { color: theme.mutedForeground }]}>
+                Đã hiển thị tất cả {totalItems} {itemName}
+              </AppText>
+            </View>
+          </View>
+        );
+      }
+      return null;
+    }
+
+    const startIdx = (safeCurrentPage - 1) * pageSize + 1;
+    const endIdx = totalItems !== undefined ? Math.min(totalItems, safeCurrentPage * pageSize) : safeCurrentPage * pageSize;
+    const rangeText = totalItems !== undefined ? `${startIdx}-${endIdx} / ${totalItems} ${itemName}` : undefined;
+
+    return (
+      <View style={[styles.stepperWrapper, style]}>
+        <View style={[styles.stepperCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          {/* Nút lùi trang */}
+          <TouchableOpacity
+            activeOpacity={0.7}
+            disabled={safeCurrentPage === 1}
+            onPress={() => onPageChange(Math.max(1, safeCurrentPage - 1))}
+            style={[
+              styles.stepperActionBtn,
+              safeCurrentPage === 1 && styles.stepperActionBtnDisabled,
+            ]}
+          >
+            <ChevronLeft
+              color={safeCurrentPage === 1 ? theme.mutedForeground : theme.primary}
+              size={18}
+            />
+            <AppText
+              style={[
+                styles.stepperActionText,
+                { color: safeCurrentPage === 1 ? theme.mutedForeground : theme.primary },
+                safeCurrentPage !== 1 && { fontWeight: '700' },
+              ]}
+            >
+              Trước
+            </AppText>
+          </TouchableOpacity>
+
+          {/* Chỉ báo trang ở giữa */}
+          <View
+            style={[
+              styles.stepperCenterInfo,
+              { borderLeftColor: `${theme.border}70`, borderRightColor: `${theme.border}70` },
+            ]}
+          >
+            <View style={[styles.stepperPillBadge, { backgroundColor: `${theme.primary}15` }]}>
+              <AppText style={[styles.stepperPageCurrent, { color: theme.primary }]}>
+                Trang {safeCurrentPage}
+              </AppText>
+              <AppText style={[styles.stepperPageTotal, { color: theme.mutedForeground }]}>
+                /{safeTotalPages}
+              </AppText>
+            </View>
+            {rangeText ? (
+              <AppText numberOfLines={1} style={[styles.stepperRangeText, { color: theme.mutedForeground }]}>
+                {rangeText}
+              </AppText>
+            ) : null}
+          </View>
+
+          {/* Nút tiến trang */}
+          <TouchableOpacity
+            activeOpacity={0.7}
+            disabled={safeCurrentPage === safeTotalPages}
+            onPress={() => onPageChange(Math.min(safeTotalPages, safeCurrentPage + 1))}
+            style={[
+              styles.stepperActionBtn,
+              safeCurrentPage === safeTotalPages && styles.stepperActionBtnDisabled,
+            ]}
+          >
+            <AppText
+              style={[
+                styles.stepperActionText,
+                { color: safeCurrentPage === safeTotalPages ? theme.mutedForeground : theme.primary },
+                safeCurrentPage !== safeTotalPages && { fontWeight: '700' },
+              ]}
+            >
+              Sau
+            </AppText>
+            <ChevronRight
+              color={safeCurrentPage === safeTotalPages ? theme.mutedForeground : theme.primary}
+              size={18}
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  // Variant Cũ: Các nút số 1 2 3 4
   const getPageNumbers = () => {
     if (safeTotalPages <= maxVisiblePages) {
       return Array.from({ length: safeTotalPages }, (_, i) => i + 1);
@@ -138,6 +247,98 @@ export function AppPagination({
 }
 
 const styles = StyleSheet.create({
+  /* Mobile Stepper Pill Styles */
+  stepperWrapper: {
+    paddingHorizontal: 8,
+    paddingTop: 12,
+    paddingBottom: 6,
+    alignItems: 'center',
+    width: '100%',
+  },
+  stepperCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: 380,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 2,
+    overflow: 'hidden',
+  },
+  stepperActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 16,
+    height: '100%',
+    minWidth: 86,
+  },
+  stepperActionBtnDisabled: {
+    opacity: 0.35,
+  },
+  stepperActionText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  stepperCenterInfo: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    height: '100%',
+    gap: 2,
+  },
+  stepperPillBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    borderRadius: 8,
+    gap: 2,
+  },
+  stepperPageCurrent: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  stepperPageTotal: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  stepperRangeText: {
+    fontSize: 9.5,
+    fontWeight: '500',
+  },
+
+  /* All shown status */
+  allShownWrap: {
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  allShownBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  allShownText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+
+  /* Number Buttons (Legacy) */
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -186,3 +387,4 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
+

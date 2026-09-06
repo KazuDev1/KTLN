@@ -22,7 +22,6 @@ import {
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
@@ -39,18 +38,24 @@ export function InvestConfirmationScreen() {
     loanId,
     quantity: quantityParam,
     amount: amountParam,
+    idempotencyKey,
+    sourceSavingsAccountId,
   } = useLocalSearchParams<{
     loanId?: string;
     quantity?: string;
     amount?: string;
+    idempotencyKey?: string;
+    sourceSavingsAccountId?: string;
   }>();
 
   const theme = useTheme();
 
   const investmentAmount = amountParam
     ? Math.max(0, Number(amountParam))
-    : Math.max(1, Number(quantityParam) || 1) * UNIT_AMOUNT;
-  const quantity = Math.max(1, Math.round(investmentAmount / UNIT_AMOUNT));
+    : quantityParam
+      ? Math.max(0, Number(quantityParam)) * UNIT_AMOUNT
+      : 0;
+  const quantity = Math.max(0, Math.round(investmentAmount / UNIT_AMOUNT));
 
   // Lấy dữ liệu khoản vay từ API
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
@@ -58,10 +63,10 @@ export function InvestConfirmationScreen() {
     return resource.data?.find((item) => item.id === loanId) ?? null;
   }, [resource.data, loanId]);
 
-  const purpose = currentLoan?.purpose || 'Vay tiêu dùng';
-  const totalLoanPrincipal = currentLoan ? Number(currentLoan.amount) : 10000000;
-  const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 15.0;
-  const termMonths = currentLoan ? currentLoan.termMonths : 12;
+  const purpose = currentLoan?.purpose || '—';
+  const totalLoanPrincipal = currentLoan ? Number(currentLoan.amount) : 0;
+  const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
+  const termMonths = currentLoan?.termMonths ?? 0;
 
   // Tỉ lệ góp vốn
   const shareRatio = totalLoanPrincipal > 0 ? investmentAmount / totalLoanPrincipal : 1;
@@ -108,10 +113,11 @@ export function InvestConfirmationScreen() {
   const pinInputRef = useRef<TextInput>(null);
 
   // Modal 2: Xác thực Smart OTP
-  const [smartOtp, setSmartOtp] = useState<string>('610237');
+  const [smartOtp, setSmartOtp] = useState<string>('');
   const [otpModalVisible, setOtpModalVisible] = useState<boolean>(false);
   const [otpTimer, setOtpTimer] = useState<number>(30);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const otpInputRef = useRef<TextInput>(null);
 
   // Bộ đếm ngược 30s cho Smart OTP
   useEffect(() => {
@@ -119,17 +125,18 @@ export function InvestConfirmationScreen() {
     if (otpModalVisible && otpTimer > 0) {
       interval = setInterval(() => {
         setOtpTimer((prev) => {
-          if (prev <= 1) {
-            const nextCode = Math.floor(100000 + Math.random() * 900000).toString();
-            setSmartOtp(nextCode);
-            return 30;
-          }
-          return prev - 1;
+          return Math.max(0, prev - 1);
         });
       }, 1000);
     }
     return () => clearInterval(interval);
   }, [otpModalVisible, otpTimer]);
+
+  useEffect(() => {
+    if (!otpModalVisible) return;
+    const timeout = setTimeout(() => otpInputRef.current?.focus(), 80);
+    return () => clearTimeout(timeout);
+  }, [otpModalVisible]);
 
   // Chiều cao bàn phím để đẩy modal PIN lên trên bàn phím
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
@@ -184,6 +191,10 @@ export function InvestConfirmationScreen() {
       Alert.alert('Chưa đồng ý điều khoản', 'Vui lòng đọc và đồng ý với Điều khoản đầu tư & Chính sách bảo mật.');
       return;
     }
+    if (!loanId || !currentLoan || investmentAmount <= 0) {
+      setErrorMessage('Không thể tải đầy đủ thông tin khoản vay. Vui lòng thử lại.');
+      return;
+    }
     setPin('');
     setPinModalVisible(true);
     setTimeout(() => {
@@ -200,8 +211,7 @@ export function InvestConfirmationScreen() {
       setTimeout(() => {
         setPinModalVisible(false);
         setKeyboardHeight(0);
-        const randomOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        setSmartOtp(randomOtp);
+        setSmartOtp('');
         setOtpTimer(30);
         setErrorMessage(null);
         setOtpModalVisible(true);
@@ -211,7 +221,7 @@ export function InvestConfirmationScreen() {
 
   // Xác nhận Smart OTP và chuyển sang trang ký hợp đồng đầu tư
   const handleExecuteInvestment = () => {
-    if (!/^\d{6}$/.test(smartOtp)) {
+    if (otpTimer <= 0 || !/^\d{6}$/.test(smartOtp)) {
       setErrorMessage('Mã Smart OTP không hợp lệ.');
       return;
     }
@@ -223,7 +233,9 @@ export function InvestConfirmationScreen() {
         loanId: loanId || '',
         quantity: String(quantity),
         amount: String(investmentAmount),
+        idempotencyKey: idempotencyKey || '',
         smartOtp,
+        sourceSavingsAccountId: sourceSavingsAccountId || '',
       },
     });
   };
@@ -501,11 +513,11 @@ export function InvestConfirmationScreen() {
 
             {/* Thân card */}
             <View style={styles.otpBody}>
-              {/* Chip: Đã tự động điền mã OTP */}
+              {/* Chip: chờ người dùng nhập mã OTP thật */}
               <View style={[styles.autoFillPill, { backgroundColor: theme.input }]}>
                 <Zap color={theme.foreground} size={13} />
                 <AppText style={[styles.autoFillText, { color: theme.foreground }]}>
-                  Đã tự động điền mã OTP
+                  Nhập mã Smart OTP từ ứng dụng ngân hàng
                 </AppText>
               </View>
 
@@ -513,16 +525,31 @@ export function InvestConfirmationScreen() {
                 Xác nhận Đầu tư
               </AppText>
 
+              <TextInput
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="number-pad"
+                maxLength={6}
+                onChangeText={(value) => {
+                  setSmartOtp(value.replace(/\D/g, '').slice(0, 6));
+                  setErrorMessage(null);
+                }}
+                ref={otpInputRef}
+                secureTextEntry
+                style={[styles.otpInput, { borderColor: theme.border, color: theme.foreground }]}
+                value={smartOtp}
+              />
+
               {/* 6 ô hiển thị mã OTP */}
               <View style={styles.otpDigitsRow}>
-                {smartOtp.split('').map((digit, idx) => (
+                {Array.from({ length: 6 }, (_, idx) => smartOtp[idx] ?? '').map((digit, idx) => (
                   <View
                     key={idx}
                     style={[
                       styles.otpDigitBox,
                       {
                         backgroundColor: theme.surface,
-                        borderColor: idx === 0 ? theme.primary : theme.border,
+                        borderColor: idx === smartOtp.length ? theme.primary : theme.border,
                       },
                     ]}
                   >
@@ -928,6 +955,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     marginBottom: 14,
+  },
+  otpInput: {
+    borderRadius: 10,
+    borderWidth: 1,
+    fontSize: 16,
+    fontWeight: '700',
+    height: 44,
+    letterSpacing: 4,
+    marginBottom: 14,
+    paddingHorizontal: 12,
+    textAlign: 'center',
+    width: '100%',
   },
   otpDigitsRow: {
     flexDirection: 'row',

@@ -133,6 +133,21 @@ export interface FineractSavingsAccount {
   availableBalance?: number;
 }
 
+export interface FineractSavingsTransferInput {
+  fromSavingsAccountId: string;
+  toSavingsAccountId: string;
+  fromClientId: string;
+  toClientId: string;
+  amount: number;
+  transactionDate: string;
+  externalReference: string;
+}
+
+export interface FineractSavingsTransferResult {
+  providerReference?: string;
+  transactionId?: string;
+}
+
 export interface FineractCharge {
   id: string;
   name?: string;
@@ -170,9 +185,22 @@ export interface FineractClientApi {
   createSavingsAccount(input: {
     clientId: string;
     productId: string;
+    initialBalance?: number;
   }): Promise<FineractSavingsAccount>;
   approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount>;
   activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount>;
+  transferSavingsFunds(
+    input: FineractSavingsTransferInput,
+  ): Promise<FineractSavingsTransferResult>;
+  findSavingsTransfer(
+    input: Pick<
+      FineractSavingsTransferInput,
+      | 'fromSavingsAccountId'
+      | 'toSavingsAccountId'
+      | 'amount'
+      | 'externalReference'
+    >,
+  ): Promise<FineractSavingsTransferResult | null>;
   getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null>;
   createClient(input: CreateFineractClientInput): Promise<FineractClient>;
   getClientById(clientId: string): Promise<FineractClient | null>;

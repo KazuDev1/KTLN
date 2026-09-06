@@ -11,6 +11,9 @@ export interface EnvironmentVariables {
   SWAGGER_PATH?: string;
   IDENTITY_PROVIDER?: string;
   FINERACT_PROVIDER?: string;
+  FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID?: string;
+  FINERACT_SETTLEMENT_CLIENT_ID?: string;
+  DEV_DEFAULT_SAVINGS_BALANCE?: string;
   FINERACT_PLATFORM_FEE_CHARGE_ID?: string;
   FINERACT_PLATFORM_FEE_RATE?: string;
   FINERACT_PLATFORM_FEE_NAME?: string;
@@ -68,6 +71,15 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     readOptionalString(config.IDENTITY_PROVIDER) ?? 'development';
   const fineractProvider =
     readOptionalString(config.FINERACT_PROVIDER) ?? 'development';
+  const settlementSavingsAccountId = readOptionalString(
+    config.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
+  );
+  const settlementClientId = readOptionalString(
+    config.FINERACT_SETTLEMENT_CLIENT_ID,
+  );
+  const devDefaultSavingsBalance = readOptionalString(
+    config.DEV_DEFAULT_SAVINGS_BALANCE,
+  );
   const ekycProvider = readOptionalString(config.EKYC_PROVIDER) ?? 'remote';
   const ekycWebhookSecret = readOptionalString(config.EKYC_WEBHOOK_SECRET);
   const firebaseProjectId = readOptionalString(config.FIREBASE_PROJECT_ID);
@@ -160,6 +172,27 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   }
   if (nodeEnv === 'production' && fineractProvider !== 'fineract') {
     errors.push('FINERACT_PROVIDER must be fineract in production');
+  }
+  if (fineractProvider === 'fineract' && !settlementSavingsAccountId) {
+    errors.push(
+      'FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID is required when FINERACT_PROVIDER=fineract',
+    );
+  }
+  if (
+    settlementSavingsAccountId !== undefined &&
+    !/^\d+$/.test(settlementSavingsAccountId)
+  ) {
+    errors.push('FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID must be numeric');
+  }
+  if (settlementClientId !== undefined && !/^\d+$/.test(settlementClientId)) {
+    errors.push('FINERACT_SETTLEMENT_CLIENT_ID must be numeric');
+  }
+  if (
+    devDefaultSavingsBalance !== undefined &&
+    (!/^\d+(?:\.\d{1,2})?$/.test(devDefaultSavingsBalance) ||
+      Number(devDefaultSavingsBalance) < 0)
+  ) {
+    errors.push('DEV_DEFAULT_SAVINGS_BALANCE must be a non-negative amount');
   }
   if (!['development', 'http'].includes(creditScoringProvider)) {
     errors.push(
@@ -307,6 +340,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SWAGGER_PATH: swaggerPath,
     IDENTITY_PROVIDER: identityProvider,
     FINERACT_PROVIDER: fineractProvider,
+    FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID: settlementSavingsAccountId,
+    FINERACT_SETTLEMENT_CLIENT_ID: settlementClientId,
+    DEV_DEFAULT_SAVINGS_BALANCE: devDefaultSavingsBalance,
     FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(
       config.FINERACT_PLATFORM_FEE_CHARGE_ID,
     ),
