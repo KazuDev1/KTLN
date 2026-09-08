@@ -31,6 +31,7 @@ export type ApiContract = {
   id: string;
   contractNumber?: string;
   loanId: string;
+  version?: number;
   amount: string;
   termMonths: number;
   currency: string;
@@ -38,6 +39,28 @@ export type ApiContract = {
   signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
   signedAt?: string;
   signedByUserId?: string | null;
+  documentHash?: string | null;
+  finalizedAt?: string | null;
+  borrowerAcceptance?: {
+    signatureId: string;
+    sourceDocumentId: string;
+    sourceDocumentVersion: number;
+    sourceDocumentHash: string;
+    signedAt: string;
+    verificationMethod: string | null;
+    verificationReference: string | null;
+  } | null;
+  investorAcceptances?: Array<{
+    acceptanceId: string;
+    investmentId: string;
+    investorId: string;
+    displayName: string;
+    amount: number;
+    currency: string;
+    acceptedAt: string;
+    verificationMethod: string;
+    verificationReference: string | null;
+  }>;
   createdAt: string;
 };
 
@@ -52,6 +75,9 @@ export type ApiLoanApplicationContract = {
   generatedAt: string;
   previewFingerprint: string;
   signedAt: string | null;
+  signedByUserId?: string | null;
+  signatureHash?: string | null;
+  signatureReference?: string | null;
   signatureMethod: 'HANDWRITTEN' | 'SMART_CA' | null;
   signedContractVersion?: number | null;
   signedContractHash?: string | null;
@@ -317,6 +343,11 @@ export type ApiInvestment = {
   contractStatus?: string;
   signatureMethod?: string;
   signedAt?: string;
+  acceptedAt?: string | null;
+  investorAcceptanceId?: string | null;
+  loanOfferId?: string | null;
+  loanOfferVersion?: number | null;
+  loanOfferHash?: string | null;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -473,6 +504,14 @@ export const financeApi = {
   }) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract/sign`, {
     body: JSON.stringify(input),
     method: 'POST',
+  }),
+  finalContract: (loanId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/final-contract`),
+  finalContractContent: (loanId: string) => authenticatedRequest(`/api/v1/borrower/loans/${loanId}/final-contract/content`, {
+    method: 'GET',
+  }),
+  investorFinalContract: (loanId: string) => request<ApiContract>(`/api/v1/investor/loans/${loanId}/final-contract`),
+  investorFinalContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/final-contract/content`, {
+    method: 'GET',
   }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
   investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),

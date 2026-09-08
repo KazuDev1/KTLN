@@ -250,7 +250,11 @@ export interface FineractClientApi {
   ): Promise<any>;
   disburseLoan(
     loanId: string,
-    input: { actualDisbursementDate: string; transactionAmount: number },
+    input: {
+      actualDisbursementDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
   ): Promise<any>;
   repayLoan(
     loanId: string,

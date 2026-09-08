@@ -136,9 +136,44 @@ export interface StaffLoanReviewListItem {
   decisionSource: 'SYSTEM_POLICY' | 'STAFF' | null;
   decisionReasons: string[];
   requiresHumanDecision: boolean;
+  disbursement: StaffLoanDisbursementSummary;
+}
+
+export interface StaffLoanDisbursementSummary {
+  decisionMode: 'AUTO' | 'MANUAL' | null;
+  approvalStatus: 'PENDING' | 'AUTO_APPROVED' | 'MANUALLY_APPROVED' | null;
+  status:
+    | 'PENDING'
+    | 'PROCESSING'
+    | 'COMPLETED'
+    | 'FAILED'
+    | 'RECONCILIATION_REQUIRED'
+    | null;
+  amount: number;
+  thresholdSnapshot: number | null;
+  policyVersion: string | null;
+  approvedBy: string | null;
+  approvedAt: Date | null;
+  autoApprovedAt: Date | null;
+  decisionEvaluatedAt: Date | null;
+  startedAt: Date | null;
+  disbursedAt: Date | null;
+  failureCode: string | null;
+  canApprove: boolean;
+  canRetry: boolean;
+  guards: {
+    fullyFunded: boolean;
+    finalAgreementFinalized: boolean;
+    borrowerSignatureExists: boolean;
+    investorAcceptancesComplete: boolean;
+    settlementBackingValid: boolean;
+    borrowerSavingsAccountExists: boolean;
+    ready: boolean;
+  };
 }
 
 export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
+  disbursement: StaffLoanDisbursementSummary;
   acceptedTerms: {
     principal: number;
     currency: string | null;

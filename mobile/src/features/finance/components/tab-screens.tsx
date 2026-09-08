@@ -1,5 +1,4 @@
 import {
-  Bell,
   BriefcaseBusiness,
   ChevronRight,
   CircleDollarSign,
@@ -194,7 +193,6 @@ export function HomeDashboardScreen() {
 function HomeHeader({ title, subtitle }: { title: string; subtitle: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
 
   return (
     <View style={{ width: '100%' }}>
@@ -209,7 +207,7 @@ function HomeHeader({ title, subtitle }: { title: string; subtitle: string }) {
           width: '100%',
         }}
       >
-        <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ alignItems: 'center', flexDirection: 'row' }}>
           <View style={{ flex: 1, marginRight: 10 }}>
             <AppText
               numberOfLines={1}
@@ -222,13 +220,6 @@ function HomeHeader({ title, subtitle }: { title: string; subtitle: string }) {
             </AppText>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.push('/notifications')}
-            style={styles.notificationBtn}
-          >
-            <Bell color="#FFFFFF" size={16} />
-          </TouchableOpacity>
         </View>
       </LinearGradient>
     </View>
@@ -722,16 +713,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 440,
     gap: 10,
-  },
-
-  /* Notification Bell */
-  notificationBtn: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 16,
-    height: 32,
-    justifyContent: 'center',
-    width: 32,
   },
 
   /* Metrics Strip */

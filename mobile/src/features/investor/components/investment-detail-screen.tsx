@@ -68,6 +68,21 @@ export function InvestmentDetailScreen() {
     ? new Date(investment.signedAt || investment.createdAt!).toLocaleDateString('vi-VN')
     : 'Mới tạo';
 
+  const viewFinalAgreement = () => {
+    if (!investment?.loanId) return;
+    const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'REPAID', 'CLOSED'].includes(
+      investment.loan?.status ?? '',
+    );
+    router.push({
+      pathname: '/(app)/loans/contract-viewer',
+      params: {
+        ...(finalAgreementAvailable ? { final: 'true' } : {}),
+        loanId: investment.loanId,
+        role: 'investor',
+      },
+    });
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
@@ -260,7 +275,11 @@ export function InvestmentDetailScreen() {
             <View style={styles.cashflowRow}>
               <AppText color="mutedForeground" style={styles.cashflowLabel}>Phương thức ký kết:</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>
-                {investment.signatureMethod === 'SMART_CA' ? 'VNPT SmartCA' : 'Chữ ký điện tử'}
+                {investment.signatureMethod === 'SMART_OTP'
+                  ? 'Xác nhận bằng Smart OTP'
+                  : investment.signatureMethod === 'SMART_CA'
+                    ? 'VNPT SmartCA'
+                    : 'Chữ ký điện tử'}
               </AppText>
             </View>
             <View style={styles.cashflowRow}>
@@ -274,7 +293,7 @@ export function InvestmentDetailScreen() {
 
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => setContractModalVisible(true)}
+              onPress={viewFinalAgreement}
               style={[styles.viewContractBtn, { backgroundColor: `${theme.primary}12`, borderColor: `${theme.primary}35` }]}
             >
               <FileText color={theme.primary} size={14} />

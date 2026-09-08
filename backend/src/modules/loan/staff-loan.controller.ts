@@ -100,4 +100,24 @@ export class StaffLoanController {
   ) {
     return this.service.orchestrateFundedLoan(loanId, user.id);
   }
+
+  @Post(':id/approve-disbursement')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  @Permissions(Permission.DISBURSEMENT_APPROVE)
+  approveDisbursement(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+  ) {
+    return this.service.approveDisbursement(loanId, user.id);
+  }
+
+  @Post(':id/retry-disbursement')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  @Permissions(Permission.DISBURSEMENT_RETRY)
+  retryDisbursement(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+  ) {
+    return this.service.retryDisbursement(loanId, user.id);
+  }
 }

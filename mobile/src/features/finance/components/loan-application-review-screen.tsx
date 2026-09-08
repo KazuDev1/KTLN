@@ -93,7 +93,7 @@ export function LoanApplicationReviewScreen() {
       setSignaturePadVisible(false);
       setSmartCaVisible(false);
       setSmartCaTransaction(undefined);
-      Alert.alert(t('finance.loanApplicationReview.signedSuccess'));
+      await submitSignedApplication(signed.previewFingerprint);
     } catch (reason) {
       setActionError(apiErrorMessage(reason));
     } finally {
@@ -169,7 +169,7 @@ export function LoanApplicationReviewScreen() {
       const refreshed = await financeApi.loanApplicationReview(loanId);
       setSignedContract(refreshed.contract);
       setSmartCaVisible(false);
-      Alert.alert(t('finance.loanApplicationReview.smartCaConfirmSuccess' as any));
+      await submitSignedApplication(refreshed.contract.previewFingerprint);
     } catch (reason) {
       setActionError(apiErrorMessage(reason));
     } finally {
@@ -178,34 +178,13 @@ export function LoanApplicationReviewScreen() {
     }
   };
 
-  const submit = async () => {
-    if (!review || !contract || !isSigned || actionLockRef.current) return;
-    actionLockRef.current = true;
-    setActionInProgress(true);
-    setActionError(undefined);
-    try {
-      await financeApi.submitLoanDraft(review.loan.id, contract.previewFingerprint);
-      Alert.alert(
-        t('finance.loanApplicationReview.submittedTitle'),
-        t('finance.loanApplicationReview.submittedMessage'),
-        [{ onPress: () => router.replace('/(app)/(tabs)/loans'), text: t('finance.loanApplicationReview.done') }],
-      );
-    } catch (reason) {
-      setActionError(apiErrorMessage(reason));
-    } finally {
-      actionLockRef.current = false;
-      setActionInProgress(false);
-    }
-  };
-
-  const confirmSubmit = () => {
+  const submitSignedApplication = async (previewFingerprint: string) => {
+    if (!review) return;
+    await financeApi.submitLoanDraft(review.loan.id, previewFingerprint);
     Alert.alert(
-      t('finance.loanApplicationReview.confirmSubmitTitle'),
-      t('finance.loanApplicationReview.confirmSubmitMessage'),
-      [
-        { style: 'cancel', text: t('finance.loanApplicationReview.cancel') },
-        { onPress: () => void submit(), text: t('finance.loanApplicationReview.submit') },
-      ],
+      t('finance.loanApplicationReview.submittedTitle'),
+      t('finance.loanApplicationReview.submittedMessage'),
+      [{ onPress: () => router.replace('/(app)/(tabs)/loans'), text: t('finance.loanApplicationReview.done') }],
     );
   };
 
@@ -287,32 +266,34 @@ export function LoanApplicationReviewScreen() {
             icon={<FileText color={theme.primary} size={22} />}
             title={t('finance.loanApplicationReview.loanContract')}
             subtitle={fillTemplate(t('finance.loanApplicationReview.contractVersion'), contract.version)}
+            titleStyle={styles.contractCardTitle}
+            subtitleStyle={styles.contractCardSubtitle}
           >
             <View style={{ gap: 12, paddingVertical: 12 }}>
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                 {isSigned ? <CircleCheck color={theme.success} size={18} /> : <LockKeyhole color={theme.warning} size={18} />}
-                <AppText color={isSigned ? 'success' : 'mutedForeground'} variant="bodyStrong">
+                <AppText color={isSigned ? 'success' : 'mutedForeground'} style={styles.contractCardStrongText} variant="bodyStrong">
                   {isSigned ? t('finance.loanApplicationReview.contractSigned') : t('finance.loanApplicationReview.contractPending')}
                 </AppText>
               </View>
               {isSigned ? (
-                <AppText color="mutedForeground" variant="caption">
+                <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">
                   {fillTemplate(t('finance.loanApplicationReview.signedAt'), formatDateTime(contract.signedAt))}
                 </AppText>
               ) : null}
               {isSigned && contract.signatureMethod ? (
-                <AppText color="mutedForeground" variant="caption">
+                <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">
                   {t('finance.loanApplicationReview.signedMethod' as any)}: {contract.signatureMethod === 'HANDWRITTEN'
                     ? t('finance.loanApplicationReview.handwritten' as any)
                     : t('finance.loanApplicationReview.smartCa' as any)}
                 </AppText>
               ) : null}
-              <AppButton onPress={viewContract} style={{ backgroundColor: theme.input, borderColor: theme.primary, borderWidth: 1, elevation: 0 }} textStyle={{ color: theme.primary }}>
+              <AppButton onPress={viewContract} style={{ backgroundColor: theme.input, borderColor: theme.primary, borderWidth: 1, elevation: 0 }} textStyle={{ color: theme.primary, fontSize: typography.fontSize.xs, lineHeight: 17 }}>
                 {t('finance.loanApplicationReview.viewContract')}
               </AppButton>
               {!isSigned ? (
                 <>
-                  <AppText variant="bodyStrong">{t('finance.loanApplicationReview.signatureMethod' as any)}</AppText>
+                  <AppText style={styles.contractCardStrongText} variant="bodyStrong">{t('finance.loanApplicationReview.signatureMethod' as any)}</AppText>
                   <View style={{ gap: 8 }}>
                     {(['HANDWRITTEN', 'SMART_CA'] as LoanApplicationSignatureMethod[]).map((method) => {
                       const selected = signatureMethod === method;
@@ -328,15 +309,15 @@ export function LoanApplicationReviewScreen() {
                             {selected ? <View style={[styles.methodRadioDot, { backgroundColor: theme.primary }]} /> : null}
                           </View>
                           <View style={{ flex: 1, gap: 2 }}>
-                            <AppText variant="bodyStrong">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwritten' as any) : t('finance.loanApplicationReview.smartCa' as any)}</AppText>
-                            <AppText color="mutedForeground" variant="caption">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwrittenDescription' as any) : t('finance.loanApplicationReview.smartCaDescription' as any)}</AppText>
+                            <AppText style={styles.contractCardStrongText} variant="bodyStrong">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwritten' as any) : t('finance.loanApplicationReview.smartCa' as any)}</AppText>
+                            <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwrittenDescription' as any) : t('finance.loanApplicationReview.smartCaDescription' as any)}</AppText>
                           </View>
                         </Pressable>
                       );
                     })}
                   </View>
                   <ConsentCheckbox checked={consentAccepted} label={t('finance.loanApplicationReview.consent')} onPress={() => setConsentAccepted((value) => !value)} />
-                  <AppButton disabled={!consentAccepted || actionInProgress} loading={actionInProgress} onPress={beginSelectedSignature}>
+                  <AppButton disabled={!consentAccepted || actionInProgress} loading={actionInProgress} onPress={beginSelectedSignature} textStyle={{ fontSize: typography.fontSize.xs, lineHeight: 17 }}>
                     {t('finance.loanApplicationReview.signApplication')}
                   </AppButton>
                 </>
@@ -350,9 +331,6 @@ export function LoanApplicationReviewScreen() {
             </View>
           ) : null}
 
-          <AppButton disabled={!isSigned || actionInProgress} loading={actionInProgress} onPress={confirmSubmit} style={{ marginTop: 4 }}>
-            {t('finance.loanApplicationReview.submitApplication')}
-          </AppButton>
         </View>
       </ScrollView>
       <Modal animationType="slide" onRequestClose={() => setSignaturePadVisible(false)} transparent visible={signaturePadVisible}>
@@ -405,6 +383,20 @@ export function LoanApplicationReviewScreen() {
 }
 
 const styles = StyleSheet.create({
+  contractCardTitle: {
+    fontSize: typography.fontSize.sm,
+  },
+  contractCardSubtitle: {
+    fontSize: typography.fontSize.xs,
+  },
+  contractCardStrongText: {
+    fontSize: typography.fontSize.sm,
+    lineHeight: 18,
+  },
+  contractCardCaption: {
+    fontSize: typography.fontSize.xs,
+    lineHeight: 16,
+  },
   methodOption: {
     alignItems: 'center',
     borderRadius: 12,

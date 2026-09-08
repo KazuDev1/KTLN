@@ -21,6 +21,10 @@ import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 import { LoanService } from '@modules/loan/loan.service';
 import { ContractService } from '@modules/contract/contract.service';
+import { Contract } from '@modules/contract/schemas/contract.schema';
+import { InvestorAcceptance } from './schemas/investor-acceptance.schema';
+import { createHash } from 'crypto';
+import { generateCanonicalId } from '@common/utils/id-generator';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -43,6 +47,12 @@ export class InvestmentService {
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     private readonly transactions: TransactionManagerService,
     private readonly fineract: FineractService,
+    @Optional()
+    @InjectModel(Contract.name)
+    private readonly contracts?: Model<Contract>,
+    @Optional()
+    @InjectModel(InvestorAcceptance.name)
+    private readonly investorAcceptances?: Model<InvestorAcceptance>,
     @Optional()
     @Inject(BankingService)
     private readonly banking?: BankingService,
@@ -224,10 +234,36 @@ export class InvestmentService {
       });
     }
 
+    // Bind the payment attempt to the exact borrower offer before any money
+    // movement. The controller has already verified Smart OTP; this lookup
+    // makes the resulting acceptance evidence refer to the offer actually
+    // shown to the investor.
+    if (this.contracts && this.investorAcceptances) {
+      const offer = await this.contracts
+        .findOne({
+          id: initialLoan.currentApplicationContractId,
+          loanId: initialLoan.id,
+          scope: 'APPLICATION',
+          type: 'LOAN',
+          status: 'ACTIVE',
+        })
+        .exec();
+      if (
+        !offer ||
+        !offer.signedAt ||
+        !offer.signedContractHash ||
+        offer.signedContractHash !== offer.documentHash ||
+        offer.signedContractVersion !== offer.version
+      ) {
+        throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+      }
+    }
+
     let sourceSavingsAccountId = input.sourceSavingsAccountId;
     if (!sourceSavingsAccountId) {
-      sourceSavingsAccountId =
-        (await this.banking.getDefaultBankAccount(investorId))?.id;
+      sourceSavingsAccountId = (
+        await this.banking.getDefaultBankAccount(investorId)
+      )?.id;
     }
     if (!sourceSavingsAccountId) {
       throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
@@ -239,9 +275,8 @@ export class InvestmentService {
       sourceSavingsAccountId,
     );
     if (!sourceAccount && this.fineract.isDevelopmentProvider?.()) {
-      const repaired = await this.banking.ensureDefaultSavingsAccountForUser(
-        investorId,
-      );
+      const repaired =
+        await this.banking.ensureDefaultSavingsAccountForUser(investorId);
       sourceSavingsAccountId = repaired.id;
       sourceAccount = await this.fineract.getSavingsAccount(
         sourceSavingsAccountId,
@@ -406,8 +441,8 @@ export class InvestmentService {
         investorId,
         loanId: loan.id,
         sourceSavingsAccountId,
-        signatureMethod: input.signatureMethod || 'HANDWRITTEN',
-        signedAt: new Date(),
+        signatureMethod: 'SMART_OTP',
+        signedAt: null,
         status: 'PENDING',
       });
       await investment.save({ session });
@@ -663,7 +698,23 @@ export class InvestmentService {
         ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
       );
     }
-    return this.finalizeFunding(investorId, idempotencyKey, amount);
+    try {
+      return await this.finalizeFunding(investorId, idempotencyKey, amount);
+    } catch (error: unknown) {
+      // The external transfer is already completed. Do not mark the
+      // investment failed or release its reservation; reconciliation/retry
+      // must finish the Mongo acceptance + investment commit idempotently.
+      if (
+        error instanceof AppException &&
+        error.code === ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION
+      ) {
+        throw error;
+      }
+      throw new AppException(
+        ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        { cause: error },
+      );
+    }
   }
 
   private async orchestrateIfFullyFunded(finalized: {
@@ -689,15 +740,12 @@ export class InvestmentService {
           loan.borrowerId,
           finalized.loanId,
         );
-        if (fundedContract.status !== 'ACTIVE') {
-          this.logger.log(
-            `Funded loan ${finalized.loanId} is waiting for the borrower contract signature`,
-          );
-          return;
-        }
+        this.logger.log(
+          `Final loan agreement ${fundedContract.id} finalized for ${finalized.loanId}`,
+        );
         await this.loanService.orchestrateFundedLoan(
           finalized.loanId,
-          finalized.investment.investorId,
+          'SYSTEM',
         );
       } catch (error: unknown) {
         this.logger.error(
@@ -767,6 +815,17 @@ export class InvestmentService {
         .exec();
       if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
       if (investment.status === 'CONFIRMED') {
+        if (this.investorAcceptances) {
+          const acceptance = await this.investorAcceptances
+            .findOne({ investmentId: investment.id })
+            .session(session)
+            .exec();
+          if (!acceptance) {
+            throw new AppException(
+              ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+            );
+          }
+        }
         const loan = await this.loans.findOne({ id: investment.loanId }).exec();
         return {
           investment,
@@ -779,6 +838,34 @@ export class InvestmentService {
         .session(session)
         .exec();
       if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+      let acceptance: InvestorAcceptance | null = null;
+      if (this.contracts && this.investorAcceptances) {
+        const offer = await this.contracts
+          .findOne({
+            id: loan.currentApplicationContractId,
+            loanId: loan.id,
+            scope: 'APPLICATION',
+            type: 'LOAN',
+            status: 'ACTIVE',
+          })
+          .session(session)
+          .exec();
+        if (
+          !offer ||
+          !offer.signedAt ||
+          !offer.signedContractHash ||
+          offer.signedContractHash !== offer.documentHash ||
+          offer.signedContractVersion !== offer.version
+        ) {
+          throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+        }
+        acceptance = await this.ensureInvestorAcceptance(
+          investment,
+          loan,
+          offer,
+          session,
+        );
+      }
       const fundedMinor = decimalToScaledInteger(loan.fundedAmount);
       const reservedMinor = decimalToScaledInteger(
         loan.reservedFundingAmount || toDecimal128(0),
@@ -809,6 +896,14 @@ export class InvestmentService {
         });
       }
       investment.status = 'CONFIRMED';
+      if (acceptance) {
+        investment.investorAcceptanceId = acceptance.id;
+        investment.acceptedAt = acceptance.acceptedAt;
+        investment.signedAt = acceptance.acceptedAt;
+        investment.loanOfferId = acceptance.loanOfferId;
+        investment.loanOfferVersion = acceptance.loanOfferVersion;
+        investment.loanOfferHash = acceptance.loanOfferHash;
+      }
       await investment.save({ session });
       await this.auditLogs.create(
         [
@@ -896,9 +991,79 @@ export class InvestmentService {
     });
   }
 
+  private async ensureInvestorAcceptance(
+    investment: Investment,
+    loan: Loan,
+    offer: Contract,
+    session: any,
+  ): Promise<InvestorAcceptance> {
+    const acceptedAt = new Date();
+    const acceptanceId = generateCanonicalId('accept');
+    const acceptance = await this.investorAcceptances!.findOneAndUpdate(
+      { investmentId: investment.id },
+      {
+        $setOnInsert: {
+          acceptanceHash: this.investorAcceptanceHash(
+            investment,
+            offer,
+            acceptedAt,
+          ),
+          acceptedAt,
+          amount: investment.amount,
+          id: acceptanceId,
+          investmentId: investment.id,
+          investorId: investment.investorId,
+          loanId: loan.id,
+          loanOfferHash: offer.documentHash,
+          loanOfferId: offer.id,
+          loanOfferVersion: offer.version,
+          verificationMethod: 'SMART_OTP',
+          // This is an opaque evidence reference, never the OTP itself.
+          verificationReference: `smart-otp:${investment.id}`,
+        },
+      },
+      { new: true, upsert: true, session, setDefaultsOnInsert: true },
+    ).exec();
+    if (!acceptance) throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
+    if (
+      acceptance.investorId !== investment.investorId ||
+      acceptance.loanId !== loan.id ||
+      acceptance.loanOfferId !== offer.id ||
+      acceptance.loanOfferVersion !== offer.version ||
+      acceptance.loanOfferHash !== offer.documentHash ||
+      acceptance.amount.toString() !== investment.amount.toString() ||
+      acceptance.verificationMethod !== 'SMART_OTP' ||
+      acceptance.acceptanceHash !==
+        this.investorAcceptanceHash(investment, offer, acceptance.acceptedAt)
+    ) {
+      throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
+    }
+    return acceptance;
+  }
+
+  private investorAcceptanceHash(
+    investment: Investment,
+    offer: Contract,
+    acceptedAt: Date,
+  ): string {
+    return createHash('sha256')
+      .update(
+        JSON.stringify({
+          amount: investment.amount.toString(),
+          investorId: investment.investorId,
+          loanId: investment.loanId,
+          loanOfferHash: offer.documentHash,
+          loanOfferId: offer.id,
+          loanOfferVersion: offer.version,
+          investmentId: investment.id,
+          acceptedAt: acceptedAt.toISOString(),
+        }),
+      )
+      .digest('hex');
+  }
+
   private buildFundingConcurrencyFilter(loan: Loan): Record<string, unknown> {
-    const reservedFundingAmount =
-      loan.reservedFundingAmount || toDecimal128(0);
+    const reservedFundingAmount = loan.reservedFundingAmount || toDecimal128(0);
     const filter: Record<string, unknown> = {
       id: loan.id,
       fundedAmount: loan.fundedAmount,

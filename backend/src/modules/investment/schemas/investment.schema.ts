@@ -74,6 +74,22 @@ export class Investment extends PublicDocument {
   @Prop({ default: null, type: Date })
   signedAt?: Date | null;
 
+  /** Set only after the money transfer and investor acceptance are durable. */
+  @Prop({ default: null, index: true, type: String })
+  investorAcceptanceId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  acceptedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  loanOfferId!: string | null;
+
+  @Prop({ default: null, type: Number })
+  loanOfferVersion!: number | null;
+
+  @Prop({ default: null, type: String })
+  loanOfferHash!: string | null;
+
   @Prop({ default: 'ACTIVE', type: String })
   contractStatus?: string | null;
 }

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import {
   Activity,
   CalendarDays,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -32,19 +33,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AdminDatePicker } from "@/components/ui/date-picker";
 import { ImportExcelButton } from "@/components/toolbar/filter-card";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import {
+  approveLoanDisbursement,
   getLoanReviews,
+  getLoanDisbursementSettings,
   getLoanReviewSummary,
   getLoanRiskSettings,
+  saveLoanDisbursementSettings,
   saveLoanRiskSettings,
+  retryLoanDisbursement,
   type LoanReviewQuery,
 } from "../services/loan-review-api";
 import type { LoanReviewItem, LoanReviewListResponse, LoanReviewSummary } from "../types";
@@ -69,6 +83,21 @@ const LOAN_STATUS_OPTIONS = [
   "CLOSED",
 ] as const;
 const REVIEW_SCOPE_OPTIONS = ["ALL", "NEEDS_REVIEW", "AUTO", "ASSISTED", "MANUAL"] as const;
+const LOAN_TABLE_COLUMNS = [
+  "loan",
+  "product",
+  "borrower",
+  "amount",
+  "term",
+  "risk",
+  "defaultProbability",
+  "credit",
+  "decisionMode",
+  "disbursement",
+  "status",
+  "submitted",
+] as const;
+type LoanTableColumn = (typeof LOAN_TABLE_COLUMNS)[number];
 
 function dateValue(value: string | null) {
   return value ? new Date(value).toLocaleDateString() : "—";
@@ -113,6 +142,12 @@ const enumTranslationKeys: Record<string, string> = {
   VERY_GOOD: "values.veryGood",
   EXCELLENT: "values.excellent",
   APPROVED: "values.approved",
+  AUTO_APPROVED: "values.autoApproved",
+  MANUALLY_APPROVED: "values.manuallyApproved",
+  PROCESSING: "values.processing",
+  COMPLETED: "values.completed",
+  FAILED: "values.failed",
+  RECONCILIATION_REQUIRED: "values.reconciliationRequired",
   AUTO: "values.auto",
   ASSISTED: "values.assisted",
   MANUAL: "values.manual",
@@ -243,6 +278,25 @@ export function LoanReviewList() {
   const [maxAmountDraft, setMaxAmountDraft] = useState("");
   const [thresholdOpen, setThresholdOpen] = useState(false);
   const [thresholdSaving, setThresholdSaving] = useState(false);
+  const [disbursementEnabled, setDisbursementEnabled] = useState(true);
+  const [disbursementThreshold, setDisbursementThreshold] = useState(30_000_000);
+  const [disbursementEnabledDraft, setDisbursementEnabledDraft] = useState(true);
+  const [disbursementThresholdDraft, setDisbursementThresholdDraft] = useState("30000000");
+  const [disbursementSettingsOpen, setDisbursementSettingsOpen] = useState(false);
+  const [disbursementSettingsSaving, setDisbursementSettingsSaving] = useState(false);
+  const [disbursementActionId, setDisbursementActionId] = useState<string | null>(null);
+  const [visibleColumns, setVisibleColumns] = useState<LoanTableColumn[]>([
+    "loan",
+    "product",
+    "borrower",
+    "amount",
+    "term",
+    "risk",
+    "defaultProbability",
+    "credit",
+    "status",
+    "submitted",
+  ]);
 
   useEffect(() => {
     if (!accessToken || !canManageLoanRisk) return;
@@ -269,6 +323,30 @@ export function LoanReviewList() {
       })
       .catch(() => {
         // Keep the safe default when the setting has not been stored yet.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, canManageLoanRisk]);
+
+  useEffect(() => {
+    if (!accessToken || !canManageLoanRisk) return;
+    let cancelled = false;
+    void getLoanDisbursementSettings(accessToken)
+      .then((response) => {
+        const threshold = Number(response.value.autoDisbursementThreshold);
+        if (!cancelled && Number.isFinite(threshold) && threshold > 0) {
+          setDisbursementThreshold(threshold);
+          setDisbursementThresholdDraft(String(threshold));
+        }
+        if (!cancelled) {
+          const enabled = response.value.autoDisbursementEnabled !== false;
+          setDisbursementEnabled(enabled);
+          setDisbursementEnabledDraft(enabled);
+        }
+      })
+      .catch(() => {
+        // The backend owns the default when the setting has not been stored.
       });
     return () => {
       cancelled = true;
@@ -337,6 +415,153 @@ export function LoanReviewList() {
       });
     } finally {
       setThresholdSaving(false);
+    }
+  };
+
+  const openDisbursementSettings = () => {
+    setDisbursementThresholdDraft(String(disbursementThreshold));
+    setDisbursementEnabledDraft(disbursementEnabled);
+    setDisbursementSettingsOpen(true);
+  };
+
+  const saveDisbursementPolicy = async () => {
+    const threshold = Number(disbursementThresholdDraft);
+    if (!Number.isSafeInteger(threshold) || threshold <= 0) {
+      appToast.error({ title: t("disbursementSettings.invalid") });
+      return;
+    }
+    setDisbursementSettingsSaving(true);
+    try {
+      await saveLoanDisbursementSettings(accessToken!, {
+        autoDisbursementEnabled: disbursementEnabledDraft,
+        autoDisbursementThreshold: threshold,
+      });
+      setDisbursementThreshold(threshold);
+      setDisbursementEnabled(disbursementEnabledDraft);
+      setDisbursementSettingsOpen(false);
+      appToast.success({ title: t("disbursementSettings.saved") });
+      await load();
+    } catch {
+      appToast.error({ title: t("disbursementSettings.saveError") });
+    } finally {
+      setDisbursementSettingsSaving(false);
+    }
+  };
+
+  const runDisbursementAction = async (
+    item: LoanReviewItem,
+    action: "approve" | "retry",
+  ) => {
+    if (!accessToken || disbursementActionId) return;
+    if (
+      !window.confirm(
+        action === "approve"
+          ? t("actions.confirmApproveDisbursement")
+          : t("actions.confirmRetryDisbursement"),
+      )
+    ) {
+      return;
+    }
+    setDisbursementActionId(item.id);
+    try {
+      if (action === "approve") {
+        await approveLoanDisbursement(accessToken, item.id);
+      } else {
+        await retryLoanDisbursement(accessToken, item.id);
+      }
+      appToast.success({
+        title: t(
+          action === "approve"
+            ? "actions.successApproveDisbursement"
+            : "actions.successRetryDisbursement",
+        ),
+      });
+      await load();
+    } catch {
+      appToast.error({ title: t("actions.disbursementFailure") });
+    } finally {
+      setDisbursementActionId(null);
+    }
+  };
+
+  const toggleColumn = (column: LoanTableColumn) => {
+    setVisibleColumns((current) =>
+      current.includes(column)
+        ? current.filter((item) => item !== column)
+        : [...current, column],
+    );
+  };
+
+  const renderColumnCell = (column: LoanTableColumn, item: LoanReviewItem) => {
+    switch (column) {
+      case "loan":
+        return (
+          <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground" key={column}>
+            <span className="inline-block max-w-[140px] truncate align-middle font-medium text-foreground/80" title={item.id}>
+              {item.referenceCode ?? item.id}
+            </span>
+          </td>
+        );
+      case "product":
+        return (
+          <td className="max-w-[200px] px-4 py-3.5" key={column}>
+            <p className="truncate text-sm font-medium text-foreground" title={formatProductName(item.product.name, item.loanProductId, t)}>
+              {formatProductName(item.product.name, item.loanProductId, t)}
+            </p>
+            <p className="text-xs text-muted-foreground">#{item.loanProductId}</p>
+          </td>
+        );
+      case "borrower":
+        return (
+          <td className="min-w-[140px] px-4 py-3.5" key={column}>
+            <div className="text-sm font-medium text-foreground">{item.borrower.fullName}</div>
+            <div className="text-xs text-muted-foreground">eKYC {item.borrower.ekycStatus ? enumLabel(item.borrower.ekycStatus, t) : "—"}</div>
+          </td>
+        );
+      case "amount":
+        return <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground" key={column}>{money.format(item.amount)} {item.currency ?? "VND"}</td>;
+      case "term":
+        return <td className="whitespace-nowrap px-4 py-3.5 text-sm text-foreground" key={column}>{t("termMonths", { count: item.termMonths })}</td>;
+      case "risk":
+        return (
+          <td className="whitespace-nowrap px-4 py-3.5" key={column}>
+            <Badge className={cn(riskClass(item.aiRiskLevel), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">
+              {enumLabel(item.aiRiskLevel ?? item.aiScoringStatus, t)}
+            </Badge>
+          </td>
+        );
+      case "defaultProbability":
+        return <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground" key={column}>{formatProbability(item.aiProbabilityOfDefault)}</td>;
+      case "credit":
+        return (
+          <td className="whitespace-nowrap px-4 py-3.5 text-sm" key={column}>
+            <span className="font-semibold text-foreground">{item.borrower.creditScore ?? "—"}</span>
+            <span className="font-medium text-muted-foreground"> · {enumLabel(item.borrower.creditRating, t)}</span>
+          </td>
+        );
+      case "decisionMode":
+        return (
+          <td className="whitespace-nowrap px-4 py-3.5 text-sm" key={column}>
+            <Badge className="border-border bg-muted text-muted-foreground" variant="outline">{enumLabel(item.decisionMode, t)}</Badge>
+          </td>
+        );
+      case "disbursement":
+        return (
+          <td className="min-w-[170px] whitespace-nowrap px-4 py-3.5 text-sm" key={column}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge className="border-border bg-muted text-muted-foreground" variant="outline">{enumLabel(item.disbursement?.decisionMode, t)}</Badge>
+              <Badge className={cn(statusClass(item.disbursement?.status ?? ""), "text-xs")} variant="outline">{enumLabel(item.disbursement?.approvalStatus ?? item.disbursement?.status, t)}</Badge>
+            </div>
+          </td>
+        );
+      case "status":
+        return (
+          <td className="whitespace-nowrap px-4 py-3.5" key={column}>
+            <Badge className={cn(statusClass(item.status), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">{t(`status.${item.status}`)}</Badge>
+          </td>
+        );
+      case "submitted":
+        return <td className="whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground" key={column}>{dateValue(item.submittedAt)}</td>;
     }
   };
 
@@ -580,6 +805,35 @@ export function LoanReviewList() {
                 <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
                 {t("actions.refresh")}
               </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" type="button" className="gap-1.5">
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    {t("actions.selectColumns")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-64">
+                  <DropdownMenuLabel>{t("actions.selectColumns")}</DropdownMenuLabel>
+                  {LOAN_TABLE_COLUMNS.map((column) => (
+                    <DropdownMenuItem
+                      key={column}
+                      onSelect={(event) => {
+                        event.preventDefault();
+                        toggleColumn(column);
+                      }}
+                    >
+                      <span className="flex h-4 w-4 items-center justify-center rounded border border-border">
+                        {visibleColumns.includes(column) ? <Check className="h-3 w-3 text-primary" /> : null}
+                      </span>
+                      <span>{t(`columns.${column}`)}</span>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setVisibleColumns([...LOAN_TABLE_COLUMNS])}>
+                    {t("actions.showAllColumns")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {canManageLoanRisk ? (
                 <Button
                   size="sm"
@@ -592,6 +846,20 @@ export function LoanReviewList() {
                   {autoApprovalThreshold == null
                     ? t("actions.autoApprovalSettings")
                     : t("actions.autoApprovalThreshold", { percentage: autoApprovalThreshold })}
+                </Button>
+              ) : null}
+              {canManageLoanRisk ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  onClick={openDisbursementSettings}
+                  className="gap-1.5"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  {t("actions.disbursementThreshold", {
+                    amount: money.format(disbursementThreshold),
+                  })}
                 </Button>
               ) : null}
               <Button
@@ -636,7 +904,7 @@ export function LoanReviewList() {
                 <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
                   <tr>
                     <th className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground text-center w-12">STT</th>
-                    {["loan", "product", "borrower", "amount", "term", "risk", "defaultProbability", "credit", "decisionMode", "status", "submitted", "actions"].map((column) => (
+                    {LOAN_TABLE_COLUMNS.filter((column) => visibleColumns.includes(column)).map((column) => (
                       <th
                         className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground"
                         key={column}
@@ -644,6 +912,9 @@ export function LoanReviewList() {
                         {t(`columns.${column}`)}
                       </th>
                     ))}
+                    <th className="sticky right-0 z-20 whitespace-nowrap border-l border-border bg-primary-soft/95 px-4 py-3 text-sm font-semibold text-muted-foreground shadow-[-6px_0_12px_-10px_hsl(var(--foreground)/0.35)]">
+                      {t("columns.actions")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -654,76 +925,66 @@ export function LoanReviewList() {
                       className="group cursor-pointer transition-colors duration-150 hover:bg-primary-soft/25"
                     >
                       <td className="px-4 py-3.5 text-center font-mono text-xs text-muted-foreground font-medium">{((query.page ?? 1) - 1) * (query.limit ?? 10) + index + 1}</td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
-                        <span
-                          className="inline-block max-w-[140px] truncate align-middle font-medium text-foreground/80 font-mono"
-                          title={item.id}
-                        >
-                          {item.referenceCode ?? item.id}
-                        </span>
-                      </td>
-                      <td className="max-w-[200px] px-4 py-3.5">
-                        <p
-                          className="truncate font-medium text-sm text-foreground"
-                          title={formatProductName(item.product.name, item.loanProductId, t)}
-                        >
-                          {formatProductName(item.product.name, item.loanProductId, t)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">#{item.loanProductId}</p>
-                      </td>
-                      <td className="min-w-[140px] px-4 py-3.5">
-                        <div className="font-medium text-sm text-foreground">{item.borrower.fullName}</div>
-                        <div className="text-xs text-muted-foreground">eKYC {item.borrower.ekycStatus ? enumLabel(item.borrower.ekycStatus, t) : "—"}</div>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-sm text-foreground">
-                        {money.format(item.amount)} {item.currency ?? "VND"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-sm text-foreground">
-                        {t("termMonths", { count: item.termMonths })}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <Badge
-                          className={cn(riskClass(item.aiRiskLevel), "whitespace-nowrap text-xs px-2.5 py-0.5")}
-                          variant="outline"
-                        >
-                          {enumLabel(item.aiRiskLevel ?? item.aiScoringStatus, t)}
-                        </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground">
-                        {formatProbability(item.aiProbabilityOfDefault)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-sm">
-                        <span className="font-semibold text-foreground">{item.borrower.creditScore ?? "—"}</span>
-                        <span className="text-muted-foreground font-medium"> · {enumLabel(item.borrower.creditRating, t)}</span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-sm">
-                        <Badge className="border-border bg-muted text-muted-foreground" variant="outline">
-                          {enumLabel(item.decisionMode, t)}
-                        </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <Badge
-                          className={cn(statusClass(item.status), "whitespace-nowrap text-xs px-2.5 py-0.5")}
-                          variant="outline"
-                        >
-                          {t(`status.${item.status}`)}
-                        </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground font-medium">
-                        {dateValue(item.submittedAt)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="outline"
-                          className="h-8 px-3 text-xs font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
-                        >
-                          <Link href={`${canonicalRoute}/${encodeURIComponent(item.id)}`} className="group flex items-center gap-1.5">
-                            {t("actions.view")}
-                            <Eye className="h-3.5 w-3.5" />
-                          </Link>
-                        </Button>
+                      {LOAN_TABLE_COLUMNS
+                        .filter((column) => visibleColumns.includes(column))
+                        .map((column) => renderColumnCell(column, item))}
+                      <td className="sticky right-0 whitespace-nowrap border-l border-border bg-card px-4 py-3.5 shadow-[-6px_0_12px_-10px_hsl(var(--foreground)/0.25)] group-hover:bg-primary-soft/25" onClick={(event) => event.stopPropagation()}>
+                        <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                          {item.disbursement?.canApprove ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  aria-label={t("actions.approveDisbursement")}
+                                  size="icon"
+                                  variant="default"
+                                  className="h-8 w-8"
+                                  disabled={disbursementActionId === item.id}
+                                  onClick={() => void runDisbursementAction(item, "approve")}
+                                >
+                                  <CheckCircle2 className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t("actions.approveDisbursement")}</TooltipContent>
+                            </Tooltip>
+                          ) : null}
+                          {item.disbursement?.canRetry ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  aria-label={t("actions.retryDisbursement")}
+                                  size="icon"
+                                  variant="outline"
+                                  className="h-8 w-8"
+                                  disabled={disbursementActionId === item.id}
+                                  onClick={() => void runDisbursementAction(item, "retry")}
+                                >
+                                  <RefreshCw className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t("actions.retryDisbursement")}</TooltipContent>
+                            </Tooltip>
+                          ) : null}
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              asChild
+                              aria-label={t("actions.view")}
+                              size="icon"
+                              variant="outline"
+                              className="h-8 w-8 shrink-0 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
+                            >
+                              <Link
+                                href={`${canonicalRoute}/${encodeURIComponent(item.id)}`}
+                                aria-label={t("actions.view")}
+                                className="flex items-center justify-center"
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t("actions.view")}</TooltipContent>
+                        </Tooltip>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -869,6 +1130,52 @@ export function LoanReviewList() {
               </Button>
               <Button onClick={() => void saveThreshold()} disabled={thresholdSaving}>
                 {thresholdSaving ? t("autoApproval.saving") : t("autoApproval.save")}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+      {canManageLoanRisk ? (
+        <Dialog open={disbursementSettingsOpen} onOpenChange={setDisbursementSettingsOpen}>
+          <DialogContent>
+            <div className="space-y-1">
+              <DialogTitle>{t("disbursementSettings.title")}</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground">
+                {t("disbursementSettings.description")}
+              </DialogDescription>
+            </div>
+            <div className="space-y-4 py-4">
+              <label className="flex items-center justify-between gap-4 rounded-lg border border-border/70 p-3 text-sm font-medium" htmlFor="auto-disbursement-enabled">
+                <span>
+                  {t("disbursementSettings.enabledLabel")}
+                </span>
+                <input
+                  id="auto-disbursement-enabled"
+                  type="checkbox"
+                  checked={disbursementEnabledDraft}
+                  onChange={(event) => setDisbursementEnabledDraft(event.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+              </label>
+              <label className="block space-y-2 text-sm font-medium" htmlFor="auto-disbursement-threshold">
+                {t("disbursementSettings.thresholdLabel")}
+                <Input
+                  id="auto-disbursement-threshold"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={disbursementThresholdDraft}
+                  onChange={(event) => setDisbursementThresholdDraft(event.target.value)}
+                />
+              </label>
+              <p className="text-xs text-muted-foreground">{t("disbursementSettings.helper")}</p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDisbursementSettingsOpen(false)} disabled={disbursementSettingsSaving}>
+                {t("disbursementSettings.cancel")}
+              </Button>
+              <Button onClick={() => void saveDisbursementPolicy()} disabled={disbursementSettingsSaving}>
+                {disbursementSettingsSaving ? t("disbursementSettings.saving") : t("disbursementSettings.save")}
               </Button>
             </div>
           </DialogContent>

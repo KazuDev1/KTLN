@@ -126,6 +126,39 @@ export class Contract extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   signedAt!: Date | null;
+
+  /** Final agreement references the original borrower offer signature. */
+  @Prop({ default: null, type: Object })
+  borrowerAcceptance!: {
+    signatureId: string;
+    sourceDocumentId: string;
+    sourceDocumentVersion: number;
+    sourceDocumentHash: string;
+    signedAt: Date;
+    verificationMethod: string | null;
+    verificationReference: string | null;
+  } | null;
+
+  /** Acceptance ids are immutable membership of the final lender snapshot. */
+  @Prop({ default: [], type: [String] })
+  investorAcceptanceIds!: string[];
+
+  /** Denormalized immutable display snapshot; acceptance records remain canonical. */
+  @Prop({ default: [], type: [Object] })
+  investorAcceptancesSnapshot!: Array<{
+    acceptanceId: string;
+    investmentId: string;
+    investorId: string;
+    displayName: string;
+    amount: number;
+    currency: string;
+    acceptedAt: Date;
+    verificationMethod: string;
+    verificationReference: string | null;
+  }>;
+
+  @Prop({ default: null, type: Date })
+  finalizedAt!: Date | null;
 }
 export const ContractSchema = configureSchema(
   SchemaFactory.createForClass(Contract),

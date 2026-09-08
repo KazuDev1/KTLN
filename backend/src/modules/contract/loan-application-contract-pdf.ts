@@ -903,6 +903,65 @@ class PdfLayout {
     this.gap(6);
   }
 
+  finalAcceptanceSection(data: LoanApplicationDocumentData) {
+    if (!data.finalAgreement) return;
+
+    this.section('B\u1eb0NG CH\u1eeeNG CH\u1eee K\u00dd NG\u01af\u1edcI VAY');
+    this.twoColumnGrid([
+      [
+        'Signature ID',
+        data.finalAgreement.borrowerAcceptance.signatureId,
+        'Signed at',
+        vnDate(data.finalAgreement.borrowerAcceptance.signedAt),
+      ],
+      [
+        'Source offer',
+        `${data.finalAgreement.borrowerAcceptance.sourceDocumentId} v${data.finalAgreement.borrowerAcceptance.sourceDocumentVersion}`,
+        'Verification',
+        data.finalAgreement.borrowerAcceptance.verificationMethod ??
+          'SMART OTP',
+      ],
+      [
+        'Offer hash',
+        data.finalAgreement.borrowerAcceptance.sourceDocumentHash,
+        'Finalized at',
+        vnDate(data.finalAgreement.finalizedAt),
+      ],
+    ]);
+
+    this.section('C\u00c1C B\u00caN CHO VAY');
+    const lenders = data.finalAgreement.lenders;
+    if (lenders.length === 0) {
+      this.text(
+        'Ch\u01b0a c\u00f3 d\u1eef li\u1ec7u ch\u1ea5p nh\u1eadn c\u1ee7a nh\u00e0 \u0111\u1ea7u t\u01b0.',
+        LEFT,
+        9,
+        {
+          color: MUTED,
+        },
+      );
+      this.gap(8);
+      return;
+    }
+    this.table(
+      [
+        'STT',
+        'Nh\u00e0 \u0111\u1ea7u t\u01b0',
+        'S\u1ed1 ti\u1ec1n',
+        '\u0110\u00e3 x\u00e1c nh\u1eadn',
+        'Smart OTP / Acceptance ID',
+      ],
+      lenders.map((lender, index) => [
+        String(index + 1),
+        lender.displayName || lender.investorId,
+        money(lender.amount, lender.currency),
+        vnDate(lender.acceptedAt),
+        `${lender.verificationMethod} / ${lender.acceptanceId}`,
+      ]),
+      [28, 128, 100, 90, 157],
+    );
+  }
+
   table(headers: string[], rows: string[][], widths: number[]) {
     const rowHeight = 19;
     const drawHeader = () => {
@@ -1028,9 +1087,15 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   layout.gap(22);
 
   // ── Tiêu đề ─────────────────────────────────────────────────────
-  layout.centerText('H\u1ee2P \u0110\u1ed2NG VAY TI\u1ec0N', 15.5, {
-    bold: true,
-  });
+  layout.centerText(
+    data.finalAgreement
+      ? 'H\u1ee2P \u0110\u1ed2NG KHO\u1ea2N VAY'
+      : '\u0110\u1ec0 NGH\u1eca VAY & CAM K\u1ebeT \u0110I\u1ec0U KHO\u1ea2N',
+    15.5,
+    {
+      bold: true,
+    },
+  );
   layout.gap(4);
   layout.centerText(
     `Phi\u00ean b\u1ea3n h\u1ee3p \u0111\u1ed3ng: ${data.version}`,
@@ -1216,6 +1281,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
 
   // ── Chữ ký hai bên ─────────────────────────────────────────────
   layout.signatureBlock(data);
+  layout.finalAcceptanceSection(data);
 
   // ── Phụ lục A: chi phí & lịch trả nợ ───────────────────────────
   layout.section(

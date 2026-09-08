@@ -278,11 +278,9 @@ export function BorrowerLoanDetailScreen() {
   const hasOutstanding = loan.outstandingPrincipal !== undefined && loan.outstandingPrincipal !== null;
   const outstandingAmount = Number(loan.outstandingPrincipal || 0);
   const fundingProgress = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
-  const fundedContractIsSigned = loan.fundedContractStatus === 'ACTIVE';
   const hasBottomActions =
     loan.status === 'SUBMITTED' ||
-    ['ACTIVE', 'OVERDUE', 'REPAID', 'CLOSED'].includes(loan.status) ||
-    loan.status === 'FUNDED';
+    ['ACTIVE', 'OVERDUE', 'REPAID', 'CLOSED'].includes(loan.status);
 
   // Tính ước tính thanh toán góp hàng tháng
   const monthlyEstimate = preview?.installments?.[0]?.total
@@ -352,7 +350,7 @@ export function BorrowerLoanDetailScreen() {
       desc: ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'Chờ đủ vốn và kích hoạt hợp đồng'
         : loan.status === 'FUNDED'
-          ? 'Đã đủ vốn · Chờ người vay ký'
+          ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
           : 'Tiền đã giải ngân vào tài khoản',
       date: formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate),
       status: ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
@@ -913,25 +911,8 @@ export function BorrowerLoanDetailScreen() {
               <FileCheck color="#FFFFFF" size={16} />
               <AppText style={styles.primaryActionBtnText}>Tiếp tục xác nhận hồ sơ</AppText>
             </TouchableOpacity>
-          ) : loan.status === 'FUNDED' && !fundedContractIsSigned ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
-              style={[styles.primaryActionBtn, { backgroundColor: theme.primary }]}
-            >
-              <FileCheck color="#FFFFFF" size={16} />
-              <AppText style={styles.primaryActionBtnText}>Xem và Ký Hợp Đồng Ngay</AppText>
-            </TouchableOpacity>
           ) : loan.status === 'ACTIVE' || loan.status === 'OVERDUE' ? (
             <View style={{ gap: 8 }}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
-                style={[styles.secondaryActionBtn, { backgroundColor: theme.surface, borderColor: theme.primary }]}
-              >
-                <FileCheck color={theme.primary} size={15} />
-                <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>Xem Hợp Đồng</AppText>
-              </TouchableOpacity>
               <View style={styles.twoButtonsRow}>
                 <TouchableOpacity
                   activeOpacity={0.8}
@@ -952,31 +933,8 @@ export function BorrowerLoanDetailScreen() {
                 </TouchableOpacity>
               </View>
             </View>
-          ) : loan.status === 'FUNDED' && fundedContractIsSigned ? (
-            <View style={{ gap: 8 }}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
-                style={[styles.secondaryActionBtn, { backgroundColor: theme.surface, borderColor: theme.primary }]}
-              >
-                <FileCheck color={theme.primary} size={15} />
-                <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>Xem Hợp Đồng</AppText>
-              </TouchableOpacity>
-              <View style={[styles.closedBadge, { backgroundColor: '#0284C715', borderColor: '#0284C740' }]}>
-                <Clock color="#0284C7" size={16} />
-                <AppText style={{ color: '#0284C7', fontSize: 13, fontWeight: '700' }}>Đã ký · Đang hoàn tất giải ngân</AppText>
-              </View>
-            </View>
           ) : loan.status === 'REPAID' || loan.status === 'CLOSED' ? (
             <View style={{ gap: 8 }}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
-                style={[styles.secondaryActionBtn, { backgroundColor: theme.surface, borderColor: theme.primary }]}
-              >
-                <FileCheck color={theme.primary} size={15} />
-                <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>Xem Hợp Đồng</AppText>
-              </TouchableOpacity>
               <View style={[styles.closedBadge, { backgroundColor: '#10B98115', borderColor: '#10B98140' }]}>
                 <CheckCircle2 color="#10B981" size={16} />
                 <AppText style={{ color: '#10B981', fontSize: 13, fontWeight: '700' }}>Khoản vay đã tất toán thành công</AppText>

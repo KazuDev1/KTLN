@@ -169,10 +169,12 @@ export function InvestPaymentSourceScreen() {
 
         {/* Nút Tiếp tục ngay dưới thẻ ví */}
         <AppButton
+          hitSlop={8}
           onPress={handleContinue}
           style={styles.continueButton}
+          textStyle={styles.continueButtonText}
         >
-          <AppText style={styles.continueButtonText}>Tiếp tục bước 4</AppText>
+          Tiếp tục bước 4
         </AppButton>
       </ScrollView>
     </View>
@@ -279,7 +281,10 @@ const styles = StyleSheet.create({
   },
 
   continueButton: {
-    height: 46,
+    alignSelf: 'center',
+    height: 44,
+    minHeight: 44,
+    width: '94%',
     borderRadius: 9,
     paddingHorizontal: 16,
     marginTop: 8,
@@ -293,7 +298,7 @@ const styles = StyleSheet.create({
   },
   continueButtonText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

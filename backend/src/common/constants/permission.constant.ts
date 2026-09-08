@@ -5,6 +5,8 @@ export const Permission = {
   USER_MANAGE: 'USER_MANAGE',
   FINANCIAL_DATA_READ: 'FINANCIAL_DATA_READ',
   SYSTEM_CONFIG_MANAGE: 'SYSTEM_CONFIG_MANAGE',
+  DISBURSEMENT_APPROVE: 'DISBURSEMENT_APPROVE',
+  DISBURSEMENT_RETRY: 'DISBURSEMENT_RETRY',
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];

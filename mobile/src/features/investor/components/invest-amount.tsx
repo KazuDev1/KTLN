@@ -371,6 +371,7 @@ export function InvestAmountScreen() {
           {/* Nút Tiếp tục ngay dưới thẻ tóm tắt */}
           <AppButton
             disabled={!isValid}
+            hitSlop={8}
             onPress={handleContinue}
             style={styles.continueButton}
             textStyle={styles.continueButtonText}
@@ -602,8 +603,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   continueButton: {
-    height: 48,
-    borderRadius: 10,
+    alignSelf: 'center',
+    height: 44,
+    minHeight: 44,
+    width: '94%',
+    borderRadius: 9,
     paddingHorizontal: 16,
     marginTop: 6,
     alignItems: 'center',
@@ -615,7 +619,7 @@ const styles = StyleSheet.create({
     elevation: 2.5,
   },
   continueButtonText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

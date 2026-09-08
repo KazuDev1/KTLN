@@ -11,9 +11,9 @@ import { Tabs } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import {
-  ArrowLeftRight,
+  Bell,
+  BriefcaseBusiness,
   LayoutDashboard,
-  ReceiptText,
   TrendingUp,
   UserRound,
 } from 'lucide-react-native';
@@ -101,6 +101,9 @@ function RegularTabButton({
         >
           {icon({ color: iconColor, size: 22 })}
           <AppText
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            numberOfLines={1}
             style={[
               styles.tabLabel,
               { color: isFocused ? theme.primary : theme.mutedForeground },
@@ -403,12 +406,12 @@ export function InvestorTabsLayout() {
         }}
       />
 
-      {/* 2. Đặt lệnh */}
+      {/* 2. Khoản đầu tư */}
       <Tabs.Screen
         name="orders"
         options={{
-          title: 'Đặt lệnh',
-          tabBarIcon: ({ color, size }) => <ArrowLeftRight color={color} size={size} />,
+          title: 'Khoản đầu tư',
+          tabBarIcon: ({ color, size }) => <BriefcaseBusiness color={color} size={size} />,
         }}
       />
 
@@ -421,12 +424,12 @@ export function InvestorTabsLayout() {
         }}
       />
 
-      {/* 4. Giao dịch */}
+      {/* 4. Thông báo */}
       <Tabs.Screen
         name="transactions"
         options={{
-          title: t('tabs.transactions'),
-          tabBarIcon: ({ color, size }) => <ReceiptText color={color} size={size} />,
+          title: 'Thông báo',
+          tabBarIcon: ({ color, size }) => <Bell color={color} size={size} />,
         }}
       />
 
@@ -465,10 +468,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+    width: '100%',
   },
   tabLabel: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
+    textAlign: 'center',
+    width: '100%',
   },
   circularHalo: {
     position: 'absolute',

@@ -4,7 +4,7 @@ import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
 import { typography } from '@/theme/tokens';
 
-export function StyledCard({ title, subtitle, icon, children, rightAction, onHeaderPress }: any) {
+export function StyledCard({ title, subtitle, icon, children, rightAction, onHeaderPress, titleStyle, subtitleStyle }: any) {
   const theme = useTheme();
   return (
     <View
@@ -29,11 +29,11 @@ export function StyledCard({ title, subtitle, icon, children, rightAction, onHea
           {icon}
         </View>
         <View style={{ flex: 1 }}>
-          <AppText style={{ fontSize: 13.5, fontWeight: '700' }} variant="bodyStrong">
+          <AppText style={[{ fontSize: 13.5, fontWeight: '700' }, titleStyle]} variant="bodyStrong">
             {title}
           </AppText>
           {subtitle && (
-            <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+            <AppText color="mutedForeground" style={[{ fontSize: 11 }, subtitleStyle]} variant="caption">
               {subtitle}
             </AppText>
           )}

@@ -196,7 +196,7 @@ function formatRelativeTime(dateString: string): string {
   return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-export function NotificationsScreen() {
+export function NotificationsScreen({ showBack = true }: { showBack?: boolean } = {}) {
   const theme = useTheme();
   const router = useRouter();
 
@@ -413,7 +413,7 @@ export function NotificationsScreen() {
 
       {/* 1. Header chuẩn đồng bộ với toàn bộ màn hình khác trong ứng dụng */}
       <GradientHeader
-        onBack={() => router.back()}
+        onBack={showBack ? () => router.back() : undefined}
         onRightPress={unreadCount > 0 ? handleMarkAllAsRead : undefined}
         rightIcon={unreadCount > 0 ? CheckCheck : undefined}
         subtitle={

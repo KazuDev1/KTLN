@@ -118,6 +118,7 @@ export function InvestConfirmationScreen() {
   const [otpModalVisible, setOtpModalVisible] = useState<boolean>(false);
   const [otpTimer, setOtpTimer] = useState<number>(30);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState<boolean>(false);
   const otpInputRef = useRef<TextInput>(null);
 
   // Bộ đếm ngược 30s cho Smart OTP
@@ -220,25 +221,45 @@ export function InvestConfirmationScreen() {
     }
   };
 
-  // Xác nhận Smart OTP và chuyển sang trang ký hợp đồng đầu tư
-  const handleExecuteInvestment = () => {
+  // Xác nhận Smart OTP, chuyển tiền và lưu acceptance evidence
+  const handleExecuteInvestment = async () => {
     if (otpTimer <= 0 || !/^\d{6}$/.test(smartOtp)) {
       setErrorMessage('Mã Smart OTP không hợp lệ.');
       return;
     }
 
-    setOtpModalVisible(false);
-    router.push({
-      pathname: '/(app)/investments/contract',
-      params: {
-        loanId: loanId || '',
-        quantity: String(quantity),
-        amount: String(investmentAmount),
-        idempotencyKey: idempotencyKey || '',
+    if (!loanId) {
+      setErrorMessage('Không xác định được khoản vay.');
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const investment = await financeApi.createInvestment(
+        loanId,
+        investmentAmount,
         smartOtp,
-        sourceSavingsAccountId: sourceSavingsAccountId || '',
-      },
-    });
+        'SMART_OTP',
+        sourceSavingsAccountId,
+        idempotencyKey,
+      );
+
+      setOtpModalVisible(false);
+      router.replace({
+        pathname: '/(app)/investments/contract',
+        params: {
+          loanId,
+          quantity: String(quantity),
+          amount: String(investmentAmount),
+          investmentId: investment.id,
+        },
+      });
+    } catch {
+      setErrorMessage('Không thể hoàn tất giao dịch đầu tư. Vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -357,7 +378,7 @@ export function InvestConfirmationScreen() {
             { backgroundColor: theme.primary, opacity: agreed ? 1 : 0.4 },
           ]}
         >
-          <AppText style={styles.confirmButtonText}>Xác nhận & Ký hợp đồng</AppText>
+          <AppText style={styles.confirmButtonText}>Xác nhận bằng Smart OTP</AppText>
         </TouchableOpacity>
       </ScrollView>
 
@@ -615,6 +636,7 @@ export function InvestConfirmationScreen() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  disabled={submitting}
                   onPress={() => void handleExecuteInvestment()}
                   style={[styles.otpConfirmBtn, { backgroundColor: theme.primary }]}
                 >

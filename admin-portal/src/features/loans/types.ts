@@ -31,6 +31,34 @@ export interface LoanReviewItem {
   decisionSource: "SYSTEM_POLICY" | "STAFF" | null;
   decisionReasons: string[];
   requiresHumanDecision: boolean;
+  disbursement: LoanDisbursementSummary;
+}
+
+export interface LoanDisbursementSummary {
+  decisionMode: "AUTO" | "MANUAL" | null;
+  approvalStatus: "PENDING" | "AUTO_APPROVED" | "MANUALLY_APPROVED" | null;
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "RECONCILIATION_REQUIRED" | null;
+  amount: number;
+  thresholdSnapshot: number | null;
+  policyVersion: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  autoApprovedAt: string | null;
+  decisionEvaluatedAt: string | null;
+  startedAt: string | null;
+  disbursedAt: string | null;
+  failureCode: string | null;
+  canApprove: boolean;
+  canRetry: boolean;
+  guards: {
+    fullyFunded: boolean;
+    finalAgreementFinalized: boolean;
+    borrowerSignatureExists: boolean;
+    investorAcceptancesComplete: boolean;
+    settlementBackingValid: boolean;
+    borrowerSavingsAccountExists: boolean;
+    ready: boolean;
+  };
 }
 
 export interface LoanReviewListResponse {

@@ -9,6 +9,8 @@ import {
   DEFAULT_AUTO_APPROVAL_THRESHOLD,
   DEFAULT_AUTO_APPROVAL_ENABLED,
   DEFAULT_MAX_AUTO_APPROVAL_AMOUNT,
+  DEFAULT_AUTO_DISBURSEMENT_ENABLED,
+  DEFAULT_AUTO_DISBURSEMENT_THRESHOLD,
   SystemSetting,
   SETTINGS_SECTIONS,
   type SettingsSection,
@@ -111,13 +113,51 @@ export class SystemSettingsService {
     };
   }
 
+  private normalizeDisbursementValue(value: Record<string, unknown>) {
+    const threshold = this.parseThreshold(value.autoDisbursementThreshold);
+    if (threshold === null || threshold <= 0) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: 'autoDisbursementThreshold must be greater than 0',
+      });
+    }
+    return {
+      ...value,
+      autoDisbursementEnabled: this.parseBoolean(
+        value.autoDisbursementEnabled,
+        DEFAULT_AUTO_DISBURSEMENT_ENABLED,
+      ),
+      autoDisbursementThreshold: threshold,
+    };
+  }
+
   async getSection(section: string) {
     const normalized = this.assertSection(section);
     const record = await this.settings.findOne({ section: normalized }).exec();
-    if (normalized !== 'loan-risk') {
+    if (normalized !== 'loan-risk' && normalized !== 'disbursement') {
       return {
         section: normalized,
         value: record?.value ?? {},
+        updatedAt: record?.updatedAt ?? null,
+        updatedBy: record?.updatedBy ?? null,
+      };
+    }
+
+    if (normalized === 'disbursement') {
+      const storedThreshold = this.parseThreshold(
+        record?.value?.autoDisbursementThreshold,
+      );
+      return {
+        section: 'disbursement',
+        value: {
+          autoDisbursementEnabled: this.parseBoolean(
+            record?.value?.autoDisbursementEnabled,
+            DEFAULT_AUTO_DISBURSEMENT_ENABLED,
+          ),
+          autoDisbursementThreshold:
+            storedThreshold !== null && storedThreshold > 0
+              ? storedThreshold
+              : DEFAULT_AUTO_DISBURSEMENT_THRESHOLD,
+        },
         updatedAt: record?.updatedAt ?? null,
         updatedBy: record?.updatedBy ?? null,
       };
@@ -174,7 +214,11 @@ export class SystemSettingsService {
       });
     }
     const normalizedValue =
-      normalized === 'loan-risk' ? this.normalizeLoanRiskValue(value) : value;
+      normalized === 'loan-risk'
+        ? this.normalizeLoanRiskValue(value)
+        : normalized === 'disbursement'
+          ? this.normalizeDisbursementValue(value)
+          : value;
     const record = await this.settings
       .findOneAndUpdate(
         { section: normalized },
@@ -220,6 +264,24 @@ export class SystemSettingsService {
           ? null
           : Number(value.maxAutoApprovalAmount),
       policyVersion: section.updatedAt?.toISOString() ?? 'loan-risk-v1',
+    };
+  }
+
+  async getDisbursementPolicy() {
+    const section = await this.getSection('disbursement');
+    const value = section.value as Record<string, unknown>;
+    const threshold = this.parseThreshold(value.autoDisbursementThreshold);
+    return {
+      autoDisbursementEnabled:
+        this.parseBoolean(
+          value.autoDisbursementEnabled,
+          DEFAULT_AUTO_DISBURSEMENT_ENABLED,
+        ),
+      autoDisbursementThreshold:
+        threshold !== null && threshold > 0
+          ? threshold
+          : DEFAULT_AUTO_DISBURSEMENT_THRESHOLD,
+      policyVersion: section.updatedAt?.toISOString() ?? 'disbursement-v1',
     };
   }
 }

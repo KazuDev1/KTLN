@@ -58,4 +58,28 @@ export class InvestorContractController {
     res.setHeader('Content-Disposition', 'inline');
     res.end(Buffer.from(document.body));
   }
+
+  @Get(':loanId/final-contract')
+  finalContract(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+  ) {
+    this.assertLoanId(loanId);
+    return this.service.getFinalContractForInvestor(user.id, loanId);
+  }
+
+  @Get(':loanId/final-contract/content')
+  async finalContractContent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+    @Res() res: Response,
+  ) {
+    this.assertLoanId(loanId);
+    const document = await this.service.streamFinalContractForInvestor(user.id, loanId);
+    res.setHeader('Content-Type', document.contentType);
+    res.setHeader('Content-Length', document.body.byteLength);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', 'inline');
+    res.end(Buffer.from(document.body));
+  }
 }

@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Calendar,
   ChevronRight,
   CircleAlert,
@@ -667,6 +668,7 @@ export function ProfileScreen() {
 export function SettingsScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const currentUser = useAuthStore((state) => state.currentUser);
   const { mode, setMode } = useAppTheme();
   const { locale: language, setLocale: setLanguage, t } = useI18n();
 
@@ -677,6 +679,11 @@ export function SettingsScreen() {
   ];
 
   const securityRows = [
+    ...(currentUser?.role === 'investor' ? [{
+      icon: <ArrowLeftRight color="#6B7280" size={iconSizes.lg} />,
+      label: 'Đặt lệnh tự động',
+      onPress: () => router.push('/settings/orders'),
+    }] : []),
     {
       icon: <LockKeyhole color="#6B7280" size={iconSizes.lg} />,
       label: t('settings.securityAndAccount.items.securityAndPassword'),

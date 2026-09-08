@@ -635,7 +635,11 @@ export class DevelopmentFineractClient implements FineractClientApi {
 
   async disburseLoan(
     loanId: string,
-    input: { actualDisbursementDate: string; transactionAmount: number },
+    input: {
+      actualDisbursementDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
   ): Promise<any> {
     let target: any = null;
     for (const loan of this.loans.values()) {

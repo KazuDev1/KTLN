@@ -23,6 +23,14 @@ import {
   type LoanDecisionOutcome,
   type LoanDecisionSource,
 } from '../loan-decision.policy';
+import {
+  DISBURSEMENT_APPROVAL_STATUSES,
+  DISBURSEMENT_DECISION_MODES,
+  DISBURSEMENT_STATUSES,
+  type DisbursementApprovalStatus,
+  type DisbursementDecisionMode,
+  type DisbursementStatus,
+} from '../loan-disbursement.policy';
 
 /** Statuses for which a final application fingerprint remains idempotent. */
 export const LOAN_ACTIVE_APPLICATION_STATUSES = [
@@ -207,6 +215,51 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: false, index: true, type: Boolean })
   requiresHumanDecision!: boolean;
+
+  /** Operational disbursement decision; intentionally separate from credit decision fields. */
+  @Prop({ default: null, enum: DISBURSEMENT_DECISION_MODES, type: String })
+  disbursementDecisionMode!: DisbursementDecisionMode | null;
+
+  @Prop({
+    default: null,
+    enum: DISBURSEMENT_APPROVAL_STATUSES,
+    type: String,
+  })
+  disbursementApprovalStatus!: DisbursementApprovalStatus | null;
+
+  @Prop({ default: null, enum: DISBURSEMENT_STATUSES, index: true, type: String })
+  disbursementStatus!: DisbursementStatus | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  disbursementThresholdSnapshot!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: String })
+  disbursementPolicyVersion!: string | null;
+
+  @Prop({ default: null, type: String })
+  disbursementApprovedBy!: string | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementApprovedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementAutoApprovedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementDecisionEvaluatedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementStartedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  disbursedAt!: Date | null;
+
+  /** Safe category/code only; provider error details never enter this field. */
+  @Prop({ default: null, type: String })
+  disbursementFailureCode!: string | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementLastAttemptAt!: Date | null;
 
   @Prop({ default: null, type: Date })
   settledAt!: Date | null;

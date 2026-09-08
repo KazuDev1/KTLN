@@ -1,11 +1,14 @@
 import React from 'react';
-import { OrderMatchingScreen } from '@/features/investor/components/order-matching-screen';
+import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
+import { InvestmentOrdersScreen } from '@/features/investor/components/investment-orders-screen';
 import { TabScreenTransition } from '@/components/ui/tab-screen-transition';
 
 export default function OrdersRoute() {
   return (
-    <TabScreenTransition>
-      <OrderMatchingScreen />
-    </TabScreenTransition>
+    <FinancialAccessGate permission="canInvest">
+      <TabScreenTransition>
+        <InvestmentOrdersScreen />
+      </TabScreenTransition>
+    </FinancialAccessGate>
   );
 }

@@ -1190,7 +1190,11 @@ export class FineractHttpClient implements FineractClientApi {
 
   async disburseLoan(
     loanId: string,
-    input: { actualDisbursementDate: string; transactionAmount: number },
+    input: {
+      actualDisbursementDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
   ): Promise<any> {
     const response = await fetch(
       `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?command=disburse&tenantIdentifier=${encodeURIComponent(this.tenant())}`,

@@ -3129,6 +3129,19 @@ describe('LoanService', () => {
     });
 
     it('3. Fineract pending approval -> approve then disburse', async () => {
+      fineractService.getLoan.mockReset();
+      fineractService.getLoan.mockResolvedValueOnce({
+        id: 1,
+        accountNo: 'LN-1',
+        status: { code: 'loanStatusType.submitted.and.pending.approval' },
+        summary: { principalOutstanding: 5000000 },
+      });
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        accountNo: 'LN-1',
+        status: { code: 'loanStatusType.active' },
+        summary: { principalOutstanding: 5000000 },
+      });
       const result = await service.disburseFineractLoan(loanId, 'staff-1');
       expect(fineractService.approveLoan).toHaveBeenCalled();
       expect(fineractService.disburseLoan).toHaveBeenCalled();
@@ -3138,10 +3151,17 @@ describe('LoanService', () => {
     });
 
     it('4. Fineract already approved -> skip approve, disburse', async () => {
-      fineractService.getLoan.mockResolvedValue({
+      fineractService.getLoan.mockReset();
+      fineractService.getLoan.mockResolvedValueOnce({
         id: 1,
         accountNo: 'LN-1',
         status: { code: 'loanStatusType.approved' },
+        summary: { principalOutstanding: 5000000 },
+      });
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        accountNo: 'LN-1',
+        status: { code: 'loanStatusType.active' },
         summary: { principalOutstanding: 5000000 },
       });
       await service.disburseFineractLoan(loanId, 'staff-1');
@@ -3150,6 +3170,7 @@ describe('LoanService', () => {
     });
 
     it('5. Fineract already disbursed -> reconcile only', async () => {
+      fineractService.getLoan.mockReset();
       fineractService.getLoan.mockResolvedValue({
         id: 1,
         accountNo: 'LN-1',
@@ -3184,6 +3205,7 @@ describe('LoanService', () => {
     it('7. stale DISBURSING recovers', async () => {
       mockLoan.fineractDisbursementStatus = 'DISBURSING';
       mockLoan.fineractDisbursementAttemptAt = new Date(Date.now() - 100000);
+      fineractService.getLoan.mockReset();
 
       fineractService.getLoan.mockResolvedValue({
         id: 1,
@@ -3198,6 +3220,7 @@ describe('LoanService', () => {
     });
 
     it('8. missing Fineract outstanding does NOT silently use Loan.amount', async () => {
+      fineractService.getLoan.mockReset();
       fineractService.getLoan.mockResolvedValue({
         id: 1,
         accountNo: 'LN-1',
@@ -3214,6 +3237,7 @@ describe('LoanService', () => {
       mockLoan.amount = toDecimal128(5000000);
 
       // Core says outstanding is 4,000,000
+      fineractService.getLoan.mockReset();
       fineractService.getLoan.mockResolvedValue({
         id: 1,
         accountNo: 'LN-1',
@@ -3225,6 +3249,136 @@ describe('LoanService', () => {
 
       expect(result.amount.toString()).toBe('5000000.00');
       expect(result.outstandingPrincipal.toString()).toBe('4000000.00');
+    });
+  });
+
+  describe('PHASE 11B - Disbursement approval orchestration', () => {
+    const loanId = 'loan-disbursement-approval';
+    const buildLoan = (overrides: Record<string, unknown> = {}) => ({
+      id: loanId,
+      _id: loanId,
+      borrowerId: 'borrower-1',
+      status: 'FUNDED',
+      amount: toDecimal128(50_000_000),
+      fundedAmount: toDecimal128(50_000_000),
+      currency: 'VND',
+      applicationSignatureStatus: 'SIGNED',
+      signedApplicationContractHash: 'application-hash',
+      disbursementDecisionMode: null,
+      disbursementApprovalStatus: null,
+      disbursementStatus: null,
+      ...overrides,
+    });
+
+    const finalAgreement = {
+      scope: 'FUNDED',
+      status: 'ACTIVE',
+      finalizedAt: new Date(),
+      borrowerAcceptance: { signatureId: 'borrower-signature' },
+      investorAcceptanceIds: ['acceptance-1'],
+      investorAcceptancesSnapshot: [{ acceptanceId: 'acceptance-1', amount: 50_000_000 }],
+    };
+
+    beforeEach(() => {
+      const loan = buildLoan();
+      loanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(loan),
+      });
+      loanModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...loan,
+          disbursementDecisionMode: 'MANUAL',
+          disbursementApprovalStatus: 'PENDING',
+          disbursementStatus: 'PENDING',
+          disbursementThresholdSnapshot: toDecimal128(30_000_000),
+        }),
+      });
+      contractModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(finalAgreement),
+      });
+      fineractService.findClient = jest.fn().mockResolvedValue({ id: 'client-1' });
+      fineractService.verifySavingsAccountOwnership = jest.fn().mockResolvedValue(true);
+      fineractService.getSavingsAccount = jest.fn().mockImplementation((id: string) =>
+        Promise.resolve({
+          id,
+          active: true,
+          status: 'ACTIVE',
+          currencyCode: 'VND',
+          availableBalance: 100_000_000,
+          clientId: id === 'settlement-1' ? 'settlement-client' : 'client-1',
+        }),
+      );
+    });
+
+    it('keeps a loan at or above the threshold pending for manual approval', async () => {
+      const result = await service.evaluateDisbursementPolicy(loanId);
+      expect(result.disbursementDecisionMode).toBe('MANUAL');
+      expect(result.disbursementApprovalStatus).toBe('PENDING');
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ id: loanId }),
+        expect.objectContaining({
+          $set: expect.objectContaining({
+            disbursementDecisionMode: 'MANUAL',
+            disbursementApprovalStatus: 'PENDING',
+          }),
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it('records a staff approval atomically before starting execution', async () => {
+      const loan = buildLoan({
+        disbursementDecisionMode: 'MANUAL',
+        disbursementApprovalStatus: 'PENDING',
+        disbursementStatus: 'PENDING',
+      });
+      loanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(loan),
+      });
+      const approved = {
+        ...loan,
+        disbursementApprovalStatus: 'MANUALLY_APPROVED',
+      };
+      loanModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(approved),
+      });
+      const execute = jest
+        .spyOn(service as any, 'executeDisbursement')
+        .mockResolvedValue(approved);
+
+      const result = await service.approveDisbursement(loanId, 'staff-1');
+      expect(result.disbursementApprovalStatus).toBe('MANUALLY_APPROVED');
+      expect(execute).toHaveBeenCalledWith(loanId, 'staff-1');
+    });
+
+    it('auto-approves strictly below the default threshold and delegates to one executor', async () => {
+      const loan = buildLoan({ amount: toDecimal128(5_000_000), fundedAmount: toDecimal128(5_000_000) });
+      loanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(loan),
+      });
+      contractModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...finalAgreement,
+          investorAcceptancesSnapshot: [{ acceptanceId: 'acceptance-1', amount: 5_000_000 }],
+        }),
+      });
+      const autoApproved = {
+        ...loan,
+        disbursementDecisionMode: 'AUTO',
+        disbursementApprovalStatus: 'AUTO_APPROVED',
+        disbursementStatus: 'PENDING',
+      };
+      loanModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(autoApproved),
+      });
+      const execute = jest
+        .spyOn(service as any, 'executeDisbursement')
+        .mockResolvedValue(autoApproved);
+
+      const result = await service.evaluateDisbursementPolicy(loanId);
+      expect(result.disbursementDecisionMode).toBe('AUTO');
+      expect(result.disbursementApprovalStatus).toBe('AUTO_APPROVED');
+      expect(execute).toHaveBeenCalledWith(loanId, 'SYSTEM');
     });
   });
 

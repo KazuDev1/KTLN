@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Alert,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -8,8 +9,10 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ArrowLeft,
   Check,
   CheckCircle2,
   Clock,
@@ -59,7 +62,8 @@ const RISK_OPTIONS: { key: 'LOW' | 'MEDIUM' | 'HIGH'; label: string; desc: strin
   { key: 'HIGH', label: 'Hạng C (Cao)', desc: 'Lợi nhuận cao · Chấp nhận rủi ro', tone: '#EF4444' },
 ];
 
-export function OrderMatchingScreen() {
+export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean } = {}) {
+  const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [criteria, setCriteria] = useState<OrderMatchingCriteria>(DEFAULT_CRITERIA);
@@ -118,6 +122,11 @@ export function OrderMatchingScreen() {
           }}
         >
           <View style={styles.headerTopRow}>
+            {showBack ? (
+              <Pressable hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} style={styles.headerBack}>
+                <ArrowLeft color="#FFFFFF" size={18} />
+              </Pressable>
+            ) : null}
             <View style={styles.headerTitleWrap}>
               <SlidersHorizontal color="#FFFFFF" size={16} />
               <AppText style={styles.headerTitle}>
@@ -378,6 +387,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  headerBack: {
+    alignItems: 'center',
+    height: 32,
+    justifyContent: 'center',
+    marginRight: 8,
+    width: 32,
   },
   headerTitleWrap: {
     flexDirection: 'row',
