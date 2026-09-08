@@ -43,7 +43,12 @@ describe('SystemSettingsService', () => {
   it('returns the default auto-approval threshold for a new loan-risk section', async () => {
     const { service } = buildService();
     const result = await service.getSection('loan-risk');
-    expect(result.value).toEqual({ autoApprovalThreshold: 0.25 });
+    expect(result.value).toEqual({
+      autoApprovalThreshold: 0.25,
+      autoApprovalEnabled: true,
+      assistedReviewThreshold: null,
+      maxAutoApprovalAmount: null,
+    });
     await expect(service.getAutoApprovalThreshold()).resolves.toBe(0.25);
   });
 
@@ -91,7 +96,15 @@ describe('SystemSettingsService', () => {
     expect(findOneAndUpdate).toHaveBeenCalledWith(
       { section: 'loan-risk' },
       {
-        $set: { value: { autoApprovalThreshold: 0.35 }, updatedBy: 'staff-1' },
+        $set: {
+          value: {
+            autoApprovalThreshold: 0.35,
+            autoApprovalEnabled: true,
+            assistedReviewThreshold: null,
+            maxAutoApprovalAmount: null,
+          },
+          updatedBy: 'staff-1',
+        },
       },
       expect.objectContaining({ new: true, upsert: true }),
     );

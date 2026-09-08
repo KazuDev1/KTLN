@@ -104,6 +104,17 @@ function formatEligibilityReason(reason: string): string {
     .join(' ');
 }
 
+function normalizeDecimalInput(value: string) {
+  return value.trim().replace(',', '.');
+}
+
+function parseFiniteDecimal(value: string) {
+  const normalized = normalizeDecimalInput(value);
+  if (!normalized || normalized === '.' || normalized === '-') return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export function LoanApplyScreen() {
   const router = useRouter();
   const theme = useTheme();
@@ -132,8 +143,10 @@ export function LoanApplyScreen() {
   const [requestedInterestRate, setRequestedInterestRate] = useState('');
   const [supportingDocuments, setSupportingDocuments] = useState<LocalLoanSupportingDocument[]>([]);
   const [error, setError] = useState<string>();
+  const [previewing, setPreviewing] = useState(false);
 
   const selectedProduct = productResource.data?.find((p) => p.id === selectedProductId);
+  const applicationConstraints = selectedProduct?.applicationConstraints;
 
   const canonicalLoanIntent = selectedProduct?.loanIntent ?? selectedProduct?.purposeCategory ?? null;
   const purposeCategoryLabel = canonicalLoanIntent
@@ -433,33 +446,66 @@ export function LoanApplyScreen() {
 
 
 
-  function openPreview() {
+  async function openPreview() {
     if (!selectedProduct) return;
+    if (previewing) return;
+    const constraints = selectedProduct.applicationConstraints;
+    const principalMin = constraints?.principal.min ?? selectedProduct.effectiveMinPrincipal;
+    const principalMax = constraints?.principal.max ?? selectedProduct.effectiveMaxPrincipal;
+    const termMin = constraints?.term.minMonths ?? selectedProduct.term.min ?? 1;
+    const termMax = constraints?.term.maxMonths ?? selectedProduct.term.max ?? 60;
+    const rateMin = constraints?.requestedInterestRate.min ?? selectedProduct.interest.min ?? 0;
+    const rateMax = constraints?.requestedInterestRate.max ?? selectedProduct.interest.max ?? 100;
+    const rateDecimalPlaces = constraints?.requestedInterestRate.decimalPlaces ?? 2;
     const numericAmount = Number(amount);
-    const numericTerm = Number(termMonths);
-    const numericInterest = Number(requestedInterestRate);
+    const numericTerm = Number(termMonths.trim());
+    const numericInterest = parseFiniteDecimal(requestedInterestRate);
     if (!canonicalLoanIntent) {
       setError(t('finance.loanApply.form.purposeCategoryUnavailable' as any));
       return;
     }
-    if (!Number.isFinite(numericAmount) || !Number.isInteger(numericTerm) || !Number.isFinite(numericInterest)) {
-      setError(t('finance.loanApply.form.invalidInput' as any));
+    if (!Number.isInteger(numericAmount) || numericAmount < principalMin || numericAmount > principalMax) {
+      setError(`Số tiền vay phải từ ${formatVnd(principalMin)} đến ${formatVnd(principalMax)}.`);
+      return;
+    }
+    if (!Number.isInteger(numericTerm) || numericTerm < termMin || numericTerm > termMax) {
+      setError(`Kỳ hạn phải từ ${termMin} đến ${termMax} tháng.`);
+      return;
+    }
+    const ratePattern = new RegExp(`^\\d+(?:[.,]\\d{1,${rateDecimalPlaces}})?$`);
+    if (numericInterest === null || numericInterest < rateMin || numericInterest > rateMax || !ratePattern.test(requestedInterestRate.trim())) {
+      setError(`Lãi suất phải từ ${rateMin}% đến ${rateMax}% và tối đa ${rateDecimalPlaces} chữ số thập phân.`);
       return;
     }
 
     setError(undefined);
-    router.push({
-      pathname: '/loans/preview',
-      params: {
-        amount: String(numericAmount),
-        loanProductId: String(selectedProduct.id),
-        loanIntent: canonicalLoanIntent,
-        purpose: purpose.trim(),
-        requestedInterestRate: String(numericInterest),
-        supportingDocuments: JSON.stringify(supportingDocuments),
-        termMonths: String(numericTerm),
-      },
-    });
+    const previewInput = {
+      amount: numericAmount,
+      loanProductId: selectedProduct.id,
+      loanIntent: canonicalLoanIntent,
+      purpose: purpose.trim(),
+      requestedInterestRate: numericInterest,
+      termMonths: numericTerm,
+    };
+    setPreviewing(true);
+    try {
+      const preview = await financeApi.previewRepaymentFromInput(previewInput);
+      router.push({
+        pathname: '/loans/preview',
+        params: {
+          loanIntent: canonicalLoanIntent,
+          preview: JSON.stringify(preview),
+          previewInput: JSON.stringify(previewInput),
+          purpose: purpose.trim(),
+          supportingDocuments: JSON.stringify(supportingDocuments),
+          step: '1',
+        },
+      });
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    } finally {
+      setPreviewing(false);
+    }
   }
 
   // PRODUCT SELECTION STATE
@@ -723,7 +769,7 @@ export function LoanApplyScreen() {
               value={amount}
             />
             <FormInput
-              helperText={`${t('finance.loanApply.form.termHelper' as any)}: ${selectedProduct.term.min} \u2013 ${selectedProduct.term.max} ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}`}
+              helperText={`${t('finance.loanApply.form.termHelper' as any)}: ${applicationConstraints?.term.minMonths ?? selectedProduct.term.min} \u2013 ${applicationConstraints?.term.maxMonths ?? selectedProduct.term.max} ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}`}
               keyboardType="numeric"
               label={t('finance.loanApply.form.term' as any)}
               onChangeText={(t: string) => setTermMonths(t.replace(/[^0-9]/g, ''))}
@@ -734,17 +780,17 @@ export function LoanApplyScreen() {
             <RangeSlider
               formatValue={(value) => `${Math.round(value)} ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}`}
               hint={t('finance.loanApply.form.quickSelectHint' as any)}
-              max={selectedProduct.term.max ?? selectedProduct.term.default}
-              min={selectedProduct.term.min ?? selectedProduct.term.default}
+              max={applicationConstraints?.term.maxMonths ?? selectedProduct.term.max ?? selectedProduct.term.default}
+              min={applicationConstraints?.term.minMonths ?? selectedProduct.term.min ?? selectedProduct.term.default}
               onChange={(value) => setTermMonths(String(Math.round(value)))}
-              step={1}
+              step={applicationConstraints?.term.stepMonths ?? 1}
               value={termMonths}
             />
             <FormInput
-              helperText={`${t('finance.loanApply.form.interestHelper' as any)}: ${selectedProduct.interest.min}% \u2013 ${selectedProduct.interest.max}% / ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.interestFrequencyType, false)}` as any)}`}
+              helperText={`${t('finance.loanApply.form.interestHelper' as any)}: ${applicationConstraints?.requestedInterestRate.min ?? selectedProduct.interest.min}% \u2013 ${applicationConstraints?.requestedInterestRate.max ?? selectedProduct.interest.max}% / ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.interestFrequencyType, false)}` as any)}`}
               keyboardType="numeric"
               label={t('finance.loanApply.form.interest' as any)}
-              onChangeText={(t: string) => setRequestedInterestRate(t.replace(/[^0-9.]/g, ''))}
+              onChangeText={(value: string) => setRequestedInterestRate(value.replace(/[^0-9.,]/g, '').replace(',', '.'))}
               placeholder="Nhập lãi suất"
               value={requestedInterestRate}
               suffix={`% / ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.interestFrequencyType, false)}` as any)}`}
@@ -752,10 +798,10 @@ export function LoanApplyScreen() {
             <RangeSlider
               formatValue={(value) => `${Number(value.toFixed(2))}%`}
               hint={t('finance.loanApply.form.quickSelectHint' as any)}
-              max={selectedProduct.interest.max ?? selectedProduct.interest.default}
-              min={selectedProduct.interest.min ?? selectedProduct.interest.default}
+              max={applicationConstraints?.requestedInterestRate.max ?? selectedProduct.interest.max ?? selectedProduct.interest.default}
+              min={applicationConstraints?.requestedInterestRate.min ?? selectedProduct.interest.min ?? selectedProduct.interest.default}
               onChange={(value) => setRequestedInterestRate(String(Number(value.toFixed(2))))}
-              step={getInterestSliderStep(selectedProduct.interest.min ?? selectedProduct.interest.default, selectedProduct.interest.max ?? selectedProduct.interest.default)}
+              step={applicationConstraints?.requestedInterestRate.step ?? getInterestSliderStep(selectedProduct.interest.min ?? selectedProduct.interest.default, selectedProduct.interest.max ?? selectedProduct.interest.default)}
               value={requestedInterestRate}
             />
             {error ? (
@@ -772,12 +818,12 @@ export function LoanApplyScreen() {
             />
 
             <AppButton
-              disabled={!canonicalLoanIntent}
+              disabled={!canonicalLoanIntent || previewing}
               onPress={openPreview}
               style={{ marginTop: 8 }}
               textStyle={{ fontSize: 13 }}
             >
-              {t('finance.loanApply.form.preview' as any)}
+              {previewing ? 'Đang tạo dự toán...' : t('finance.loanApply.form.preview' as any)}
             </AppButton>
           </View>
         </View>

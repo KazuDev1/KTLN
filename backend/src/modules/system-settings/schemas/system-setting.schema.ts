@@ -23,6 +23,9 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /** Operational threshold used by the loan-review auto-approval policy. */
 export const DEFAULT_AUTO_APPROVAL_THRESHOLD = 0.25;
+export const DEFAULT_AUTO_APPROVAL_ENABLED = true;
+export const DEFAULT_ASSISTED_REVIEW_THRESHOLD: number | null = null;
+export const DEFAULT_MAX_AUTO_APPROVAL_AMOUNT: number | null = null;
 
 @Schema({
   collection: 'system_settings',

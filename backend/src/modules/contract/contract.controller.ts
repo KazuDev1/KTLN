@@ -11,6 +11,7 @@ import { Roles } from '@common/decorators/roles.decorator';
 import { P2pRole } from '@common/constants/role.constant';
 import { SignLoanApplicationContractDto } from './dto/sign-loan-application-contract.dto';
 import { CreateSmartCaSigningTransactionDto } from './dto/create-smart-ca-signing-transaction.dto';
+import { SignFundedContractDto } from './dto/sign-funded-contract.dto';
 
 @ApiBearerAuth()
 @ApiTags('Contracts')
@@ -167,9 +168,9 @@ export class ContractController {
   sign(
     @CurrentUser() user: AuthenticatedUser,
     @Param('loanId') loanId: string,
-    @Body('transactionId') transactionId: string,
+    @Body() input: SignFundedContractDto,
   ) {
     this.assertLoanId(loanId);
-    return this.service.signContract(user.id, loanId, transactionId);
+    return this.service.signContract(user.id, loanId, input);
   }
 }

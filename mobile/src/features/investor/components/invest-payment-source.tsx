@@ -55,8 +55,12 @@ export function InvestPaymentSourceScreen() {
       null,
     [linkedAccounts, selectedWalletId],
   );
-  const [idempotencyKey] = useState(
-    () => `mobile-investment-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+  // A checkout retry keeps the same key, while changing loan/amount starts a
+  // new investment intent and cannot accidentally reuse another investment's
+  // server-side idempotency binding.
+  const idempotencyKey = useMemo(
+    () => `mobile-investment-${loanId ?? 'unknown'}-${investmentAmount}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    [loanId, investmentAmount],
   );
 
   // Ví thanh toán mặc định

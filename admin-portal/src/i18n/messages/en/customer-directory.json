@@ -79,7 +79,7 @@
     "CREDIT_ASSESSMENT": "Credit assessment",
     "APPROVED": "Approved",
     "FUNDING": "Funding",
-    "FUNDED": "Funded",
+    "FUNDED": "Awaiting disbursement",
     "ACTIVE": "Active",
     "OVERDUE": "Overdue",
     "REPAID": "Repaid",

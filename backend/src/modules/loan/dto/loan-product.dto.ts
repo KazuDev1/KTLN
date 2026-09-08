@@ -124,6 +124,13 @@ export class LoanProductResponse {
   @ApiProperty()
   term!: ValueConstraintDto;
 
+  @ApiProperty({ description: 'Canonical constraints used by loan application validation' })
+  applicationConstraints!: {
+    principal: { min: number; max: number; integer: boolean; currency: string };
+    term: { minMonths: number; maxMonths: number; stepMonths: number };
+    requestedInterestRate: { min: number; max: number; decimalPlaces: number; unit: string; step: number };
+  };
+
   @ApiProperty({ example: 'Months' })
   termFrequencyType!: string;
 

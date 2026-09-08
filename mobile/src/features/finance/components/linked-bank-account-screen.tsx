@@ -270,7 +270,12 @@ function LinkedAccountCard({
               }}
             />
           ) : (
-            <AppText style={{ color: theme.primary, fontSize: 26, fontWeight: '800' }}>
+            <AppText
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              numberOfLines={1}
+              style={{ color: theme.primary, fontSize: 24, fontWeight: '800', lineHeight: 30 }}
+            >
               {showBalance ? formatAvailableBalance(account.availableBalance) : '•••••• ₫'}
             </AppText>
           )}

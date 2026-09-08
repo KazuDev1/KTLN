@@ -8,12 +8,16 @@ import type {
 
 export interface LoanRiskSettings {
   autoApprovalThreshold: number;
+  autoApprovalEnabled?: boolean;
+  assistedReviewThreshold?: number | null;
+  maxAutoApprovalAmount?: number | null;
 }
 
 export interface LoanReviewQuery {
   page?: number;
   limit?: number;
   status?: string;
+  reviewScope?: "ALL" | "NEEDS_REVIEW" | "AUTO" | "ASSISTED" | "MANUAL";
   search?: string;
   aiRiskLevel?: string;
   creditRating?: string;

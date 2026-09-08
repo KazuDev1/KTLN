@@ -34,6 +34,7 @@ import {
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
+import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 
 const PAGE_SIZE = 5;
 
@@ -49,45 +50,6 @@ function calcMonthlyEstimate(amount: number, termMonths: number, annualRate: num
   const interestMonthly = amount * ((annualRate || 15) / 100 / 12);
   const total = Math.round(principalMonthly + interestMonthly);
   return `~${total.toLocaleString('vi-VN')} đ`;
-}
-
-// Lấy thông tin AI Credit Scoring (xác suất vỡ nợ, hạng tín nhiệm)
-function getAiScoringDetails(loan: ApiLoan) {
-  let defaultProb = 12;
-  if (loan.aiProbabilityOfDefault !== null && loan.aiProbabilityOfDefault !== undefined) {
-    const val = Number(loan.aiProbabilityOfDefault);
-    defaultProb = val <= 1 ? Math.round(val * 100) : Math.round(val);
-  } else if (loan.aiRiskScore) {
-    // Ước lượng hợp lý nếu chưa có PD cụ thể
-    defaultProb = Math.max(5, Math.min(45, Math.round((850 - loan.aiRiskScore) / 12)));
-  }
-
-  let grade = 'D';
-  let label = 'Ổn định';
-  let tone = '#0284C7';
-
-  const riskLevel = String(loan.aiRiskLevel || '').toUpperCase();
-  const score = loan.aiRiskScore ?? 0;
-
-  if (riskLevel === 'A' || score >= 720 || defaultProb < 15) {
-    grade = 'A';
-    label = 'Rủi ro thấp';
-    tone = '#10B981';
-  } else if (riskLevel === 'B' || score >= 620 || defaultProb < 25) {
-    grade = 'B';
-    label = 'Rủi ro vừa';
-    tone = '#F59E0B';
-  } else if (riskLevel === 'C' || defaultProb >= 25) {
-    grade = 'C';
-    label = 'Lợi nhuận cao';
-    tone = '#EF4444';
-  } else {
-    grade = 'D';
-    label = 'Ổn định';
-    tone = '#8B5CF6';
-  }
-
-  return { defaultProb, grade, label, tone };
 }
 
 type SortOption = 'NEWEST' | 'RATE_DESC' | 'AMOUNT_ASC' | 'RISK_LOW';
@@ -170,7 +132,7 @@ export function InvestmentMarketplaceScreen() {
     const progressPercent = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
     const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
 
-    const { defaultProb, grade, label: riskLabel, tone } = getAiScoringDetails(loan);
+    const { score, defaultProbability, label: riskLabel, tone } = getAiScoringDetails(loan);
 
     return (
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -227,10 +189,12 @@ export function InvestmentMarketplaceScreen() {
         <View style={[styles.aiScoreBox, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}18` }]}>
           <View style={{ flex: 1 }}>
             <AppText style={[styles.aiPdText, { color: theme.foreground }]}>
-              Xác suất vỡ nợ: <AppText style={{ fontWeight: '700', color: defaultProb > 20 ? '#EF4444' : theme.primary }}>{defaultProb}%</AppText>
+              Điểm AI: <AppText style={{ fontWeight: '700', color: theme.primary }}>
+                {score !== null ? `${score} điểm` : 'Chưa có dữ liệu'}
+              </AppText>
             </AppText>
             <AppText style={[styles.aiGradeText, { color: theme.mutedForeground }]}>
-              Hạng {grade} ({riskLabel})
+              Xác suất vỡ nợ: {defaultProbability !== null ? `${(defaultProbability * 100).toFixed(1)}%` : 'Chưa có dữ liệu'} · {riskLabel}
             </AppText>
           </View>
           <View style={[styles.shieldBadge, { backgroundColor: `${tone}15` }]}>

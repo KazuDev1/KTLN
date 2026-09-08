@@ -5,15 +5,24 @@
   "termMonths": "{count} months",
   "summary": {
     "title": "Application summary",
-    "SUBMITTED": "Awaiting assessment",
-    "CREDIT_ASSESSMENT": "Under assessment",
-    "APPROVED": "Approved",
-    "REJECTED": "Rejected"
+    "needsHumanReview": "Needs review",
+    "FUNDING": "Funding",
+    "FUNDED": "Awaiting disbursement",
+    "ACTIVE": "Active"
   },
   "filters": {
     "search": "Search by loan ID or borrower",
     "status": "Status",
     "allStatuses": "All statuses",
+    "reviewScope": "Processing status",
+    "allReviewScopes": "All processing statuses",
+    "reviewScopes": {
+      "ALL": "All",
+      "NEEDS_REVIEW": "Needs human review",
+      "AUTO": "Automatic",
+      "ASSISTED": "Assisted",
+      "MANUAL": "Manual"
+    },
     "product": "Loan product",
     "allProducts": "All products",
     "risk": "AI risk",
@@ -26,14 +35,18 @@
     "reset": "Reset"
   },
   "status": {
-    "SUBMITTED": "Awaiting assessment",
-    "CREDIT_ASSESSMENT": "Under assessment",
-    "APPROVED": "Approved",
-    "REJECTED": "Rejected",
     "FUNDING": "Funding",
-    "FUNDED": "Funded",
+    "FUNDED": "Awaiting disbursement",
     "ACTIVE": "Active",
     "OVERDUE": "Overdue",
+    "SUBMITTED": "Submitted / awaiting processing",
+    "REPAID": "Completed",
+    "REJECTED": "Rejected",
+    "CANCELLED": "Cancelled",
+    "DRAFT": "Draft (legacy)",
+    "CREDIT_ASSESSMENT": "Under assessment (legacy)",
+    "APPROVED": "Approved (legacy)",
+    "SETTLED": "Settled (legacy)",
     "CLOSED": "Closed"
   },
   "columns": {
@@ -45,6 +58,7 @@
     "risk": "AI risk",
     "defaultProbability": "Probability of default",
     "credit": "Credit score / rating",
+    "decisionMode": "Decision mode",
     "status": "Status",
     "submitted": "Submitted",
     "actions": "Actions"
@@ -239,6 +253,7 @@
   },
   "actions": {
     "refresh": "Refresh",
+    "autoApprovalSettings": "Auto-approval settings",
     "autoApprovalThreshold": "Auto-approve below {percentage}%",
     "exportExcel": "Export Excel",
     "view": "View",
@@ -265,6 +280,12 @@
     "openFundingFailure": "Funding could not be opened. Refresh and try again."
   },
   "autoApproval": {
+    "enabledLabel": "Enable automatic approval",
+    "enabledHelper": "Only applications that pass every hard gate can be auto-approved.",
+    "assistedFieldLabel": "Assisted-review upper threshold (optional)",
+    "maxAmountFieldLabel": "Maximum automatically approved amount (VND, optional)",
+    "optional": "Leave blank to disable",
+    "assistedHelper": "When set, applications below this limit but outside auto-approval are routed to assisted review.",
     "title": "Auto-approval settings",
     "description": "Applications with a probability of default below this threshold will be automatically approved after AI scoring.",
     "fieldLabel": "Probability-of-default threshold",
@@ -290,6 +311,9 @@
     "equalInstallments": "Equal installments",
     "approve": "Approve",
     "approved": "Approved",
+    "auto": "Automatic",
+    "assisted": "Assisted",
+    "manual": "Manual",
     "review": "Review",
     "reject": "Reject",
     "low": "Low",

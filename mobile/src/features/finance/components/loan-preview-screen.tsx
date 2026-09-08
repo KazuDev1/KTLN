@@ -359,26 +359,24 @@ export function LoanPreviewScreen() {
                 setSubmitting(true);
                 setSubmitError(undefined);
                 try {
-                  const draft = await financeApi.createLoanDraft({
+                  const submittedLoan = await financeApi.submitLoanApplication({
                     ...activePreviewInput,
                     previewFingerprint: preview.previewFingerprint,
                   });
-                  if (draft.status !== 'DRAFT') {
+                  if (submittedLoan.status !== 'SUBMITTED') {
                     setSubmitError(
-                      draft.status === 'SUBMITTED'
-                        ? t('finance.loanPreview.alreadySubmitted' as any)
-                        : t('finance.loanPreview.notDraft' as any),
+                      t('finance.loanPreview.notSubmitted' as any),
                     );
                     return;
                   }
-                  if (!(await uploadSupportingDocuments(draft.id))) {
+                  if (!(await uploadSupportingDocuments(submittedLoan.id))) {
                     setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed' as any));
                     return;
                   }
-                  await financeApi.ensureLoanApplicationContract(draft.id);
+                  await financeApi.ensureLoanApplicationContract(submittedLoan.id);
                   router.replace({
                     pathname: '/(app)/loans/review',
-                    params: { loanId: draft.id },
+                    params: { loanId: submittedLoan.id },
                   });
                 } catch (reason: any) {
                   if (reason?.code === 'LOAN_PREVIEW_STALE') {

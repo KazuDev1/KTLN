@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import {
   Alert,
   Keyboard,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -485,8 +486,27 @@ export function InvestConfirmationScreen() {
         transparent
         visible={otpModalVisible}
       >
-        <Pressable onPress={() => setOtpModalVisible(false)} style={styles.otpModalBackdrop}>
-          <Pressable style={[styles.otpCard, { backgroundColor: theme.surface }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={0}
+          style={styles.otpKeyboardAvoidingView}
+        >
+          <View style={styles.otpModalBackdrop}>
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                setOtpModalVisible(false);
+              }}
+              style={StyleSheet.absoluteFill}
+            />
+            <ScrollView
+              bounces={false}
+              contentContainerStyle={styles.otpModalScrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              style={styles.otpModalScroll}
+            >
+              <Pressable style={[styles.otpCard, { backgroundColor: theme.surface }]}>
             {/* Header màu brand */}
             <View style={[styles.otpHeaderBar, { backgroundColor: theme.primary }]}>
               <View style={styles.otpHeaderLeft}>
@@ -604,8 +624,10 @@ export function InvestConfirmationScreen() {
                 </TouchableOpacity>
               </View>
             </View>
-          </Pressable>
-        </Pressable>
+              </Pressable>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -871,12 +893,23 @@ const styles = StyleSheet.create({
   },
 
   /* Modal 2: Center Dialog Smart OTP */
+  otpKeyboardAvoidingView: {
+    flex: 1,
+  },
   otpModalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
+  },
+  otpModalScroll: {
+    width: '100%',
+  },
+  otpModalScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: 20,
   },
   otpCard: {
     width: '100%',

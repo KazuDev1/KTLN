@@ -4,6 +4,7 @@ import { DatabaseModule } from '@infra/database/database.module';
 import { Investment, InvestmentSchema } from './schemas/investment.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { LoanModule } from '@modules/loan/loan.module';
+import { ContractModule } from '@modules/contract/contract.module';
 import { Loan, LoanSchema } from '../loan/schemas/loan.schema';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
 import { FineractModule } from '@modules/fineract/fineract.module';
@@ -24,6 +25,7 @@ import {
     AuthModule,
     BankingModule,
     DatabaseModule,
+    ContractModule,
     FinancialMovementModule,
     FineractModule,
     LoanModule,

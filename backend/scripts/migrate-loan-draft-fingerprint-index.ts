@@ -2,7 +2,16 @@ import 'dotenv/config';
 import { createConnection } from 'mongoose';
 
 const INDEX_NAME = 'borrowerId_1_draftCreationFingerprint_1';
-const ACTIVE_STATUSES = ['DRAFT', 'SUBMITTED'];
+const ACTIVE_STATUSES = [
+  'DRAFT',
+  'SUBMITTED',
+  'CREDIT_ASSESSMENT',
+  'APPROVED',
+  'FUNDING',
+  'FUNDED',
+  'ACTIVE',
+  'OVERDUE',
+];
 
 function mongoUri(): string {
   const uri = process.env.MONGODB_URI;

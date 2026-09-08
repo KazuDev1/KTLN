@@ -113,7 +113,7 @@ describe('LoanSupportingDocumentService', () => {
     });
 
     loans.findOne.mockReturnValueOnce(
-      query({ ...draftLoan, status: 'SUBMITTED' }),
+      query({ ...draftLoan, status: 'SUBMITTED', applicationSignatureStatus: 'SIGNED' }),
     );
     await expect(
       service.upload('loan-1', 'borrower-1', pdf),

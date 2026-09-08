@@ -73,8 +73,9 @@ function formatProbability(value: number | null) {
 }
 
 function statusClass(status: string | null) {
-  if (status === "APPROVED") return "border-success/30 bg-success/10 text-success";
-  if (status === "REJECTED") return "border-destructive/30 bg-destructive/10 text-destructive";
+  if (status === "FUNDING") return "border-info/30 bg-info/10 text-info";
+  if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED") return "border-success/30 bg-success/10 text-success";
+  if (status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED") return "border-destructive/30 bg-destructive/10 text-destructive";
   if (status === "CREDIT_ASSESSMENT" || status === "PENDING" || status === "SUBMITTED" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-warning/30 bg-warning/10 text-warning";
   return "border-border bg-muted text-muted-foreground";
 }
@@ -92,6 +93,9 @@ const enumTranslationKeys: Record<string, string> = {
   "amortizationType.equal.installments": "values.equalInstallments",
   APPROVE: "values.approve",
   APPROVED: "values.approved",
+  AUTO: "values.auto",
+  ASSISTED: "values.assisted",
+  MANUAL: "values.manual",
   REVIEW: "values.review",
   REJECT: "values.reject",
   LOW: "values.low",
@@ -584,7 +588,7 @@ export function LoanReviewDetail() {
   if (loading) return <PageContainer><DetailCardsSkeleton /></PageContainer>;
   if (error || !detail) return <PageContainer><ErrorState message={error || t("error")} onAction={() => void load()} /></PageContainer>;
 
-  const canDecide = detail.reviewReady && !pending;
+  const canDecide = detail.reviewReady && detail.decision.requiresHumanDecision !== false && !pending;
   // Any status past the staff decision keeps the summary view, so a loan that
   // already moved to funding or repayment never shows actionable buttons again.
   const decisionComplete = [
@@ -594,6 +598,9 @@ export function LoanReviewDetail() {
     "FUNDED",
     "ACTIVE",
     "OVERDUE",
+    "REPAID",
+    "CANCELLED",
+    "SETTLED",
     "CLOSED",
   ].includes(detail.status);
   const recentTimeline = detail.timeline.slice(-4);
@@ -632,7 +639,7 @@ export function LoanReviewDetail() {
         </main>
 
         <aside className="min-h-0 space-y-4 overflow-y-auto pr-1 scrollbar-thin">
-          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div>{decisionComplete ? <><div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "REJECTED" ? t("detail.rejectedSummary") : t("detail.approvedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.status === "REJECTED" ? detail.decision.rejectedByName ?? detail.decision.rejectedBy : detail.decision.approvedByName ?? detail.decision.approvedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive"><span className="font-semibold">{t("detail.rejectionReasonLabel")}: </span>{detail.decision.rejectionReason}</p> : null}</div>{detail.status === "APPROVED" ? <Button className="w-full" disabled={fundingPending} onClick={() => setFundingOpen(true)}><Rocket className="h-4 w-4" />{t("actions.openFunding")}</Button> : detail.status === "FUNDING" ? <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm font-medium text-success"><Rocket className="h-4 w-4 shrink-0" />{t("detail.fundingOpened")}</div> : null}</> : <div className="space-y-2"><Button className="w-full" disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
+          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div><div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs"><div className="grid gap-2 sm:grid-cols-2"><span><strong>Decision mode:</strong> {detail.decision.mode ?? "—"}</span><span><strong>Outcome:</strong> {detail.decision.outcome ?? "—"}</span><span><strong>Source:</strong> {detail.decision.source ?? "—"}</span><span><strong>Policy:</strong> {detail.decision.policyVersion ?? "—"}</span></div>{detail.decision.reasons.length ? <p className="mt-2"><strong>Reasons:</strong> {detail.decision.reasons.join(", ")}</p> : null}</div>{decisionComplete ? <><div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "REJECTED" ? t("detail.rejectedSummary") : t("detail.approvedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.status === "REJECTED" ? detail.decision.rejectedByName ?? detail.decision.rejectedBy : detail.decision.approvedByName ?? detail.decision.approvedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive"><span className="font-semibold">{t("detail.rejectionReasonLabel")}: </span>{detail.decision.rejectionReason}</p> : null}</div>{detail.status === "APPROVED" ? <Button className="w-full" disabled={fundingPending} onClick={() => setFundingOpen(true)}><Rocket className="h-4 w-4" />{t("actions.openFunding")}</Button> : detail.status === "FUNDING" ? <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm font-medium text-success"><Rocket className="h-4 w-4 shrink-0" />{t("detail.fundingOpened")}</div> : null}</> : <div className="space-y-2"><Button className="w-full" disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
 
           <Card className="shrink-0"><CardHeader className="flex-row items-center justify-between space-y-0 pb-3"><CardTitle>{t("detail.timeline")}</CardTitle>{detail.timeline.length > recentTimeline.length ? <ViewDetailsButton label={t("detail.viewAll")} onClick={() => openModal("timeline")} /> : null}</CardHeader><CardContent>{recentTimeline.length ? <ol className="space-y-3">{recentTimeline.map((entry) => <li className="flex gap-2.5" key={`${entry.event}-${entry.occurredAt}`}><div className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary"><TimelineIcon event={entry.event} /></div><div className="min-w-0"><p className="truncate text-sm font-medium">{t(`timeline.${entry.event}`)}</p><p className="text-xs text-muted-foreground">{formatDate(entry.occurredAt)}</p></div></li>)}</ol> : <EmptyState message={t("detail.noTimeline")} />}</CardContent></Card>
 

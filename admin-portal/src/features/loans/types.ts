@@ -26,6 +26,11 @@ export interface LoanReviewItem {
   submittedAt: string | null;
   reviewReady: boolean;
   reviewedAt: string | null;
+  decisionMode: "AUTO" | "ASSISTED" | "MANUAL" | null;
+  decisionOutcome: "PENDING" | "APPROVED" | "REJECTED" | null;
+  decisionSource: "SYSTEM_POLICY" | "STAFF" | null;
+  decisionReasons: string[];
+  requiresHumanDecision: boolean;
 }
 
 export interface LoanReviewListResponse {
@@ -37,10 +42,22 @@ export interface LoanReviewListResponse {
   productOptions: Array<{ id: number; name: string }>;
 }
 
-export type LoanReviewSummary = Record<
-  "SUBMITTED" | "CREDIT_ASSESSMENT" | "APPROVED" | "REJECTED",
-  number
->;
+export type LoanReviewSummary = {
+  needsHumanReview: number;
+  SUBMITTED: number;
+  FUNDING: number;
+  FUNDED: number;
+  ACTIVE: number;
+  OVERDUE: number;
+  REPAID: number;
+  REJECTED: number;
+  CANCELLED: number;
+  DRAFT: number;
+  CREDIT_ASSESSMENT: number;
+  APPROVED: number;
+  SETTLED: number;
+  CLOSED: number;
+};
 
 export interface LoanReviewDetail extends LoanReviewItem {
   acceptedTerms: {
@@ -142,6 +159,15 @@ export interface LoanReviewDetail extends LoanReviewItem {
     rejectedByName?: string | null;
     rejectedAt: string | null;
     rejectionReason: string | null;
+    mode: "AUTO" | "ASSISTED" | "MANUAL" | null;
+    outcome: "PENDING" | "APPROVED" | "REJECTED" | null;
+    source: "SYSTEM_POLICY" | "STAFF" | null;
+    reasons: string[];
+    policyVersion: string | null;
+    policySnapshot: Record<string, unknown> | null;
+    evaluatedAt: string | null;
+    decidedAt: string | null;
+    requiresHumanDecision: boolean;
   };
   blockchain: {
     status: string | null;

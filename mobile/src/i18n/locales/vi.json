@@ -414,6 +414,7 @@
       "repaymentPreviewDisclaimer": "Đây là lịch trả nợ ước tính dựa trên thông tin khoản vay hiện tại. Lịch trả nợ chính thức được xác lập sau khi khoản vay được giải ngân.",
       "alreadySubmitted": "Hồ sơ vay này đã được gửi. Vui lòng kiểm tra danh sách khoản vay.",
       "notDraft": "Hồ sơ vay không còn ở trạng thái nháp. Vui lòng tạo hồ sơ mới.",
+      "notSubmitted": "Không thể gửi hồ sơ vay. Vui lòng thử lại.",
       "reviewApplication": "Xem hồ sơ vay"
     },
     "loanApplicationReview": {

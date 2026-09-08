@@ -46,6 +46,7 @@ import {
   type ApiLoanDetail,
 } from '@/features/finance/api/finance.api';
 import { formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
+import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { getVietnameseStatus } from './my-loans-screen';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -53,6 +54,11 @@ function formatDate(value?: string | null) {
   if (!value) return '—';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('vi-VN');
+}
+
+function formatProbability(value?: number | null) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return 'Chưa có dữ liệu';
+  return `${(Number(value) * 100).toFixed(1)}%`;
 }
 
 function formatRate(value: string | number | null | undefined) {
@@ -130,43 +136,6 @@ function getStatusBadge(status: string) {
         icon: Clock,
       };
   }
-}
-
-function getAiScoringDetails(loan: ApiLoanDetail) {
-  let defaultProb = 12;
-  if (loan.aiProbabilityOfDefault !== null && loan.aiProbabilityOfDefault !== undefined) {
-    const val = Number(loan.aiProbabilityOfDefault);
-    defaultProb = val <= 1 ? Math.round(val * 100) : Math.round(val);
-  } else if (loan.aiRiskScore) {
-    defaultProb = Math.max(5, Math.min(45, Math.round((850 - loan.aiRiskScore) / 12)));
-  }
-
-  let grade = 'D';
-  let label = 'Ổn định';
-  let tone = '#0284C7';
-
-  const riskLevel = String(loan.aiRiskLevel || '').toUpperCase();
-  const score = loan.aiRiskScore ?? 0;
-
-  if (riskLevel === 'A' || score >= 720 || defaultProb < 15) {
-    grade = 'A';
-    label = 'Rủi ro rất thấp';
-    tone = '#10B981';
-  } else if (riskLevel === 'B' || score >= 620 || defaultProb < 25) {
-    grade = 'B';
-    label = 'Rủi ro vừa phải';
-    tone = '#F59E0B';
-  } else if (riskLevel === 'C' || defaultProb >= 25) {
-    grade = 'C';
-    label = 'Lợi nhuận cao';
-    tone = '#EF4444';
-  } else {
-    grade = 'D';
-    label = 'Ổn định';
-    tone = '#8B5CF6';
-  }
-
-  return { defaultProb, grade, label, tone, score };
 }
 
 export function BorrowerLoanDetailScreen() {
@@ -309,7 +278,11 @@ export function BorrowerLoanDetailScreen() {
   const hasOutstanding = loan.outstandingPrincipal !== undefined && loan.outstandingPrincipal !== null;
   const outstandingAmount = Number(loan.outstandingPrincipal || 0);
   const fundingProgress = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
-  const hasBottomActions = ['FUNDED', 'ACTIVE', 'OVERDUE', 'REPAID', 'CLOSED'].includes(loan.status);
+  const fundedContractIsSigned = loan.fundedContractStatus === 'ACTIVE';
+  const hasBottomActions =
+    loan.status === 'SUBMITTED' ||
+    ['ACTIVE', 'OVERDUE', 'REPAID', 'CLOSED'].includes(loan.status) ||
+    loan.status === 'FUNDED';
 
   // Tính ước tính thanh toán góp hàng tháng
   const monthlyEstimate = preview?.installments?.[0]?.total
@@ -346,7 +319,7 @@ export function BorrowerLoanDetailScreen() {
         ? 'Hồ sơ không qua thẩm định'
         : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'Đang chấm điểm rủi ro và xác thực'
-          : `Đã thẩm định · Hạng ${aiInfo.grade}`,
+          : `Đã thẩm định · ${aiInfo.label}`,
       date: formatDate(loan.submittedAt || loan.createdAt),
       status: isRejected
         ? 'REJECTED'
@@ -570,7 +543,7 @@ export function BorrowerLoanDetailScreen() {
 
               <View style={[styles.gradeBadge, { backgroundColor: `${aiInfo.tone}18`, borderColor: `${aiInfo.tone}40` }]}>
                 <AppText style={[styles.gradeText, { color: aiInfo.tone }]}>
-                  Hạng {aiInfo.grade}
+                  {aiInfo.riskLevel ?? '—'}
                 </AppText>
               </View>
             </View>
@@ -578,35 +551,50 @@ export function BorrowerLoanDetailScreen() {
             <View style={[styles.divider, { backgroundColor: `${theme.border}60` }]} />
 
             <View style={styles.aiStatsGrid}>
-              <View style={[styles.aiStatItem, { backgroundColor: theme.input, borderColor: theme.border }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>ĐIỂM AI SCORE</AppText>
-                <AppText style={[styles.aiStatValue, { color: aiInfo.tone }]}>
-                  {aiInfo.score ? `${aiInfo.score} / 850` : '745 / 850'}
-                </AppText>
-              </View>
+              {aiInfo.score !== null ? (
+                <View style={[styles.aiStatItem, { backgroundColor: theme.input, borderColor: theme.border }]}>
+                  <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>ĐIỂM AI</AppText>
+                  <AppText style={[styles.aiStatValue, { color: aiInfo.tone }]}>
+                    {aiInfo.score}
+                  </AppText>
+                </View>
+              ) : null}
 
               <View style={[styles.aiStatItem, { backgroundColor: theme.input, borderColor: theme.border }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>XÁC SUẤT VỠ NỢ</AppText>
                 <AppText style={[styles.aiStatValue, { color: theme.foreground }]}>
-                  {aiInfo.defaultProb}%
+                  {formatProbability(aiInfo.defaultProbability)}
                 </AppText>
               </View>
 
               <View style={[styles.aiStatItem, { backgroundColor: theme.input, borderColor: theme.border }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÂN LOẠI</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>MỨC RỦI RO</AppText>
                 <AppText style={[styles.aiStatValue, { color: aiInfo.tone }]}>
                   {aiInfo.label}
                 </AppText>
               </View>
             </View>
 
-            <View style={[styles.aiNoteBox, { backgroundColor: `${theme.primary}08` }]}>
-              <ShieldCheck color={theme.primary} size={13} />
-              <AppText style={[styles.aiNoteText, { color: theme.foreground }]}>
-                {loan.aiRecommendation ||
-                  'Hồ sơ đạt chỉ số thẩm định chuẩn, được áp dụng mức lãi suất ưu đãi và bảo vệ hạn mức tín dụng.'}
+            {aiInfo.borrowerDescription ? (
+              <View style={[styles.aiNoteBox, { backgroundColor: `${theme.primary}08` }]}>
+                <ShieldCheck color={theme.primary} size={13} />
+                <AppText style={[styles.aiNoteText, { color: theme.foreground }]}>
+                  {aiInfo.borrowerDescription}
+                </AppText>
+              </View>
+            ) : null}
+
+            {aiInfo.status && aiInfo.status !== 'COMPLETED' ? (
+              <AppText style={[styles.aiNoteText, { color: theme.mutedForeground, marginTop: 8 }]}>
+                Trạng thái: {aiInfo.label}
               </AppText>
-            </View>
+            ) : null}
+
+            {aiInfo.assessedAt ? (
+              <AppText style={[styles.aiNoteText, { color: theme.mutedForeground, marginTop: 8 }]}>
+                Đánh giá ngày: {formatDate(aiInfo.assessedAt)}
+              </AppText>
+            ) : null}
           </View>
 
           {/* ==================================================== */}
@@ -916,7 +904,16 @@ export function BorrowerLoanDetailScreen() {
             },
           ]}
         >
-          {loan.status === 'FUNDED' ? (
+          {loan.status === 'SUBMITTED' ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push(`/loans/review?loanId=${loan.id}`)}
+              style={[styles.primaryActionBtn, { backgroundColor: theme.primary }]}
+            >
+              <FileCheck color="#FFFFFF" size={16} />
+              <AppText style={styles.primaryActionBtnText}>Tiếp tục xác nhận hồ sơ</AppText>
+            </TouchableOpacity>
+          ) : loan.status === 'FUNDED' && !fundedContractIsSigned ? (
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
@@ -926,33 +923,64 @@ export function BorrowerLoanDetailScreen() {
               <AppText style={styles.primaryActionBtnText}>Xem và Ký Hợp Đồng Ngay</AppText>
             </TouchableOpacity>
           ) : loan.status === 'ACTIVE' || loan.status === 'OVERDUE' ? (
-            <View style={styles.twoButtonsRow}>
+            <View style={{ gap: 8 }}>
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => router.push(`/loans/repayment-schedule?loanId=${loan.id}`)}
+                onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
                 style={[styles.secondaryActionBtn, { backgroundColor: theme.surface, borderColor: theme.primary }]}
               >
-                <Calendar color={theme.primary} size={15} />
-                <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>
-                  Lịch Trả Nợ
-                </AppText>
+                <FileCheck color={theme.primary} size={15} />
+                <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>Xem Hợp Đồng</AppText>
               </TouchableOpacity>
+              <View style={styles.twoButtonsRow}>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => router.push(`/loans/repayment-schedule?loanId=${loan.id}`)}
+                  style={[styles.secondaryActionBtn, { backgroundColor: theme.surface, borderColor: theme.primary }]}
+                >
+                  <Calendar color={theme.primary} size={15} />
+                  <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>Lịch Trả Nợ</AppText>
+                </TouchableOpacity>
 
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => router.push(`/loans/make-payment?loanId=${loan.id}`)}
+                  style={[styles.primaryActionBtn, { flex: 1.2, backgroundColor: theme.primary }]}
+                >
+                  <CreditCard color="#FFFFFF" size={15} />
+                  <AppText style={styles.primaryActionBtnText}>Thanh Toán</AppText>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : loan.status === 'FUNDED' && fundedContractIsSigned ? (
+            <View style={{ gap: 8 }}>
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => router.push(`/loans/make-payment?loanId=${loan.id}`)}
-                style={[styles.primaryActionBtn, { flex: 1.2, backgroundColor: theme.primary }]}
+                onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
+                style={[styles.secondaryActionBtn, { backgroundColor: theme.surface, borderColor: theme.primary }]}
               >
-                <CreditCard color="#FFFFFF" size={15} />
-                <AppText style={styles.primaryActionBtnText}>Thanh Toán</AppText>
+                <FileCheck color={theme.primary} size={15} />
+                <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>Xem Hợp Đồng</AppText>
               </TouchableOpacity>
+              <View style={[styles.closedBadge, { backgroundColor: '#0284C715', borderColor: '#0284C740' }]}>
+                <Clock color="#0284C7" size={16} />
+                <AppText style={{ color: '#0284C7', fontSize: 13, fontWeight: '700' }}>Đã ký · Đang hoàn tất giải ngân</AppText>
+              </View>
             </View>
           ) : loan.status === 'REPAID' || loan.status === 'CLOSED' ? (
-            <View style={[styles.closedBadge, { backgroundColor: '#10B98115', borderColor: '#10B98140' }]}>
-              <CheckCircle2 color="#10B981" size={16} />
-              <AppText style={{ color: '#10B981', fontSize: 13, fontWeight: '700' }}>
-                Khoản vay đã tất toán thành công
-              </AppText>
+            <View style={{ gap: 8 }}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push(`/loans/contract?loanId=${loan.id}`)}
+                style={[styles.secondaryActionBtn, { backgroundColor: theme.surface, borderColor: theme.primary }]}
+              >
+                <FileCheck color={theme.primary} size={15} />
+                <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>Xem Hợp Đồng</AppText>
+              </TouchableOpacity>
+              <View style={[styles.closedBadge, { backgroundColor: '#10B98115', borderColor: '#10B98140' }]}>
+                <CheckCircle2 color="#10B981" size={16} />
+                <AppText style={{ color: '#10B981', fontSize: 13, fontWeight: '700' }}>Khoản vay đã tất toán thành công</AppText>
+              </View>
             </View>
           ) : null}
         </View>

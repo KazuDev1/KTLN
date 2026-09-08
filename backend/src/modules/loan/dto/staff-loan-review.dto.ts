@@ -14,9 +14,27 @@ import type { AiInputDiagnostic } from '../loan-ai-input';
 
 export const STAFF_LOAN_REVIEW_STATUSES = [
   'SUBMITTED',
+  'FUNDING',
+  'FUNDED',
+  'ACTIVE',
+  'OVERDUE',
+  'REPAID',
+  'REJECTED',
+  'CANCELLED',
+  // Legacy values retained so older records remain searchable.
+  'DRAFT',
   'CREDIT_ASSESSMENT',
   'APPROVED',
-  'REJECTED',
+  'SETTLED',
+  'CLOSED',
+] as const;
+
+export const STAFF_LOAN_REVIEW_SCOPES = [
+  'ALL',
+  'NEEDS_REVIEW',
+  'AUTO',
+  'ASSISTED',
+  'MANUAL',
 ] as const;
 
 export class StaffLoanReviewQueryDto {
@@ -36,6 +54,10 @@ export class StaffLoanReviewQueryDto {
   @IsIn(STAFF_LOAN_REVIEW_STATUSES)
   @IsOptional()
   status?: (typeof STAFF_LOAN_REVIEW_STATUSES)[number];
+
+  @IsIn(STAFF_LOAN_REVIEW_SCOPES)
+  @IsOptional()
+  reviewScope?: (typeof STAFF_LOAN_REVIEW_SCOPES)[number];
 
   @IsString()
   @MaxLength(120)
@@ -109,6 +131,11 @@ export interface StaffLoanReviewListItem {
   submittedAt: Date | null;
   reviewReady: boolean;
   reviewedAt: Date | null;
+  decisionMode: 'AUTO' | 'ASSISTED' | 'MANUAL' | null;
+  decisionOutcome: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+  decisionSource: 'SYSTEM_POLICY' | 'STAFF' | null;
+  decisionReasons: string[];
+  requiresHumanDecision: boolean;
 }
 
 export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
@@ -206,6 +233,15 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     rejectedByName: string | null;
     rejectedAt: Date | null;
     rejectionReason: string | null;
+    mode: 'AUTO' | 'ASSISTED' | 'MANUAL' | null;
+    outcome: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+    source: 'SYSTEM_POLICY' | 'STAFF' | null;
+    reasons: string[];
+    policyVersion: string | null;
+    policySnapshot: Record<string, unknown> | null;
+    evaluatedAt: Date | null;
+    decidedAt: Date | null;
+    requiresHumanDecision: boolean;
   };
   blockchain: {
     status: string | null;

@@ -15,7 +15,7 @@ export class CreateLoanDto {
   loanProductId!: number;
 
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsInt()
   @Min(0) // actual validation against Fineract bounds happens in service
   amount!: number;
 
@@ -25,7 +25,7 @@ export class CreateLoanDto {
   termMonths!: number;
 
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0) // actual validation against Fineract bounds happens in service
   requestedInterestRate!: number;
 

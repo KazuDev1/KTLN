@@ -15,6 +15,26 @@ import {
   type AiLoanIntent,
 } from '../loan-risk-prediction.constants';
 import type { AiInputDiagnostic, LoanAiInputSnapshot } from '../loan-ai-input';
+import {
+  LOAN_DECISION_MODES,
+  LOAN_DECISION_OUTCOMES,
+  LOAN_DECISION_SOURCES,
+  type LoanDecisionMode,
+  type LoanDecisionOutcome,
+  type LoanDecisionSource,
+} from '../loan-decision.policy';
+
+/** Statuses for which a final application fingerprint remains idempotent. */
+export const LOAN_ACTIVE_APPLICATION_STATUSES = [
+  'DRAFT',
+  'SUBMITTED',
+  'CREDIT_ASSESSMENT',
+  'APPROVED',
+  'FUNDING',
+  'FUNDED',
+  'ACTIVE',
+  'OVERDUE',
+] as const;
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
@@ -160,6 +180,34 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   rejectionReason!: string | null;
 
+  /** Immutable operational decision snapshot, separate from Loan.status. */
+  @Prop({ default: null, enum: LOAN_DECISION_MODES, type: String })
+  decisionMode!: LoanDecisionMode | null;
+
+  @Prop({ default: 'PENDING', enum: LOAN_DECISION_OUTCOMES, type: String })
+  decisionOutcome!: LoanDecisionOutcome;
+
+  @Prop({ default: null, enum: LOAN_DECISION_SOURCES, type: String })
+  decisionSource!: LoanDecisionSource | null;
+
+  @Prop({ default: [], type: [String] })
+  decisionReasons!: string[];
+
+  @Prop({ default: null, type: String })
+  decisionPolicyVersion!: string | null;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  decisionPolicySnapshot!: Record<string, unknown> | null;
+
+  @Prop({ default: null, type: Date })
+  decisionEvaluatedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  decisionDecidedAt!: Date | null;
+
+  @Prop({ default: false, index: true, type: Boolean })
+  requiresHumanDecision!: boolean;
+
   @Prop({ default: null, type: Date })
   settledAt!: Date | null;
 
@@ -288,7 +336,7 @@ LoanSchema.index(
     // with the same terms and therefore the same preview fingerprint.
     partialFilterExpression: {
       draftCreationFingerprint: { $type: 'string' },
-      status: { $in: ['DRAFT', 'SUBMITTED'] },
+      status: { $in: LOAN_ACTIVE_APPLICATION_STATUSES },
     },
     unique: true,
   },

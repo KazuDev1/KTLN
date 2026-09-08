@@ -20,6 +20,7 @@ import { ErrorCode } from '@common/constants/error-code.constant';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 import { LoanService } from '@modules/loan/loan.service';
+import { ContractService } from '@modules/contract/contract.service';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -49,6 +50,9 @@ export class InvestmentService {
     @Inject(FinancialMovementService)
     private readonly financialMovements?: FinancialMovementService,
     @Optional() @Inject(LoanService) private readonly loanService?: LoanService,
+    @Optional()
+    @Inject(ContractService)
+    private readonly contractService?: ContractService,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
@@ -243,6 +247,9 @@ export class InvestmentService {
         sourceSavingsAccountId,
       );
     }
+    if (!sourceAccount) {
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    }
     const ownsAccount = await this.fineract.verifySavingsAccountOwnership(
       client.id.toString(),
       sourceSavingsAccountId,
@@ -252,9 +259,6 @@ export class InvestmentService {
         message: 'Investor savings account is not owned by investor',
       });
     }
-    if (!sourceAccount)
-      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
-
     let idempotencyKey =
       input.idempotencyKey?.trim() ||
       `investment-funding:${investorId}:${loanId}:${input.amount}`;
@@ -669,6 +673,28 @@ export class InvestmentService {
   }) {
     if (finalized.loanStatus === 'FUNDED' && this.loanService) {
       try {
+        const loan = await this.loans
+          .findOne({ id: finalized.loanId })
+          .select('borrowerId')
+          .lean()
+          .exec();
+        if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+        if (!this.contractService) {
+          this.logger.warn(
+            `Funded contract service unavailable for ${finalized.loanId}; orchestration deferred`,
+          );
+          return;
+        }
+        const fundedContract = await this.contractService.createForLoan(
+          loan.borrowerId,
+          finalized.loanId,
+        );
+        if (fundedContract.status !== 'ACTIVE') {
+          this.logger.log(
+            `Funded loan ${finalized.loanId} is waiting for the borrower contract signature`,
+          );
+          return;
+        }
         await this.loanService.orchestrateFundedLoan(
           finalized.loanId,
           finalized.investment.investorId,
@@ -692,7 +718,7 @@ export class InvestmentService {
         .findOne({ id: existing.id, status: 'FAILED' })
         .session(session)
         .exec();
-      if (!investment) return;
+      if (!investment) return null;
       const loan = await this.loans
         .findOne({ id: investment.loanId })
         .session(session)
@@ -832,7 +858,7 @@ export class InvestmentService {
         .findOne({ fundingIdempotencyKey: key, status: 'PENDING' })
         .session(session)
         .exec();
-      if (!investment) return;
+      if (!investment) return null;
       const loan = await this.loans
         .findOne({ id: investment.loanId })
         .session(session)
