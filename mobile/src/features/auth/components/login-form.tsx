@@ -2,27 +2,34 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Fingerprint } from 'lucide-react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Fingerprint,
+  Lock,
+  Phone,
+} from 'lucide-react-native';
 
+import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppText } from '@/components/ui/app-text';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
-import {
-  AuthCard,
-  AuthCheckbox,
-  AuthHeader,
-  AuthLoginBrand,
-  AuthPasswordInput,
-  AuthPhoneInput,
-  AuthPrimaryButton,
-} from '@/features/auth/components/auth-ui';
+import { RegistrationRoleModal } from '@/features/auth/components/registration-role-modal';
 import { useLogin } from '@/features/auth/hooks/use-login';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { AuthError } from '@/features/auth/types/auth.types';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
-import { radii, spacing } from '@/theme/tokens';
 import {
   createLoginSchema,
   LoginFormValues,
@@ -51,9 +58,16 @@ export function LoginForm() {
   const login = useLogin();
   const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
   const passwordRef = useRef<TextInput>(null);
-  const [rememberMe, setRememberMe] = useState(false);
+
+  const [rememberMe, setRememberMe] = useState(true);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [focusedField, setFocusedField] = useState<'phoneNumber' | 'password' | null>(null);
+
   const [biometricModalVisible, setBiometricModalVisible] = useState(false);
   const [biometricEnrolling, setBiometricEnrolling] = useState(false);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [registrationRoleModalVisible, setRegistrationRoleModalVisible] = useState(false);
+
   const schema = useMemo(() => createLoginSchema(t), [t]);
   const form = useForm<LoginFormValues, unknown, LoginSubmitValues>({
     defaultValues: DEFAULT_VALUES,
@@ -65,14 +79,12 @@ export function LoginForm() {
     void form.trigger();
   }, [form]);
 
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
-
   useEffect(() => {
     let active = true;
     biometricAuth.getStatus().then((status) => {
-      if (active) setBiometricEnabled(status.enabled);
+      if (active) setBiometricAvailable(status.enabled);
     }).catch(() => {
-      if (active) setBiometricEnabled(false);
+      if (active) setBiometricAvailable(false);
     });
     return () => { active = false; };
   }, []);
@@ -80,10 +92,9 @@ export function LoginForm() {
   async function handleConfirmBiometricEnroll() {
     setBiometricEnrolling(true);
     try {
-      const enabled = await biometricAuth.enroll();
-      setBiometricEnabled(enabled);
+      await biometricAuth.enroll();
     } catch {
-      // Biometric enrollment is optional; the user can enable it later in settings.
+      // Biometric enrollment is optional
     } finally {
       setBiometricEnrolling(false);
       setBiometricModalVisible(false);
@@ -129,107 +140,244 @@ export function LoginForm() {
   const isSubmitting = form.formState.isSubmitting || login.isPending;
 
   return (
-    <>
-      <AuthLoginBrand />
-      <AuthCard>
-        <AuthHeader
-          align="left"
-          subtitle="Chào mừng bạn quay trở lại!"
-          title="Đăng nhập"
+    <View style={styles.container}>
+      <View style={styles.formContent}>
+        <View style={styles.header}>
+          <AppText style={styles.title}>Đăng nhập</AppText>
+        <AppText style={styles.subtitle}>
+          Chào mừng bạn trở lại!
+        </AppText>
+      </View>
+
+      {form.formState.errors.root?.message ? (
+        <View style={styles.errorBanner}>
+          <AppText style={styles.errorBannerText}>
+            {form.formState.errors.root.message}
+          </AppText>
+        </View>
+      ) : null}
+
+      <View style={styles.fields}>
+        <Controller
+          control={form.control}
+          name="phoneNumber"
+          render={({ field, fieldState }) => (
+            <View style={styles.fieldGroup}>
+              <AppText style={styles.label}>
+                Số điện thoại <AppText style={styles.asterisk}>*</AppText>
+              </AppText>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  focusedField === 'phoneNumber' && { borderColor: theme.focusRing },
+                  !!fieldState.error && styles.inputWrapperError,
+                ]}
+              >
+                <Phone color="#94A3B8" size={18} strokeWidth={1.8} />
+                <TextInput
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!isSubmitting}
+                  keyboardType="phone-pad"
+                  onBlur={() => {
+                    setFocusedField(null);
+                    field.onBlur();
+                  }}
+                  onChangeText={field.onChange}
+                  onFocus={() => setFocusedField('phoneNumber')}
+                  onSubmitEditing={() => passwordRef.current?.focus()}
+                  placeholder="0900 000 000"
+                  placeholderTextColor="#94A3B8"
+                  returnKeyType="next"
+                  style={styles.textInput}
+                  value={field.value}
+                />
+                {field.value && !fieldState.error ? (
+                  <CheckCircle2 color={theme.success} size={17} strokeWidth={2.2} />
+                ) : null}
+              </View>
+              {fieldState.error?.message ? (
+                <AppText style={styles.fieldError}>{fieldState.error.message}</AppText>
+              ) : null}
+            </View>
+          )}
         />
 
-        <View style={styles.fields}>
-          <Controller
-            control={form.control}
-            name="phoneNumber"
-            render={({ field, fieldState }) => (
-              <AuthPhoneInput
-                editable={!isSubmitting}
-                error={fieldState.error?.message}
-                label="Số điện thoại"
-                onBlur={field.onBlur}
-                onChangeText={field.onChange}
-                onSubmitEditing={() => passwordRef.current?.focus()}
-                placeholder="0900 000 000"
-                returnKeyType="next"
-                value={field.value}
-              />
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="password"
-            render={({ field, fieldState }) => (
-              <AuthPasswordInput
-                ref={passwordRef}
-                editable={!isSubmitting}
-                error={fieldState.error?.message || form.formState.errors.root?.message}
-                label="Mật khẩu"
-                onBlur={field.onBlur}
-                onChangeText={field.onChange}
-                onSubmitEditing={form.handleSubmit(submit)}
-                placeholder="Nhập mật khẩu"
-                returnKeyType="done"
-                value={field.value}
-              />
-            )}
-          />
+        <Controller
+          control={form.control}
+          name="password"
+          render={({ field, fieldState }) => (
+            <View style={styles.fieldGroup}>
+              <AppText style={styles.label}>
+                Mật khẩu <AppText style={styles.asterisk}>*</AppText>
+              </AppText>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  focusedField === 'password' && { borderColor: theme.focusRing },
+                  !!fieldState.error && styles.inputWrapperError,
+                ]}
+              >
+                <Lock color="#94A3B8" size={18} strokeWidth={1.8} />
+                <TextInput
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!isSubmitting}
+                  onBlur={() => {
+                    setFocusedField(null);
+                    field.onBlur();
+                  }}
+                  onChangeText={field.onChange}
+                  onFocus={() => setFocusedField('password')}
+                  onSubmitEditing={form.handleSubmit(submit)}
+                  placeholder="Nhập mật khẩu"
+                  placeholderTextColor="#94A3B8"
+                  ref={passwordRef}
+                  returnKeyType="done"
+                  secureTextEntry={!passwordVisible}
+                  style={styles.textInput}
+                  value={field.value}
+                />
+                <Pressable
+                  accessibilityLabel={passwordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  accessibilityRole="button"
+                  hitSlop={10}
+                  onPress={() => setPasswordVisible((v) => !v)}
+                  style={styles.eyeButton}
+                >
+                  {passwordVisible ? (
+                    <EyeOff color="#94A3B8" size={18} strokeWidth={1.8} />
+                  ) : (
+                    <Eye color="#94A3B8" size={18} strokeWidth={1.8} />
+                  )}
+                </Pressable>
+              </View>
+              {fieldState.error?.message ? (
+                <AppText style={styles.fieldError}>{fieldState.error.message}</AppText>
+              ) : null}
+            </View>
+          )}
+        />
+      </View>
+
+      <View style={styles.optionsRow}>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: rememberMe }}
+          hitSlop={8}
+          onPress={() => setRememberMe((v) => !v)}
+          style={styles.checkboxRow}
+        >
+          <View
+            style={[
+              styles.checkbox,
+              rememberMe && {
+                backgroundColor: theme.primary,
+                borderColor: theme.primary,
+              },
+            ]}
+          >
+            {rememberMe ? <Check color="#FFFFFF" size={12} strokeWidth={3} /> : null}
+          </View>
+          <AppText style={styles.checkboxLabel}>Ghi nhớ đăng nhập</AppText>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="link"
+          hitSlop={10}
+          onPress={() => router.push('/forgot-password')}
+          style={styles.linkButton}
+        >
+          <AppText style={[styles.forgotPasswordText, { color: theme.primaryDark }]}>
+            Quên mật khẩu?
+          </AppText>
+        </Pressable>
+      </View>
+
+      <AnimatedPressable
+        accessibilityRole="button"
+        disabled={!form.formState.isValid || isSubmitting}
+        onPress={form.handleSubmit(submit)}
+        scaleTo={0.98}
+        style={styles.buttonWrapper}
+      >
+        <View
+          style={[
+            styles.primaryButton,
+            {
+              backgroundColor: !form.formState.isValid
+                ? '#CBD5E1'
+                : isSubmitting
+                ? `${theme.primary}99`
+                : theme.primary,
+              shadowColor: theme.primary,
+            },
+          ]}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator color="#FFFFFF" size="small" />
+          ) : (
+            <AppText style={styles.primaryButtonText}>Đăng nhập</AppText>
+          )}
         </View>
+      </AnimatedPressable>
 
-        <View style={styles.options}>
-          <AuthCheckbox
-            checked={rememberMe}
-            label="Ghi nhớ đăng nhập"
-            onPress={() => setRememberMe((value) => !value)}
-          />
-          <Pressable
-            accessibilityRole="link"
-            hitSlop={10}
-            onPress={() => router.push('/forgot-password')}
-            style={styles.linkButton}>
-            <AppText color="primary" variant="link">Quên mật khẩu?</AppText>
-          </Pressable>
-        </View>
+      {biometricAvailable ? (
+        <>
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <AppText style={styles.dividerText}>Hoặc</AppText>
+            <View style={styles.dividerLine} />
+          </View>
 
-        <AuthPrimaryButton
-          disabled={!form.formState.isValid || isSubmitting}
-          loading={isSubmitting}
-          onPress={form.handleSubmit(submit)}>
-          {isSubmitting ? 'Đang đăng nhập' : 'Đăng nhập'}
-        </AuthPrimaryButton>
-
-        {biometricEnabled ? (
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             disabled={isSubmitting}
             onPress={loginWithBiometrics}
-            style={[styles.biometricButton, { backgroundColor: theme.input, borderColor: theme.border }]}
+            scaleTo={0.98}
+            style={styles.buttonWrapper}
           >
-            <View style={{ backgroundColor: '#EFF6FF', borderRadius: 8, padding: 6 }}>
-              <Fingerprint color="#2563EB" size={18} />
+            <View
+              style={[
+                styles.biometricButton,
+                {
+                  backgroundColor: `${theme.secondary}0A`,
+                  borderColor: `${theme.secondary}45`,
+                },
+              ]}
+            >
+              <Fingerprint color={theme.secondaryForeground} size={19} strokeWidth={2} />
+              <AppText style={[styles.biometricButtonText, { color: theme.secondaryForeground }]}>
+                Đăng nhập bằng vân tay
+              </AppText>
             </View>
-            <AppText style={{ color: theme.primary, fontWeight: '600', fontSize: 13 }} variant="link">
-              Đăng nhập bằng Vân tay / Face ID
-            </AppText>
-          </Pressable>
-        ) : null}
+          </AnimatedPressable>
+        </>
+      ) : null}
 
         <View style={styles.registerRow}>
-          <AppText style={{ textAlign: 'center', width: '100%' }}>
-            <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
-              Chưa có tài khoản?{' '}
-            </AppText>
+          <AppText style={styles.registerText}>
+            <AppText style={styles.registerPrompt}>Bạn chưa có tài khoản? </AppText>
             <AppText
-              color="primary"
-              onPress={() => router.push('/register')}
-              style={{ fontSize: 13, fontWeight: '700' }}
-              variant="link"
+              accessibilityRole="link"
+              onPress={() => setRegistrationRoleModalVisible(true)}
+              style={[styles.registerLink, { color: theme.primaryDark }]}
             >
               Đăng ký ngay
             </AppText>
           </AppText>
         </View>
-      </AuthCard>
+      </View>
+
+      <View style={styles.appFooter}>
+        <AppText style={styles.versionText}>Version 1.0.0</AppText>
+        <AppText style={styles.creditsText}>
+          Được thiết kế và phát triển bởi{' '}
+          <Text style={[styles.creditsBrand, { color: theme.primaryDark }]}>
+            Fusion Dream
+          </Text>
+        </AppText>
+      </View>
 
       <BiometricPromptModal
         loading={biometricEnrolling}
@@ -237,24 +385,233 @@ export function LoginForm() {
         onConfirm={handleConfirmBiometricEnroll}
         visible={biometricModalVisible}
       />
-    </>
+
+      <RegistrationRoleModal
+        onClose={() => setRegistrationRoleModalVisible(false)}
+        onSelectRole={(selectedRole, customerType) => {
+          setRegistrationRoleModalVisible(false);
+          const baseRoute = selectedRole === 'BORROWER' ? '/register/borrower' : '/register/investor';
+          router.push(`${baseRoute}?customerType=${customerType}`);
+        }}
+        visible={registrationRoleModalVisible}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  feedback: { borderRadius: radii.md, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  biometricButton: {
+  container: {
+    flex: 1,
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  formContent: {
+    width: '100%',
+  },
+  header: {
+    marginBottom: 14,
+  },
+  title: {
+    color: '#0F172A',
+    fontSize: 22,
+    fontWeight: '700',
+    lineHeight: 26,
+  },
+  subtitle: {
+    color: '#64748B',
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 4,
+  },
+  errorBanner: {
+    backgroundColor: '#FEE2E2',
+    borderColor: '#FECACA',
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  errorBannerText: {
+    color: '#B91C1C',
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  fields: {
+    gap: 12,
+  },
+  fieldGroup: {
+    gap: 5,
+  },
+  label: {
+    color: '#1E293B',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  asterisk: {
+    color: '#EF4444',
+  },
+  inputWrapper: {
     alignItems: 'center',
-    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: 10,
-    justifyContent: 'center',
-    minHeight: 48,
-    paddingHorizontal: 16,
+    height: 46,
+    paddingHorizontal: 12,
   },
-  fields: { gap: spacing.sm },
-  options: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  linkButton: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 4 },
-  registerRow: { alignItems: 'center', justifyContent: 'center', marginTop: 4, width: '100%', minHeight: 44 },
+  inputWrapperError: {
+    borderColor: '#EF4444',
+  },
+  textInput: {
+    color: '#0F172A',
+    flex: 1,
+    fontSize: 13.5,
+    height: '100%',
+    paddingHorizontal: 8,
+    paddingVertical: 0,
+  },
+  eyeButton: {
+    alignItems: 'center',
+    height: 36,
+    justifyContent: 'center',
+    marginRight: -4,
+    width: 36,
+  },
+  fieldError: {
+    color: '#EF4444',
+    fontSize: 11.5,
+    marginTop: 1,
+  },
+  optionsRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    marginTop: 10,
+  },
+  checkboxRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: 28,
+  },
+  checkbox: {
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#CBD5E1',
+    borderRadius: 5,
+    borderWidth: 1.5,
+    height: 18,
+    justifyContent: 'center',
+    width: 18,
+  },
+  checkboxLabel: {
+    color: '#334155',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  linkButton: {
+    justifyContent: 'center',
+    minHeight: 28,
+  },
+  forgotPasswordText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  buttonWrapper: {
+    width: '100%',
+  },
+  primaryButton: {
+    alignItems: 'center',
+    borderRadius: 10,
+    elevation: 2,
+    height: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    shadowOffset: { height: 2, width: 0 },
+    shadowOpacity: 0.24,
+    shadowRadius: 6,
+    width: '100%',
+  },
+  primaryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  dividerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+    marginVertical: 12,
+  },
+  dividerLine: {
+    backgroundColor: '#E2E8F0',
+    flex: 1,
+    height: 1,
+  },
+  dividerText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  biometricButton: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 1.2,
+    flexDirection: 'row',
+    gap: 8,
+    height: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    width: '100%',
+  },
+  biometricButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  registerRow: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+    width: '100%',
+  },
+  registerText: {
+    textAlign: 'center',
+  },
+  registerPrompt: {
+    color: '#64748B',
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  registerLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  appFooter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 32,
+    paddingBottom: 4,
+    width: '100%',
+  },
+  versionText: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '500',
+    letterSpacing: 0.3,
+  },
+  creditsText: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '400',
+    marginTop: 3,
+    textAlign: 'center',
+  },
+  creditsBrand: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
 });

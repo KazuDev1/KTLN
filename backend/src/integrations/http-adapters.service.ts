@@ -12,6 +12,7 @@ import {
   FineractLoanProduct,
   FineractLoanProductCharge,
   FineractLoanSchedule,
+  FineractLoanTransaction,
   FineractSavingsAccount,
   FineractSavingsProduct,
   FineractSavingsTransferInput,
@@ -52,6 +53,7 @@ interface FineractClientSummary {
 }
 interface FineractListResponse<T> {
   pageItems?: T[];
+  totalFilteredRecords?: number;
 }
 interface FineractSavingsProductSummary {
   active?: boolean;
@@ -675,6 +677,65 @@ export class FineractHttpClient implements FineractClientApi {
       | 'externalReference'
     >,
   ): Promise<FineractSavingsTransferResult | null> {
+    const pageSize = 200;
+    let offset = 0;
+    while (true) {
+      const response = await fetch(
+        `${this.baseUrl()}/accounttransfers?limit=${pageSize}&offset=${offset}&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+        { headers: await this.headers() },
+      );
+      if (!response.ok) {
+        throw this.unavailable('Unable to query Fineract account transfers');
+      }
+      const data = (await response.json().catch(() => ({}))) as FineractListResponse<Record<string, any>>;
+      const pageItems = data.pageItems ?? [];
+      const transfer = pageItems.find((item) => {
+        const description = String(
+          item.transferDescription ?? item.description ?? '',
+        );
+        const amount = Number(item.transferAmount ?? item.amount ?? 0);
+        const fromId = this.nestedAccountId(
+          item.fromAccount,
+          item.fromSavingsAccount,
+        );
+        const toId = this.nestedAccountId(item.toAccount, item.toSavingsAccount);
+        return (
+          description === input.externalReference &&
+          amount === input.amount &&
+          (!fromId || fromId === input.fromSavingsAccountId) &&
+          (!toId || toId === input.toSavingsAccountId)
+        );
+      });
+      if (transfer) {
+        const reference = this.firstString(
+          transfer.id,
+          transfer.resourceId,
+          transfer.entityId,
+        );
+        if (reference) {
+          return { providerReference: reference, transactionId: reference };
+        }
+      }
+      if (
+        pageItems.length < pageSize ||
+        (data.totalFilteredRecords != null &&
+          offset + pageItems.length >= data.totalFilteredRecords)
+      ) {
+        return null;
+      }
+      offset += pageItems.length;
+    }
+  }
+
+  private async legacyFindSavingsTransfer(
+    input: Pick<
+      FineractSavingsTransferInput,
+      | 'fromSavingsAccountId'
+      | 'toSavingsAccountId'
+      | 'amount'
+      | 'externalReference'
+    >,
+  ): Promise<FineractSavingsTransferResult | null> {
     const response = await fetch(
       `${this.baseUrl()}/accounttransfers?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       { headers: await this.headers() },
@@ -1240,6 +1301,24 @@ export class FineractHttpClient implements FineractClientApi {
     return response.json();
   }
 
+  async listLoanTransactions(
+    loanId: string,
+  ): Promise<FineractLoanTransaction[]> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: await this.headers() },
+    );
+    if (!response.ok) {
+      throw this.unavailable('Cannot query Fineract loan transactions');
+    }
+    const data = (await response.json()) as
+      | FineractListResponse<FineractLoanTransaction>
+      | FineractLoanTransaction[];
+    return Array.isArray(data)
+      ? data
+      : data.pageItems ?? (data as { transactions?: FineractLoanTransaction[] }).transactions ?? [];
+  }
+
   private async bearerToken(): Promise<string> {
     const now = Date.now();
     // Reuse cached token if still valid (with 60s buffer)
@@ -1329,9 +1408,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<Partial<ExtractedEkycData>> {
-    this.logger.log(
-      `[RemoteEkycProvider] Reading front object from storage. FrontRef: ${input.frontDocumentReference}`,
-    );
+    this.logger.log('[RemoteEkycProvider] Reading front document from private storage');
     const front = await this.storage.readPrivateObject(
       input.frontDocumentReference,
     );
@@ -1344,9 +1421,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       'frontID',
       front,
     );
-    this.logger.log(
-      `[RemoteEkycProvider] Front CCCD raw OCR response: ${JSON.stringify(frontResponse)}`,
-    );
+    this.logger.log('[RemoteEkycProvider] Front OCR response received');
     const frontData = this.extractOcrData(frontResponse);
 
     const extracted: Partial<ExtractedEkycData> = {
@@ -1362,9 +1437,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         'address',
       ]),
     };
-    this.logger.log(
-      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId ? '[REDACTED]' : 'N/A'}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
-    );
+    this.logger.log('[RemoteEkycProvider] Front OCR extraction completed');
     return extracted;
   }
 
@@ -1372,9 +1445,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     backDocumentReference: string;
     providerSessionId: string;
   }): Promise<Partial<ExtractedEkycData>> {
-    this.logger.log(
-      `[RemoteEkycProvider] Reading back object from storage. BackRef: ${input.backDocumentReference}`,
-    );
+    this.logger.log('[RemoteEkycProvider] Reading back document from private storage');
     const back = await this.storage.readPrivateObject(
       input.backDocumentReference,
     );
@@ -1387,9 +1458,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       'backID',
       back,
     );
-    this.logger.log(
-      `[RemoteEkycProvider] Back CCCD raw OCR response: ${JSON.stringify(backResponse)}`,
-    );
+    this.logger.log('[RemoteEkycProvider] Back OCR response received');
     const backData = this.extractOcrData(backResponse);
 
     const extracted: Partial<ExtractedEkycData> = {
@@ -1404,9 +1473,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
           'place',
         ]) || 'Cục Cảnh sát QLHC về TTXH',
     };
-    this.logger.log(
-      `[RemoteEkycProvider] Extracted Back CCCD fields -> IssueDate: "${extracted.issueDate?.toISOString()}", IssuePlace: "${extracted.issuePlace}"`,
-    );
+    this.logger.log('[RemoteEkycProvider] Back OCR extraction completed');
     return extracted;
   }
 
@@ -1415,9 +1482,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData> {
-    this.logger.log(
-      `[RemoteEkycProvider] Reading objects from storage. FrontRef: ${input.frontDocumentReference}, BackRef: ${input.backDocumentReference}`,
-    );
+    this.logger.log('[RemoteEkycProvider] Reading documents from private storage');
     const [front, back] = await Promise.all([
       this.storage.readPrivateObject(input.frontDocumentReference),
       this.storage.readPrivateObject(input.backDocumentReference),
@@ -1433,9 +1498,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       ),
       this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back),
     ]);
-    this.logger.log(
-      `[RemoteEkycProvider] Front CCCD raw OCR response: ${JSON.stringify(frontResponse)}`,
-    );
+    this.logger.log('[RemoteEkycProvider] OCR responses received');
     const frontData = this.extractOcrData(frontResponse);
     const backData = this.extractOcrData(backResponse);
     const extracted = {
@@ -1465,9 +1528,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         'address',
       ]),
     };
-    this.logger.log(
-      `[RemoteEkycProvider] Extracted Front CCCD fields -> ID: "${extracted.citizenId ? '[REDACTED]' : 'N/A'}", Name: "${extracted.fullName}", DoB: "${extracted.dateOfBirth?.toISOString()}", Gender: "${extracted.gender}", Address: "${extracted.permanentAddress}"`,
-    );
+    this.logger.log('[RemoteEkycProvider] OCR extraction completed');
     return extracted;
   }
 
@@ -1497,8 +1558,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     if (matching === undefined || liveness === undefined) {
       this.logger.error(
         `[RemoteEkycProvider] Invalid liveness response: hasResults=${Boolean(result.results)} ` +
-          `hasFaceMatching=${matching !== undefined} hasLiveness=${liveness !== undefined} ` +
-          `providerError=${result.results?.error ?? 'none'}`,
+          `hasFaceMatching=${matching !== undefined} hasLiveness=${liveness !== undefined}`,
       );
       this.rejected();
     }
@@ -1602,16 +1662,14 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
           signal: controller.signal,
         });
         if (response.ok) return (await response.json()) as T;
-        const errText = await response.text().catch(() => '');
         this.logger.error(
-          `[RemoteEkycProvider] API request to ${url} failed with HTTP ${response.status}: ${errText}`,
+          `[RemoteEkycProvider] API request failed with HTTP ${response.status}`,
         );
         if (response.status < 500) this.rejected();
       } catch (err) {
         if (err instanceof AppException) throw err;
         this.logger.error(
-          `[RemoteEkycProvider] Network/fetch error on ${url} (Attempt ${attempt}/2):`,
-          err instanceof Error ? err.stack : String(err),
+          `[RemoteEkycProvider] Network/fetch error (attempt ${attempt}/2)`,
         );
         if (attempt === 2) throw this.unavailable();
       } finally {

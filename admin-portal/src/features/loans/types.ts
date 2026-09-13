@@ -48,6 +48,11 @@ export interface LoanDisbursementSummary {
   startedAt: string | null;
   disbursedAt: string | null;
   failureCode: string | null;
+  orchestrationStatus: string | null;
+  orchestrationStep: string | null;
+  orchestrationAttemptAt: string | null;
+  orchestrationRetryCount: number;
+  orchestrationFailureCode: string | null;
   canApprove: boolean;
   canRetry: boolean;
   guards: {

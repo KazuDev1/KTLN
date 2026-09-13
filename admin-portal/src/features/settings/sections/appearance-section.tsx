@@ -59,7 +59,6 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
     try {
       await save(data);
       
-      // Apply changes globally
       if (data.theme) setTheme(data.theme);
       if (data.language) setLocale(data.language);
 

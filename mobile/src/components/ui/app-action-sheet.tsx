@@ -33,7 +33,6 @@ type AppActionSheetProps = {
   headerAccessory?: ReactNode;
 };
 
-/** Reusable fintech-style action sheet with illustration-led choices. */
 export function AppActionSheet({
   visible,
   title,

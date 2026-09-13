@@ -36,6 +36,20 @@ export function getStaffPayments(token: string, query: OversightQuery = {}) {
   );
 }
 
+export function retryStaffInvestorReturn(token: string, paymentId: string) {
+  return apiRequest<PaymentItem>(
+    `/api/v1/staff/payments/${encodeURIComponent(paymentId)}/retry-investor-return`,
+    { method: "POST", accessToken: token },
+  );
+}
+
+export function reconcileStaffInvestorReturns(token: string, repaymentId: string) {
+  return apiRequest<PaymentItem>(
+    `/api/v1/staff/payments/${encodeURIComponent(repaymentId)}/reconcile-investor-returns`,
+    { method: "POST", accessToken: token },
+  );
+}
+
 export function getStaffRoleCatalog(token: string) {
   return apiRequest<RoleCatalogResponse>(`/api/v1/staff/roles`, {
     accessToken: token,

@@ -45,7 +45,6 @@ export function GeneralSection({ onDirtyChange }: GeneralSectionProps) {
     defaultValues,
   });
 
-  // Notify parent component about dirty status changes
   useEffect(() => {
     onDirtyChange(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -58,7 +57,6 @@ export function GeneralSection({ onDirtyChange }: GeneralSectionProps) {
   const onSubmit = async (data: GeneralSettings) => {
     setIsSaving(true);
     try {
-      // Simulate API call
       await save(data);
       appToast.success({
         title: t("savedSuccess"),

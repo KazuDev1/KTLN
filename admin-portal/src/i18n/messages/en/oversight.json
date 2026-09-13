@@ -86,6 +86,9 @@
     "title": "Payments",
     "description": "Repayments, funding transfers and settlements across the platform.",
     "error": "Could not load payments. Please try again.",
+    "retryError": "Could not retry investor return.",
+    "retry": "Retry",
+    "reconcile": "Reconcile",
     "empty": "No payments match the current filters.",
     "kpis": {
       "completedAmount": "Completed volume",
@@ -100,7 +103,8 @@
       "amount": "Amount",
       "breakdown": "Breakdown",
       "status": "Status",
-      "reference": "Reference"
+      "reference": "Reference",
+      "actions": "Actions"
     },
     "filters": {
       "search": "Search payer, loan, reference…",

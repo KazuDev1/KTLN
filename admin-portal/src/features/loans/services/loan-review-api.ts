@@ -143,3 +143,10 @@ export function retryLoanDisbursement(token: string, id: string) {
     { method: "POST", accessToken: token },
   );
 }
+
+export function orchestrateFundedLoan(token: string, id: string) {
+  return apiRequest<LoanReviewItem>(
+    `/api/v1/staff/investments/loans/${encodeURIComponent(id)}/financial-orchestration`,
+    { method: "POST", accessToken: token },
+  );
+}

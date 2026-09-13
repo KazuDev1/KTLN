@@ -7,12 +7,8 @@
  * Production financial parameters must be reviewed and approved by business.
  */
 
-// ============================================================
-// SAVINGS PRODUCT: simulated HD Bank payment account
-// ============================================================
 // Single wallet product for both Borrower and Investor.
 // Role-specific behavior is handled by the P2P Backend, not Fineract.
-// ============================================================
 
 export const SIMULATED_BANK_SAVINGS_PRODUCT = {
   name: 'HD Bank Payment Account',

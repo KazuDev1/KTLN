@@ -60,7 +60,10 @@ export interface FineractLoanProduct {
     code: string;
     name: string;
     decimalPlaces: number;
+    inMultiplesOf?: number;
   };
+  digitsAfterDecimal?: number;
+  inMultiplesOf?: number;
   principal: number;
   minPrincipal?: number;
   maxPrincipal?: number;
@@ -168,6 +171,29 @@ export interface FineractLoanSchedulePeriod {
   penaltyChargesDue?: number;
   totalDueForPeriod?: number;
   totalOutstandingForPeriod?: number;
+  principalPaid?: number;
+  interestPaid?: number;
+  feeChargesPaid?: number;
+  penaltyChargesPaid?: number;
+}
+
+export interface FineractLoanTransaction {
+  id?: number | string;
+  transactionId?: number | string;
+  resourceId?: number | string;
+  loanId?: number | string;
+  type?: string;
+  amount?: number;
+  principalPortion?: number;
+  interestPortion?: number;
+  feeChargesPortion?: number;
+  penaltyChargesPortion?: number;
+  principalPaid?: number;
+  interestPaid?: number;
+  feeChargesPaid?: number;
+  penaltyChargesPaid?: number;
+  externalId?: string;
+  transactionDate?: number[] | string;
 }
 
 export interface FineractLoanSchedule {
@@ -264,6 +290,7 @@ export interface FineractClientApi {
       externalId?: string;
     },
   ): Promise<any>;
+  listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]>;
 }
 
 export interface ExtractedEkycData {

@@ -827,10 +827,43 @@ export class ContractService {
     return loan;
   }
 
+  private async assertInvestorApplicationAccess(
+    investorId: string,
+    loanId: string,
+  ): Promise<void> {
+    if (!this.investments || !this.investorAcceptances) {
+      throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
+    }
+    const investment = await this.investments
+      .findOne({
+        investorId,
+        loanId,
+        status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
+      })
+      .select('id investorAcceptanceId')
+      .lean()
+      .exec();
+    if (!investment?.investorAcceptanceId) {
+      throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
+    }
+    const acceptance = await this.investorAcceptances
+      .findOne({
+        id: investment.investorAcceptanceId,
+        investmentId: investment.id,
+        investorId,
+        loanId,
+      })
+      .select('id')
+      .lean()
+      .exec();
+    if (!acceptance) throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
+  }
+
   async getInvestorLoanApplicationReview(
-    _investorUserId: string,
+    investorUserId: string,
     loanId: string,
   ) {
+    await this.assertInvestorApplicationAccess(investorUserId, loanId);
     const loan = await this.findLoanById(loanId);
     let contract = loan.currentApplicationContractId
       ? await this.contracts
@@ -852,9 +885,7 @@ export class ContractService {
     >;
     return {
       borrower: {
-        citizenIdMasked: String(identity.citizenIdMasked ?? ''),
         fullName: String(identity.fullName ?? ''),
-        phoneNumber: String(identity.phoneNumber ?? ''),
       },
       contract: await this.toApplicationResponse(contract),
       loan: {
@@ -870,9 +901,10 @@ export class ContractService {
   }
 
   async getInvestorLoanApplicationContract(
-    _investorUserId: string,
+    investorUserId: string,
     loanId: string,
   ): Promise<ApplicationContractResponse> {
+    await this.assertInvestorApplicationAccess(investorUserId, loanId);
     const loan = await this.findLoanById(loanId);
     let contract = loan.currentApplicationContractId
       ? await this.contracts
@@ -892,9 +924,10 @@ export class ContractService {
   }
 
   async streamInvestorLoanApplicationContract(
-    _investorUserId: string,
+    investorUserId: string,
     loanId: string,
   ) {
+    await this.assertInvestorApplicationAccess(investorUserId, loanId);
     const loan = await this.findLoanById(loanId);
     let contract = loan.currentApplicationContractId
       ? await this.contracts

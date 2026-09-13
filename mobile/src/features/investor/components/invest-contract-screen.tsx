@@ -16,8 +16,6 @@ import {
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 
-const UNIT_AMOUNT = 100000;
-
 /** Read-only receipt for the persisted investor acceptance evidence. */
 export function InvestContractScreen() {
   const router = useRouter();
@@ -30,24 +28,32 @@ export function InvestContractScreen() {
       amount?: string;
     }>();
 
-  const investmentAmount = amountParam
-    ? Math.max(0, Number(amountParam))
-    : Math.max(1, Number(quantityParam) || 1) * UNIT_AMOUNT;
-  const quantity = Math.max(1, Math.round(investmentAmount / UNIT_AMOUNT));
-
   const marketplaceResource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
   const investmentsResource = useFinanceResource(useCallback(() => financeApi.investments(), []));
-  const currentLoan = useMemo(
-    () => marketplaceResource.data?.find((item) => item.id === loanId) ?? null,
-    [loanId, marketplaceResource.data],
+  const constraintsResource = useFinanceResource(
+    useCallback(() => financeApi.investmentConstraints(), []),
   );
+  const unitAmount = constraintsResource.data?.inMultiplesOf ?? 0;
+  const investmentAmount = amountParam
+    ? Math.max(0, Number(amountParam))
+    : quantityParam && unitAmount > 0
+      ? Math.max(0, Number(quantityParam) || 0) * unitAmount
+      : 0;
+  const quantity = unitAmount > 0
+    ? Math.max(0, Math.round(investmentAmount / unitAmount))
+    : 0;
   const persistedInvestment = useMemo(
     () => investmentsResource.data?.find((item) => item.id === investmentId) ?? null,
     [investmentId, investmentsResource.data],
   );
+  const currentLoan = useMemo(
+    () => persistedInvestment?.loan ?? marketplaceResource.data?.find((item) => item.id === loanId) ?? null,
+    [loanId, marketplaceResource.data, persistedInvestment],
+  );
+  const resolvedLoanId = persistedInvestment?.loanId || loanId;
 
   const amount = Number(persistedInvestment?.amount ?? investmentAmount);
-  const purpose = currentLoan?.purpose || 'Khoản vay P2P';
+  const purpose = currentLoan?.purpose || '—';
   const totalLoanPrincipal = currentLoan ? Number(currentLoan.amount) : 0;
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
   const termMonths = currentLoan?.termMonths ?? 0;
@@ -80,17 +86,17 @@ export function InvestContractScreen() {
   const acceptanceId = persistedInvestment?.investorAcceptanceId ?? null;
   const accepted = Boolean(acceptedAt && acceptanceId);
   const resourceError = investmentsResource.error || marketplaceResource.error;
-  const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'REPAID', 'CLOSED'].includes(
+  const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(
     currentLoan?.status ?? '',
   );
 
   const viewFinalAgreement = () => {
-    if (!loanId) return;
+    if (!resolvedLoanId) return;
     router.push({
       pathname: '/(app)/loans/contract-viewer',
       params: {
         ...(finalAgreementAvailable ? { final: 'true' } : {}),
-        loanId,
+        loanId: resolvedLoanId,
         role: 'investor',
       },
     });

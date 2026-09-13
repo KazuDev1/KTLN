@@ -261,6 +261,26 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   disbursementLastAttemptAt!: Date | null;
 
+  @Prop({
+    default: null,
+    enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'RECONCILIATION_REQUIRED'],
+    index: true,
+    type: String,
+  })
+  fundedOrchestrationStatus!: string | null;
+
+  @Prop({ default: null, type: String })
+  fundedOrchestrationStep!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fundedOrchestrationAttemptAt!: Date | null;
+
+  @Prop({ default: 0, type: Number })
+  fundedOrchestrationRetryCount!: number;
+
+  @Prop({ default: null, type: String })
+  fundedOrchestrationFailureCode!: string | null;
+
   @Prop({ default: null, type: Date })
   settledAt!: Date | null;
 
@@ -294,7 +314,6 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   currency!: string | null;
 
-  // AI Credit Scoring Fields
   @Prop({ default: null, type: Number })
   aiRiskScore!: number | null;
 
@@ -340,7 +359,6 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: SchemaTypes.Mixed })
   acceptedRepaymentPreview!: Record<string, unknown> | null;
 
-  // Fineract Mapping
   @Prop({ default: null, type: String })
   fineractLoanId!: string | null;
 

@@ -7,6 +7,8 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@common/guards/permissions.guard';
 import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
+import { SecurityRateLimitGuard } from '@common/security/security-rate-limit.guard';
+import { SecurityRateLimitModule } from '@common/security/security-rate-limit.module';
 import {
   appConfig,
   authConfig,
@@ -62,6 +64,7 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
       }),
     }),
     LoggerModule,
+    SecurityRateLimitModule,
     HealthModule,
     UsersModule,
     AuthModule,
@@ -86,6 +89,10 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: SecurityRateLimitGuard,
     },
     {
       provide: APP_GUARD,

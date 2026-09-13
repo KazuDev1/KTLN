@@ -122,7 +122,6 @@ export default function EkycNestedRoute() {
 
         return (
           <View style={styles.cardContainer}>
-            {/* Top Success Banner */}
             <View
               style={{
                 alignItems: 'center',
@@ -147,7 +146,6 @@ export default function EkycNestedRoute() {
               </View>
             </View>
 
-            {/* Main Info Card */}
             <View
               style={{
                 backgroundColor: theme.input,
@@ -160,7 +158,6 @@ export default function EkycNestedRoute() {
                 width: '100%',
               }}
             >
-              {/* Header Row */}
               <View
                 style={{
                   alignItems: 'center',
@@ -205,10 +202,8 @@ export default function EkycNestedRoute() {
                 </View>
               </View>
 
-              {/* Solid separator */}
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
 
-              {/* Rows */}
               {approvedRows.map((row, index) => (
                 <View key={index}>
                   <View
@@ -253,7 +248,6 @@ export default function EkycNestedRoute() {
               ))}
             </View>
 
-            {/* CCCD Documents Photos Card */}
             <View
               style={{
                 backgroundColor: theme.input,
@@ -267,7 +261,6 @@ export default function EkycNestedRoute() {
                 marginTop: 4,
               }}
             >
-              {/* Header Row */}
               <View
                 style={{
                   alignItems: 'center',
@@ -298,12 +291,9 @@ export default function EkycNestedRoute() {
                 </View>
               </View>
 
-              {/* Solid separator */}
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
 
-              {/* Photos Stack */}
               <View style={{ gap: 12 }}>
-                {/* Front Image */}
                 <View style={{ gap: 6 }}>
                   <AppText color="mutedForeground" style={{ fontSize: 12, fontWeight: '600' }} variant="caption">
                     Mặt trước CCCD
@@ -327,7 +317,6 @@ export default function EkycNestedRoute() {
                   </View>
                 </View>
 
-                {/* Back Image */}
                 <View style={{ gap: 6 }}>
                   <AppText color="mutedForeground" style={{ fontSize: 12, fontWeight: '600' }} variant="caption">
                     Mặt sau CCCD
@@ -450,7 +439,6 @@ export default function EkycNestedRoute() {
         );
 
       default:
-        // 'not_started', 'in_progress', 'needs_update'
         return <EkycIntroductionScreen />;
     }
   };

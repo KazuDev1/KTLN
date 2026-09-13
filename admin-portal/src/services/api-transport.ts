@@ -32,12 +32,16 @@ export async function transportRequest<T>(
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
+  if (/^\/api\/v1\/staff\/auth\/(refresh|logout)(?:\/|$)/.test(path)) {
+    headers.set("X-P2P-CSRF", "1");
+  }
 
   let response: Response;
 
   try {
     response = await fetch(`${getApiBaseUrl()}${path}`, {
       ...requestOptions,
+      credentials: requestOptions.credentials ?? "include",
       headers,
     });
   } catch {

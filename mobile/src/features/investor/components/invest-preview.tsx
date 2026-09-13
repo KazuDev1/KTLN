@@ -24,8 +24,6 @@ import {
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 
-const UNIT_AMOUNT = 100000; // 100.000 VNĐ / phần
-
 export function InvestPreviewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -41,18 +39,20 @@ export function InvestPreviewScreen() {
 
   const theme = useTheme();
 
-  // Trạng thái thu gọn / mở rộng danh sách kỳ thu nhập
   const [isExpanded, setIsExpanded] = useState(false);
   const [selectedYear, setSelectedYear] = useState<string>('all');
+  const constraintsResource = useFinanceResource(
+    useCallback(() => financeApi.investmentConstraints(), []),
+  );
+  const unitAmount = constraintsResource.data?.inMultiplesOf ?? 0;
 
   const investmentAmount = amountParam
     ? Math.max(0, Number(amountParam))
-    : quantityParam
-      ? Math.max(0, Number(quantityParam)) * UNIT_AMOUNT
+    : quantityParam && unitAmount > 0
+      ? Math.max(0, Number(quantityParam)) * unitAmount
       : 0;
-  const quantity = Math.max(0, Math.round(investmentAmount / UNIT_AMOUNT));
+  const quantity = unitAmount > 0 ? Math.max(0, Math.round(investmentAmount / unitAmount)) : 0;
 
-  // Lấy dữ liệu khoản vay từ API
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
   const currentLoan = useMemo(() => {
     return resource.data?.find((item) => item.id === loanId) ?? null;
@@ -62,11 +62,9 @@ export function InvestPreviewScreen() {
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
   const termMonths = currentLoan?.termMonths ?? 0;
 
-  // Tỉ lệ góp vốn của nhà đầu tư
   const shareRatio = totalLoanPrincipal > 0 ? investmentAmount / totalLoanPrincipal : 1;
   const sharePercentage = (shareRatio * 100).toFixed(1);
 
-  // Tính toán lịch trả nợ của người vay & phần nhận của nhà đầu tư
   const { totalProfit, totalIncome, schedule } = useMemo(() => {
     const n = termMonths;
     const r = annualRate / 100 / 12; // Lãi suất tháng
@@ -146,13 +144,10 @@ export function InvestPreviewScreen() {
     return { totalProfit: totalInvestorProfit, totalIncome: income, schedule: investorSchedule };
   }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio]);
 
-  // Thu về định kỳ hàng tháng (lấy kỳ đầu tiên làm mốc biểu thị)
   const monthlyPayout = schedule[0]?.total ?? 0;
 
-  // Nếu số kỳ > 6 thì hỗ trợ cơ chế thu gọn thông minh
   const isCollapsible = schedule.length > 6;
 
-  // Lọc theo năm khi khoản vay dài hạn (> 12 kỳ)
   const yearFilters = useMemo(() => {
     if (schedule.length <= 12) return [];
     const list = [{ id: 'all', label: `Tất cả (${schedule.length})` }];
@@ -168,28 +163,24 @@ export function InvestPreviewScreen() {
     return list;
   }, [schedule.length]);
 
-  // Các kỳ hiển thị
   const displayedItems = useMemo(() => {
     if (!isCollapsible || isExpanded) {
       if (selectedYear === 'all') return schedule;
       const yNum = Number(selectedYear);
       return schedule.filter((item) => Math.ceil(item.period / 12) === yNum);
     }
-    // Trạng thái thu gọn: hiển thị 3 kỳ đầu tiên
     return schedule.slice(0, 3);
   }, [isCollapsible, isExpanded, selectedYear, schedule]);
 
-  // Kỳ cuối cùng khi ở chế độ thu gọn
   const lastItem = useMemo(() => {
     if (!isCollapsible || isExpanded) return null;
     return schedule[schedule.length - 1] ?? null;
   }, [isCollapsible, isExpanded, schedule]);
 
-  // Số lượng kỳ ở giữa được gộp lại
   const hiddenCount = Math.max(0, schedule.length - 4); // 3 kỳ đầu + 1 kỳ cuối = 4
 
   const handleContinue = () => {
-    if (!currentLoan || investmentAmount <= 0) return;
+    if (!currentLoan || unitAmount <= 0 || investmentAmount <= 0) return;
     router.push({
       pathname: '/(app)/investments/payment-source',
       params: {
@@ -200,7 +191,6 @@ export function InvestPreviewScreen() {
     });
   };
 
-  // Render 1 hàng trong bảng lịch thu nhập
   const renderScheduleRow = (item: (typeof schedule)[0], isLastInList: boolean) => {
     return (
       <View
@@ -211,7 +201,6 @@ export function InvestPreviewScreen() {
           item.isLast && { backgroundColor: `${theme.primary}06` },
         ]}
       >
-        {/* Cột trái: Số kỳ + Chi tiết Gốc */}
         <View style={styles.rowLeft}>
           <View
             style={[
@@ -252,7 +241,6 @@ export function InvestPreviewScreen() {
           </View>
         </View>
 
-        {/* Cột phải: Tổng thu kỳ + Tiền Lãi */}
         <View style={styles.rowRight}>
           <AppText style={[styles.periodTotalText, { color: theme.foreground }]}>
             {formatVnd(item.total)}
@@ -269,7 +257,6 @@ export function InvestPreviewScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* Header Gradient đồng bộ hệ thống */}
       <GradientHeader
         onBack={() => router.back()}
         subtitle="Bước 2/4 · Lịch thu hồi vốn & lãi"
@@ -284,7 +271,6 @@ export function InvestPreviewScreen() {
         style={styles.scrollView}
         {...SMOOTH_SCROLL_PROPS}
       >
-        {/* Top Card: Tổng thu nhập dự kiến */}
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.cardHeaderRow}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
@@ -301,7 +287,6 @@ export function InvestPreviewScreen() {
             {formatVnd(totalIncome)}
           </AppText>
 
-          {/* 3 cột tóm tắt: Vốn gốc, Lợi nhuận, Thu về mỗi tháng */}
           <View style={[styles.summaryCardColumns, { borderTopColor: `${theme.border}50` }]}>
             <View style={styles.summaryCardCol}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>Vốn gốc</AppText>
@@ -326,7 +311,6 @@ export function InvestPreviewScreen() {
           </View>
         </View>
 
-        {/* Tiêu đề danh sách các kỳ thu nhập + Nút thu gọn/mở rộng nhanh */}
         <View style={styles.scheduleHeader}>
           <View>
             <AppText style={[styles.scheduleTitle, { color: theme.foreground }]}>
@@ -355,7 +339,6 @@ export function InvestPreviewScreen() {
           ) : null}
         </View>
 
-        {/* Bộ lọc theo Năm khi mở rộng danh sách dài hạn */}
         {isExpanded && yearFilters.length > 0 ? (
           <ScrollView
             contentContainerStyle={styles.yearTabsContainer}
@@ -391,9 +374,7 @@ export function InvestPreviewScreen() {
           </ScrollView>
         ) : null}
 
-        {/* Bảng danh sách kỳ thu nhập gọn gàng thống nhất trong một Card */}
         <View style={[styles.tableCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          {/* Header cột của bảng */}
           <View style={[styles.tableHeaderRow, { borderBottomColor: `${theme.border}60`, backgroundColor: `${theme.primary}04` }]}>
             <AppText style={[styles.tableHeaderLabel, { color: theme.mutedForeground }]}>
               KỲ / TIỀN GỐC
@@ -403,7 +384,6 @@ export function InvestPreviewScreen() {
             </AppText>
           </View>
 
-          {/* Các kỳ đầu tiên */}
           {displayedItems.map((item, index) =>
             renderScheduleRow(
               item,
@@ -411,7 +391,6 @@ export function InvestPreviewScreen() {
             ),
           )}
 
-          {/* Banner thu gọn thông minh cho các kỳ ở giữa */}
           {isCollapsible && !isExpanded ? (
             <>
               <TouchableOpacity
@@ -445,10 +424,8 @@ export function InvestPreviewScreen() {
                 </View>
               </TouchableOpacity>
 
-              {/* Kỳ cuối cùng */}
               {lastItem ? renderScheduleRow(lastItem, true) : null}
 
-              {/* Nút mở rộng toàn bộ ở đáy Card */}
               <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() => setIsExpanded(true)}
@@ -462,7 +439,6 @@ export function InvestPreviewScreen() {
             </>
           ) : null}
 
-          {/* Nút thu gọn lại khi đang mở rộng */}
           {isCollapsible && isExpanded ? (
             <TouchableOpacity
               activeOpacity={0.7}
@@ -480,7 +456,6 @@ export function InvestPreviewScreen() {
           ) : null}
         </View>
 
-        {/* Nút Tiếp tục ngay dưới thẻ lịch thu hồi vốn */}
         <AppButton
           disabled={!currentLoan || investmentAmount <= 0}
           hitSlop={8}
@@ -508,7 +483,6 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
 
-  /* Top Card */
   summaryCard: {
     borderRadius: 12,
     borderWidth: 1,
@@ -560,7 +534,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* Schedule Header */
   scheduleHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -589,7 +562,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  /* Year filter tabs */
   yearTabsContainer: {
     flexDirection: 'row',
     gap: 6,
@@ -605,7 +577,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 
-  /* Single Table Card */
   tableCard: {
     borderRadius: 12,
     borderWidth: 1,
@@ -630,7 +601,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 
-  /* Table Row */
   tableRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -691,7 +661,6 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
 
-  /* Collapsed Interval Card in middle */
   collapsedIntervalCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -738,7 +707,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  /* Toggle Expand / Collapse Button */
   toggleExpandButton: {
     flexDirection: 'row',
     alignItems: 'center',

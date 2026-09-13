@@ -60,7 +60,6 @@ function LoanCard({ loan }: { loan: ApiLoan }) {
         },
       ]}
     >
-      {/* Header card: Mục đích + Người vay + Mã */}
       <View style={styles.loanCardHeader}>
         <View style={{ flex: 1, marginRight: 8 }}>
           <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>MỤC ĐÍCH VAY</AppText>
@@ -81,7 +80,6 @@ function LoanCard({ loan }: { loan: ApiLoan }) {
         </View>
       </View>
 
-      {/* 4 Cột thông số khoản vay */}
       <View style={styles.statsRow}>
         <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
           <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN VAY</AppText>
@@ -112,7 +110,6 @@ function LoanCard({ loan }: { loan: ApiLoan }) {
         </View>
       </View>
 
-      {/* Progress Bar */}
       <View style={styles.progressSection}>
         <View style={[styles.progressBarTrack, { backgroundColor: theme.border }]}>
           <View
@@ -124,7 +121,6 @@ function LoanCard({ loan }: { loan: ApiLoan }) {
         </View>
       </View>
 
-      {/* Nút Đầu tư ngay */}
       <TouchableOpacity
         activeOpacity={0.8}
         onPress={() => router.push({ pathname: '/(app)/investments/invest', params: { loanId: loan.id } } as Href)}
@@ -264,7 +260,6 @@ function BorrowerDashboardScreen() {
       >
         <SmoothRefreshHeader refreshing={loansResource.loading} />
         <View style={styles.contentWrap}>
-          {/* Quick Metrics Strip: Tổng quan đã vay */}
           <View style={[styles.metricsStrip, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.metricItem}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TỔNG ĐÃ VAY</AppText>
@@ -292,7 +287,6 @@ function BorrowerDashboardScreen() {
             </View>
           </View>
 
-          {/* Card: Đăng ký vay vốn P2P */}
           <View
             style={[
               styles.dashboardCard,
@@ -320,7 +314,6 @@ function BorrowerDashboardScreen() {
 
             <View style={[styles.divider, { backgroundColor: `${theme.border}50` }]} />
 
-            {/* 3 Highlight Columns */}
             <View style={styles.highlightRow}>
               <View style={styles.highlightCol}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
@@ -363,7 +356,6 @@ function BorrowerDashboardScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Card: Khoản vay của bạn */}
           <View
             style={[
               styles.dashboardCard,
@@ -473,7 +465,6 @@ function InvestorDashboardScreen() {
   const investments = useFinanceResource(useCallback(() => financeApi.investments(), []));
   const currentUser = useAuthStore((state) => state.currentUser);
 
-  // Tính tổng số tiền đang đầu tư
   const totalInvested = investments.data?.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 0;
   const activeCount = investments.data?.length || 0;
   const availableCount = marketplace.data?.length || 0;
@@ -492,7 +483,6 @@ function InvestorDashboardScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.contentWrap}>
-          {/* Quick Metrics Strip */}
           <View style={[styles.metricsStrip, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.metricItem}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>VỐN ĐẦU TƯ</AppText>
@@ -520,7 +510,6 @@ function InvestorDashboardScreen() {
             </View>
           </View>
 
-          {/* Card: Khoản đầu tư của bạn */}
           <View
             style={[
               styles.dashboardCard,
@@ -614,7 +603,6 @@ function InvestorDashboardScreen() {
             )}
           </View>
 
-          {/* Card: Cơ hội đang huy động */}
           <View
             style={[
               styles.dashboardCard,
@@ -715,7 +703,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
 
-  /* Metrics Strip */
   metricsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -745,7 +732,6 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
 
-  /* Dashboard Cards */
   dashboardCard: {
     borderRadius: 12,
     borderWidth: 1,
@@ -797,7 +783,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
 
-  /* Borrower Highlights */
   highlightRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -828,7 +813,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* Investment Item Row */
   investmentRowItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -850,7 +834,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* Loan Card */
   loanCard: {
     borderRadius: 10,
     borderWidth: 1,
@@ -920,7 +903,6 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 1.5,
   },
-  /* Empty State inside Card */
   emptyContainer: {
     alignItems: 'center',
     paddingVertical: 8,

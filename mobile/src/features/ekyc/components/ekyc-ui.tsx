@@ -67,7 +67,6 @@ export function EkycStepLayout({
   return (
     <View style={[styles.page, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
-      {/* Header exact match to image design extending to top edge */}
       <View style={styles.heroHeaderWrap}>
         <LinearGradient
           colors={[theme.primary, `${theme.primary}D8`]}
@@ -349,7 +348,6 @@ export function DocumentCaptureFrame({
                 Ảnh rõ nét, không bị lóa sáng
               </AppText>
 
-              {/* Corner Frame Guides */}
               <View style={styles.frameGuide}>
                 <View style={[styles.corner, styles.cornerTL, { borderColor: theme.primary }]} />
                 <View style={[styles.corner, styles.cornerTR, { borderColor: theme.primary }]} />
@@ -554,7 +552,6 @@ export function AiOcrPreviewCard({
         marginBottom: 0,
       }}
     >
-      {/* Header Row */}
       <View
         style={{
           alignItems: 'center',
@@ -585,10 +582,8 @@ export function AiOcrPreviewCard({
         </View>
       </View>
 
-      {/* Solid separator below header */}
       <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 0 }} />
 
-      {/* Rows */}
       {rows.map((row, index) => (
         <View key={index}>
           <View

@@ -180,7 +180,6 @@ function formatProductName(name: string | null | undefined, fallbackId?: number 
       const translated = t(key);
       if (translated && translated !== key) return translated;
     } catch {
-      // ignore
     }
   }
   const map: Record<string, string> = {
@@ -285,6 +284,10 @@ export function LoanReviewList() {
   const [disbursementSettingsOpen, setDisbursementSettingsOpen] = useState(false);
   const [disbursementSettingsSaving, setDisbursementSettingsSaving] = useState(false);
   const [disbursementActionId, setDisbursementActionId] = useState<string | null>(null);
+  const [disbursementConfirmation, setDisbursementConfirmation] = useState<{
+    item: LoanReviewItem;
+    action: "approve" | "retry";
+  } | null>(null);
   const [visibleColumns, setVisibleColumns] = useState<LoanTableColumn[]>([
     "loan",
     "product",
@@ -448,20 +451,17 @@ export function LoanReviewList() {
     }
   };
 
-  const runDisbursementAction = async (
+  const requestDisbursementAction = (
     item: LoanReviewItem,
     action: "approve" | "retry",
   ) => {
     if (!accessToken || disbursementActionId) return;
-    if (
-      !window.confirm(
-        action === "approve"
-          ? t("actions.confirmApproveDisbursement")
-          : t("actions.confirmRetryDisbursement"),
-      )
-    ) {
-      return;
-    }
+    setDisbursementConfirmation({ item, action });
+  };
+
+  const runDisbursementAction = async () => {
+    if (!accessToken || !disbursementConfirmation || disbursementActionId) return;
+    const { item, action } = disbursementConfirmation;
     setDisbursementActionId(item.id);
     try {
       if (action === "approve") {
@@ -481,6 +481,7 @@ export function LoanReviewList() {
       appToast.error({ title: t("actions.disbursementFailure") });
     } finally {
       setDisbursementActionId(null);
+      setDisbursementConfirmation(null);
     }
   };
 
@@ -584,7 +585,6 @@ export function LoanReviewList() {
   }, [accessToken, canReview, query, t]);
 
   useEffect(() => {
-    // Data loading synchronizes the review list with the current query.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
@@ -661,7 +661,6 @@ export function LoanReviewList() {
 
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
-      {/* Summary Cards with Semantic Visual Identity */}
       <section
         className="shrink-0 grid gap-3.5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
         aria-label={t("summary.title")}
@@ -680,7 +679,6 @@ export function LoanReviewList() {
         ))}
       </section>
 
-      {/* Filters Area */}
       <Card className="shrink-0">
         <CardContent className="p-4">
           <form onSubmit={(e) => { e.preventDefault(); updateFilter("search", draftSearch); }}>
@@ -885,7 +883,6 @@ export function LoanReviewList() {
         </CardContent>
       </Card>
 
-      {/* Main Table Container */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {loading ? (
           <TableSkeleton />
@@ -939,7 +936,7 @@ export function LoanReviewList() {
                                   variant="default"
                                   className="h-8 w-8"
                                   disabled={disbursementActionId === item.id}
-                                  onClick={() => void runDisbursementAction(item, "approve")}
+                                  onClick={() => requestDisbursementAction(item, "approve")}
                                 >
                                   <CheckCircle2 className="h-4 w-4" />
                                 </Button>
@@ -956,7 +953,7 @@ export function LoanReviewList() {
                                   variant="outline"
                                   className="h-8 w-8"
                                   disabled={disbursementActionId === item.id}
-                                  onClick={() => void runDisbursementAction(item, "retry")}
+                                  onClick={() => requestDisbursementAction(item, "retry")}
                                 >
                                   <RefreshCw className="h-4 w-4" />
                                 </Button>
@@ -992,7 +989,6 @@ export function LoanReviewList() {
               </table>
             </div>
 
-            {/* Server-Side Pagination Controls */}
             <div className="shrink-0 border-t border-border px-4 py-3 text-sm text-muted-foreground bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <span>
                 {t("pagination.summary", { page: data.page, totalPages: Math.max(1, data.totalPages), total: data.total })}
@@ -1047,6 +1043,76 @@ export function LoanReviewList() {
           </Card>
         )}
       </div>
+
+      <Dialog
+        open={Boolean(disbursementConfirmation)}
+        onOpenChange={(open) => {
+          if (!open && !disbursementActionId) setDisbursementConfirmation(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {disbursementConfirmation ? (
+            <>
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <ClipboardCheck className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <DialogTitle>
+                    {t(
+                      disbursementConfirmation.action === "approve"
+                        ? "actions.confirmApproveDisbursement"
+                        : "actions.confirmRetryDisbursement",
+                    )}
+                  </DialogTitle>
+                  <DialogDescription className="text-sm text-muted-foreground">
+                    {t(
+                      disbursementConfirmation.action === "approve"
+                        ? "actions.disbursementApprovalDescription"
+                        : "actions.disbursementRetryDescription",
+                    )}
+                  </DialogDescription>
+                </div>
+              </div>
+              <div className="mt-5 grid gap-3 rounded-lg border border-border/70 bg-muted/30 p-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">{t("columns.loan")}</p>
+                  <p className="mt-1 truncate text-sm font-medium" title={disbursementConfirmation.item.id}>
+                    {disbursementConfirmation.item.referenceCode ?? disbursementConfirmation.item.id}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">{t("columns.amount")}</p>
+                  <p className="mt-1 text-sm font-semibold">
+                    {money.format(disbursementConfirmation.item.amount)} {disbursementConfirmation.item.currency ?? "VND"}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  disabled={Boolean(disbursementActionId)}
+                  onClick={() => setDisbursementConfirmation(null)}
+                >
+                  {t("actions.cancel")}
+                </Button>
+                <Button
+                  disabled={Boolean(disbursementActionId)}
+                  onClick={() => void runDisbursementAction()}
+                >
+                  {disbursementActionId
+                    ? t("processing")
+                    : t(
+                        disbursementConfirmation.action === "approve"
+                          ? "actions.approveDisbursement"
+                          : "actions.retryDisbursement",
+                      )}
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {canManageLoanRisk ? (
         <Dialog open={thresholdOpen} onOpenChange={setThresholdOpen}>

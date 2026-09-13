@@ -51,9 +51,6 @@ export const TAB_PALETTES: Record<string, TabTheme> = {
   },
 };
 
-/**
- * RegularTabButton — Nút tab có hiệu ứng chạm nảy nhẹ & vòng halo phát sáng
- */
 export function RegularTabButton({
   route,
   isFocused,
@@ -150,9 +147,6 @@ export function RegularTabButton({
   );
 }
 
-/**
- * CenterHeroTabButton — Nút "Sản phẩm / Khám phá" nhô cao ở chính giữa thanh Navigation
- */
 export function CenterHeroTabButton({
   onPress,
   onLongPress,
@@ -284,9 +278,6 @@ export function CenterHeroTabButton({
   );
 }
 
-/**
- * CustomCurvedTabBar — Thanh TabBar với mép cong tròn uốn lượn tại nút trung tâm
- */
 export const CustomCurvedTabBar: React.FC<any> = ({ state, descriptors, navigation, insets }) => {
   const width = Dimensions.get('window').width;
   const bottomInset = insets?.bottom > 0 ? insets.bottom : (Platform.OS === 'android' ? 10 : 8);

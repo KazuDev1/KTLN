@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
-import { randomBytes, randomUUID } from 'crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'crypto';
 import { ClientSession, Model } from 'mongoose';
 import { PASSWORD_HASHER } from '@common/utils/password-hasher.interface';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
@@ -18,6 +18,7 @@ import { UserDevice } from './schemas/user-device.schema';
 import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
 import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
+import { PasswordResetOtp } from './schemas/password-reset-otp.schema';
 import { RoleDefinition } from './schemas/role-definition.schema';
 import { CustomerRoleCode } from '@infra/database/schemas/database.enums';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
@@ -42,6 +43,7 @@ import type {
 } from '@modules/auth/dto/account-security.dto';
 import type {
   ConfirmSmartOtpDto,
+  DisableSmartOtpDto,
   VerifySmartOtpDto,
 } from '@modules/auth/dto/smart-otp.dto';
 import { PermissionService } from './permission.service';
@@ -51,11 +53,17 @@ import { generateTotpSecret, verifyTotp } from '@common/utils/totp';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { BankingService } from '@modules/banking/banking.service';
+import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.service';
+import { staffPermissions } from '@modules/staff/constants/staff.constants';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 const SMART_OTP_MAX_FAILED_ATTEMPTS = 5;
 const SMART_OTP_LOCKOUT_MS = 5 * 60 * 1000;
+const TRANSACTION_PIN_MAX_FAILED_ATTEMPTS = 5;
+const TRANSACTION_PIN_LOCKOUT_MS = 5 * 60 * 1000;
+const PASSWORD_RESET_OTP_MAX_FAILED_ATTEMPTS = 5;
+const PASSWORD_RESET_OTP_TTL_SECONDS = 5 * 60;
 
 @Injectable()
 export class AuthService {
@@ -99,12 +107,18 @@ export class AuthService {
     private readonly staffUsers?: Model<StaffUser>,
     @Optional()
     private readonly bankingService?: BankingService,
+    @Optional()
+    @InjectModel(PasswordResetOtp.name)
+    private readonly passwordResetOtps?: Model<PasswordResetOtp>,
+    @Optional()
+    private readonly passwordResetOtpDelivery?: PasswordResetOtpDeliveryService,
   ) {}
 
   async register(input: RegisterDto) {
     assertValidTestRegistrationOtp({
+      enabled: this.config.get<boolean>('auth.testOtpEnabled'),
       environment: this.config.get<string>('app.environment'),
-      expectedOtp: this.config.get<string>('auth.registrationTestOtp'),
+      expectedOtp: this.config.get<string>('auth.testOtpValue'),
       providedOtp: input.otpCode,
     });
     this.validateRegistration(input);
@@ -426,8 +440,62 @@ export class AuthService {
   async requestPasswordReset(phoneNumberInput: string) {
     const phoneNumber = normalizeVietnamesePhoneNumber(phoneNumberInput);
     const user = await this.users.findOne({ phoneNumber }).exec();
+    const resetRequestId = randomUUID();
+    const response = {
+      expiresInSeconds: PASSWORD_RESET_OTP_TTL_SECONDS,
+      resetRequestId,
+      success: true,
+    };
+
+    // Keep the public response identical for unknown, inactive, and active
+    // phone numbers so this endpoint cannot be used for account enumeration.
     if (!user || !user.enabled || user.status !== 'ACTIVE') {
-      throw this.invalidCredentials();
+      return response;
+    }
+
+    const passwordResetOtps = this.passwordResetOtps;
+    const passwordResetOtpDelivery = this.passwordResetOtpDelivery;
+    if (!passwordResetOtps || !passwordResetOtpDelivery) {
+      throw new AppException(ErrorCode.PASSWORD_RESET_UNAVAILABLE);
+    }
+
+    const now = new Date();
+    const otp = this.passwordResetOtpValue();
+    const expiresAt = new Date(
+      now.getTime() + PASSWORD_RESET_OTP_TTL_SECONDS * 1000,
+    );
+    await passwordResetOtps.updateMany(
+      { usedAt: null, userId: user.id },
+      { $set: { usedAt: now } },
+    );
+    const request = await passwordResetOtps.create({
+      expiresAt,
+      otpHash: await this.passwordHasher.hash(otp),
+      phoneNumberHash: this.hashPhoneNumber(phoneNumber),
+      requestId: resetRequestId,
+      userId: user.id,
+    });
+
+    try {
+      await passwordResetOtpDelivery.deliver({
+        expiresInSeconds: PASSWORD_RESET_OTP_TTL_SECONDS,
+        otp,
+        phoneNumber,
+        resetRequestId,
+      });
+    } catch {
+      await passwordResetOtps.updateOne(
+        { id: request.id, usedAt: null },
+        { $set: { deliveryFailedAt: new Date(), usedAt: new Date() } },
+      );
+      await this.audit(
+        user.id,
+        'PASSWORD_RESET_OTP_DELIVERY_FAILED',
+        'P2P_USER',
+        user.id,
+        'FAILED',
+      );
+      return response;
     }
 
     await this.audit(
@@ -436,8 +504,9 @@ export class AuthService {
       'P2P_USER',
       user.id,
       'SUCCESS',
+      resetRequestId,
     );
-    return { expiresInSeconds: 300, success: true };
+    return response;
   }
 
   async resetPassword(input: PasswordResetConfirmDto) {
@@ -446,16 +515,94 @@ export class AuthService {
         message: 'Mật khẩu xác nhận không khớp',
       });
     }
-    assertValidTestRegistrationOtp({
-      environment: this.config.get<string>('app.environment'),
-      expectedOtp: this.config.get<string>('auth.registrationTestOtp'),
-      providedOtp: input.otpCode,
-    });
-
     const phoneNumber = normalizeVietnamesePhoneNumber(input.phoneNumber);
-    const user = await this.users.findOne({ phoneNumber }).exec();
-    if (!user || !user.enabled || user.status !== 'ACTIVE') {
-      throw this.invalidCredentials();
+    const passwordResetOtps = this.passwordResetOtps;
+    if (!passwordResetOtps) {
+      throw new AppException(ErrorCode.PASSWORD_RESET_UNAVAILABLE);
+    }
+    const now = new Date();
+    const resetOtp = await passwordResetOtps
+      .findOne({
+        expiresAt: { $gt: now },
+        phoneNumberHash: this.hashPhoneNumber(phoneNumber),
+        requestId: input.resetRequestId,
+        usedAt: null,
+      })
+      .select('+otpHash')
+      .exec();
+    if (!resetOtp) {
+      throw new AppException(ErrorCode.INVALID_OTP);
+    }
+
+    const attempted = await passwordResetOtps
+      .findOneAndUpdate(
+        {
+          expiresAt: { $gt: now },
+          failedAttempts: { $lt: PASSWORD_RESET_OTP_MAX_FAILED_ATTEMPTS },
+          id: resetOtp.id,
+          usedAt: null,
+        },
+        [
+          {
+            $set: {
+              failedAttempts: {
+                $add: [{ $ifNull: ['$failedAttempts', 0] }, 1],
+              },
+            },
+          },
+          {
+            $set: {
+              usedAt: {
+                $cond: [
+                  {
+                    $gte: [
+                      '$failedAttempts',
+                      PASSWORD_RESET_OTP_MAX_FAILED_ATTEMPTS,
+                    ],
+                  },
+                  now,
+                  '$usedAt',
+                ],
+              },
+            },
+          },
+        ],
+        { new: true },
+      )
+      .select('+otpHash')
+      .exec();
+    if (!attempted || !(await this.passwordHasher.compare(input.otpCode, attempted.otpHash))) {
+      if (attempted) {
+        await this.audit(
+          attempted.userId,
+          'PASSWORD_RESET_OTP_VERIFICATION_FAILED',
+          'P2P_USER',
+          attempted.userId,
+          'FAILED',
+          input.resetRequestId,
+        );
+      }
+      throw new AppException(ErrorCode.INVALID_OTP);
+    }
+
+    const consumed = await passwordResetOtps.updateOne(
+      { expiresAt: { $gt: now }, id: attempted.id, usedAt: null },
+      { $set: { usedAt: new Date() } },
+    );
+    if (consumed.modifiedCount !== 1 && attempted.usedAt === null) {
+      throw new AppException(ErrorCode.INVALID_OTP);
+    }
+
+    const user = await this.users
+      .findOne({
+        enabled: true,
+        id: attempted.userId,
+        phoneNumber,
+        status: 'ACTIVE',
+      })
+      .exec();
+    if (!user) {
+      throw new AppException(ErrorCode.INVALID_OTP);
     }
 
     if (this.usesDevelopmentIdentity()) {
@@ -484,12 +631,18 @@ export class AuthService {
       await this.identityProvider.logoutAllSessions(user.keycloakUserId);
     }
 
+    await this.users.updateOne(
+      { id: user.id },
+      { $inc: { securityVersion: 1 } },
+    );
+
     await this.audit(
       user.id,
       'PASSWORD_RESET_COMPLETED',
       'P2P_USER',
       user.id,
       'SUCCESS',
+      input.resetRequestId,
     );
     return { success: true };
   }
@@ -636,6 +789,10 @@ export class AuthService {
     if (!activated) {
       throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_INVALID);
     }
+    await this.users.updateOne(
+      { id: userId },
+      { $inc: { securityVersion: 1 } },
+    );
 
     await this.audit(
       userId,
@@ -720,8 +877,26 @@ export class AuthService {
     return { valid: true };
   }
 
-  async disableSmartOtp(userId: string) {
-    await this.smartOtpCredentials.deleteOne({ userId }).exec();
+  async disableSmartOtp(userId: string, input: DisableSmartOtpDto) {
+    await this.verifyTransactionPin(userId, input.transactionPin);
+    await this.verifySmartOtp(userId, { otp: input.otp });
+    const disabled = await this.smartOtpCredentials
+      .findOneAndDelete({ status: 'ACTIVE', userId })
+      .exec();
+    if (!disabled) {
+      throw new AppException(ErrorCode.SMART_OTP_NOT_ACTIVE);
+    }
+    await Promise.all([
+      this.refreshTokens.updateMany(
+        { revokedAt: null, userId },
+        { $set: { revokedAt: new Date() } },
+      ),
+      this.userDevices.updateMany(
+        { revokedAt: null, userId },
+        { $set: { biometricEnabled: false, revokedAt: new Date() } },
+      ),
+      this.users.updateOne({ id: userId }, { $inc: { securityVersion: 1 } }),
+    ]);
     await this.audit(
       userId,
       'SMART_OTP_DISABLED',
@@ -740,6 +915,21 @@ export class AuthService {
     return key;
   }
 
+  private passwordResetOtpValue(): string {
+    if (this.config.get<boolean>('auth.testOtpEnabled') === true) {
+      const testOtp = this.config.get<string>('auth.testOtpValue');
+      if (!testOtp || !/^\d{6}$/.test(testOtp)) {
+        throw new AppException(ErrorCode.PASSWORD_RESET_UNAVAILABLE);
+      }
+      return testOtp;
+    }
+    return randomInt(0, 1_000_000).toString().padStart(6, '0');
+  }
+
+  private hashPhoneNumber(phoneNumber: string): string {
+    return createHash('sha256').update(phoneNumber).digest('hex');
+  }
+
   private assertSmartOtpNotLocked(lockedUntil: Date | null): void {
     if (lockedUntil && lockedUntil > new Date()) {
       throw new AppException(ErrorCode.SMART_OTP_LOCKED);
@@ -750,19 +940,49 @@ export class AuthService {
     credential: SmartOtpCredential,
     auditAction: string,
   ): Promise<void> {
-    const lockExpired =
-      credential.lockedUntil !== null && credential.lockedUntil <= new Date();
-    const failedAttempts = lockExpired ? 1 : credential.failedAttempts + 1;
-    const lockedUntil =
-      failedAttempts >= SMART_OTP_MAX_FAILED_ATTEMPTS
-        ? new Date(Date.now() + SMART_OTP_LOCKOUT_MS)
-        : null;
-    await this.smartOtpCredentials
-      .updateOne(
-        { id: credential.id, status: credential.status },
-        { $set: { failedAttempts, lockedUntil } },
+    const now = new Date();
+    const lockedUntil = new Date(now.getTime() + SMART_OTP_LOCKOUT_MS);
+    const failedCredential = await this.smartOtpCredentials
+      .findOneAndUpdate(
+        {
+          failedAttempts: { $lt: SMART_OTP_MAX_FAILED_ATTEMPTS },
+          id: credential.id,
+          status: credential.status,
+          $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }],
+        },
+        [
+          {
+            $set: {
+              failedAttempts: {
+                $add: [{ $ifNull: ['$failedAttempts', 0] }, 1],
+              },
+            },
+          },
+          {
+            $set: {
+              failedAttempts: {
+                $cond: [
+                  { $gte: ['$failedAttempts', SMART_OTP_MAX_FAILED_ATTEMPTS] },
+                  0,
+                  '$failedAttempts',
+                ],
+              },
+              lockedUntil: {
+                $cond: [
+                  { $gte: ['$failedAttempts', SMART_OTP_MAX_FAILED_ATTEMPTS] },
+                  lockedUntil,
+                  null,
+                ],
+              },
+            },
+          },
+        ],
+        { new: true },
       )
       .exec();
+    if (!failedCredential) {
+      throw new AppException(ErrorCode.SMART_OTP_LOCKED);
+    }
     await this.audit(
       credential.userId,
       auditAction,
@@ -770,6 +990,12 @@ export class AuthService {
       credential.userId,
       'FAILED',
     );
+    if (
+      failedCredential.lockedUntil &&
+      failedCredential.lockedUntil.getTime() > now.getTime()
+    ) {
+      throw new AppException(ErrorCode.SMART_OTP_LOCKED);
+    }
   }
 
   private isDuplicateKeyError(error: unknown): boolean {
@@ -814,6 +1040,10 @@ export class AuthService {
       );
       await this.identityProvider.logoutAllSessions(user.keycloakUserId);
     }
+    await this.users.updateOne(
+      { id: userId },
+      { $inc: { securityVersion: 1 } },
+    );
     await this.audit(userId, 'PASSWORD_CHANGED', 'P2P_USER', userId, 'SUCCESS');
     return { success: true };
   }
@@ -828,7 +1058,12 @@ export class AuthService {
     await this.users.updateOne(
       { id: userId },
       {
-        $set: { transactionPinHash: await this.passwordHasher.hash(input.pin) },
+        $set: {
+          transactionPinHash: await this.passwordHasher.hash(input.pin),
+          transactionPinFailedAttempts: 0,
+          transactionPinLockedUntil: null,
+        },
+        $inc: { securityVersion: 1 },
       },
     );
     await this.audit(
@@ -839,6 +1074,97 @@ export class AuthService {
       'SUCCESS',
     );
     return { success: true };
+  }
+
+  async verifyTransactionPin(userId: string, pin: string) {
+    const user = await this.users
+      .findOne({ id: userId })
+      .select('+transactionPinHash')
+      .exec();
+    if (!user?.transactionPinHash) {
+      throw new AppException(ErrorCode.TRANSACTION_PIN_NOT_CONFIGURED);
+    }
+    if (
+      user.transactionPinLockedUntil &&
+      user.transactionPinLockedUntil.getTime() > Date.now()
+    ) {
+      throw new AppException(ErrorCode.TRANSACTION_PIN_LOCKED);
+    }
+
+    const valid = await this.passwordHasher.compare(pin, user.transactionPinHash);
+    if (valid) {
+      await this.users.updateOne(
+        { id: userId },
+        {
+          $set: {
+            transactionPinFailedAttempts: 0,
+            transactionPinLockedUntil: null,
+          },
+        },
+      );
+      return { valid: true };
+    }
+
+    const now = new Date();
+    const lockedUntil = new Date(now.getTime() + TRANSACTION_PIN_LOCKOUT_MS);
+    const failedUser = await this.users.findOneAndUpdate(
+      {
+        id: userId,
+        transactionPinFailedAttempts: { $lt: TRANSACTION_PIN_MAX_FAILED_ATTEMPTS },
+        transactionPinHash: user.transactionPinHash,
+        $or: [
+          { transactionPinLockedUntil: null },
+          { transactionPinLockedUntil: { $lte: now } },
+        ],
+      },
+      [
+        {
+          $set: {
+            transactionPinFailedAttempts: {
+              $add: [{ $ifNull: ['$transactionPinFailedAttempts', 0] }, 1],
+            },
+          },
+        },
+        {
+          $set: {
+            transactionPinFailedAttempts: {
+              $cond: [
+                {
+                  $gte: [
+                    '$transactionPinFailedAttempts',
+                    TRANSACTION_PIN_MAX_FAILED_ATTEMPTS,
+                  ],
+                },
+                0,
+                '$transactionPinFailedAttempts',
+              ],
+            },
+            transactionPinLockedUntil: {
+              $cond: [
+                {
+                  $gte: [
+                    '$transactionPinFailedAttempts',
+                    TRANSACTION_PIN_MAX_FAILED_ATTEMPTS,
+                  ],
+                },
+                lockedUntil,
+                null,
+              ],
+            },
+          },
+        },
+      ],
+      { new: true },
+    );
+    const isLocked =
+      !failedUser ||
+      (failedUser.transactionPinLockedUntil !== null &&
+        failedUser.transactionPinLockedUntil.getTime() > now.getTime());
+    throw new AppException(
+      isLocked
+        ? ErrorCode.TRANSACTION_PIN_LOCKED
+        : ErrorCode.TRANSACTION_PIN_INVALID,
+    );
   }
 
   async enrollBiometric(
@@ -1020,71 +1346,95 @@ export class AuthService {
     status?: string;
     sub: string;
   }> {
+    let payload: {
+      actorType?: 'APP_USER' | 'CUSTOMER' | 'STAFF';
+      email?: string;
+      permissions?: string[];
+      phoneNumber?: string;
+      role?: string;
+      roles?: string[];
+      securityVersion?: number;
+      status?: string;
+      sub?: string;
+      tokenType?: string;
+    };
     try {
-      const payload = await this.jwtService.verifyAsync<{
+      payload = await this.jwtService.verifyAsync<{
         actorType?: 'APP_USER' | 'CUSTOMER' | 'STAFF';
         email?: string;
         permissions?: string[];
         phoneNumber?: string;
         role?: string;
         roles?: string[];
+        securityVersion?: number;
         status?: string;
         sub?: string;
         tokenType?: string;
       }>(token);
-      if (!payload.sub) {
-        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
-      }
-      if (payload.tokenType === 'staff_access') {
-        if (payload.actorType !== 'STAFF') {
-          throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-        const staff = this.staffUsers
-          ? await this.staffUsers.findOne({ id: payload.sub }).exec()
-          : null;
-        if (!staff || staff.status !== 'ACTIVE') {
-          throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-        return {
-          actorType: 'STAFF',
-          email: staff.email,
-          permissions: payload.permissions ?? [],
-          role: staff.role,
-          roles: [staff.role],
-          status: staff.status,
-          sub: staff.id,
-        };
-      }
-      if (
-        payload.tokenType === 'p2p_access' &&
-        (payload.actorType === 'APP_USER' || payload.actorType === 'CUSTOMER')
-      ) {
-        return {
-          actorType: 'APP_USER',
-          email: payload.email,
-          permissions: payload.permissions ?? [],
-          phoneNumber: payload.phoneNumber,
-          role: payload.role,
-          roles: payload.roles ?? [],
-          status: payload.status,
-          sub: payload.sub,
-        };
-      }
-      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
     } catch {
       // A Keycloak customer token is not signed with the local JWT secret.
       // In non-development environments, allow its dedicated verifier to run.
       if (this.usesDevelopmentIdentity()) {
         throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
       }
+      try {
+        const claims = await this.keycloakAccessTokens.verifyAccessToken(token);
+        return this.tokenPayloadForKeycloakSubject(claims.sub);
+      } catch {
+        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+      }
     }
 
-    try {
-      const claims = await this.keycloakAccessTokens.verifyAccessToken(token);
-      return this.tokenPayloadForKeycloakSubject(claims.sub);
-    } catch {
+    if (!payload.sub) {
       throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
     }
+    if (payload.tokenType === 'staff_access') {
+      if (payload.actorType !== 'STAFF') {
+        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+      }
+      const staff = this.staffUsers
+        ? await this.staffUsers.findOne({ id: payload.sub }).exec()
+        : null;
+      if (!staff || staff.status !== 'ACTIVE') {
+        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+      }
+      return {
+        actorType: 'STAFF',
+        email: staff.email,
+        permissions: staffPermissions(staff.role),
+        role: staff.role,
+        roles: [staff.role],
+        status: staff.status,
+        sub: staff.id,
+      };
+    }
+    if (
+      payload.tokenType !== 'p2p_access' ||
+      (payload.actorType !== 'APP_USER' && payload.actorType !== 'CUSTOMER')
+    ) {
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+    }
+    const user = await this.users.findOne({ id: payload.sub }).exec();
+    if (!user || !user.enabled || user.status !== 'ACTIVE') {
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+    }
+    if (payload.securityVersion !== (user.securityVersion ?? 0)) {
+      throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+    }
+    const normalizedUser = await this.normalizeCustomerIdentity(user);
+    return {
+      actorType: 'APP_USER',
+      email: normalizedUser.email ?? undefined,
+      permissions: this.permissionService.getGrantedPermissions(
+        normalizedUser.ekycStatus,
+        normalizedUser.roles,
+      ),
+      phoneNumber: normalizedUser.phoneNumber,
+      role: this.canonicalRole(normalizedUser.primaryRole),
+      roles: normalizedUser.roles,
+      status: normalizedUser.status,
+      sub: normalizedUser.id,
+    };
   }
 
   async refresh(refreshToken: string) {
@@ -1161,6 +1511,10 @@ export class AuthService {
       if (user?.keycloakUserId) {
         await this.identityProvider.logoutAllSessions(user.keycloakUserId);
       }
+      await this.users.updateOne(
+        { id: userId },
+        { $inc: { securityVersion: 1 } },
+      );
       await this.audit(userId, 'LOGOUT_ALL', 'P2P_USER', userId, 'SUCCESS');
       return { success: true };
     }
@@ -1171,6 +1525,10 @@ export class AuthService {
     await this.userDevices.updateMany(
       { revokedAt: null, userId },
       { $set: { biometricEnabled: false, revokedAt: new Date() } },
+    );
+    await this.users.updateOne(
+      { id: userId },
+      { $inc: { securityVersion: 1 } },
     );
     await this.audit(userId, 'LOGOUT_ALL', 'P2P_USER', userId, 'SUCCESS');
     return { success: true };
@@ -1239,6 +1597,7 @@ export class AuthService {
         phoneNumber: user.phoneNumber,
         role: primaryRole,
         roles,
+        securityVersion: user.securityVersion ?? 0,
         status: user.status,
         sub: user.id,
         tokenType: 'p2p_access',

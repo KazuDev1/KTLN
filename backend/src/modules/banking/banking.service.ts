@@ -18,7 +18,6 @@ export interface BankAccountDto {
   id: string;
   bankCode: string;
   bankName: string;
-  accountNo: string;
   accountNoMasked: string;
   currency: string;
   status: string;
@@ -251,8 +250,7 @@ export class BankingService {
   ): Promise<BankAccountDto> {
     const accountNo = account.accountNo ?? mapping.fineractSavingsAccountId;
     return {
-      accountNo,
-      accountNoMasked: accountNo,
+      accountNoMasked: this.maskAccountNumber(accountNo),
       availableBalance: account.availableBalance ?? 0,
       bankCode: mapping.bankCode ?? SIMULATED_BANK.code,
       bankName: mapping.bankName ?? SIMULATED_BANK.name,
@@ -263,5 +261,12 @@ export class BankingService {
       simulated: true,
       status: account.status?.toUpperCase() ?? mapping.status,
     };
+  }
+
+  private maskAccountNumber(accountNo: string): string {
+    const normalized = accountNo.trim();
+    if (!normalized) return '****';
+    if (normalized.length <= 4) return '*'.repeat(normalized.length);
+    return `${'*'.repeat(Math.max(4, normalized.length - 4))}${normalized.slice(-4)}`;
   }
 }

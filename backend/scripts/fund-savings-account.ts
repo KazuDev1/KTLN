@@ -11,9 +11,6 @@ import {
   FineractClientMappingSchema,
 } from '../src/modules/fineract/schemas/fineract-client.schema';
 
-// ---------------------------------------------------------------------------
-// Helpers & Types
-// ---------------------------------------------------------------------------
 
 interface ParsedArgs {
   targetUser: string;
@@ -128,9 +125,6 @@ function requireMongoUri(): string {
   return uri;
 }
 
-// ---------------------------------------------------------------------------
-// Fineract HTTP API Client
-// ---------------------------------------------------------------------------
 
 class FineractClient {
   private readonly baseUrl: string;
@@ -178,7 +172,6 @@ class FineractClient {
       year: 'numeric',
     });
 
-    // Approve first if pending
     await fetch(this.url(`/savingsaccounts/${accountId}?command=approve`), {
       method: 'POST',
       headers: this.headers(),
@@ -189,7 +182,6 @@ class FineractClient {
       }),
     });
 
-    // Activate
     const res = await fetch(this.url(`/savingsaccounts/${accountId}?command=activate`), {
       method: 'POST',
       headers: this.headers(),
@@ -263,9 +255,6 @@ class FineractClient {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Main Flow
-// ---------------------------------------------------------------------------
 
 async function main() {
   const { targetUser, amount, isAddMode, isTargetMode } = parseCommandLineArgs();
@@ -277,7 +266,6 @@ async function main() {
   console.log(`💵 Số tiền yêu cầu     : ${formatVnd(amount)} (${isAddMode ? 'Cộng thêm' : 'Mục tiêu'})`);
   console.log('---------------------------------------------------------------');
 
-  // 1. Kết nối MongoDB
   const connection = await createConnection(requireMongoUri(), {
     dbName: process.env.MONGODB_DB_NAME ?? 'p2p_lending',
     serverSelectionTimeoutMS: 10_000,
@@ -307,7 +295,6 @@ async function main() {
       cleanedRaw.startsWith('+8490000020') ? '+84900000020' : '',
     ].filter(Boolean);
 
-    // 2. Tìm người dùng trong CSDL
     let user = await users.findOne({
       $or: [
         { phoneNumber: { $in: phoneVariants } },
@@ -341,13 +328,10 @@ async function main() {
     console.log(`   - Điện thoại: ${user.phoneNumber}`);
     console.log(`   - Vai trò  : ${user.primaryRole || (user.roles && user.roles.join(', '))}`);
 
-    // 3. Kết nối Fineract
     const fineract = new FineractClient();
 
-    // 4. Tìm kiếm hoặc đồng bộ Savings Account
     let savings = await savingsAccounts.findOne({ userId: user.id });
 
-    // Cố gắng tìm client trong Fineract
     let fineractClient = await fineract.findClient(user.id);
     if (!fineractClient) {
       fineractClient = await fineract.findClient(user.phoneNumber);
@@ -372,7 +356,6 @@ async function main() {
     console.log(`   - Fineract Client ID   : ${fineractClientId}`);
     console.log(`   - Fineract Account ID  : ${fineractAccountId}`);
 
-    // 5. Kiểm tra trạng thái tài khoản trong Fineract
     let accountCore = await fineract.getSavingsAccount(fineractAccountId).catch((err) => {
       console.warn(`   ⚠️ Không thể truy vấn Fineract trực tiếp: ${err.message}`);
       return null;
@@ -393,21 +376,18 @@ async function main() {
     console.log(`   - Trạng thái           : ${currentStatus}`);
     console.log(`   - Số dư khả dụng hiện tại: ${formatVnd(currentAvailable)}`);
 
-    // Kích hoạt nếu chưa Active
     if (currentStatus.toLowerCase() !== 'active') {
       console.log(`   🔄 Tài khoản chưa Active. Đang kích hoạt...`);
       await fineract.activateSavingsAccount(fineractAccountId);
       console.log(`   ✅ Đã kích hoạt tài khoản #${fineractAccountId}!`);
     }
 
-    // 6. Tính toán số tiền cần nạp
     let depositAmount = 0;
 
     if (isAddMode) {
       depositAmount = amount;
       console.log(`\n➕ Chế độ nạp thêm: ${formatVnd(depositAmount)}`);
     } else {
-      // isTargetMode
       if (currentAvailable >= amount) {
         console.log(`\n✨ Số dư khả dụng hiện tại (${formatVnd(currentAvailable)}) đã đạt hoặc vượt mức mục tiêu (${formatVnd(amount)}).`);
         console.log(`💡 Không cần nạp thêm. Dùng cờ "--add" nếu bạn muốn cộng dồn tiền.`);
@@ -419,14 +399,12 @@ async function main() {
       }
     }
 
-    // 7. Thực hiện giao dịch nạp tiền (Deposit)
     if (depositAmount > 0) {
       console.log(`\n🚀 Đang thực hiện nạp ${formatVnd(depositAmount)} vào Fineract...`);
       const depositResult = await fineract.deposit(fineractAccountId, depositAmount);
       console.log(`   ✅ Nạp tiền thành công! (Tx Resource ID: ${depositResult?.resourceId || 'OK'})`);
     }
 
-    // 8. Cập nhật / Đồng bộ vào MongoDB savings_accounts
     const cleanBankName = 'HD Bank';
     if (!savings) {
       savings = await savingsAccounts.create({
@@ -462,7 +440,6 @@ async function main() {
       );
     }
 
-    // Đồng bộ client mapping nếu chưa có
     await clientMappings.updateOne(
       { userId: user.id },
       {
@@ -482,7 +459,6 @@ async function main() {
       { upsert: true },
     );
 
-    // 9. Lấy số dư mới sau khi nạp để xác nhận
     const updatedAccount = await fineract.getSavingsAccount(fineractAccountId);
     const newAvailable = updatedAccount?.summary?.availableBalance ?? currentAvailable + depositAmount;
     const newTotal = updatedAccount?.summary?.accountBalance ?? currentTotal + depositAmount;

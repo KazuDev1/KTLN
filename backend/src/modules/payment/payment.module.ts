@@ -9,20 +9,34 @@ import { LoanModule } from '@modules/loan/loan.module';
 import { PaymentController } from './payment.controller';
 import { PaymentStaffController } from './payment-staff.controller';
 import { PaymentService } from './payment.service';
+import { InvestorRepaymentAllocationService } from './investor-repayment-allocation.service';
+import { Investment, InvestmentSchema } from '@modules/investment/schemas/investment.schema';
+import {
+  FinancialMovement,
+  FinancialMovementSchema,
+} from '@modules/financial-movement/schemas/financial-movement.schema';
+import { BankingModule } from '@modules/banking/banking.module';
+import { FineractModule } from '@modules/fineract/fineract.module';
+import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 
 @Module({
   controllers: [PaymentController, PaymentStaffController],
   exports: [PaymentService],
   imports: [
     AuthModule,
+    BankingModule,
     DatabaseModule,
+    FinancialMovementModule,
+    FineractModule,
     LoanModule,
     MongooseModule.forFeature([
       { name: Payment.name, schema: PaymentSchema },
       { name: Loan.name, schema: LoanSchema },
       { name: User.name, schema: UserSchema },
+      { name: Investment.name, schema: InvestmentSchema },
+      { name: FinancialMovement.name, schema: FinancialMovementSchema },
     ]),
   ],
-  providers: [PaymentService],
+  providers: [InvestorRepaymentAllocationService, PaymentService],
 })
 export class PaymentModule {}

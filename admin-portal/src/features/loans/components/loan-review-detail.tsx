@@ -39,6 +39,7 @@ import {
   approveLoanReview,
   getLoanReviewDetail,
   openLoanFunding,
+  orchestrateFundedLoan,
   rejectLoanReview,
   requestLoanRiskAssessment,
   retryLoanDisbursement,
@@ -162,7 +163,6 @@ function formatProductName(name: string | null | undefined, fallbackId?: number 
       const translated = t(key);
       if (translated && translated !== key) return translated;
     } catch {
-      // ignore
     }
   }
   const map: Record<string, string> = {
@@ -229,7 +229,6 @@ function formatAiRecommendation(aiAssessment: LoanReviewDetailData["aiAssessment
       const translated = t(key);
       if (translated !== key) return translated;
     } catch {
-      // Fall back to original recommendation string
     }
   }
   return recommendation ?? t("detail.notAvailable");
@@ -507,6 +506,7 @@ export function LoanReviewDetail() {
   const [fundingPending, setFundingPending] = useState(false);
   const [disbursementAction, setDisbursementAction] = useState<DisbursementAction | null>(null);
   const [disbursementPending, setDisbursementPending] = useState(false);
+  const [orchestrationPending, setOrchestrationPending] = useState(false);
   const [reason, setReason] = useState("");
   const [activeModal, setActiveModal] = useState<ModalKind | null>(null);
   const [previewDocument, setPreviewDocument] = useState<{ side: string; url: string } | null>(null);
@@ -525,7 +525,6 @@ export function LoanReviewDetail() {
   }, [accessToken, canReview, id, t]);
 
   useEffect(() => {
-    // The request synchronizes this page with the current route application.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
@@ -619,6 +618,20 @@ export function LoanReviewDetail() {
     }
   };
 
+  const retryFinancialOrchestration = async () => {
+    if (!accessToken || orchestrationPending) return;
+    setOrchestrationPending(true);
+    try {
+      await orchestrateFundedLoan(accessToken, id);
+      appToast.success({ title: t("actions.successFinancialOrchestration") });
+      await load();
+    } catch {
+      appToast.error({ title: t("actions.financialOrchestrationFailure") });
+    } finally {
+      setOrchestrationPending(false);
+    }
+  };
+
   if (!canReview) return <PageContainer><ErrorState message={t("notAllowed")} /></PageContainer>;
   if (loading) return <PageContainer><DetailCardsSkeleton /></PageContainer>;
   if (error || !detail) return <PageContainer><ErrorState message={error || t("error")} onAction={() => void load()} /></PageContainer>;
@@ -688,6 +701,20 @@ export function LoanReviewDetail() {
                 <Metric label={t("detail.disbursementStatus")} value={<Badge className={statusClass(disbursement.status)} variant="outline">{enumLabel(disbursement.status, t)}</Badge>} />
                 <Metric emphasis label={t("detail.principal")} value={formatMoney(disbursement.amount, detail.acceptedTerms.currency ?? "đ")} />
               </div>
+              <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("detail.financialOrchestration")}</p>
+                <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                  <Metric label={t("detail.orchestrationStatus")} value={valueOrDash(disbursement.orchestrationStatus)} />
+                  <Metric label={t("detail.orchestrationStep")} value={valueOrDash(disbursement.orchestrationStep)} />
+                  <Metric label={t("detail.orchestrationRetries")} value={disbursement.orchestrationRetryCount} />
+                  <Metric label={t("detail.orchestrationAttemptAt")} value={formatDate(disbursement.orchestrationAttemptAt)} />
+                </div>
+                {disbursement.orchestrationFailureCode ? (
+                  <p className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
+                    {disbursement.orchestrationFailureCode}
+                  </p>
+                ) : null}
+              </div>
               {disbursement.thresholdSnapshot !== null ? (
                 <p className="text-xs text-muted-foreground">
                   {t("detail.thresholdSnapshot")}: {formatMoney(disbursement.thresholdSnapshot, detail.acceptedTerms.currency ?? "đ")}
@@ -723,6 +750,12 @@ export function LoanReviewDetail() {
               ) : disbursement.canRetry ? (
                 <Button className="w-full" disabled={disbursementPending} onClick={() => setDisbursementAction("retry")} variant="outline">
                   <RefreshCw className="h-4 w-4" />{t("actions.retryDisbursement")}
+                </Button>
+              ) : null}
+              {detail.status === "FUNDED" && disbursement.orchestrationStatus !== "COMPLETED" ? (
+                <Button className="w-full" disabled={orchestrationPending} onClick={() => void retryFinancialOrchestration()} variant="outline">
+                  <RefreshCw className="h-4 w-4" />
+                  {orchestrationPending ? t("values.processing") : t("actions.retryFinancialOrchestration")}
                 </Button>
               ) : null}
               {disbursement.approvalStatus === "PENDING" && !disbursement.canApprove ? (

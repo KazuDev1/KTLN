@@ -20,20 +20,14 @@ export function refreshStaffSession(): Promise<AuthSession | null> {
     return refreshPromise;
   }
 
-  const currentSession = getAuthSession();
-  if (!currentSession?.refreshToken) {
-    clearAuthSession();
-    return Promise.resolve(null);
-  }
-
   const startedAtRevision = getAuthSessionRevision();
+  const remembered = browserTokenStorage.isRemembered();
   refreshPromise = (async () => {
     try {
-      const response = await refreshAdminSession(currentSession.refreshToken);
+      const response = await refreshAdminSession();
 
       if (
-        getAuthSessionRevision() !== startedAtRevision ||
-        !getAuthSession()
+        getAuthSessionRevision() !== startedAtRevision
       ) {
         return null;
       }
@@ -41,11 +35,10 @@ export function refreshStaffSession(): Promise<AuthSession | null> {
       const nextSession: AuthSession = {
         accessToken: response.accessToken,
         expiresIn: response.expiresIn,
-        refreshToken: response.refreshToken,
         user: response.user,
       };
 
-      setAuthSession(nextSession, browserTokenStorage.isRemembered());
+      setAuthSession(nextSession, remembered);
       return nextSession;
     } catch {
       if (getAuthSessionRevision() === startedAtRevision) {

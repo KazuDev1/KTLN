@@ -105,7 +105,6 @@ function getTransactionMeta(tx: ApiPayment, theme: any) {
     iconBg = '#F3F4F6';
   }
 
-  // Trạng thái giao dịch
   let statusText = 'Đang xử lý';
   let statusColor = '#F59E0B';
   let statusBg = '#FEF3C7';
@@ -142,7 +141,6 @@ export function TransactionsScreen() {
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [refreshing, setRefreshing] = useState(false);
 
-  // Tải dữ liệu giao dịch thực tế từ API
   const paymentsResource = useFinanceResource(useCallback(() => financeApi.payments(), []));
   const bankAccountsResource = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
 
@@ -162,7 +160,6 @@ export function TransactionsScreen() {
 
   const rawTransactions = paymentsResource.data ?? [];
 
-  // Lọc danh sách giao dịch
   const filteredTransactions = useMemo(() => {
     if (activeFilter === 'all') return rawTransactions;
     return rawTransactions.filter((tx) => {
@@ -215,7 +212,6 @@ export function TransactionsScreen() {
       >
         <SmoothRefreshHeader refreshing={refreshing || paymentsResource.loading} />
 
-        {/* Card Số dư tài khoản thanh toán */}
         {activeAccount ? (
           <View style={[styles.balanceCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.balanceHeader}>
@@ -246,7 +242,6 @@ export function TransactionsScreen() {
           </View>
         ) : null}
 
-        {/* Thanh lọc phân loại giao dịch */}
         <ScrollView
           contentContainerStyle={styles.filterScroll}
           horizontal
@@ -283,7 +278,6 @@ export function TransactionsScreen() {
           })}
         </ScrollView>
 
-        {/* Lỗi tải dữ liệu */}
         {paymentsResource.error ? (
           <View
             style={[
@@ -304,7 +298,6 @@ export function TransactionsScreen() {
           </View>
         ) : null}
 
-        {/* Đang tải lần đầu */}
         {paymentsResource.loading && !refreshing && rawTransactions.length === 0 ? (
           <View style={styles.loadingBox}>
             <IosSpokesSpinner size={32} />
@@ -314,7 +307,6 @@ export function TransactionsScreen() {
           </View>
         ) : null}
 
-        {/* Danh sách giao dịch */}
         {!paymentsResource.loading && filteredTransactions.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={[styles.emptyIconBox, { backgroundColor: `${theme.primary}10` }]}>
@@ -406,7 +398,6 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  /* Balance Card */
   balanceCard: {
     borderRadius: 14,
     borderWidth: 1,
@@ -465,7 +456,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  /* Filter Scroll */
   filterScroll: {
     flexDirection: 'row',
     gap: 6,
@@ -481,7 +471,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
   },
 
-  /* Transaction List Card */
   txListCard: {
     borderRadius: 14,
     borderWidth: 1,
@@ -558,7 +547,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  /* Empty State */
   emptyCard: {
     borderRadius: 14,
     borderWidth: 1,
@@ -585,7 +573,6 @@ const styles = StyleSheet.create({
     maxWidth: 280,
   },
 
-  /* Loading Box */
   loadingBox: {
     paddingVertical: 48,
     alignItems: 'center',
@@ -595,7 +582,6 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
   },
 
-  /* Error Card */
   errorCard: {
     borderRadius: 12,
     borderWidth: 1,

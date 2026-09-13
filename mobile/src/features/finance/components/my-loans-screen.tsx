@@ -44,16 +44,14 @@ import { formatVnd } from '@/features/finance/utils/formatters';
 
 const PAGE_SIZE = 5;
 
-// Định dạng tiền tệ đầy đủ (50.000.000 đ)
 function formatFullAmount(amount: number): string {
   return `${amount.toLocaleString('vi-VN')} đ`;
 }
 
-// Ước tính thanh toán góp hàng tháng (4.791.667 đ)
 function calcMonthlyEstimate(amount: number, termMonths: number, annualRate: number): string {
-  const months = termMonths > 0 ? termMonths : 1;
-  const principalMonthly = amount / months;
-  const interestMonthly = amount * ((annualRate || 15) / 100 / 12);
+  if (amount <= 0 || termMonths <= 0 || annualRate < 0) return '—';
+  const principalMonthly = amount / termMonths;
+  const interestMonthly = amount * (annualRate / 100 / 12);
   const total = Math.round(principalMonthly + interestMonthly);
   return `~${total.toLocaleString('vi-VN')} đ`;
 }
@@ -70,7 +68,7 @@ export function getVietnameseStatus(status: string) {
     case 'ACTIVE': return 'Đang trả nợ';
     case 'OVERDUE': return 'Quá hạn';
     case 'REPAID':
-    case 'CLOSED': return 'Đã tất toán';
+    case 'SETTLED': return 'Đã tất toán';
     default: return status;
   }
 }
@@ -111,7 +109,7 @@ function getStatusBadge(status: string) {
         icon: Clock,
       };
     case 'REPAID':
-    case 'CLOSED':
+    case 'SETTLED':
       return {
         bg: '#6B728018',
         border: '#6B728035',
@@ -136,7 +134,7 @@ type InvestmentFilter = 'ALL' | 'INVESTED' | 'NOT_INVESTED';
 function isLoanInvested(loan: ApiLoan): boolean {
   const funded = Number(loan.fundedAmount || 0);
   if (funded > 0) return true;
-  if (['FUNDED', 'ACTIVE', 'REPAID', 'CLOSED'].includes(loan.status)) return true;
+  if (['FUNDED', 'ACTIVE', 'REPAID', 'SETTLED'].includes(loan.status)) return true;
   return false;
 }
 
@@ -208,11 +206,9 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     void loadLoans(true);
   }, [loadLoans]);
 
-  // Lọc và sắp xếp danh sách
   const displayLoans = useMemo(() => {
     let list = [...items];
 
-    // Lọc theo trạng thái đầu tư
     if (investmentFilter === 'INVESTED') {
       list = list.filter(isLoanInvested);
     } else if (investmentFilter === 'NOT_INVESTED') {
@@ -262,8 +258,8 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   const renderLoanCard = ({ item: loan }: { item: ApiLoan }) => {
     const amount = Number(loan.amount) || 0;
     const funded = Number(loan.fundedAmount) || 0;
-    const termMonths = loan.termMonths || 12;
-    const annualRate = Number(loan.annualInterestRate) || 15;
+    const termMonths = loan.termMonths ?? 0;
+    const annualRate = Number(loan.annualInterestRate);
     const monthlyRate = (annualRate / 12).toFixed(2);
     const progressPercent = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
     const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
@@ -278,7 +274,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
         onPress={() => router.push(`/loans/${loan.id}`)}
         style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
       >
-        {/* Hàng 1: Mục đích vay & Trạng thái hồ sơ */}
         <View style={styles.cardTopRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
@@ -295,7 +290,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             </View>
           </View>
 
-          {/* Badge trạng thái */}
           <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg, borderColor: statusBadge.border }]}>
             <StatusIcon color={statusBadge.color} size={10} />
             <AppText style={[styles.statusText, { color: statusBadge.color }]}>
@@ -304,7 +298,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           </View>
         </View>
 
-        {/* Hàng 2: 4 cột thông số đồng đều (Khoản vay, Lãi suất, Kỳ hạn, Hàng tháng) */}
         <View style={styles.statsRow}>
           <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN VAY</AppText>
@@ -335,7 +328,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           </View>
         </View>
 
-        {/* Hàng 3: Khung AI Credit Scoring */}
         <View style={[styles.aiScoreBox, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}18` }]}>
           <View style={{ flex: 1 }}>
             <AppText style={[styles.aiPdText, { color: theme.foreground }]}>
@@ -350,7 +342,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           </View>
         </View>
 
-        {/* Hàng 4: Tiến độ gọi vốn hoặc Tiến độ khoản vay */}
         {loan.status === 'FUNDING' ? (
           <View style={styles.progressSection}>
             <View style={styles.progressTextRow}>
@@ -383,7 +374,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           </View>
         ) : null}
 
-        {/* Hàng 5: Footer & Nút Chi tiết */}
         <View style={[styles.cardFooter, { borderTopColor: `${theme.border}60` }]}>
           <AppText numberOfLines={1} style={[styles.verifiedCodeText, { color: theme.mutedForeground }]}>
             {loan.createdAt ? `Tạo ngày ${new Date(loan.createdAt).toLocaleDateString('vi-VN')}` : `Mã ${loanCode}`}
@@ -408,14 +398,12 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* Header Gradient đồng bộ hệ thống */}
       <GradientHeader
         subtitle="Quản lý và theo dõi các khoản vay của bạn"
         title="Khoản vay của tôi"
         onBack={showBack ? () => router.push('/home') : undefined}
       />
 
-      {/* Toolbar bộ lọc & thống kê */}
       <View style={[styles.filterBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.countBadge}>
           <View style={[styles.countDot, { backgroundColor: theme.primary }]} />
@@ -446,7 +434,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
         </View>
       </View>
 
-      {/* Thanh Filter Chips Trạng thái đầu tư */}
       <View style={[styles.filterChipsRow, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <ScrollView
           contentContainerStyle={styles.filterChipsContent}
@@ -512,7 +499,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
         </ScrollView>
       </View>
 
-      {/* Danh sách khoản vay */}
       {loading && items.length === 0 ? (
         <View style={styles.centerContainer}>
           <IosSpokesSpinner color={theme.primary} size={32} />
@@ -599,7 +585,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
         />
       )}
 
-      {/* Modal chọn sắp xếp */}
       <Modal
         animationType="fade"
         onRequestClose={() => setSortModalVisible(false)}
@@ -743,7 +728,6 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
   },
 
-  /* Card Styles */
   card: {
     borderRadius: 10,
     borderWidth: 1,
@@ -798,7 +782,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  /* Stats Row */
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -812,7 +795,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* AI Score Box */
   aiScoreBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -839,7 +821,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  /* Progress Section */
   progressSection: {
     marginTop: 6,
   },
@@ -867,7 +848,6 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
   },
 
-  /* Card Footer */
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -895,7 +875,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 
-  /* Modal */
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',

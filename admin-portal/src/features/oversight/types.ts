@@ -76,6 +76,7 @@ export interface PaymentItem {
   interestAmount: number | null;
   penaltyAmount: number | null;
   externalReference: string | null;
+  allocationStatus: string | null;
   blockchainTxId: string | null;
   dueAt: string | null;
   completedAt: string | null;

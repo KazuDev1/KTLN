@@ -59,10 +59,11 @@ export function BiometricPromptModal({
   return (
     <Modal
       animationType="none"
-      transparent
-      visible={visible}
+      navigationBarTranslucent
       onRequestClose={onClose}
       statusBarTranslucent
+      transparent
+      visible={visible}
     >
       <View style={[styles.backdrop, { backgroundColor: 'rgba(0,0,0,0.55)' }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
@@ -79,7 +80,6 @@ export function BiometricPromptModal({
             },
           ]}
         >
-          {/* Close Icon */}
           <Pressable
             accessibilityLabel="Đóng"
             accessibilityRole="button"
@@ -96,7 +96,6 @@ export function BiometricPromptModal({
             <X color={theme.mutedForeground} size={16} strokeWidth={2.4} />
           </Pressable>
 
-          {/* Hero Icon */}
           <View style={styles.iconContainer}>
             <LinearGradient
               colors={[`${theme.primary}20`, `${theme.primary}04`]}
@@ -112,7 +111,6 @@ export function BiometricPromptModal({
             </LinearGradient>
           </View>
 
-          {/* Title & Subtitle */}
           <AppText style={styles.title} variant="title">
             {title}
           </AppText>
@@ -121,7 +119,6 @@ export function BiometricPromptModal({
             {subtitle}
           </AppText>
 
-          {/* Actions */}
           <View style={styles.actionsRow}>
             <Pressable
               disabled={loading}

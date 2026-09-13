@@ -26,7 +26,6 @@ export function CreditScoreInfoScreen() {
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 40, alignItems: 'center' }}>
         <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-          {/* Card 1: Thang điểm tín dụng */}
           <View
             style={{
               backgroundColor: theme.input,
@@ -39,7 +38,6 @@ export function CreditScoreInfoScreen() {
               width: '100%',
             }}
           >
-            {/* Header Row */}
             <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                 <View style={{ backgroundColor: theme.primary + '15', borderRadius: 10, marginRight: 12, padding: 6 }}>
@@ -77,7 +75,6 @@ export function CreditScoreInfoScreen() {
             </View>
           </View>
 
-          {/* Card 2: Ý nghĩa */}
           <View
             style={{
               backgroundColor: theme.input,
@@ -90,7 +87,6 @@ export function CreditScoreInfoScreen() {
               width: '100%',
             }}
           >
-            {/* Header Row */}
             <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                 <View style={{ backgroundColor: theme.primary + '15', borderRadius: 10, marginRight: 12, padding: 6 }}>

@@ -97,7 +97,6 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
 
   useEffect(() => {
     mountedRef.current = true;
-    // Reset khi props thay đổi
     const timeout = setTimeout(() => {
       if (!mountedRef.current) return;
       setDataUrl(null);
@@ -157,7 +156,6 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
     );
   }
 
-  // Không có ảnh nào — placeholder
   return null;
 }
 

@@ -11,7 +11,6 @@ export type ApiBankAccount = {
   id: string;
   bankCode: string;
   bankName: string;
-  accountNo?: string;
   accountNoMasked: string;
   currency: string;
   status: string;
@@ -106,8 +105,8 @@ export type ApiSmartCaSigningTransaction = {
 export type ApiLoanApplicationReview = {
   borrower: {
     fullName: string;
-    citizenIdMasked: string;
-    phoneNumber: string;
+    citizenIdMasked?: string;
+    phoneNumber?: string;
   };
   contract: ApiLoanApplicationContract;
   loan: {
@@ -156,7 +155,6 @@ export type ApiOfficialRepaymentSchedule = {
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
 
 export const financeConstraints = {
-  investmentMinimum: 100_000,
   loanMaximum: 2_000_000_000,
   loanMinimum: 1_000_000,
   loanPurposeMinimumLength: 5,
@@ -164,6 +162,14 @@ export const financeConstraints = {
   termMonthsMaximum: 60,
   termMonthsMinimum: 1,
 } as const;
+
+export type ApiInvestmentConstraints = {
+  currency: string;
+  digitsAfterDecimal: number;
+  inMultiplesOf: number;
+  minimum: number;
+  maximum: number;
+};
 
 export function isApiUuid(value: string): boolean {
   if (!value || typeof value !== 'string') return false;
@@ -196,7 +202,7 @@ export type ApiLoanProduct = {
   termFrequencyType: string;
   interest: { default: number; min?: number; max?: number };
   applicationConstraints?: {
-    principal: { min: number; max: number; integer: boolean; currency: string };
+    principal: { min: number; max: number; step: number; integer: boolean; currency: string };
     term: { minMonths: number; maxMonths: number; stepMonths: number };
     requestedInterestRate: { min: number; max: number; decimalPlaces: number; unit: string; step: number };
   };
@@ -339,6 +345,16 @@ export type ApiInvestment = {
   loan: ApiLoan | null;
   loanId: string;
   status: string;
+  investedPrincipal: number;
+  principalReturned: number;
+  interestReceived: number;
+  totalReceived: number;
+  outstandingPrincipal: number;
+  expectedInterest?: number;
+  fundingDate?: string;
+  disbursementDate?: string | null;
+  maturityDate?: string | null;
+  repayments: ApiInvestorRepayment[];
   referenceCode?: string;
   contractStatus?: string;
   signatureMethod?: string;
@@ -352,6 +368,35 @@ export type ApiInvestment = {
   updatedAt?: string;
 };
 
+export type ApiInvestorRepayment = {
+  borrowerRepaymentId: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  fineractRepaymentTransactionId: string | null;
+  feeAmount: number;
+  id: string;
+  interestAmount: number;
+  penaltyAmount: number;
+  principalAmount: number;
+  status: string;
+  totalAmount: number;
+};
+
+export type ApiInvestmentSummary = {
+  totalInvested: number;
+  activePrincipal: number;
+  principalReturned: number;
+  interestEarned: number;
+  totalReceived: number;
+  activeInvestments: number;
+  completedInvestments: number;
+};
+
+export type ApiPaginatedInvestments = {
+  items: ApiInvestment[];
+  pagination: ApiLoanListPagination;
+};
+
 export type ApiPayment = {
   amount: string;
   createdAt: string;
@@ -359,6 +404,15 @@ export type ApiPayment = {
   loanId: string | null;
   status: string;
   type: string;
+  completedAt?: string | null;
+  principalAmount?: string | number | null;
+  interestAmount?: string | number | null;
+  feeAmount?: string | number | null;
+  penaltyAmount?: string | number | null;
+  allocationStatus?: string | null;
+  fineractRepaymentTransactionId?: string | null;
+  idempotencyKey?: string | null;
+  financialMovementId?: string | null;
 };
 
 export type ApiNotification = {
@@ -407,6 +461,7 @@ export const financeApi = {
     loanId: string,
     amount: number,
     smartOtp: string,
+    transactionPin: string,
     signatureMethod?: string,
     sourceSavingsAccountId?: string,
     idempotencyKey?: string,
@@ -417,6 +472,7 @@ export const financeApi = {
       loanId,
       signatureMethod,
       smartOtp,
+      transactionPin,
       sourceSavingsAccountId,
     }),
     method: 'POST',
@@ -515,7 +571,26 @@ export const financeApi = {
   }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
   investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),
+  investmentsPage: (params: { page: number; limit: number; status?: string }) => {
+    const search = new URLSearchParams({
+      page: String(params.page),
+      limit: String(params.limit),
+    });
+    if (params.status) search.set('status', params.status);
+    return request<ApiPaginatedInvestments>(`/api/v1/investor/investments?${search.toString()}`);
+  },
+  investmentSummary: () => request<ApiInvestmentSummary>('/api/v1/investor/investments/summary'),
+  investmentConstraints: () => request<ApiInvestmentConstraints>('/api/v1/investor/constraints'),
   marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
+  marketplacePage: (params: { page: number; limit: number; sortBy: string; sortOrder: 'asc' | 'desc' }) => {
+    const search = new URLSearchParams({
+      page: String(params.page),
+      limit: String(params.limit),
+      sortBy: params.sortBy,
+      sortOrder: params.sortOrder,
+    });
+    return request<ApiPaginatedLoans>(`/api/v1/investor/loans?${search.toString()}`);
+  },
   notifications: () => request<ApiNotification[]>('/api/v1/notifications'),
   markNotificationRead: (id: string) => request<{ count: number }>(`/api/v1/notifications/${id}/read`, {
     method: 'PATCH',
@@ -524,8 +599,8 @@ export const financeApi = {
     method: 'PATCH',
   }),
   payments: () => request<ApiPayment[]>('/api/v1/payments'),
-  requestRepayment: (loanId: string, amount: number, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
-    body: JSON.stringify({ amount, loanId, smartOtp, idempotencyKey }),
+  requestRepayment: (loanId: string, amount: number, transactionPin: string, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ amount, loanId, transactionPin, smartOtp, idempotencyKey }),
     method: 'POST',
   }),
 };
@@ -582,6 +657,11 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
     if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';
     if (error.code === 'SMART_OTP_LOCKED') return 'Smart OTP đang tạm khóa do nhập sai quá nhiều lần.';
+    if (error.code === 'TRANSACTION_PIN_NOT_CONFIGURED') return 'Bạn cần thiết lập Transaction PIN trước khi đầu tư.';
+    if (error.code === 'TRANSACTION_PIN_INVALID') return 'Transaction PIN không hợp lệ.';
+    if (error.code === 'TRANSACTION_PIN_LOCKED') return 'Transaction PIN đang tạm khóa. Vui lòng thử lại sau.';
+    if (error.code === 'INVESTMENT_LIMIT_EXCEEDED') return 'Số tiền đầu tư không nằm trong giới hạn hoặc không đúng bội số cho phép.';
+    if (error.code === 'INVALID_DECIMAL_VALUE') return 'Số tiền đầu tư phải là số nguyên VND hợp lệ.';
     if (error.code === 'CONTRACT_ALREADY_SIGNED') return 'Hợp đồng này đã được ký.';
     if (error.code === 'SIGNATURE_METHOD_INVALID') return 'Phương thức ký không hợp lệ.';
     if (error.code === 'SIGNATURE_UPLOAD_FAILED' || error.code === 'SIGNATURE_CAPTURE_FAILED') return 'Không thể lưu chữ ký. Vui lòng thử lại.';

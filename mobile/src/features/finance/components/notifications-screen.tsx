@@ -50,13 +50,9 @@ interface NotificationMeta {
   targetLabel?: string;
 }
 
-/**
- * Phân tích thông minh loại thông báo dựa trên tiêu đề & nội dung
- */
 function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMeta {
   const text = `${notif.title || ''} ${notif.body || ''} ${notif.type || ''}`.toLowerCase();
 
-  // 1. Khoản vay & Duyệt hồ sơ
   if (
     text.includes('khoản vay') ||
     text.includes('vay vốn') ||
@@ -99,7 +95,6 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     };
   }
 
-  // 2. Giao dịch & Thanh toán
   if (
     text.includes('thanh toán') ||
     text.includes('giao dịch') ||
@@ -120,7 +115,6 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     };
   }
 
-  // 3. Bảo mật & eKYC & Tài khoản
   if (
     text.includes('ekyc') ||
     text.includes('bảo mật') ||
@@ -140,7 +134,6 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     };
   }
 
-  // 4. Điểm tín dụng
   if (text.includes('tín dụng') || text.includes('credit') || text.includes('điểm')) {
     return {
       typeLabel: 'Tín dụng',
@@ -153,7 +146,6 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     };
   }
 
-  // 5. Cảnh báo quá hạn
   if (text.includes('quá hạn') || text.includes('cảnh báo') || text.includes('nhắc nhở')) {
     return {
       typeLabel: 'Cảnh báo',
@@ -166,7 +158,6 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     };
   }
 
-  // 6. Mặc định
   return {
     typeLabel: 'Hệ thống',
     icon: Bell,
@@ -176,9 +167,6 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
   };
 }
 
-/**
- * Định dạng thời gian tương đối thông minh
- */
 function formatRelativeTime(dateString: string): string {
   if (!dateString) return '';
   const date = new Date(dateString);
@@ -207,7 +195,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('all');
   const [selectedNotification, setSelectedNotification] = useState<ApiNotification | null>(null);
 
-  // Tải danh sách thông báo
   const fetchNotifications = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -231,12 +218,10 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     return () => clearTimeout(timeout);
   }, [fetchNotifications]);
 
-  // Đếm số thông báo chưa đọc
   const unreadCount = useMemo(() => {
     return notifications.filter((n) => !n.readAt).length;
   }, [notifications]);
 
-  // Đánh dấu 1 thông báo là đã đọc
   const handleMarkAsRead = async (notif: ApiNotification) => {
     if (!notif.readAt) {
       setNotifications((prev) =>
@@ -251,7 +236,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     setSelectedNotification(notif);
   };
 
-  // Đánh dấu tất cả là đã đọc
   const handleMarkAllAsRead = async () => {
     if (unreadCount === 0) return;
     const nowIso = new Date().toISOString();
@@ -264,7 +248,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     }
   };
 
-  // Lọc danh sách theo Tab Filter
   const filteredNotifications = useMemo(() => {
     return notifications.filter((notif) => {
       if (activeFilter === 'all') return true;
@@ -307,7 +290,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     });
   }, [notifications, activeFilter]);
 
-  // Bộ lọc danh mục
   const filters: { key: CategoryFilter; label: string; count?: number }[] = [
     { key: 'all', label: 'Tất cả', count: notifications.length },
     { key: 'unread', label: 'Chưa đọc', count: unreadCount },
@@ -316,93 +298,94 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     { key: 'system', label: 'Hệ thống' },
   ];
 
-  // Render một Item thông báo
-  const renderItem = ({ item }: { item: ApiNotification }) => {
+  const renderItem = ({ item, index }: { item: ApiNotification; index: number }) => {
     const meta = getNotificationMeta(item, theme);
     const IconComponent = meta.icon;
     const isUnread = !item.readAt;
+    const isLast = index === filteredNotifications.length - 1;
 
     return (
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={() => handleMarkAsRead(item)}
         style={[
-          styles.cardItem,
-          {
-            backgroundColor: isUnread ? `${theme.primary}08` : theme.surface,
-            borderColor: isUnread ? `${theme.primary}35` : theme.border,
-          },
+          styles.rowItem,
+          { backgroundColor: isUnread ? `${theme.primary}06` : theme.surface },
         ]}
       >
-        {/* Icon dạng tròn có background tone màu nổi bật */}
+        {isUnread && (
+          <View style={[styles.unreadStripe, { backgroundColor: theme.primary }]} />
+        )}
+
         <View style={[styles.itemIconWrap, { backgroundColor: meta.iconBg }]}>
           <IconComponent color={meta.iconColor} size={20} strokeWidth={2.2} />
         </View>
 
-        {/* Nội dung thông báo */}
-        <View style={styles.itemContent}>
-          <View style={styles.itemTopRow}>
-            <View style={styles.typeBadgeRow}>
-              <View
-                style={[
-                  styles.typeBadge,
-                  {
-                    backgroundColor:
-                      meta.tone === 'danger'
-                        ? '#FEE2E2'
-                        : meta.tone === 'warning'
-                          ? '#FEF3C7'
-                          : meta.tone === 'success'
-                            ? '#D1FAE5'
-                            : '#EDE9FE',
-                  },
-                ]}
-              >
-                <AppText
+        <View style={[styles.itemRight, !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border }]}>
+          <View style={styles.itemContent}>
+            <View style={styles.itemTopRow}>
+              <View style={styles.typeBadgeRow}>
+                <View
                   style={[
-                    styles.typeBadgeText,
+                    styles.typeBadge,
                     {
-                      color:
+                      backgroundColor:
                         meta.tone === 'danger'
-                          ? '#DC2626'
+                          ? '#FEE2E2'
                           : meta.tone === 'warning'
-                            ? '#D97706'
+                            ? '#FEF3C7'
                             : meta.tone === 'success'
-                              ? '#059669'
-                              : theme.primary,
+                              ? '#D1FAE5'
+                              : '#EDE9FE',
                     },
                   ]}
                 >
-                  {meta.typeLabel}
-                </AppText>
+                  <AppText
+                    style={[
+                      styles.typeBadgeText,
+                      {
+                        color:
+                          meta.tone === 'danger'
+                            ? '#DC2626'
+                            : meta.tone === 'warning'
+                              ? '#D97706'
+                              : meta.tone === 'success'
+                                ? '#059669'
+                                : theme.primary,
+                      },
+                    ]}
+                  >
+                    {meta.typeLabel}
+                  </AppText>
+                </View>
+                {isUnread && <View style={[styles.unreadDot, { backgroundColor: theme.primary }]} />}
               </View>
-              {isUnread && <View style={[styles.unreadDot, { backgroundColor: theme.primary }]} />}
+
+              <AppText style={[styles.itemTime, { color: theme.mutedForeground }]}>
+                {formatRelativeTime(item.createdAt)}
+              </AppText>
             </View>
 
-            <AppText style={[styles.itemTime, { color: theme.mutedForeground }]}>
-              {formatRelativeTime(item.createdAt)}
+            <AppText
+              numberOfLines={1}
+              style={[
+                styles.itemTitle,
+                { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
+              ]}
+            >
+              {item.title}
+            </AppText>
+
+            <AppText
+              numberOfLines={2}
+              style={[styles.itemBody, { color: theme.mutedForeground }]}
+            >
+              {item.body}
             </AppText>
           </View>
 
-          <AppText
-            numberOfLines={1}
-            style={[
-              styles.itemTitle,
-              { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
-            ]}
-          >
-            {item.title}
-          </AppText>
-
-          <AppText
-            numberOfLines={2}
-            style={[styles.itemBody, { color: theme.mutedForeground }]}
-          >
-            {item.body}
-          </AppText>
+          <ChevronRight color={theme.mutedForeground} size={15} />
         </View>
-
-        <ChevronRight color={theme.mutedForeground} size={16} style={{ marginLeft: 4 }} />
       </TouchableOpacity>
     );
   };
@@ -411,7 +394,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     <View style={[styles.screenContainer, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* 1. Header chuẩn đồng bộ với toàn bộ màn hình khác trong ứng dụng */}
       <GradientHeader
         onBack={showBack ? () => router.back() : undefined}
         onRightPress={unreadCount > 0 ? handleMarkAllAsRead : undefined}
@@ -424,7 +406,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         title="Thông báo"
       />
 
-      {/* 2. Thanh lọc danh mục (Filter Chips chuẩn Surface Theme) */}
       <View
         style={[
           styles.filterBarWrap,
@@ -435,61 +416,59 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
           contentContainerStyle={styles.filterScrollContent}
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={{ overflow: 'visible' }}
         >
           {filters.map((filter) => {
             const isActive = activeFilter === filter.key;
             return (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                key={filter.key}
-                onPress={() => setActiveFilter(filter.key)}
-                style={[
-                  styles.filterPill,
-                  {
-                    backgroundColor: isActive ? theme.primary : theme.input,
-                    borderColor: isActive ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <AppText
+              <View key={filter.key} style={styles.filterPillWrapper}>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => setActiveFilter(filter.key)}
                   style={[
-                    styles.filterPillText,
-                    { color: isActive ? '#FFFFFF' : theme.mutedForeground },
-                    isActive && { fontWeight: '700' },
+                    styles.filterPill,
+                    {
+                      backgroundColor: isActive ? theme.primary : theme.input,
+                      borderColor: isActive ? theme.primary : theme.border,
+                    },
                   ]}
                 >
-                  {filter.label}
-                </AppText>
+                  <AppText
+                    style={[
+                      styles.filterPillText,
+                      { color: isActive ? '#FFFFFF' : theme.mutedForeground },
+                      isActive && { fontWeight: '700' },
+                    ]}
+                  >
+                    {filter.label}
+                  </AppText>
+                </TouchableOpacity>
+
                 {filter.count !== undefined && filter.count > 0 && (
                   <View
                     style={[
                       styles.filterBadge,
                       {
-                        backgroundColor: isActive
-                          ? 'rgba(255, 255, 255, 0.25)'
-                          : filter.key === 'unread'
+                        backgroundColor:
+                          filter.key === 'unread'
                             ? '#EF4444'
-                            : theme.border,
+                            : isActive
+                              ? theme.primary
+                              : theme.mutedForeground,
                       },
                     ]}
                   >
-                    <AppText
-                      style={[
-                        styles.filterBadgeText,
-                        { color: '#FFFFFF' },
-                      ]}
-                    >
+                    <AppText style={styles.filterBadgeText}>
                       {filter.count}
                     </AppText>
                   </View>
                 )}
-              </TouchableOpacity>
+              </View>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* 3. Danh sách thông báo */}
       {loading && !refreshing ? (
         <View style={styles.centerBox}>
           <IosSpokesSpinner color={theme.primary} size={36} />
@@ -555,7 +534,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         />
       )}
 
-      {/* 4. Modal xem chi tiết thông báo */}
       <NotificationDetailModal
         isVisible={!!selectedNotification}
         notification={selectedNotification}
@@ -566,9 +544,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
   );
 }
 
-/**
- * Modal hiển thị chi tiết nội dung thông báo & Hành động điều hướng thông minh
- */
 function NotificationDetailModal({
   isVisible,
   notification,
@@ -605,7 +580,6 @@ function NotificationDetailModal({
         <Pressable onPress={onClose} style={styles.modalBackdrop} />
 
         <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          {/* Header Modal */}
           <View style={styles.modalHeader}>
             <View style={[styles.modalIconCircle, { backgroundColor: meta.iconBg }]}>
               <IconComponent color={meta.iconColor} size={26} strokeWidth={2.3} />
@@ -620,7 +594,6 @@ function NotificationDetailModal({
             </TouchableOpacity>
           </View>
 
-          {/* Badge phân loại & Thời gian */}
           <View style={styles.modalMetaRow}>
             <View
               style={[
@@ -664,7 +637,6 @@ function NotificationDetailModal({
             </View>
           </View>
 
-          {/* Tiêu đề & Nội dung */}
           <AppText style={[styles.modalTitle, { color: theme.foreground }]}>
             {notification.title}
           </AppText>
@@ -675,7 +647,6 @@ function NotificationDetailModal({
             </AppText>
           </ScrollView>
 
-          {/* Các nút hành động */}
           <View style={styles.modalActionRow}>
             {meta.targetRoute && (
               <TouchableOpacity
@@ -714,15 +685,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  /* Filter Bar */
   filterBarWrap: {
     borderBottomWidth: 1,
-    paddingVertical: 8,
+    paddingTop: 10,
+    paddingBottom: 8,
+    overflow: 'visible',
   },
   filterScrollContent: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 12,
     paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 2,
+  },
+  filterPillWrapper: {
+    position: 'relative',
   },
   filterPill: {
     flexDirection: 'row',
@@ -731,56 +708,70 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    gap: 6,
   },
   filterPillText: {
     fontSize: 12,
   },
   filterBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 10,
-  },
-  filterBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
-  /* List & Cards */
-  listContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 30,
-    gap: 10,
-  },
-  cardItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 13,
-    borderRadius: 16,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  itemIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  filterBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    lineHeight: 13,
+  },
+
+  listContainer: {
+    paddingTop: 4,
+    paddingBottom: 30,
+  },
+  rowItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 0,
+    minHeight: 72,
+  },
+  unreadStripe: {
+    width: 3,
+    alignSelf: 'stretch',
+  },
+  itemIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 14,
     marginRight: 12,
+    flexShrink: 0,
+  },
+  itemRight: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: 14,
+    paddingVertical: 13,
   },
   itemContent: {
     flex: 1,
+    marginRight: 8,
   },
   itemTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 3,
   },
   typeBadgeRow: {
     flexDirection: 'row',
@@ -813,7 +804,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 
-  /* Center Box (Loading / Error / Empty) */
   centerBox: {
     flex: 1,
     alignItems: 'center',
@@ -874,7 +864,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  /* Modal Detail Styles */
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',

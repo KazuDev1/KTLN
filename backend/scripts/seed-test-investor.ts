@@ -59,7 +59,6 @@ async function seedTestInvestor() {
       process.env.SMART_OTP_ENCRYPTION_KEY ||
       'dnZud6kOivxdRqKv7i+r5F7iUmfTxWvkOz9ve6e/NfY=';
 
-    // Model registrations
     const users = connection.model<User>(User.name, UserSchema);
     const investorProfiles = connection.model<InvestorProfile>(InvestorProfile.name, InvestorProfileSchema);
     const borrowerProfiles = connection.model<BorrowerProfile>(BorrowerProfile.name, BorrowerProfileSchema);
@@ -70,9 +69,6 @@ async function seedTestInvestor() {
     const loans = connection.model<Loan>(Loan.name, LoanSchema);
     const contracts = connection.model<Contract>(Contract.name, ContractSchema);
 
-    // -------------------------------------------------------------
-    // 1. Ensure / Seed Investor User
-    // -------------------------------------------------------------
     console.log(`\n[1/6] Setting up Investor User (${TEST_CONFIG.investorPhoneRaw})...`);
     const passwordHash = await hasher.hash(TEST_CONFIG.investorPassword);
     const pinHash = await hasher.hash(TEST_CONFIG.investorPin);
@@ -128,9 +124,6 @@ async function seedTestInvestor() {
 
     const investorId = investor!.id;
 
-    // -------------------------------------------------------------
-    // 2. Setup Investor Password Credential
-    // -------------------------------------------------------------
     await credentials.updateOne(
       { userId: investorId },
       { $set: { userId: investorId, passwordHash } },
@@ -138,9 +131,6 @@ async function seedTestInvestor() {
     );
     console.log(`   ✅ Password credential configured for phone: ${TEST_CONFIG.investorPhoneRaw}`);
 
-    // -------------------------------------------------------------
-    // 3. Setup Investor Profile
-    // -------------------------------------------------------------
     console.log(`\n[2/6] Setting up Investor Profile...`);
     await investorProfiles.updateOne(
       { userId: investorId },
@@ -162,9 +152,6 @@ async function seedTestInvestor() {
     );
     console.log(`   ✅ Investor profile active with verified bank account`);
 
-    // -------------------------------------------------------------
-    // 4. Setup eKYC Approved Profile
-    // -------------------------------------------------------------
     console.log(`\n[3/6] Setting up eKYC Approved record...`);
     await ekycProfiles.updateOne(
       { userId: investorId },
@@ -196,9 +183,6 @@ async function seedTestInvestor() {
     );
     console.log(`   ✅ eKYC profile marked APPROVED`);
 
-    // -------------------------------------------------------------
-    // 5. Setup Smart OTP Credential
-    // -------------------------------------------------------------
     console.log(`\n[4/6] Setting up Smart OTP credential...`);
     const totpSecret = generateTotpSecret();
     const secretEncrypted = encryptAes256Gcm(totpSecret, encryptionKey);
@@ -284,9 +268,6 @@ async function seedTestInvestor() {
       // Fineract may be offline during dry offline seeding
     }
 
-    // -------------------------------------------------------------
-    // 7. Ensure Separate Borrower and Active Test Loan for Marketplace
-    // -------------------------------------------------------------
     console.log(`\n[6/6] Ensuring Test Loan in Marketplace (status: FUNDING)...`);
 
     // Ensure a distinct Borrower exists (borrower != investor)
@@ -319,7 +300,6 @@ async function seedTestInvestor() {
     const annualRateDec = Types.Decimal128.fromString(`${TEST_CONFIG.testLoanInterestRate}.00`);
     const periodRateDec = Types.Decimal128.fromString('1.25');
 
-    // Create or Reset Marketplace Loan
     const existingLoan = await loans.findOne({ id: TEST_CONFIG.testLoanId });
     if (!existingLoan) {
       await loans.create({
@@ -406,9 +386,6 @@ async function seedTestInvestor() {
 
     console.log(`   ✅ Loan application contract attached`);
 
-    // -------------------------------------------------------------
-    // 8. End-to-End Verification Check
-    // -------------------------------------------------------------
     console.log('\n====================================================');
     console.log('🔍 RUNNING END-TO-END VERIFICATION');
     console.log('====================================================');

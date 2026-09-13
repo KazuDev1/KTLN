@@ -23,8 +23,6 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 
-const UNIT_AMOUNT = 100000; // 100.000 VNĐ / phần
-
 export function InvestPaymentSourceScreen() {
   const router = useRouter();
   const {
@@ -38,12 +36,17 @@ export function InvestPaymentSourceScreen() {
   }>();
 
   const theme = useTheme();
+  const constraints = useFinanceResource(
+    useCallback(() => financeApi.investmentConstraints(), []),
+  );
+  const unitStep = constraints.data?.inMultiplesOf ?? 0;
   const investmentAmount = amountParam
     ? Math.max(0, Number(amountParam))
-    : Math.max(1, Number(quantityParam) || 1) * UNIT_AMOUNT;
-  const quantity = Math.max(1, Math.round(investmentAmount / UNIT_AMOUNT));
+    : unitStep > 0 ? Math.max(0, Number(quantityParam) || 0) * unitStep : 0;
+  const quantity = unitStep > 0
+    ? Math.max(0, Math.round(investmentAmount / unitStep))
+    : 0;
 
-  // Lấy dữ liệu khoản vay từ API
   const accounts = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
   const linkedAccounts = accounts.data?.accounts ?? [];
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
@@ -63,13 +66,12 @@ export function InvestPaymentSourceScreen() {
     [loanId, investmentAmount],
   );
 
-  // Ví thanh toán mặc định
   const walletBalance = selectedAccount?.availableBalance ?? 0;
   const isSufficient = Boolean(selectedAccount) && walletBalance >= investmentAmount;
   const walletAccountNumber = selectedAccount?.accountNoMasked ?? 'Chưa có tài khoản';
 
   const handleContinue = () => {
-    if (!selectedAccount) {
+    if (!selectedAccount || unitStep <= 0 || investmentAmount <= 0) {
       Alert.alert('Chưa có tài khoản nguồn', 'Vui lòng liên kết tài khoản ngân hàng trước khi đầu tư.');
       return;
     }
@@ -93,7 +95,6 @@ export function InvestPaymentSourceScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* Header Gradient đồng bộ hệ thống */}
       <GradientHeader
         onBack={() => router.back()}
         subtitle="Bước 3/4 · Chọn tài khoản thanh toán"
@@ -101,7 +102,6 @@ export function InvestPaymentSourceScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Card Tóm tắt số tiền cần thanh toán */}
         <View style={[styles.amountCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
             SỐ TIỀN CẦN THANH TOÁN
@@ -110,16 +110,14 @@ export function InvestPaymentSourceScreen() {
             {formatVnd(investmentAmount)}
           </AppText>
           <AppText style={[styles.amountSub, { color: theme.mutedForeground }]}>
-            Quy mô: {quantity} phần đầu tư · Khoản vay #{loanId?.slice(-4).toUpperCase() || '0020'}
+            Quy mô: {quantity} phần đầu tư · Khoản vay #{loanId?.slice(-4).toUpperCase() || '—'}
           </AppText>
         </View>
 
-        {/* Tiêu đề chọn ví */}
         <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
           Tài khoản & Ví nguồn
         </AppText>
 
-        {/* Thẻ chọn ví chính */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => selectedAccount && setSelectedWalletId(selectedAccount.id)}
@@ -131,7 +129,6 @@ export function InvestPaymentSourceScreen() {
             },
           ]}
         >
-          {/* Trái: Icon ví + Tên ví + Số tài khoản ví */}
           <View style={styles.walletLeft}>
             <View style={[styles.walletIconBox, { backgroundColor: `${theme.primary}15` }]}>
               <Wallet color={theme.primary} size={18} />
@@ -146,7 +143,6 @@ export function InvestPaymentSourceScreen() {
             </View>
           </View>
 
-          {/* Phải: Số dư ví + Checkmark + Trạng thái */}
           <View style={styles.walletRight}>
             <View style={styles.balanceRow}>
               <AppText style={[styles.balanceText, { color: theme.foreground }]}>
@@ -167,7 +163,6 @@ export function InvestPaymentSourceScreen() {
           </View>
         </TouchableOpacity>
 
-        {/* Nút Tiếp tục ngay dưới thẻ ví */}
         <AppButton
           hitSlop={8}
           onPress={handleContinue}
@@ -191,7 +186,6 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
 
-  /* Amount Card */
   amountCard: {
     borderRadius: 12,
     borderWidth: 1,
@@ -219,7 +213,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  /* Section Title */
   sectionTitle: {
     fontSize: 12.5,
     fontWeight: '700',
@@ -227,7 +220,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
 
-  /* Wallet Card */
   walletCard: {
     flexDirection: 'row',
     alignItems: 'center',

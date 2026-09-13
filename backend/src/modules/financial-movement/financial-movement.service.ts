@@ -21,6 +21,7 @@ export type CreateFinancialMovementInput = {
   amount: number;
   currency: string;
   idempotencyKey: string;
+  providerExternalReference?: string;
 };
 
 type TransferResult = {
@@ -55,6 +56,9 @@ export class FinancialMovementService {
       idempotencyKey: input.idempotencyKey,
       investmentId: input.investmentId ?? null,
       loanId: input.loanId,
+      providerExternalReference:
+        input.providerExternalReference ??
+        `p2p-financial-movement:${input.idempotencyKey}`,
       status: 'PENDING',
       toSavingsAccountId: input.toSavingsAccountId,
       toUserId: input.toUserId ?? null,
@@ -114,9 +118,19 @@ export class FinancialMovementService {
     movement = claimed;
 
     try {
+      const providerExternalReference =
+        movement.providerExternalReference ?? movement.idempotencyKey;
+      if (!movement.providerExternalReference) {
+        await this.movements
+          .updateOne(
+            { idempotencyKey: movement.idempotencyKey },
+            { $set: { providerExternalReference } },
+          )
+          .exec();
+      }
       const existingProviderTransfer = await this.fineract.findSavingsTransfer({
         amount: decimalToSafeNumber(movement.amount),
-        externalReference: movement.idempotencyKey,
+        externalReference: providerExternalReference,
         fromSavingsAccountId: movement.fromSavingsAccountId,
         toSavingsAccountId: movement.toSavingsAccountId,
       });
@@ -137,7 +151,7 @@ export class FinancialMovementService {
         existingProviderTransfer ??
         (await this.fineract.transferSavingsFunds({
           amount: decimalToSafeNumber(movement.amount),
-          externalReference: movement.idempotencyKey,
+          externalReference: providerExternalReference,
           fromClientId: from!.clientId!,
           fromSavingsAccountId: movement.fromSavingsAccountId,
           toClientId: to!.clientId!,

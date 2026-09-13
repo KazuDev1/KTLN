@@ -27,3 +27,9 @@ export class SetTransactionPinDto {
   @Matches(/^\d{6}$/)
   confirmPin!: string;
 }
+
+export class VerifyTransactionPinDto {
+  @IsString()
+  @Matches(/^\d{6}$/)
+  pin!: string;
+}

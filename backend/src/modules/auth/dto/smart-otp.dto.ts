@@ -14,3 +14,13 @@ export class VerifySmartOtpDto {
   @Matches(/^\d{6}$/, { message: 'OTP phải có đúng 6 chữ số' })
   otp!: string;
 }
+
+export class DisableSmartOtpDto {
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'OTP must contain exactly 6 digits' })
+  otp!: string;
+
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Transaction PIN must contain exactly 6 digits' })
+  transactionPin!: string;
+}

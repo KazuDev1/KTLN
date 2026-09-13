@@ -1,7 +1,7 @@
 import { Href, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Clock3, FileText } from 'lucide-react-native';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
@@ -10,6 +10,9 @@ import { GradientHeader } from '@/features/finance/components/account-screens';
 import { ApiInvestment, apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { AppPagination } from '@/components/ui/app-pagination';
+
+const PAGE_SIZE = 10;
 
 function statusDisplay(status: string) {
   switch (status.toUpperCase()) {
@@ -37,8 +40,15 @@ function orderDate(investment: ApiInvestment) {
 export function InvestmentOrdersScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const resource = useFinanceResource(useCallback(() => financeApi.investments(), []));
-  const investments = resource.data ?? [];
+  const [currentPage, setCurrentPage] = useState(1);
+  const resource = useFinanceResource(
+    useCallback(
+      () => financeApi.investmentsPage({ page: currentPage, limit: PAGE_SIZE }),
+      [currentPage],
+    ),
+  );
+  const investments = resource.data?.items ?? [];
+  const totalPages = resource.data?.pagination.totalPages ?? 1;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -67,7 +77,7 @@ export function InvestmentOrdersScreen() {
           <View style={styles.summaryCopy}>
             <AppText style={[styles.summaryTitle, { color: theme.foreground }]}>Lệnh đầu tư của tôi</AppText>
             <AppText color="mutedForeground" style={styles.summarySubtitle}>
-              {investments.length} lệnh đầu tư đã ghi nhận trên hệ thống
+              {resource.data?.pagination.totalItems ?? investments.length} lệnh đầu tư đã ghi nhận trên hệ thống
             </AppText>
           </View>
         </View>
@@ -86,7 +96,7 @@ export function InvestmentOrdersScreen() {
         {!resource.error ? investments.map((investment) => {
           const status = statusDisplay(investment.status);
           const loanCode = investment.loan?.referenceCode || `#${investment.loanId.slice(-4).toUpperCase()}`;
-          const purpose = investment.loan?.purpose || 'Khoản vay đầu tư';
+          const purpose = investment.loan?.purpose || '—';
 
           return (
             <TouchableOpacity
@@ -128,7 +138,17 @@ export function InvestmentOrdersScreen() {
               </View>
             </TouchableOpacity>
           );
-        }) : null}
+          }) : null}
+        {!resource.error && investments.length > 0 ? (
+          <AppPagination
+            currentPage={currentPage}
+            itemName="lệnh đầu tư"
+            onPageChange={setCurrentPage}
+            pageSize={PAGE_SIZE}
+            totalItems={resource.data?.pagination.totalItems ?? investments.length}
+            totalPages={totalPages}
+          />
+        ) : null}
       </ScrollView>
     </View>
   );

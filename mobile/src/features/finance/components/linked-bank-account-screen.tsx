@@ -90,11 +90,11 @@ function AccountRow({
   );
 }
 
-function getUnmaskedAccountNo(account: ApiBankAccount): string {
-  const raw = account.accountNo || account.accountNoMasked || '';
+function getMaskedAccountNo(account: ApiBankAccount): string {
+  const raw = account.accountNoMasked || '';
   const cleaned = raw.replace(/^[•*\s]+/, '').trim();
-  if (cleaned.length > 0) {
-    return cleaned.length < 8 && !cleaned.startsWith('DEV-') ? cleaned.padStart(8, '0') : cleaned;
+  if (raw.length > 0) {
+    return raw;
   }
   return raw || '—';
 }
@@ -116,7 +116,7 @@ function LinkedAccountCard({
   const { t } = useI18n();
   const statusLabel = accountStatusLabel(account.status, t('banking.active'));
   const isAccountActive = account.status.toUpperCase() === 'ACTIVE';
-  const accountDisplayNo = getUnmaskedAccountNo(account);
+  const accountDisplayNo = getMaskedAccountNo(account);
 
   const rows = [
     { label: t('banking.bank'), value: account.bankName },
@@ -129,7 +129,6 @@ function LinkedAccountCard({
 
   return (
     <View style={{ width: '100%', gap: 12 }}>
-      {/* Card 1: Thẻ ngân hàng liên kết & Số dư */}
       <View
         style={{
           backgroundColor: theme.input,
@@ -142,7 +141,6 @@ function LinkedAccountCard({
           width: '100%',
         }}
       >
-        {/* Card Header Row */}
         <View
           style={{
             alignItems: 'center',
@@ -184,7 +182,6 @@ function LinkedAccountCard({
             </View>
           </View>
 
-          {/* Badge: Trạng thái */}
           {isLoading ? (
             <Animated.View
               style={{
@@ -231,10 +228,8 @@ function LinkedAccountCard({
           )}
         </View>
 
-        {/* Solid Separator */}
         <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
 
-        {/* Available Balance Box */}
         <View
           style={{
             backgroundColor: `${theme.primary}0D`,
@@ -281,7 +276,6 @@ function LinkedAccountCard({
           )}
         </View>
 
-        {/* Account Quick Specs */}
         <View style={{ gap: 8 }}>
           <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
             <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
@@ -315,7 +309,6 @@ function LinkedAccountCard({
         </View>
       </View>
 
-      {/* Card 2: Thông tin chi tiết tài khoản */}
       <View
         style={{
           backgroundColor: theme.input,
@@ -328,7 +321,6 @@ function LinkedAccountCard({
           width: '100%',
         }}
       >
-        {/* Header Row */}
         <View
           style={{
             alignItems: 'center',
@@ -359,10 +351,8 @@ function LinkedAccountCard({
           </View>
         </View>
 
-        {/* Solid Separator */}
         <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 4 }} />
 
-        {/* Data Table Rows */}
         {rows.map((row, index) => (
           <AccountRow
             isLoading={isLoading}
@@ -432,7 +422,6 @@ export function LinkedBankAccountScreen() {
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar style="light" />
 
-      {/* Gradient Header - Matching Hồ sơ cá nhân Header */}
       <GradientHeader
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
         subtitle={t('banking.subtitle')}
@@ -451,10 +440,8 @@ export function LinkedBankAccountScreen() {
         <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
           {hasError ? <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} /> : null}
 
-          {/* Loading state intentionally contains no account or balance data. */}
           {isDataLoading && !hasError ? <LoadingState /> : null}
 
-          {/* Empty State Card */}
           {!isDataLoading && !hasError && linkedAccounts.length === 0 ? (
             <View
               style={{
@@ -499,7 +486,6 @@ export function LinkedBankAccountScreen() {
             </View>
           ) : null}
 
-          {/* Linked Bank Cards */}
           {!isDataLoading &&
             !hasError &&
             linkedAccounts.map((account) => (
@@ -511,7 +497,6 @@ export function LinkedBankAccountScreen() {
               />
             ))}
 
-          {/* Information / Disclaimer Card */}
           {!hasError && (linkedAccounts.length > 0 || (!accounts.loading && !banks.loading)) ? (
             <View
               style={{

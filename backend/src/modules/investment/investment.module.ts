@@ -12,6 +12,7 @@ import { ContractModule } from '@modules/contract/contract.module';
 import { Loan, LoanSchema } from '../loan/schemas/loan.schema';
 import { Contract, ContractSchema } from '@modules/contract/schemas/contract.schema';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
+import { Payment, PaymentSchema } from '@modules/payment/schemas/payment.schema';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { InvestmentController } from './investment.controller';
 import { InvestmentStaffController } from './investment-staff.controller';
@@ -41,6 +42,7 @@ import {
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: Loan.name, schema: LoanSchema },
       { name: User.name, schema: UserSchema },
+      { name: Payment.name, schema: PaymentSchema },
     ]),
   ],
   providers: [InvestmentService],

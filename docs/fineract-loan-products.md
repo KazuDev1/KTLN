@@ -6,13 +6,15 @@ This document describes the loan products seeded into Fineract for the P2P Lendi
 
 The system supports the following 5 base products:
 
-| Product | Short Name | Min Principal | Max Principal | Term (Months) | Interest Range |
-|---|---|---:|---:|---:|---:|
-| P2P Consumer Loan | P2PC | 100,000 | 100,000,000 | 3 - 60 | 0.5% - 3.0% / month |
-| P2P Salary Loan | P2PS | 5,000,000 | 200,000,000 | 3 - 84 | 0.4% - 2.5% / month |
-| P2P Home Loan | P2PH | 100,000,000 | 5,000,000,000 | 12 - 360 | 0.4% - 1.2% / month |
-| P2P Auto Loan | P2PA | 50,000,000 | 3,000,000,000 | 6 - 96 | 0.5% - 1.5% / month |
-| P2P Business Loan | P2PB | 20,000,000 | 500,000,000 | 6 - 60 | 0.8% - 4.0% / month |
+| Product | Short Name | Min Principal | Default Principal | Max Principal | Term (Months) | Interest Range |
+|---|---|---:|---:|---:|---:|---:|
+| P2P Consumer Loan | P2PC | 1,000,000 | 20,000,000 | 100,000,000 | 3 - 36 | 0.5% - 3.0% / month |
+| P2P Salary Loan | P2PS | 5,000,000 | 30,000,000 | 200,000,000 | 3 - 60 | 0.4% - 2.5% / month |
+| P2P Home Loan | P2PH | 50,000,000 | 300,000,000 | 1,000,000,000 | 12 - 120 | 0.4% - 1.2% / month |
+| P2P Auto Loan | P2PA | 50,000,000 | 300,000,000 | 1,500,000,000 | 6 - 84 | 0.5% - 1.5% / month |
+| P2P Business Loan | P2PB | 20,000,000 | 100,000,000 | 500,000,000 | 6 - 60 | 0.8% - 3.0% / month |
+
+All five products use VND with `digitsAfterDecimal = 0`, `inMultiplesOf = 10000`, monthly repayment (`repaymentEvery = 1`, frequency Months), Declining Balance interest, and Equal Installments amortization.
 
 ## Purpose vs Product
 

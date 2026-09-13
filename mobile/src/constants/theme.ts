@@ -24,7 +24,11 @@ export const Colors = {
   dark: withLegacyAliases(appThemes.dark),
 } as const;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+type ColorOnlyKeys<T> = {
+  [K in keyof T]: T[K] extends string ? K : never;
+}[keyof T];
+
+export type ThemeColor = ColorOnlyKeys<typeof Colors.light> & ColorOnlyKeys<typeof Colors.dark>;
 
 export const Fonts = Platform.select({
   ios: {

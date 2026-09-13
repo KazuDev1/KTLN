@@ -11,6 +11,7 @@ import {
   FineractCharge,
   FineractLoanProduct,
   FineractLoanProductCharge,
+  FineractLoanTransaction,
   FineractSavingsAccount,
   FineractSavingsProduct,
   FineractSavingsTransferInput,
@@ -95,11 +96,11 @@ const DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS = [
     shortName: 'P2PC',
     description: 'Flexible personal consumer loan for P2P lending',
     principal: 20_000_000,
-    minPrincipal: 100_000,
+    minPrincipal: 1_000_000,
     maxPrincipal: 100_000_000,
     numberOfRepayments: 12,
     minNumberOfRepayments: 3,
-    maxNumberOfRepayments: 60,
+    maxNumberOfRepayments: 36,
     interestRatePerPeriod: 1.5,
     minInterestRatePerPeriod: 0.5,
     maxInterestRatePerPeriod: 3.0,
@@ -114,7 +115,7 @@ const DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS = [
     maxPrincipal: 200_000_000,
     numberOfRepayments: 12,
     minNumberOfRepayments: 3,
-    maxNumberOfRepayments: 84,
+    maxNumberOfRepayments: 60,
     interestRatePerPeriod: 1.2,
     minInterestRatePerPeriod: 0.4,
     maxInterestRatePerPeriod: 2.5,
@@ -124,12 +125,12 @@ const DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS = [
     name: 'P2P Home Loan',
     shortName: 'P2PH',
     description: 'Long-term housing purchase, construction, or renovation loan',
-    principal: 500_000_000,
-    minPrincipal: 100_000_000,
-    maxPrincipal: 5_000_000_000,
+    principal: 300_000_000,
+    minPrincipal: 50_000_000,
+    maxPrincipal: 1_000_000_000,
     numberOfRepayments: 60,
     minNumberOfRepayments: 12,
-    maxNumberOfRepayments: 360,
+    maxNumberOfRepayments: 120,
     interestRatePerPeriod: 0.7,
     minInterestRatePerPeriod: 0.4,
     maxInterestRatePerPeriod: 1.2,
@@ -141,10 +142,10 @@ const DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS = [
     description: 'Vehicle purchase financing',
     principal: 300_000_000,
     minPrincipal: 50_000_000,
-    maxPrincipal: 3_000_000_000,
+    maxPrincipal: 1_500_000_000,
     numberOfRepayments: 36,
     minNumberOfRepayments: 6,
-    maxNumberOfRepayments: 96,
+    maxNumberOfRepayments: 84,
     interestRatePerPeriod: 0.8,
     minInterestRatePerPeriod: 0.5,
     maxInterestRatePerPeriod: 1.5,
@@ -162,7 +163,7 @@ const DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS = [
     maxNumberOfRepayments: 60,
     interestRatePerPeriod: 2.0,
     minInterestRatePerPeriod: 0.8,
-    maxInterestRatePerPeriod: 4.0,
+    maxInterestRatePerPeriod: 3.0,
   },
 ] as const;
 
@@ -171,7 +172,14 @@ function createDevelopmentLoanProduct(
 ): FineractLoanProduct {
   return {
     ...definition,
-    currency: { code: 'VND', name: 'Vietnamese Dong', decimalPlaces: 0 },
+    currency: {
+      code: 'VND',
+      name: 'Vietnamese Dong',
+      decimalPlaces: 0,
+      inMultiplesOf: 10_000,
+    },
+    digitsAfterDecimal: 0,
+    inMultiplesOf: 10_000,
     repaymentEvery: 1,
     repaymentFrequencyType: {
       id: 2,
@@ -566,6 +574,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
 
   private readonly loans = new Map<string, any>();
   private nextLoanId = 1000;
+  private nextTransactionId = 50000;
 
   async createLoan(
     input: any,
@@ -574,12 +583,21 @@ export class DevelopmentFineractClient implements FineractClientApi {
       return this.loans.get(input.externalId);
     }
     const id = this.nextLoanId++;
+    const principal = Number(input.principal ?? 0);
+    const repaymentSchedule = await this.calculateLoanSchedule(input);
     const loan = {
       loanId: id,
       resourceId: id,
       loanAccountNo: `LN-${id}`,
       id,
       accountNo: `LN-${id}`,
+      externalId: input.externalId,
+      summary: {
+        daysInArrears: 0,
+        principalOutstanding: principal,
+      },
+      repaymentSchedule,
+      transactions: [] as FineractLoanTransaction[],
       status: {
         id: 100,
         code: 'loanStatusType.submitted.and.pending.approval',
@@ -683,14 +701,86 @@ export class DevelopmentFineractClient implements FineractClientApi {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
-    if (target.summary && target.summary.principalOutstanding) {
-      target.summary.principalOutstanding -= input.transactionAmount;
+    const existing = (target.transactions ?? []).find(
+      (transaction: FineractLoanTransaction) =>
+        transaction.externalId === input.externalId,
+    );
+    if (existing) return existing;
+
+    const amount = Math.trunc(Number(input.transactionAmount));
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw new AppException(ErrorCode.INVALID_DECIMAL_VALUE);
+    }
+
+    let remaining = amount;
+    let principalPortion = 0;
+    let interestPortion = 0;
+    const periods = target.repaymentSchedule?.periods ?? [];
+    for (const period of periods) {
+      if (remaining <= 0) break;
+      const interestDue = Math.max(0, Math.trunc(Number(period.interestDue ?? 0)));
+      const principalDue = Math.max(0, Math.trunc(Number(period.principalDue ?? 0)));
+      const interestPaid = Math.max(0, Math.trunc(Number(period.interestPaid ?? 0)));
+      const principalPaid = Math.max(0, Math.trunc(Number(period.principalPaid ?? 0)));
+      const interestRemaining = Math.max(0, interestDue - interestPaid);
+      const principalRemaining = Math.max(0, principalDue - principalPaid);
+      const appliedInterest = Math.min(remaining, interestRemaining);
+      remaining -= appliedInterest;
+      interestPortion += appliedInterest;
+      const appliedPrincipal = Math.min(remaining, principalRemaining);
+      remaining -= appliedPrincipal;
+      principalPortion += appliedPrincipal;
+      period.interestPaid = interestPaid + appliedInterest;
+      period.principalPaid = principalPaid + appliedPrincipal;
+    }
+
+    const outstandingPrincipal = Math.max(
+      0,
+      Math.trunc(Number(target.summary?.principalOutstanding ?? 0)),
+    );
+    if (remaining > 0 && outstandingPrincipal > principalPortion) {
+      const extraPrincipal = Math.min(
+        remaining,
+        outstandingPrincipal - principalPortion,
+      );
+      principalPortion += extraPrincipal;
+      remaining -= extraPrincipal;
+    }
+
+    if (target.summary) {
+      target.summary.principalOutstanding = Math.max(
+        0,
+        outstandingPrincipal - principalPortion,
+      );
       if (target.summary.principalOutstanding <= 0) {
-        target.summary.principalOutstanding = 0;
         target.status = { code: 'loanStatusType.closed.obligations.met' };
       }
     }
 
-    return { loanId, resourceId: Math.floor(Math.random() * 10000) };
+    const transaction: FineractLoanTransaction = {
+      amount,
+      externalId: input.externalId,
+      feeChargesPortion: 0,
+      id: this.nextTransactionId++,
+      interestPortion,
+      loanId,
+      penaltyChargesPortion: 0,
+      principalPortion,
+      transactionDate: input.transactionDate,
+      type: 'repayment',
+    };
+    target.transactions = [...(target.transactions ?? []), transaction];
+    return transaction;
+  }
+
+  async listLoanTransactions(
+    loanId: string,
+  ): Promise<FineractLoanTransaction[]> {
+    for (const loan of this.loans.values()) {
+      if (String(loan.id) === loanId) {
+        return [...(loan.transactions ?? [])];
+      }
+    }
+    throw new AppException(ErrorCode.LOAN_NOT_FOUND);
   }
 }

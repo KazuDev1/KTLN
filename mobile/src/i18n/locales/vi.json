@@ -95,8 +95,8 @@
       "hidePassword": "Ẩn mật khẩu",
       "language": "Ngôn ngữ",
       "vietnamCode": "Việt Nam",
-      "registerPrompt": "Chưa có tài khoản?",
-      "registerLink": "Tạo tài khoản"
+      "registerPrompt": "Bạn chưa có tài khoản?",
+      "registerLink": "Đăng ký ngay"
     },
     "register": {
       "title": "Tạo tài khoản",

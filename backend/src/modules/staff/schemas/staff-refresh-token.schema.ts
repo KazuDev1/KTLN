@@ -24,6 +24,9 @@ export class StaffRefreshToken extends PublicDocument {
   @Prop({ index: true, required: true })
   expiresAt!: Date;
 
+  @Prop({ default: false, required: true })
+  persistent!: boolean;
+
   @Prop({ default: null, index: true, type: Date })
   revokedAt!: Date | null;
 }

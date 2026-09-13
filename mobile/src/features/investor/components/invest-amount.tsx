@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -18,7 +18,6 @@ import {
   UserRound,
   Wallet,
 } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
@@ -29,8 +28,6 @@ import {
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
-
-const UNIT_STEP = 100_000; // 100.000 VNĐ mỗi phần (bội số tối thiểu)
 
 function parseVndDigits(text: string): number {
   const digits = text.replace(/\D/g, '');
@@ -44,45 +41,74 @@ function formatVndNumber(val: number): string {
 
 export function InvestAmountScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
   const theme = useTheme();
 
-  const [amountText, setAmountText] = useState<string>('500.000');
+  const [amountText, setAmountText] = useState<string>('');
+  const initializedLoanId = useRef<string | null>(null);
   const [isFocused, setIsFocused] = useState<boolean>(false);
 
-  // Tải thông tin khoản vay
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
+  const constraintsResource = useFinanceResource(
+    useCallback(() => financeApi.investmentConstraints(), []),
+  );
   const currentLoan = useMemo(() => {
     return resource.data?.find((item) => item.id === loanId) ?? null;
   }, [resource.data, loanId]);
 
-  // Tải thông tin tài khoản / số dư ví
   const bankAccountsResource = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
   const walletBalance = useMemo(() => {
     const accounts = bankAccountsResource.data?.accounts;
-    if (accounts && accounts.length > 0) {
-      const defaultAcc = accounts.find((a) => a.isDefault) ?? accounts[0];
-      return typeof defaultAcc.availableBalance === 'number' ? defaultAcc.availableBalance : 500_000_000;
-    }
-    return 500_000_000; // 500.000.000 đ mặc định
+    if (!accounts || accounts.length === 0) return 0;
+    const defaultAcc = accounts.find((a) => a.isDefault) ?? accounts[0];
+    return typeof defaultAcc.availableBalance === 'number' ? defaultAcc.availableBalance : 0;
   }, [bankAccountsResource.data]);
 
-  // Các giá trị mặc định nếu API chưa trả về
-  const loanAmount = currentLoan ? Number(currentLoan.amount) : 10_000_000;
+  const investmentConstraints = constraintsResource.data;
+  const unitStep = investmentConstraints?.inMultiplesOf ?? 0;
+  const minimumInvestment = investmentConstraints?.minimum ?? 0;
+
+  const loanAmount = currentLoan ? Number(currentLoan.amount) : 0;
   const fundedAmount = currentLoan ? Number(currentLoan.fundedAmount || 0) : 0;
-  const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 15.0;
-  const termMonths = currentLoan ? currentLoan.termMonths : 12;
-  const purpose = currentLoan?.purpose || 'Vay tiêu dùng';
-  const borrowerName = currentLoan?.borrowerName || 'Người vay ẩn danh';
-  const loanCode = currentLoan ? `#${currentLoan.id.slice(-4).toUpperCase()}` : '#0020';
+  const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
+  const termMonths = currentLoan?.termMonths ?? 0;
+  const purpose = currentLoan?.purpose || '—';
+  const borrowerName = currentLoan?.borrowerName || '—';
+  const loanCode = currentLoan ? `#${currentLoan.id.slice(-4).toUpperCase()}` : '—';
 
   // Hạn mức và tiến độ gọi vốn
   const remainingLoanAmount = Math.max(0, loanAmount - fundedAmount);
   const maxAllowedAmount = Math.min(remainingLoanAmount, walletBalance);
-  const fundingPercent = Math.min(100, Math.round((fundedAmount / loanAmount) * 100));
+  const maxInvestableAmount = unitStep > 0
+    ? Math.floor(maxAllowedAmount / unitStep) * unitStep
+    : 0;
+  const maxInputAmount = maxInvestableAmount > 0
+    ? maxInvestableAmount
+    : 0;
+  const fundingPercent = loanAmount > 0
+    ? Math.min(100, Math.round((fundedAmount / loanAmount) * 100))
+    : 0;
 
-  // Chuyển đổi số tiền nhập sang number
+  useEffect(() => {
+    if (!currentLoan) return;
+
+    const defaultAmount = maxInputAmount;
+
+    // Khởi tạo lại khi đổi khoản vay. Nếu số dư/tiền còn lại giảm sau khi
+    if (initializedLoanId.current !== loanId) {
+      initializedLoanId.current = loanId ?? null;
+      setAmountText(formatVndNumber(defaultAmount));
+      return;
+    }
+
+    setAmountText((current) => {
+      const currentAmount = parseVndDigits(current);
+      return currentAmount > maxInputAmount
+        ? formatVndNumber(defaultAmount)
+        : current;
+    });
+  }, [currentLoan, loanId, maxInputAmount]);
+
   const numericAmount = useMemo(() => parseVndDigits(amountText), [amountText]);
 
   // Tính lợi nhuận ước tính (Cập nhật Real-time)
@@ -91,16 +117,18 @@ export function InvestAmountScreen() {
     return Math.round(numericAmount * (annualRate / 100) * (termMonths / 12));
   }, [numericAmount, annualRate, termMonths]);
 
-  // Kiểm tra tính hợp lệ & tạo thông báo lỗi/cảnh báo
   const validationError = useMemo(() => {
     if (!amountText || numericAmount === 0) {
       return null;
     }
-    if (numericAmount < UNIT_STEP) {
-      return `Số tiền đầu tư tối thiểu là ${formatVnd(UNIT_STEP)}`;
+    if (numericAmount < minimumInvestment) {
+      return `Investment minimum is ${formatVnd(minimumInvestment)} VND`;
     }
-    if (numericAmount % UNIT_STEP !== 0) {
-      return 'Số tiền đầu tư phải là bội số của 100.000 đ';
+    if (unitStep > 0 && numericAmount % unitStep !== 0) {
+      return `Investment amount must be a multiple of ${formatVnd(unitStep)} VND`;
+    }
+    if (unitStep <= 0) {
+      return 'Investment constraints are unavailable';
     }
     if (numericAmount > remainingLoanAmount) {
       return `Số tiền vượt quá số tiền kêu gọi còn lại (${formatVnd(remainingLoanAmount)})`;
@@ -109,47 +137,50 @@ export function InvestAmountScreen() {
       return `Số tiền vượt quá số dư ví khả dụng (${formatVnd(walletBalance)})`;
     }
     return null;
-  }, [amountText, numericAmount, remainingLoanAmount, walletBalance]);
+  }, [amountText, minimumInvestment, numericAmount, remainingLoanAmount, unitStep, walletBalance]);
 
-  const isValid = numericAmount >= UNIT_STEP && validationError === null;
+  const isValid = Boolean(
+    currentLoan &&
+      investmentConstraints &&
+      unitStep > 0 &&
+      numericAmount >= minimumInvestment &&
+      validationError === null,
+  );
 
-  // Xử lý thay đổi ô nhập số tiền
   const handleAmountChange = (text: string) => {
     const rawVal = parseVndDigits(text);
     if (rawVal === 0) {
       setAmountText('');
     } else {
-      setAmountText(formatVndNumber(rawVal));
+      const cappedValue = Math.min(rawVal, maxInputAmount);
+      setAmountText(formatVndNumber(cappedValue));
     }
   };
 
-  // Nút xóa nhanh text
   const handleClear = () => {
     setAmountText('');
   };
 
-  // Các nút chọn nhanh
   const handleAddQuick = (val: number) => {
     const current = parseVndDigits(amountText);
-    const next = Math.min(maxAllowedAmount, current + val);
+    const next = Math.min(maxInputAmount, current + val);
     setAmountText(formatVndNumber(next));
   };
 
   const handleSetMax = () => {
-    const maxAmountAligned = Math.floor(maxAllowedAmount / UNIT_STEP) * UNIT_STEP;
-    setAmountText(formatVndNumber(maxAmountAligned));
+    setAmountText(formatVndNumber(maxInputAmount));
   };
 
   const quickChips = [
-    { label: '+500.000', action: () => handleAddQuick(500_000) },
-    { label: '+1.000.000', action: () => handleAddQuick(1_000_000) },
-    { label: '+2.000.000', action: () => handleAddQuick(2_000_000) },
+    { label: `+${formatVnd(unitStep * 5)}`, action: () => handleAddQuick(unitStep * 5) },
+    { label: `+${formatVnd(unitStep * 10)}`, action: () => handleAddQuick(unitStep * 10) },
+    { label: `+${formatVnd(unitStep * 20)}`, action: () => handleAddQuick(unitStep * 20) },
     { label: 'Tối đa', action: handleSetMax },
   ];
 
   const handleContinue = () => {
-    if (!isValid) return;
-    const quantity = Math.max(1, Math.round(numericAmount / UNIT_STEP));
+    if (!isValid || unitStep <= 0) return;
+    const quantity = Math.max(1, Math.round(numericAmount / unitStep));
     router.push({
       pathname: '/(app)/investments/preview',
       params: {
@@ -184,12 +215,12 @@ export function InvestAmountScreen() {
               <View style={{ flex: 1, marginRight: 8 }}>
                 <AppText style={[styles.purposeLabel, { color: theme.foreground }]}>MỤC ĐÍCH VAY</AppText>
                 <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
-                  {purpose}
+                  {currentLoan?.purpose || '—'}
                 </AppText>
                 <View style={styles.borrowerRow}>
                   <UserRound color={theme.mutedForeground} size={10} />
                   <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
-                    Người vay: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{borrowerName}</AppText>
+                    Người vay: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{currentLoan?.borrowerName || '—'}</AppText>
                   </AppText>
                 </View>
               </View>
@@ -315,7 +346,9 @@ export function InvestAmountScreen() {
                 </View>
               ) : (
                 <AppText style={[styles.subLabel, { color: theme.mutedForeground }]}>
-                  Số tiền đầu tư phải là bội số của 100.000 đ
+                  {unitStep > 0
+                    ? `Số tiền đầu tư phải là bội số của ${formatVnd(unitStep)} đ`
+                    : 'Đang tải quy tắc số tiền đầu tư...'}
                 </AppText>
               )}
             </View>
@@ -368,7 +401,6 @@ export function InvestAmountScreen() {
             </View>
           </View>
 
-          {/* Nút Tiếp tục ngay dưới thẻ tóm tắt */}
           <AppButton
             disabled={!isValid}
             hitSlop={8}

@@ -131,6 +131,7 @@ function maskSecret(value: string) {
 }
 
 function validatePhoneNumber(phoneNumber: string) {
+  if (phoneNumber.includes('@')) return phoneNumber.trim();
   if (!isVietnamMobileNumber(phoneNumber)) throw new AuthError('INVALID_PHONE_NUMBER');
   return normalizePhoneNumber(phoneNumber);
 }

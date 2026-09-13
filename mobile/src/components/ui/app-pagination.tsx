@@ -39,7 +39,6 @@ export function AppPagination({
   const safeTotalPages = Math.max(1, totalPages || 1);
   const safeCurrentPage = Math.min(safeTotalPages, Math.max(1, currentPage || 1));
 
-  // Variant Mobile Stepper Pill (To bản, dễ bấm bằng ngón cái, chuẩn Mobile)
   if (variant === 'stepper') {
     if (safeTotalPages <= 1) {
       if (totalItems !== undefined && totalItems > 0) {
@@ -64,7 +63,6 @@ export function AppPagination({
     return (
       <View style={[styles.stepperWrapper, style]}>
         <View style={[styles.stepperCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          {/* Nút lùi trang */}
           <TouchableOpacity
             activeOpacity={0.7}
             disabled={safeCurrentPage === 1}
@@ -89,7 +87,6 @@ export function AppPagination({
             </AppText>
           </TouchableOpacity>
 
-          {/* Chỉ báo trang ở giữa */}
           <View
             style={[
               styles.stepperCenterInfo,
@@ -111,7 +108,6 @@ export function AppPagination({
             ) : null}
           </View>
 
-          {/* Nút tiến trang */}
           <TouchableOpacity
             activeOpacity={0.7}
             disabled={safeCurrentPage === safeTotalPages}
@@ -140,7 +136,6 @@ export function AppPagination({
     );
   }
 
-  // Variant Cũ: Các nút số 1 2 3 4
   const getPageNumbers = () => {
     if (safeTotalPages <= maxVisiblePages) {
       return Array.from({ length: safeTotalPages }, (_, i) => i + 1);
@@ -176,7 +171,6 @@ export function AppPagination({
 
   return (
     <View style={[styles.container, { borderTopColor: `${theme.border}30` }, style]}>
-      {/* Nút lùi trang */}
       <TouchableOpacity
         activeOpacity={0.7}
         disabled={safeCurrentPage === 1}
@@ -190,7 +184,6 @@ export function AppPagination({
         <ChevronLeft color={safeCurrentPage === 1 ? theme.mutedForeground : theme.foreground} size={14} />
       </TouchableOpacity>
 
-      {/* Danh sách các số trang */}
       <View style={styles.numbersRow}>
         {pages.map((item, index) => {
           if (item === '...') {
@@ -229,7 +222,6 @@ export function AppPagination({
         })}
       </View>
 
-      {/* Nút tiến trang */}
       <TouchableOpacity
         activeOpacity={0.7}
         disabled={safeCurrentPage === safeTotalPages}
@@ -247,7 +239,6 @@ export function AppPagination({
 }
 
 const styles = StyleSheet.create({
-  /* Mobile Stepper Pill Styles */
   stepperWrapper: {
     paddingHorizontal: 8,
     paddingTop: 12,
@@ -318,7 +309,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  /* All shown status */
   allShownWrap: {
     paddingVertical: 14,
     alignItems: 'center',
@@ -338,7 +328,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  /* Number Buttons (Legacy) */
   container: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -107,7 +107,6 @@ export function EkycIntroductionScreen() {
           subtitle="Nâng cấp giới hạn giao dịch lên 500 triệu/tháng"
           title="Xác thực danh tính"
         >
-          {/* Card 1: Quy trình xác thực eKYC */}
           <View style={[styles.infoCard, { backgroundColor: theme.input, borderColor: theme.border }]}>
             <View style={styles.infoCardHeader}>
               <Fingerprint color={theme.primary} size={18} />
@@ -122,7 +121,6 @@ export function EkycIntroductionScreen() {
             </AppText>
           </View>
 
-          {/* Card 2: CÁC BƯỚC THỰC HIỆN */}
           <EkycStepTimeline
             backDone={profile.backRemoteAvailable}
             backUri={profile.backDocumentUri}
@@ -132,7 +130,6 @@ export function EkycIntroductionScreen() {
             frontUri={profile.frontDocumentUri}
           />
 
-          {/* CTA Button matching image */}
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={async () => {
@@ -153,7 +150,6 @@ export function EkycIntroductionScreen() {
             </LinearGradient>
           </TouchableOpacity>
 
-          {/* Security note matching image */}
           <View style={styles.securityNote}>
             <ShieldCheck color={theme.mutedForeground} size={16} />
             <AppText color="mutedForeground" style={styles.securityNoteText} variant="caption">

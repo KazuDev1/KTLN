@@ -16,7 +16,6 @@ const CreditScoreSkeleton = () => {
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-        {/* Card 1 Skeleton */}
         <View style={{ backgroundColor: theme.input, borderColor: theme.border, borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, paddingTop: 14, paddingBottom: 16, width: '100%' }}>
           <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
             <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
@@ -51,7 +50,6 @@ const CreditScoreSkeleton = () => {
           </View>
         </View>
 
-        {/* Card 2 Skeleton */}
         <View style={{ backgroundColor: theme.input, borderColor: theme.border, borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, paddingTop: 14, paddingBottom: 16, width: '100%' }}>
           <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
             <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
@@ -106,7 +104,6 @@ export function CreditScoreScreen() {
         <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40, alignItems: 'center' }}>
           <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
 
-            {/* Card 1: Điểm tín dụng của bạn */}
             <View
               style={{
                 backgroundColor: theme.input,
@@ -119,7 +116,6 @@ export function CreditScoreScreen() {
                 width: '100%',
               }}
             >
-              {/* Header Row */}
               <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                   <View style={{ backgroundColor: theme.primary + '15', borderRadius: 10, marginRight: 12, padding: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -143,17 +139,14 @@ export function CreditScoreScreen() {
 
               <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, marginBottom: 8 }} />
 
-              {/* Score Gauge Component */}
               <CreditScoreGauge
                 score={data.score}
                 minScore={data.minScore}
                 maxScore={data.maxScore}
               />
 
-              {/* Divider Line above Limit Info */}
               <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, marginTop: 8, marginBottom: 12 }} />
 
-              {/* Limit Info */}
               <View style={{ gap: 12 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <AppText color="mutedForeground" style={{ fontSize: 12 }}>{t('creditScore.currentLimit' as any)}</AppText>
@@ -171,7 +164,6 @@ export function CreditScoreScreen() {
               </View>
             </View>
 
-            {/* Card 2: Mục tiêu tiếp theo */}
             {data.nextBand ? (
               <View
                 style={{

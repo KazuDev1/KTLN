@@ -191,7 +191,6 @@ export function LoanPreviewScreen() {
               />
             }
           >
-            {/* THÔNG TIN KHOẢN VAY */}
             <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '700', marginTop: 6, marginBottom: 4 }} variant="caption">
               {t('finance.loanPreview.loanInfoSection')}
             </AppText>
@@ -246,7 +245,6 @@ export function LoanPreviewScreen() {
 
             <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed', marginVertical: 8 }} />
 
-            {/* CHI PHÍ DỰ KIẾN */}
             <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '700', marginBottom: 4 }} variant="caption">
               {t('finance.loanPreview.estimatedCostSection')}
             </AppText>
@@ -288,7 +286,6 @@ export function LoanPreviewScreen() {
             }
           >
             <>
-                {/* Table Header */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border, marginBottom: 2 }}>
                   <AppText color="mutedForeground" style={{ width: 36, fontSize: typography.fontSize.xs, fontWeight: '700' }} variant="caption">
                     KỲ
@@ -307,7 +304,6 @@ export function LoanPreviewScreen() {
                   </AppText>
                 </View>
 
-                {/* Table Rows */}
                 {preview.installments.map((inst, idx) => (
                   <View key={idx}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>

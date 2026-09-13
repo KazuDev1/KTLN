@@ -159,6 +159,11 @@ export interface StaffLoanDisbursementSummary {
   startedAt: Date | null;
   disbursedAt: Date | null;
   failureCode: string | null;
+  orchestrationStatus: string | null;
+  orchestrationStep: string | null;
+  orchestrationAttemptAt: Date | null;
+  orchestrationRetryCount: number;
+  orchestrationFailureCode: string | null;
   canApprove: boolean;
   canRetry: boolean;
   guards: {

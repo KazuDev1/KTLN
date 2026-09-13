@@ -19,6 +19,8 @@ export const ErrorCode = {
   REGISTRATION_ALREADY_IN_PROGRESS: 'REGISTRATION_ALREADY_IN_PROGRESS',
   REGISTRATION_PROVISIONING_FAILED: 'REGISTRATION_PROVISIONING_FAILED',
   PASSWORD_RESET_UNAVAILABLE: 'PASSWORD_RESET_UNAVAILABLE',
+  IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
+  RATE_LIMITED: 'RATE_LIMITED',
   PASSWORD_CHANGE_UNAVAILABLE: 'PASSWORD_CHANGE_UNAVAILABLE',
   SMART_OTP_ALREADY_ACTIVE: 'SMART_OTP_ALREADY_ACTIVE',
   SMART_OTP_ACTIVATION_IN_PROGRESS: 'SMART_OTP_ACTIVATION_IN_PROGRESS',
@@ -28,6 +30,9 @@ export const ErrorCode = {
   SMART_OTP_REPLAYED: 'SMART_OTP_REPLAYED',
   SMART_OTP_UNAVAILABLE: 'SMART_OTP_UNAVAILABLE',
   SMART_OTP_LOCKED: 'SMART_OTP_LOCKED',
+  TRANSACTION_PIN_NOT_CONFIGURED: 'TRANSACTION_PIN_NOT_CONFIGURED',
+  TRANSACTION_PIN_INVALID: 'TRANSACTION_PIN_INVALID',
+  TRANSACTION_PIN_LOCKED: 'TRANSACTION_PIN_LOCKED',
   BIOMETRIC_LOGIN_UNAVAILABLE: 'BIOMETRIC_LOGIN_UNAVAILABLE',
   DEV_ADMIN_LOGIN_DISABLED: 'DEV_ADMIN_LOGIN_DISABLED',
   INVALID_TOKEN: 'INVALID_TOKEN',
@@ -74,6 +79,7 @@ export const ErrorCode = {
   INVALID_LOAN_TERMS: 'INVALID_LOAN_TERMS',
   CREDIT_SCORE_INVALID: 'CREDIT_SCORE_INVALID',
   LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT: 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT',
+  LOAN_AMOUNT_NOT_MULTIPLE: 'LOAN_AMOUNT_NOT_MULTIPLE',
   ELIGIBILITY_CHANGED: 'ELIGIBILITY_CHANGED',
   PRODUCT_UNAVAILABLE: 'PRODUCT_UNAVAILABLE',
   LOAN_PRODUCT_PURPOSE_UNMAPPED: 'LOAN_PRODUCT_PURPOSE_UNMAPPED',
@@ -250,8 +256,18 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   ),
   PASSWORD_RESET_UNAVAILABLE: definition(
     ErrorCode.PASSWORD_RESET_UNAVAILABLE,
-    'Tài khoản chưa được đồng bộ với Keycloak',
+    'Dịch vụ đặt lại mật khẩu hiện không khả dụng',
     HttpStatus.SERVICE_UNAVAILABLE,
+  ),
+  IDEMPOTENCY_CONFLICT: definition(
+    ErrorCode.IDEMPOTENCY_CONFLICT,
+    'Idempotency key đã được sử dụng cho một giao dịch khác',
+    HttpStatus.CONFLICT,
+  ),
+  RATE_LIMITED: definition(
+    ErrorCode.RATE_LIMITED,
+    'Bạn đã thực hiện quá nhiều yêu cầu. Vui lòng thử lại sau.',
+    HttpStatus.TOO_MANY_REQUESTS,
   ),
   PASSWORD_CHANGE_UNAVAILABLE: definition(
     ErrorCode.PASSWORD_CHANGE_UNAVAILABLE,
@@ -296,6 +312,21 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   SMART_OTP_LOCKED: definition(
     ErrorCode.SMART_OTP_LOCKED,
     'Smart OTP is locked.',
+    HttpStatus.TOO_MANY_REQUESTS,
+  ),
+  TRANSACTION_PIN_NOT_CONFIGURED: definition(
+    ErrorCode.TRANSACTION_PIN_NOT_CONFIGURED,
+    'Transaction PIN is not configured',
+    HttpStatus.BAD_REQUEST,
+  ),
+  TRANSACTION_PIN_INVALID: definition(
+    ErrorCode.TRANSACTION_PIN_INVALID,
+    'Invalid transaction PIN',
+    HttpStatus.UNAUTHORIZED,
+  ),
+  TRANSACTION_PIN_LOCKED: definition(
+    ErrorCode.TRANSACTION_PIN_LOCKED,
+    'Transaction PIN is temporarily locked',
     HttpStatus.TOO_MANY_REQUESTS,
   ),
   BIOMETRIC_LOGIN_UNAVAILABLE: definition(
@@ -521,6 +552,11 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT: definition(
     ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT,
     'Loan amount exceeds the current P2P Credit Score limit.',
+    HttpStatus.BAD_REQUEST,
+  ),
+  LOAN_AMOUNT_NOT_MULTIPLE: definition(
+    ErrorCode.LOAN_AMOUNT_NOT_MULTIPLE,
+    'Loan amount must be a multiple of the product principal step.',
     HttpStatus.BAD_REQUEST,
   ),
   ELIGIBILITY_CHANGED: definition(

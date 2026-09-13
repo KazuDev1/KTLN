@@ -31,8 +31,6 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 
-const UNIT_AMOUNT = 100000; // 100.000 VNĐ / phần
-
 export function InvestConfirmationScreen() {
   const router = useRouter();
   const {
@@ -50,15 +48,18 @@ export function InvestConfirmationScreen() {
   }>();
 
   const theme = useTheme();
+  const constraintsResource = useFinanceResource(
+    useCallback(() => financeApi.investmentConstraints(), []),
+  );
+  const unitAmount = constraintsResource.data?.inMultiplesOf ?? 0;
 
   const investmentAmount = amountParam
     ? Math.max(0, Number(amountParam))
-    : quantityParam
-      ? Math.max(0, Number(quantityParam)) * UNIT_AMOUNT
+    : quantityParam && unitAmount > 0
+      ? Math.max(0, Number(quantityParam)) * unitAmount
       : 0;
-  const quantity = Math.max(0, Math.round(investmentAmount / UNIT_AMOUNT));
+  const quantity = unitAmount > 0 ? Math.max(0, Math.round(investmentAmount / unitAmount)) : 0;
 
-  // Lấy dữ liệu khoản vay từ API
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
   const currentLoan = useMemo(() => {
     return resource.data?.find((item) => item.id === loanId) ?? null;
@@ -69,10 +70,8 @@ export function InvestConfirmationScreen() {
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
   const termMonths = currentLoan?.termMonths ?? 0;
 
-  // Tỉ lệ góp vốn
   const shareRatio = totalLoanPrincipal > 0 ? investmentAmount / totalLoanPrincipal : 1;
 
-  // Tính tổng nhận dự kiến (Gốc + Lãi theo dư nợ giảm dần)
   const totalExpectedIncome = useMemo(() => {
     const n = termMonths;
     const r = annualRate / 100 / 12;
@@ -105,15 +104,12 @@ export function InvestConfirmationScreen() {
     return investmentAmount + totalInvestorProfit;
   }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio]);
 
-  // Đồng ý điều khoản
   const [agreed, setAgreed] = useState<boolean>(true);
 
-  // Modal 1: Nhập mã PIN
   const [pin, setPin] = useState<string>('');
   const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
   const pinInputRef = useRef<TextInput>(null);
 
-  // Modal 2: Xác thực Smart OTP
   const [smartOtp, setSmartOtp] = useState<string>('');
   const [otpModalVisible, setOtpModalVisible] = useState<boolean>(false);
   const [otpTimer, setOtpTimer] = useState<number>(30);
@@ -121,7 +117,6 @@ export function InvestConfirmationScreen() {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const otpInputRef = useRef<TextInput>(null);
 
-  // Bộ đếm ngược 30s cho Smart OTP
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
     if (otpModalVisible && otpTimer > 0) {
@@ -140,7 +135,6 @@ export function InvestConfirmationScreen() {
     return () => clearTimeout(timeout);
   }, [otpModalVisible]);
 
-  // Chiều cao bàn phím để đẩy modal PIN lên trên bàn phím
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
 
   useEffect(() => {
@@ -164,7 +158,6 @@ export function InvestConfirmationScreen() {
     };
   }, []);
 
-  // Tự động kích hoạt bàn phím số ngay khi mở modal PIN
   useEffect(() => {
     if (pinModalVisible) {
       const t0 = setTimeout(() => pinInputRef.current?.focus(), 80);
@@ -180,14 +173,12 @@ export function InvestConfirmationScreen() {
     }
   }, [pinModalVisible]);
 
-  // Đóng modal PIN & ẩn bàn phím
   const handleClosePinModal = () => {
     Keyboard.dismiss();
     setPinModalVisible(false);
     setKeyboardHeight(0);
   };
 
-  // Nhấn nút Xác nhận đầu tư -> Mở modal PIN và tự động mở bàn phím số
   const handleConfirmPress = () => {
     if (!agreed) {
       Alert.alert('Chưa đồng ý điều khoản', 'Vui lòng đọc và đồng ý với Điều khoản đầu tư & Chính sách bảo mật.');
@@ -204,7 +195,6 @@ export function InvestConfirmationScreen() {
     }, 120);
   };
 
-  // Xử lý nhập PIN (6 số)
   const handlePinChange = (val: string) => {
     const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
     setPin(cleaned);
@@ -240,11 +230,13 @@ export function InvestConfirmationScreen() {
         loanId,
         investmentAmount,
         smartOtp,
+        pin,
         'SMART_OTP',
         sourceSavingsAccountId,
         idempotencyKey,
       );
 
+      setPin('');
       setOtpModalVisible(false);
       router.replace({
         pathname: '/(app)/investments/contract',
@@ -266,7 +258,6 @@ export function InvestConfirmationScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* Header Gradient đồng bộ hệ thống */}
       <GradientHeader
         onBack={() => router.back()}
         subtitle="Bước 4/4 · Kiểm tra & ký số Smart OTP"
@@ -274,13 +265,11 @@ export function InvestConfirmationScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Thẻ tóm tắt đầu tư */}
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText style={[styles.cardHeading, { color: theme.foreground }]}>
             Thông tin đầu tư
           </AppText>
 
-          {/* Dòng 1: Khoản vay */}
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
               Khoản vay
@@ -293,17 +282,15 @@ export function InvestConfirmationScreen() {
             </AppText>
           </View>
 
-          {/* Dòng 2: Số phần */}
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
               Quy mô
             </AppText>
             <AppText style={[styles.infoValue, { color: theme.foreground }]}>
-              {quantity} phần (500.000 đ/phần)
+              {quantity} phần ({formatVnd(unitAmount)}/phần)
             </AppText>
           </View>
 
-          {/* Dòng 3: Hệ số lãi suất */}
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
               Lãi suất năm
@@ -313,7 +300,6 @@ export function InvestConfirmationScreen() {
             </AppText>
           </View>
 
-          {/* Dòng 4: Tổng nhận dự kiến */}
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
               Tổng nhận dự kiến
@@ -323,10 +309,8 @@ export function InvestConfirmationScreen() {
             </AppText>
           </View>
 
-          {/* Đường phân cách */}
           <View style={[styles.cardDivider, { backgroundColor: `${theme.border}50` }]} />
 
-          {/* Dòng 5: TỔNG THANH TOÁN */}
           <View style={styles.totalRow}>
             <AppText style={[styles.totalLabel, { color: theme.mutedForeground }]}>
               TỔNG THANH TOÁN
@@ -337,7 +321,6 @@ export function InvestConfirmationScreen() {
           </View>
         </View>
 
-        {/* Checkbox điều khoản */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => setAgreed((prev) => !prev)}
@@ -368,7 +351,6 @@ export function InvestConfirmationScreen() {
           </AppText>
         </TouchableOpacity>
 
-        {/* Nút Xác nhận đầu tư ngay bên dưới */}
         <TouchableOpacity
           activeOpacity={0.8}
           disabled={!agreed}
@@ -382,7 +364,6 @@ export function InvestConfirmationScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Modal 1: Nhập mã PIN (Bottom Sheet được đẩy lên trên bàn phím) */}
       <Modal
         animationType="slide"
         onRequestClose={handleClosePinModal}
@@ -400,19 +381,16 @@ export function InvestConfirmationScreen() {
             keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
           ]}
         >
-          {/* Chạm nền để đóng modal */}
           <Pressable
             onPress={handleClosePinModal}
             style={StyleSheet.absoluteFill}
           />
 
           <View style={[styles.pinSheetCard, { backgroundColor: theme.surface, zIndex: 10, elevation: 10 }]}>
-            {/* Thanh grabber trên cùng */}
             <View style={styles.sheetHandleWrap}>
               <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
             </View>
 
-            {/* Tiêu đề & nút đóng X */}
             <View style={styles.sheetTitleRow}>
               <View style={{ width: 24 }} />
               <AppText style={[styles.sheetTitle, { color: theme.foreground }]}>
@@ -431,14 +409,12 @@ export function InvestConfirmationScreen() {
               Nhập mã PIN để xác nhận đầu tư
             </AppText>
 
-            {/* Biểu tượng khiên khóa ở giữa */}
             <View style={styles.pinShieldWrap}>
               <View style={[styles.pinShieldIconBox, { backgroundColor: theme.input }]}>
                 <LockKeyhole color={theme.foreground} size={22} />
               </View>
             </View>
 
-            {/* 6 ô vuông nhập PIN kèm TextInput thực tế phủ toàn bộ */}
             <View style={styles.pinBoxesContainer}>
               <View pointerEvents="none" style={styles.pinBoxesRow}>
                 {[0, 1, 2, 3, 4, 5].map((index) => {
@@ -463,7 +439,6 @@ export function InvestConfirmationScreen() {
                 })}
               </View>
 
-              {/* TextInput thực tế phủ lên toàn bộ 6 ô để nhận sự kiện chạm native */}
               <TextInput
                 autoFocus
                 caretHidden
@@ -478,7 +453,6 @@ export function InvestConfirmationScreen() {
               />
             </View>
 
-            {/* Quên mã PIN & Hướng dẫn */}
             <TouchableOpacity
               onPress={() =>
                 Alert.alert(
@@ -500,7 +474,6 @@ export function InvestConfirmationScreen() {
         </View>
       </Modal>
 
-      {/* Modal 2: Xác thực Smart OTP (Center Dialog Card) */}
       <Modal
         animationType="fade"
         onRequestClose={() => setOtpModalVisible(false)}
@@ -528,7 +501,6 @@ export function InvestConfirmationScreen() {
               style={styles.otpModalScroll}
             >
               <Pressable style={[styles.otpCard, { backgroundColor: theme.surface }]}>
-            {/* Header màu brand */}
             <View style={[styles.otpHeaderBar, { backgroundColor: theme.primary }]}>
               <View style={styles.otpHeaderLeft}>
                 <View style={styles.otpShieldBox}>
@@ -544,7 +516,6 @@ export function InvestConfirmationScreen() {
                 </View>
               </View>
 
-              {/* Vòng tròn đếm ngược */}
               <View style={styles.otpTimerBadge}>
                 <AppText style={styles.otpTimerBadgeText}>
                   {otpTimer}
@@ -552,9 +523,7 @@ export function InvestConfirmationScreen() {
               </View>
             </View>
 
-            {/* Thân card */}
             <View style={styles.otpBody}>
-              {/* Chip: chờ người dùng nhập mã OTP thật */}
               <View style={[styles.autoFillPill, { backgroundColor: theme.input }]}>
                 <Zap color={theme.foreground} size={13} />
                 <AppText style={[styles.autoFillText, { color: theme.foreground }]}>
@@ -581,7 +550,6 @@ export function InvestConfirmationScreen() {
                 value={smartOtp}
               />
 
-              {/* 6 ô hiển thị mã OTP */}
               <View style={styles.otpDigitsRow}>
                 {Array.from({ length: 6 }, (_, idx) => smartOtp[idx] ?? '').map((digit, idx) => (
                   <View
@@ -601,7 +569,6 @@ export function InvestConfirmationScreen() {
                 ))}
               </View>
 
-              {/* Thanh progress bar đếm ngược */}
               <View style={[styles.otpProgressTrack, { backgroundColor: theme.border }]}>
                 <View
                   style={[
@@ -624,7 +591,6 @@ export function InvestConfirmationScreen() {
                 </AppText>
               ) : null}
 
-              {/* 2 nút Hủy và Xác nhận */}
               <View style={styles.otpActionButtons}>
                 <TouchableOpacity
                   onPress={() => setOtpModalVisible(false)}
@@ -709,7 +675,6 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
 
-  /* Summary Card */
   summaryCard: {
     borderRadius: 12,
     borderWidth: 1,
@@ -764,7 +729,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
 
-  /* Agreement */
   agreementRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -810,7 +774,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
 
-  /* Modal 1: Bottom Sheet PIN */
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -914,7 +877,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
 
-  /* Modal 2: Center Dialog Smart OTP */
   otpKeyboardAvoidingView: {
     flex: 1,
   },

@@ -1070,7 +1070,6 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
       data.loan.interestCalculationMethod)
     : 'Theo l\u1ecbch tr\u1ea3 n\u1ee3 t\u1ea1i Ph\u1ee5 l\u1ee5c A';
 
-  // ── Quốc hiệu & Tiêu ngữ ────────────────────────────────────────
   layout.centerText(
     'C\u1ed8NG H\u00d2A X\u00c3 H\u1ed8I CH\u1ee6 NGH\u0128A VI\u1ec6T NAM',
     12.5,
@@ -1086,7 +1085,6 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   layout.gap(22);
 
-  // ── Tiêu đề ─────────────────────────────────────────────────────
   layout.centerText(
     data.finalAgreement
       ? 'H\u1ee2P \u0110\u1ed2NG KHO\u1ea2N VAY'
@@ -1110,7 +1108,6 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   layout.gap(10);
 
-  // ── Các bên ─────────────────────────────────────────────────────
   layout.section('B\u00caN CHO VAY (B\u00caN A)', 'I');
   layout.partyFormLine([
     { label: '\u00d4ng/b\u00e0 ', value: null },
@@ -1171,7 +1168,6 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   layout.gap(8);
 
-  // ── Điều khoản ──────────────────────────────────────────────────
   layout.clause(
     1,
     '\u0110\u1ed0I T\u01af\u1ee2NG C\u1ee6A H\u1ee2P \u0110\u1ed2NG',
@@ -1270,7 +1266,6 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   layout.gap(10);
 
-  // ── Ghi chú ─────────────────────────────────────────────────────
   layout.text('GHI CH\u00da:', LEFT, 9, { bold: true, color: MUTED });
   layout.text(
     '(1) H\u00ecnh th\u1ee9c vay ho\u1eb7c tr\u1ea3 l\u00e3i c\u00f3 th\u1ec3 b\u1eb1ng ti\u1ec1n m\u1eb7t ho\u1eb7c chuy\u1ec3n kho\u1ea3n. N\u1ebfu b\u1eb1ng chuy\u1ec3n kho\u1ea3n th\u00ec n\u00eau r\u00f5 s\u1ed1 t\u00e0i kho\u1ea3n, ng\u00e2n h\u00e0ng v\u00e0 t\u00ean ch\u1ee7 t\u00e0i kho\u1ea3n.',
@@ -1279,11 +1274,9 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     { color: MUTED },
   );
 
-  // ── Chữ ký hai bên ─────────────────────────────────────────────
   layout.signatureBlock(data);
   layout.finalAcceptanceSection(data);
 
-  // ── Phụ lục A: chi phí & lịch trả nợ ───────────────────────────
   layout.section(
     'PH\u1ee4 L\u1ee4C A: TH\u00d4NG TIN KHO\u1ea2N VAY V\u00c0 L\u1ecaCH TR\u1ea2 N\u1ee2 D\u1ef0 KI\u1ebeN',
   );
@@ -1330,7 +1323,6 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     [30, 91, 91, 91, 91, 91],
   );
 
-  // ── Phụ lục B: tài liệu chứng minh ─────────────────────────────
   layout.section(
     'PH\u1ee4 L\u1ee4C B: T\u00c0I LI\u1ec6U CH\u1ee8NG MINH M\u1ee4C \u0110\u00cdCH VAY',
   );
@@ -1357,7 +1349,6 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   }
   layout.gap(6);
 
-  // ── Metadata (visually secondary) ─────────────────────────────
   layout.text('TH\u00d4NG TIN X\u00c1C TH\u1ef0C T\u00c0I LI\u1ec6U', LEFT, 8, {
     bold: true,
     color: MUTED,

@@ -120,7 +120,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
   return (
     <View style={styles.outerContainer}>
       <View style={styles.gaugeWrapper}>
-        {/* Layer 1 & 2: SVG Arc Layer & Marker Layer */}
         <Svg
           height="100%"
           viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
@@ -134,7 +133,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             </LinearGradient>
           </Defs>
 
-          {/* Background Track Arc */}
           <Path
             d={arcPath}
             fill="none"
@@ -143,7 +141,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             strokeWidth={strokeWidth}
           />
 
-          {/* Active Progress Arc */}
           <AnimatedPath
             d={arcPath}
             fill="none"
@@ -157,7 +154,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             strokeWidth={strokeWidth}
           />
 
-          {/* Marker Circle Dot on Arc */}
           <Circle
             cx={indicatorPos.x}
             cy={indicatorPos.y}
@@ -168,7 +164,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
           />
         </Svg>
 
-        {/* Layer 3: Center Overlay Content */}
         <View style={styles.centerContentOverlay}>
           <AppText style={styles.subTitleText}>
             ĐIỂM HIỆN TẠI
@@ -183,7 +178,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
           </View>
         </View>
 
-        {/* Layer 4: Min / Max Endpoints Labels (Spaced Below Arc Tips) */}
         <View style={styles.minMaxOverlay}>
           <AppText style={styles.minMaxLabel}>
             {minScore}

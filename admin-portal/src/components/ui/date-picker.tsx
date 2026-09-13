@@ -28,7 +28,6 @@ export function AdminDatePicker({
   className,
   disabled = false,
 }: DatePickerProps) {
-  // Parse the incoming yyyy-MM-dd string into a Date object for the calendar
   const date = React.useMemo(() => {
     if (!value) return undefined;
     const parsed = parse(value, "yyyy-MM-dd", new Date());

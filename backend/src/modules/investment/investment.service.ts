@@ -13,6 +13,7 @@ import { User } from '@modules/users/schemas/user.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import { CreateInvestmentDto } from './dto/create-investment.dto';
 import type { InvestmentStaffQueryDto } from './dto/investment-staff-query.dto';
+import type { InvestmentListQueryDto, InvestmentListResponse } from './dto/investment-list-query.dto';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { FineractService } from '@modules/fineract/fineract.service';
 import { AppException } from '@common/exceptions/app.exception';
@@ -23,8 +24,10 @@ import { LoanService } from '@modules/loan/loan.service';
 import { ContractService } from '@modules/contract/contract.service';
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { InvestorAcceptance } from './schemas/investor-acceptance.schema';
+import { Payment } from '@modules/payment/schemas/payment.schema';
 import { createHash } from 'crypto';
 import { generateCanonicalId } from '@common/utils/id-generator';
+import { assertValidInvestmentAmount } from './investment.policy';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -44,6 +47,7 @@ export class InvestmentService {
     private readonly investments: Model<Investment>,
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
     @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(Payment.name) private readonly payments: Model<Payment>,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     private readonly transactions: TransactionManagerService,
     private readonly fineract: FineractService,
@@ -199,25 +203,221 @@ export class InvestmentService {
     };
   }
 
-  async listMine(investorId: string) {
-    const investments = await this.investments
-      .find({ investorId })
-      .sort({ createdAt: -1 })
-      .exec();
+  async listMine(investorId: string, query?: InvestmentListQueryDto): Promise<any> {
+    const hasPagination = Boolean(query && Object.keys(query).length > 0);
+    const page = Math.max(1, Number(query?.page ?? 1));
+    const limit = Math.min(50, Math.max(1, Number(query?.limit ?? 20)));
+    const filter = {
+      investorId,
+      ...(query?.status ? { status: query.status } : {}),
+    };
+    const sortBy = query?.sortBy ?? 'createdAt';
+    const sortOrder = query?.sortOrder === 'asc' ? 1 : -1;
+    let investmentsQuery = this.investments
+      .find(filter)
+      .sort({ [sortBy]: sortOrder, id: 1 });
+    if (hasPagination) {
+      investmentsQuery = investmentsQuery.skip((page - 1) * limit).limit(limit);
+    }
+    const [investments, totalItems] = await Promise.all([
+      investmentsQuery.exec(),
+      hasPagination
+        ? this.investments.countDocuments(filter).exec()
+        : Promise.resolve(0),
+    ]);
     const loans = await this.loans
       .find({ id: { $in: investments.map((item) => item.loanId) } })
+      .select(
+        'id referenceCode borrowerId amount fundedAmount outstandingPrincipal termMonths loanProductId annualInterestRate currency purpose status createdAt updatedAt acceptedInterestRatePerPeriod acceptedPlatformFee productInterestRateFrequencyType productAmortizationType productInterestType productRepaymentEvery productRepaymentFrequencyType expectedNumberOfRepayments actualDisbursementDate aiRiskScore aiRiskLevel aiProbabilityOfDefault aiRecommendation acceptedRepaymentPreview -_id',
+      )
       .exec();
-    const byId = new Map(loans.map((loan) => [loan.id, loan.toJSON()]));
-    return investments.map((investment) => ({
-      ...investment.toJSON(),
-      loan: byId.get(investment.loanId) ?? null,
-    }));
+    const borrowerIds = [...new Set(loans.map((loan) => loan.borrowerId))];
+    const borrowers = borrowerIds.length
+      ? await this.users.find({ id: { $in: borrowerIds } }).select('id fullName').lean().exec()
+      : [];
+    const borrowerMap = new Map(borrowers.map((borrower) => [borrower.id, borrower.fullName]));
+    const byId = new Map(
+      loans.map((loan) => {
+        const publicLoan = loan.toJSON() as Record<string, any>;
+        delete publicLoan._id;
+        delete publicLoan.borrowerId;
+        return [
+          loan.id,
+          {
+            ...publicLoan,
+            id: loan.id,
+            amount: this.money(loan.amount),
+            fundedAmount: this.money(loan.fundedAmount),
+            borrowerName: borrowerMap.get(loan.borrowerId) ?? null,
+          },
+        ];
+      }),
+    );
+    const returns = investments.length
+      ? await this.payments
+          .find({
+            investmentId: { $in: investments.map((item) => item.id) },
+            status: 'COMPLETED',
+            type: 'INVESTOR_RETURN',
+            userId: investorId,
+          })
+          .sort({ createdAt: 1, id: 1 })
+          .exec()
+      : [];
+    const returnsByInvestment = new Map<string, Payment[]>();
+    for (const repayment of returns) {
+      const list = returnsByInvestment.get(repayment.investmentId ?? '') ?? [];
+      list.push(repayment);
+      returnsByInvestment.set(repayment.investmentId ?? '', list);
+    }
+
+    const items = investments.map((investment) => {
+      const loan = byId.get(investment.loanId) ?? null;
+      const repaymentItems = returnsByInvestment.get(investment.id) ?? [];
+      const investedPrincipal = this.money(investment.amount);
+      const principalReturned = repaymentItems.reduce(
+        (total, item) => total + this.money(item.principalAmount),
+        0,
+      );
+      const interestReceived = repaymentItems.reduce(
+        (total, item) => total + this.money(item.interestAmount),
+        0,
+      );
+      const totalReceived = repaymentItems.reduce(
+        (total, item) => total + this.money(item.amount),
+        0,
+      );
+      const loanAmount = this.money(loan?.amount);
+      const expectedInterestTotal = this.money(
+        loan?.acceptedRepaymentPreview?.totalInterest,
+      );
+      const expectedInterest =
+        loanAmount > 0
+          ? Math.round((expectedInterestTotal * investedPrincipal) / loanAmount)
+          : undefined;
+      const disbursementDate = loan?.actualDisbursementDate ?? null;
+      const maturityDate = disbursementDate
+        ? this.addMonths(
+            new Date(disbursementDate),
+            Number(loan?.termMonths ?? 0),
+          )
+        : null;
+
+      return {
+        acceptedAt: investment.acceptedAt,
+        amount: investment.amount.toString(),
+        contractStatus: investment.contractStatus ?? null,
+        createdAt: investment.createdAt,
+        disbursementDate,
+        expectedInterest,
+        fundingDate: investment.acceptedAt ?? investment.createdAt,
+        interestReceived,
+        investedPrincipal,
+        id: investment.id,
+        investorAcceptanceId: investment.investorAcceptanceId,
+        loanId: investment.loanId,
+        loanOfferHash: investment.loanOfferHash,
+        loanOfferId: investment.loanOfferId,
+        loanOfferVersion: investment.loanOfferVersion,
+        loan,
+        maturityDate,
+        outstandingPrincipal: Math.max(
+          0,
+          investedPrincipal - principalReturned,
+        ),
+        principalReturned,
+        repayments: repaymentItems.map((item) => ({
+          borrowerRepaymentId: item.borrowerRepaymentId,
+          completedAt: item.completedAt,
+          createdAt: item.createdAt,
+          fineractRepaymentTransactionId: item.fineractRepaymentTransactionId,
+          feeAmount: this.money(item.feeAmount),
+          id: item.id,
+          interestAmount: this.money(item.interestAmount),
+          penaltyAmount: this.money(item.penaltyAmount),
+          principalAmount: this.money(item.principalAmount),
+          status: item.status,
+          totalAmount: this.money(item.amount),
+        })),
+        referenceCode: investment.referenceCode,
+        signatureMethod: investment.signatureMethod ?? null,
+        signedAt: investment.signedAt,
+        status: investment.status,
+        totalReceived,
+        updatedAt: investment.updatedAt,
+      };
+    });
+    if (!hasPagination) return items;
+    const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+    const response: InvestmentListResponse = {
+      items,
+      pagination: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
+    return response;
+  }
+
+  async summary(investorId: string) {
+    const investments = await this.listMine(investorId);
+    const activeStatuses = new Set(['PENDING', 'CONFIRMED', 'ACTIVE']);
+    const currentInvestments = investments.filter((item) =>
+      activeStatuses.has(item.status),
+    );
+    return {
+      activeInvestments: currentInvestments.length,
+      activePrincipal: currentInvestments.reduce(
+        (total, item) => total + item.outstandingPrincipal,
+        0,
+      ),
+      completedInvestments: investments.filter(
+        (item) => item.status === 'COMPLETED',
+      ).length,
+      interestEarned: investments.reduce(
+        (total, item) => total + item.interestReceived,
+        0,
+      ),
+      principalReturned: investments.reduce(
+        (total, item) => total + item.principalReturned,
+        0,
+      ),
+      totalInvested: investments
+        .filter(
+          (item) => !['FAILED', 'CANCELLED', 'REFUNDED'].includes(item.status),
+        )
+        .reduce((total, item) => total + item.investedPrincipal, 0),
+      totalReceived: investments.reduce(
+        (total, item) => total + item.totalReceived,
+        0,
+      ),
+    };
+  }
+
+  private money(value: unknown): number {
+    if (value === null || value === undefined) return 0;
+    const amount = Number(
+      (value as { toString?: () => string })?.toString?.() ?? value,
+    );
+    return Number.isSafeInteger(amount) && amount >= 0 ? amount : 0;
+  }
+
+  private addMonths(date: Date, months: number): string | null {
+    if (!Number.isSafeInteger(months) || months <= 0) return null;
+    const result = new Date(date);
+    result.setMonth(result.getMonth() + months);
+    return result.toISOString();
   }
 
   async create(investorId: string, loanId: string, input: CreateInvestmentDto) {
     if (!this.financialMovements || !this.banking) {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
+    assertValidInvestmentAmount(input.amount);
 
     const initialLoan = await this.loans.findOne({ id: loanId }).exec();
     if (!initialLoan) {
@@ -717,12 +917,63 @@ export class InvestmentService {
     }
   }
 
-  private async orchestrateIfFullyFunded(finalized: {
+  async retryFundedOrchestration(loanId: string, actorUserId: string) {
+    const loan = await this.loans
+      .findOne({ id: loanId, status: 'FUNDED' })
+      .exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
+    const investment = await this.investments
+      .findOne({ loanId, status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] } })
+      .sort({ createdAt: 1, id: 1 })
+      .exec();
+    if (!investment) throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
+    await this.orchestrateIfFullyFunded(
+      { investment, loanId, loanStatus: 'FUNDED' },
+      actorUserId,
+    );
+    return this.loans.findOne({ id: loanId }).exec();
+  }
+
+  private async orchestrateIfFullyFunded(
+    finalized: {
     investment: Investment;
     loanId: string;
     loanStatus?: string;
-  }) {
+    },
+    actorUserId = 'SYSTEM',
+  ) {
     if (finalized.loanStatus === 'FUNDED' && this.loanService) {
+      const claimed = await this.loans
+        .findOneAndUpdate(
+          {
+            id: finalized.loanId,
+            status: 'FUNDED',
+            $or: [
+              { fundedOrchestrationStatus: null },
+              { fundedOrchestrationStatus: 'PENDING' },
+              { fundedOrchestrationStatus: 'FAILED' },
+              { fundedOrchestrationStatus: 'RECONCILIATION_REQUIRED' },
+              {
+                fundedOrchestrationStatus: 'PROCESSING',
+                fundedOrchestrationAttemptAt: {
+                  $lt: new Date(Date.now() - 60_000),
+                },
+              },
+            ],
+          },
+          {
+            $set: {
+              fundedOrchestrationAttemptAt: new Date(),
+              fundedOrchestrationFailureCode: null,
+              fundedOrchestrationStatus: 'PROCESSING',
+              fundedOrchestrationStep: 'FINAL_AGREEMENT',
+            },
+            $inc: { fundedOrchestrationRetryCount: 1 },
+          },
+          { new: true },
+        )
+        .exec();
+      if (!claimed) return;
       try {
         const loan = await this.loans
           .findOne({ id: finalized.loanId })
@@ -731,28 +982,67 @@ export class InvestmentService {
           .exec();
         if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
         if (!this.contractService) {
-          this.logger.warn(
-            `Funded contract service unavailable for ${finalized.loanId}; orchestration deferred`,
-          );
-          return;
+          throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
         }
         const fundedContract = await this.contractService.createForLoan(
           loan.borrowerId,
           finalized.loanId,
         );
+        await this.loans
+          .updateOne(
+            { id: finalized.loanId, status: 'FUNDED' },
+            { $set: { fundedOrchestrationStep: 'DISBURSEMENT_POLICY' } },
+          )
+          .exec();
         this.logger.log(
           `Final loan agreement ${fundedContract.id} finalized for ${finalized.loanId}`,
         );
-        await this.loanService.orchestrateFundedLoan(
+        const orchestrated = await this.loanService.orchestrateFundedLoan(
           finalized.loanId,
-          'SYSTEM',
+          actorUserId,
         );
+        await this.loans
+          .updateOne(
+            { id: finalized.loanId },
+            {
+              $set: {
+                fundedOrchestrationStatus:
+                  orchestrated.status === 'ACTIVE' ? 'COMPLETED' : 'PENDING',
+                fundedOrchestrationStep:
+                  orchestrated.status === 'ACTIVE'
+                    ? 'ACTIVE'
+                    : 'AWAITING_DISBURSEMENT_APPROVAL',
+                fundedOrchestrationFailureCode: null,
+              },
+            },
+          )
+          .exec();
       } catch (error: unknown) {
+        const failureCode =
+          error instanceof AppException
+            ? error.code
+            : ErrorCode.INTERNAL_SERVER_ERROR;
         this.logger.error(
           `Funded loan orchestration deferred for ${finalized.loanId}: ${
             error instanceof AppException ? error.code : 'UNKNOWN_ERROR'
           }`,
         );
+        await this.loans
+          .updateOne(
+            { id: finalized.loanId },
+            {
+              $set: {
+                fundedOrchestrationFailureCode: failureCode,
+                fundedOrchestrationStatus:
+                  failureCode === ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION ||
+                  failureCode === ErrorCode.FINERACT_UNAVAILABLE
+                    ? 'RECONCILIATION_REQUIRED'
+                    : 'FAILED',
+                fundedOrchestrationStep: 'FAILED',
+              },
+            },
+          )
+          .exec();
       }
     }
   }

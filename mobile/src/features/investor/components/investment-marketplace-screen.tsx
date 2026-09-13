@@ -38,16 +38,14 @@ import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 
 const PAGE_SIZE = 5;
 
-// Định dạng tiền tệ đầy đủ (50.000.000 đ)
 function formatFullAmount(amount: number): string {
   return `${amount.toLocaleString('vi-VN')} đ`;
 }
 
-// Ước tính thanh toán góp hàng tháng (4.791.667 đ)
 function calcMonthlyEstimate(amount: number, termMonths: number, annualRate: number): string {
-  const months = termMonths > 0 ? termMonths : 1;
-  const principalMonthly = amount / months;
-  const interestMonthly = amount * ((annualRate || 15) / 100 / 12);
+  if (amount <= 0 || termMonths <= 0 || annualRate < 0) return '—';
+  const principalMonthly = amount / termMonths;
+  const interestMonthly = amount * (annualRate / 100 / 12);
   const total = Math.round(principalMonthly + interestMonthly);
   return `~${total.toLocaleString('vi-VN')} đ`;
 }
@@ -61,34 +59,30 @@ export function InvestmentMarketplaceScreen() {
   const [sortModalVisible, setSortModalVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Tải danh sách khoản vay từ API
-  const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
-
-  // Lấy dữ liệu khoản vay thực tế từ API
-  const displayLoans = useMemo(() => {
-    const list = resource.data ? [...resource.data] : [];
-
-    // Sắp xếp danh sách
+  const sortParams = useMemo(() => {
     switch (sortOption) {
       case 'RATE_DESC':
-        return list.sort((a, b) => Number(b.annualInterestRate) - Number(a.annualInterestRate));
+        return { sortBy: 'annualInterestRate', sortOrder: 'desc' as const };
       case 'AMOUNT_ASC':
-        return list.sort((a, b) => Number(a.amount) - Number(b.amount));
+        return { sortBy: 'amount', sortOrder: 'asc' as const };
       case 'RISK_LOW':
-        return list.sort((a, b) => {
-          const pdA = a.aiProbabilityOfDefault ?? 0.5;
-          const pdB = b.aiProbabilityOfDefault ?? 0.5;
-          return Number(pdA) - Number(pdB);
-        });
+        return { sortBy: 'aiProbabilityOfDefault', sortOrder: 'asc' as const };
       case 'NEWEST':
       default:
-        return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return { sortBy: 'createdAt', sortOrder: 'desc' as const };
     }
-  }, [resource.data, sortOption]);
+  }, [sortOption]);
+  const resource = useFinanceResource(
+    useCallback(
+      () => financeApi.marketplacePage({ page: currentPage, limit: PAGE_SIZE, ...sortParams }),
+      [currentPage, sortParams],
+    ),
+  );
 
-  const totalPages = Math.max(1, Math.ceil(displayLoans.length / PAGE_SIZE));
+  const displayLoans = resource.data?.items ?? [];
 
-  // Giới hạn trang hợp lệ khi danh sách thay đổi
+  const totalPages = resource.data?.pagination.totalPages ?? 1;
+
   useEffect(() => {
     if (currentPage > totalPages) {
       const timeout = setTimeout(() => setCurrentPage(totalPages), 0);
@@ -96,11 +90,7 @@ export function InvestmentMarketplaceScreen() {
     }
   }, [currentPage, totalPages]);
 
-  // Danh sách phân trang tối đa 5 khoản vay trên 1 trang
-  const paginatedLoans = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return displayLoans.slice(start, start + PAGE_SIZE);
-  }, [displayLoans, currentPage]);
+  const paginatedLoans = displayLoans;
 
   const getSortLabel = () => {
     switch (sortOption) {
@@ -126,8 +116,8 @@ export function InvestmentMarketplaceScreen() {
   const renderLoanCard = ({ item: loan }: { item: ApiLoan }) => {
     const amount = Number(loan.amount) || 0;
     const funded = Number(loan.fundedAmount) || 0;
-    const termMonths = loan.termMonths || 12;
-    const annualRate = Number(loan.annualInterestRate) || 15;
+    const termMonths = loan.termMonths ?? 0;
+    const annualRate = Number(loan.annualInterestRate);
     const monthlyRate = (annualRate / 12).toFixed(2);
     const progressPercent = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
     const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
@@ -136,12 +126,11 @@ export function InvestmentMarketplaceScreen() {
 
     return (
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        {/* Hàng 1: Mục đích vay & Tên người vay */}
         <View style={styles.cardTopRow}>
           <View style={{ flex: 1, marginRight: 6 }}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>MỤC ĐÍCH VAY</AppText>
             <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
-              {loan.purpose || 'Vay tiêu dùng'}
+              {loan.purpose || '—'}
             </AppText>
             {loan.borrowerName ? (
               <View style={styles.borrowerRow}>
@@ -154,7 +143,6 @@ export function InvestmentMarketplaceScreen() {
           </View>
         </View>
 
-        {/* Hàng 2: 4 cột thông số đồng đều (Khoản vay, Lãi suất, Kỳ hạn, Hàng tháng) */}
         <View style={styles.statsRow}>
           <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN VAY</AppText>
@@ -185,7 +173,6 @@ export function InvestmentMarketplaceScreen() {
           </View>
         </View>
 
-        {/* Hàng 3: Khung AI Credit Scoring gọn gàng */}
         <View style={[styles.aiScoreBox, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}18` }]}>
           <View style={{ flex: 1 }}>
             <AppText style={[styles.aiPdText, { color: theme.foreground }]}>
@@ -202,7 +189,6 @@ export function InvestmentMarketplaceScreen() {
           </View>
         </View>
 
-        {/* Hàng 4: Tiến độ gọi vốn */}
         <View style={styles.progressSection}>
           <View style={styles.progressTextRow}>
             <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>Tiến độ gọi vốn</AppText>
@@ -218,7 +204,6 @@ export function InvestmentMarketplaceScreen() {
           </View>
         </View>
 
-        {/* Hàng 5: Footer & Nút Đầu tư ngay */}
         <View style={[styles.cardFooter, { borderTopColor: `${theme.border}60` }]}>
           <AppText numberOfLines={1} style={[styles.verifiedCodeText, { color: theme.mutedForeground }]}>
             Mã {loanCode} · Đã thẩm định
@@ -243,7 +228,6 @@ export function InvestmentMarketplaceScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* Header Gradient đồng bộ hệ thống */}
       <GradientHeader
         subtitle="Khám phá và đầu tư các khoản vay P2P"
         title="Cơ hội đầu tư"
@@ -251,12 +235,11 @@ export function InvestmentMarketplaceScreen() {
         onRightPress={() => setSortModalVisible(true)}
       />
 
-      {/* Toolbar bộ lọc & thống kê */}
       <View style={[styles.filterBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.countBadge}>
           <View style={[styles.countDot, { backgroundColor: theme.primary }]} />
           <AppText style={[styles.loanCountText, { color: theme.foreground }]}>
-            {displayLoans.length} khoản vay sẵn sàng {totalPages > 1 ? `(Trang ${currentPage}/${totalPages})` : ''}
+            {resource.data?.pagination.totalItems ?? displayLoans.length} khoản vay sẵn sàng {totalPages > 1 ? `(Trang ${currentPage}/${totalPages})` : ''}
           </AppText>
         </View>
 
@@ -271,7 +254,6 @@ export function InvestmentMarketplaceScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Danh sách khoản vay (tối đa 5 item / trang) */}
       {resource.loading && !resource.data ? (
         <View style={styles.centerContainer}>
           <IosSpokesSpinner color={theme.primary} size={32} />
@@ -300,7 +282,7 @@ export function InvestmentMarketplaceScreen() {
               itemName="cơ hội"
               onPageChange={setCurrentPage}
               pageSize={PAGE_SIZE}
-              totalItems={displayLoans.length}
+              totalItems={resource.data?.pagination.totalItems ?? displayLoans.length}
               totalPages={totalPages}
             />
           }
@@ -318,7 +300,6 @@ export function InvestmentMarketplaceScreen() {
         />
       )}
 
-      {/* Modal chọn sắp xếp */}
       <Modal
         animationType="fade"
         onRequestClose={() => setSortModalVisible(false)}
@@ -339,6 +320,7 @@ export function InvestmentMarketplaceScreen() {
                 key={opt.key}
                 onPress={() => {
                   setSortOption(opt.key);
+                  setCurrentPage(1);
                   setSortModalVisible(false);
                 }}
                 style={[
@@ -415,7 +397,6 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
   },
 
-  /* Card Styles */
   card: {
     borderRadius: 10,
     borderWidth: 1,
@@ -457,7 +438,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  /* Stats Row */
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -471,7 +451,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* AI Score Box */
   aiScoreBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -498,7 +477,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  /* Progress Section */
   progressSection: {
     marginTop: 6,
   },
@@ -526,7 +504,6 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
   },
 
-  /* Card Footer */
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -561,7 +538,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
 
-  /* Modal */
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',

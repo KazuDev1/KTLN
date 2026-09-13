@@ -14,6 +14,10 @@ import {
   Payment,
   PaymentSchema,
 } from '@modules/payment/schemas/payment.schema';
+import {
+  Investment,
+  InvestmentSchema,
+} from '@modules/investment/schemas/investment.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { IntegrationsModule } from '@integrations/integrations.module';
@@ -46,6 +50,7 @@ import { LoanSupportingDocumentService } from './loan-supporting-document.servic
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 import { BankingModule } from '@modules/banking/banking.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
+import { LoanServicingSyncService } from './loan-servicing-sync.service';
 
 @Module({
   controllers: [
@@ -72,6 +77,7 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
+      { name: Investment.name, schema: InvestmentSchema },
       { name: EkycProfile.name, schema: EkycProfileSchema },
       { name: StaffUser.name, schema: StaffUserSchema },
       {
@@ -82,6 +88,7 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
   ],
   providers: [
     LoanService,
+    LoanServicingSyncService,
     ReducingBalanceService,
     BorrowerCreditHistoryDerivationService,
     LoanSupportingDocumentService,

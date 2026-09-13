@@ -31,7 +31,6 @@ describe('InvestmentService', () => {
       exec: jest.fn().mockResolvedValue([]),
     };
 
-    // Setup investment constructor mock
     const investmentInstance = {
       save: jest.fn().mockResolvedValue(true),
       id: 'inv-1',

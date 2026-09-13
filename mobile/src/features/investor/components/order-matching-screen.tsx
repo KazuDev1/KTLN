@@ -75,7 +75,6 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
         try {
           setCriteria(JSON.parse(data));
         } catch {
-          // ignore parsing error
         }
       }
     });
@@ -108,7 +107,6 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* Header Gradient */}
       <View style={{ width: '100%' }}>
         <LinearGradient
           colors={[theme.primary, `${theme.primary}D8`]}
@@ -147,7 +145,6 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* 1. Trạng thái tự động khớp lệnh */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
@@ -170,7 +167,6 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
           </View>
         </View>
 
-        {/* 2. Số tiền mỗi lệnh */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.cardHeaderLeft}>
             <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
@@ -224,7 +220,6 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
           </View>
         </View>
 
-        {/* 3. Lãi suất tối thiểu */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.cardHeaderLeft}>
             <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
@@ -271,7 +266,6 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
           </View>
         </View>
 
-        {/* 4. Khẩu vị rủi ro */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.cardHeaderLeft}>
             <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
@@ -316,7 +310,6 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
           </View>
         </View>
 
-        {/* 5. Kỳ hạn khoản vay */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.cardHeaderLeft}>
             <View style={[styles.iconSquare, { backgroundColor: `${theme.primary}15` }]}>
@@ -363,7 +356,6 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
           </View>
         </View>
 
-        {/* Nút lưu cấu hình */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={handleSave}
@@ -436,7 +428,6 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  /* Card */
   card: {
     borderRadius: 12,
     borderWidth: 1,
@@ -475,7 +466,6 @@ const styles = StyleSheet.create({
     marginTop: 0.5,
   },
 
-  /* Amount */
   amountDisplay: {
     borderRadius: 8,
     borderWidth: 1,
@@ -495,7 +485,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 
-  /* Presets */
   presetRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -513,7 +502,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
   },
 
-  /* Risk */
   riskRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -532,7 +520,6 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
 
-  /* Save Button */
   saveButton: {
     flexDirection: 'row',
     alignItems: 'center',

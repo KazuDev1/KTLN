@@ -66,14 +66,6 @@ function inferDocumentMime(name: string, mimeType?: string | null) {
   return null;
 }
 
-function getAmountSliderStep(min: number, max: number) {
-  const range = Math.max(0, max - min);
-  if (range >= 5_000_000) return 10_000;
-  if (range >= 500_000) return 5_000;
-  if (range >= 100_000) return 1_000;
-  return Math.max(1, Math.round(range / 100));
-}
-
 function getInterestSliderStep(min: number, max: number) {
   return max > min ? 0.01 : 0.1;
 }
@@ -195,7 +187,6 @@ export function LoanApplyScreen() {
     setError(undefined);
   };
 
-  // Loading State
   if (eligibilityResource.loading || productResource.loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -210,7 +201,6 @@ export function LoanApplyScreen() {
     );
   }
 
-  // Eligibility Error State
   if (eligibilityResource.error) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -228,7 +218,6 @@ export function LoanApplyScreen() {
     );
   }
 
-  // NOT ELIGIBLE STATE (Redesigned Loan Eligibility Screen)
   if (eligibilityResource.data && !eligibilityResource.data.eligible) {
     const reasons = eligibilityResource.data.reasons || ['Chưa đáp ứng đủ tiêu chí vay vốn'];
 
@@ -251,7 +240,6 @@ export function LoanApplyScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-            {/* Card 1: Tiêu chí chưa đạt */}
             <View
               style={{
                 backgroundColor: theme.input,
@@ -357,7 +345,6 @@ export function LoanApplyScreen() {
               })}
             </View>
 
-            {/* Card 2: Hướng dẫn khắc phục */}
             <View
               style={{
                 backgroundColor: theme.input,
@@ -452,6 +439,7 @@ export function LoanApplyScreen() {
     const constraints = selectedProduct.applicationConstraints;
     const principalMin = constraints?.principal.min ?? selectedProduct.effectiveMinPrincipal;
     const principalMax = constraints?.principal.max ?? selectedProduct.effectiveMaxPrincipal;
+    const principalStep = constraints?.principal.step ?? 1;
     const termMin = constraints?.term.minMonths ?? selectedProduct.term.min ?? 1;
     const termMax = constraints?.term.maxMonths ?? selectedProduct.term.max ?? 60;
     const rateMin = constraints?.requestedInterestRate.min ?? selectedProduct.interest.min ?? 0;
@@ -466,6 +454,10 @@ export function LoanApplyScreen() {
     }
     if (!Number.isInteger(numericAmount) || numericAmount < principalMin || numericAmount > principalMax) {
       setError(`Số tiền vay phải từ ${formatVnd(principalMin)} đến ${formatVnd(principalMax)}.`);
+      return;
+    }
+    if (principalStep <= 0 || numericAmount % principalStep !== 0) {
+      setError(`Số tiền vay phải là bội số của ${formatVnd(principalStep)}.`);
       return;
     }
     if (!Number.isInteger(numericTerm) || numericTerm < termMin || numericTerm > termMax) {
@@ -508,7 +500,6 @@ export function LoanApplyScreen() {
     }
   }
 
-  // PRODUCT SELECTION STATE
   if (!selectedProduct) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -554,7 +545,6 @@ export function LoanApplyScreen() {
                   width: '100%',
                 }}
               >
-                {/* Hàng trên: Icon + Tên gói + Badge trạng thái */}
                 <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                   <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center' }}>
                     <CircleDollarSign color="#2563EB" size={16} />
@@ -589,7 +579,6 @@ export function LoanApplyScreen() {
                   </View>
                 </View>
 
-                {/* Khối thông tin chi tiết gói vay (không bị cắt chữ hay ...) */}
                 <View
                   style={{
                     backgroundColor: theme.surface,
@@ -601,7 +590,6 @@ export function LoanApplyScreen() {
                     gap: 6,
                   }}
                 >
-                  {/* Hạn mức vay: Hiển thị trọn vẹn bề ngang */}
                   <View>
                     <AppText color="mutedForeground" style={{ fontSize: 9, fontWeight: '600', letterSpacing: 0.3 }} variant="caption">
                       {t('finance.loanApply.limit' as any)}
@@ -615,7 +603,6 @@ export function LoanApplyScreen() {
 
                   <View style={{ backgroundColor: `${theme.border}60`, height: StyleSheet.hairlineWidth }} />
 
-                  {/* Lãi suất & Kỳ hạn: 2 cột rộng rãi, không bao giờ bị tràn dấu ... */}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <View style={{ flex: 1.1, paddingRight: 6 }}>
                       <AppText color="mutedForeground" style={{ fontSize: 9, fontWeight: '600' }} variant="caption">
@@ -639,7 +626,6 @@ export function LoanApplyScreen() {
                   </View>
                 </View>
 
-                {/* Nút bấm chọn gói */}
                 <AppButton
                   disabled={!p.eligibleForProduct}
                   onPress={() => {
@@ -671,7 +657,6 @@ export function LoanApplyScreen() {
     );
   }
 
-  // FORM INPUT STATE
   const selNameKey = `finance.loanProducts.${selectedProduct.shortName}.name` as any;
   const selLocalizedName = t(selNameKey) === selNameKey ? selectedProduct.name : t(selNameKey);
 
@@ -751,7 +736,7 @@ export function LoanApplyScreen() {
               value={purpose}
             />
             <FormInput
-              helperText={`${t('finance.loanApply.form.limitHelper' as any)}: ${formatVnd(selectedProduct.effectiveMinPrincipal)} \u2013 ${formatVnd(selectedProduct.effectiveMaxPrincipal)}`}
+              helperText={`${t('finance.loanApply.form.limitHelper' as any)}: ${formatVnd(selectedProduct.effectiveMinPrincipal)} \u2013 ${formatVnd(selectedProduct.effectiveMaxPrincipal)} · Bội số ${formatVnd(applicationConstraints?.principal.step ?? 1)}`}
               keyboardType="numeric"
               label={t('finance.loanApply.form.amount' as any)}
               onChangeText={(t: string) => setAmount(t.replace(/[^0-9]/g, ''))}
@@ -765,7 +750,7 @@ export function LoanApplyScreen() {
               max={selectedProduct.effectiveMaxPrincipal}
               min={selectedProduct.effectiveMinPrincipal}
               onChange={(value) => setAmount(String(Math.round(value)))}
-              step={getAmountSliderStep(selectedProduct.effectiveMinPrincipal, selectedProduct.effectiveMaxPrincipal)}
+              step={applicationConstraints?.principal.step ?? 1}
               value={amount}
             />
             <FormInput

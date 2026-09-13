@@ -87,11 +87,20 @@ export class User extends PublicDocument {
   @Prop({ default: null, select: false, type: String })
   transactionPinHash!: string | null;
 
+  @Prop({ default: 0, type: Number })
+  transactionPinFailedAttempts!: number;
+
+  @Prop({ default: null, type: Date })
+  transactionPinLockedUntil!: Date | null;
+
   @Prop({ default: null, type: Date })
   deletedAt!: Date | null;
 
   @Prop({ default: 0 })
   version!: number;
+
+  @Prop({ default: 0, type: Number })
+  securityVersion!: number;
 }
 
 export type UserDocument = HydratedDocument<User>;

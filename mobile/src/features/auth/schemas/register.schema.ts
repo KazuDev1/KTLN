@@ -23,7 +23,11 @@ export function createRegisterSchema(t: Translate) {
       password: z
         .string()
         .min(1, t('auth.validation.passwordRequired'))
-        .min(12, t('auth.validation.passwordMin')),
+        .min(12, t('auth.validation.passwordMin'))
+        .regex(/[A-Z]/, 'Mật khẩu cần ít nhất 1 chữ cái in hoa (A-Z).')
+        .regex(/[a-z]/, 'Mật khẩu cần ít nhất 1 chữ cái in thường (a-z).')
+        .regex(/[0-9]/, 'Mật khẩu cần ít nhất 1 chữ số (0-9).')
+        .regex(/[^A-Za-z0-9]/, 'Mật khẩu cần ít nhất 1 ký tự đặc biệt (!@#$%^&*).'),
       confirmPassword: z.string().min(1, t('auth.validation.confirmPasswordRequired')),
       acceptedTerms: z.boolean().refine((value) => value, t('auth.validation.termsRequired')),
     })

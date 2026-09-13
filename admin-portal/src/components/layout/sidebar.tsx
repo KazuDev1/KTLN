@@ -27,7 +27,6 @@ export function Sidebar({
     >
       <SidebarContent collapsed={collapsed} onToggle={onToggle} isMobile={false} />
       
-      {/* Floating Edge Collapse Button */}
       <button
         onClick={onToggle}
         className={cn(

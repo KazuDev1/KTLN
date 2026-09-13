@@ -4,7 +4,10 @@ import { randomUUID } from 'crypto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { FINERACT_CLIENT } from '@integrations/integration.types';
-import type { FineractClientApi } from '@integrations/integration.types';
+import type {
+  FineractClientApi,
+  FineractLoanTransaction,
+} from '@integrations/integration.types';
 import { FineractClientMapping } from './schemas/fineract-client.schema';
 import { User } from '@modules/users/schemas/user.schema';
 import { AppException } from '@common/exceptions/app.exception';
@@ -199,5 +202,9 @@ export class FineractService {
 
   async repayLoan(loanId: string, input: any) {
     return this.client.repayLoan(loanId, input);
+  }
+
+  listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]> {
+    return this.client.listLoanTransactions(loanId);
   }
 }

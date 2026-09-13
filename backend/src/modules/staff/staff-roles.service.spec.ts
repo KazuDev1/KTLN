@@ -24,7 +24,6 @@ describe('StaffRolesService', () => {
     expect(catalog.roles).toHaveLength(2);
     const admin = catalog.roles.find((role) => role.code === 'ADMIN');
     expect(admin).toMatchObject({ staffCount: 2, activeStaffCount: 1 });
-    // The ADMIN permission matrix is derived from the shared staff constants.
     expect(admin?.permissions).toContain('SYSTEM_CONFIG_MANAGE');
     const employee = catalog.roles.find((role) => role.code === 'EMPLOYEE');
     expect(employee?.permissions).not.toContain('SYSTEM_CONFIG_MANAGE');

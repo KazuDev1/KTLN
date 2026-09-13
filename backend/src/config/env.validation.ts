@@ -23,7 +23,13 @@ export interface EnvironmentVariables {
   FIREBASE_CLIENT_EMAIL?: string;
   FIREBASE_PRIVATE_KEY?: string;
   FIREBASE_SERVICE_ACCOUNT_PATH?: string;
-  REGISTRATION_TEST_OTP?: string;
+  AUTH_TEST_OTP_ENABLED?: string;
+  AUTH_TEST_OTP_VALUE?: string;
+  PASSWORD_RESET_OTP_DELIVERY_URL?: string;
+  PASSWORD_RESET_OTP_DELIVERY_API_KEY?: string;
+  AUTH_STAFF_REFRESH_COOKIE_NAME?: string;
+  AUTH_STAFF_REFRESH_COOKIE_DOMAIN?: string;
+  AUTH_STAFF_REFRESH_COOKIE_SAME_SITE?: string;
   SMART_OTP_ENCRYPTION_KEY?: string;
   MINIO_ENDPOINT?: string;
   MINIO_ACCESS_KEY?: string;
@@ -88,7 +94,23 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const firebaseServiceAccountPath = readOptionalString(
     config.FIREBASE_SERVICE_ACCOUNT_PATH,
   );
-  const registrationTestOtp = readOptionalString(config.REGISTRATION_TEST_OTP);
+  const authTestOtpEnabled = readOptionalString(config.AUTH_TEST_OTP_ENABLED);
+  const authTestOtpValue = readOptionalString(config.AUTH_TEST_OTP_VALUE);
+  const passwordResetOtpDeliveryUrl = readOptionalString(
+    config.PASSWORD_RESET_OTP_DELIVERY_URL,
+  );
+  const passwordResetOtpDeliveryApiKey = readOptionalString(
+    config.PASSWORD_RESET_OTP_DELIVERY_API_KEY,
+  );
+  const staffRefreshCookieName = readOptionalString(
+    config.AUTH_STAFF_REFRESH_COOKIE_NAME,
+  );
+  const staffRefreshCookieDomain = readOptionalString(
+    config.AUTH_STAFF_REFRESH_COOKIE_DOMAIN,
+  );
+  const staffRefreshCookieSameSite = readOptionalString(
+    config.AUTH_STAFF_REFRESH_COOKIE_SAME_SITE,
+  );
   const smartOtpEncryptionKey = readOptionalString(
     config.SMART_OTP_ENCRYPTION_KEY,
   );
@@ -125,6 +147,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     (creditScoringApiUrl ? 'http' : 'development');
 
   const errors: string[] = [];
+  const isProductionLike = nodeEnv === 'production' || nodeEnv === 'staging';
 
   if (
     !validNodeEnvironments.includes(nodeEnv as EnvironmentVariables['NODE_ENV'])
@@ -150,13 +173,59 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
 
   if (nodeEnv === 'production' && !jwtSecret) {
     errors.push('JWT_SECRET is required in production');
+  } else if (
+    nodeEnv === 'production' &&
+    (jwtSecret.length < 32 || isKnownWeakSecret(jwtSecret))
+  ) {
+    errors.push('JWT_SECRET must be a non-default value of at least 32 characters in production');
   }
 
   if (
-    registrationTestOtp !== undefined &&
-    !/^\d{6}$/.test(registrationTestOtp)
+    authTestOtpEnabled !== undefined &&
+    authTestOtpEnabled !== 'true' &&
+    authTestOtpEnabled !== 'false'
   ) {
-    errors.push('REGISTRATION_TEST_OTP must contain exactly 6 digits');
+    errors.push('AUTH_TEST_OTP_ENABLED must be either "true" or "false"');
+  }
+  if (authTestOtpEnabled === 'true') {
+    if (isProductionLike) {
+      errors.push('AUTH_TEST_OTP_ENABLED must be disabled in staging and production');
+    }
+    if (!authTestOtpValue || !/^\d{6}$/.test(authTestOtpValue)) {
+      errors.push('AUTH_TEST_OTP_VALUE must contain exactly 6 digits when AUTH_TEST_OTP_ENABLED=true');
+    }
+  } else if (authTestOtpValue !== undefined) {
+    errors.push('AUTH_TEST_OTP_VALUE requires AUTH_TEST_OTP_ENABLED=true');
+  }
+
+  if (staffRefreshCookieSameSite !== undefined && !['lax', 'strict', 'none'].includes(staffRefreshCookieSameSite)) {
+    errors.push('AUTH_STAFF_REFRESH_COOKIE_SAME_SITE must be lax, strict or none');
+  }
+  if (staffRefreshCookieName !== undefined && !/^[A-Za-z0-9_-]+$/.test(staffRefreshCookieName)) {
+    errors.push('AUTH_STAFF_REFRESH_COOKIE_NAME contains invalid characters');
+  }
+  if (staffRefreshCookieDomain !== undefined && /[\s/]/.test(staffRefreshCookieDomain)) {
+    errors.push('AUTH_STAFF_REFRESH_COOKIE_DOMAIN is invalid');
+  }
+
+  if (isProductionLike) {
+    if (!corsOrigin || corsOrigin.split(',').some((origin) => origin.trim() === '*')) {
+      errors.push('CORS_ORIGIN must contain explicit allowed origins in staging and production');
+    } else if (corsOrigin.split(',').some((origin) => !/^https:\/\//.test(origin.trim()))) {
+      errors.push('CORS_ORIGIN must use HTTPS origins in staging and production');
+    }
+    if (nodeEnv === 'production' && swaggerEnabled !== 'false') {
+      errors.push('SWAGGER_ENABLED must be false in production');
+    }
+    if (!passwordResetOtpDeliveryUrl || !passwordResetOtpDeliveryApiKey) {
+      errors.push('PASSWORD_RESET_OTP_DELIVERY_URL and PASSWORD_RESET_OTP_DELIVERY_API_KEY are required in staging and production');
+    }
+  }
+  if (passwordResetOtpDeliveryUrl !== undefined && !/^https?:\/\//.test(passwordResetOtpDeliveryUrl)) {
+    errors.push('PASSWORD_RESET_OTP_DELIVERY_URL must be an HTTP(S) URL');
+  }
+  if (isProductionLike && passwordResetOtpDeliveryUrl && !/^https:\/\//.test(passwordResetOtpDeliveryUrl)) {
+    errors.push('PASSWORD_RESET_OTP_DELIVERY_URL must use HTTPS in staging and production');
   }
 
   if (!smartOtpEncryptionKey) {
@@ -165,6 +234,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push(
       'SMART_OTP_ENCRYPTION_KEY must be a canonical base64-encoded 32-byte key',
     );
+  }
+  if (nodeEnv === 'production' && smartOtpEncryptionKey && isWeakAesKey(smartOtpEncryptionKey)) {
+    errors.push('SMART_OTP_ENCRYPTION_KEY must not use a default or low-entropy value in production');
   }
 
   if (nodeEnv === 'production' && identityProvider !== 'keycloak') {
@@ -213,6 +285,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (nodeEnv === 'production' && smartCaProvider !== 'vnpt') {
     errors.push('SMART_CA_PROVIDER must be vnpt in production');
   }
+  if (nodeEnv === 'production' && smartCaEnvironment !== 'production') {
+    errors.push('SMART_CA_ENVIRONMENT must be production when NODE_ENV=production');
+  }
   if (smartCaProvider === 'vnpt') {
     if (!smartCaClientId || !smartCaClientSecret || !smartCaBaseUrl) {
       errors.push(
@@ -224,6 +299,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     }
     if (smartCaCallbackUrl && !/^https?:\/\//.test(smartCaCallbackUrl)) {
       errors.push('SMART_CA_CALLBACK_URL must be an HTTP(S) URL');
+    }
+    if (isProductionLike && smartCaBaseUrl && !/^https:\/\//.test(smartCaBaseUrl)) {
+      errors.push('SMART_CA_BASE_URL must use HTTPS in staging and production');
+    }
+    if (isProductionLike && smartCaCallbackUrl && !/^https:\/\//.test(smartCaCallbackUrl)) {
+      errors.push('SMART_CA_CALLBACK_URL must use HTTPS in staging and production');
     }
   }
   if (
@@ -239,6 +320,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   }
   if (nodeEnv === 'production' && !creditScoringInternalApiKey) {
     errors.push('CREDIT_SCORING_INTERNAL_API_KEY is required in production');
+  }
+  if (isProductionLike && creditScoringApiUrl && !/^https:\/\//.test(creditScoringApiUrl)) {
+    errors.push('CREDIT_SCORING_API_URL must use HTTPS in staging and production');
   }
   if (
     creditScoringApiTimeoutMs !== undefined &&
@@ -324,6 +408,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (!ekycBaseUrl || !/^https?:\/\//.test(ekycBaseUrl)) {
     errors.push('EKYC_BASE_URL must be an HTTP(S) URL');
   }
+  if (isProductionLike && ekycBaseUrl && !/^https:\/\//.test(ekycBaseUrl)) {
+    errors.push('EKYC_BASE_URL must use HTTPS in staging and production');
+  }
 
   if (errors.length > 0) {
     throw new Error(`Environment validation failed: ${errors.join('; ')}`);
@@ -358,7 +445,13 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     FIREBASE_CLIENT_EMAIL: firebaseClientEmail,
     FIREBASE_PRIVATE_KEY: firebasePrivateKey,
     FIREBASE_SERVICE_ACCOUNT_PATH: firebaseServiceAccountPath,
-    REGISTRATION_TEST_OTP: registrationTestOtp,
+    AUTH_TEST_OTP_ENABLED: authTestOtpEnabled,
+    AUTH_TEST_OTP_VALUE: authTestOtpValue,
+    PASSWORD_RESET_OTP_DELIVERY_URL: passwordResetOtpDeliveryUrl,
+    PASSWORD_RESET_OTP_DELIVERY_API_KEY: passwordResetOtpDeliveryApiKey,
+    AUTH_STAFF_REFRESH_COOKIE_NAME: staffRefreshCookieName,
+    AUTH_STAFF_REFRESH_COOKIE_DOMAIN: staffRefreshCookieDomain,
+    AUTH_STAFF_REFRESH_COOKIE_SAME_SITE: staffRefreshCookieSameSite,
     SMART_OTP_ENCRYPTION_KEY: smartOtpEncryptionKey,
     MINIO_ENDPOINT: minioEndpoint,
     MINIO_ACCESS_KEY: minioAccessKey,
@@ -391,4 +484,19 @@ function isValidAes256Key(value: string): boolean {
     return false;
   }
   return Buffer.from(value, 'base64').length === 32;
+}
+
+function isKnownWeakSecret(value: string): boolean {
+  return new Set([
+    'change-me',
+    'development-secret',
+    'jwt-secret',
+    'secret',
+    'your-secret',
+  ]).has(value.trim().toLowerCase());
+}
+
+function isWeakAesKey(value: string): boolean {
+  const decoded = Buffer.from(value, 'base64');
+  return decoded.length !== 32 || decoded.every((byte) => byte === decoded[0]);
 }

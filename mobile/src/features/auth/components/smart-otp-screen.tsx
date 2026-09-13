@@ -61,7 +61,6 @@ function SmartOtpSkeleton() {
       showsVerticalScrollIndicator={false}
     >
       <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-        {/* Card Skeleton */}
         <View
           style={{
             backgroundColor: theme.input,
@@ -87,7 +86,6 @@ function SmartOtpSkeleton() {
 
           <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 16 }} />
 
-          {/* OTP Digits Skeleton Box */}
           <View style={{ alignItems: 'center', gap: 12, paddingVertical: 10 }}>
             <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center' }}>
               {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -127,7 +125,6 @@ export function SmartOtpScreen() {
   const [isDisabling, setIsDisabling] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // States for ACTIVE / PENDING screen
   const [currentOtp, setCurrentOtp] = useState('');
   const [remainingTime, setRemainingTime] = useState(30);
 
@@ -285,7 +282,6 @@ export function SmartOtpScreen() {
     }
   };
 
-  // 1. Loading State (Data-Only Skeleton Matching ProfileScreen)
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -300,7 +296,6 @@ export function SmartOtpScreen() {
     );
   }
 
-  // 2. Active but secret missing (Re-configuration needed)
   if (status === 'ACTIVE' && !localSecret) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -368,7 +363,6 @@ export function SmartOtpScreen() {
     );
   }
 
-  // 3. Not Configured / Disabled
   if (status === 'NOT_CONFIGURED' || status === 'DISABLED' || (!localSecret?.activationId && status === 'PENDING')) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -388,7 +382,6 @@ export function SmartOtpScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-            {/* Card 1: Giới thiệu & Lợi ích kích hoạt */}
             <View
               style={{
                 backgroundColor: theme.input,
@@ -401,7 +394,6 @@ export function SmartOtpScreen() {
                 width: '100%',
               }}
             >
-              {/* Header Row */}
               <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                   <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
@@ -417,7 +409,6 @@ export function SmartOtpScreen() {
                   </View>
                 </View>
 
-                {/* Status Badge: Chưa kích hoạt */}
                 <View
                   style={{
                     backgroundColor: '#9CA3AF18',
@@ -434,10 +425,8 @@ export function SmartOtpScreen() {
                 </View>
               </View>
 
-              {/* Solid Separator */}
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 4 }} />
 
-              {/* Benefits List with Dashed Separators */}
               <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Zap color="#2563EB" size={iconSizes.lg} />
                 <AppText color="foreground" style={{ fontSize: typography.fontSize.sm, flex: 1 }} variant="body">
@@ -464,7 +453,6 @@ export function SmartOtpScreen() {
 
             <ErrorMessage message={activationError} />
 
-            {/* CTA Button */}
             <AppButton
               disabled={isActivating}
               loading={isActivating}
@@ -480,7 +468,6 @@ export function SmartOtpScreen() {
               Kích hoạt Smart OTP ngay
             </AppButton>
 
-            {/* Security Note */}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 4, marginTop: 4 }}>
               <Info color={theme.mutedForeground} size={15} style={{ marginTop: 2 }} />
               <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, flex: 1, lineHeight: 17 }} variant="caption">
@@ -493,7 +480,6 @@ export function SmartOtpScreen() {
     );
   }
 
-  // 4. Pending Confirmation
   if (status === 'PENDING' && localSecret?.activationId) {
     const digits = currentOtp ? currentOtp.split('') : ['-', '-', '-', '-', '-', '-'];
     const period = localSecret.period || 30;
@@ -517,7 +503,6 @@ export function SmartOtpScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-            {/* Card: Mã OTP Xác nhận */}
             <View
               style={{
                 backgroundColor: theme.input,
@@ -530,7 +515,6 @@ export function SmartOtpScreen() {
                 width: '100%',
               }}
             >
-              {/* Header Row */}
               <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                   <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
@@ -546,7 +530,6 @@ export function SmartOtpScreen() {
                   </View>
                 </View>
 
-                {/* Status Badge: Đang chờ */}
                 <View
                   style={{
                     backgroundColor: `${theme.warning}18`,
@@ -563,10 +546,8 @@ export function SmartOtpScreen() {
                 </View>
               </View>
 
-              {/* Solid Separator */}
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 14 }} />
 
-              {/* Digits Row */}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: 8 }}>
                 {digits.map((digit, idx) => (
                   <React.Fragment key={idx}>
@@ -590,7 +571,6 @@ export function SmartOtpScreen() {
                 ))}
               </View>
 
-              {/* Timer Bar */}
               <View style={{ width: '100%', marginTop: 14, gap: 6 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
@@ -623,7 +603,6 @@ export function SmartOtpScreen() {
     );
   }
 
-  // 5. Active Screen
   const otpDigits = currentOtp ? currentOtp.split('') : ['-', '-', '-', '-', '-', '-'];
   const period = localSecret?.period || 30;
   const progressPercent = (remainingTime / period) * 100;
@@ -646,7 +625,6 @@ export function SmartOtpScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-          {/* Card 1: Mã Smart OTP hiện tại */}
           <View
             style={{
               backgroundColor: theme.input,
@@ -659,7 +637,6 @@ export function SmartOtpScreen() {
               width: '100%',
             }}
           >
-            {/* Card Header Row */}
             <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                 <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
@@ -675,7 +652,6 @@ export function SmartOtpScreen() {
                 </View>
               </View>
 
-              {/* Status Badge: Đã xác thực / Đã kích hoạt */}
               <View
                 style={{
                   backgroundColor: `${theme.success}18`,
@@ -692,10 +668,8 @@ export function SmartOtpScreen() {
               </View>
             </View>
 
-            {/* Solid Separator */}
             <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 14 }} />
 
-            {/* Sub-header with Copy Button */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
                 MÃ XÁC THỰC HIỆN TẠI
@@ -735,7 +709,6 @@ export function SmartOtpScreen() {
               </Pressable>
             </View>
 
-            {/* 6 Digit Boxes Container */}
             <View
               style={{
                 backgroundColor: `${theme.primary}0B`,
@@ -772,7 +745,6 @@ export function SmartOtpScreen() {
                 ))}
               </View>
 
-              {/* Timer Progress inside OTP container */}
               <View style={{ width: '100%', marginTop: 14, paddingHorizontal: 4, gap: 6 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
@@ -789,7 +761,6 @@ export function SmartOtpScreen() {
             </View>
           </View>
 
-          {/* Card 2: Trạng thái & Thông tin bảo mật */}
           <View
             style={{
               backgroundColor: theme.input,
@@ -802,7 +773,6 @@ export function SmartOtpScreen() {
               width: '100%',
             }}
           >
-            {/* Header Row */}
             <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                 <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
@@ -819,10 +789,8 @@ export function SmartOtpScreen() {
               </View>
             </View>
 
-            {/* Solid Separator */}
             <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 4 }} />
 
-            {/* Rows */}
             <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Zap color="#2563EB" size={iconSizes.lg} />
               <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm, flex: 1 }} variant="body">
@@ -847,7 +815,6 @@ export function SmartOtpScreen() {
             </View>
           </View>
 
-          {/* Action Button: Tắt Smart OTP (Matching ProfileScreen Logout Button) */}
           <AppButton
             disabled={isDisabling}
             loading={isDisabling}

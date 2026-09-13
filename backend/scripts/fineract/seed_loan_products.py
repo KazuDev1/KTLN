@@ -38,16 +38,34 @@ def setup_env():
 
 def check_drift(existing, expected):
     drifts = []
-    if existing.get('currency', {}).get('code') != expected.get('currencyCode'):
-        drifts.append(f"currency: {existing.get('currency', {}).get('code')} != {expected.get('currencyCode')}")
+    existing_currency = existing.get('currency', {})
+    if existing_currency.get('code') != expected.get('currencyCode'):
+        drifts.append(f"currency: {existing_currency.get('code')} != {expected.get('currencyCode')}")
+    if existing_currency.get('decimalPlaces') != expected.get('digitsAfterDecimal'):
+        drifts.append(f"digitsAfterDecimal: {existing_currency.get('decimalPlaces')} != {expected.get('digitsAfterDecimal')}")
+    existing_multiple = existing.get('inMultiplesOf')
+    if existing_multiple is None:
+        existing_multiple = existing_currency.get('inMultiplesOf')
+    if existing_multiple != expected.get('inMultiplesOf'):
+        drifts.append(f"inMultiplesOf: {existing_multiple} != {expected.get('inMultiplesOf')}")
+    if existing.get('principal') != expected.get('principal'):
+        drifts.append(f"principal: {existing.get('principal')} != {expected.get('principal')}")
     if existing.get('minPrincipal') != expected.get('minPrincipal'):
         drifts.append(f"minPrincipal: {existing.get('minPrincipal')} != {expected.get('minPrincipal')}")
     if existing.get('maxPrincipal') != expected.get('maxPrincipal'):
         drifts.append(f"maxPrincipal: {existing.get('maxPrincipal')} != {expected.get('maxPrincipal')}")
+    if existing.get('numberOfRepayments') != expected.get('numberOfRepayments'):
+        drifts.append(f"numberOfRepayments: {existing.get('numberOfRepayments')} != {expected.get('numberOfRepayments')}")
     if existing.get('minNumberOfRepayments') != expected.get('minNumberOfRepayments'):
         drifts.append(f"minNumberOfRepayments: {existing.get('minNumberOfRepayments')} != {expected.get('minNumberOfRepayments')}")
     if existing.get('maxNumberOfRepayments') != expected.get('maxNumberOfRepayments'):
         drifts.append(f"maxNumberOfRepayments: {existing.get('maxNumberOfRepayments')} != {expected.get('maxNumberOfRepayments')}")
+    if existing.get('repaymentEvery') != expected.get('repaymentEvery'):
+        drifts.append(f"repaymentEvery: {existing.get('repaymentEvery')} != {expected.get('repaymentEvery')}")
+    if existing.get('repaymentFrequencyType', {}).get('id') != expected.get('repaymentFrequencyType'):
+        drifts.append(f"repaymentFrequencyType: {existing.get('repaymentFrequencyType', {}).get('id')} != {expected.get('repaymentFrequencyType')}")
+    if existing.get('interestRatePerPeriod') != expected.get('interestRatePerPeriod'):
+        drifts.append(f"interestRatePerPeriod: {existing.get('interestRatePerPeriod')} != {expected.get('interestRatePerPeriod')}")
     if existing.get('minInterestRatePerPeriod') != expected.get('minInterestRatePerPeriod'):
         drifts.append(f"minInterestRatePerPeriod: {existing.get('minInterestRatePerPeriod')} != {expected.get('minInterestRatePerPeriod')}")
     if existing.get('maxInterestRatePerPeriod') != expected.get('maxInterestRatePerPeriod'):

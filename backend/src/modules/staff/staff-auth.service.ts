@@ -11,12 +11,15 @@ import { AuditLog } from '@infra/database/schemas/database.schemas';
 import { StaffRefreshToken } from './schemas/staff-refresh-token.schema';
 import { StaffUser } from './schemas/staff-user.schema';
 import { staffPermissions } from './constants/staff.constants';
+import { createLogger } from '@common/logger';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 @Injectable()
 export class StaffAuthService {
+  private readonly logger = createLogger(StaffAuthService.name);
+
   constructor(
     private readonly jwtService: JwtService,
     @InjectModel(StaffUser.name) private readonly staffUsers: Model<StaffUser>,
@@ -26,7 +29,7 @@ export class StaffAuthService {
     @Inject(PASSWORD_HASHER) private readonly passwordHasher: PasswordHasher,
   ) {}
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, persistent = false) {
     const staff = await this.staffUsers
       .findOne({ email: email.trim().toLowerCase() })
       .select('+passwordHash')
@@ -46,7 +49,7 @@ export class StaffAuthService {
     );
     staff.lastLoginAt = new Date();
     await this.audit(staff.id, 'STAFF_LOGIN', staff.id, 'SUCCESS');
-    return this.issueTokenPair(staff);
+    return this.issueTokenPair(staff, persistent);
   }
 
   async refresh(refreshToken: string) {
@@ -69,7 +72,7 @@ export class StaffAuthService {
       { id: stored.id },
       { $set: { revokedAt: new Date() } },
     );
-    return this.issueTokenPair(staff);
+    return this.issueTokenPair(staff, Boolean(stored.persistent));
   }
 
   async logout(refreshToken?: string) {
@@ -102,7 +105,7 @@ export class StaffAuthService {
     return this.safeStaff(staff);
   }
 
-  private async issueTokenPair(staff: StaffUser) {
+  private async issueTokenPair(staff: StaffUser, persistent: boolean) {
     const user = this.safeStaff(staff);
     const accessToken = await this.jwtService.signAsync(
       {
@@ -127,6 +130,7 @@ export class StaffAuthService {
     );
     await this.refreshTokens.create({
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+      persistent,
       staffUserId: staff.id,
       tokenHash: await this.passwordHasher.hash(refreshToken),
     });
@@ -135,6 +139,7 @@ export class StaffAuthService {
       actorType: 'STAFF' as const,
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
       refreshExpiresIn: REFRESH_TOKEN_TTL_SECONDS,
+      refreshPersistent: persistent,
       refreshToken,
       tokenType: 'Bearer',
       user,
@@ -176,7 +181,7 @@ export class StaffAuthService {
   }
 
   private async findRefreshToken(
-    tokens: Array<{ id: string; tokenHash: string }>,
+    tokens: Array<{ id: string; persistent?: boolean; tokenHash: string }>,
     rawToken: string,
   ) {
     for (const token of tokens) {
@@ -202,7 +207,7 @@ export class StaffAuthService {
         targetType: 'STAFF_USER',
       });
     } catch {
-      // Authentication succeeds even if a non-critical audit sink is unavailable.
+      this.logger.error('Staff authentication audit delivery failed');
     }
   }
 }

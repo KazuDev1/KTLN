@@ -48,7 +48,6 @@ export class StaffDashboardService {
         },
         status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
       }),
-      // Aggregation 1: Loan Application Creation Trend
       this.loanModel.aggregate<{ _id: string; count: number }>([
         {
           $group: {
@@ -63,7 +62,6 @@ export class StaffDashboardService {
         },
         { $sort: { _id: 1 } },
       ]),
-      // Aggregation 2: AI Risk Level Distribution
       this.loanModel.aggregate<{ _id: string; count: number }>([
         {
           $group: {
@@ -72,7 +70,6 @@ export class StaffDashboardService {
           },
         },
       ]),
-      // Aggregation 3: Loan Domain Status Distribution
       this.loanModel.aggregate<{ _id: string; count: number }>([
         {
           $group: {
@@ -84,7 +81,6 @@ export class StaffDashboardService {
       this.loanModel.countDocuments(),
     ]);
 
-    // Normalize AI Risk Level buckets (LOW, MEDIUM, HIGH)
     const riskMap: Record<string, number> = { LOW: 0, MEDIUM: 0, HIGH: 0 };
     let scoredTotal = 0;
 
@@ -117,7 +113,6 @@ export class StaffDashboardService {
       }),
     );
 
-    // Build trend timeline
     let loanTrend = rawTrend
       .filter((item) => item._id != null && item._id !== '')
       .map((item) => ({

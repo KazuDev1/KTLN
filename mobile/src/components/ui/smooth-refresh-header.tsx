@@ -15,10 +15,6 @@ export interface IosSpokesSpinnerProps {
   duration?: number;
 }
 
-/**
- * Component spinner cánh hoa dạng bánh xe 8 cánh chuẩn phong cách iOS.
- * Mặc định xoay êm dịu, từ từ (1000ms/vòng).
- */
 export function IosSpokesSpinner({
   color,
   size = 28,
@@ -70,11 +66,6 @@ export interface SmoothRefreshHeaderProps {
   height?: number;
 }
 
-/**
- * Header loading kéo thả (Pull-to-refresh) mượt mà cho ScrollView/FlatList.
- * Tự động mở rộng êm ái khi refreshing=true và thu gọn về 0px khi refreshing=false,
- * hoàn toàn không gây khựng giật hay đẩy layout đột ngột.
- */
 export function SmoothRefreshHeader({
   refreshing,
   color,
@@ -138,9 +129,6 @@ export function SmoothRefreshHeader({
   );
 }
 
-/**
- * Các thuộc tính ScrollView chuẩn để tối ưu độ nhạy và quán tính lướt 60-120fps trên màn hình điện thoại
- */
 export const SMOOTH_SCROLL_PROPS = {
   scrollEventThrottle: 16,
   decelerationRate: 'normal' as const,

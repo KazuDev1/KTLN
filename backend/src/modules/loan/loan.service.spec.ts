@@ -1251,7 +1251,6 @@ describe('LoanService', () => {
 
   describe('submitLoan', () => {
     beforeEach(() => {
-      // Default valid mock for checkEligibility
       jest.spyOn(service, 'checkEligibility').mockResolvedValue({
         eligible: true,
         reasons: [],
@@ -1521,7 +1520,6 @@ describe('LoanService', () => {
       });
 
       expect(result.status).toBe('SUBMITTED');
-      // Should not call fineract or findOneAndUpdate
       expect(fineractService.findClient).not.toHaveBeenCalled();
       expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
@@ -3233,10 +3231,8 @@ describe('LoanService', () => {
     });
 
     it('9. post-payment mock outstanding decreases, original amount unchanged', async () => {
-      // original amount is 5,000,000
       mockLoan.amount = toDecimal128(5000000);
 
-      // Core says outstanding is 4,000,000
       fineractService.getLoan.mockReset();
       fineractService.getLoan.mockResolvedValue({
         id: 1,
@@ -3420,7 +3416,6 @@ describe('LoanService', () => {
     });
 
     it('1. Payment Idempotency Test', async () => {
-      // payment exists and is COMPLETED
       paymentModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue({
           externalReference: 'ABC',
@@ -3453,7 +3448,6 @@ describe('LoanService', () => {
         }),
       );
 
-      // Loan outstanding updated to 3,300,000, amount stays 5,000,000
       expect(mockLoan.amount.toString()).toBe('5000000.00'); // Assuming it was 5000000.00 Decimal128
       expect(mockLoan.outstandingPrincipal.toString()).toBe('3300000.00');
     });
@@ -3520,7 +3514,6 @@ describe('LoanService', () => {
         exec: jest.fn().mockResolvedValue(mockProfile),
       });
 
-      // Setup multiple active loans
       loanModel.find.mockReturnValue({
         exec: jest
           .fn()

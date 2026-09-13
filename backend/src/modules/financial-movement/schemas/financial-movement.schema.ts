@@ -10,6 +10,8 @@ export const FINANCIAL_MOVEMENT_TYPES = [
   'INVESTMENT_FUNDING',
   'BORROWER_DISBURSEMENT',
   'INVESTMENT_REFUND',
+  'BORROWER_REPAYMENT',
+  'INVESTOR_RETURN',
 ] as const;
 export type FinancialMovementType = (typeof FINANCIAL_MOVEMENT_TYPES)[number];
 
@@ -82,6 +84,9 @@ export class FinancialMovement extends PublicDocument {
 
   @Prop({ default: null, type: String })
   fineractTransactionId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  providerExternalReference!: string | null;
 
   @Prop({ default: null, type: String })
   errorCode!: string | null;

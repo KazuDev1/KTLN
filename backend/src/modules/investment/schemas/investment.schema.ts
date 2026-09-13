@@ -57,6 +57,15 @@ export class Investment extends PublicDocument {
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   amount!: Types.Decimal128;
 
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  principalReturned!: Types.Decimal128;
+
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  interestReceived!: Types.Decimal128;
+
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  totalReceived!: Types.Decimal128;
+
   @Prop({
     default: 'PENDING',
     enum: INVESTMENT_STATUSES,

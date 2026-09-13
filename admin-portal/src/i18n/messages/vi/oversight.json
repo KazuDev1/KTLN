@@ -83,6 +83,9 @@
     }
   },
   "payments": {
+    "retryError": "Khong the thu lai khoan tra ve nha dau tu.",
+    "retry": "Thu lai",
+    "reconcile": "Doi soat",
     "title": "Thanh toán",
     "description": "Trả nợ, chuyển tiền góp vốn và tất toán trên toàn hệ thống.",
     "error": "Không tải được danh sách thanh toán. Vui lòng thử lại.",
@@ -93,6 +96,7 @@
       "total": "Thanh toán khớp bộ lọc"
     },
     "columns": {
+      "actions": "Thao tac",
       "createdAt": "Thời điểm",
       "payer": "Người trả",
       "loan": "Khoản vay",

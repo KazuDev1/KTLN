@@ -54,22 +54,23 @@ import { typography } from '@/theme/tokens';
 
 type FilterTab = 'ALL' | 'ACTIVE' | 'FUNDING' | 'COMPLETED';
 
-function calcInvestmentProfit(amount: number, annualRate: number, termMonths: number): number {
-  if (!amount || !termMonths || !annualRate) return 0;
-  // Ước tính lợi nhuận đơn giản: Gốc * (Lãi suất năm / 12) * Số tháng
-  return Math.round(amount * (annualRate / 100 / 12) * termMonths);
-}
-
 function getStatusDisplay(status: string) {
   const normalized = (status || '').toUpperCase();
   switch (normalized) {
     case 'ACTIVE':
-    case 'CONFIRMED':
       return {
         label: 'Đang sinh lời',
         bg: '#10B98118',
         border: '#10B98135',
         color: '#10B981',
+        icon: CheckCircle2,
+      };
+    case 'CONFIRMED':
+      return {
+        label: 'Đã xác nhận',
+        bg: '#3B82F618',
+        border: '#3B82F635',
+        color: '#3B82F6',
         icon: CheckCircle2,
       };
     case 'COMMITTED':
@@ -112,51 +113,51 @@ export function PortfolioScreen() {
   const [showBalance, setShowBalance] = useState(true);
   const [selectedContract, setSelectedContract] = useState<ApiInvestment | null>(null);
 
-  // Tải danh sách hợp đồng / khoản đầu tư từ API
   const resource = useFinanceResource(useCallback(() => financeApi.investments(), []));
+  const summaryResource = useFinanceResource(useCallback(() => financeApi.investmentSummary(), []));
   const rawInvestments = resource.data ?? [];
 
-  // Tổng hợp dữ liệu thống kê danh mục (Metrics)
+  const reloadPortfolio = useCallback(async () => {
+    await Promise.all([resource.reload(), summaryResource.reload()]);
+  }, [resource.reload, summaryResource.reload]);
+
   const stats = useMemo(() => {
     let totalInvested = 0;
-    let totalExpectedProfit = 0;
+    let totalInterestEarned = 0;
     let activeContracts = 0;
     let weightedRateSum = 0;
 
     for (const item of rawInvestments) {
-      const amt = Number(item.amount) || 0;
-      const rate = Number(item.loan?.annualInterestRate) || 15.0;
-      const term = item.loan?.termMonths || 12;
-
-      totalInvested += amt;
-      const profit = calcInvestmentProfit(amt, rate, term);
-      totalExpectedProfit += profit;
-
+      const amt = Number(item.investedPrincipal ?? item.amount) || 0;
+      const rate = Number(item.loan?.annualInterestRate) || 0;
       const normStatus = (item.status || '').toUpperCase();
+
+      if (!['FAILED', 'CANCELLED', 'REFUNDED'].includes(normStatus)) {
+        totalInvested += amt;
+        weightedRateSum += rate * amt;
+      }
+      totalInterestEarned += Number(item.interestReceived) || 0;
+
       if (normStatus === 'ACTIVE' || normStatus === 'CONFIRMED' || normStatus === 'COMMITTED') {
         activeContracts++;
       }
-
-      weightedRateSum += rate * amt;
     }
 
-    const avgRate = totalInvested > 0 ? weightedRateSum / totalInvested : 15.0;
+    const avgRate = totalInvested > 0 ? weightedRateSum / totalInvested : 0;
 
     return {
-      totalInvested,
-      totalExpectedProfit,
-      activeContracts,
+      totalInvested: summaryResource.data?.totalInvested ?? totalInvested,
+      interestEarned: summaryResource.data?.interestEarned ?? totalInterestEarned,
+      activeContracts: summaryResource.data?.activeInvestments ?? activeContracts,
       totalContracts: rawInvestments.length,
       avgRate,
     };
-  }, [rawInvestments]);
+  }, [rawInvestments, summaryResource.data]);
 
-  // Bộ lọc danh sách theo Tab & Từ khóa tìm kiếm
   const filteredInvestments = useMemo(() => {
     return rawInvestments.filter((item) => {
       const normStatus = (item.status || '').toUpperCase();
 
-      // Tab lọc trạng thái
       if (activeTab === 'ACTIVE') {
         if (normStatus !== 'ACTIVE' && normStatus !== 'CONFIRMED') return false;
       } else if (activeTab === 'FUNDING') {
@@ -165,7 +166,6 @@ export function PortfolioScreen() {
         if (normStatus !== 'COMPLETED' && normStatus !== 'REPAID' && normStatus !== 'SETTLED') return false;
       }
 
-      // Tìm kiếm theo từ khóa
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
         const refCode = (item.referenceCode || item.id || '').toLowerCase();
@@ -185,7 +185,6 @@ export function PortfolioScreen() {
     });
   }, [rawInvestments, activeTab, searchQuery]);
 
-  // Đếm số lượng hợp đồng cho từng Tab
   const counts = useMemo(() => {
     let active = 0;
     let funding = 0;
@@ -210,7 +209,6 @@ export function PortfolioScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* Header đồng bộ phong cách với toàn app */}
       <GradientHeader
         subtitle="Quản lý hợp đồng & dòng tiền sinh lời"
         title="Danh mục đầu tư"
@@ -222,7 +220,7 @@ export function PortfolioScreen() {
         refreshControl={
           <RefreshControl
             colors={['transparent']}
-            onRefresh={resource.reload}
+            onRefresh={reloadPortfolio}
             progressBackgroundColor="transparent"
             progressViewOffset={-1000}
             refreshing={resource.loading}
@@ -231,7 +229,6 @@ export function PortfolioScreen() {
         }
       >
         <SmoothRefreshHeader refreshing={resource.loading} />
-        {/* 1. THẺ TỔNG QUAN DANH MỤC ĐẦU TƯ (PORTFOLIO OVERVIEW CARD) */}
         <View
           style={[
             styles.overviewCard,
@@ -241,7 +238,6 @@ export function PortfolioScreen() {
             },
           ]}
         >
-          {/* Hàng trên: Tiêu đề + Icon ẩn/hiện số dư */}
           <View style={styles.overviewTopRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={[styles.cardIconWrapper, { backgroundColor: `${theme.primary}15` }]}>
@@ -266,34 +262,29 @@ export function PortfolioScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Giá trị tổng vốn */}
           <View style={styles.amountWrap}>
             <AppText style={[styles.mainAmount, { color: theme.foreground }]}>
               {showBalance ? formatVnd(stats.totalInvested) : '•••••••• ₫'}
             </AppText>
           </View>
 
-          {/* Dải phân cách mờ */}
           <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
 
-          {/* 3 Thông số phụ của danh mục */}
           <View style={styles.subStatsRow}>
-            {/* Lợi nhuận dự kiến */}
             <View style={styles.subStatItem}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <TrendingUp color="#10B981" size={11} />
                 <AppText color="mutedForeground" style={styles.subStatLabel}>
-                  Lợi nhuận dự kiến
+                  Lãi đã nhận
                 </AppText>
               </View>
               <AppText style={[styles.subStatValue, { color: '#10B981' }]}>
-                {showBalance ? `+${formatVnd(stats.totalExpectedProfit)}` : '•••••• ₫'}
+                {showBalance ? `+${formatVnd(stats.interestEarned)}` : '•••••• ₫'}
               </AppText>
             </View>
 
             <View style={[styles.verticalDivider, { backgroundColor: `${theme.border}70` }]} />
 
-            {/* Hợp đồng hoạt động */}
             <View style={styles.subStatItem}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <FileCheck color={theme.primary} size={11} />
@@ -308,7 +299,6 @@ export function PortfolioScreen() {
 
             <View style={[styles.verticalDivider, { backgroundColor: `${theme.border}70` }]} />
 
-            {/* Lãi suất bình quân */}
             <View style={styles.subStatItem}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <Percent color="#F59E0B" size={11} />
@@ -322,7 +312,6 @@ export function PortfolioScreen() {
             </View>
           </View>
 
-          {/* Hai nút truy cập nhanh */}
           <View style={styles.quickActionRow}>
             <TouchableOpacity
               activeOpacity={0.8}
@@ -348,9 +337,7 @@ export function PortfolioScreen() {
           </View>
         </View>
 
-        {/* 2. THANH TÌM KIẾM & BỘ LỌC HỢP ĐỒNG */}
         <View style={styles.filterSection}>
-          {/* Ô tìm kiếm */}
           <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Search color={theme.mutedForeground} size={15} />
             <TextInput
@@ -367,7 +354,6 @@ export function PortfolioScreen() {
             ) : null}
           </View>
 
-          {/* Các tab lọc trạng thái */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsScroll}>
             <TouchableOpacity
               activeOpacity={0.7}
@@ -451,7 +437,6 @@ export function PortfolioScreen() {
           </ScrollView>
         </View>
 
-        {/* 3. DANH SÁCH HỢP ĐỒNG ĐẦU TƯ (CONTRACT LIST) */}
         <View style={styles.listSection}>
           <View style={styles.sectionHeaderRow}>
             <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -493,13 +478,15 @@ export function PortfolioScreen() {
               const StatusIcon = statusCfg.icon;
 
               const contractNo = item.referenceCode || `IV-${item.id.slice(-6).toUpperCase()}`;
-              const loanNo = item.loan?.referenceCode || (item.loanId ? `#${item.loanId.slice(-4).toUpperCase()}` : '#0020');
-              const borrowerName = item.loan?.borrowerName || 'Người vay eKYC đã thẩm định';
-              const purpose = item.loan?.purpose || 'Vay tiêu dùng sinh hoạt';
-              const investedAmt = Number(item.amount) || 0;
-              const rate = Number(item.loan?.annualInterestRate) || 15.0;
-              const term = item.loan?.termMonths || 12;
-              const expectedProfit = calcInvestmentProfit(investedAmt, rate, term);
+              const loanNo = item.loan?.referenceCode || (item.loanId ? `#${item.loanId.slice(-4).toUpperCase()}` : '—');
+              const borrowerName = item.loan?.borrowerName || '—';
+              const purpose = item.loan?.purpose || '—';
+              const investedAmt = Number(item.investedPrincipal ?? item.amount) || 0;
+              const rate = Number(item.loan?.annualInterestRate) || 0;
+              const term = item.loan?.termMonths || 0;
+              const interestReceived = Number(item.interestReceived) || 0;
+              const totalReceived = Number(item.totalReceived) || 0;
+              const outstandingPrincipal = Number(item.outstandingPrincipal) || 0;
               const dateStr = item.signedAt || item.createdAt ? new Date(item.signedAt || item.createdAt!).toLocaleDateString('vi-VN') : 'Mới tạo';
 
               return (
@@ -513,7 +500,6 @@ export function PortfolioScreen() {
                     },
                   ]}
                 >
-                  {/* Card Header: Mã Hợp Đồng & Trạng thái */}
                   <View style={styles.contractHeader}>
                     <View style={styles.contractCodeRow}>
                       <View style={[styles.docIconWrap, { backgroundColor: `${theme.primary}15` }]}>
@@ -529,7 +515,6 @@ export function PortfolioScreen() {
                       </View>
                     </View>
 
-                    {/* Badge trạng thái */}
                     <View
                       style={[
                         styles.statusBadge,
@@ -546,7 +531,6 @@ export function PortfolioScreen() {
                     </View>
                   </View>
 
-                  {/* Thông tin Mục đích vay & Người vay */}
                   <View style={styles.loanInfoBox}>
                     <AppText numberOfLines={2} style={[styles.purposeText, { color: theme.foreground }]}>
                       {purpose}
@@ -567,9 +551,7 @@ export function PortfolioScreen() {
                     </View>
                   </View>
 
-                  {/* Khối thông số tài chính hợp đồng (4 metrics) */}
                   <View style={[styles.financialGrid, { backgroundColor: theme.input, borderColor: theme.border }]}>
-                    {/* Cột 1: Vốn góp */}
                     <View style={styles.gridCol}>
                       <AppText color="mutedForeground" style={styles.gridLabel}>
                         VỐN ĐẦU TƯ
@@ -579,7 +561,6 @@ export function PortfolioScreen() {
                       </AppText>
                     </View>
 
-                    {/* Cột 2: Lãi suất */}
                     <View style={styles.gridCol}>
                       <AppText color="mutedForeground" style={styles.gridLabel}>
                         LÃI SUẤT
@@ -589,7 +570,6 @@ export function PortfolioScreen() {
                       </AppText>
                     </View>
 
-                    {/* Cột 3: Kỳ hạn */}
                     <View style={styles.gridCol}>
                       <AppText color="mutedForeground" style={styles.gridLabel}>
                         KỲ HẠN
@@ -599,18 +579,25 @@ export function PortfolioScreen() {
                       </AppText>
                     </View>
 
-                    {/* Cột 4: Lợi nhuận dự kiến */}
-                    <View style={[styles.gridCol, { alignItems: 'flex-end' }]}>
+                    <View style={[styles.gridCol, { alignItems: 'flex-end' }]}> 
                       <AppText color="mutedForeground" style={styles.gridLabel}>
-                        LỢI NHUẬN DỰ KIẾN
+                        LÃI ĐÃ NHẬN
                       </AppText>
-                      <AppText style={[styles.gridValue, { color: '#10B981' }]}>
-                        +{formatVnd(expectedProfit)}
+                      <AppText style={[styles.gridValue, { color: '#10B981' }]}> 
+                        +{formatVnd(interestReceived)}
                       </AppText>
                     </View>
                   </View>
 
-                  {/* Thông tin ký hợp đồng & pháp lý */}
+                  <View style={styles.signatureRow}>
+                    <AppText color="mutedForeground" style={styles.signDateText}>
+                      Gốc còn lại: {formatVnd(outstandingPrincipal)}
+                    </AppText>
+                    <AppText color="mutedForeground" style={styles.signDateText}>
+                      Đã nhận: {formatVnd(totalReceived)}
+                    </AppText>
+                  </View>
+
                   <View style={styles.signatureRow}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Calendar color={theme.mutedForeground} size={11} />
@@ -627,9 +614,7 @@ export function PortfolioScreen() {
                     </View>
                   </View>
 
-                  {/* Thanh nút hành động */}
                   <View style={styles.contractActionsRow}>
-                    {/* Nút Xem Hợp Đồng */}
                     <TouchableOpacity
                       activeOpacity={0.75}
                       onPress={() => setSelectedContract(item)}
@@ -647,7 +632,6 @@ export function PortfolioScreen() {
                       </AppText>
                     </TouchableOpacity>
 
-                    {/* Nút Chi tiết khoản đầu tư */}
                     <TouchableOpacity
                       activeOpacity={0.75}
                       onPress={() => router.push(`/investments/${item.id}` as Href)}
@@ -668,7 +652,6 @@ export function PortfolioScreen() {
               );
             })
           ) : (
-            /* EMPTY STATE KHI CHƯA CÓ HỢP ĐỒNG NÀO */
             <View
               style={[
                 styles.emptyStateCard,
@@ -707,7 +690,6 @@ export function PortfolioScreen() {
         </View>
       </ScrollView>
 
-      {/* 4. MODAL XEM CHI TIẾT HỢP ĐỒNG ĐIỆN TỬ */}
       <Modal
         animationType="slide"
         onRequestClose={() => setSelectedContract(null)}
@@ -716,7 +698,6 @@ export function PortfolioScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.surface }]}>
-            {/* Header Modal */}
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                 <View style={[styles.docIconWrap, { backgroundColor: `${theme.primary}15` }]}>
@@ -741,11 +722,9 @@ export function PortfolioScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Nội dung hợp đồng tóm tắt */}
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
               {selectedContract && (
                 <View style={{ gap: 14, paddingVertical: 12 }}>
-                  {/* Badge pháp lý */}
                   <View style={[styles.legalBanner, { backgroundColor: '#10B98115', borderColor: '#10B98135' }]}>
                     <ShieldCheck color="#10B981" size={16} />
                     <View style={{ flex: 1 }}>
@@ -758,7 +737,6 @@ export function PortfolioScreen() {
                     </View>
                   </View>
 
-                  {/* Mục 1: Các bên tham gia */}
                   <View style={[styles.modalSection, { backgroundColor: theme.input, borderColor: theme.border }]}>
                     <AppText style={[styles.modalSectionTitle, { color: theme.foreground }]}>
                       1. CÁC BÊN THAM GIA HỢP ĐỒNG
@@ -777,7 +755,6 @@ export function PortfolioScreen() {
                     </View>
                   </View>
 
-                  {/* Mục 2: Điều khoản đầu tư */}
                   <View style={[styles.modalSection, { backgroundColor: theme.input, borderColor: theme.border }]}>
                     <AppText style={[styles.modalSectionTitle, { color: theme.foreground }]}>
                       2. THÔNG TIN KHOẢN ĐẦU TƯ
@@ -785,34 +762,39 @@ export function PortfolioScreen() {
                     <View style={styles.detailRow}>
                       <AppText color="mutedForeground" style={styles.detailLabel}>Số tiền góp vốn:</AppText>
                       <AppText style={[styles.detailValue, { color: theme.primary, fontWeight: '800' }]}>
-                        {formatVnd(Number(selectedContract.amount))}
+                        {formatVnd(Number(selectedContract.investedPrincipal ?? selectedContract.amount) || 0)}
                       </AppText>
                     </View>
                     <View style={styles.detailRow}>
                       <AppText color="mutedForeground" style={styles.detailLabel}>Lãi suất áp dụng:</AppText>
                       <AppText style={[styles.detailValue, { color: '#F59E0B', fontWeight: '700' }]}>
-                        {Number(selectedContract.loan?.annualInterestRate || 15).toFixed(1)}%/năm
+                        {Number(selectedContract.loan?.annualInterestRate || 0).toFixed(1)}%/năm
                       </AppText>
                     </View>
                     <View style={styles.detailRow}>
                       <AppText color="mutedForeground" style={styles.detailLabel}>Thời hạn hợp đồng:</AppText>
                       <AppText style={[styles.detailValue, { color: theme.foreground }]}>
-                        {selectedContract.loan?.termMonths || 12} tháng
+                        {selectedContract.loan?.termMonths || 0} tháng
+                    </AppText>
+                  </View>
+                  <View style={styles.detailRow}>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>Lãi đã nhận:</AppText>
+                      <AppText style={[styles.detailValue, { color: '#10B981', fontWeight: '700' }]}> 
+                        +{formatVnd(Number(selectedContract.interestReceived) || 0)}
                       </AppText>
-                    </View>
-                    <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Lợi nhuận ước tính:</AppText>
-                      <AppText style={[styles.detailValue, { color: '#10B981', fontWeight: '700' }]}>
-                        +{formatVnd(calcInvestmentProfit(Number(selectedContract.amount), Number(selectedContract.loan?.annualInterestRate || 15), selectedContract.loan?.termMonths || 12))}
+                  </View>
+                  <View style={styles.detailRow}>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>Tổng đã nhận:</AppText>
+                      <AppText style={[styles.detailValue, { color: theme.primary, fontWeight: '700' }]}> 
+                        {formatVnd(Number(selectedContract.totalReceived) || 0)}
                       </AppText>
-                    </View>
+                  </View>
                     <View style={styles.detailRow}>
                       <AppText color="mutedForeground" style={styles.detailLabel}>Phương thức trả nợ:</AppText>
                       <AppText style={[styles.detailValue, { color: theme.foreground }]}>Gốc và Lãi đều hàng tháng</AppText>
                     </View>
                   </View>
 
-                  {/* Mục 3: Cam kết & Xác thực chữ ký */}
                   <View style={[styles.modalSection, { backgroundColor: theme.input, borderColor: theme.border }]}>
                     <AppText style={[styles.modalSectionTitle, { color: theme.foreground }]}>
                       3. XÁC THỰC KÝ KẾT
@@ -840,7 +822,6 @@ export function PortfolioScreen() {
               )}
             </ScrollView>
 
-            {/* Footer Modal */}
             <View style={[styles.modalFooter, { borderTopColor: theme.border }]}>
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -869,7 +850,6 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
   },
 
-  /* 1. Overview Card */
   overviewCard: {
     borderRadius: 16,
     borderWidth: 1,
@@ -957,7 +937,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* 2. Filter Section */
   filterSection: {
     marginBottom: 12,
     gap: 8,
@@ -991,7 +970,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  /* 3. List Section */
   listSection: {
     gap: 12,
   },
@@ -1006,7 +984,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* Contract Card */
   contractCard: {
     borderRadius: 14,
     borderWidth: 1,
@@ -1103,7 +1080,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  /* Financial Grid */
   financialGrid: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1141,7 +1117,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  /* Action Buttons */
   contractActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1177,7 +1152,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* Empty State */
   emptyStateCard: {
     borderRadius: 14,
     borderWidth: 1,
@@ -1227,7 +1201,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
 
-  /* Loading & Error */
   loadingBox: {
     paddingVertical: 36,
     alignItems: 'center',
@@ -1249,7 +1222,6 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
 
-  /* Modal */
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
