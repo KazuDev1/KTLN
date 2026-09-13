@@ -28,6 +28,7 @@ import {
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
+import { useI18n } from '@/i18n/i18n-provider';
 
 function parseVndDigits(text: string): number {
   const digits = text.replace(/\D/g, '');
@@ -43,6 +44,7 @@ export function InvestAmountScreen() {
   const router = useRouter();
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
   const theme = useTheme();
+  const { t } = useI18n();
 
   const [amountText, setAmountText] = useState<string>('');
   const initializedLoanId = useRef<string | null>(null);
@@ -72,9 +74,9 @@ export function InvestAmountScreen() {
   const fundedAmount = currentLoan ? Number(currentLoan.fundedAmount || 0) : 0;
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
   const termMonths = currentLoan?.termMonths ?? 0;
-  const purpose = currentLoan?.purpose || '—';
-  const borrowerName = currentLoan?.borrowerName || '—';
-  const loanCode = currentLoan ? `#${currentLoan.id.slice(-4).toUpperCase()}` : '—';
+  const purpose = currentLoan?.purpose || t('ui.common.unknown');
+  const borrowerName = currentLoan?.borrowerName || t('ui.common.unknown');
+  const loanCode = currentLoan ? `#${currentLoan.id.slice(-4).toUpperCase()}` : t('ui.common.unknown');
 
   // Hạn mức và tiến độ gọi vốn
   const remainingLoanAmount = Math.max(0, loanAmount - fundedAmount);
@@ -128,7 +130,7 @@ export function InvestAmountScreen() {
       return `Investment amount must be a multiple of ${formatVnd(unitStep)} VND`;
     }
     if (unitStep <= 0) {
-      return 'Investment constraints are unavailable';
+      return t('ui.common.notAvailable');
     }
     if (numericAmount > remainingLoanAmount) {
       return `Số tiền vượt quá số tiền kêu gọi còn lại (${formatVnd(remainingLoanAmount)})`;
@@ -137,7 +139,7 @@ export function InvestAmountScreen() {
       return `Số tiền vượt quá số dư ví khả dụng (${formatVnd(walletBalance)})`;
     }
     return null;
-  }, [amountText, minimumInvestment, numericAmount, remainingLoanAmount, unitStep, walletBalance]);
+  }, [amountText, minimumInvestment, numericAmount, remainingLoanAmount, t, unitStep, walletBalance]);
 
   const isValid = Boolean(
     currentLoan &&
@@ -175,7 +177,7 @@ export function InvestAmountScreen() {
     { label: `+${formatVnd(unitStep * 5)}`, action: () => handleAddQuick(unitStep * 5) },
     { label: `+${formatVnd(unitStep * 10)}`, action: () => handleAddQuick(unitStep * 10) },
     { label: `+${formatVnd(unitStep * 20)}`, action: () => handleAddQuick(unitStep * 20) },
-    { label: 'Tối đa', action: handleSetMax },
+    { label: t('ui.investor.max'), action: handleSetMax },
   ];
 
   const handleContinue = () => {
@@ -197,8 +199,8 @@ export function InvestAmountScreen() {
 
       <GradientHeader
         onBack={() => router.back()}
-        subtitle="Bước 1/4 · Xác định phần vốn đầu tư"
-        title="Số tiền đầu tư"
+        subtitle={t('ui.investor.amountStep')}
+        title={t('ui.investor.amountTitle')}
       />
 
       <KeyboardAvoidingView
@@ -213,48 +215,48 @@ export function InvestAmountScreen() {
           <View style={[styles.loanCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.loanCardHeader}>
               <View style={{ flex: 1, marginRight: 8 }}>
-                <AppText style={[styles.purposeLabel, { color: theme.foreground }]}>MỤC ĐÍCH VAY</AppText>
+                <AppText style={[styles.purposeLabel, { color: theme.foreground }]}>{t('ui.investor.purpose')}</AppText>
                 <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
-                  {currentLoan?.purpose || '—'}
+                  {currentLoan?.purpose || t('ui.common.unknown')}
                 </AppText>
                 <View style={styles.borrowerRow}>
                   <UserRound color={theme.mutedForeground} size={10} />
                   <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
-                    Người vay: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{currentLoan?.borrowerName || '—'}</AppText>
+                    {t('ui.investor.borrower')}<AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{currentLoan?.borrowerName || t('ui.common.unknown')}</AppText>
                   </AppText>
                 </View>
               </View>
 
               <View style={styles.verifiedBadge}>
                 <ShieldCheck color="#10B981" size={12} />
-                <AppText style={styles.verifiedText}>Mã {loanCode}</AppText>
+                <AppText style={styles.verifiedText}>{t('ui.investor.loanCode', { code: loanCode })}</AppText>
               </View>
             </View>
 
             <View style={styles.statsRow}>
               <View style={[styles.statCol, { flex: 1.15, alignItems: 'flex-start' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN VAY</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.loan')}</AppText>
                 <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
                   {formatVnd(loanAmount)}
                 </AppText>
               </View>
 
               <View style={[styles.statCol, { flex: 0.85, alignItems: 'center' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.interestRate')}</AppText>
                 <AppText numberOfLines={1} style={[styles.statValue, { color: theme.primary }]}>
-                  {annualRate.toFixed(1)}%/năm
+                  {t('ui.investor.annualRate', { rate: annualRate.toFixed(1) })}
                 </AppText>
               </View>
 
               <View style={[styles.statCol, { flex: 0.75, alignItems: 'center' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.term')}</AppText>
                 <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
-                  {termMonths} tháng
+                  {termMonths} {t('ui.common.months')}
                 </AppText>
               </View>
 
               <View style={[styles.statCol, { flex: 1.25, alignItems: 'flex-end' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>CÒN LẠI</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.remaining')}</AppText>
                 <AppText numberOfLines={1} style={[styles.statValue, { color: theme.success }]}>
                   {formatVnd(remainingLoanAmount)}
                 </AppText>
@@ -263,7 +265,7 @@ export function InvestAmountScreen() {
 
             <View style={styles.progressSection}>
               <View style={styles.progressLabels}>
-                <AppText style={[styles.progressCountText, { color: theme.mutedForeground }]}>Tiến độ gọi vốn</AppText>
+                <AppText style={[styles.progressCountText, { color: theme.mutedForeground }]}>{t('ui.investor.fundingProgress')}</AppText>
                 <AppText style={[styles.progressCountText, { color: theme.foreground, fontWeight: '700' }]}>
                   {fundingPercent}% ({formatVnd(fundedAmount)} / {formatVnd(loanAmount)})
                 </AppText>
@@ -282,12 +284,12 @@ export function InvestAmountScreen() {
           <View style={[styles.selectorCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.selectorHeader}>
               <AppText style={[styles.selectorTitle, { color: theme.foreground }]}>
-                NHẬP SỐ TIỀN ĐẦU TƯ
+                {t('ui.investor.enterAmount')}
               </AppText>
               <View style={styles.walletBadge}>
                 <Wallet color={theme.success} size={11} />
                 <Text style={[styles.walletBadgeText, { color: theme.mutedForeground }]}>
-                  Số dư ví:{' '}
+                  {t('ui.investor.walletBalance')}
                   <Text style={{ color: theme.success, fontSize: 11, fontWeight: '400' }}>
                     {formatVnd(walletBalance)}
                   </Text>
@@ -347,8 +349,8 @@ export function InvestAmountScreen() {
               ) : (
                 <AppText style={[styles.subLabel, { color: theme.mutedForeground }]}>
                   {unitStep > 0
-                    ? `Số tiền đầu tư phải là bội số của ${formatVnd(unitStep)} đ`
-                    : 'Đang tải quy tắc số tiền đầu tư...'}
+                    ? t('ui.investor.investmentRule', { amount: formatVnd(unitStep) })
+                    : t('ui.investor.loadingRule')}
                 </AppText>
               )}
             </View>
@@ -384,7 +386,7 @@ export function InvestAmountScreen() {
           <View style={[styles.summaryCard, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}20` }]}>
             <View style={styles.summaryRow}>
               <AppText style={[styles.summaryLabel, { color: theme.mutedForeground }]}>
-                Số tiền đầu tư
+                {t('ui.investor.investmentAmount')}
               </AppText>
               <AppText style={[styles.summaryValue, { color: theme.foreground }]}>
                 {formatVnd(numericAmount)}
@@ -393,7 +395,7 @@ export function InvestAmountScreen() {
 
             <View style={styles.summaryRow}>
               <AppText style={[styles.summaryLabel, { color: theme.mutedForeground }]}>
-                Lợi nhuận ước tính ({annualRate}%/năm)
+                {t('ui.investor.estimatedProfit', { rate: annualRate })}
               </AppText>
               <AppText style={[styles.summaryProfitValue, { color: '#10B981' }]}>
                 +{formatVnd(estimatedProfit)}
@@ -408,7 +410,7 @@ export function InvestAmountScreen() {
             style={styles.continueButton}
             textStyle={styles.continueButtonText}
           >
-            Tiếp tục bước 2
+            {t('ui.investor.continueStep', { step: 2 })}
           </AppButton>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -9,7 +9,7 @@ import { SecurityRateLimitService } from './security-rate-limit.service';
 
 @Global()
 @Module({
-  exports: [SecurityRateLimitGuard],
+  exports: [SecurityRateLimitGuard, SecurityRateLimitService],
   imports: [
     MongooseModule.forFeature([
       { name: SecurityRateLimitRecord.name, schema: SecurityRateLimitRecordSchema },

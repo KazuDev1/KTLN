@@ -236,7 +236,7 @@ export class InvestmentService {
       ? await this.users.find({ id: { $in: borrowerIds } }).select('id fullName').lean().exec()
       : [];
     const borrowerMap = new Map(borrowers.map((borrower) => [borrower.id, borrower.fullName]));
-    const byId = new Map(
+    const byId = new Map<string, Record<string, any>>(
       loans.map((loan) => {
         const publicLoan = loan.toJSON() as Record<string, any>;
         delete publicLoan._id;
@@ -931,7 +931,9 @@ export class InvestmentService {
       { investment, loanId, loanStatus: 'FUNDED' },
       actorUserId,
     );
-    return this.loans.findOne({ id: loanId }).exec();
+    const refreshedLoan = await this.loans.findOne({ id: loanId }).exec();
+    if (!refreshedLoan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    return refreshedLoan;
   }
 
   private async orchestrateIfFullyFunded(

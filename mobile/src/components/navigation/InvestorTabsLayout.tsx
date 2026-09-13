@@ -184,7 +184,7 @@ export function InvestorTabsLayout() {
       <Tabs.Screen
         name="orders"
         options={{
-          title: 'Khoản đầu tư',
+          title: t('tabs.orders'),
           tabBarIcon: ({ color, size }) => <BriefcaseBusiness color={color} size={size} />,
         }}
       />
@@ -192,7 +192,7 @@ export function InvestorTabsLayout() {
       <Tabs.Screen
         name="marketplace"
         options={{
-          title: 'Đầu tư',
+          title: t('tabs.marketplace'),
           tabBarIcon: ({ color, size }) => <TrendingUp color={color} size={size} />,
         }}
       />
@@ -200,7 +200,7 @@ export function InvestorTabsLayout() {
       <Tabs.Screen
         name="transactions"
         options={{
-          title: 'Thông báo',
+          title: t('tabs.notifications'),
           tabBarIcon: ({ color, size }) => <Bell color={color} size={size} />,
         }}
       />

@@ -7,7 +7,7 @@ import { CreditCard, Eye, EyeOff, Info } from 'lucide-react-native';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { apiErrorMessage, financeApi, useFinanceResource, type ApiBankAccount } from '@/features/finance/api/finance.api';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';

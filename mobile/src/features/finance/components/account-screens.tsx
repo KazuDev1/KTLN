@@ -69,89 +69,8 @@ export function TransactionsScreen() {
 }
 
 export { NotificationsScreen } from './notifications-screen';
-
-export function GradientHeader({
-  title,
-  subtitle,
-  onBack,
-  rightIcon: RightIcon,
-  onRightPress,
-}: {
-  title: string;
-  subtitle: string;
-  onBack?: () => void;
-  rightIcon?: any;
-  onRightPress?: () => void;
-}) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-
-  return (
-    <View style={{ width: '100%' }}>
-      <LinearGradient
-        colors={[theme.primary, `${theme.primary}D8`]}
-        end={{ x: 0, y: 1 }}
-        start={{ x: 0, y: 0 }}
-        style={{
-          paddingTop: Math.max(insets.top, 12) + 6,
-          paddingBottom: 14,
-          paddingHorizontal: 16,
-          width: '100%',
-        }}
-      >
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
-          {onBack ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={onBack}
-              style={{
-                alignItems: 'center',
-                backgroundColor: '#FFFFFF',
-                borderRadius: 18,
-                elevation: 4,
-                height: 36,
-                justifyContent: 'center',
-                shadowColor: '#000',
-                shadowOffset: { height: 2, width: 0 },
-                shadowOpacity: 0.18,
-                shadowRadius: 4,
-                width: 36,
-              }}
-            >
-              <ArrowLeft color={theme.primary} size={18} />
-            </TouchableOpacity>
-          ) : null}
-
-          <View style={{ flex: 1 }}>
-            <AppText style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', lineHeight: 24 }} variant="title">
-              {title}
-            </AppText>
-            <AppText style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 1 }} variant="caption">
-              {subtitle}
-            </AppText>
-          </View>
-
-          {RightIcon && onRightPress ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={onRightPress}
-              style={{
-                alignItems: 'center',
-                backgroundColor: 'rgba(255,255,255,0.2)',
-                borderRadius: 18,
-                height: 36,
-                justifyContent: 'center',
-                width: 36,
-              }}
-            >
-              <RightIcon color="#FFFFFF" size={18} />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </LinearGradient>
-    </View>
-  );
-}
+import { AppHeader, GradientHeader } from '@/components/navigation/app-header';
+export { AppHeader, GradientHeader };
 
 export function ProfileSkeleton() {
   const theme = useTheme();
@@ -229,7 +148,7 @@ export function ProfileSkeleton() {
     <View style={{ backgroundColor: theme.background, flex: 1 }}>
       {/* Top Header Skeleton */}
       <BlurView
-        experimentalBlurMethod="dimezisBlurView"
+        blurMethod="none"
         intensity={80}
         onLayout={(e) => {
           const h = e.nativeEvent.layout.height;
@@ -418,8 +337,8 @@ export function ProfileSkeleton() {
   );
 }
 
-function formatDob(dateStr?: string | null): string {
-  if (!dateStr) return 'Chưa cập nhật';
+function formatDob(dateStr?: string | null, fallback = 'Chưa cập nhật'): string {
+  if (!dateStr) return fallback;
   const trimmed = dateStr.trim();
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return trimmed;
   const matchIso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -442,7 +361,7 @@ export function ProfileScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { mode, setMode } = useAppTheme();
-  const { locale, setLocale } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const currentUser = useAuthStore((state) => state.currentUser);
   const isAuthHydrated = useAuthStore((state) => state.isHydrated);
   const clearSession = useAuthStore((state) => state.clearSession);
@@ -483,12 +402,12 @@ export function ProfileScreen() {
 
   function handleLogout() {
     Alert.alert(
-      'Đăng xuất',
-      'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản LENDMATE?',
+      t('profile.logoutTitle'),
+      t('profile.logoutMessage'),
       [
-        { text: 'Hủy', style: 'cancel' },
+        { text: t('profile.cancel'), style: 'cancel' },
         {
-          text: 'Đăng xuất',
+          text: t('profile.logout'),
           style: 'destructive',
           onPress: () => void performLogout(),
         },
@@ -497,56 +416,56 @@ export function ProfileScreen() {
   }
 
   const isApproved = profile?.status === 'approved';
-  const ekycStatusText = isApproved ? 'Đã xác minh' : 'Chưa xác thực';
+  const ekycStatusText = isApproved ? t('profile.verified') : t('profile.unverified');
 
   const infoRows = [
     {
       icon: <Contact color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
-      label: 'Họ và tên',
+      label: t('profile.fullName'),
       value: profile?.fullName
         ? profile.fullName.toUpperCase()
         : currentUser?.fullName
           ? currentUser.fullName.toUpperCase()
-          : 'Chưa cập nhật',
+          : t('profile.notUpdated'),
       skeletonWidth: 130,
       isMultiline: false,
     },
     {
       icon: <Phone color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
-      label: 'Số điện thoại',
-      value: currentUser?.phoneNumber || 'Chưa cập nhật',
+      label: t('profile.phoneNumber'),
+      value: currentUser?.phoneNumber || t('profile.notUpdated'),
       skeletonWidth: 95,
       isMultiline: false,
     },
     {
       icon: <IdCard color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
-      label: 'CMND/CCCD',
-      value: profile?.citizenId || 'Chưa cập nhật',
+      label: t('profile.citizenId'),
+      value: profile?.citizenId || t('profile.notUpdated'),
       skeletonWidth: 105,
       isMultiline: false,
     },
     {
       icon: <Calendar color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
-      label: 'Ngày sinh',
-      value: formatDob(profile?.dateOfBirth),
+      label: t('profile.dateOfBirth'),
+      value: formatDob(profile?.dateOfBirth, t('profile.notUpdated')),
       skeletonWidth: 80,
       isMultiline: false,
     },
     {
       icon: <Users color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
-      label: 'Giới tính',
+      label: t('profile.gender'),
       value: profile?.gender
         ? profile.gender === 'male' || profile.gender === 'MALE' || profile.gender === 'Nam'
-          ? 'Nam'
-          : 'Nữ'
-        : 'Chưa cập nhật',
+          ? t('profile.male')
+          : t('profile.female')
+        : t('profile.notUpdated'),
       skeletonWidth: 45,
       isMultiline: false,
     },
     {
       icon: <Home color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
-      label: 'Địa chỉ thường trú',
-      value: profile?.permanentAddress || 'Chưa cập nhật',
+      label: t('profile.permanentAddress'),
+      value: profile?.permanentAddress || t('profile.notUpdated'),
       skeletonWidth: 160,
       isMultiline: true,
     },
@@ -560,7 +479,7 @@ export function ProfileScreen() {
 
       {/* Header thương hiệu phẳng (Flat Brand Header) - có hiệu ứng Blur */}
       <BlurView
-        experimentalBlurMethod="dimezisBlurView"
+        blurMethod="none"
         intensity={80}
         onLayout={(e) => {
           const h = e.nativeEvent.layout.height;
@@ -592,7 +511,7 @@ export function ProfileScreen() {
               </AppText>
             </View>
             <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }}>
-              Thông tin cá nhân & Thiết lập tài khoản
+              {t('profile.headerTitle')}
             </AppText>
           </View>
           <Pressable
@@ -652,10 +571,10 @@ export function ProfileScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                    Thông tin cá nhân
+                    {t('profile.personalInfoTitle')}
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
-                    Xác thực giúp bảo vệ tài khoản
+                    {t('profile.personalInfoSubtitle')}
                   </AppText>
                 </View>
               </View>
@@ -778,7 +697,7 @@ export function ProfileScreen() {
                       numberOfLines={2}
                       style={{
                         color:
-                          row.value === 'Chưa cập nhật' || row.value === 'Chưa liên kết'
+                          row.value === t('profile.notUpdated') || row.value === t('profile.notLinked')
                             ? '#9CA3AF'
                             : theme.foreground,
                         flex: 1,
@@ -833,10 +752,10 @@ export function ProfileScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                    Cài đặt & Tiện ích
+                    {t('profile.settingsTitle')}
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
-                    Tùy chỉnh tài khoản & liên kết
+                    {t('profile.settingsSubtitle')}
                   </AppText>
                 </View>
               </View>
@@ -867,7 +786,7 @@ export function ProfileScreen() {
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                 <ShieldCheck color={isApproved ? '#0D9488' : isDark ? '#9CA3AF' : '#6B7280'} size={14} />
                 <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  Xác thực eKYC
+                  {t('profile.ekycVerification')}
                 </AppText>
               </View>
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 4 }}>
@@ -907,7 +826,7 @@ export function ProfileScreen() {
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                 <Landmark color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
                 <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  Liên kết tài khoản ngân hàng
+                  {t('profile.linkedBank')}
                 </AppText>
               </View>
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 4 }}>
@@ -918,7 +837,7 @@ export function ProfileScreen() {
                     fontWeight: '600',
                   }}
                 >
-                  Đã liên kết
+                  {t('profile.linked')}
                 </AppText>
                 <ChevronRight color="#9CA3AF" size={13} />
               </View>
@@ -948,7 +867,7 @@ export function ProfileScreen() {
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                 <Globe color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
                 <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  Ngôn ngữ: {locale === 'vi' ? 'Tiếng Việt (VI)' : 'English (EN)'}
+                  {t('profile.language')}: {locale === 'vi' ? 'Tiếng Việt (VI)' : 'English (EN)'}
                 </AppText>
               </View>
               <View
@@ -1002,7 +921,7 @@ export function ProfileScreen() {
                   <Sun color="#F59E0B" size={14} />
                 )}
                 <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  Giao diện {isDark ? 'Tối' : 'Sáng'}
+                  {t('profile.theme')}: {isDark ? t('settings.theme.dark') : t('settings.theme.light')}
                 </AppText>
               </View>
               <View
@@ -1051,7 +970,7 @@ export function ProfileScreen() {
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                 <LockKeyhole color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
                 <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  Cài đặt & bảo mật
+                  {t('profile.securitySettings')}
                 </AppText>
               </View>
               <ChevronRight color="#9CA3AF" size={13} />
@@ -1080,7 +999,7 @@ export function ProfileScreen() {
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                 <CircleDollarSign color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
                 <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  Hồ sơ tài chính
+                  {t('profile.financialRisk')}
                 </AppText>
               </View>
               <ChevronRight color="#9CA3AF" size={13} />
@@ -1115,7 +1034,7 @@ export function ProfileScreen() {
               }}
               variant="bodyStrong"
             >
-              Đăng xuất
+              {t('profile.logout')}
             </AppText>
             <LogOut color="#DC2626" size={14} />
           </Pressable>

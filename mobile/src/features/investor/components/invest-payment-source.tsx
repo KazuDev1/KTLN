@@ -22,6 +22,7 @@ import {
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
+import { useI18n } from '@/i18n/i18n-provider';
 
 export function InvestPaymentSourceScreen() {
   const router = useRouter();
@@ -36,6 +37,7 @@ export function InvestPaymentSourceScreen() {
   }>();
 
   const theme = useTheme();
+  const { t } = useI18n();
   const constraints = useFinanceResource(
     useCallback(() => financeApi.investmentConstraints(), []),
   );
@@ -68,15 +70,15 @@ export function InvestPaymentSourceScreen() {
 
   const walletBalance = selectedAccount?.availableBalance ?? 0;
   const isSufficient = Boolean(selectedAccount) && walletBalance >= investmentAmount;
-  const walletAccountNumber = selectedAccount?.accountNoMasked ?? 'Chưa có tài khoản';
+  const walletAccountNumber = selectedAccount?.accountNoMasked ?? t('ui.common.notAvailable');
 
   const handleContinue = () => {
     if (!selectedAccount || unitStep <= 0 || investmentAmount <= 0) {
-      Alert.alert('Chưa có tài khoản nguồn', 'Vui lòng liên kết tài khoản ngân hàng trước khi đầu tư.');
+      Alert.alert(t('ui.investor.noSourceAccount'), t('ui.investor.noSourceAccountMessage'));
       return;
     }
     if (!isSufficient) {
-      Alert.alert('Số dư không đủ', 'Số dư trong ví không đủ để thực hiện khoản đầu tư này.');
+      Alert.alert(t('ui.investor.insufficientBalanceTitle'), t('ui.investor.paymentBalanceMessage'));
       return;
     }
     router.push({
@@ -97,25 +99,25 @@ export function InvestPaymentSourceScreen() {
 
       <GradientHeader
         onBack={() => router.back()}
-        subtitle="Bước 3/4 · Chọn tài khoản thanh toán"
-        title="Nguồn thanh toán"
+        subtitle={t('ui.investor.paymentStep')}
+        title={t('ui.investor.paymentTitle')}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={[styles.amountCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-            SỐ TIỀN CẦN THANH TOÁN
+            {t('ui.investor.paymentAmount')}
           </AppText>
           <AppText style={[styles.amountValue, { color: theme.foreground }]}>
             {formatVnd(investmentAmount)}
           </AppText>
           <AppText style={[styles.amountSub, { color: theme.mutedForeground }]}>
-            Quy mô: {quantity} phần đầu tư · Khoản vay #{loanId?.slice(-4).toUpperCase() || '—'}
+            {t('ui.investor.investmentSize', { quantity, code: loanId?.slice(-4).toUpperCase() || '—' })}
           </AppText>
         </View>
 
         <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-          Tài khoản & Ví nguồn
+          {t('ui.investor.sourceAccounts')}
         </AppText>
 
         <TouchableOpacity
@@ -135,10 +137,10 @@ export function InvestPaymentSourceScreen() {
             </View>
             <View>
               <AppText style={[styles.walletName, { color: theme.foreground }]}>
-                {selectedAccount?.bankName ?? 'Ví chính (P2P Wallet)'}
+                {selectedAccount?.bankName ?? t('ui.investor.mainWallet')}
               </AppText>
               <AppText style={[styles.walletAccount, { color: theme.mutedForeground }]}>
-                STK: {walletAccountNumber}
+                {t('ui.investor.accountNumber', { number: walletAccountNumber })}
               </AppText>
             </View>
           </View>
@@ -158,7 +160,7 @@ export function InvestPaymentSourceScreen() {
                 { color: isSufficient ? '#10B981' : theme.destructive },
               ]}
             >
-              {isSufficient ? 'Đủ số dư khả dụng' : 'Không đủ số dư'}
+              {isSufficient ? t('ui.investor.enoughBalance') : t('ui.investor.insufficientBalance')}
             </AppText>
           </View>
         </TouchableOpacity>
@@ -169,7 +171,7 @@ export function InvestPaymentSourceScreen() {
           style={styles.continueButton}
           textStyle={styles.continueButtonText}
         >
-          Tiếp tục bước 4
+          {t('ui.investor.continueStep', { step: 4 })}
         </AppButton>
       </ScrollView>
     </View>

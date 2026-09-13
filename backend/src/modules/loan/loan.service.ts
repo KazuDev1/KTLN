@@ -1,7 +1,7 @@
 import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types, type HydratedDocument } from 'mongoose';
+import { Model, Types, type HydratedDocument, type QueryFilter } from 'mongoose';
 import { SubmitLoanDto } from './dto/submit-loan.dto';
 import {
   decimalToSafeNumber,
@@ -5231,7 +5231,7 @@ export class LoanService {
     const marketplaceFilter = {
       status: 'FUNDING',
       $expr: { $gt: ['$amount', '$fundedAmount'] },
-    };
+    } as QueryFilter<Loan>;
     let loansQuery = this.loans
       .find(marketplaceFilter)
       .select(

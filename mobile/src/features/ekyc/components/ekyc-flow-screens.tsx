@@ -96,6 +96,7 @@ export function EkycIndexScreen() {
 export function EkycIntroductionScreen() {
   const { router, save } = useEkycContext();
   const theme = useTheme();
+  const { t } = useI18n();
 
   return (
     <EkycRouteShell>
@@ -104,20 +105,16 @@ export function EkycIntroductionScreen() {
           onBack={() => router.back()}
           scrollable={false}
           step="introduction"
-          subtitle="Nâng cấp giới hạn giao dịch lên 500 triệu/tháng"
-          title="Xác thực danh tính"
+          subtitle={t('ui.auth.verificationLimitSubtitle')}
+          title={t('ui.auth.identityVerification')}
         >
           <View style={[styles.infoCard, { backgroundColor: theme.input, borderColor: theme.border }]}>
             <View style={styles.infoCardHeader}>
               <Fingerprint color={theme.primary} size={18} />
-              <AppText variant="bodyStrong">Quy trình xác thực eKYC</AppText>
+              <AppText variant="bodyStrong">{t('ui.ekyc.process')}</AppText>
             </View>
             <AppText color="mutedForeground" style={styles.infoCardDesc} variant="body">
-              Xác thực danh tính điện tử giúp bảo vệ tài khoản và nâng cấp hạn mức giao dịch. Chỉ mất khoảng{' '}
-              <AppText color="primary" variant="bodyStrong">
-                2 phút
-              </AppText>
-              .
+              {t('ui.ekyc.identityEkycDescription', { minutes: 2 })}
             </AppText>
           </View>
 
@@ -145,7 +142,7 @@ export function EkycIntroductionScreen() {
               style={styles.ctaGradient}
             >
               <AppText style={styles.ctaText} variant="bodyStrong">
-                Bắt đầu xác thực eKYC
+                {t('ui.ekyc.startEkycVerification')}
               </AppText>
             </LinearGradient>
           </TouchableOpacity>
@@ -153,7 +150,7 @@ export function EkycIntroductionScreen() {
           <View style={styles.securityNote}>
             <ShieldCheck color={theme.mutedForeground} size={16} />
             <AppText color="mutedForeground" style={styles.securityNoteText} variant="caption">
-              Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS.
+              {t('ui.ekyc.pciDssNote')}
             </AppText>
           </View>
         </EkycStepLayout>
@@ -163,11 +160,13 @@ export function EkycIntroductionScreen() {
 }
 
 export function EkycDocumentFrontScreen() {
-  return <DocumentCaptureScreen nextStep="document-back" side="front" step="document-front" title="Mặt trước CCCD" />;
+  const { t } = useI18n();
+  return <DocumentCaptureScreen nextStep="document-back" side="front" step="document-front" title={t('ui.auth.documentFront')} />;
 }
 
 export function EkycDocumentBackScreen() {
-  return <DocumentCaptureScreen nextStep="selfie-capture" side="back" step="document-back" title="Mặt sau CCCD" />;
+  const { t } = useI18n();
+  return <DocumentCaptureScreen nextStep="selfie-capture" side="back" step="document-back" title={t('ui.auth.documentBack')} />;
 }
 
 function DocumentCaptureScreen({
@@ -182,6 +181,7 @@ function DocumentCaptureScreen({
   title: string;
 }) {
   const { router, save, setProfile } = useEkycContext();
+  const { t } = useI18n();
   const storedProfile = useEkycStore((state) => state.profile);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -216,7 +216,7 @@ function DocumentCaptureScreen({
     return (
       <DocumentFrontLoadingScreen
         step={step}
-        subtitle={side === 'front' ? 'Đang chuẩn bị màn hình chụp CCCD mặt trước' : 'Đang chuẩn bị màn hình chụp CCCD mặt sau'}
+        subtitle={side === 'front' ? t('ui.ekyc.preparingFront') : t('ui.ekyc.preparingBack')}
         title={title}
       />
     );
@@ -227,7 +227,7 @@ function DocumentCaptureScreen({
       loadingFallback={
         <DocumentFrontLoadingScreen
           step={step}
-          subtitle={side === 'front' ? 'Đang chuẩn bị màn hình chụp CCCD mặt trước' : 'Đang chuẩn bị màn hình chụp CCCD mặt sau'}
+          subtitle={side === 'front' ? t('ui.ekyc.preparingFront') : t('ui.ekyc.preparingBack')}
           title={title}
         />
       }
@@ -265,7 +265,7 @@ function DocumentCaptureScreen({
             setError(
               err instanceof Error && err.message && !err.message.includes('_FAILED')
                 ? err.message
-                : 'Không thể xử lý ảnh giấy tờ. Vui lòng thử lại.',
+            : t('ui.ekyc.documentProcessError'),
             );
           } finally {
             setLoading(false);
@@ -282,7 +282,7 @@ function DocumentCaptureScreen({
               onBack={() => router.replace(getStepRoute(previous))}
               scrollable={false}
               step={step}
-              subtitle={side === 'front' ? 'Bước 1/3: Chụp hoặc tải ảnh mặt trước CCCD' : 'Bước 2/3: Chụp hoặc tải ảnh mặt sau CCCD'}
+        subtitle={side === 'front' ? t('ui.ekyc.documentStepFront') : t('ui.ekyc.documentStepBack')}
               title={title}
             >
               <DocumentCaptureFrame
@@ -302,7 +302,7 @@ function DocumentCaptureScreen({
                 compact
                 side={side}
                 loading={loading || (side === 'front' ? profile.frontRemoteAvailable && !profile.fullName : profile.backRemoteAvailable && !profile.citizenIdIssuedDate)}
-                title={side === 'front' ? 'Thông tin mặt trước' : 'Thông tin mặt sau'}
+        title={side === 'front' ? t('ui.ekyc.documentInfoFront') : t('ui.ekyc.documentInfoBack')}
                 data={{
                   citizenIdIssuedDate: profile.citizenIdIssuedDate,
                   citizenIdIssuedPlace: profile.citizenIdIssuedPlace,
@@ -317,7 +317,7 @@ function DocumentCaptureScreen({
               />
 
               <StepNavigationButtons
-                continueLabel={side === 'back' ? 'Xác thực khuôn mặt' : 'Chụp mặt sau'}
+        continueLabel={side === 'back' ? t('ui.ekyc.verifyIdentity') : t('ui.auth.documentBack')}
                 disabled={!documentAvailable || loading}
                 onContinue={async () => {
                   await save(profile, nextStep);
@@ -373,7 +373,7 @@ export function EkycOcrProcessingScreen() {
         setProfile(extracted);
         router.replace(getStepRoute('review'));
       } catch {
-        setError('Không thể trích xuất thông tin từ CCCD. Vui lòng chụp lại ảnh rõ hơn.');
+        setError(t('ui.ekyc.documentExtractionError'));
       }
     },
     [router, setProfile],
@@ -396,7 +396,7 @@ export function EkycOcrProcessingScreen() {
       setProfile(extracted);
       router.replace(getStepRoute('review'));
     } catch {
-      setError('Không thể trích xuất thông tin từ CCCD. Vui lòng chụp lại ảnh rõ hơn.');
+        setError(t('ui.ekyc.documentExtractionError'));
     }
   }
 
@@ -416,7 +416,7 @@ export function EkycOcrProcessingScreen() {
           Kiểm tra hình ảnh, trích xuất thông tin và đối chiếu định dạng tự động.
         </AppText>
         <ErrorMessage message={error ?? undefined} />
-        {error ? <AppButton onPress={retryExtraction}>Thử lại</AppButton> : null}
+{error ? <AppButton onPress={retryExtraction}>{t('ui.common.retry')}</AppButton> : null}
       </InfoCard>
     </EkycStepLayout>
   );
@@ -452,6 +452,7 @@ function OcrReviewForm({
 }) {
   const theme = useTheme();
   const { router, setProfile } = useEkycContext();
+  const { t } = useI18n();
   const [saving, setSaving] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
@@ -490,7 +491,7 @@ function OcrReviewForm({
       const updated = await ekycService.extractDocumentData(profile);
       setProfile(updated);
     } catch {
-      setExtractError('Không thể trích xuất lại tự động. Vui lòng chụp lại ảnh CCCD rõ nét hơn.');
+      setExtractError(t('ui.ekyc.reextractError'));
     } finally {
       setExtracting(false);
     }
@@ -506,21 +507,21 @@ function OcrReviewForm({
   };
 
   const fields: { label: string; value?: string | null }[] = [
-    { label: 'Họ và tên', value: profile.fullName === 'Người dùng kiểm thử' ? null : profile.fullName },
-    { label: 'Ngày sinh', value: profile.dateOfBirth },
-    { label: 'Giới tính', value: formatGender(profile.gender) },
-    { label: 'Quốc tịch', value: profile.nationality || 'Việt Nam' },
-    { label: 'Số CCCD', value: cleanId || profile.citizenId },
-    { label: 'Ngày cấp', value: profile.citizenIdIssuedDate },
-    { label: 'Nơi cấp', value: profile.citizenIdIssuedPlace },
-    { label: 'Địa chỉ thường trú', value: profile.permanentAddress },
+    { label: t('ui.auth.fullName'), value: profile.fullName === 'Người dùng kiểm thử' ? null : profile.fullName },
+    { label: t('ui.auth.dateOfBirth'), value: profile.dateOfBirth },
+    { label: t('ui.ekyc.gender'), value: formatGender(profile.gender) },
+    { label: t('ui.ekyc.nationality'), value: profile.nationality || t('ui.ekyc.vietnam') },
+    { label: t('ui.ekyc.citizenIdShort'), value: cleanId || profile.citizenId },
+    { label: t('ui.ekyc.issueDate'), value: profile.citizenIdIssuedDate },
+    { label: t('ui.ekyc.issuePlace'), value: profile.citizenIdIssuedPlace },
+    { label: t('ui.auth.permanentAddress'), value: profile.permanentAddress },
   ];
 
   return (
     <EkycStepLayout
       step="review"
-      subtitle="Kiểm tra lại thông tin đã xác thực."
-      title="Xác nhận thông tin"
+      subtitle={t('ui.ekyc.reviewSubtitle')}
+      title={t('ui.ekyc.reviewTitle')}
       onBack={onBack}
     >
       <InfoCard>
@@ -528,10 +529,10 @@ function OcrReviewForm({
           <ShieldCheck color={theme.primary} size={18} />
           <View style={{ flex: 1 }}>
             <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-              Thông tin trích xuất eKYC
+              {t('ui.ekyc.extractedInfo')}
             </AppText>
             <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
-              Dữ liệu được xác minh tự động, không thể chỉnh sửa
+              {t('ui.ekyc.autoVerified')}
             </AppText>
           </View>
         </View>
@@ -539,7 +540,7 @@ function OcrReviewForm({
         <View style={styles.compactFieldsList}>
           {fields.map((f, index) => {
             const hasValue = Boolean(f.value && f.value.trim());
-            const displayValue = hasValue ? f.value!.trim() : 'Chưa cập nhật';
+            const displayValue = hasValue ? f.value!.trim() : t('ui.common.notAvailable');
             const isLast = index === fields.length - 1;
 
             return (
@@ -573,16 +574,16 @@ function OcrReviewForm({
           <Camera color={theme.primary} size={18} />
           <View style={{ flex: 1 }}>
             <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-              Hình ảnh đã thu thập (5 ảnh)
+              {t('ui.ekyc.collectedImages')}
             </AppText>
             <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
-              2 mặt CCCD và 3 góc chụp khuôn mặt
+              {t('ui.ekyc.collectedImagesSubtitle')}
             </AppText>
           </View>
         </View>
 
         <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '700', marginTop: 4, marginBottom: 4, letterSpacing: 0.5 }} variant="caption">
-          GIẤY TỜ CCCD
+          {t('ui.ekyc.citizenIdDocuments')}
         </AppText>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: theme.border, overflow: 'hidden', backgroundColor: theme.input, padding: 3 }}>
@@ -595,11 +596,11 @@ function OcrReviewForm({
               />
             ) : (
               <View style={{ width: '100%', height: 75, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(148,163,184,0.1)', borderRadius: 8 }}>
-                <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">Chưa có ảnh</AppText>
+                <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">{t('ui.ekyc.noImage')}</AppText>
               </View>
             )}
             <AppText color="mutedForeground" style={{ fontSize: 10, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
-              Mặt trước
+              {t('ui.auth.documentFront')}
             </AppText>
           </View>
 
@@ -613,17 +614,17 @@ function OcrReviewForm({
               />
             ) : (
               <View style={{ width: '100%', height: 75, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(148,163,184,0.1)', borderRadius: 8 }}>
-                <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">Chưa có ảnh</AppText>
+                <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">{t('ui.ekyc.noImage')}</AppText>
               </View>
             )}
             <AppText color="mutedForeground" style={{ fontSize: 10, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
-              Mặt sau
+              {t('ui.auth.documentBack')}
             </AppText>
           </View>
         </View>
 
         <AppText color="mutedForeground" style={{ fontSize: 10, fontWeight: '700', marginTop: 10, marginBottom: 4, letterSpacing: 0.5 }} variant="caption">
-          XÁC THỰC KHUÔN MẶT (LIVENESS)
+          {t('ui.ekyc.liveness')}
         </AppText>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {['Chính diện', 'Nghiêng trái', 'Nghiêng phải'].map((label, idx) => {
@@ -638,7 +639,7 @@ function OcrReviewForm({
                   />
                 ) : (
                   <View style={{ width: '100%', height: 70, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(148,163,184,0.1)', borderRadius: 8 }}>
-                    <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">Chưa có ảnh</AppText>
+                    <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">{t('ui.ekyc.noImage')}</AppText>
                   </View>
                 )}
                 <AppText color="mutedForeground" style={{ fontSize: 10, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
@@ -654,7 +655,7 @@ function OcrReviewForm({
         <View style={{ marginVertical: 12, padding: 14, borderRadius: 10, backgroundColor: 'rgba(59,130,246,0.1)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <IosSpokesSpinner size={22} color={theme.primary} />
           <AppText color="primary" style={{ fontSize: 12, fontWeight: '600', flex: 1 }} variant="caption">
-            Đang nhận diện lại dữ liệu từ ảnh CCCD...
+            {t('ui.ekyc.extractingAgain')}
           </AppText>
         </View>
       ) : null}
@@ -662,10 +663,10 @@ function OcrReviewForm({
       {!canContinue && !extracting ? (
         <View style={{ marginVertical: 12, padding: 12, borderRadius: 10, backgroundColor: 'rgba(239,68,68,0.08)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.25)' }}>
           <AppText color="destructive" style={{ fontSize: 12, fontWeight: '700', marginBottom: 4 }} variant="caption">
-            Thông tin CCCD chưa đầy đủ
+            {t('ui.ekyc.incompleteInfoTitle')}
           </AppText>
           <AppText color="mutedForeground" style={{ fontSize: 11, marginBottom: 10 }} variant="caption">
-            {extractError || 'Hệ thống cần đầy đủ Họ tên, Số CCCD (12 số) và Địa chỉ để tiếp tục.'}
+            {extractError || t('ui.ekyc.incompleteInfoMessage')}
           </AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity
@@ -673,7 +674,7 @@ function OcrReviewForm({
               style={{ flex: 1, backgroundColor: theme.primary, paddingVertical: 9, borderRadius: 8, alignItems: 'center' }}
             >
               <AppText style={{ color: '#fff', fontSize: 12, fontWeight: '700' }} variant="caption">
-                Nhận diện lại OCR
+                {t('ui.ekyc.retryOcr')}
               </AppText>
             </TouchableOpacity>
             <TouchableOpacity
@@ -681,7 +682,7 @@ function OcrReviewForm({
               style={{ flex: 1, borderWidth: 1, borderColor: theme.border, paddingVertical: 9, borderRadius: 8, alignItems: 'center', backgroundColor: theme.surface }}
             >
               <AppText color="foreground" style={{ fontSize: 12, fontWeight: '700' }} variant="caption">
-                Chụp lại CCCD
+                {t('ui.ekyc.retakeCitizenId')}
               </AppText>
             </TouchableOpacity>
           </View>
@@ -689,7 +690,7 @@ function OcrReviewForm({
       ) : null}
 
       <StepNavigationButtons
-        continueLabel="Xác nhận và tiếp tục"
+        continueLabel={t('ui.ekyc.confirmContinue')}
         disabled={!canContinue || extracting}
         loading={saving}
         onContinue={async () => {

@@ -36,7 +36,7 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 
 type CategoryFilter = 'all' | 'unread' | 'loan' | 'transaction' | 'system';
 
@@ -187,6 +187,7 @@ function formatRelativeTime(dateString: string): string {
 export function NotificationsScreen({ showBack = true }: { showBack?: boolean } = {}) {
   const theme = useTheme();
   const router = useRouter();
+  const { t } = useI18n();
 
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -290,12 +291,52 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     });
   }, [notifications, activeFilter]);
 
-  const filters: { key: CategoryFilter; label: string; count?: number }[] = [
-    { key: 'all', label: 'Tất cả', count: notifications.length },
-    { key: 'unread', label: 'Chưa đọc', count: unreadCount },
-    { key: 'loan', label: 'Khoản vay' },
-    { key: 'transaction', label: 'Giao dịch' },
-    { key: 'system', label: 'Hệ thống' },
+  const categoryCounts = useMemo(() => {
+    let loan = 0;
+    let transaction = 0;
+    let system = 0;
+    for (const notif of notifications) {
+      const text = `${notif.title || ''} ${notif.body || ''} ${notif.type || ''}`.toLowerCase();
+      if (
+        text.includes('khoản vay') ||
+        text.includes('vay vốn') ||
+        text.includes('giải ngân') ||
+        text.includes('hồ sơ') ||
+        text.includes('hợp đồng') ||
+        text.includes('duyệt') ||
+        text.includes('loan')
+      ) {
+        loan++;
+      } else if (
+        text.includes('thanh toán') ||
+        text.includes('giao dịch') ||
+        text.includes('chuyển tiền') ||
+        text.includes('nạp tiền') ||
+        text.includes('rút tiền') ||
+        text.includes('trả nợ')
+      ) {
+        transaction++;
+      } else if (
+        text.includes('ekyc') ||
+        text.includes('bảo mật') ||
+        text.includes('smart otp') ||
+        text.includes('mật khẩu') ||
+        text.includes('tín dụng') ||
+        text.includes('cảnh báo') ||
+        text.includes('đăng nhập')
+      ) {
+        system++;
+      }
+    }
+    return { loan, transaction, system };
+  }, [notifications]);
+
+  const filters: { key: CategoryFilter; label: string; count: number }[] = [
+    { key: 'all', label: t('notifications.filterAll'), count: notifications.length },
+    { key: 'unread', label: t('notifications.filterUnread'), count: unreadCount },
+    { key: 'loan', label: t('notifications.filterLoan'), count: categoryCounts.loan },
+    { key: 'transaction', label: t('notifications.filterTransaction'), count: categoryCounts.transaction },
+    { key: 'system', label: t('notifications.filterSystem'), count: categoryCounts.system },
   ];
 
   const renderItem = ({ item, index }: { item: ApiNotification; index: number }) => {
@@ -318,63 +359,36 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         )}
 
         <View style={[styles.itemIconWrap, { backgroundColor: meta.iconBg }]}>
-          <IconComponent color={meta.iconColor} size={20} strokeWidth={2.2} />
+          <IconComponent color={meta.iconColor} size={19} strokeWidth={2.2} />
         </View>
 
         <View style={[styles.itemRight, !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border }]}>
           <View style={styles.itemContent}>
             <View style={styles.itemTopRow}>
-              <View style={styles.typeBadgeRow}>
-                <View
+              <View style={styles.titleRow}>
+                <AppText
+                  numberOfLines={1}
                   style={[
-                    styles.typeBadge,
-                    {
-                      backgroundColor:
-                        meta.tone === 'danger'
-                          ? '#FEE2E2'
-                          : meta.tone === 'warning'
-                            ? '#FEF3C7'
-                            : meta.tone === 'success'
-                              ? '#D1FAE5'
-                              : '#EDE9FE',
-                    },
+                    styles.itemTitle,
+                    { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
                   ]}
                 >
-                  <AppText
+                  {item.title}
+                </AppText>
+                {isUnread && (
+                  <View
                     style={[
-                      styles.typeBadgeText,
-                      {
-                        color:
-                          meta.tone === 'danger'
-                            ? '#DC2626'
-                            : meta.tone === 'warning'
-                              ? '#D97706'
-                              : meta.tone === 'success'
-                                ? '#059669'
-                                : theme.primary,
-                      },
+                      styles.unreadDot,
+                      { backgroundColor: theme.primary, marginLeft: 6, flexShrink: 0 },
                     ]}
-                  >
-                    {meta.typeLabel}
-                  </AppText>
-                </View>
-                {isUnread && <View style={[styles.unreadDot, { backgroundColor: theme.primary }]} />}
+                  />
+                )}
               </View>
 
-              <AppText style={[styles.itemTime, { color: theme.mutedForeground }]}>
+              <AppText style={[styles.itemTime, { color: theme.mutedForeground, flexShrink: 0 }]}>
                 {formatRelativeTime(item.createdAt)}
               </AppText>
             </View>
-
-            <AppText
-              numberOfLines={1}
-              style={[
-                styles.itemTitle,
-                { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
-              ]}
-            >
-              {item.title}
-            </AppText>
 
             <AppText
               numberOfLines={2}
@@ -400,10 +414,10 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         rightIcon={unreadCount > 0 ? CheckCheck : undefined}
         subtitle={
           unreadCount > 0
-            ? `Bạn có ${unreadCount} thông báo mới chưa đọc`
-            : 'Xem biến động số dư, khoản vay & hệ thống'
+            ? t('notifications.unreadSubtitle', { count: unreadCount })
+            : t('notifications.emptySubtitle')
         }
-        title="Thông báo"
+        title={t('notifications.title')}
       />
 
       <View
@@ -416,54 +430,42 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
           contentContainerStyle={styles.filterScrollContent}
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={{ overflow: 'visible' }}
         >
           {filters.map((filter) => {
             const isActive = activeFilter === filter.key;
             return (
-              <View key={filter.key} style={styles.filterPillWrapper}>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => setActiveFilter(filter.key)}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                key={filter.key}
+                onPress={() => setActiveFilter(filter.key)}
+                style={[
+                  styles.filterPill,
+                  {
+                    backgroundColor: isActive ? theme.primary : theme.input,
+                    borderColor: isActive ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <AppText
+                  numberOfLines={1}
                   style={[
-                    styles.filterPill,
-                    {
-                      backgroundColor: isActive ? theme.primary : theme.input,
-                      borderColor: isActive ? theme.primary : theme.border,
-                    },
+                    styles.filterPillText,
+                    { color: isActive ? '#FFFFFF' : theme.foreground },
+                    isActive && { fontWeight: '700' },
                   ]}
                 >
+                  {filter.label}{' '}
                   <AppText
-                    style={[
-                      styles.filterPillText,
-                      { color: isActive ? '#FFFFFF' : theme.mutedForeground },
-                      isActive && { fontWeight: '700' },
-                    ]}
+                    style={{
+                      color: isActive ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
+                      fontWeight: isActive ? '700' : '500',
+                      fontSize: 10.5,
+                    }}
                   >
-                    {filter.label}
+                    ({filter.count})
                   </AppText>
-                </TouchableOpacity>
-
-                {filter.count !== undefined && filter.count > 0 && (
-                  <View
-                    style={[
-                      styles.filterBadge,
-                      {
-                        backgroundColor:
-                          filter.key === 'unread'
-                            ? '#EF4444'
-                            : isActive
-                              ? theme.primary
-                              : theme.mutedForeground,
-                      },
-                    ]}
-                  >
-                    <AppText style={styles.filterBadgeText}>
-                      {filter.count}
-                    </AppText>
-                  </View>
-                )}
-              </View>
+                </AppText>
+              </TouchableOpacity>
             );
           })}
         </ScrollView>
@@ -686,70 +688,47 @@ const styles = StyleSheet.create({
   },
 
   filterBarWrap: {
+    paddingVertical: 8,
     borderBottomWidth: 1,
-    paddingTop: 10,
-    paddingBottom: 8,
-    overflow: 'visible',
   },
   filterScrollContent: {
-    flexDirection: 'row',
-    gap: 12,
     paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 2,
-  },
-  filterPillWrapper: {
-    position: 'relative',
+    gap: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   filterPill: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    paddingVertical: 5.5,
+    borderRadius: 16,
     borderWidth: 1,
+    flexShrink: 0,
   },
   filterPillText: {
-    fontSize: 12,
-  },
-  filterBadge: {
-    position: 'absolute',
-    top: -6,
-    right: -8,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-  },
-  filterBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    lineHeight: 13,
+    fontSize: 11,
+    fontWeight: '500',
   },
 
   listContainer: {
-    paddingTop: 4,
-    paddingBottom: 30,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
   rowItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 0,
-    minHeight: 72,
+    minHeight: 80,
   },
   unreadStripe: {
     width: 3,
     alignSelf: 'stretch',
   },
   itemIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 14,
@@ -761,7 +740,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: 14,
-    paddingVertical: 13,
+    paddingVertical: 14,
   },
   itemContent: {
     flex: 1,
@@ -771,12 +750,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 3,
+    marginBottom: 3.5,
   },
-  typeBadgeRow: {
+  titleRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    marginRight: 8,
   },
   typeBadge: {
     paddingHorizontal: 7,
@@ -796,8 +776,9 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
   },
   itemTitle: {
-    fontSize: 13.5,
-    marginBottom: 3,
+    flexShrink: 1,
+    fontSize: 13,
+    lineHeight: 18,
   },
   itemBody: {
     fontSize: 11.5,

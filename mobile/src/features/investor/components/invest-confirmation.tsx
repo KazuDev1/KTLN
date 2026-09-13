@@ -30,6 +30,7 @@ import {
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
+import { useI18n } from '@/i18n/i18n-provider';
 
 export function InvestConfirmationScreen() {
   const router = useRouter();
@@ -48,6 +49,7 @@ export function InvestConfirmationScreen() {
   }>();
 
   const theme = useTheme();
+  const { t } = useI18n();
   const constraintsResource = useFinanceResource(
     useCallback(() => financeApi.investmentConstraints(), []),
   );
@@ -65,7 +67,7 @@ export function InvestConfirmationScreen() {
     return resource.data?.find((item) => item.id === loanId) ?? null;
   }, [resource.data, loanId]);
 
-  const purpose = currentLoan?.purpose || '—';
+  const purpose = currentLoan?.purpose || t('ui.common.unknown');
   const totalLoanPrincipal = currentLoan ? Number(currentLoan.amount) : 0;
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
   const termMonths = currentLoan?.termMonths ?? 0;
@@ -181,11 +183,11 @@ export function InvestConfirmationScreen() {
 
   const handleConfirmPress = () => {
     if (!agreed) {
-      Alert.alert('Chưa đồng ý điều khoản', 'Vui lòng đọc và đồng ý với Điều khoản đầu tư & Chính sách bảo mật.');
+      Alert.alert(t('ui.investor.termsNotAcceptedTitle'), t('ui.investor.termsNotAcceptedMessage'));
       return;
     }
     if (!loanId || !currentLoan || investmentAmount <= 0) {
-      setErrorMessage('Không thể tải đầy đủ thông tin khoản vay. Vui lòng thử lại.');
+      setErrorMessage(t('ui.investor.missingLoanInfo'));
       return;
     }
     setPin('');
@@ -211,15 +213,14 @@ export function InvestConfirmationScreen() {
     }
   };
 
-  // Xác nhận Smart OTP, chuyển tiền và lưu acceptance evidence
   const handleExecuteInvestment = async () => {
     if (otpTimer <= 0 || !/^\d{6}$/.test(smartOtp)) {
-      setErrorMessage('Mã Smart OTP không hợp lệ.');
+      setErrorMessage(t('ui.investor.invalidOtp'));
       return;
     }
 
     if (!loanId) {
-      setErrorMessage('Không xác định được khoản vay.');
+      setErrorMessage(t('ui.investor.loanNotFound'));
       return;
     }
 
@@ -248,7 +249,7 @@ export function InvestConfirmationScreen() {
         },
       });
     } catch {
-      setErrorMessage('Không thể hoàn tất giao dịch đầu tư. Vui lòng thử lại.');
+      setErrorMessage(t('ui.investor.investmentFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -260,19 +261,19 @@ export function InvestConfirmationScreen() {
 
       <GradientHeader
         onBack={() => router.back()}
-        subtitle="Bước 4/4 · Kiểm tra & ký số Smart OTP"
-        title="Xác nhận đầu tư"
+        subtitle={t('ui.investor.confirmationStep')}
+        title={t('ui.investor.confirmationTitle')}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText style={[styles.cardHeading, { color: theme.foreground }]}>
-            Thông tin đầu tư
+            {t('ui.investor.confirmationInfo')}
           </AppText>
 
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Khoản vay
+              {t('ui.investor.loan')}
             </AppText>
             <AppText
               numberOfLines={2}
@@ -284,25 +285,25 @@ export function InvestConfirmationScreen() {
 
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Quy mô
+              {t('ui.investor.scale')}
             </AppText>
             <AppText style={[styles.infoValue, { color: theme.foreground }]}>
-              {quantity} phần ({formatVnd(unitAmount)}/phần)
+              {t('ui.investor.quantityShares', { quantity, amount: formatVnd(unitAmount) })}
             </AppText>
           </View>
 
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Lãi suất năm
+              {t('ui.investor.annualRateLabel')}
             </AppText>
             <AppText style={[styles.infoValue, { color: theme.primary }]}>
-              {annualRate.toFixed(1)}%/năm
+              {t('ui.investor.annualRate', { rate: annualRate.toFixed(1) })}
             </AppText>
           </View>
 
           <View style={styles.infoRow}>
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Tổng nhận dự kiến
+              {t('ui.investor.expectedIncome')}
             </AppText>
             <AppText style={[styles.infoValue, { color: '#10B981', fontWeight: '700' }]}>
               {formatVnd(totalExpectedIncome)}
@@ -313,7 +314,7 @@ export function InvestConfirmationScreen() {
 
           <View style={styles.totalRow}>
             <AppText style={[styles.totalLabel, { color: theme.mutedForeground }]}>
-              TỔNG THANH TOÁN
+              {t('ui.investor.totalPayment')}
             </AppText>
             <AppText style={[styles.totalValue, { color: theme.foreground }]}>
               {formatVnd(investmentAmount)}
@@ -339,13 +340,13 @@ export function InvestConfirmationScreen() {
           </View>
 
           <AppText style={[styles.agreementText, { color: theme.mutedForeground }]}>
-            Tôi đã đọc và đồng ý với{' '}
+            {t('ui.investor.termsAgreement')}{' '}
             <AppText style={[styles.agreementHighlight, { color: theme.foreground }]}>
-              Điều khoản đầu tư
+              {t('ui.investor.investmentTerms')}
             </AppText>{' '}
-            &{' '}
+            {t('ui.investor.and')}{' '}
             <AppText style={[styles.agreementHighlight, { color: theme.foreground }]}>
-              Chính sách bảo mật
+              {t('ui.investor.privacyPolicy')}
             </AppText>{' '}
             P2P Lending.
           </AppText>
@@ -360,7 +361,7 @@ export function InvestConfirmationScreen() {
             { backgroundColor: theme.primary, opacity: agreed ? 1 : 0.4 },
           ]}
         >
-          <AppText style={styles.confirmButtonText}>Xác nhận bằng Smart OTP</AppText>
+          <AppText style={styles.confirmButtonText}>{t('ui.investor.otpConfirmButton')}</AppText>
         </TouchableOpacity>
       </ScrollView>
 
@@ -394,7 +395,7 @@ export function InvestConfirmationScreen() {
             <View style={styles.sheetTitleRow}>
               <View style={{ width: 24 }} />
               <AppText style={[styles.sheetTitle, { color: theme.foreground }]}>
-                Xác thực mã PIN
+                {t('ui.investor.pinTitle')}
               </AppText>
               <TouchableOpacity
                 hitSlop={10}
@@ -406,7 +407,7 @@ export function InvestConfirmationScreen() {
             </View>
 
             <AppText style={[styles.sheetSubtitle, { color: theme.mutedForeground }]}>
-              Nhập mã PIN để xác nhận đầu tư
+              {t('ui.investor.pinSubtitle')}
             </AppText>
 
             <View style={styles.pinShieldWrap}>
@@ -456,19 +457,19 @@ export function InvestConfirmationScreen() {
             <TouchableOpacity
               onPress={() =>
                 Alert.alert(
-                  'Quên mã PIN',
-                  'Vui lòng liên hệ bộ phận hỗ trợ hoặc vào cài đặt tài khoản để đặt lại mã PIN.',
+                  t('ui.investor.forgotPinTitle'),
+                  t('ui.investor.forgotPinMessage'),
                 )
               }
               style={{ marginTop: 20, alignItems: 'center' }}
             >
               <AppText style={[styles.forgotPinText, { color: theme.primary }]}>
-                Quên mã PIN?
+                {t('ui.investor.forgotPin')}
               </AppText>
             </TouchableOpacity>
 
             <AppText style={[styles.pinGuideText, { color: theme.mutedForeground }]}>
-              Nhập mã PIN 6 chữ số để xác thực giao dịch
+              {t('ui.investor.pinGuide')}
             </AppText>
           </View>
         </View>
@@ -508,10 +509,10 @@ export function InvestConfirmationScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={styles.otpHeaderTitle}>
-                    Xác thực Smart OTP
+                    {t('ui.investor.otpHeader')}
                   </AppText>
                   <AppText numberOfLines={1} style={styles.otpHeaderSub}>
-                    Xác nhận đầu tư {formatVnd(investmentAmount)} vào khoản vay
+                    {t('ui.investor.otpHeaderSubtitle', { amount: formatVnd(investmentAmount) })}
                   </AppText>
                 </View>
               </View>
@@ -527,12 +528,12 @@ export function InvestConfirmationScreen() {
               <View style={[styles.autoFillPill, { backgroundColor: theme.input }]}>
                 <Zap color={theme.foreground} size={13} />
                 <AppText style={[styles.autoFillText, { color: theme.foreground }]}>
-                  Nhập mã Smart OTP từ ứng dụng ngân hàng
+                  {t('ui.investor.otpHint')}
                 </AppText>
               </View>
 
               <AppText style={[styles.otpActionLabel, { color: theme.mutedForeground }]}>
-                Xác nhận Đầu tư
+                {t('ui.investor.otpAction')}
               </AppText>
 
               <TextInput
@@ -582,7 +583,7 @@ export function InvestConfirmationScreen() {
               </View>
 
               <AppText style={[styles.otpTimerText, { color: theme.mutedForeground }]}>
-                Mã đổi sau {otpTimer}s
+                {t('ui.investor.otpExpires', { seconds: otpTimer })}
               </AppText>
 
               {errorMessage ? (
@@ -597,7 +598,7 @@ export function InvestConfirmationScreen() {
                   style={[styles.otpCancelBtn, { backgroundColor: theme.input }]}
                 >
                   <AppText style={[styles.otpCancelText, { color: theme.foreground }]}>
-                    Hủy
+                    {t('ui.investor.otpCancel')}
                   </AppText>
                 </TouchableOpacity>
 
@@ -607,7 +608,7 @@ export function InvestConfirmationScreen() {
                   style={[styles.otpConfirmBtn, { backgroundColor: theme.primary }]}
                 >
                   <AppText style={styles.otpConfirmText}>
-                    Xác nhận
+                    {t('ui.common.confirm')}
                   </AppText>
                 </TouchableOpacity>
               </View>

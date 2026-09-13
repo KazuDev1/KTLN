@@ -23,7 +23,7 @@ function getTranslationValue(translationsForLocale: unknown, key: TranslationKey
 type I18nContextValue = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
-  t: (key: TranslationKey) => string;
+  t: (key: TranslationKey, values?: Record<string, string | number>) => string;
 };
 
 const I18nContext = createContext<I18nContextValue | null>(null);
@@ -35,9 +35,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     () => ({
       locale,
       setLocale,
-      t: (key) => getTranslationValue(translations[locale], key)
-        ?? getTranslationValue(translations.en, key)
-        ?? key,
+      t: (key, values) => {
+        const template = getTranslationValue(translations[locale], key)
+          ?? getTranslationValue(translations.en, key)
+          ?? key;
+        return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+          values?.[name] === undefined ? `{{${name}}}` : String(values[name]),
+        );
+      },
     }),
     [locale],
   );

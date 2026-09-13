@@ -35,6 +35,7 @@ import {
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
+import { useI18n } from '@/i18n/i18n-provider';
 
 const PAGE_SIZE = 5;
 
@@ -55,6 +56,7 @@ type SortOption = 'NEWEST' | 'RATE_DESC' | 'AMOUNT_ASC' | 'RISK_LOW';
 export function InvestmentMarketplaceScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { t } = useI18n();
   const [sortOption, setSortOption] = useState<SortOption>('NEWEST');
   const [sortModalVisible, setSortModalVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -95,14 +97,14 @@ export function InvestmentMarketplaceScreen() {
   const getSortLabel = () => {
     switch (sortOption) {
       case 'RATE_DESC':
-        return 'Lãi suất cao nhất';
+        return t('ui.investor.sortRate');
       case 'AMOUNT_ASC':
-        return 'Khoản vay nhỏ nhất';
+        return t('ui.investor.sortAmount');
       case 'RISK_LOW':
-        return 'Rủi ro thấp nhất';
+        return t('ui.investor.sortRisk');
       case 'NEWEST':
       default:
-        return 'Mới nhất';
+        return t('ui.investor.sortNewest');
     }
   };
 
@@ -122,13 +124,24 @@ export function InvestmentMarketplaceScreen() {
     const progressPercent = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
     const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
 
-    const { score, defaultProbability, label: riskLabel, tone } = getAiScoringDetails(loan);
+    const { score, defaultProbability, riskLevel, status, tone } = getAiScoringDetails(loan);
+    const riskLabel = riskLevel === 'LOW'
+      ? t('ui.investor.riskLow')
+      : riskLevel === 'MEDIUM'
+        ? t('ui.investor.riskMedium')
+        : riskLevel === 'HIGH'
+          ? t('ui.investor.riskHigh')
+          : status === 'RUNNING' || status === 'PROCESSING'
+            ? t('ui.investor.riskEvaluating')
+            : status === 'RETRY_REQUIRED' || status === 'FAILED'
+              ? t('ui.investor.riskUnavailable')
+              : t('ui.investor.noScore');
 
     return (
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.cardTopRow}>
           <View style={{ flex: 1, marginRight: 6 }}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>MỤC ĐÍCH VAY</AppText>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.purpose')}</AppText>
             <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
               {loan.purpose || '—'}
             </AppText>
@@ -136,7 +149,7 @@ export function InvestmentMarketplaceScreen() {
               <View style={styles.borrowerRow}>
                 <UserRound color={theme.mutedForeground} size={10} />
                 <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
-                  Người vay: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{loan.borrowerName}</AppText>
+                  {t('ui.investor.borrower')}<AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{loan.borrowerName}</AppText>
                 </AppText>
               </View>
             ) : null}
@@ -145,28 +158,28 @@ export function InvestmentMarketplaceScreen() {
 
         <View style={styles.statsRow}>
           <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN VAY</AppText>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.loan')}</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
               {formatFullAmount(amount)}
             </AppText>
           </View>
 
           <View style={[styles.statCol, { alignItems: 'center' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.interestRate')}</AppText>
             <AppText style={[styles.statValue, { color: theme.primary }]}>
-              {monthlyRate}%<AppText style={[styles.rateSub, { color: theme.mutedForeground }]}>/tháng</AppText>
+              {monthlyRate}%<AppText style={[styles.rateSub, { color: theme.mutedForeground }]}>{t('ui.common.perMonth')}</AppText>
             </AppText>
           </View>
 
           <View style={[styles.statCol, { alignItems: 'center' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.term')}</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
-              {termMonths} tháng
+              {termMonths} {t('ui.common.months')}
             </AppText>
           </View>
 
           <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>HÀNG THÁNG</AppText>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.common.monthly')}</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
               {calcMonthlyEstimate(amount, termMonths, annualRate)}
             </AppText>
@@ -176,12 +189,12 @@ export function InvestmentMarketplaceScreen() {
         <View style={[styles.aiScoreBox, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}18` }]}>
           <View style={{ flex: 1 }}>
             <AppText style={[styles.aiPdText, { color: theme.foreground }]}>
-              Điểm AI: <AppText style={{ fontWeight: '700', color: theme.primary }}>
-                {score !== null ? `${score} điểm` : 'Chưa có dữ liệu'}
+              {t('ui.loan.aiScore')}: <AppText style={{ fontWeight: '700', color: theme.primary }}>
+                {score !== null ? t('ui.investor.scorePoints', { score }) : t('ui.investor.noScore')}
               </AppText>
             </AppText>
             <AppText style={[styles.aiGradeText, { color: theme.mutedForeground }]}>
-              Xác suất vỡ nợ: {defaultProbability !== null ? `${(defaultProbability * 100).toFixed(1)}%` : 'Chưa có dữ liệu'} · {riskLabel}
+              {t('ui.loan.defaultProbability')}: {defaultProbability !== null ? `${(defaultProbability * 100).toFixed(1)}%` : t('ui.investor.noScore')} · {riskLabel}
             </AppText>
           </View>
           <View style={[styles.shieldBadge, { backgroundColor: `${tone}15` }]}>
@@ -191,7 +204,7 @@ export function InvestmentMarketplaceScreen() {
 
         <View style={styles.progressSection}>
           <View style={styles.progressTextRow}>
-            <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>Tiến độ gọi vốn</AppText>
+            <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>{t('ui.investor.fundingProgress')}</AppText>
             <AppText style={[styles.progressPercent, { color: theme.foreground }]}>{progressPercent}%</AppText>
           </View>
           <View style={[styles.progressBarTrack, { backgroundColor: theme.border }]}>
@@ -206,7 +219,7 @@ export function InvestmentMarketplaceScreen() {
 
         <View style={[styles.cardFooter, { borderTopColor: `${theme.border}60` }]}>
           <AppText numberOfLines={1} style={[styles.verifiedCodeText, { color: theme.mutedForeground }]}>
-            Mã {loanCode} · Đã thẩm định
+            {t('ui.investor.loanCode', { code: loanCode })} · {t('ui.investor.verified')}
           </AppText>
 
           <TouchableOpacity
@@ -216,7 +229,7 @@ export function InvestmentMarketplaceScreen() {
           >
             <Zap color="#FFFFFF" fill="#FFFFFF" size={11} />
             <AppText numberOfLines={1} style={styles.investButtonText}>
-              ĐẦU TƯ
+              {t('ui.investor.invest')}
             </AppText>
           </TouchableOpacity>
         </View>
@@ -229,8 +242,8 @@ export function InvestmentMarketplaceScreen() {
       <StatusBar style="light" />
 
       <GradientHeader
-        subtitle="Khám phá và đầu tư các khoản vay P2P"
-        title="Cơ hội đầu tư"
+        subtitle={t('ui.investor.marketplaceSubtitle')}
+        title={t('ui.investor.marketplaceTitle')}
         rightIcon={SlidersHorizontal}
         onRightPress={() => setSortModalVisible(true)}
       />
@@ -239,7 +252,7 @@ export function InvestmentMarketplaceScreen() {
         <View style={styles.countBadge}>
           <View style={[styles.countDot, { backgroundColor: theme.primary }]} />
           <AppText style={[styles.loanCountText, { color: theme.foreground }]}>
-            {resource.data?.pagination.totalItems ?? displayLoans.length} khoản vay sẵn sàng {totalPages > 1 ? `(Trang ${currentPage}/${totalPages})` : ''}
+            {t('ui.investor.loanCount', { count: resource.data?.pagination.totalItems ?? displayLoans.length })}{totalPages > 1 ? t('ui.investor.pageCount', { current: currentPage, total: totalPages }) : ''}
           </AppText>
         </View>
 
@@ -258,15 +271,15 @@ export function InvestmentMarketplaceScreen() {
         <View style={styles.centerContainer}>
           <IosSpokesSpinner color={theme.primary} size={32} />
           <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 12 }}>
-            Đang tải cơ hội đầu tư...
+            {t('ui.investor.loadingOpportunities')}
           </AppText>
         </View>
       ) : displayLoans.length === 0 ? (
         <View style={styles.centerContainer}>
           <TrendingUp color={theme.mutedForeground} size={36} />
-          <AppText style={{ fontSize: 14, fontWeight: '700', marginTop: 10 }}>Chưa có cơ hội đầu tư</AppText>
+          <AppText style={{ fontSize: 14, fontWeight: '700', marginTop: 10 }}>{t('ui.investor.noOpportunities')}</AppText>
           <AppText color="mutedForeground" style={{ marginTop: 3, textAlign: 'center', paddingHorizontal: 32, fontSize: 11.5 }}>
-            Hiện chưa có khoản vay nào đang mở huy động vốn. Vui lòng quay lại sau!
+            {t('ui.investor.noOpportunitiesMessage')}
           </AppText>
         </View>
       ) : (
@@ -279,7 +292,7 @@ export function InvestmentMarketplaceScreen() {
           ListFooterComponent={
             <AppPagination
               currentPage={currentPage}
-              itemName="cơ hội"
+              itemName={t('ui.investor.exploreInvestments')}
               onPageChange={setCurrentPage}
               pageSize={PAGE_SIZE}
               totalItems={resource.data?.pagination.totalItems ?? displayLoans.length}
@@ -308,13 +321,13 @@ export function InvestmentMarketplaceScreen() {
       >
         <Pressable onPress={() => setSortModalVisible(false)} style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
-            <AppText style={{ fontSize: 14, fontWeight: '700', marginBottom: 8 }}>Sắp xếp khoản vay</AppText>
+            <AppText style={{ fontSize: 14, fontWeight: '700', marginBottom: 8 }}>{t('ui.loan.sortLoans')}</AppText>
 
             {[
-              { key: 'NEWEST' as SortOption, label: 'Mới nhất' },
-              { key: 'RATE_DESC' as SortOption, label: 'Lãi suất cao nhất' },
-              { key: 'AMOUNT_ASC' as SortOption, label: 'Khoản vay nhỏ nhất' },
-              { key: 'RISK_LOW' as SortOption, label: 'Rủi ro thấp nhất (AI Score)' },
+              { key: 'NEWEST' as SortOption, label: t('ui.investor.sortNewest') },
+              { key: 'RATE_DESC' as SortOption, label: t('ui.investor.sortRate') },
+              { key: 'AMOUNT_ASC' as SortOption, label: t('ui.investor.sortAmount') },
+              { key: 'RISK_LOW' as SortOption, label: t('ui.investor.sortRiskAi') },
             ].map((opt) => (
               <TouchableOpacity
                 key={opt.key}

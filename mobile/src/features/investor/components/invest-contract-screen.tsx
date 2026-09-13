@@ -15,11 +15,13 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n/i18n-provider';
 
 /** Read-only receipt for the persisted investor acceptance evidence. */
 export function InvestContractScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { t } = useI18n();
   const { loanId, investmentId, quantity: quantityParam, amount: amountParam } =
     useLocalSearchParams<{
       loanId?: string;
@@ -53,7 +55,7 @@ export function InvestContractScreen() {
   const resolvedLoanId = persistedInvestment?.loanId || loanId;
 
   const amount = Number(persistedInvestment?.amount ?? investmentAmount);
-  const purpose = currentLoan?.purpose || '—';
+  const purpose = currentLoan?.purpose || t('ui.common.unknown');
   const totalLoanPrincipal = currentLoan ? Number(currentLoan.amount) : 0;
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
   const termMonths = currentLoan?.termMonths ?? 0;
@@ -107,46 +109,46 @@ export function InvestContractScreen() {
       <StatusBar style="light" />
       <GradientHeader
         onBack={() => router.back()}
-        subtitle="Bằng chứng chấp thuận được lưu sau giao dịch thành công"
-        title="Xác nhận đầu tư"
+        subtitle={t('ui.investor.acceptanceSubtitle')}
+        title={t('ui.investor.confirmationTitle')}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.content}>
-          <StyledCard icon={<Landmark color={theme.primary} size={22} />} title="Thông tin khoản đầu tư">
-            <StyledRow label="Vốn đầu tư" value={formatVnd(amount)} />
-            <StyledRow label="Mục đích vay" value={purpose} />
-            <StyledRow label="Quy mô" value={`${quantity} phần`} />
-            <StyledRow label="Kỳ hạn" value={`${termMonths} tháng`} />
-            <StyledRow label="Lãi suất năm" value={`${annualRate.toFixed(1)}%`} />
-            <StyledRow label="Thu nhập hàng tháng" value={formatVnd(monthlyIncome)} />
-            <StyledRow isLast label="Tổng lợi nhuận dự kiến" value={`+${formatVnd(totalProfit)}`} />
+          <StyledCard icon={<Landmark color={theme.primary} size={22} />} title={t('ui.investor.contractInfo')}>
+            <StyledRow label={t('ui.investor.contributedAmount')} value={formatVnd(amount)} />
+            <StyledRow label={t('ui.loan.purpose')} value={purpose} />
+            <StyledRow label={t('ui.investor.scale')} value={`${quantity} ${t('ui.investor.shares', { quantity: '', percentage: '' }).replace(/\s*\(.*\)/, '').trim()}`} />
+            <StyledRow label={t('ui.common.term')} value={`${termMonths} ${t('ui.common.months')}`} />
+            <StyledRow label={t('ui.investor.annualRateLabel')} value={t('ui.investor.annualRate', { rate: annualRate.toFixed(1) })} />
+            <StyledRow label={t('ui.investor.monthlyIncome')} value={formatVnd(monthlyIncome)} />
+            <StyledRow isLast label={t('ui.investor.estimatedProfit', { rate: '' }).replace(/\s*\(.*\)/, '')} value={`+${formatVnd(totalProfit)}`} />
           </StyledCard>
 
           <StyledCard
             icon={accepted
               ? <CircleCheck color={theme.success} size={22} />
               : <LockKeyhole color={theme.warning} size={22} />}
-            subtitle="Một khoản đầu tư tương ứng với một acceptance evidence riêng"
-            title={accepted ? 'Đã xác nhận đầu tư' : 'Đang đồng bộ bằng chứng'}
+            subtitle={t('ui.investor.acceptanceSubtitle')}
+            title={accepted ? t('ui.investor.acceptanceSaved') : t('ui.investor.acceptancePending')}
           >
             <View style={styles.evidenceBox}>
               <ShieldCheck color={theme.primary} size={18} />
               <View style={{ flex: 1, gap: 3 }}>
                 <AppText style={styles.evidenceTitle} variant="bodyStrong">
-                  Xác nhận bằng Smart OTP
+                  {t('ui.investor.acceptanceEvidence')}
                 </AppText>
                 <AppText color="mutedForeground" style={styles.evidenceText} variant="caption">
-                  Chấp thuận chỉ hợp lệ khi Smart OTP được xác minh và giao dịch chuyển tiền vào tài khoản quyết toán đã hoàn tất.
+                  {t('ui.investor.acceptanceRule')}
                 </AppText>
               </View>
             </View>
 
             {acceptedAt ? (
-              <StyledRow label="Thời gian chấp thuận" value={new Date(acceptedAt).toLocaleString('vi-VN')} />
+              <StyledRow label={t('ui.investor.acceptanceTime')} value={new Date(acceptedAt).toLocaleString('vi-VN')} />
             ) : null}
             {acceptanceId ? (
-              <StyledRow isLast label="Mã bằng chứng" value={acceptanceId} />
+              <StyledRow isLast label={t('ui.investor.evidenceCode')} value={acceptanceId} />
             ) : null}
 
             {resourceError ? (
@@ -162,7 +164,7 @@ export function InvestContractScreen() {
               style={styles.secondaryButton}
               textStyle={{ color: theme.primary, fontSize: 12.5 }}
             >
-              Xem hợp đồng cuối cùng
+              {t('ui.investor.finalContract')}
             </AppButton>
             {accepted ? (
               <AppButton
@@ -170,7 +172,7 @@ export function InvestContractScreen() {
                 style={{ height: 44, minHeight: 44 }}
                 textStyle={{ fontSize: 12.5 }}
               >
-                Xem danh mục đầu tư
+                {t('ui.investor.portfolio')}
               </AppButton>
             ) : null}
           </StyledCard>

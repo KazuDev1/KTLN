@@ -11,35 +11,40 @@ import { ApiInvestment, apiErrorMessage, financeApi, useFinanceResource } from '
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { AppPagination } from '@/components/ui/app-pagination';
+import { useI18n } from '@/i18n/i18n-provider';
+import type { TranslationKey } from '@/i18n/types';
 
 const PAGE_SIZE = 10;
 
-function statusDisplay(status: string) {
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+
+function statusDisplay(status: string, t: Translate) {
   switch (status.toUpperCase()) {
     case 'CONFIRMED':
     case 'ACTIVE':
-      return { color: '#10B981', label: 'Đang đầu tư' };
+      return { color: '#10B981', label: t('ui.investor.investing') };
     case 'COMPLETED':
     case 'REPAID':
     case 'SETTLED':
-      return { color: '#3B82F6', label: 'Đã tất toán' };
+      return { color: '#3B82F6', label: t('ui.investor.settled') };
     case 'FAILED':
     case 'REFUNDED':
-      return { color: '#EF4444', label: status.toUpperCase() === 'REFUNDED' ? 'Đã hoàn tiền' : 'Thất bại' };
+      return { color: '#EF4444', label: status.toUpperCase() === 'REFUNDED' ? t('ui.investor.refunded') : t('ui.investor.failed') };
     default:
-      return { color: '#F59E0B', label: 'Đang xử lý' };
+      return { color: '#F59E0B', label: t('ui.investor.processing') };
   }
 }
 
-function orderDate(investment: ApiInvestment) {
+function orderDate(investment: ApiInvestment, t: Translate) {
   const value = investment.acceptedAt || investment.createdAt;
-  if (!value) return 'Chưa có ngày tạo';
+  if (!value) return t('ui.common.notAvailable');
   return new Date(value).toLocaleString('vi-VN');
 }
 
 export function InvestmentOrdersScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { t } = useI18n();
   const [currentPage, setCurrentPage] = useState(1);
   const resource = useFinanceResource(
     useCallback(
@@ -54,8 +59,8 @@ export function InvestmentOrdersScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       <GradientHeader
-        subtitle="Theo dõi các lệnh đầu tư đã tạo"
-        title="Khoản đầu tư"
+        subtitle={t('ui.investor.myOrders')}
+        title={t('ui.investor.investmentAmount')}
       />
 
       <ScrollView
@@ -75,28 +80,28 @@ export function InvestmentOrdersScreen() {
             <FileText color={theme.primary} size={18} />
           </View>
           <View style={styles.summaryCopy}>
-            <AppText style={[styles.summaryTitle, { color: theme.foreground }]}>Lệnh đầu tư của tôi</AppText>
+            <AppText style={[styles.summaryTitle, { color: theme.foreground }]}>{t('ui.investor.myOrders')}</AppText>
             <AppText color="mutedForeground" style={styles.summarySubtitle}>
-              {resource.data?.pagination.totalItems ?? investments.length} lệnh đầu tư đã ghi nhận trên hệ thống
+              {t('ui.investor.ordersRecorded', { count: resource.data?.pagination.totalItems ?? investments.length })}
             </AppText>
           </View>
         </View>
 
-        {resource.loading && !resource.data ? <LoadingState label="Đang tải danh sách lệnh đầu tư..." /> : null}
+        {resource.loading && !resource.data ? <LoadingState label={t('ui.investor.loadingOrders')} /> : null}
         {resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : null}
         {!resource.loading && !resource.error && investments.length === 0 ? (
           <EmptyState
-            message="Các lệnh đầu tư bạn tạo sẽ được hiển thị tại đây."
-            title="Chưa có lệnh đầu tư"
-            actionLabel="Xem cơ hội đầu tư"
+            message={t('ui.investor.noOrdersMessage')}
+            title={t('ui.investor.noOrders')}
+            actionLabel={t('ui.investor.exploreInvestments')}
             onAction={() => router.push('/marketplace' as Href)}
           />
         ) : null}
 
         {!resource.error ? investments.map((investment) => {
-          const status = statusDisplay(investment.status);
+          const status = statusDisplay(investment.status, t);
           const loanCode = investment.loan?.referenceCode || `#${investment.loanId.slice(-4).toUpperCase()}`;
-          const purpose = investment.loan?.purpose || '—';
+          const purpose = investment.loan?.purpose || t('ui.common.unknown');
 
           return (
             <TouchableOpacity
@@ -111,7 +116,7 @@ export function InvestmentOrdersScreen() {
                 </View>
                 <View style={styles.orderTitleCopy}>
                   <AppText numberOfLines={1} style={[styles.orderTitle, { color: theme.foreground }]}>{purpose}</AppText>
-                  <AppText color="mutedForeground" style={styles.orderSubtitle}>{loanCode} · {orderDate(investment)}</AppText>
+                <AppText color="mutedForeground" style={styles.orderSubtitle}>{loanCode} · {orderDate(investment, t)}</AppText>
                 </View>
                 <View style={[styles.statusBadge, { backgroundColor: `${status.color}15`, borderColor: `${status.color}45` }]}>
                   <AppText
@@ -128,12 +133,12 @@ export function InvestmentOrdersScreen() {
               <View style={[styles.divider, { backgroundColor: `${theme.border}80` }]} />
               <View style={styles.orderFooter}>
                 <View>
-                  <AppText color="mutedForeground" style={styles.amountLabel}>Số tiền đầu tư</AppText>
+                  <AppText color="mutedForeground" style={styles.amountLabel}>{t('ui.investor.investmentAmount')}</AppText>
                   <AppText style={[styles.amountValue, { color: theme.primary }]}>{formatVnd(Number(investment.amount) || 0)}</AppText>
                 </View>
                 <View style={styles.detailHint}>
                   <Clock3 color={theme.mutedForeground} size={14} />
-                  <AppText color="mutedForeground" style={styles.detailHintText}>Xem chi tiết</AppText>
+                  <AppText color="mutedForeground" style={styles.detailHintText}>{t('ui.investor.detail')}</AppText>
                 </View>
               </View>
             </TouchableOpacity>
@@ -142,7 +147,7 @@ export function InvestmentOrdersScreen() {
         {!resource.error && investments.length > 0 ? (
           <AppPagination
             currentPage={currentPage}
-            itemName="lệnh đầu tư"
+            itemName={t('ui.investor.myOrders').toLowerCase()}
             onPageChange={setCurrentPage}
             pageSize={PAGE_SIZE}
             totalItems={resource.data?.pagination.totalItems ?? investments.length}

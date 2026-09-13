@@ -368,8 +368,8 @@ export class InvestorRepaymentAllocationService {
         principalAmount: toDecimal128(Number(payoutPrincipal)),
         providerTransactionId: null,
         sourceSettlementAccountId: this.fineract.getSettlementSavingsAccountId(),
-        status: 'PENDING',
-        type: 'INVESTOR_RETURN',
+        status: 'PENDING' as const,
+        type: 'INVESTOR_RETURN' as const,
         userId: investment.investorId,
       };
       try {

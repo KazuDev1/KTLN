@@ -175,6 +175,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push('JWT_SECRET is required in production');
   } else if (
     nodeEnv === 'production' &&
+    jwtSecret &&
     (jwtSecret.length < 32 || isKnownWeakSecret(jwtSecret))
   ) {
     errors.push('JWT_SECRET must be a non-default value of at least 32 characters in production');

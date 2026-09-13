@@ -48,6 +48,12 @@ export function MakePaymentScreen() {
       return;
     }
 
+    const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
+    if (!loanId || !Number.isFinite(numericAmount) || numericAmount < financeConstraints.repaymentMinimum) {
+      setMessage('Vui lòng nhập số tiền thanh toán hợp lệ từ 1 VNĐ.');
+      return;
+    }
+
     const intent = `${loanId}:${numericAmount}`;
     let idempotencyKey: string;
     try {
@@ -57,11 +63,6 @@ export function MakePaymentScreen() {
       idempotencyKey = idempotencyKeyRef.current.key;
     } catch (reason) {
       setMessage(apiErrorMessage(reason));
-      return;
-    }
-    const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
-    if (!loanId || !Number.isFinite(numericAmount) || numericAmount < financeConstraints.repaymentMinimum) {
-      setMessage('Vui lòng nhập số tiền thanh toán hợp lệ từ 1 VNĐ.');
       return;
     }
     

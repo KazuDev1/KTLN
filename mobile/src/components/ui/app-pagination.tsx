@@ -9,7 +9,7 @@ import {
 import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 
 export interface AppPaginationProps {
   currentPage: number;
@@ -34,7 +34,8 @@ export function AppPagination({
   pageSize = 5,
   itemName = 'mục',
 }: AppPaginationProps) {
-  const theme = useTheme();
+  const { theme, mode } = useAppTheme();
+  const isDark = mode === 'dark';
 
   const safeTotalPages = Math.max(1, totalPages || 1);
   const safeCurrentPage = Math.min(safeTotalPages, Math.max(1, currentPage || 1));
@@ -44,10 +45,22 @@ export function AppPagination({
       if (totalItems !== undefined && totalItems > 0) {
         return (
           <View style={[styles.allShownWrap, style]}>
-            <View style={[styles.allShownBadge, { backgroundColor: `${theme.border}40`, borderColor: `${theme.border}80` }]}>
-              <CheckCircle2 color={theme.mutedForeground} size={13} />
+            <View
+              style={[
+                styles.allShownBadge,
+                {
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : `${theme.border}30`,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : `${theme.border}80`,
+                },
+              ]}
+            >
+              <CheckCircle2 color={theme.primary} size={12} strokeWidth={2.4} />
               <AppText style={[styles.allShownText, { color: theme.mutedForeground }]}>
-                Đã hiển thị tất cả {totalItems} {itemName}
+                Đã hiển thị tất cả{' '}
+                <AppText style={{ color: isDark ? '#F1F5F9' : theme.foreground, fontWeight: '700' }}>
+                  {totalItems}
+                </AppText>{' '}
+                {itemName}
               </AppText>
             </View>
           </View>
@@ -60,49 +73,67 @@ export function AppPagination({
     const endIdx = totalItems !== undefined ? Math.min(totalItems, safeCurrentPage * pageSize) : safeCurrentPage * pageSize;
     const rangeText = totalItems !== undefined ? `${startIdx}-${endIdx} / ${totalItems} ${itemName}` : undefined;
 
+    const isFirstPage = safeCurrentPage === 1;
+    const isLastPage = safeCurrentPage === safeTotalPages;
+
     return (
       <View style={[styles.stepperWrapper, style]}>
-        <View style={[styles.stepperCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View
+          style={[
+            styles.stepperCapsule,
+            {
+              backgroundColor: isDark ? 'rgba(30, 41, 59, 0.72)' : theme.surface,
+              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : `${theme.border}90`,
+            },
+          ]}
+        >
           <TouchableOpacity
             activeOpacity={0.7}
-            disabled={safeCurrentPage === 1}
+            disabled={isFirstPage}
             onPress={() => onPageChange(Math.max(1, safeCurrentPage - 1))}
             style={[
-              styles.stepperActionBtn,
-              safeCurrentPage === 1 && styles.stepperActionBtnDisabled,
+              styles.navPillBtn,
+              isFirstPage
+                ? styles.navPillBtnDisabled
+                : [
+                    styles.navPillBtnActive,
+                    {
+                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}12`,
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.28)' : `${theme.primary}30`,
+                    },
+                  ],
             ]}
           >
             <ChevronLeft
-              color={safeCurrentPage === 1 ? theme.mutedForeground : theme.primary}
-              size={18}
+              color={isFirstPage ? theme.mutedForeground : theme.primary}
+              size={15}
+              strokeWidth={2.4}
             />
             <AppText
               style={[
-                styles.stepperActionText,
-                { color: safeCurrentPage === 1 ? theme.mutedForeground : theme.primary },
-                safeCurrentPage !== 1 && { fontWeight: '700' },
+                styles.navPillText,
+                { color: isFirstPage ? theme.mutedForeground : theme.primary },
+                !isFirstPage && { fontWeight: '700' },
               ]}
             >
               Trước
             </AppText>
           </TouchableOpacity>
 
-          <View
-            style={[
-              styles.stepperCenterInfo,
-              { borderLeftColor: `${theme.border}70`, borderRightColor: `${theme.border}70` },
-            ]}
-          >
-            <View style={[styles.stepperPillBadge, { backgroundColor: `${theme.primary}15` }]}>
-              <AppText style={[styles.stepperPageCurrent, { color: theme.primary }]}>
-                Trang {safeCurrentPage}
+          <View style={styles.centerInfoBlock}>
+            <View style={styles.pageNumberRow}>
+              <AppText style={[styles.pageLabelText, { color: theme.mutedForeground }]}>
+                Trang{' '}
               </AppText>
-              <AppText style={[styles.stepperPageTotal, { color: theme.mutedForeground }]}>
+              <AppText style={[styles.pageCurrentText, { color: theme.primary }]}>
+                {safeCurrentPage}
+              </AppText>
+              <AppText style={[styles.pageTotalText, { color: theme.mutedForeground }]}>
                 /{safeTotalPages}
               </AppText>
             </View>
             {rangeText ? (
-              <AppText numberOfLines={1} style={[styles.stepperRangeText, { color: theme.mutedForeground }]}>
+              <AppText numberOfLines={1} style={[styles.rangeSubText, { color: theme.mutedForeground }]}>
                 {rangeText}
               </AppText>
             ) : null}
@@ -110,25 +141,34 @@ export function AppPagination({
 
           <TouchableOpacity
             activeOpacity={0.7}
-            disabled={safeCurrentPage === safeTotalPages}
+            disabled={isLastPage}
             onPress={() => onPageChange(Math.min(safeTotalPages, safeCurrentPage + 1))}
             style={[
-              styles.stepperActionBtn,
-              safeCurrentPage === safeTotalPages && styles.stepperActionBtnDisabled,
+              styles.navPillBtn,
+              isLastPage
+                ? styles.navPillBtnDisabled
+                : [
+                    styles.navPillBtnActive,
+                    {
+                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}12`,
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.28)' : `${theme.primary}30`,
+                    },
+                  ],
             ]}
           >
             <AppText
               style={[
-                styles.stepperActionText,
-                { color: safeCurrentPage === safeTotalPages ? theme.mutedForeground : theme.primary },
-                safeCurrentPage !== safeTotalPages && { fontWeight: '700' },
+                styles.navPillText,
+                { color: isLastPage ? theme.mutedForeground : theme.primary },
+                !isLastPage && { fontWeight: '700' },
               ]}
             >
               Sau
             </AppText>
             <ChevronRight
-              color={safeCurrentPage === safeTotalPages ? theme.mutedForeground : theme.primary}
-              size={18}
+              color={isLastPage ? theme.mutedForeground : theme.primary}
+              size={15}
+              strokeWidth={2.4}
             />
           </TouchableOpacity>
         </View>
@@ -240,77 +280,81 @@ export function AppPagination({
 
 const styles = StyleSheet.create({
   stepperWrapper: {
-    paddingHorizontal: 8,
-    paddingTop: 12,
-    paddingBottom: 6,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 2,
     alignItems: 'center',
     width: '100%',
   },
-  stepperCard: {
+  stepperCapsule: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 360,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 24,
     borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 2,
-    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    elevation: 3,
   },
-  stepperActionBtn: {
+  navPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 16,
-    height: '100%',
-    minWidth: 86,
+    gap: 3,
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: 17,
   },
-  stepperActionBtnDisabled: {
-    opacity: 0.35,
+  navPillBtnActive: {
+    borderWidth: 1,
   },
-  stepperActionText: {
-    fontSize: 12.5,
+  navPillBtnDisabled: {
+    opacity: 0.3,
+  },
+  navPillText: {
+    fontSize: 12,
     fontWeight: '600',
   },
-  stepperCenterInfo: {
+  centerInfoBlock: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    height: '100%',
-    gap: 2,
+    paddingHorizontal: 8,
   },
-  stepperPillBadge: {
+  pageNumberRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    borderRadius: 8,
-    gap: 2,
+    alignItems: 'baseline',
+    justifyContent: 'center',
   },
-  stepperPageCurrent: {
+  pageLabelText: {
     fontSize: 12,
+    fontWeight: '500',
+  },
+  pageCurrentText: {
+    fontSize: 13.5,
     fontWeight: '800',
   },
-  stepperPageTotal: {
-    fontSize: 11,
+  pageTotalText: {
+    fontSize: 11.5,
     fontWeight: '600',
   },
-  stepperRangeText: {
+  rangeSubText: {
     fontSize: 9.5,
     fontWeight: '500',
+    marginTop: 1,
+    letterSpacing: 0.2,
   },
 
   allShownWrap: {
-    paddingVertical: 14,
+    paddingTop: 10,
+    paddingBottom: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -338,9 +382,9 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   navBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 6,
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -351,28 +395,28 @@ const styles = StyleSheet.create({
   numbersRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   pagePill: {
-    minWidth: 28,
-    height: 28,
+    minWidth: 32,
+    height: 32,
     paddingHorizontal: 8,
-    borderRadius: 6,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pagePillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   ellipsisBox: {
-    width: 18,
+    width: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ellipsisText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
 });
