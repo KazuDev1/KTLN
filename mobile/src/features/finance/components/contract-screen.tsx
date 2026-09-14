@@ -16,11 +16,13 @@ import {
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import { useI18n } from '@/i18n/i18n-provider';
 
 /** Read-only final agreement screen. Borrower signs the offer before funding. */
 export function ContractScreen() {
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
+  const { locale } = useI18n();
   const resource = useFinanceResource(
     useCallback(() => {
       if (!loanId) return Promise.reject(new Error('Missing loan ID'));
@@ -63,13 +65,13 @@ export function ContractScreen() {
           title="Trạng thái hợp đồng"
           value={isFinalized ? 'Đã xác lập (ACTIVE)' : 'Đang xử lý'}
         />
-        <ListRow icon={CircleDollarSign} title="Số tiền vay" value={formatVnd(Number(contract.amount))} />
+        <ListRow icon={CircleDollarSign} title="Số tiền vay" value={formatVnd(Number(contract.amount), locale)} />
         <ListRow icon={CircleDollarSign} title="Kỳ hạn" value={`${contract.termMonths} tháng`} />
         {contract.signedAt ? (
           <ListRow
             icon={FileText}
             title="Ngày ký đề nghị vay"
-            value={new Date(contract.signedAt).toLocaleDateString('vi-VN')}
+            value={formatLocaleDate(contract.signedAt, locale)}
           />
         ) : null}
       </InfoCard>

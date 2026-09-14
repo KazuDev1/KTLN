@@ -145,7 +145,7 @@ export function LoanApplicationReviewScreen() {
 
   const confirmHandwrittenSignature = async () => {
     if (!signaturePadRef.current?.hasSignature()) {
-      setActionError(t('finance.loanApplicationReview.signatureRequired' as any));
+      setActionError(t('finance.loanApplicationReview.signatureRequired'));
       return;
     }
     try {
@@ -153,7 +153,7 @@ export function LoanApplicationReviewScreen() {
       await sign({ signatureData, signatureMethod: 'HANDWRITTEN' });
     } catch (reason) {
       setActionError(reason instanceof Error && reason.message === 'SIGNATURE_CAPTURE_FAILED'
-        ? t('finance.loanApplicationReview.signatureCaptureFailed' as any)
+        ? t('finance.loanApplicationReview.signatureCaptureFailed')
         : apiErrorMessage(reason));
     }
   };
@@ -226,7 +226,7 @@ export function LoanApplicationReviewScreen() {
             icon={<Landmark color={theme.primary} size={22} />}
             title={t('finance.loanApplicationReview.loanInformation')}
           >
-            <StyledRow label={t('finance.loanApplicationReview.amount')} value={formatVnd(review.loan.amount)} />
+            <StyledRow label={t('finance.loanApplicationReview.amount')} value={formatVnd(review.loan.amount, locale)} />
             <StyledRow label={t('finance.loanApplicationReview.purpose')} value={review.loan.purpose || '—'} />
             <StyledRow label={t('finance.loanApplicationReview.term')} value={`${review.loan.termMonths} ${t('finance.loanPreview.months')}`} />
             <StyledRow label={t('finance.loanApplicationReview.interestRate')} value={`${review.loan.annualInterestRate}%`} isLast />
@@ -234,8 +234,8 @@ export function LoanApplicationReviewScreen() {
 
           <StyledCard
             icon={<FileText color={theme.primary} size={22} />}
-            title={t('finance.loanApplicationReview.supportingDocumentsTitle' as any)}
-            subtitle={t('finance.loanApplicationReview.supportingDocumentsSubtitle' as any)}
+            title={t('finance.loanApplicationReview.supportingDocumentsTitle')}
+            subtitle={t('finance.loanApplicationReview.supportingDocumentsSubtitle')}
           >
             <View style={{ gap: 8, paddingVertical: 12 }}>
               {supportingDocumentsResource.data?.length ? supportingDocumentsResource.data.map((document) => (
@@ -251,12 +251,12 @@ export function LoanApplicationReviewScreen() {
                     style={{ backgroundColor: theme.input, borderColor: theme.primary, borderWidth: 1, minHeight: 32, paddingHorizontal: 10 }}
                     textStyle={{ color: theme.primary, fontSize: typography.fontSize.xs }}
                   >
-                    {t('finance.loanApplicationReview.viewDocument' as any)}
+                    {t('finance.loanApplicationReview.viewDocument')}
                   </AppButton>
                 </View>
               )) : (
                 <AppText color="mutedForeground" variant="caption">
-                  {t('finance.loanApplicationReview.noSupportingDocuments' as any)}
+                  {t('finance.loanApplicationReview.noSupportingDocuments')}
                 </AppText>
               )}
             </View>
@@ -283,9 +283,9 @@ export function LoanApplicationReviewScreen() {
               ) : null}
               {isSigned && contract.signatureMethod ? (
                 <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">
-                  {t('finance.loanApplicationReview.signedMethod' as any)}: {contract.signatureMethod === 'HANDWRITTEN'
-                    ? t('finance.loanApplicationReview.handwritten' as any)
-                    : t('finance.loanApplicationReview.smartCa' as any)}
+                  {t('finance.loanApplicationReview.signedMethod')}: {contract.signatureMethod === 'HANDWRITTEN'
+                    ? t('finance.loanApplicationReview.handwritten')
+                    : t('finance.loanApplicationReview.smartCa')}
                 </AppText>
               ) : null}
               <AppButton onPress={viewContract} style={{ backgroundColor: theme.input, borderColor: theme.primary, borderWidth: 1, elevation: 0 }} textStyle={{ color: theme.primary, fontSize: typography.fontSize.xs, lineHeight: 17 }}>
@@ -293,7 +293,7 @@ export function LoanApplicationReviewScreen() {
               </AppButton>
               {!isSigned ? (
                 <>
-                  <AppText style={styles.contractCardStrongText} variant="bodyStrong">{t('finance.loanApplicationReview.signatureMethod' as any)}</AppText>
+                  <AppText style={styles.contractCardStrongText} variant="bodyStrong">{t('finance.loanApplicationReview.signatureMethod')}</AppText>
                   <View style={{ gap: 8 }}>
                     {(['HANDWRITTEN', 'SMART_CA'] as LoanApplicationSignatureMethod[]).map((method) => {
                       const selected = signatureMethod === method;
@@ -309,8 +309,8 @@ export function LoanApplicationReviewScreen() {
                             {selected ? <View style={[styles.methodRadioDot, { backgroundColor: theme.primary }]} /> : null}
                           </View>
                           <View style={{ flex: 1, gap: 2 }}>
-                            <AppText style={styles.contractCardStrongText} variant="bodyStrong">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwritten' as any) : t('finance.loanApplicationReview.smartCa' as any)}</AppText>
-                            <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwrittenDescription' as any) : t('finance.loanApplicationReview.smartCaDescription' as any)}</AppText>
+                            <AppText style={styles.contractCardStrongText} variant="bodyStrong">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwritten') : t('finance.loanApplicationReview.smartCa')}</AppText>
+                            <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwrittenDescription') : t('finance.loanApplicationReview.smartCaDescription')}</AppText>
                           </View>
                         </Pressable>
                       );
@@ -336,8 +336,8 @@ export function LoanApplicationReviewScreen() {
       <Modal animationType="slide" onRequestClose={() => setSignaturePadVisible(false)} transparent visible={signaturePadVisible}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText variant="title">{t('finance.loanApplicationReview.handwrittenTitle' as any)}</AppText>
-            <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.handwrittenDescription' as any)}</AppText>
+            <AppText variant="title">{t('finance.loanApplicationReview.handwrittenTitle')}</AppText>
+            <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.handwrittenDescription')}</AppText>
             <LoanSignaturePad
               backgroundColor={theme.input}
               borderColor={theme.border}
@@ -347,10 +347,10 @@ export function LoanApplicationReviewScreen() {
             {actionError ? <AppText color="destructive" variant="caption">{actionError}</AppText> : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <AppButton containerStyle={{ flex: 1 }} onPress={() => signaturePadRef.current?.clear()} style={{ backgroundColor: theme.input, borderColor: theme.border, borderWidth: 1 }} textStyle={{ color: theme.foreground }}>
-                {t('finance.loanApplicationReview.clearSignature' as any)}
+                {t('finance.loanApplicationReview.clearSignature')}
               </AppButton>
               <AppButton containerStyle={{ flex: 1 }} disabled={actionInProgress} loading={actionInProgress} onPress={() => void confirmHandwrittenSignature()}>
-                {t('finance.loanApplicationReview.confirm' as any)}
+                {t('finance.loanApplicationReview.confirm')}
               </AppButton>
             </View>
           </View>
@@ -359,12 +359,12 @@ export function LoanApplicationReviewScreen() {
       <Modal animationType="slide" onRequestClose={() => setSmartCaVisible(false)} transparent visible={smartCaVisible}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText variant="title">{t('finance.loanApplicationReview.smartCaTitle' as any)}</AppText>
-            <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaDescription' as any)}</AppText>
+            <AppText variant="title">{t('finance.loanApplicationReview.smartCaTitle')}</AppText>
+            <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaDescription')}</AppText>
             <View style={{ backgroundColor: theme.input, borderColor: theme.border, borderRadius: 12, borderWidth: 1, gap: 6, padding: 12 }}>
-              <AppText variant="bodyStrong">{t('finance.loanApplicationReview.smartCaPending' as any)}</AppText>
-              <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaTransaction' as any)}: {smartCaTransaction?.providerTransactionId?.slice(0, 24)}…</AppText>
-              <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaEnvironment' as any)}</AppText>
+              <AppText variant="bodyStrong">{t('finance.loanApplicationReview.smartCaPending')}</AppText>
+              <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaTransaction')}: {smartCaTransaction?.providerTransactionId?.slice(0, 24)}…</AppText>
+              <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaEnvironment')}</AppText>
             </View>
             {actionError ? <AppText color="destructive" variant="caption">{actionError}</AppText> : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -372,7 +372,7 @@ export function LoanApplicationReviewScreen() {
                 {t('finance.loanApplicationReview.cancel')}
               </AppButton>
               <AppButton containerStyle={{ flex: 1 }} disabled={actionInProgress} loading={actionInProgress} onPress={() => void confirmSmartCaSignature()}>
-                {t('finance.loanApplicationReview.confirm' as any)}
+                {t('finance.loanApplicationReview.confirm')}
               </AppButton>
             </View>
           </View>

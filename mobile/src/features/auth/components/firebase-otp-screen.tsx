@@ -24,6 +24,7 @@ import { useRegistrationStore } from '@/features/auth/stores/registration.store'
 import { formatPhoneInputDisplay } from '@/features/auth/utils/normalize-phone-number';
 import { getOtpErrorMessage } from '@/features/auth/utils/otp-error-message';
 import { useAppTheme } from '@/theme/theme-provider';
+import { useI18n } from '@/i18n/i18n-provider';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
@@ -120,6 +121,7 @@ export function FirebaseOtpScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { t } = useI18n();
 
   const { flow, phone } = useLocalSearchParams<{ flow?: string; phone?: string }>();
   const registrationPhone = useRegistrationStore((state) => state.phoneNumber);
@@ -184,16 +186,16 @@ export function FirebaseOtpScreen() {
           <View style={[styles.fallbackIconCircle, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
             <ShieldAlert color="#EF4444" size={38} strokeWidth={2} />
           </View>
-          <AppText style={styles.fallbackTitle}>Phiên xác thực đã hết hạn</AppText>
+          <AppText style={styles.fallbackTitle}>{t('ui.auth.otpExpired')}</AppText>
           <AppText style={styles.fallbackDesc}>
-            Thông tin xác thực không còn hiệu lực hoặc đã kết thúc. Vui lòng quay lại để bắt đầu lại.
+            {t('ui.auth.sessionExpiredMessage')}
           </AppText>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.replace(purpose === 'registration' ? '/login' : '/login')}
             style={[styles.primaryButton, { backgroundColor: theme.primary, marginTop: 20 }]}
           >
-            <AppText style={styles.primaryButtonText}>Quay lại</AppText>
+            <AppText style={styles.primaryButtonText}>{t('ui.auth.back')}</AppText>
           </Pressable>
         </View>
       </View>
@@ -217,7 +219,7 @@ export function FirebaseOtpScreen() {
       setSecondsLeft(RESEND_SECONDS);
       timerWidthAnim.setValue(1);
       markOtpSent(RESEND_SECONDS);
-      toast.showSuccess({ message: 'Mã xác thực mới đã được gửi.' });
+      toast.showSuccess({ message: t('ui.auth.newOtpSent') });
     } catch (requestError) {
       const message = getOtpErrorMessage(requestError);
       setOtpError(message);
@@ -255,7 +257,7 @@ export function FirebaseOtpScreen() {
       Animated.spring(successScale, { friction: 6, toValue: 1, useNativeDriver: true }).start();
 
       if (result.registrationRequired) {
-        setError('Số điện thoại này chưa có tài khoản. Vui lòng đăng ký trước.');
+        setError(t('ui.auth.phoneNotRegistered'));
         setSuccess(false);
         return;
       }
@@ -307,11 +309,11 @@ export function FirebaseOtpScreen() {
               >
                 <CheckCircle2 color="#059669" size={48} strokeWidth={2.2} />
               </Animated.View>
-              <AppText style={styles.successTitle}>Xác thực thành công</AppText>
+              <AppText style={styles.successTitle}>{t('ui.auth.otpSuccess')}</AppText>
               <AppText style={styles.successSubtitle}>
                 {purpose === 'registration'
-                  ? 'Đang hoàn tất đăng ký tài khoản của bạn...'
-                  : 'Đang đăng nhập vào hệ thống...'}
+                  ? t('ui.auth.registrationCompleting')
+                  : t('ui.auth.loginCompleting')}
               </AppText>
               <ActivityIndicator color={theme.primary} size="small" style={{ marginTop: 20 }} />
             </View>
@@ -325,16 +327,16 @@ export function FirebaseOtpScreen() {
                     <View style={[styles.roleBadge, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
                       <ShieldCheck color="#B45309" size={12} strokeWidth={2.4} />
                       <AppText style={[styles.roleBadgeText, { color: '#B45309' }]}>
-                        Xác thực số điện thoại
+                        {t('ui.auth.phoneVerification')}
                       </AppText>
                     </View>
                     <AppText style={[styles.stepBadge, { color: theme.primaryDark }]}>
-                      Bước 2/2
+                      {t('ui.auth.stepTwoOfTwo')}
                     </AppText>
                   </View>
 
                   <View style={styles.titleRow}>
-                    <AppText style={styles.title}>Nhập mã xác thực</AppText>
+                    <AppText style={styles.title}>{t('ui.auth.otpTitle')}</AppText>
                   </View>
 
                   <View style={styles.progressBarBackground}>
@@ -350,7 +352,7 @@ export function FirebaseOtpScreen() {
                   </View>
 
                   <AppText style={styles.subtitle}>
-                    Mã xác thực gồm 6 chữ số đã được gửi qua SMS đến số điện thoại{' '}
+                    {t('ui.auth.otpSentSms')}{' '}
                     <Text style={[styles.phoneHighlight, { color: theme.primaryDark }]}>
                       {formatPhoneInputDisplay(verifiedPhoneNumber)}
                     </Text>
@@ -402,7 +404,7 @@ export function FirebaseOtpScreen() {
                             secondsLeft <= 10 && { color: '#991B1B' },
                           ]}
                         >
-                          Hiệu lực mã xác thực
+                          {t('ui.auth.otpValidity')}
                         </AppText>
                       </View>
                       <View
@@ -444,7 +446,7 @@ export function FirebaseOtpScreen() {
                       <View style={styles.clockBadge}>
                         <RotateCcw color="#B45309" size={12} strokeWidth={2.4} />
                       </View>
-                      <AppText style={styles.resendPrompt}>Chưa nhận được mã? </AppText>
+                      <AppText style={styles.resendPrompt}>{t('ui.auth.resendPrompt')}</AppText>
                     </View>
                     <Pressable
                       accessibilityRole="button"
@@ -454,7 +456,7 @@ export function FirebaseOtpScreen() {
                       style={styles.resendLinkButton}
                     >
                       <AppText style={[styles.resendLinkText, { color: theme.primaryDark }]}>
-                        Gửi lại mã OTP
+                        {t('ui.auth.resendOtp')}
                       </AppText>
                     </Pressable>
                   </View>
@@ -476,20 +478,20 @@ export function FirebaseOtpScreen() {
                   {isSubmitting ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
-                    <AppText style={styles.primaryButtonText}>Xác nhận</AppText>
+                    <AppText style={styles.primaryButtonText}>{t('ui.auth.otpConfirm')}</AppText>
                   )}
                 </Pressable>
 
                 {/* Back Link */}
                 <View style={styles.backRow}>
-                  <AppText style={styles.backPrompt}>Sai số điện thoại? </AppText>
+                  <AppText style={styles.backPrompt}>{t('ui.auth.otpWrongPhone')}</AppText>
                   <Pressable
                     accessibilityRole="link"
                     onPress={() => router.back()}
                     style={styles.linkButton}
                   >
                     <AppText style={[styles.backLink, { color: theme.primaryDark }]}>
-                      Quay lại sửa
+                      {t('ui.auth.editPhone')}
                     </AppText>
                   </Pressable>
                 </View>
@@ -497,9 +499,9 @@ export function FirebaseOtpScreen() {
 
               {/* App Footer */}
               <View style={styles.appFooter}>
-                <AppText style={styles.versionText}>Version 1.0.0</AppText>
+                <AppText style={styles.versionText}>{t('ui.common.version')}</AppText>
                 <AppText style={styles.creditsText}>
-                  Được thiết kế và phát triển bởi{' '}
+                  {t('ui.auth.designedBy')}{' '}
                   <Text style={[styles.creditsBrand, { color: theme.primaryDark }]}>
                     Fusion Dream
                   </Text>

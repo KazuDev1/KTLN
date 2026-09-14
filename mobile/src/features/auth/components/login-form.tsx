@@ -30,6 +30,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { AuthError } from '@/features/auth/types/auth.types';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
+import type { TranslationKey } from '@/i18n/types';
 import {
   createLoginSchema,
   LoginFormValues,
@@ -41,14 +42,16 @@ const DEFAULT_VALUES: LoginFormValues = {
   phoneNumber: '0900000001',
 };
 
-function getLoginError(error: unknown) {
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+
+function getLoginError(error: unknown, t: Translate) {
   if (error instanceof AuthError) {
-    if (error.code === 'INVALID_CREDENTIALS') return 'Tài khoản hoặc mật khẩu không chính xác';
-    if (error.code === 'INACTIVE_USER') return 'Tài khoản hiện đang bị khóa';
-    if (error.code === 'NETWORK_ERROR') return 'Không thể kết nối máy chủ';
-    if (error.code === 'REQUEST_TIMEOUT') return 'Kết nối quá thời gian, thử lại sau';
+    if (error.code === 'INVALID_CREDENTIALS') return t('ui.auth.invalidCredentials');
+    if (error.code === 'INACTIVE_USER') return t('ui.auth.inactiveUser');
+    if (error.code === 'NETWORK_ERROR') return t('ui.auth.serverConnection');
+    if (error.code === 'REQUEST_TIMEOUT') return t('ui.auth.requestTimeout');
   }
-  return 'Đăng nhập thất bại, vui lòng thử lại';
+  return t('ui.auth.loginFailed');
 }
 
 export function LoginForm() {
@@ -112,13 +115,13 @@ export function LoginForm() {
     try {
       const session = await biometricAuth.login();
       if (!session) {
-        form.setError('root', { message: 'Không thể đăng nhập bằng sinh trắc học.' });
+        form.setError('root', { message: t('ui.auth.biometricLoginFailed') });
         return;
       }
       setAuthenticatedSession(session);
       router.replace('/home');
     } catch (error) {
-      form.setError('root', { message: getLoginError(error) });
+      form.setError('root', { message: getLoginError(error, t) });
     }
   }
 
@@ -133,7 +136,7 @@ export function LoginForm() {
         router.replace('/home');
       }
     } catch (error) {
-      form.setError('root', { message: getLoginError(error) });
+      form.setError('root', { message: getLoginError(error, t) });
     }
   }
 
@@ -143,9 +146,9 @@ export function LoginForm() {
     <View style={styles.container}>
       <View style={styles.formContent}>
         <View style={styles.header}>
-          <AppText style={styles.title}>Đăng nhập</AppText>
+          <AppText style={styles.title}>{t('ui.auth.login')}</AppText>
         <AppText style={styles.subtitle}>
-          Chào mừng bạn trở lại!
+          {t('ui.auth.welcomeBack')}
         </AppText>
       </View>
 
@@ -164,7 +167,7 @@ export function LoginForm() {
           render={({ field, fieldState }) => (
             <View style={styles.fieldGroup}>
               <AppText style={styles.label}>
-                Số điện thoại <AppText style={styles.asterisk}>*</AppText>
+                {t('ui.auth.phoneNumber')} <AppText style={styles.asterisk}>*</AppText>
               </AppText>
               <View
                 style={[
@@ -209,7 +212,7 @@ export function LoginForm() {
           render={({ field, fieldState }) => (
             <View style={styles.fieldGroup}>
               <AppText style={styles.label}>
-                Mật khẩu <AppText style={styles.asterisk}>*</AppText>
+                {t('ui.auth.password')} <AppText style={styles.asterisk}>*</AppText>
               </AppText>
               <View
                 style={[
@@ -230,7 +233,7 @@ export function LoginForm() {
                   onChangeText={field.onChange}
                   onFocus={() => setFocusedField('password')}
                   onSubmitEditing={form.handleSubmit(submit)}
-                  placeholder="Nhập mật khẩu"
+                  placeholder={t('ui.auth.passwordPlaceholder')}
                   placeholderTextColor="#94A3B8"
                   ref={passwordRef}
                   returnKeyType="done"
@@ -239,7 +242,7 @@ export function LoginForm() {
                   value={field.value}
                 />
                 <Pressable
-                  accessibilityLabel={passwordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  accessibilityLabel={passwordVisible ? t('ui.auth.hidePassword') : t('ui.auth.showPassword')}
                   accessibilityRole="button"
                   hitSlop={10}
                   onPress={() => setPasswordVisible((v) => !v)}
@@ -279,7 +282,7 @@ export function LoginForm() {
           >
             {rememberMe ? <Check color="#FFFFFF" size={12} strokeWidth={3} /> : null}
           </View>
-          <AppText style={styles.checkboxLabel}>Ghi nhớ đăng nhập</AppText>
+          <AppText style={styles.checkboxLabel}>{t('ui.auth.rememberLogin')}</AppText>
         </Pressable>
 
         <Pressable
@@ -289,7 +292,7 @@ export function LoginForm() {
           style={styles.linkButton}
         >
           <AppText style={[styles.forgotPasswordText, { color: theme.primaryDark }]}>
-            Quên mật khẩu?
+            {t('ui.auth.forgotPassword')}
           </AppText>
         </Pressable>
       </View>
@@ -317,7 +320,7 @@ export function LoginForm() {
           {isSubmitting ? (
             <ActivityIndicator color="#FFFFFF" size="small" />
           ) : (
-            <AppText style={styles.primaryButtonText}>Đăng nhập</AppText>
+            <AppText style={styles.primaryButtonText}>{t('ui.auth.login')}</AppText>
           )}
         </View>
       </AnimatedPressable>
@@ -326,7 +329,7 @@ export function LoginForm() {
         <>
           <View style={styles.dividerRow}>
             <View style={styles.dividerLine} />
-            <AppText style={styles.dividerText}>Hoặc</AppText>
+            <AppText style={styles.dividerText}>{t('ui.auth.or')}</AppText>
             <View style={styles.dividerLine} />
           </View>
 
@@ -348,7 +351,7 @@ export function LoginForm() {
             >
               <Fingerprint color={theme.secondaryForeground} size={19} strokeWidth={2} />
               <AppText style={[styles.biometricButtonText, { color: theme.secondaryForeground }]}>
-                Đăng nhập bằng vân tay
+                {t('ui.auth.biometricLogin')}
               </AppText>
             </View>
           </AnimatedPressable>
@@ -357,22 +360,22 @@ export function LoginForm() {
 
         <View style={styles.registerRow}>
           <AppText style={styles.registerText}>
-            <AppText style={styles.registerPrompt}>Bạn chưa có tài khoản? </AppText>
+            <AppText style={styles.registerPrompt}>{t('ui.auth.noAccount')}</AppText>
             <AppText
               accessibilityRole="link"
               onPress={() => setRegistrationRoleModalVisible(true)}
               style={[styles.registerLink, { color: theme.primaryDark }]}
             >
-              Đăng ký ngay
+              {t('ui.auth.registerNow')}
             </AppText>
           </AppText>
         </View>
       </View>
 
       <View style={styles.appFooter}>
-        <AppText style={styles.versionText}>Version 1.0.0</AppText>
+        <AppText style={styles.versionText}>{t('ui.common.version')}</AppText>
         <AppText style={styles.creditsText}>
-          Được thiết kế và phát triển bởi{' '}
+          {t('ui.auth.designedBy')}{' '}
           <Text style={[styles.creditsBrand, { color: theme.primaryDark }]}>
             Fusion Dream
           </Text>

@@ -1,9 +1,38 @@
-export function formatVnd(value: number) {
-  return `${new Intl.NumberFormat('vi-VN').format(Math.abs(value))} ₫`;
+import type { Locale } from '@/i18n/types';
+
+const localeMap: Record<Locale, string> = {
+  en: 'en-US',
+  vi: 'vi-VN',
+};
+
+export function formatVnd(value: number, locale: Locale = 'vi') {
+  return `${new Intl.NumberFormat(localeMap[locale]).format(Math.abs(value))} ₫`;
 }
 
-export function formatSignedVnd(value: number) {
-  return `${value >= 0 ? '+' : '-'}${formatVnd(value)}`;
+export function formatSignedVnd(value: number, locale: Locale = 'vi') {
+  return `${value >= 0 ? '+' : '-'}${formatVnd(value, locale)}`;
+}
+
+export function formatLocaleDate(
+  value: string | Date | null | undefined,
+  locale: Locale = 'vi',
+  options: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' },
+) {
+  const date = value instanceof Date ? value : new Date(value ?? '');
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(localeMap[locale], options).format(date);
+}
+
+export function formatLocaleDateTime(value: string | Date | null | undefined, locale: Locale = 'vi') {
+  const date = value instanceof Date ? value : new Date(value ?? '');
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(localeMap[locale], {
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date);
 }
 
 export function fundingPercent(funded: number, target: number) {

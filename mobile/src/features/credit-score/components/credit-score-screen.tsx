@@ -92,7 +92,7 @@ const CreditScoreSkeleton = () => {
 export function CreditScoreScreen() {
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { data, loading, error, refetch } = useCreditScore();
   const router = useRouter();
   const EligibleIcon = data?.eligibleForNewLoan ? ShieldCheck : ShieldAlert;
@@ -183,7 +183,7 @@ export function CreditScoreScreen() {
                   {t('creditScore.currentLimit')}
                 </AppText>
                 <AppText style={{ fontSize: 14.5, fontWeight: '700' }}>
-                  {formatVnd(data.maxLoanAmount)}
+                  {formatVnd(data.maxLoanAmount, locale)}
                 </AppText>
               </View>
 
@@ -266,7 +266,7 @@ export function CreditScoreScreen() {
                     {t('creditScore.nextLimit')}
                   </AppText>
                   <AppText style={{ fontSize: 14.5, fontWeight: '700' }}>
-                    {formatVnd(data.nextBand.maxLoanAmount)}
+                    {formatVnd(data.nextBand.maxLoanAmount, locale)}
                   </AppText>
                 </View>
               </View>

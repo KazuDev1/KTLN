@@ -31,7 +31,8 @@ import { useToast } from '@/components/ui/toast';
 import { accountSecurityApi, type SecurityStatusResponse } from '@/features/auth/api/account-security.api';
 import { smartOtpStorage, type SmartOtpCredentialLocalData } from '@/features/auth/services/smart-otp-storage';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
+import { useAppTheme } from '@/theme/theme-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { iconSizes, typography } from '@/theme/tokens';
 
@@ -53,29 +54,18 @@ function SmartOtpSkeleton() {
   return (
     <ScrollView
       contentContainerStyle={{
-        paddingHorizontal: 12,
-        paddingTop: 10,
-        paddingBottom: 24,
+        paddingHorizontal: 16,
+        paddingTop: 14,
+        paddingBottom: 32,
         alignItems: 'center',
       }}
       showsVerticalScrollIndicator={false}
     >
-      <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-        <View
-          style={{
-            backgroundColor: theme.input,
-            borderColor: theme.border,
-            borderRadius: 16,
-            borderWidth: 1,
-            paddingHorizontal: 12,
-            paddingTop: 12,
-            paddingBottom: 14,
-            width: '100%',
-          }}
-        >
+      <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
+        <View style={{ width: '100%' }}>
           <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
             <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 12 }}>
-              <Animated.View style={{ height: 34, width: 34, borderRadius: 10, backgroundColor: theme.border, opacity: pulseAnim }} />
+              <Animated.View style={{ height: 32, width: 32, borderRadius: 8, backgroundColor: theme.border, opacity: pulseAnim }} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Animated.View style={{ height: 16, width: 120, borderRadius: 4, backgroundColor: theme.border, opacity: pulseAnim }} />
                 <Animated.View style={{ height: 12, width: 180, borderRadius: 4, backgroundColor: theme.border, opacity: pulseAnim }} />
@@ -112,6 +102,9 @@ function SmartOtpSkeleton() {
 export function SmartOtpScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const dashedBorderColor = isDark ? '#4B5563' : '#9CA3AF';
   const toast = useToast();
   const userId = useAuthStore((state) => state.currentUser?.id);
 
@@ -285,7 +278,7 @@ export function SmartOtpScreen() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
           subtitle="Bảo vệ giao dịch an toàn tuyệt đối"
@@ -299,7 +292,7 @@ export function SmartOtpScreen() {
   if (status === 'ACTIVE' && !localSecret) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
           subtitle="Quản lý phương thức xác thực"
@@ -307,40 +300,29 @@ export function SmartOtpScreen() {
         />
         <ScrollView
           contentContainerStyle={{
-            paddingHorizontal: 12,
-            paddingTop: 10,
-            paddingBottom: 24,
+            paddingHorizontal: 16,
+          paddingTop: 14,
+          paddingBottom: 32,
             alignItems: 'center',
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: `${theme.destructive}40`,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 14,
-                paddingVertical: 18,
-                alignItems: 'center',
-                gap: 12,
-              }}
-            >
-              <View style={{ backgroundColor: '#FEF2F2', borderRadius: 16, padding: 12 }}>
+          <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
+            <View style={{ width: '100%', alignItems: 'center', paddingVertical: 16, gap: 12 }}>
+              <View style={{ backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2', borderRadius: 12, padding: 12 }}>
                 <ShieldAlert color={theme.destructive} size={36} />
               </View>
               <AppText style={{ textAlign: 'center', fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
                 Cần thiết lập lại Smart OTP
               </AppText>
-              <AppText color="mutedForeground" style={{ textAlign: 'center', fontSize: typography.fontSize.sm, lineHeight: 20 }} variant="caption">
+              <AppText color="mutedForeground" style={{ textAlign: 'center', fontSize: typography.fontSize.sm, lineHeight: 20, maxWidth: 360 }} variant="caption">
                 Smart OTP đang được bật trên hệ thống nhưng khóa xác thực cục bộ không có trên thiết bị này. Vui lòng ấn nút bên dưới để thiết lập lại.
               </AppText>
 
               <AppButton
                 loading={isDisabling}
                 onPress={() => void handleReset()}
-                style={{ width: '100%', marginTop: 6 }}
+                style={{ width: '100%', marginTop: 8 }}
               >
                 <View
                   style={{
@@ -366,7 +348,7 @@ export function SmartOtpScreen() {
   if (status === 'NOT_CONFIGURED' || status === 'DISABLED' || (!localSecret?.activationId && status === 'PENDING')) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
           subtitle="Bảo vệ giao dịch an toàn tuyệt đối"
@@ -374,36 +356,35 @@ export function SmartOtpScreen() {
         />
         <ScrollView
           contentContainerStyle={{
-            paddingHorizontal: 12,
-            paddingTop: 10,
-            paddingBottom: 24,
+            paddingHorizontal: 16,
+          paddingTop: 14,
+          paddingBottom: 32,
             alignItems: 'center',
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingTop: 12,
-                paddingBottom: 6,
-                width: '100%',
-              }}
-            >
-              <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+          <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
+            <View style={{ width: '100%' }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                  <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
-                    <ShieldCheck color="#2563EB" size={20} />
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                      borderRadius: 8,
+                      height: 32,
+                      justifyContent: 'center',
+                      marginRight: 9,
+                      width: 32,
+                    }}
+                  >
+                    <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
                       Kích hoạt Smart OTP
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
                       Phương thức xác thực giao dịch cao cấp
                     </AppText>
                   </View>
@@ -411,41 +392,41 @@ export function SmartOtpScreen() {
 
                 <View
                   style={{
-                    backgroundColor: '#9CA3AF18',
-                    borderColor: '#9CA3AF',
+                    backgroundColor: isDark ? 'rgba(156, 163, 175, 0.15)' : '#F3F4F6',
+                    borderColor: isDark ? '#4B5563' : '#9CA3AF',
                     borderRadius: 12,
                     borderWidth: 1,
                     paddingHorizontal: 8,
-                    paddingVertical: 3,
+                    paddingVertical: 2.5,
                   }}
                 >
-                  <AppText style={{ color: '#6B7280', fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                  <AppText style={{ color: isDark ? '#9CA3AF' : '#6B7280', fontSize: 10.5, fontWeight: '600' }} variant="caption">
                     Chưa kích hoạt
                   </AppText>
                 </View>
               </View>
 
-              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 4 }} />
+              <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 2 }} />
 
-              <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Zap color="#2563EB" size={iconSizes.lg} />
-                <AppText color="foreground" style={{ fontSize: typography.fontSize.sm, flex: 1 }} variant="body">
+              <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+                <Zap color="#2563EB" size={14} />
+                <AppText color="foreground" style={{ fontSize: 11, flex: 1 }} variant="body">
                   Tạo mã OTP tức thì, không phụ thuộc sóng di động SMS
                 </AppText>
               </View>
-              <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed' }} />
+              <View style={{ borderBottomWidth: 1, borderBottomColor: dashedBorderColor, borderStyle: 'dashed' }} />
 
-              <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Lock color={theme.success} size={iconSizes.lg} />
-                <AppText color="foreground" style={{ fontSize: typography.fontSize.sm, flex: 1 }} variant="body">
+              <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+                <Lock color={theme.success} size={14} />
+                <AppText color="foreground" style={{ fontSize: 11, flex: 1 }} variant="body">
                   Mã hóa chuẩn cao cấp TOTP RFC 6238 bảo mật cao
                 </AppText>
               </View>
-              <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed' }} />
+              <View style={{ borderBottomWidth: 1, borderBottomColor: dashedBorderColor, borderStyle: 'dashed' }} />
 
-              <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Smartphone color="#2563EB" size={iconSizes.lg} />
-                <AppText color="foreground" style={{ fontSize: typography.fontSize.sm, flex: 1 }} variant="body">
+              <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+                <Smartphone color="#2563EB" size={14} />
+                <AppText color="foreground" style={{ fontSize: 11, flex: 1 }} variant="body">
                   Khóa xác thực gắn liền duy nhất với thiết bị chính chủ
                 </AppText>
               </View>
@@ -487,7 +468,7 @@ export function SmartOtpScreen() {
 
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
           subtitle="Bước cuối: Xác nhận kích hoạt"
@@ -495,36 +476,35 @@ export function SmartOtpScreen() {
         />
         <ScrollView
           contentContainerStyle={{
-            paddingHorizontal: 12,
-            paddingTop: 10,
-            paddingBottom: 24,
+            paddingHorizontal: 16,
+          paddingTop: 14,
+          paddingBottom: 32,
             alignItems: 'center',
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingTop: 12,
-                paddingBottom: 14,
-                width: '100%',
-              }}
-            >
-              <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+          <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
+            <View style={{ width: '100%' }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                  <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
-                    <KeyRound color="#2563EB" size={20} />
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                      borderRadius: 8,
+                      height: 32,
+                      justifyContent: 'center',
+                      marginRight: 9,
+                      width: 32,
+                    }}
+                  >
+                    <KeyRound color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
                       Mã OTP Xác nhận
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
                       Nhập mã bên dưới để kích hoạt Smart OTP
                     </AppText>
                   </View>
@@ -532,21 +512,21 @@ export function SmartOtpScreen() {
 
                 <View
                   style={{
-                    backgroundColor: `${theme.warning}18`,
-                    borderColor: theme.warning,
+                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
+                    borderColor: '#F59E0B',
                     borderRadius: 12,
                     borderWidth: 1,
                     paddingHorizontal: 8,
-                    paddingVertical: 3,
+                    paddingVertical: 2.5,
                   }}
                 >
-                  <AppText style={{ color: theme.warning, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                  <AppText style={{ color: '#F59E0B', fontSize: 10.5, fontWeight: '600' }} variant="caption">
                     Đang chờ duyệt
                   </AppText>
                 </View>
               </View>
 
-              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 14 }} />
+              <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 12 }} />
 
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: 8 }}>
                 {digits.map((digit, idx) => (
@@ -609,7 +589,7 @@ export function SmartOtpScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
         subtitle="Mã xác thực giao dịch an toàn"
@@ -617,36 +597,35 @@ export function SmartOtpScreen() {
       />
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 12,
-          paddingTop: 10,
-          paddingBottom: 24,
+          paddingHorizontal: 16,
+          paddingTop: 14,
+          paddingBottom: 32,
           alignItems: 'center',
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 440, gap: 10 }}>
-          <View
-            style={{
-              backgroundColor: theme.input,
-              borderColor: theme.border,
-              borderRadius: 16,
-              borderWidth: 1,
-              paddingHorizontal: 12,
-              paddingTop: 12,
-              paddingBottom: 14,
-              width: '100%',
-            }}
-          >
-            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+        <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
+          <View style={{ width: '100%' }}>
+            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
-                  <ShieldCheck color="#2563EB" size={20} />
+                <View
+                  style={{
+                    alignItems: 'center',
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+                    borderRadius: 8,
+                    height: 32,
+                    justifyContent: 'center',
+                    marginRight: 9,
+                    width: 32,
+                  }}
+                >
+                  <ShieldCheck color="#10B981" size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
                     Smart OTP
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
                     Mã xác thực 6 chữ số
                   </AppText>
                 </View>
@@ -654,21 +633,21 @@ export function SmartOtpScreen() {
 
               <View
                 style={{
-                  backgroundColor: `${theme.success}18`,
-                  borderColor: theme.success,
+                  backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+                  borderColor: '#10B981',
                   borderRadius: 12,
                   borderWidth: 1,
                   paddingHorizontal: 8,
-                  paddingVertical: 3,
+                  paddingVertical: 2.5,
                 }}
               >
-                <AppText style={{ color: theme.success, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                <AppText style={{ color: '#10B981', fontSize: 10.5, fontWeight: '600' }} variant="caption">
                   Đã kích hoạt
                 </AppText>
               </View>
             </View>
 
-            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 14 }} />
+            <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 10 }} />
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
@@ -761,55 +740,54 @@ export function SmartOtpScreen() {
             </View>
           </View>
 
-          <View
-            style={{
-              backgroundColor: theme.input,
-              borderColor: theme.border,
-              borderRadius: 16,
-              borderWidth: 1,
-              paddingHorizontal: 12,
-              paddingTop: 12,
-              paddingBottom: 6,
-              width: '100%',
-            }}
-          >
-            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+          <View style={{ width: '100%', marginTop: 8 }}>
+            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, marginRight: 12, padding: 6 }}>
-                  <Lock color="#2563EB" size={20} />
+                <View
+                  style={{
+                    alignItems: 'center',
+                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                    borderRadius: 8,
+                    height: 32,
+                    justifyContent: 'center',
+                    marginRight: 9,
+                    width: 32,
+                  }}
+                >
+                  <Lock color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
                     Thông tin bảo mật
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
                     Khóa mã hóa TOTP RFC 6238
                   </AppText>
                 </View>
               </View>
             </View>
 
-            <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 4 }} />
+            <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 2 }} />
 
-            <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Zap color="#2563EB" size={iconSizes.lg} />
-              <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm, flex: 1 }} variant="body">
+            <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+              <Zap color="#2563EB" size={14} />
+              <AppText color="mutedForeground" style={{ fontSize: 11, flex: 1 }} variant="body">
                 Tự động sinh mã trực tiếp trên thiết bị này
               </AppText>
             </View>
-            <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed' }} />
+            <View style={{ borderBottomWidth: 1, borderBottomColor: dashedBorderColor, borderStyle: 'dashed' }} />
 
-            <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <ShieldCheck color={theme.success} size={iconSizes.lg} />
-              <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm, flex: 1 }} variant="body">
+            <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+              <ShieldCheck color={theme.success} size={14} />
+              <AppText color="mutedForeground" style={{ fontSize: 11, flex: 1 }} variant="body">
                 Bảo vệ 100% các giao dịch Chuyển tiền & Đầu tư
               </AppText>
             </View>
-            <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed' }} />
+            <View style={{ borderBottomWidth: 1, borderBottomColor: dashedBorderColor, borderStyle: 'dashed' }} />
 
-            <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Smartphone color="#2563EB" size={iconSizes.lg} />
-              <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm, flex: 1 }} variant="body">
+            <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+              <Smartphone color="#2563EB" size={14} />
+              <AppText color="mutedForeground" style={{ fontSize: 11, flex: 1 }} variant="body">
                 Khóa xác thực được mã hóa an toàn trên thiết bị chính chủ
               </AppText>
             </View>

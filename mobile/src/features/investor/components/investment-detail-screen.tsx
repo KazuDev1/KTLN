@@ -33,14 +33,16 @@ import {
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
 export function InvestmentDetailScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { t } = useI18n();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [contractModalVisible, setContractModalVisible] = useState(false);
@@ -64,17 +66,17 @@ export function InvestmentDetailScreen() {
   const repayments = investment?.repayments ?? [];
   const loanAmount = Number(investment?.loan?.amount);
   const loanAmountText = Number.isSafeInteger(loanAmount) && loanAmount > 0
-    ? formatVnd(loanAmount)
+    ? formatVnd(loanAmount, locale)
       : amount === null
       ? t('ui.common.unknown')
-      : formatVnd(amount);
+      : formatVnd(amount, locale);
 
   const contractNo = investment?.referenceCode || (investment?.id ? `IV-${investment.id.slice(-6).toUpperCase()}` : '');
   const loanNo = investment?.loan?.referenceCode || (investment?.loanId ? `#${investment.loanId.slice(-4).toUpperCase()}` : '—');
   const borrowerName = investment?.loan?.borrowerName || t('ui.common.unknown');
   const purpose = investment?.loan?.purpose || t('ui.common.unknown');
   const signedDate = investment?.signedAt || investment?.createdAt
-    ? new Date(investment.signedAt || investment.createdAt!).toLocaleDateString('vi-VN')
+    ? formatLocaleDate(investment.signedAt || investment.createdAt, locale)
     : t('ui.investor.newlyCreated');
 
   const viewFinalAgreement = () => {
@@ -94,7 +96,7 @@ export function InvestmentDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={() => router.back()}
@@ -146,7 +148,7 @@ export function InvestmentDetailScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={[styles.mainCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.mainCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.contractCodeBadgeRow}>
               <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
                 <FileText color={theme.primary} size={15} />
@@ -175,7 +177,7 @@ export function InvestmentDetailScreen() {
                 {t('ui.investor.investedAmount')}
               </AppText>
               <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
-                {amount === null ? '—' : formatVnd(amount)}
+                {amount === null ? '—' : formatVnd(amount, locale)}
               </AppText>
             </View>
 
@@ -192,12 +194,12 @@ export function InvestmentDetailScreen() {
               <View style={[styles.metricSep, { backgroundColor: `${theme.border}70` }]} />
               <View style={styles.metricCol}>
                 <AppText color="mutedForeground" style={styles.metricLabel}>{t('ui.investor.interestReceived').toUpperCase()}</AppText>
-                <AppText style={[styles.metricVal, { color: '#10B981' }]}>+{formatVnd(interestReceived)}</AppText>
+                <AppText style={[styles.metricVal, { color: '#10B981' }]}>+{formatVnd(interestReceived, locale)}</AppText>
               </View>
             </View>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.iconWrap, { backgroundColor: '#10B98118' }]}>
                 <TrendingUp color="#10B981" size={15} />
@@ -211,27 +213,27 @@ export function InvestmentDetailScreen() {
 
             <View style={styles.cashflowRow}>
               <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.initialPrincipal')}</AppText>
-              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{amount === null ? '—' : formatVnd(amount)}</AppText>
+                <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{amount === null ? '—' : formatVnd(amount, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
               <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.principalReturned')}</AppText>
-              <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(principalReturned)}</AppText>
+                <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(principalReturned, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
               <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.interestReceived')}</AppText>
-              <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(interestReceived)}</AppText>
+                <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(interestReceived, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
               <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.totalReceived')}</AppText>
-              <AppText style={[styles.cashflowVal, { color: theme.primary, fontWeight: '800' }]}>{formatVnd(totalReceived)}</AppText>
+                <AppText style={[styles.cashflowVal, { color: theme.primary, fontWeight: '800' }]}>{formatVnd(totalReceived, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
               <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.outstandingPrincipal')}</AppText>
-              <AppText style={[styles.cashflowVal, { color: '#F59E0B', fontWeight: '700' }]}>{formatVnd(outstandingPrincipal)}</AppText>
+                <AppText style={[styles.cashflowVal, { color: '#F59E0B', fontWeight: '700' }]}>{formatVnd(outstandingPrincipal, locale)}</AppText>
             </View>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
                 <Clock color={theme.primary} size={15} />
@@ -249,21 +251,21 @@ export function InvestmentDetailScreen() {
                 <View key={repayment.id} style={styles.repaymentRow}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText style={[styles.repaymentDate, { color: theme.foreground }]}>
-                      {new Date(repayment.completedAt || repayment.createdAt).toLocaleDateString('vi-VN')}
+                      {formatLocaleDate(repayment.completedAt || repayment.createdAt, locale)}
                     </AppText>
                     <AppText color="mutedForeground" style={styles.repaymentBreakdown}>
-                      {t('ui.investor.principalShort', { amount: formatVnd(repayment.principalAmount) })} · {t('ui.investor.interestShort', { amount: formatVnd(repayment.interestAmount) })}
+                      {t('ui.investor.principalShort', { amount: formatVnd(repayment.principalAmount, locale) })} · {t('ui.investor.interestShort', { amount: formatVnd(repayment.interestAmount, locale) })}
                     </AppText>
                   </View>
                   <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '800' }]}>
-                    +{formatVnd(repayment.totalAmount)}
+                    +{formatVnd(repayment.totalAmount, locale)}
                   </AppText>
                 </View>
               ))
             )}
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
                 <UserRound color={theme.primary} size={15} />
@@ -298,7 +300,7 @@ export function InvestmentDetailScreen() {
             </View>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.iconWrap, { backgroundColor: '#8B5CF618' }]}>
                 <ShieldCheck color="#8B5CF6" size={15} />
@@ -377,7 +379,7 @@ export function InvestmentDetailScreen() {
                     {t('ui.investor.articleOne')}
                   </AppText>
                   <AppText color="mutedForeground" style={styles.legalBody}>
-                    {t('ui.investor.articleOneBody', { amount: amount === null ? t('ui.common.unknown') : formatVnd(amount), borrower: borrowerName, purpose })}
+                    {t('ui.investor.articleOneBody', { amount: amount === null ? t('ui.common.unknown') : formatVnd(amount, locale), borrower: borrowerName, purpose })}
                   </AppText>
                 </View>
 
@@ -389,8 +391,8 @@ export function InvestmentDetailScreen() {
                     {t('ui.investor.articleTwoBody', {
                       rate: rate === null ? t('ui.common.unknown') : t('ui.investor.annualRate', { rate: rate.toFixed(1) }),
                       term: termMonths === null ? t('ui.common.unknown') : `${termMonths} ${t('ui.common.months')}`,
-                      received: formatVnd(totalReceived),
-                      interest: formatVnd(expectedInterest),
+                      received: formatVnd(totalReceived, locale),
+                      interest: formatVnd(expectedInterest, locale),
                     })}
                   </AppText>
                 </View>
@@ -428,10 +430,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     paddingBottom: 36,
-    gap: 12,
+    gap: 0,
   },
   centerBox: {
     flex: 1,
@@ -450,19 +452,16 @@ const styles = StyleSheet.create({
   },
 
   mainCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   contractCodeBadgeRow: {
     flexDirection: 'row',
@@ -470,8 +469,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconWrap: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',

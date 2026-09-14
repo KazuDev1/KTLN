@@ -22,6 +22,7 @@ import {
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   financeApi,
@@ -29,22 +30,24 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
+import type { Locale } from '@/i18n/types';
 
 function parseVndDigits(text: string): number {
   const digits = text.replace(/\D/g, '');
   return digits ? parseInt(digits, 10) : 0;
 }
 
-function formatVndNumber(val: number): string {
+function formatVndNumber(val: number, locale: Locale): string {
   if (!val || val <= 0) return '';
-  return new Intl.NumberFormat('vi-VN').format(val);
+  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US').format(val);
 }
 
 export function InvestAmountScreen() {
   const router = useRouter();
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
   const theme = useTheme();
-  const { t } = useI18n();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
 
   const [amountText, setAmountText] = useState<string>('');
   const initializedLoanId = useRef<string | null>(null);
@@ -99,14 +102,14 @@ export function InvestAmountScreen() {
     // Khởi tạo lại khi đổi khoản vay. Nếu số dư/tiền còn lại giảm sau khi
     if (initializedLoanId.current !== loanId) {
       initializedLoanId.current = loanId ?? null;
-      setAmountText(formatVndNumber(defaultAmount));
+      setAmountText(formatVndNumber(defaultAmount, locale));
       return;
     }
 
     setAmountText((current) => {
       const currentAmount = parseVndDigits(current);
       return currentAmount > maxInputAmount
-        ? formatVndNumber(defaultAmount)
+        ? formatVndNumber(defaultAmount, locale)
         : current;
     });
   }, [currentLoan, loanId, maxInputAmount]);
@@ -124,19 +127,19 @@ export function InvestAmountScreen() {
       return null;
     }
     if (numericAmount < minimumInvestment) {
-      return `Investment minimum is ${formatVnd(minimumInvestment)} VND`;
+      return t('ui.investor.minimumInvestmentError', { amount: formatVnd(minimumInvestment, locale) });
     }
     if (unitStep > 0 && numericAmount % unitStep !== 0) {
-      return `Investment amount must be a multiple of ${formatVnd(unitStep)} VND`;
+      return t('ui.investor.stepInvestmentError', { amount: formatVnd(unitStep, locale) });
     }
     if (unitStep <= 0) {
       return t('ui.common.notAvailable');
     }
     if (numericAmount > remainingLoanAmount) {
-      return `Số tiền vượt quá số tiền kêu gọi còn lại (${formatVnd(remainingLoanAmount)})`;
+      return t('ui.investor.remainingLoanError', { amount: formatVnd(remainingLoanAmount, locale) });
     }
     if (numericAmount > walletBalance) {
-      return `Số tiền vượt quá số dư ví khả dụng (${formatVnd(walletBalance)})`;
+      return t('ui.investor.walletBalanceError', { amount: formatVnd(walletBalance, locale) });
     }
     return null;
   }, [amountText, minimumInvestment, numericAmount, remainingLoanAmount, t, unitStep, walletBalance]);
@@ -155,7 +158,7 @@ export function InvestAmountScreen() {
       setAmountText('');
     } else {
       const cappedValue = Math.min(rawVal, maxInputAmount);
-      setAmountText(formatVndNumber(cappedValue));
+      setAmountText(formatVndNumber(cappedValue, locale));
     }
   };
 
@@ -166,17 +169,17 @@ export function InvestAmountScreen() {
   const handleAddQuick = (val: number) => {
     const current = parseVndDigits(amountText);
     const next = Math.min(maxInputAmount, current + val);
-    setAmountText(formatVndNumber(next));
+    setAmountText(formatVndNumber(next, locale));
   };
 
   const handleSetMax = () => {
-    setAmountText(formatVndNumber(maxInputAmount));
+    setAmountText(formatVndNumber(maxInputAmount, locale));
   };
 
   const quickChips = [
-    { label: `+${formatVnd(unitStep * 5)}`, action: () => handleAddQuick(unitStep * 5) },
-    { label: `+${formatVnd(unitStep * 10)}`, action: () => handleAddQuick(unitStep * 10) },
-    { label: `+${formatVnd(unitStep * 20)}`, action: () => handleAddQuick(unitStep * 20) },
+    { label: `+${formatVnd(unitStep * 5, locale)}`, action: () => handleAddQuick(unitStep * 5) },
+    { label: `+${formatVnd(unitStep * 10, locale)}`, action: () => handleAddQuick(unitStep * 10) },
+    { label: `+${formatVnd(unitStep * 20, locale)}`, action: () => handleAddQuick(unitStep * 20) },
     { label: t('ui.investor.max'), action: handleSetMax },
   ];
 
@@ -195,7 +198,7 @@ export function InvestAmountScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={() => router.back()}
@@ -212,7 +215,7 @@ export function InvestAmountScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={[styles.loanCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.loanCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.loanCardHeader}>
               <View style={{ flex: 1, marginRight: 8 }}>
                 <AppText style={[styles.purposeLabel, { color: theme.foreground }]}>{t('ui.investor.purpose')}</AppText>
@@ -237,7 +240,7 @@ export function InvestAmountScreen() {
               <View style={[styles.statCol, { flex: 1.15, alignItems: 'flex-start' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.loan')}</AppText>
                 <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
-                  {formatVnd(loanAmount)}
+                  {formatVnd(loanAmount, locale)}
                 </AppText>
               </View>
 
@@ -258,7 +261,7 @@ export function InvestAmountScreen() {
               <View style={[styles.statCol, { flex: 1.25, alignItems: 'flex-end' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.remaining')}</AppText>
                 <AppText numberOfLines={1} style={[styles.statValue, { color: theme.success }]}>
-                  {formatVnd(remainingLoanAmount)}
+                  {formatVnd(remainingLoanAmount, locale)}
                 </AppText>
               </View>
             </View>
@@ -267,7 +270,7 @@ export function InvestAmountScreen() {
               <View style={styles.progressLabels}>
                 <AppText style={[styles.progressCountText, { color: theme.mutedForeground }]}>{t('ui.investor.fundingProgress')}</AppText>
                 <AppText style={[styles.progressCountText, { color: theme.foreground, fontWeight: '700' }]}>
-                  {fundingPercent}% ({formatVnd(fundedAmount)} / {formatVnd(loanAmount)})
+                  {fundingPercent}% ({formatVnd(fundedAmount, locale)} / {formatVnd(loanAmount, locale)})
                 </AppText>
               </View>
               <View style={[styles.progressBarTrack, { backgroundColor: theme.border }]}>
@@ -281,7 +284,7 @@ export function InvestAmountScreen() {
             </View>
           </View>
 
-          <View style={[styles.selectorCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.selectorCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.selectorHeader}>
               <AppText style={[styles.selectorTitle, { color: theme.foreground }]}>
                 {t('ui.investor.enterAmount')}
@@ -291,7 +294,7 @@ export function InvestAmountScreen() {
                 <Text style={[styles.walletBadgeText, { color: theme.mutedForeground }]}>
                   {t('ui.investor.walletBalance')}
                   <Text style={{ color: theme.success, fontSize: 11, fontWeight: '400' }}>
-                    {formatVnd(walletBalance)}
+                    {formatVnd(walletBalance, locale)}
                   </Text>
                 </Text>
               </View>
@@ -349,7 +352,7 @@ export function InvestAmountScreen() {
               ) : (
                 <AppText style={[styles.subLabel, { color: theme.mutedForeground }]}>
                   {unitStep > 0
-                    ? t('ui.investor.investmentRule', { amount: formatVnd(unitStep) })
+                    ? t('ui.investor.investmentRule', { amount: formatVnd(unitStep, locale) })
                     : t('ui.investor.loadingRule')}
                 </AppText>
               )}
@@ -389,7 +392,7 @@ export function InvestAmountScreen() {
                 {t('ui.investor.investmentAmount')}
               </AppText>
               <AppText style={[styles.summaryValue, { color: theme.foreground }]}>
-                {formatVnd(numericAmount)}
+                {formatVnd(numericAmount, locale)}
               </AppText>
             </View>
 
@@ -398,20 +401,22 @@ export function InvestAmountScreen() {
                 {t('ui.investor.estimatedProfit', { rate: annualRate })}
               </AppText>
               <AppText style={[styles.summaryProfitValue, { color: '#10B981' }]}>
-                +{formatVnd(estimatedProfit)}
+                +{formatVnd(estimatedProfit, locale)}
               </AppText>
             </View>
           </View>
 
-          <AppButton
-            disabled={!isValid}
-            hitSlop={8}
-            onPress={handleContinue}
-            style={styles.continueButton}
-            textStyle={styles.continueButtonText}
-          >
-            {t('ui.investor.continueStep', { step: 2 })}
-          </AppButton>
+          <View style={styles.footerWrap}>
+            <AppButton
+              disabled={!isValid}
+              hitSlop={8}
+              onPress={handleContinue}
+              style={styles.continueButton}
+              textStyle={styles.continueButtonText}
+            >
+              {t('ui.investor.continueStep', { step: 2 })}
+            </AppButton>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -423,19 +428,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 12,
-    gap: 12,
-    paddingBottom: 28,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 32,
+    gap: 0,
   },
   loanCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   loanCardHeader: {
     flexDirection: 'row',
@@ -518,9 +520,10 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
   },
   selectorCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   selectorHeader: {
     flexDirection: 'row',
@@ -614,10 +617,12 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   summaryCard: {
+    marginHorizontal: 16,
     borderRadius: 10,
     borderWidth: 1,
     padding: 12,
     gap: 6,
+    marginTop: 14,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -636,21 +641,17 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
   },
+  footerWrap: {
+    paddingHorizontal: 16,
+    marginTop: 14,
+  },
   continueButton: {
-    alignSelf: 'center',
     height: 44,
     minHeight: 44,
-    width: '94%',
-    borderRadius: 9,
-    paddingHorizontal: 16,
-    marginTop: 6,
+    width: '100%',
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2.5,
-    elevation: 2.5,
   },
   continueButtonText: {
     fontSize: 12,

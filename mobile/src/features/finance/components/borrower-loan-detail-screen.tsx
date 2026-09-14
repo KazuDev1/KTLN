@@ -45,15 +45,15 @@ import {
   financeApi,
   type ApiLoanDetail,
 } from '@/features/finance/api/finance.api';
-import { formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
+import { formatLocaleDate, formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { getVietnameseStatus } from './my-loans-screen';
 import { useAppTheme } from '@/theme/theme-provider';
+import { useI18n } from '@/i18n/i18n-provider';
 
-function formatDate(value?: string | null) {
+function formatDate(value: string | null | undefined, locale: 'en' | 'vi') {
   if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('vi-VN');
+  return formatLocaleDate(value, locale);
 }
 
 function formatProbability(value?: number | null) {
@@ -142,6 +142,7 @@ export function BorrowerLoanDetailScreen() {
   const router = useRouter();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { locale } = useI18n();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string | string[] }>();
   const loanId = Array.isArray(id) ? id[0] : id;
@@ -317,7 +318,7 @@ export function BorrowerLoanDetailScreen() {
       key: 'SUBMIT',
       title: 'Đăng ký & Nộp hồ sơ',
       desc: 'Hồ sơ đã được gửi thành công',
-      date: formatDate(loan.createdAt || loan.submittedAt),
+      date: formatDate(loan.createdAt || loan.submittedAt, locale),
       status: 'DONE',
     },
     {
@@ -328,7 +329,7 @@ export function BorrowerLoanDetailScreen() {
         : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'Đang chấm điểm rủi ro và xác thực'
           : `Đã thẩm định · ${aiInfo.label}`,
-      date: formatDate(loan.submittedAt || loan.createdAt),
+      date: formatDate(loan.submittedAt || loan.createdAt, locale),
       status: isRejected
         ? 'REJECTED'
         : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
@@ -345,7 +346,7 @@ export function BorrowerLoanDetailScreen() {
           : loan.status === 'FUNDING'
             ? `Đang huy động (${fundingProgress}%)`
             : 'Đã hoàn tất huy động vốn 100%',
-      date: formatDate(loan.approvedAt),
+      date: formatDate(loan.approvedAt, locale),
       status: isRejected
         ? 'CANCELLED'
         : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
@@ -362,7 +363,7 @@ export function BorrowerLoanDetailScreen() {
         : loan.status === 'FUNDED'
           ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
           : 'Tiền đã giải ngân vào tài khoản',
-      date: formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate),
+      date: formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate, locale),
       status: ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'PENDING'
         : loan.status === 'FUNDED'
@@ -375,11 +376,11 @@ export function BorrowerLoanDetailScreen() {
       desc: ['REPAID', 'SETTLED'].includes(loan.status)
         ? 'Đã tất toán toàn bộ khoản vay ✓'
         : loan.status === 'ACTIVE'
-          ? `Đang trả nợ · Dư nợ: ${formatVnd(outstandingAmount || amount)}`
+          ? `Đang trả nợ · Dư nợ: ${formatVnd(outstandingAmount || amount, locale)}`
           : loan.status === 'OVERDUE'
             ? 'Khoản vay đang có kỳ hạn quá hạn'
             : 'Theo lịch trình sau giải ngân',
-      date: formatDate(loan.settledAt),
+      date: formatDate(loan.settledAt, locale),
       status: ['REPAID', 'SETTLED'].includes(loan.status)
         ? 'DONE'
         : ['ACTIVE', 'OVERDUE'].includes(loan.status)
@@ -397,7 +398,7 @@ export function BorrowerLoanDetailScreen() {
 
       <GradientHeader
         onBack={handleBack}
-        subtitle={`Mã ${loanCode} • Cập nhật ${formatDate(updatedAt)}`}
+        subtitle={`Mã ${loanCode} • Cập nhật ${formatDate(updatedAt, locale)}`}
         title="Chi tiết khoản vay"
       />
 
@@ -457,11 +458,11 @@ export function BorrowerLoanDetailScreen() {
                 {hasOutstanding && outstandingAmount > 0 ? 'DƯ NỢ GỐC HIỆN TẠI' : 'SỐ TIỀN VAY GỐC'}
               </AppText>
               <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
-                {formatVnd(hasOutstanding && outstandingAmount > 0 ? outstandingAmount : amount)}
+                {formatVnd(hasOutstanding && outstandingAmount > 0 ? outstandingAmount : amount, locale)}
               </AppText>
               {hasOutstanding && outstandingAmount > 0 ? (
                 <AppText style={[styles.originalAmountText, { color: theme.mutedForeground }]}>
-                  Số tiền giải ngân ban đầu: {formatVnd(amount)}
+                  Số tiền giải ngân ban đầu: {formatVnd(amount, locale)}
                 </AppText>
               ) : null}
             </View>
@@ -488,7 +489,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>GÓP MỖI KỲ</AppText>
                 <AppText style={[styles.metricVal, { color: theme.primary }]}>
-                  ~{formatVnd(monthlyEstimate)}
+                  ~{formatVnd(monthlyEstimate, locale)}
                 </AppText>
               </View>
             </View>
@@ -518,10 +519,10 @@ export function BorrowerLoanDetailScreen() {
 
                 <View style={styles.fundingSubRow}>
                   <AppText style={[styles.fundingSubText, { color: theme.mutedForeground }]}>
-                    Đã huy động: <AppText style={{ fontWeight: '700', color: theme.foreground, fontSize: 9.5 }}>{formatVnd(funded)}</AppText>
+                    Đã huy động: <AppText style={{ fontWeight: '700', color: theme.foreground, fontSize: 9.5 }}>{formatVnd(funded, locale)}</AppText>
                   </AppText>
                   <AppText style={[styles.fundingSubText, { color: theme.mutedForeground }]}>
-                    Mục tiêu: {formatVnd(amount)}
+                    Mục tiêu: {formatVnd(amount, locale)}
                   </AppText>
                 </View>
               </View>
@@ -594,7 +595,7 @@ export function BorrowerLoanDetailScreen() {
 
             {aiInfo.assessedAt ? (
               <AppText style={[styles.aiNoteText, { color: theme.mutedForeground, marginTop: 4 }]}>
-                Đánh giá ngày: {formatDate(aiInfo.assessedAt)}
+                Đánh giá ngày: {formatDate(aiInfo.assessedAt, locale)}
               </AppText>
             ) : null}
           </View>
@@ -623,7 +624,7 @@ export function BorrowerLoanDetailScreen() {
                   Số tiền thanh toán mỗi kỳ
                 </AppText>
                 <AppText style={[styles.monthlyBannerValue, { color: theme.primary }]}>
-                  ~{formatVnd(monthlyEstimate)} / tháng
+                  ~{formatVnd(monthlyEstimate, locale)} / tháng
                 </AppText>
               </View>
               <Coins color={theme.primary} size={20} />
@@ -633,21 +634,21 @@ export function BorrowerLoanDetailScreen() {
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TIỀN GỐC</AppText>
                 <AppText style={[styles.costVal, { color: theme.foreground }]}>
-                  {formatVnd(preview?.totalPrincipal || amount)}
+                  {formatVnd(preview?.totalPrincipal || amount, locale)}
                 </AppText>
               </View>
 
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TỔNG TIỀN LÃI</AppText>
                 <AppText style={[styles.costVal, { color: '#F59E0B' }]}>
-                  +{formatVnd(totalInterestEstimate)}
+                  +{formatVnd(totalInterestEstimate, locale)}
                 </AppText>
               </View>
 
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÍ NỀN TẢNG</AppText>
                 <AppText style={[styles.costVal, { color: theme.mutedForeground }]}>
-                  {formatVnd(Number(loan.acceptedPlatformFee || preview?.totalFees || preview?.platformFee || 0))}
+                  {formatVnd(Number(loan.acceptedPlatformFee || preview?.totalFees || preview?.platformFee || 0), locale)}
                 </AppText>
               </View>
             </View>
@@ -656,7 +657,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng số tiền phải trả:</AppText>
                 <AppText style={[styles.detailValHighlight, { color: theme.primary }]}>
-                  {formatVnd(totalRepaymentEstimate)}
+                  {formatVnd(totalRepaymentEstimate, locale)}
                 </AppText>
               </View>
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
@@ -837,7 +838,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Ngày nộp hồ sơ:</AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatDate(loan.createdAt || loan.submittedAt)}
+                  {formatDate(loan.createdAt || loan.submittedAt, locale)}
                 </AppText>
               </View>
 
@@ -847,7 +848,7 @@ export function BorrowerLoanDetailScreen() {
                   <View style={styles.detailRow}>
                     <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Ngày phê duyệt:</AppText>
                     <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                      {formatDate(loan.approvedAt)}
+                    {formatDate(loan.approvedAt, locale)}
                     </AppText>
                   </View>
                 </>
@@ -859,7 +860,7 @@ export function BorrowerLoanDetailScreen() {
                   <View style={styles.detailRow}>
                     <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Ngày giải ngân:</AppText>
                     <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                      {formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate)}
+                    {formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate, locale)}
                     </AppText>
                   </View>
                 </>
@@ -871,7 +872,7 @@ export function BorrowerLoanDetailScreen() {
                   <View style={styles.detailRow}>
                     <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Ngày tất toán:</AppText>
                     <AppText style={[styles.detailVal, { color: '#10B981', fontWeight: '700' }]}>
-                      {formatDate(loan.settledAt)}
+                    {formatDate(loan.settledAt, locale)}
                     </AppText>
                   </View>
                 </>

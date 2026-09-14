@@ -24,6 +24,7 @@ import {
 
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   financeApi,
@@ -49,7 +50,8 @@ export function InvestConfirmationScreen() {
   }>();
 
   const theme = useTheme();
-  const { t } = useI18n();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
   const constraintsResource = useFinanceResource(
     useCallback(() => financeApi.investmentConstraints(), []),
   );
@@ -257,7 +259,7 @@ export function InvestConfirmationScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={() => router.back()}
@@ -266,7 +268,7 @@ export function InvestConfirmationScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.summaryCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
           <AppText style={[styles.cardHeading, { color: theme.foreground }]}>
             {t('ui.investor.confirmationInfo')}
           </AppText>
@@ -288,7 +290,7 @@ export function InvestConfirmationScreen() {
               {t('ui.investor.scale')}
             </AppText>
             <AppText style={[styles.infoValue, { color: theme.foreground }]}>
-              {t('ui.investor.quantityShares', { quantity, amount: formatVnd(unitAmount) })}
+              {t('ui.investor.quantityShares', { quantity, amount: formatVnd(unitAmount, locale) })}
             </AppText>
           </View>
 
@@ -306,7 +308,7 @@ export function InvestConfirmationScreen() {
               {t('ui.investor.expectedIncome')}
             </AppText>
             <AppText style={[styles.infoValue, { color: '#10B981', fontWeight: '700' }]}>
-              {formatVnd(totalExpectedIncome)}
+              {formatVnd(totalExpectedIncome, locale)}
             </AppText>
           </View>
 
@@ -317,7 +319,7 @@ export function InvestConfirmationScreen() {
               {t('ui.investor.totalPayment')}
             </AppText>
             <AppText style={[styles.totalValue, { color: theme.foreground }]}>
-              {formatVnd(investmentAmount)}
+              {formatVnd(investmentAmount, locale)}
             </AppText>
           </View>
         </View>
@@ -352,17 +354,19 @@ export function InvestConfirmationScreen() {
           </AppText>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          activeOpacity={0.8}
-          disabled={!agreed}
-          onPress={handleConfirmPress}
-          style={[
-            styles.confirmButton,
-            { backgroundColor: theme.primary, opacity: agreed ? 1 : 0.4 },
-          ]}
-        >
-          <AppText style={styles.confirmButtonText}>{t('ui.investor.otpConfirmButton')}</AppText>
-        </TouchableOpacity>
+        <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            disabled={!agreed}
+            onPress={handleConfirmPress}
+            style={[
+              styles.confirmButton,
+              { backgroundColor: theme.primary, opacity: agreed ? 1 : 0.4 },
+            ]}
+          >
+            <AppText style={styles.confirmButtonText}>{t('ui.investor.otpConfirmButton')}</AppText>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
 
       <Modal
@@ -512,7 +516,7 @@ export function InvestConfirmationScreen() {
                     {t('ui.investor.otpHeader')}
                   </AppText>
                   <AppText numberOfLines={1} style={styles.otpHeaderSub}>
-                    {t('ui.investor.otpHeaderSubtitle', { amount: formatVnd(investmentAmount) })}
+                    {t('ui.investor.otpHeaderSubtitle', { amount: formatVnd(investmentAmount, locale) })}
                   </AppText>
                 </View>
               </View>
@@ -671,20 +675,17 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   scrollContent: {
-    padding: 12,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     gap: 10,
     paddingBottom: 24,
   },
 
   summaryCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   cardHeading: {
     fontSize: 13,
@@ -734,8 +735,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 6,
-    paddingHorizontal: 2,
+    marginTop: 10,
+    paddingHorizontal: 16,
   },
   checkboxBox: {
     width: 14,
@@ -756,17 +757,11 @@ const styles = StyleSheet.create({
   },
 
   confirmButton: {
-    height: 46,
-    borderRadius: 9,
-    paddingHorizontal: 16,
-    marginTop: 10,
+    height: 44,
+    width: '100%',
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2.5,
-    elevation: 2.5,
   },
   confirmButtonText: {
     color: '#FFFFFF',

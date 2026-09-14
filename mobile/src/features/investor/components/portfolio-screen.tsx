@@ -48,18 +48,23 @@ import {
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDate, formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
+import { useI18n } from '@/i18n/i18n-provider';
+import { TranslationKey } from '@/i18n/types';
 import { typography } from '@/theme/tokens';
 
 type FilterTab = 'ALL' | 'ACTIVE' | 'FUNDING' | 'COMPLETED';
 
-function getStatusDisplay(status: string) {
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+
+function getStatusDisplay(status: string, t: Translate) {
   const normalized = (status || '').toUpperCase();
   switch (normalized) {
     case 'ACTIVE':
       return {
-        label: 'Đang sinh lời',
+        label: t('ui.investor.earningInvestments'),
         bg: '#10B98118',
         border: '#10B98135',
         color: '#10B981',
@@ -67,7 +72,7 @@ function getStatusDisplay(status: string) {
       };
     case 'CONFIRMED':
       return {
-        label: 'Đã xác nhận',
+        label: t('ui.investor.confirmed'),
         bg: '#3B82F618',
         border: '#3B82F635',
         color: '#3B82F6',
@@ -77,7 +82,7 @@ function getStatusDisplay(status: string) {
     case 'PENDING':
     case 'FUNDING':
       return {
-        label: 'Đang huy động',
+        label: t('ui.investor.fundingInvestments'),
         bg: '#F59E0B18',
         border: '#F59E0B35',
         color: '#F59E0B',
@@ -87,7 +92,7 @@ function getStatusDisplay(status: string) {
     case 'REPAID':
     case 'SETTLED':
       return {
-        label: 'Đã tất toán',
+        label: t('ui.investor.settledInvestments'),
         bg: '#3B82F618',
         border: '#3B82F635',
         color: '#3B82F6',
@@ -95,7 +100,7 @@ function getStatusDisplay(status: string) {
       };
     default:
       return {
-        label: status || 'Hoạt động',
+        label: status || t('ui.investor.active'),
         bg: '#8B5CF618',
         border: '#8B5CF635',
         color: '#8B5CF6',
@@ -107,6 +112,9 @@ function getStatusDisplay(status: string) {
 export function PortfolioScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const { locale, t } = useI18n();
 
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -207,11 +215,12 @@ export function PortfolioScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        subtitle="Quản lý hợp đồng & dòng tiền sinh lời"
-        title="Danh mục đầu tư"
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+        subtitle={t('ui.investor.portfolioSubtitle')}
+        title={t('ui.investor.portfolio')}
       />
 
       <ScrollView
@@ -233,8 +242,7 @@ export function PortfolioScreen() {
           style={[
             styles.overviewCard,
             {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
+              borderBottomColor: isDark ? '#374151' : '#E5E7EB',
             },
           ]}
         >
@@ -244,7 +252,7 @@ export function PortfolioScreen() {
                 <Wallet color={theme.primary} size={15} />
               </View>
               <AppText color="mutedForeground" style={styles.overviewLabel} variant="caption">
-                TỔNG VỐN ĐẦU TƯ
+                {t('ui.investor.portfolioTotalCapital')}
               </AppText>
             </View>
 
@@ -264,7 +272,7 @@ export function PortfolioScreen() {
 
           <View style={styles.amountWrap}>
             <AppText style={[styles.mainAmount, { color: theme.foreground }]}>
-              {showBalance ? formatVnd(stats.totalInvested) : '•••••••• ₫'}
+              {showBalance ? formatVnd(stats.totalInvested, locale) : '•••••••• ₫'}
             </AppText>
           </View>
 
@@ -275,11 +283,11 @@ export function PortfolioScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <TrendingUp color="#10B981" size={11} />
                 <AppText color="mutedForeground" style={styles.subStatLabel}>
-                  Lãi đã nhận
+                  {t('ui.investor.portfolioInterestReceived')}
                 </AppText>
               </View>
               <AppText style={[styles.subStatValue, { color: '#10B981' }]}>
-                {showBalance ? `+${formatVnd(stats.interestEarned)}` : '•••••• ₫'}
+                {showBalance ? `+${formatVnd(stats.interestEarned, locale)}` : '•••••• ₫'}
               </AppText>
             </View>
 
@@ -289,11 +297,11 @@ export function PortfolioScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <FileCheck color={theme.primary} size={11} />
                 <AppText color="mutedForeground" style={styles.subStatLabel}>
-                  Hợp đồng
+                  {t('ui.investor.portfolioContracts')}
                 </AppText>
               </View>
               <AppText style={[styles.subStatValue, { color: theme.foreground }]}>
-                {stats.activeContracts} / {stats.totalContracts} hiệu lực
+                {stats.activeContracts} / {stats.totalContracts} {t('ui.investor.portfolioContractsEffective')}
               </AppText>
             </View>
 
@@ -303,7 +311,7 @@ export function PortfolioScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <Percent color="#F59E0B" size={11} />
                 <AppText color="mutedForeground" style={styles.subStatLabel}>
-                  Lãi suất BQ
+                  {t('ui.investor.portfolioAverageRate')}
                 </AppText>
               </View>
               <AppText style={[styles.subStatValue, { color: '#F59E0B' }]}>
@@ -320,7 +328,7 @@ export function PortfolioScreen() {
             >
               <Zap color={theme.primary} size={13} />
               <AppText style={[styles.quickBtnText, { color: theme.primary }]}>
-                Đầu tư thêm
+                {t('ui.investor.investMore')}
               </AppText>
             </TouchableOpacity>
 
@@ -331,7 +339,7 @@ export function PortfolioScreen() {
             >
               <CircleDollarSign color={theme.mutedForeground} size={13} />
               <AppText style={[styles.quickBtnText, { color: theme.foreground }]}>
-                Tài khoản ví
+                {t('ui.investor.walletAccount')}
               </AppText>
             </TouchableOpacity>
           </View>
@@ -342,7 +350,7 @@ export function PortfolioScreen() {
             <Search color={theme.mutedForeground} size={15} />
             <TextInput
               onChangeText={setSearchQuery}
-              placeholder="Tìm theo mã hợp đồng, người vay, mục đích..."
+              placeholder={t('ui.investor.searchContracts')}
               placeholderTextColor={theme.mutedForeground}
               style={[styles.searchInput, { color: theme.foreground }]}
               value={searchQuery}
@@ -371,7 +379,7 @@ export function PortfolioScreen() {
                   { color: activeTab === 'ALL' ? '#FFFFFF' : theme.mutedForeground },
                 ]}
               >
-                Tất cả ({counts.all})
+                {t('ui.investor.allInvestments')} ({counts.all})
               </AppText>
             </TouchableOpacity>
 
@@ -391,7 +399,7 @@ export function PortfolioScreen() {
                   { color: activeTab === 'ACTIVE' ? '#FFFFFF' : theme.mutedForeground },
                 ]}
               >
-                Đang sinh lời ({counts.active})
+                {t('ui.investor.earningInvestments')} ({counts.active})
               </AppText>
             </TouchableOpacity>
 
@@ -411,7 +419,7 @@ export function PortfolioScreen() {
                   { color: activeTab === 'FUNDING' ? '#FFFFFF' : theme.mutedForeground },
                 ]}
               >
-                Đang gọi vốn ({counts.funding})
+                {t('ui.investor.fundingInvestments')} ({counts.funding})
               </AppText>
             </TouchableOpacity>
 
@@ -431,7 +439,7 @@ export function PortfolioScreen() {
                   { color: activeTab === 'COMPLETED' ? '#FFFFFF' : theme.mutedForeground },
                 ]}
               >
-                Đã tất toán ({counts.completed})
+                {t('ui.investor.settledInvestments')} ({counts.completed})
               </AppText>
             </TouchableOpacity>
           </ScrollView>
@@ -440,10 +448,10 @@ export function PortfolioScreen() {
         <View style={styles.listSection}>
           <View style={styles.sectionHeaderRow}>
             <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-              Danh sách hợp đồng
+              {t('ui.investor.contractList')}
             </AppText>
             <AppText color="mutedForeground" style={{ fontSize: 11 }}>
-              {filteredInvestments.length} hợp đồng
+              {t('ui.investor.contractCount', { count: filteredInvestments.length })}
             </AppText>
           </View>
 
@@ -451,13 +459,13 @@ export function PortfolioScreen() {
             <View style={styles.loadingBox}>
               <IosSpokesSpinner color={theme.primary} size={36} />
               <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 12 }}>
-                Đang tải danh mục đầu tư...
+                {t('ui.investor.loadingPortfolio')}
               </AppText>
             </View>
           ) : resource.error ? (
             <View style={[styles.errorBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <AppText style={{ color: '#EF4444', fontWeight: '600', fontSize: 13 }}>
-                Không thể tải danh mục đầu tư
+                {t('ui.investor.portfolioLoadError')}
               </AppText>
               <AppText color="mutedForeground" style={{ fontSize: 11, marginVertical: 4 }}>
                 {apiErrorMessage(resource.error)}
@@ -468,13 +476,13 @@ export function PortfolioScreen() {
               >
                 <RefreshCw color="#FFFFFF" size={12} />
                 <AppText style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
-                  Thử lại
+                  {t('ui.investor.retry')}
                 </AppText>
               </TouchableOpacity>
             </View>
           ) : filteredInvestments.length > 0 ? (
             filteredInvestments.map((item) => {
-              const statusCfg = getStatusDisplay(item.status);
+              const statusCfg = getStatusDisplay(item.status, t);
               const StatusIcon = statusCfg.icon;
 
               const contractNo = item.referenceCode || `IV-${item.id.slice(-6).toUpperCase()}`;
@@ -487,7 +495,7 @@ export function PortfolioScreen() {
               const interestReceived = Number(item.interestReceived) || 0;
               const totalReceived = Number(item.totalReceived) || 0;
               const outstandingPrincipal = Number(item.outstandingPrincipal) || 0;
-              const dateStr = item.signedAt || item.createdAt ? new Date(item.signedAt || item.createdAt!).toLocaleDateString('vi-VN') : 'Mới tạo';
+              const dateStr = item.signedAt || item.createdAt ? formatLocaleDate(item.signedAt || item.createdAt, locale) : t('ui.investor.newlyCreated');
 
               return (
                 <View
@@ -495,8 +503,7 @@ export function PortfolioScreen() {
                   style={[
                     styles.contractCard,
                     {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
+                      borderBottomColor: isDark ? '#374151' : '#E5E7EB',
                     },
                   ]}
                 >
@@ -507,10 +514,10 @@ export function PortfolioScreen() {
                       </View>
                       <View>
                         <AppText style={[styles.contractCodeText, { color: theme.foreground }]}>
-                          HĐ {contractNo}
+                          {t('ui.investor.contractTitle', { code: contractNo })}
                         </AppText>
                         <AppText color="mutedForeground" style={styles.loanCodeText}>
-                          Khoản vay: {loanNo}
+                          {t('ui.investor.loanLabel')} {loanNo}
                         </AppText>
                       </View>
                     </View>
@@ -540,13 +547,13 @@ export function PortfolioScreen() {
                       <View style={styles.borrowerTag}>
                         <UserRound color={theme.mutedForeground} size={12} />
                         <AppText color="mutedForeground" numberOfLines={1} style={styles.borrowerName}>
-                          Người vay: <AppText style={[styles.borrowerNameBold, { color: theme.foreground }]}>{borrowerName}</AppText>
+                          {t('ui.investor.borrowerLabel')} <AppText style={[styles.borrowerNameBold, { color: theme.foreground }]}>{borrowerName}</AppText>
                         </AppText>
                       </View>
 
                       <View style={styles.verifiedTag}>
                         <ShieldCheck color="#10B981" size={12} />
-                        <AppText style={styles.verifiedTagText}>eKYC Hợp lệ</AppText>
+                        <AppText style={styles.verifiedTagText}>{t('ui.investor.ekycValidShort')}</AppText>
                       </View>
                     </View>
                   </View>
@@ -554,16 +561,16 @@ export function PortfolioScreen() {
                   <View style={[styles.financialGrid, { backgroundColor: theme.input, borderColor: theme.border }]}>
                     <View style={styles.gridCol}>
                       <AppText color="mutedForeground" style={styles.gridLabel}>
-                        VỐN ĐẦU TƯ
+                        {t('ui.investor.investedCapital')}
                       </AppText>
                       <AppText style={[styles.gridValue, { color: theme.primary }]}>
-                        {formatVnd(investedAmt)}
+                        {formatVnd(investedAmt, locale)}
                       </AppText>
                     </View>
 
                     <View style={styles.gridCol}>
                       <AppText color="mutedForeground" style={styles.gridLabel}>
-                        LÃI SUẤT
+                        {t('ui.investor.interestRateUpper')}
                       </AppText>
                       <AppText style={[styles.gridValue, { color: '#F59E0B' }]}>
                         {rate.toFixed(1)}%/năm
@@ -572,7 +579,7 @@ export function PortfolioScreen() {
 
                     <View style={styles.gridCol}>
                       <AppText color="mutedForeground" style={styles.gridLabel}>
-                        KỲ HẠN
+                        {t('ui.investor.termUpper')}
                       </AppText>
                       <AppText style={[styles.gridValue, { color: theme.foreground }]}>
                         {term} tháng
@@ -581,20 +588,20 @@ export function PortfolioScreen() {
 
                     <View style={[styles.gridCol, { alignItems: 'flex-end' }]}> 
                       <AppText color="mutedForeground" style={styles.gridLabel}>
-                        LÃI ĐÃ NHẬN
+                        {t('ui.investor.interestReceivedUpper')}
                       </AppText>
                       <AppText style={[styles.gridValue, { color: '#10B981' }]}> 
-                        +{formatVnd(interestReceived)}
+                        +{formatVnd(interestReceived, locale)}
                       </AppText>
                     </View>
                   </View>
 
                   <View style={styles.signatureRow}>
                     <AppText color="mutedForeground" style={styles.signDateText}>
-                      Gốc còn lại: {formatVnd(outstandingPrincipal)}
+                      {t('ui.investor.principalOutstanding', { amount: formatVnd(outstandingPrincipal, locale) })}
                     </AppText>
                     <AppText color="mutedForeground" style={styles.signDateText}>
-                      Đã nhận: {formatVnd(totalReceived)}
+                      {t('ui.investor.receivedTotal', { amount: formatVnd(totalReceived, locale) })}
                     </AppText>
                   </View>
 
@@ -602,14 +609,14 @@ export function PortfolioScreen() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Calendar color={theme.mutedForeground} size={11} />
                       <AppText color="mutedForeground" style={styles.signDateText}>
-                        Ngày ký: {dateStr}
+                        {t('ui.investor.signedDate', { date: dateStr })}
                       </AppText>
                     </View>
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <ShieldCheck color="#10B981" size={11} />
                       <AppText style={styles.legalNoticeText}>
-                        Hợp đồng điện tử P2P có hiệu lực
+                        {t('ui.investor.electronicContractActive')}
                       </AppText>
                     </View>
                   </View>
@@ -628,7 +635,7 @@ export function PortfolioScreen() {
                     >
                       <FileText color={theme.primary} size={13} />
                       <AppText style={[styles.contractBtnSecText, { color: theme.primary }]}>
-                        Xem hợp đồng điện tử
+                        {t('ui.investor.viewContract')}
                       </AppText>
                     </TouchableOpacity>
 
@@ -643,7 +650,7 @@ export function PortfolioScreen() {
                       ]}
                     >
                       <AppText style={styles.contractBtnPriText}>
-                        Chi tiết
+                        {t('ui.investor.detail')}
                       </AppText>
                       <ChevronRight color="#FFFFFF" size={13} />
                     </TouchableOpacity>
@@ -652,27 +659,19 @@ export function PortfolioScreen() {
               );
             })
           ) : (
-            <View
-              style={[
-                styles.emptyStateCard,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
+            <View style={styles.emptyStateCard}>
               <View style={[styles.emptyIconCircle, { backgroundColor: `${theme.primary}15` }]}>
                 <BriefcaseBusiness color={theme.primary} size={30} />
               </View>
 
               <AppText style={[styles.emptyStateTitle, { color: theme.foreground }]}>
-                {searchQuery ? 'Không tìm thấy hợp đồng' : 'Chưa có hợp đồng đầu tư nào'}
+                {searchQuery ? t('ui.investor.noContractFound') : t('ui.investor.noInvestmentContracts')}
               </AppText>
 
               <AppText color="mutedForeground" style={styles.emptyStateDesc}>
                 {searchQuery
-                  ? `Không có hợp đồng nào khớp với từ khóa "${searchQuery}". Hãy thử tìm kiếm với từ khóa khác.`
-                  : 'Bắt đầu đầu tư vào các khoản vay P2P đã được thẩm định rủi ro kỹ lưỡng để nhận lãi suất sinh lời hấp dẫn hàng tháng.'}
+                  ? t('ui.investor.noContractSearchMessage', { query: searchQuery })
+                  : t('ui.investor.noInvestmentContractsMessage')}
               </AppText>
 
               <TouchableOpacity
@@ -682,7 +681,7 @@ export function PortfolioScreen() {
               >
                 <Zap color="#FFFFFF" fill="#FFFFFF" size={13} />
                 <AppText style={styles.exploreBtnText}>
-                  KHÁM PHÁ CƠ HỘI ĐẦU TƯ NGAY
+                  {t('ui.investor.discoverInvestmentsNow')}
                 </AppText>
               </TouchableOpacity>
             </View>
@@ -705,10 +704,10 @@ export function PortfolioScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={[styles.modalTitle, { color: theme.foreground }]}>
-                    Hợp đồng đầu tư P2P
+                    {t('ui.investor.p2pInvestmentContract')}
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 11 }}>
-                    Mã: {selectedContract?.referenceCode || selectedContract?.id}
+                    {t('ui.investor.codeLabel', { code: selectedContract?.referenceCode || selectedContract?.id || '' })}
                   </AppText>
                 </View>
               </View>
@@ -729,92 +728,92 @@ export function PortfolioScreen() {
                     <ShieldCheck color="#10B981" size={16} />
                     <View style={{ flex: 1 }}>
                       <AppText style={{ color: '#10B981', fontWeight: '700', fontSize: 12 }}>
-                        Hợp đồng cho vay ngang hàng hợp pháp
+                        {t('ui.investor.legalP2pContract')}
                       </AppText>
                       <AppText style={{ color: '#047857', fontSize: 10.5, marginTop: 1 }}>
-                        Được ký kết điện tử, có giá trị pháp lý ràng buộc giữa các bên theo Luật Giao dịch Điện tử.
+                        {t('ui.investor.legalP2pDescription')}
                       </AppText>
                     </View>
                   </View>
 
                   <View style={[styles.modalSection, { backgroundColor: theme.input, borderColor: theme.border }]}>
                     <AppText style={[styles.modalSectionTitle, { color: theme.foreground }]}>
-                      1. CÁC BÊN THAM GIA HỢP ĐỒNG
+                      {t('ui.investor.contractPartiesSection')}
                     </AppText>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Bên Đầu tư (Cho vay):</AppText>
-                      <AppText style={[styles.detailValue, { color: theme.foreground }]}>Nhà đầu tư đã xác thực eKYC</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.investorLender')}</AppText>
+                      <AppText style={[styles.detailValue, { color: theme.foreground }]}>{t('ui.investor.verifiedInvestorEkyc')}</AppText>
                     </View>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Bên Vay (Huy động):</AppText>
-                      <AppText style={[styles.detailValue, { color: theme.foreground }]}>{selectedContract.loan?.borrowerName || 'Khách hàng vay vốn'}</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.borrowerRaising')}</AppText>
+                      <AppText style={[styles.detailValue, { color: theme.foreground }]}>{selectedContract.loan?.borrowerName || t('ui.investor.borrowerCustomer')}</AppText>
                     </View>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Nền tảng P2P Lending:</AppText>
-                      <AppText style={[styles.detailValue, { color: theme.foreground }]}>Hệ thống Kết nối P2P Lending</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.p2pPlatform')}</AppText>
+                      <AppText style={[styles.detailValue, { color: theme.foreground }]}>{t('ui.investor.platformName')}</AppText>
                     </View>
                   </View>
 
                   <View style={[styles.modalSection, { backgroundColor: theme.input, borderColor: theme.border }]}>
                     <AppText style={[styles.modalSectionTitle, { color: theme.foreground }]}>
-                      2. THÔNG TIN KHOẢN ĐẦU TƯ
+                      {t('ui.investor.investmentInfoSection')}
                     </AppText>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Số tiền góp vốn:</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.contributionAmount')}</AppText>
                       <AppText style={[styles.detailValue, { color: theme.primary, fontWeight: '800' }]}>
-                        {formatVnd(Number(selectedContract.investedPrincipal ?? selectedContract.amount) || 0)}
+                        {formatVnd(Number(selectedContract.investedPrincipal ?? selectedContract.amount) || 0, locale)}
                       </AppText>
                     </View>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Lãi suất áp dụng:</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.appliedInterestRate')}</AppText>
                       <AppText style={[styles.detailValue, { color: '#F59E0B', fontWeight: '700' }]}>
                         {Number(selectedContract.loan?.annualInterestRate || 0).toFixed(1)}%/năm
                       </AppText>
                     </View>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Thời hạn hợp đồng:</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.contractDuration')}</AppText>
                       <AppText style={[styles.detailValue, { color: theme.foreground }]}>
                         {selectedContract.loan?.termMonths || 0} tháng
                     </AppText>
                   </View>
                   <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Lãi đã nhận:</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.interestReceivedModal')}</AppText>
                       <AppText style={[styles.detailValue, { color: '#10B981', fontWeight: '700' }]}> 
-                        +{formatVnd(Number(selectedContract.interestReceived) || 0)}
+                        +{formatVnd(Number(selectedContract.interestReceived) || 0, locale)}
                       </AppText>
                   </View>
                   <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Tổng đã nhận:</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.totalReceivedModal')}</AppText>
                       <AppText style={[styles.detailValue, { color: theme.primary, fontWeight: '700' }]}> 
-                        {formatVnd(Number(selectedContract.totalReceived) || 0)}
+                        {formatVnd(Number(selectedContract.totalReceived) || 0, locale)}
                       </AppText>
                   </View>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Phương thức trả nợ:</AppText>
-                      <AppText style={[styles.detailValue, { color: theme.foreground }]}>Gốc và Lãi đều hàng tháng</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.repaymentMethodModal')}</AppText>
+                      <AppText style={[styles.detailValue, { color: theme.foreground }]}>{t('ui.investor.monthlyPrincipalAndInterest')}</AppText>
                     </View>
                   </View>
 
                   <View style={[styles.modalSection, { backgroundColor: theme.input, borderColor: theme.border }]}>
                     <AppText style={[styles.modalSectionTitle, { color: theme.foreground }]}>
-                      3. XÁC THỰC KÝ KẾT
+                      {t('ui.investor.signingSection')}
                     </AppText>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Phương thức ký:</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.signingMethod')}</AppText>
                       <AppText style={[styles.detailValue, { color: theme.foreground }]}>
-                        {selectedContract.signatureMethod === 'SMART_CA' ? 'Chứng thư số VNPT SmartCA' : 'Chữ ký điện tử / Chữ ký tay'}
+                        {selectedContract.signatureMethod === 'SMART_CA' ? t('ui.investor.signatureSmartCa') : t('ui.investor.signatureElectronic')}
                       </AppText>
                     </View>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Thời điểm ký kết:</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.signingTime')}</AppText>
                       <AppText style={[styles.detailValue, { color: theme.foreground }]}>
-                        {selectedContract.signedAt ? new Date(selectedContract.signedAt).toLocaleString('vi-VN') : 'Đã xác nhận'}
+                        {selectedContract.signedAt ? formatLocaleDateTime(selectedContract.signedAt, locale) : t('ui.investor.confirmedAt')}
                       </AppText>
                     </View>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>Trạng thái hợp đồng:</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.contractEffectiveStatus')}</AppText>
                       <AppText style={[styles.detailValue, { color: '#10B981', fontWeight: '700' }]}>
-                        HỢP ĐỒNG CÓ HIỆU LỰC
+                        {t('ui.investor.contractEffectiveUpper')}
                       </AppText>
                     </View>
                   </View>
@@ -829,7 +828,7 @@ export function PortfolioScreen() {
                 style={[styles.closeBottomBtn, { backgroundColor: theme.primary }]}
               >
                 <AppText style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                  Đã hiểu và Đóng
+                  {t('ui.investor.understoodAndClose')}
                 </AppText>
               </TouchableOpacity>
             </View>
@@ -845,21 +844,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     paddingBottom: 36,
   },
 
   overviewCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-    marginBottom: 14,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    marginBottom: 10,
   },
   overviewTopRow: {
     flexDirection: 'row',
@@ -938,7 +933,8 @@ const styles = StyleSheet.create({
   },
 
   filterSection: {
-    marginBottom: 12,
+    paddingHorizontal: 16,
+    marginBottom: 8,
     gap: 8,
   },
   searchBox: {
@@ -971,13 +967,14 @@ const styles = StyleSheet.create({
   },
 
   listSection: {
-    gap: 12,
+    gap: 0,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   sectionTitle: {
     fontSize: 14,
@@ -985,15 +982,11 @@ const styles = StyleSheet.create({
   },
 
   contractCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
     gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 2,
   },
   contractHeader: {
     flexDirection: 'row',
@@ -1153,9 +1146,7 @@ const styles = StyleSheet.create({
   },
 
   emptyStateCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 24,
+    padding: 32,
     alignItems: 'center',
     gap: 10,
     marginTop: 8,

@@ -16,6 +16,7 @@ import {
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   financeApi,
@@ -37,7 +38,8 @@ export function InvestPaymentSourceScreen() {
   }>();
 
   const theme = useTheme();
-  const { t } = useI18n();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
   const constraints = useFinanceResource(
     useCallback(() => financeApi.investmentConstraints(), []),
   );
@@ -95,7 +97,7 @@ export function InvestPaymentSourceScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={() => router.back()}
@@ -104,12 +106,12 @@ export function InvestPaymentSourceScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={[styles.amountCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.amountCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
           <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
             {t('ui.investor.paymentAmount')}
           </AppText>
           <AppText style={[styles.amountValue, { color: theme.foreground }]}>
-            {formatVnd(investmentAmount)}
+            {formatVnd(investmentAmount, locale)}
           </AppText>
           <AppText style={[styles.amountSub, { color: theme.mutedForeground }]}>
             {t('ui.investor.investmentSize', { quantity, code: loanId?.slice(-4).toUpperCase() || '—' })}
@@ -126,8 +128,7 @@ export function InvestPaymentSourceScreen() {
           style={[
             styles.walletCard,
             {
-              backgroundColor: theme.surface,
-              borderColor: selectedAccount ? theme.primary : theme.border,
+              borderBottomColor: isDark ? '#374151' : '#E5E7EB',
             },
           ]}
         >
@@ -148,7 +149,7 @@ export function InvestPaymentSourceScreen() {
           <View style={styles.walletRight}>
             <View style={styles.balanceRow}>
               <AppText style={[styles.balanceText, { color: theme.foreground }]}>
-                {formatVnd(walletBalance)}
+                {formatVnd(walletBalance, locale)}
               </AppText>
               {selectedAccount ? (
                 <CheckCircle2 color="#10B981" fill="#10B981" size={16} />
@@ -165,14 +166,16 @@ export function InvestPaymentSourceScreen() {
           </View>
         </TouchableOpacity>
 
-        <AppButton
-          hitSlop={8}
-          onPress={handleContinue}
-          style={styles.continueButton}
-          textStyle={styles.continueButtonText}
-        >
-          {t('ui.investor.continueStep', { step: 4 })}
-        </AppButton>
+        <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
+          <AppButton
+            hitSlop={8}
+            onPress={handleContinue}
+            style={styles.continueButton}
+            textStyle={styles.continueButtonText}
+          >
+            {t('ui.investor.continueStep', { step: 4 })}
+          </AppButton>
+        </View>
       </ScrollView>
     </View>
   );
@@ -183,20 +186,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 12,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     gap: 10,
     paddingBottom: 24,
   },
 
   amountCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   microLabel: {
     fontSize: 8.5,
@@ -219,21 +219,17 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     marginTop: 4,
-    paddingHorizontal: 2,
+    paddingHorizontal: 16,
   },
 
   walletCard: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
   },
   walletLeft: {
     flexDirection: 'row',
@@ -275,20 +271,12 @@ const styles = StyleSheet.create({
   },
 
   continueButton: {
-    alignSelf: 'center',
     height: 44,
     minHeight: 44,
-    width: '94%',
-    borderRadius: 9,
-    paddingHorizontal: 16,
-    marginTop: 8,
+    width: '100%',
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2.5,
-    elevation: 2.5,
   },
   continueButtonText: {
     color: '#FFFFFF',

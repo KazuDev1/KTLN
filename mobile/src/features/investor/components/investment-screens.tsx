@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppScreen, EmptyState } from '@/components/finance/finance-ui';
+import { useI18n } from '@/i18n/i18n-provider';
 
 export { PortfolioScreen } from './portfolio-screen';
 export { InvestmentDetailScreen } from './investment-detail-screen';
@@ -11,11 +12,13 @@ export { InvestConfirmationScreen, InvestConfirmationScreen as InvestmentConfirm
 export { InvestContractScreen } from './invest-contract-screen';
 
 export function InvestmentSuccessScreen() {
+  const { t } = useI18n();
+
   return (
-    <AppScreen title="Đầu tư">
+    <AppScreen title={t('ui.investor.investment')}>
       <EmptyState
-        message="Kiểm tra danh mục để xem trạng thái khoản đầu tư đã được API ghi nhận."
-        title="Danh mục đầu tư"
+        message={t('ui.investor.investmentSuccessMessage')}
+        title={t('ui.investor.portfolio')}
       />
     </AppScreen>
   );

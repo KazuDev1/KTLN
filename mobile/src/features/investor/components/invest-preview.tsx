@@ -16,6 +16,7 @@ import {
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   financeApi,
@@ -39,7 +40,8 @@ export function InvestPreviewScreen() {
   }>();
 
   const theme = useTheme();
-  const { t } = useI18n();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
 
   const [isExpanded, setIsExpanded] = useState(false);
   const [selectedYear, setSelectedYear] = useState<string>('all');
@@ -238,17 +240,17 @@ export function InvestPreviewScreen() {
               ) : null}
             </View>
             <AppText style={[styles.periodSub, { color: theme.mutedForeground }]}>
-              {t('ui.investor.principalShort', { amount: formatVnd(item.principal) })}
+              {t('ui.investor.principalShort', { amount: formatVnd(item.principal, locale) })}
             </AppText>
           </View>
         </View>
 
         <View style={styles.rowRight}>
           <AppText style={[styles.periodTotalText, { color: theme.foreground }]}>
-            {formatVnd(item.total)}
+            {formatVnd(item.total, locale)}
           </AppText>
           <AppText style={styles.periodInterestText}>
-            {t('ui.investor.interestShort', { amount: formatVnd(item.interest) })}
+            {t('ui.investor.interestShort', { amount: formatVnd(item.interest, locale) })}
           </AppText>
         </View>
       </View>
@@ -257,7 +259,7 @@ export function InvestPreviewScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={() => router.back()}
@@ -273,7 +275,7 @@ export function InvestPreviewScreen() {
         style={styles.scrollView}
         {...SMOOTH_SCROLL_PROPS}
       >
-        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.summaryCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
           <View style={styles.cardHeaderRow}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
               {t('ui.investor.totalExpectedIncome')}
@@ -286,28 +288,28 @@ export function InvestPreviewScreen() {
           </View>
 
           <AppText style={[styles.summaryCardAmount, { color: theme.foreground }]}>
-            {formatVnd(totalIncome)}
+            {formatVnd(totalIncome, locale)}
           </AppText>
 
           <View style={[styles.summaryCardColumns, { borderTopColor: `${theme.border}50` }]}>
             <View style={styles.summaryCardCol}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.principal')}</AppText>
               <AppText style={[styles.statValue, { color: theme.foreground }]}>
-                {formatVnd(investmentAmount)}
+                {formatVnd(investmentAmount, locale)}
               </AppText>
             </View>
 
             <View style={[styles.summaryCardCol, { alignItems: 'center' }]}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.profit')}</AppText>
               <AppText style={[styles.statValue, { color: '#10B981' }]}>
-                +{formatVnd(totalProfit)}
+                +{formatVnd(totalProfit, locale)}
               </AppText>
             </View>
 
             <View style={[styles.summaryCardCol, { alignItems: 'flex-end' }]}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.monthlyIncome')}</AppText>
               <AppText style={[styles.statValue, { color: theme.primary }]}>
-                ~{formatVnd(monthlyPayout)}
+                ~{formatVnd(monthlyPayout, locale)}
               </AppText>
             </View>
           </View>
@@ -376,7 +378,7 @@ export function InvestPreviewScreen() {
           </ScrollView>
         ) : null}
 
-        <View style={[styles.tableCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.tableCard, { borderTopColor: isDark ? '#374151' : '#E5E7EB', borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
           <View style={[styles.tableHeaderRow, { borderBottomColor: `${theme.border}60`, backgroundColor: `${theme.primary}04` }]}>
             <AppText style={[styles.tableHeaderLabel, { color: theme.mutedForeground }]}>
               {t('ui.investor.tablePrincipal')}
@@ -415,7 +417,7 @@ export function InvestPreviewScreen() {
                       {t('ui.investor.middlePeriods', { count: hiddenCount, last: schedule.length - 1 })}
                     </AppText>
                     <AppText style={[styles.collapsedSubtitle, { color: theme.mutedForeground }]}>
-                      {t('ui.investor.middlePeriodsSubtitle', { amount: formatVnd(monthlyPayout) })}
+                      {t('ui.investor.middlePeriodsSubtitle', { amount: formatVnd(monthlyPayout, locale) })}
                     </AppText>
                   </View>
                 </View>
@@ -458,15 +460,17 @@ export function InvestPreviewScreen() {
           ) : null}
         </View>
 
-        <AppButton
-          disabled={!currentLoan || investmentAmount <= 0}
-          hitSlop={8}
-          onPress={handleContinue}
-          style={styles.continueButton}
-          textStyle={styles.continueButtonText}
-        >
-          {t('ui.investor.continueStep', { step: 3 })}
-        </AppButton>
+        <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
+          <AppButton
+            disabled={!currentLoan || investmentAmount <= 0}
+            hitSlop={8}
+            onPress={handleContinue}
+            style={styles.continueButton}
+            textStyle={styles.continueButtonText}
+          >
+            {t('ui.investor.continueStep', { step: 3 })}
+          </AppButton>
+        </View>
       </ScrollView>
     </View>
   );
@@ -480,20 +484,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 12,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     gap: 10,
     paddingBottom: 24,
   },
 
   summaryCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -541,7 +542,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 4,
-    paddingHorizontal: 2,
+    paddingHorizontal: 16,
   },
   scheduleTitle: {
     fontSize: 12.5,
@@ -567,6 +568,7 @@ const styles = StyleSheet.create({
   yearTabsContainer: {
     flexDirection: 'row',
     gap: 6,
+    paddingHorizontal: 16,
     paddingVertical: 2,
   },
   yearChip: {
@@ -580,20 +582,15 @@ const styles = StyleSheet.create({
   },
 
   tableCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    width: '100%',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
   },
   tableHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -607,7 +604,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 9,
   },
   rowLeft: {
@@ -667,7 +664,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 10,
     borderTopWidth: 1,
     borderBottomWidth: 1,
@@ -723,19 +720,12 @@ const styles = StyleSheet.create({
   },
 
   continueButton: {
-    alignSelf: 'center',
     height: 44,
     minHeight: 44,
-    width: '94%',
-    borderRadius: 9,
+    width: '100%',
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2.5,
-    elevation: 2.5,
   },
   continueButtonText: {
     fontSize: 12,

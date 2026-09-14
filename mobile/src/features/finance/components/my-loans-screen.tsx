@@ -48,20 +48,21 @@ import {
   financeApi,
 } from '@/features/finance/api/finance.api';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import type { Locale, TranslationKey } from '@/i18n/types';
 
 const PAGE_SIZE = 5;
 
-function formatFullAmount(amount: number): string {
-  return `${amount.toLocaleString('vi-VN')} đ`;
+function formatFullAmount(amount: number, locale: Locale): string {
+  return formatVnd(amount, locale);
 }
 
-function calcMonthlyEstimate(amount: number, termMonths: number, annualRate: number): string {
+function calcMonthlyEstimate(amount: number, termMonths: number, annualRate: number, locale: Locale): string {
   if (amount <= 0 || termMonths <= 0 || annualRate < 0) return '—';
   const principalMonthly = amount / termMonths;
   const interestMonthly = amount * (annualRate / 100 / 12);
   const total = Math.round(principalMonthly + interestMonthly);
-  return `~${total.toLocaleString('vi-VN')} đ`;
+  return `~${formatVnd(total, locale)}`;
 }
 
 export function getVietnameseStatus(status: string) {
@@ -81,7 +82,7 @@ export function getVietnameseStatus(status: string) {
   }
 }
 
-export function getLocalizedLoanStatus(status: string, t: (key: any) => string) {
+export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) => string) {
   switch (status) {
     case 'DRAFT': return t('ui.loan.statuses.DRAFT');
     case 'SUBMITTED': return t('ui.loan.statuses.SUBMITTED');
@@ -177,7 +178,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { mode } = useAppTheme();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const isDark = mode === 'dark';
   const [items, setItems] = useState<ApiLoan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -339,7 +340,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.amount')}</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
-              {formatFullAmount(amount)}
+              {formatFullAmount(amount, locale)}
             </AppText>
           </View>
 
@@ -360,7 +361,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.monthlyEstimate')}</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
-              {calcMonthlyEstimate(amount, termMonths, annualRate)}
+              {calcMonthlyEstimate(amount, termMonths, annualRate, locale)}
             </AppText>
           </View>
         </View>
@@ -402,7 +403,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               />
             </View>
             <AppText style={{ fontSize: 9.5, color: theme.mutedForeground, marginTop: 3, textAlign: 'right' }}>
-              {t('ui.loan.fundedOf', { funded: formatVnd(funded), amount: formatVnd(amount) })}
+              {t('ui.loan.fundedOf', { funded: formatVnd(funded, locale), amount: formatVnd(amount, locale) })}
             </AppText>
           </View>
         ) : loan.status === 'ACTIVE' ? (
@@ -413,7 +414,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             </View>
             {loan.outstandingPrincipal ? (
               <AppText style={{ fontSize: 10, color: theme.mutedForeground, marginTop: 2 }}>
-                {t('ui.loan.remainingPrincipal')} <AppText style={{ fontWeight: '600', color: theme.foreground }}>{formatVnd(Number(loan.outstandingPrincipal))}</AppText>
+                {t('ui.loan.remainingPrincipal')} <AppText style={{ fontWeight: '600', color: theme.foreground }}>{formatVnd(Number(loan.outstandingPrincipal), locale)}</AppText>
               </AppText>
             ) : null}
           </View>
@@ -421,7 +422,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
 
         <View style={[styles.cardFooter, { borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : `${theme.border}70` }]}>
           <AppText numberOfLines={1} style={[styles.verifiedCodeText, { color: theme.mutedForeground }]}>
-            {loan.createdAt ? `${t('ui.loan.createdOn')} ${new Date(loan.createdAt).toLocaleDateString('vi-VN')}` : `${t('ui.loan.code')} ${loanCode}`}
+            {loan.createdAt ? `${t('ui.loan.createdOn')} ${formatLocaleDate(loan.createdAt, locale)}` : `${t('ui.loan.code')} ${loanCode}`}
           </AppText>
 
           <TouchableOpacity
@@ -623,6 +624,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             style={StyleSheet.absoluteFill}
           >
             <BlurView
+              blurMethod="none"
               intensity={35}
               style={StyleSheet.absoluteFill}
               tint="dark"

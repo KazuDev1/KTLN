@@ -20,11 +20,13 @@ import { GradientHeader } from '@/features/finance/components/account-screens';
 import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { ApiLoan, apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
+import { useI18n } from '@/i18n/i18n-provider';
 import { getVietnameseStatus } from './my-loans-screen';
 import { useAppTheme } from '@/theme/theme-provider';
 
 function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void }) {
   const { theme, mode } = useAppTheme();
+  const { locale } = useI18n();
   const isDark = mode === 'dark';
   const amount = Number(loan.amount);
   const funded = Number(loan.fundedAmount || 0);
@@ -74,7 +76,7 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
             SỐ TIỀN HUY ĐỘNG
           </AppText>
           <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
-            {formatVnd(amount)}
+            {formatVnd(amount, locale)}
           </AppText>
         </View>
 
@@ -129,10 +131,10 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
 
           <View style={styles.fundingSubRow}>
             <AppText style={[styles.fundingSubText, { color: theme.mutedForeground }]}>
-              Đã huy động: <AppText style={{ fontWeight: '700', color: theme.foreground, fontSize: 9.5 }}>{formatVnd(funded)}</AppText>
+              Đã huy động: <AppText style={{ fontWeight: '700', color: theme.foreground, fontSize: 9.5 }}>{formatVnd(funded, locale)}</AppText>
             </AppText>
             <AppText style={[styles.fundingSubText, { color: theme.mutedForeground }]}>
-              Mục tiêu: {formatVnd(amount)}
+              Mục tiêu: {formatVnd(amount, locale)}
             </AppText>
           </View>
         </View>

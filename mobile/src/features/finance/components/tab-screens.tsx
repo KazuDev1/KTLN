@@ -2,16 +2,19 @@ import {
   BriefcaseBusiness,
   ChevronRight,
   CircleDollarSign,
+  Eye,
+  EyeOff,
   Landmark,
   Plus,
   ShieldCheck,
+  Tag,
   TrendingUp,
   UserRound,
   Wallet,
   Zap,
 } from 'lucide-react-native';
 import { Href, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
@@ -33,7 +36,7 @@ import {
 } from '@/components/finance/finance-ui';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { ApiLoan, apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
+import { ApiInvestment, ApiLoan, apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { fundingPercent, formatVnd } from '@/features/finance/utils/formatters';
 import { useCreditScore } from '@/features/credit-score/api/credit-score.api';
 import { getVietnameseStatus } from './my-loans-screen';
@@ -85,77 +88,94 @@ function CompactStatusBadge({
 
 function LoanCard({ loan }: { loan: ApiLoan }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
   const amount = Number(loan.amount);
   const fundedAmount = Number(loan.fundedAmount || 0);
   const percent = fundingPercent(fundedAmount, amount);
-  const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
+  const loanCode = `#${(loan.referenceCode || loan.id).slice(-4).toUpperCase()}`;
   const borrowerName = loan.borrowerName || t('ui.investor.verified');
+  const annualRate = Number(loan.annualInterestRate) || 0;
+  const purpose = loan.purpose?.trim() || loan.loanProductName || 'Khoản vay P2P';
 
   return (
     <View style={styles.loanCardFlat}>
       <View style={styles.loanCardHeader}>
         <View style={{ flex: 1, marginRight: 8 }}>
-          <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.purpose')}</AppText>
           <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
-            {loan.purpose}
+            {purpose}
           </AppText>
           <View style={styles.borrowerRow}>
+            <View style={styles.codeTag}>
+              <Tag color={theme.mutedForeground} size={10} />
+              <AppText style={[styles.codeText, { color: theme.mutedForeground }]}>{loanCode}</AppText>
+            </View>
+            <View style={{ width: 1, height: 10, backgroundColor: isDark ? '#374151' : '#E5E7EB', marginHorizontal: 3 }} />
             <UserRound color={theme.mutedForeground} size={10} />
             <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
-              {t('ui.investor.borrower')}<AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{borrowerName}</AppText>
+              {t('ui.investor.borrower')}<AppText style={{ fontWeight: '600', color: theme.foreground }}>{borrowerName}</AppText>
             </AppText>
           </View>
         </View>
 
         <View
           style={[
-            styles.verifiedBadge,
+            styles.statusBadgeAmber,
             {
-              backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-              borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : '#A7F3D0',
+              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
+              borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
             },
           ]}
         >
-          <ShieldCheck color="#10B981" size={10} strokeWidth={2.4} />
-          <AppText style={styles.verifiedText}>{t('home.code')} {loanCode}</AppText>
+          <AppText style={[styles.statusBadgeTextAmber, { color: isDark ? '#FBBF24' : '#D97706' }]}>
+            Đang gọi vốn
+          </AppText>
         </View>
       </View>
 
-      <View style={styles.statsRow}>
-        <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
-          <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.loan')}</AppText>
-          <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
-            {formatVnd(amount)}
-          </AppText>
-        </View>
+      <View
+        style={[
+          styles.statsGridBox,
+          {
+            backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#F9FAFB',
+            borderColor: isDark ? 'rgba(255,255,255,0.08)' : '#E5E7EB',
+          },
+        ]}
+      >
+        <View style={styles.statsRow}>
+          <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
+            <AppText numberOfLines={1} style={[styles.microLabel, { color: theme.mutedForeground }]}>SỐ TIỀN VAY</AppText>
+            <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
+              {formatVnd(amount, locale)}
+            </AppText>
+          </View>
 
-        <View style={[styles.statCol, { alignItems: 'center' }]}>
-          <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.interestRate')}</AppText>
-          <AppText style={[styles.statValue, { color: theme.primary }]}>
-            {Number(loan.annualInterestRate).toFixed(1)}%{t('ui.common.perMonth')}
-          </AppText>
-        </View>
+          <View style={[styles.statCol, { alignItems: 'center' }]}>
+            <AppText numberOfLines={1} style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.interestRate')}</AppText>
+            <AppText numberOfLines={1} style={[styles.statValue, { color: theme.primary }]}>
+              {annualRate.toFixed(1)}%/năm
+            </AppText>
+          </View>
 
-        <View style={[styles.statCol, { alignItems: 'center' }]}>
-          <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.term')}</AppText>
-          <AppText style={[styles.statValue, { color: theme.foreground }]}>
-            {loan.termMonths} {t('home.months')}
-          </AppText>
-        </View>
+          <View style={[styles.statCol, { alignItems: 'center' }]}>
+            <AppText numberOfLines={1} style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.term')}</AppText>
+            <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
+              {loan.termMonths} {t('home.months')}
+            </AppText>
+          </View>
 
-        <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
-          <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.fundingProgress')}</AppText>
-          <AppText style={[styles.statValue, { color: theme.foreground }]}>
-            {percent}%
-          </AppText>
+          <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
+            <AppText numberOfLines={1} style={[styles.microLabel, { color: theme.mutedForeground }]}>TIẾN ĐỘ</AppText>
+            <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
+              {percent}%
+            </AppText>
+          </View>
         </View>
       </View>
 
       <View style={styles.progressSection}>
-        <View style={[styles.progressBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : theme.border }]}>
+        <View style={[styles.progressBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#E5E7EB' }]}>
           <View
             style={[
               styles.progressBarFill,
@@ -163,17 +183,21 @@ function LoanCard({ loan }: { loan: ApiLoan }) {
             ]}
           />
         </View>
+        <AppText style={{ fontSize: 9.5, color: theme.mutedForeground, marginTop: 3, textAlign: 'right' }}>
+          Đã huy động {formatVnd(fundedAmount, locale)} / {formatVnd(amount, locale)}
+        </AppText>
       </View>
 
       <TouchableOpacity
         activeOpacity={0.8}
         onPress={() => router.push({ pathname: '/(app)/investments/invest', params: { loanId: loan.id } } as Href)}
-        style={[styles.primaryActionBtn, { backgroundColor: theme.primary, marginTop: 8 }]}
+        style={[styles.primaryActionBtn, { backgroundColor: theme.primary, marginTop: 6 }]}
       >
         <Zap color="#FFFFFF" fill="#FFFFFF" size={13} />
-        <AppText style={styles.primaryActionBtnText}>
+        <AppText numberOfLines={1} style={styles.primaryActionBtnText}>
           {t('ui.investor.invest')}
         </AppText>
+        <ChevronRight color="#FFFFFF" size={13} strokeWidth={2.4} />
       </TouchableOpacity>
     </View>
   );
@@ -232,7 +256,7 @@ export function HomeDashboardScreen() {
 
 function BorrowerDashboardScreen() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
   const currentUser = useAuthStore((state) => state.currentUser);
@@ -282,7 +306,7 @@ function BorrowerDashboardScreen() {
             <View style={styles.metricItem}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('home.totalBorrowed')}</AppText>
               <AppText style={[styles.metricValue, { color: theme.foreground }]}>
-                {formatVnd(totalBorrowed)}
+                {formatVnd(totalBorrowed, locale)}
               </AppText>
             </View>
 
@@ -291,7 +315,7 @@ function BorrowerDashboardScreen() {
             <View style={styles.metricItem}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('home.activeDebt')}</AppText>
               <AppText style={[styles.metricValue, { color: theme.primary }]}>
-                {formatVnd(activeDebt)}
+                {formatVnd(activeDebt, locale)}
               </AppText>
             </View>
 
@@ -365,7 +389,7 @@ function BorrowerDashboardScreen() {
                   />
                 ) : (
                   <AppText style={[styles.highlightValue, { color: theme.primary }]}>
-                    {formatVnd(creditSummary.maxLoanAmount)}
+                    {formatVnd(creditSummary.maxLoanAmount, locale)}
                   </AppText>
                 )}
               </View>
@@ -465,7 +489,7 @@ function BorrowerDashboardScreen() {
 
                       <View style={{ alignItems: 'flex-end', gap: 2 }}>
                         <AppText style={[styles.investRowAmount, { color: theme.foreground }]}>
-                          {formatVnd(amount)}
+                          {formatVnd(amount, locale)}
                         </AppText>
                         <CompactStatusBadge
                           label={getVietnameseStatus(loan.status)}
@@ -501,18 +525,59 @@ function BorrowerDashboardScreen() {
   );
 }
 
+function getInvestmentStatusDisplay(status: string) {
+  const normalized = (status || '').toUpperCase();
+  switch (normalized) {
+    case 'ACTIVE':
+      return { label: 'Đang sinh lời', tone: 'success' as const };
+    case 'CONFIRMED':
+      return { label: 'Đã xác nhận', tone: 'primary' as const };
+    case 'COMMITTED':
+    case 'PENDING':
+    case 'FUNDING':
+      return { label: 'Đang huy động', tone: 'warning' as const };
+    case 'COMPLETED':
+    case 'REPAID':
+    case 'SETTLED':
+      return { label: 'Đã tất toán', tone: 'success' as const };
+    default:
+      return { label: status, tone: 'primary' as const };
+  }
+}
+
 function InvestorDashboardScreen() {
   const router = useRouter();
-  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const { locale, t } = useI18n();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const [showBalance, setShowBalance] = useState(true);
+
   const marketplace = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
   const investments = useFinanceResource(useCallback(() => financeApi.investments(), []));
   const currentUser = useAuthStore((state) => state.currentUser);
 
-  const totalInvested = investments.data?.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 0;
-  const activeCount = investments.data?.length || 0;
-  const availableCount = marketplace.data?.length || 0;
+  const investmentList: ApiInvestment[] = useMemo(() => {
+    if (Array.isArray(investments.data)) return investments.data;
+    if (investments.data && Array.isArray((investments.data as any).items)) return (investments.data as any).items;
+    return [];
+  }, [investments.data]);
+
+  const marketplaceList: ApiLoan[] = useMemo(() => {
+    if (Array.isArray(marketplace.data)) return marketplace.data;
+    if (marketplace.data && Array.isArray((marketplace.data as any).items)) return (marketplace.data as any).items;
+    return [];
+  }, [marketplace.data]);
+
+  const totalInvested = investmentList.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const activeCount = investmentList.length;
+  const availableCount = marketplaceList.length;
+
+  const isRefreshing = investments.loading || marketplace.loading;
+  const handleRefresh = useCallback(() => {
+    investments.reload();
+    marketplace.reload();
+  }, [investments, marketplace]);
 
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
 
@@ -530,35 +595,133 @@ function InvestorDashboardScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={styles.scrollContainer}
+        {...SMOOTH_SCROLL_PROPS}
+        contentContainerStyle={[styles.scrollContainer, { paddingBottom: 12 }]}
+        refreshControl={
+          <RefreshControl
+            colors={['transparent']}
+            onRefresh={handleRefresh}
+            progressBackgroundColor="transparent"
+            progressViewOffset={-1000}
+            refreshing={isRefreshing}
+            tintColor="transparent"
+          />
+        }
         showsVerticalScrollIndicator={false}
       >
+        <SmoothRefreshHeader refreshing={isRefreshing} />
         <View style={styles.contentWrap}>
-          {/* Section 1: Thống kê số liệu */}
-          <View style={[styles.metricsStrip, { borderBottomColor: dividerColor }]}>
-            <View style={styles.metricItem}>
-              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('home.investedCapital')}</AppText>
-              <AppText style={[styles.metricValue, { color: theme.foreground }]}>
-                {formatVnd(totalInvested)}
-              </AppText>
+          {/* Section 1: Thẻ tài sản nhà đầu tư cao cấp */}
+          <View
+            style={[
+              styles.portfolioHeroCard,
+              {
+                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.05)' : '#FFFDF5',
+                borderColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
+                borderBottomColor: dividerColor,
+              },
+            ]}
+          >
+            <View style={styles.portfolioHeroHeader}>
+              <View style={styles.portfolioHeroLabelRow}>
+                <Wallet color={theme.primary} size={15} />
+                <AppText numberOfLines={1} style={[styles.portfolioHeroLabel, { color: theme.mutedForeground }]}>
+                  {t('home.investedCapital')}
+                </AppText>
+                <TouchableOpacity
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={() => setShowBalance(!showBalance)}
+                  style={{ marginLeft: 6 }}
+                >
+                  {showBalance ? (
+                    <Eye color={theme.mutedForeground} size={14} />
+                  ) : (
+                    <EyeOff color={theme.mutedForeground} size={14} />
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              <View
+                style={[
+                  styles.profitRatePill,
+                  {
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+                    borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+                  },
+                ]}
+              >
+                <TrendingUp color="#10B981" size={11} strokeWidth={2.4} />
+                <AppText style={styles.profitRatePillText}>~18.0%/năm</AppText>
+              </View>
             </View>
 
-            <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
+            <AppText numberOfLines={1} style={[styles.portfolioHeroAmount, { color: theme.foreground }]}>
+              {showBalance ? formatVnd(totalInvested, locale) : '•••••••• đ'}
+            </AppText>
 
-            <View style={styles.metricItem}>
-              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('home.portfolio')}</AppText>
-              <AppText style={[styles.metricValue, { color: theme.primary }]}>
-                {activeCount} {t('home.loansUnit')}
-              </AppText>
+            {/* 3 Thống kê chi tiết */}
+            <View style={[styles.portfolioHeroStatsRow, { borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }]}>
+              <View style={styles.heroStatItem}>
+                <AppText numberOfLines={1} style={[styles.heroStatLabel, { color: theme.mutedForeground }]}>
+                  {t('home.portfolio')}
+                </AppText>
+                <AppText numberOfLines={1} style={[styles.heroStatVal, { color: theme.foreground }]}>
+                  {activeCount} {t('home.loansUnit')}
+                </AppText>
+              </View>
+
+              <View style={[styles.heroStatDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#E5E7EB' }]} />
+
+              <View style={styles.heroStatItem}>
+                <AppText numberOfLines={1} style={[styles.heroStatLabel, { color: theme.mutedForeground }]}>
+                  Lãi suất TB
+                </AppText>
+                <AppText numberOfLines={1} style={[styles.heroStatVal, { color: theme.primary }]}>
+                  18.0%/năm
+                </AppText>
+              </View>
+
+              <View style={[styles.heroStatDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#E5E7EB' }]} />
+
+              <View style={styles.heroStatItem}>
+                <AppText numberOfLines={1} style={[styles.heroStatLabel, { color: theme.mutedForeground }]}>
+                  {t('home.readyOpportunities')}
+                </AppText>
+                <AppText numberOfLines={1} style={[styles.heroStatVal, { color: '#10B981' }]}>
+                  {availableCount} {t('home.opportunitiesUnit')}
+                </AppText>
+              </View>
             </View>
 
-            <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
+            {/* 2 Quick Action Buttons */}
+            <View style={styles.heroActionsRow}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push('/marketplace')}
+                style={[styles.heroActionBtn, { backgroundColor: theme.primary }]}
+              >
+                <Zap color="#FFFFFF" fill="#FFFFFF" size={13} />
+                <AppText numberOfLines={1} style={styles.heroActionBtnText}>
+                  Khám phá cơ hội
+                </AppText>
+              </TouchableOpacity>
 
-            <View style={styles.metricItem}>
-              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('home.readyOpportunities')}</AppText>
-              <AppText style={[styles.metricValue, { color: '#10B981' }]}>
-                {availableCount} {t('home.opportunitiesUnit')}
-              </AppText>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push('/portfolio')}
+                style={[
+                  styles.heroActionBtnOutlined,
+                  {
+                    borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : `${theme.primary}50`,
+                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.1)' : `${theme.primary}12`,
+                  },
+                ]}
+              >
+                <BriefcaseBusiness color={theme.primary} size={13} />
+                <AppText numberOfLines={1} style={[styles.heroActionBtnOutlinedText, { color: theme.primary }]}>
+                  Quản lý danh mục
+                </AppText>
+              </TouchableOpacity>
             </View>
           </View>
 
@@ -596,14 +759,22 @@ function InvestorDashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            {investments.loading ? (
+            {investments.loading && !investments.data ? (
               <LoadingState />
             ) : investments.error ? (
               <ResourceError error={investments.error} reload={investments.reload} />
-            ) : investments.data?.length ? (
+            ) : investmentList.length ? (
               <View style={{ marginTop: 6 }}>
-                {investments.data.slice(0, 3).map((item, idx) => {
-                  const isLast = idx === Math.min(2, investments.data!.length - 1);
+                {investmentList.slice(0, 3).map((item, idx) => {
+                  const isLast = idx === Math.min(2, investmentList.length - 1);
+                  const purpose =
+                    item.loan?.purpose?.trim() ||
+                    (item.loan?.borrowerName
+                      ? `Khoản vay - ${item.loan.borrowerName}`
+                      : `Khoản vay #${(item.loan?.referenceCode || item.loanId || item.id).slice(-4).toUpperCase()}`);
+                  const code = item.referenceCode || `#${item.id.slice(-4).toUpperCase()}`;
+                  const statusInfo = getInvestmentStatusDisplay(item.status);
+
                   return (
                     <TouchableOpacity
                       key={item.id}
@@ -616,18 +787,23 @@ function InvestorDashboardScreen() {
                     >
                       <View style={{ flex: 1, marginRight: 10 }}>
                         <AppText numberOfLines={1} style={styles.investRowTitle}>
-                          {item.loan?.purpose ?? `${t('ui.common.loan')} #${item.loanId?.slice(-4).toUpperCase()}`}
+                          {purpose}
                         </AppText>
-                        <AppText style={[styles.investRowSub, { color: theme.mutedForeground }]}>
-                          {t('home.code')} #{item.id.slice(-4).toUpperCase()}
-                        </AppText>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                          <Tag color={theme.mutedForeground} size={9.5} />
+                          <AppText style={[styles.investRowSub, { color: theme.mutedForeground }]}>
+                            {code}
+                            {item.loan?.annualInterestRate ? ` · ${Number(item.loan.annualInterestRate).toFixed(1)}%/năm` : ''}
+                            {item.loan?.termMonths ? ` · ${item.loan.termMonths}T` : ''}
+                          </AppText>
+                        </View>
                       </View>
 
-                      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                      <View style={{ alignItems: 'flex-end', gap: 3 }}>
                         <AppText style={[styles.investRowAmount, { color: theme.foreground }]}>
-                          {formatVnd(Number(item.amount))}
+                          {formatVnd(Number(item.amount), locale)}
                         </AppText>
-                        <CompactStatusBadge label={item.status} tone="primary" />
+                        <CompactStatusBadge label={statusInfo.label} tone={statusInfo.tone} />
                       </View>
                     </TouchableOpacity>
                   );
@@ -647,7 +823,7 @@ function InvestorDashboardScreen() {
                   style={[styles.primaryActionBtn, { backgroundColor: theme.primary, width: '100%', marginTop: 9 }]}
                 >
                   <Zap color="#FFFFFF" fill="#FFFFFF" size={13} />
-                  <AppText style={styles.primaryActionBtnText}>
+                  <AppText numberOfLines={1} style={styles.primaryActionBtnText}>
                     {t('home.exploreNow')}
                   </AppText>
                 </TouchableOpacity>
@@ -656,7 +832,7 @@ function InvestorDashboardScreen() {
           </View>
 
           {/* Section 3: Cơ hội đang huy động */}
-          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor, paddingBottom: 14 }]}>
+          <View style={[styles.sectionBlock, { borderBottomWidth: 0, paddingBottom: 8 }]}>
             <View style={styles.cardTopRow}>
               <View style={styles.cardHeaderLeft}>
                 <View
@@ -689,13 +865,13 @@ function InvestorDashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            {marketplace.loading ? (
+            {marketplace.loading && !marketplace.data ? (
               <LoadingState />
             ) : marketplace.error ? (
               <ResourceError error={marketplace.error} reload={marketplace.reload} />
-            ) : marketplace.data?.length ? (
+            ) : marketplaceList.length ? (
               <View style={{ marginTop: 6 }}>
-                <LoanCard loan={marketplace.data[0]} />
+                <LoanCard loan={marketplaceList[0]} />
               </View>
             ) : (
               <View style={styles.emptyContainer}>
@@ -965,5 +1141,136 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     textAlign: 'center',
     paddingHorizontal: 16,
+  },
+
+  /* Hero Card for Investor Portfolio */
+  portfolioHeroCard: {
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+  },
+  portfolioHeroHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  portfolioHeroLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  portfolioHeroLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  profitRatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  profitRatePillText: {
+    color: '#10B981',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  portfolioHeroAmount: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    marginTop: 6,
+    marginBottom: 12,
+  },
+  portfolioHeroStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    paddingBottom: 12,
+    borderTopWidth: 1,
+  },
+  heroStatItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  heroStatLabel: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  heroStatVal: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  heroStatDivider: {
+    width: 1,
+    height: 18,
+  },
+  heroActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 2,
+  },
+  heroActionBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  heroActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  heroActionBtnOutlined: {
+    flex: 1,
+    height: 38,
+    borderRadius: 9,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  heroActionBtnOutlinedText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+  /* Loan Card styles */
+  codeTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2.5,
+  },
+  codeText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  statusBadgeAmber: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+  },
+  statusBadgeTextAmber: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  statsGridBox: {
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 2,
   },
 });

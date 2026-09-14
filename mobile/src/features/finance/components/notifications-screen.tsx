@@ -35,12 +35,17 @@ import {
 } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
+import type { Locale, TranslationKey } from '@/i18n/types';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/components/navigation/app-header';
+import { formatLocaleDate, formatLocaleDateTime } from '@/features/finance/utils/formatters';
 
 type CategoryFilter = 'all' | 'unread' | 'loan' | 'transaction' | 'system';
+type NotificationCategory = 'loan' | 'transaction' | 'security' | 'credit' | 'alert' | 'system';
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
 interface NotificationMeta {
+  category: NotificationCategory;
   typeLabel: string;
   icon: any;
   iconBg: string;
@@ -50,9 +55,25 @@ interface NotificationMeta {
   targetLabel?: string;
 }
 
-function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMeta {
-  const text = `${notif.title || ''} ${notif.body || ''} ${notif.type || ''}`.toLowerCase();
+function classifyNotificationCategory(notif: ApiNotification): NotificationCategory {
+  const type = (notif.type || '').toLowerCase();
+  if (type.includes('loan') || type.includes('borrow') || type.includes('disbursement') || type.includes('contract')) {
+    return 'loan';
+  }
+  if (type.includes('payment') || type.includes('transaction') || type.includes('transfer')) {
+    return 'transaction';
+  }
+  if (type.includes('security') || type.includes('auth') || type.includes('otp') || type.includes('ekyc')) {
+    return 'security';
+  }
+  if (type.includes('credit') || type.includes('score')) {
+    return 'credit';
+  }
+  if (type.includes('alert') || type.includes('overdue') || type.includes('reminder')) {
+    return 'alert';
+  }
 
+  const text = `${notif.title || ''} ${notif.body || ''}`.toLowerCase();
   if (
     text.includes('khoản vay') ||
     text.includes('vay vốn') ||
@@ -62,39 +83,8 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     text.includes('duyệt') ||
     text.includes('loan')
   ) {
-    if (text.includes('từ chối') || text.includes('hủy') || text.includes('thất bại')) {
-      return {
-        typeLabel: 'Khoản vay',
-        icon: AlertCircle,
-        iconBg: '#FEE2E2',
-        iconColor: '#EF4444',
-        tone: 'danger',
-        targetRoute: '/(app)/(tabs)/loans',
-        targetLabel: 'Kiểm tra khoản vay',
-      };
-    }
-    if (text.includes('thành công') || text.includes('đã duyệt') || text.includes('giải ngân')) {
-      return {
-        typeLabel: 'Khoản vay',
-        icon: HandCoins,
-        iconBg: '#D1FAE5',
-        iconColor: '#10B981',
-        tone: 'success',
-        targetRoute: '/(app)/(tabs)/loans',
-        targetLabel: 'Xem khoản vay',
-      };
-    }
-    return {
-      typeLabel: 'Khoản vay',
-      icon: HandCoins,
-      iconBg: '#EDE9FE',
-      iconColor: theme.primary,
-      tone: 'primary',
-      targetRoute: '/(app)/(tabs)/loans',
-      targetLabel: 'Xem khoản vay',
-    };
+    return 'loan';
   }
-
   if (
     text.includes('thanh toán') ||
     text.includes('giao dịch') ||
@@ -104,17 +94,8 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     text.includes('trả nợ') ||
     text.includes('payment')
   ) {
-    return {
-      typeLabel: 'Giao dịch',
-      icon: ReceiptText,
-      iconBg: '#E0F2FE',
-      iconColor: '#0284C7',
-      tone: 'info',
-      targetRoute: '/(app)/(tabs)/transactions',
-      targetLabel: 'Xem lịch sử giao dịch',
-    };
+    return 'transaction';
   }
-
   if (
     text.includes('ekyc') ||
     text.includes('bảo mật') ||
@@ -123,43 +104,113 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     text.includes('đăng nhập') ||
     text.includes('xác thực')
   ) {
+    return 'security';
+  }
+  if (text.includes('tín dụng') || text.includes('credit') || text.includes('điểm')) {
+    return 'credit';
+  }
+  if (text.includes('quá hạn') || text.includes('cảnh báo') || text.includes('nhắc nhở')) {
+    return 'alert';
+  }
+  return 'system';
+}
+
+function getNotificationMeta(notif: ApiNotification, theme: any, t: Translate): NotificationMeta {
+  const category = classifyNotificationCategory(notif);
+  const text = `${notif.title || ''} ${notif.body || ''}`.toLowerCase();
+
+  if (category === 'loan') {
+    if (text.includes('từ chối') || text.includes('hủy') || text.includes('thất bại')) {
+      return {
+        category,
+        typeLabel: t('notifications.categoryLoan'),
+        icon: AlertCircle,
+        iconBg: '#FEE2E2',
+        iconColor: '#EF4444',
+        tone: 'danger',
+        targetRoute: '/(app)/(tabs)/loans',
+        targetLabel: t('notifications.reviewLoan'),
+      };
+    }
+    if (text.includes('thành công') || text.includes('đã duyệt') || text.includes('giải ngân')) {
+      return {
+        category,
+        typeLabel: t('notifications.categoryLoan'),
+        icon: HandCoins,
+        iconBg: '#D1FAE5',
+        iconColor: '#10B981',
+        tone: 'success',
+        targetRoute: '/(app)/(tabs)/loans',
+        targetLabel: t('notifications.viewLoan'),
+      };
+    }
     return {
-      typeLabel: 'Bảo mật',
+      category,
+      typeLabel: t('notifications.categoryLoan'),
+      icon: HandCoins,
+      iconBg: '#EDE9FE',
+      iconColor: theme.primary,
+      tone: 'primary',
+      targetRoute: '/(app)/(tabs)/loans',
+      targetLabel: t('notifications.viewLoan'),
+    };
+  }
+
+  if (category === 'transaction') {
+    return {
+      category,
+      typeLabel: t('notifications.categoryTransaction'),
+      icon: ReceiptText,
+      iconBg: '#E0F2FE',
+      iconColor: '#0284C7',
+      tone: 'info',
+      targetRoute: '/(app)/(tabs)/transactions',
+      targetLabel: t('notifications.viewTransactions'),
+    };
+  }
+
+  if (category === 'security') {
+    return {
+      category,
+      typeLabel: t('notifications.categorySecurity'),
       icon: ShieldCheck,
       iconBg: '#FEF3C7',
       iconColor: '#D97706',
       tone: 'warning',
       targetRoute: '/(app)/(tabs)/profile',
-      targetLabel: 'Cài đặt bảo mật',
+      targetLabel: t('notifications.securitySettings'),
     };
   }
 
-  if (text.includes('tín dụng') || text.includes('credit') || text.includes('điểm')) {
+  if (category === 'credit') {
     return {
-      typeLabel: 'Tín dụng',
+      category,
+      typeLabel: t('notifications.categoryCredit'),
       icon: Gauge,
       iconBg: '#EDE9FE',
       iconColor: theme.primary,
       tone: 'primary',
       targetRoute: '/(app)/(tabs)/credit-score',
-      targetLabel: 'Xem điểm tín dụng',
+      targetLabel: t('notifications.viewCreditScore'),
     };
   }
 
-  if (text.includes('quá hạn') || text.includes('cảnh báo') || text.includes('nhắc nhở')) {
+  if (category === 'alert') {
     return {
-      typeLabel: 'Cảnh báo',
+      category,
+      typeLabel: t('notifications.categoryAlert'),
       icon: AlertTriangle,
       iconBg: '#FEE2E2',
       iconColor: '#DC2626',
       tone: 'danger',
       targetRoute: '/(app)/(tabs)/loans',
-      targetLabel: 'Thanh toán ngay',
+      targetLabel: t('notifications.payNow'),
     };
   }
 
   return {
-    typeLabel: 'Hệ thống',
+    category,
+    typeLabel: t('notifications.categorySystem'),
     icon: Bell,
     iconBg: '#F1F5F9',
     iconColor: '#64748B',
@@ -167,27 +218,28 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
   };
 }
 
-function formatRelativeTime(dateString: string): string {
+function formatRelativeTime(dateString: string, locale: Locale, t: Translate): string {
   if (!dateString) return '';
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return '—';
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffMin = Math.floor(diffMs / 60000);
 
-  if (diffMin < 1) return 'Vừa xong';
-  if (diffMin < 60) return `${diffMin} phút trước`;
+  if (diffMin < 1) return t('notifications.justNow');
+  if (diffMin < 60) return t('notifications.minutesAgo', { count: diffMin });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr} giờ trước`;
+  if (diffHr < 24) return t('notifications.hoursAgo', { count: diffHr });
   const diffDay = Math.floor(diffHr / 24);
-  if (diffDay === 1) return 'Hôm qua';
-  if (diffDay < 7) return `${diffDay} ngày trước`;
-  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  if (diffDay === 1) return t('notifications.yesterday');
+  if (diffDay < 7) return t('notifications.daysAgo', { count: diffDay });
+  return formatLocaleDate(date, locale);
 }
 
 export function NotificationsScreen({ showBack = true }: { showBack?: boolean } = {}) {
   const theme = useTheme();
   const router = useRouter();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
 
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -254,38 +306,15 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
       if (activeFilter === 'all') return true;
       if (activeFilter === 'unread') return !notif.readAt;
 
-      const text = `${notif.title || ''} ${notif.body || ''} ${notif.type || ''}`.toLowerCase();
+      const category = classifyNotificationCategory(notif);
       if (activeFilter === 'loan') {
-        return (
-          text.includes('khoản vay') ||
-          text.includes('vay vốn') ||
-          text.includes('giải ngân') ||
-          text.includes('hồ sơ') ||
-          text.includes('hợp đồng') ||
-          text.includes('duyệt') ||
-          text.includes('loan')
-        );
+        return category === 'loan';
       }
       if (activeFilter === 'transaction') {
-        return (
-          text.includes('thanh toán') ||
-          text.includes('giao dịch') ||
-          text.includes('chuyển tiền') ||
-          text.includes('nạp tiền') ||
-          text.includes('rút tiền') ||
-          text.includes('trả nợ')
-        );
+        return category === 'transaction';
       }
       if (activeFilter === 'system') {
-        return (
-          text.includes('ekyc') ||
-          text.includes('bảo mật') ||
-          text.includes('smart otp') ||
-          text.includes('mật khẩu') ||
-          text.includes('tín dụng') ||
-          text.includes('cảnh báo') ||
-          text.includes('đăng nhập')
-        );
+        return category === 'security' || category === 'credit' || category === 'alert' || category === 'system';
       }
       return true;
     });
@@ -296,35 +325,12 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     let transaction = 0;
     let system = 0;
     for (const notif of notifications) {
-      const text = `${notif.title || ''} ${notif.body || ''} ${notif.type || ''}`.toLowerCase();
-      if (
-        text.includes('khoản vay') ||
-        text.includes('vay vốn') ||
-        text.includes('giải ngân') ||
-        text.includes('hồ sơ') ||
-        text.includes('hợp đồng') ||
-        text.includes('duyệt') ||
-        text.includes('loan')
-      ) {
+      const category = classifyNotificationCategory(notif);
+      if (category === 'loan') {
         loan++;
-      } else if (
-        text.includes('thanh toán') ||
-        text.includes('giao dịch') ||
-        text.includes('chuyển tiền') ||
-        text.includes('nạp tiền') ||
-        text.includes('rút tiền') ||
-        text.includes('trả nợ')
-      ) {
+      } else if (category === 'transaction') {
         transaction++;
-      } else if (
-        text.includes('ekyc') ||
-        text.includes('bảo mật') ||
-        text.includes('smart otp') ||
-        text.includes('mật khẩu') ||
-        text.includes('tín dụng') ||
-        text.includes('cảnh báo') ||
-        text.includes('đăng nhập')
-      ) {
+      } else {
         system++;
       }
     }
@@ -340,7 +346,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
   ];
 
   const renderItem = ({ item, index }: { item: ApiNotification; index: number }) => {
-    const meta = getNotificationMeta(item, theme);
+    const meta = getNotificationMeta(item, theme, t);
     const IconComponent = meta.icon;
     const isUnread = !item.readAt;
     const isLast = index === filteredNotifications.length - 1;
@@ -386,7 +392,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
               </View>
 
               <AppText style={[styles.itemTime, { color: theme.mutedForeground, flexShrink: 0 }]}>
-                {formatRelativeTime(item.createdAt)}
+                {formatRelativeTime(item.createdAt, locale, t)}
               </AppText>
             </View>
 
@@ -475,14 +481,14 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         <View style={styles.centerBox}>
           <IosSpokesSpinner color={theme.primary} size={36} />
           <AppText style={[styles.loadingText, { color: theme.mutedForeground }]}>
-            Đang tải thông báo...
+            {t('notifications.loading')}
           </AppText>
         </View>
       ) : error ? (
         <View style={styles.centerBox}>
           <AlertCircle color="#EF4444" size={48} />
           <AppText style={[styles.errorTitle, { color: theme.foreground }]}>
-            Không thể tải thông báo
+            {t('notifications.loadError')}
           </AppText>
           <AppText style={[styles.errorSubtitle, { color: theme.mutedForeground }]}>
             {error}
@@ -492,7 +498,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
             onPress={() => fetchNotifications(true)}
             style={[styles.retryButton, { backgroundColor: theme.primary }]}
           >
-            <AppText style={styles.retryButtonText}>Thử lại</AppText>
+            <AppText style={styles.retryButtonText}>{t('ui.common.retry')}</AppText>
           </TouchableOpacity>
         </View>
       ) : (
@@ -522,14 +528,10 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
                 <BellOff color={theme.primary} size={40} strokeWidth={1.8} />
               </View>
               <AppText style={[styles.emptyTitle, { color: theme.foreground }]}>
-                {activeFilter === 'unread'
-                  ? 'Tuyệt vời! Không có thông báo chưa đọc'
-                  : 'Hộp thư thông báo trống'}
+                {t('notifications.emptyTitle')}
               </AppText>
               <AppText style={[styles.emptySubtitle, { color: theme.mutedForeground }]}>
-                {activeFilter === 'unread'
-                  ? 'Bạn đã xem toàn bộ thông báo trong hệ thống.'
-                  : 'Các thông báo về khoản vay, giao dịch và hệ thống sẽ xuất hiện tại đây.'}
+                {t('notifications.emptyMessage')}
               </AppText>
             </View>
           }
@@ -541,6 +543,8 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         notification={selectedNotification}
         onClose={() => setSelectedNotification(null)}
         theme={theme}
+        locale={locale}
+        t={t}
       />
     </View>
   );
@@ -551,17 +555,21 @@ function NotificationDetailModal({
   notification,
   onClose,
   theme,
+  locale,
+  t,
 }: {
   isVisible: boolean;
   notification: ApiNotification | null;
   onClose: () => void;
   theme: any;
+  locale: Locale;
+  t: Translate;
 }) {
   const router = useRouter();
 
   if (!notification) return null;
 
-  const meta = getNotificationMeta(notification, theme);
+  const meta = getNotificationMeta(notification, theme, t);
   const IconComponent = meta.icon;
 
   const handleAction = () => {
@@ -634,7 +642,7 @@ function NotificationDetailModal({
             <View style={styles.modalTimeBox}>
               <Clock color={theme.mutedForeground} size={12} />
               <AppText style={[styles.modalTimeText, { color: theme.mutedForeground }]}>
-                {new Date(notification.createdAt).toLocaleString('vi-VN')}
+                {formatLocaleDateTime(notification.createdAt, locale)}
               </AppText>
             </View>
           </View>
@@ -657,7 +665,7 @@ function NotificationDetailModal({
                 style={[styles.modalPrimaryBtn, { backgroundColor: theme.primary }]}
               >
                 <AppText style={styles.modalPrimaryBtnText}>
-                  {meta.targetLabel || 'Xem chi tiết'}
+                  {meta.targetLabel || t('notifications.viewNow')}
                 </AppText>
                 <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.2} />
               </TouchableOpacity>
@@ -672,7 +680,7 @@ function NotificationDetailModal({
               ]}
             >
               <AppText style={[styles.modalSecondaryBtnText, { color: theme.foreground }]}>
-                Đóng
+                {t('notifications.close')}
               </AppText>
             </TouchableOpacity>
           </View>

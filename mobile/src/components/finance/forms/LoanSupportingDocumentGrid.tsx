@@ -65,7 +65,7 @@ export function LoanSupportingDocumentGrid({
         <TouchableOpacity
           key="add-supporting-document"
           accessibilityRole="button"
-          accessibilityLabel={t('finance.loanApply.form.supportingDocumentsAdd' as any)}
+          accessibilityLabel={t('finance.loanApply.form.supportingDocumentsAdd')}
           activeOpacity={0.8}
           onPress={onAdd}
           style={[
@@ -76,7 +76,7 @@ export function LoanSupportingDocumentGrid({
         >
           <Plus color={theme.primary} size={30} strokeWidth={1.8} />
           <AppText style={[{ color: theme.primary }, styles.addButtonText]}>
-            {t('finance.loanApply.form.supportingDocumentsAdd' as any)}
+            {t('finance.loanApply.form.supportingDocumentsAdd')}
           </AppText>
         </TouchableOpacity>
       );
@@ -93,7 +93,7 @@ export function LoanSupportingDocumentGrid({
           ]}
         >
           <AppText style={[{ color: theme.mutedForeground }, styles.emptySlotText]}>
-            {t('finance.loanApply.form.supportingDocumentsSlot' as any)} {item.index + 1}
+          {t('finance.loanApply.form.supportingDocumentsSlot')} {item.index + 1}
           </AppText>
         </View>
       );
@@ -138,7 +138,7 @@ export function LoanSupportingDocumentGrid({
           ) : null}
         </View>
         <TouchableOpacity
-          accessibilityLabel={t('finance.loanApply.form.supportingDocumentsRemove' as any)}
+          accessibilityLabel={t('finance.loanApply.form.supportingDocumentsRemove')}
           hitSlop={6}
           onPress={() => onRemove(document.localId)}
           style={[styles.removeButton, { backgroundColor: theme.destructive }]}
@@ -148,7 +148,7 @@ export function LoanSupportingDocumentGrid({
         {isFailed ? (
           <View style={[styles.failedOverlay, { backgroundColor: theme.destructive }]}>
             <AppText color="background" numberOfLines={1} style={styles.failedText}>
-              {t('finance.loanApply.form.supportingDocumentsFailed' as any)}
+              {t('finance.loanApply.form.supportingDocumentsFailed')}
             </AppText>
           </View>
         ) : null}
@@ -159,10 +159,10 @@ export function LoanSupportingDocumentGrid({
   return (
     <View style={styles.container}>
       <AppText style={[styles.title, { color: theme.foreground }]}>
-        {t('finance.loanApply.form.supportingDocumentsTitle' as any)}
+        {t('finance.loanApply.form.supportingDocumentsTitle')}
       </AppText>
       <AppText color="mutedForeground" style={styles.subtitle} variant="caption">
-        {t('finance.loanApply.form.supportingDocumentsSubtitle' as any)}
+        {t('finance.loanApply.form.supportingDocumentsSubtitle')}
       </AppText>
 
       <View onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)} style={styles.grid}>
@@ -174,7 +174,7 @@ export function LoanSupportingDocumentGrid({
       </View>
 
       <AppText color="mutedForeground" style={styles.formatsText} variant="caption">
-        {t('finance.loanApply.form.supportingDocumentsFormats' as any)}
+        {t('finance.loanApply.form.supportingDocumentsFormats')}
       </AppText>
     </View>
   );

@@ -12,7 +12,7 @@ import { formatVnd } from '@/features/finance/utils/formatters';
 export function CreditScoreInfoScreen() {
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { data } = useCreditScore();
   const router = useRouter();
 
@@ -58,7 +58,7 @@ export function CreditScoreInfoScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <AppText style={{ fontSize: 15, fontWeight: '700' }} variant="bodyStrong">
-                  {t('creditScore.bands' as any)}
+                  {t('creditScore.bands')}
                 </AppText>
                 <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
                   Các mốc điểm và xếp loại tương ứng
@@ -114,7 +114,7 @@ export function CreditScoreInfoScreen() {
                         fontWeight: isCurrentBand ? '600' : '400',
                       }}
                     >
-                      Hạn mức: {band.maxLoanAmount != null ? formatVnd(band.maxLoanAmount) : '...'}
+                      Hạn mức: {band.maxLoanAmount != null ? formatVnd(band.maxLoanAmount, locale) : '...'}
                     </AppText>
                   </View>
                 </View>
@@ -150,7 +150,7 @@ export function CreditScoreInfoScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <AppText style={{ fontSize: 15, fontWeight: '700' }} variant="bodyStrong">
-                  {t('creditScore.howUsed' as any)}
+                  {t('creditScore.howUsed')}
                 </AppText>
                 <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
                   Nguyên tắc và ý nghĩa
@@ -161,7 +161,7 @@ export function CreditScoreInfoScreen() {
 
           <View style={{ gap: 12 }}>
             <AppText color="mutedForeground" style={{ lineHeight: 22, fontSize: 13.5 }}>
-              {t('creditScore.explanation' as any)}
+              {t('creditScore.explanation')}
             </AppText>
             
             <View
@@ -175,7 +175,7 @@ export function CreditScoreInfoScreen() {
               }}
             >
               <AppText color="primary" variant="caption" style={{ fontStyle: 'italic', fontWeight: '500', lineHeight: 18 }}>
-                {t('creditScore.disclaimer' as any)}
+                {t('creditScore.disclaimer')}
               </AppText>
             </View>
           </View>
