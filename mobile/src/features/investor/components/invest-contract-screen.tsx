@@ -7,19 +7,22 @@ import { CircleCheck, FileText, Landmark, LockKeyhole, ShieldCheck } from 'lucid
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
-import { StyledCard, StyledRow } from '@/features/finance/components/premium-ui';
 import {
   apiErrorMessage,
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
+import { useI18n } from '@/i18n/i18n-provider';
 
 /** Read-only receipt for the persisted investor acceptance evidence. */
 export function InvestContractScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
   const { loanId, investmentId, quantity: quantityParam, amount: amountParam } =
     useLocalSearchParams<{
       loanId?: string;
@@ -53,7 +56,7 @@ export function InvestContractScreen() {
   const resolvedLoanId = persistedInvestment?.loanId || loanId;
 
   const amount = Number(persistedInvestment?.amount ?? investmentAmount);
-  const purpose = currentLoan?.purpose || '—';
+  const purpose = currentLoan?.purpose || t('ui.common.unknown');
   const totalLoanPrincipal = currentLoan ? Number(currentLoan.amount) : 0;
   const annualRate = currentLoan ? Number(currentLoan.annualInterestRate) : 0;
   const termMonths = currentLoan?.termMonths ?? 0;
@@ -104,76 +107,128 @@ export function InvestContractScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
         onBack={() => router.back()}
-        subtitle="Bằng chứng chấp thuận được lưu sau giao dịch thành công"
-        title="Xác nhận đầu tư"
+        subtitle={t('ui.investor.acceptanceSubtitle')}
+        title={t('ui.investor.confirmationTitle')}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          <StyledCard icon={<Landmark color={theme.primary} size={22} />} title="Thông tin khoản đầu tư">
-            <StyledRow label="Vốn đầu tư" value={formatVnd(amount)} />
-            <StyledRow label="Mục đích vay" value={purpose} />
-            <StyledRow label="Quy mô" value={`${quantity} phần`} />
-            <StyledRow label="Kỳ hạn" value={`${termMonths} tháng`} />
-            <StyledRow label="Lãi suất năm" value={`${annualRate.toFixed(1)}%`} />
-            <StyledRow label="Thu nhập hàng tháng" value={formatVnd(monthlyIncome)} />
-            <StyledRow isLast label="Tổng lợi nhuận dự kiến" value={`+${formatVnd(totalProfit)}`} />
-          </StyledCard>
-
-          <StyledCard
-            icon={accepted
-              ? <CircleCheck color={theme.success} size={22} />
-              : <LockKeyhole color={theme.warning} size={22} />}
-            subtitle="Một khoản đầu tư tương ứng với một acceptance evidence riêng"
-            title={accepted ? 'Đã xác nhận đầu tư' : 'Đang đồng bộ bằng chứng'}
-          >
-            <View style={styles.evidenceBox}>
-              <ShieldCheck color={theme.primary} size={18} />
-              <View style={{ flex: 1, gap: 3 }}>
-                <AppText style={styles.evidenceTitle} variant="bodyStrong">
-                  Xác nhận bằng Smart OTP
-                </AppText>
-                <AppText color="mutedForeground" style={styles.evidenceText} variant="caption">
-                  Chấp thuận chỉ hợp lệ khi Smart OTP được xác minh và giao dịch chuyển tiền vào tài khoản quyết toán đã hoàn tất.
-                </AppText>
-              </View>
+        <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+          <View style={styles.sectionHeader}>
+            <View style={[styles.iconBox, { backgroundColor: `${theme.primary}15` }]}>
+              <Landmark color={theme.primary} size={16} />
             </View>
+            <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+              {t('ui.investor.contractInfo')}
+            </AppText>
+          </View>
 
+          <View style={styles.rowsList}>
+            <View style={styles.row}>
+              <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.contributedAmount')}</AppText>
+              <AppText style={[styles.rowVal, { color: theme.primary, fontWeight: '700' }]}>{formatVnd(amount, locale)}</AppText>
+            </View>
+            <View style={styles.row}>
+              <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.loan.purpose')}</AppText>
+              <AppText style={[styles.rowVal, { color: theme.foreground }]}>{purpose}</AppText>
+            </View>
+            <View style={styles.row}>
+              <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.scale')}</AppText>
+              <AppText style={[styles.rowVal, { color: theme.foreground }]}>{`${quantity} ${t('ui.investor.shares', { quantity: '', percentage: '' }).replace(/\s*\(.*\)/, '').trim()}`}</AppText>
+            </View>
+            <View style={styles.row}>
+              <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.common.term')}</AppText>
+              <AppText style={[styles.rowVal, { color: theme.foreground }]}>{`${termMonths} ${t('ui.common.months')}`}</AppText>
+            </View>
+            <View style={styles.row}>
+              <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.annualRateLabel')}</AppText>
+              <AppText style={[styles.rowVal, { color: '#F59E0B', fontWeight: '700' }]}>{t('ui.investor.annualRate', { rate: annualRate.toFixed(1) })}</AppText>
+            </View>
+            <View style={styles.row}>
+              <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.monthlyIncome')}</AppText>
+              <AppText style={[styles.rowVal, { color: theme.foreground }]}>{formatVnd(monthlyIncome, locale)}</AppText>
+            </View>
+            <View style={styles.row}>
+              <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.estimatedProfit', { rate: '' }).replace(/\s*\(.*\)/, '')}</AppText>
+              <AppText style={[styles.rowVal, { color: '#10B981', fontWeight: '700' }]}>+{`${formatVnd(totalProfit, locale)}`}</AppText>
+            </View>
+          </View>
+        </View>
+
+        <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+          <View style={styles.sectionHeader}>
+            <View style={[styles.iconBox, { backgroundColor: accepted ? '#10B98115' : '#F59E0B15' }]}>
+              {accepted ? (
+                <CircleCheck color="#10B981" size={16} />
+              ) : (
+                <LockKeyhole color="#F59E0B" size={16} />
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                {accepted ? t('ui.investor.acceptanceSaved') : t('ui.investor.acceptancePending')}
+              </AppText>
+              <AppText color="mutedForeground" style={styles.sectionSubtitle}>
+                {t('ui.investor.acceptanceSubtitle')}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={[styles.evidenceBox, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}25` }]}>
+            <ShieldCheck color={theme.primary} size={16} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText style={[styles.evidenceTitle, { color: theme.foreground }]}>
+                {t('ui.investor.acceptanceEvidence')}
+              </AppText>
+              <AppText color="mutedForeground" style={styles.evidenceText}>
+                {t('ui.investor.acceptanceRule')}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.rowsList}>
             {acceptedAt ? (
-              <StyledRow label="Thời gian chấp thuận" value={new Date(acceptedAt).toLocaleString('vi-VN')} />
+              <View style={styles.row}>
+                <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.acceptanceTime')}</AppText>
+                <AppText style={[styles.rowVal, { color: theme.foreground }]}>{formatLocaleDateTime(acceptedAt, locale)}</AppText>
+              </View>
             ) : null}
             {acceptanceId ? (
-              <StyledRow isLast label="Mã bằng chứng" value={acceptanceId} />
-            ) : null}
-
-            {resourceError ? (
-              <View style={[styles.errorBox, { backgroundColor: `${theme.destructive}15` }]}>
-                <AppText color="destructive" style={{ fontSize: 11.5 }} variant="caption">
-                  {apiErrorMessage(resourceError)}
-                </AppText>
+              <View style={styles.row}>
+                <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.evidenceCode')}</AppText>
+                <AppText style={[styles.rowVal, { color: theme.foreground }]}>{acceptanceId}</AppText>
               </View>
             ) : null}
+          </View>
 
+          {resourceError ? (
+            <View style={[styles.errorBox, { backgroundColor: `${theme.destructive}15` }]}>
+              <AppText color="destructive" style={{ fontSize: 11.5 }}>
+                {apiErrorMessage(resourceError)}
+              </AppText>
+            </View>
+          ) : null}
+
+          <View style={styles.buttonsCol}>
             <AppButton
               onPress={viewFinalAgreement}
-              style={styles.secondaryButton}
+              style={{ ...styles.secondaryButton, borderColor: theme.primary }}
               textStyle={{ color: theme.primary, fontSize: 12.5 }}
             >
-              Xem hợp đồng cuối cùng
+              {t('ui.investor.finalContract')}
             </AppButton>
             {accepted ? (
               <AppButton
                 onPress={() => router.replace('/portfolio')}
-                style={{ height: 44, minHeight: 44 }}
+                style={{ height: 44, minHeight: 44, borderRadius: 10 }}
                 textStyle={{ fontSize: 12.5 }}
               >
-                Xem danh mục đầu tư
+                {t('ui.investor.portfolio')}
               </AppButton>
             ) : null}
-          </StyledCard>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -182,27 +237,73 @@ export function InvestContractScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { alignItems: 'center', paddingBottom: 36, paddingHorizontal: 12, paddingTop: 10 },
-  content: { gap: 12, maxWidth: 440, width: '100%' },
+  scrollContent: { paddingBottom: 36 },
+  section: {
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  iconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  sectionSubtitle: {
+    fontSize: 10.5,
+    marginTop: 1,
+  },
+  rowsList: {
+    gap: 8,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 3,
+  },
+  rowLabel: {
+    fontSize: 11.5,
+  },
+  rowVal: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'right',
+  },
   evidenceBox: {
     alignItems: 'flex-start',
-    backgroundColor: '#2563EB12',
-    borderColor: '#2563EB35',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 9,
     padding: 11,
+    marginTop: 4,
   },
-  evidenceTitle: { fontSize: 12.5, fontWeight: '700' },
-  evidenceText: { fontSize: 11, lineHeight: 15 },
+  evidenceTitle: { fontSize: 12, fontWeight: '700' },
+  evidenceText: { fontSize: 10.5, lineHeight: 15 },
   secondaryButton: {
     backgroundColor: 'transparent',
-    borderColor: '#2563EB',
     borderWidth: 1,
     elevation: 0,
-    height: 38,
-    minHeight: 38,
+    height: 44,
+    minHeight: 44,
+    borderRadius: 10,
   },
-  errorBox: { borderRadius: 10, marginTop: 8, padding: 10 },
+  buttonsCol: {
+    gap: 10,
+    marginTop: 6,
+  },
+  errorBox: { borderRadius: 10, marginTop: 4, padding: 10 },
 });

@@ -33,12 +33,16 @@ import {
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
+import { useI18n } from '@/i18n/i18n-provider';
 
 export function InvestmentDetailScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [contractModalVisible, setContractModalVisible] = useState(false);
@@ -62,18 +66,18 @@ export function InvestmentDetailScreen() {
   const repayments = investment?.repayments ?? [];
   const loanAmount = Number(investment?.loan?.amount);
   const loanAmountText = Number.isSafeInteger(loanAmount) && loanAmount > 0
-    ? formatVnd(loanAmount)
-    : amount === null
-      ? '—'
-      : formatVnd(amount);
+    ? formatVnd(loanAmount, locale)
+      : amount === null
+      ? t('ui.common.unknown')
+      : formatVnd(amount, locale);
 
   const contractNo = investment?.referenceCode || (investment?.id ? `IV-${investment.id.slice(-6).toUpperCase()}` : '');
   const loanNo = investment?.loan?.referenceCode || (investment?.loanId ? `#${investment.loanId.slice(-4).toUpperCase()}` : '—');
-  const borrowerName = investment?.loan?.borrowerName || '—';
-  const purpose = investment?.loan?.purpose || '—';
+  const borrowerName = investment?.loan?.borrowerName || t('ui.common.unknown');
+  const purpose = investment?.loan?.purpose || t('ui.common.unknown');
   const signedDate = investment?.signedAt || investment?.createdAt
-    ? new Date(investment.signedAt || investment.createdAt!).toLocaleDateString('vi-VN')
-    : 'Mới tạo';
+    ? formatLocaleDate(investment.signedAt || investment.createdAt, locale)
+    : t('ui.investor.newlyCreated');
 
   const viewFinalAgreement = () => {
     if (!investment?.loanId) return;
@@ -92,24 +96,24 @@ export function InvestmentDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={() => router.back()}
-        subtitle={`Mã hợp đồng: ${contractNo || id}`}
-        title="Chi tiết hợp đồng đầu tư"
+        subtitle={t('ui.investor.contractCodeSubtitle', { code: contractNo || id })}
+        title={t('ui.investor.contractDetailTitle')}
       />
 
       {resource.loading ? (
         <View style={styles.centerBox}>
           <AppText color="mutedForeground" style={{ fontSize: 13 }}>
-            Đang tải thông tin hợp đồng...
+            {t('ui.investor.loadingContract')}
           </AppText>
         </View>
       ) : resource.error ? (
         <View style={styles.centerBox}>
           <AppText style={{ color: '#EF4444', fontSize: 13, fontWeight: '600' }}>
-            Không thể tải thông tin hợp đồng
+            {t('ui.investor.contractLoadError')}
           </AppText>
           <AppText color="mutedForeground" style={{ fontSize: 11, marginTop: 4 }}>
             {apiErrorMessage(resource.error)}
@@ -120,7 +124,7 @@ export function InvestmentDetailScreen() {
           >
             <RefreshCw color="#FFFFFF" size={13} />
             <AppText style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
-              Thử lại
+              {t('ui.common.retry')}
             </AppText>
           </TouchableOpacity>
         </View>
@@ -128,33 +132,33 @@ export function InvestmentDetailScreen() {
         <View style={styles.centerBox}>
           <FileText color={theme.mutedForeground} size={40} />
           <AppText style={{ color: theme.foreground, fontSize: 14, fontWeight: '700', marginTop: 12 }}>
-            Không tìm thấy hợp đồng
+            {t('ui.investor.contractNotFound')}
           </AppText>
           <AppText color="mutedForeground" style={{ fontSize: 11.5, textAlign: 'center', marginTop: 4 }}>
-            Khoản đầu tư này không tồn tại hoặc đã được chuyển giao.
+            {t('ui.investor.contractNotFoundMessage')}
           </AppText>
           <TouchableOpacity
             onPress={() => router.replace('/portfolio')}
             style={[styles.retryBtn, { backgroundColor: theme.primary, marginTop: 16 }]}
           >
             <AppText style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
-              Quay lại danh mục
+              {t('ui.investor.backToPortfolio')}
             </AppText>
           </TouchableOpacity>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={[styles.mainCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.mainCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.contractCodeBadgeRow}>
               <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
                 <FileText color={theme.primary} size={15} />
               </View>
               <View style={{ flex: 1 }}>
                 <AppText style={[styles.contractCodeTitle, { color: theme.foreground }]}>
-                  Hợp đồng {contractNo}
+                  {t('ui.investor.contractTitle', { code: contractNo })}
                 </AppText>
                 <AppText color="mutedForeground" style={{ fontSize: 10 }}>
-                  Khoản vay liên kết: {loanNo}
+                  {t('ui.investor.linkedLoan', { code: loanNo })}
                 </AppText>
               </View>
 
@@ -170,161 +174,161 @@ export function InvestmentDetailScreen() {
 
             <View style={styles.amountDisplaySection}>
               <AppText color="mutedForeground" style={styles.amountSmallLabel}>
-                SỐ TIỀN ĐẦU TƯ
+                {t('ui.investor.investedAmount')}
               </AppText>
               <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
-                {amount === null ? '—' : formatVnd(amount)}
+                {amount === null ? '—' : formatVnd(amount, locale)}
               </AppText>
             </View>
 
             <View style={[styles.metricsStrip, { backgroundColor: theme.input, borderColor: theme.border }]}>
               <View style={styles.metricCol}>
-                <AppText color="mutedForeground" style={styles.metricLabel}>LÃI SUẤT</AppText>
-                <AppText style={[styles.metricVal, { color: '#F59E0B' }]}>{rate === null ? '—' : `${rate.toFixed(1)}%/năm`}</AppText>
+                <AppText color="mutedForeground" style={styles.metricLabel}>{t('ui.investor.interestRate')}</AppText>
+                <AppText style={[styles.metricVal, { color: '#F59E0B' }]}>{rate === null ? t('ui.common.unknown') : t('ui.investor.annualRate', { rate: rate.toFixed(1) })}</AppText>
               </View>
               <View style={[styles.metricSep, { backgroundColor: `${theme.border}70` }]} />
               <View style={styles.metricCol}>
-                <AppText color="mutedForeground" style={styles.metricLabel}>KỲ HẠN</AppText>
-                <AppText style={[styles.metricVal, { color: theme.foreground }]}>{termMonths === null ? '—' : `${termMonths} tháng`}</AppText>
+                <AppText color="mutedForeground" style={styles.metricLabel}>{t('ui.investor.term')}</AppText>
+                <AppText style={[styles.metricVal, { color: theme.foreground }]}>{termMonths === null ? t('ui.common.unknown') : `${termMonths} ${t('ui.common.months')}`}</AppText>
               </View>
               <View style={[styles.metricSep, { backgroundColor: `${theme.border}70` }]} />
               <View style={styles.metricCol}>
-                <AppText color="mutedForeground" style={styles.metricLabel}>LÃI ĐÃ NHẬN</AppText>
-                <AppText style={[styles.metricVal, { color: '#10B981' }]}>+{formatVnd(interestReceived)}</AppText>
+                <AppText color="mutedForeground" style={styles.metricLabel}>{t('ui.investor.interestReceived').toUpperCase()}</AppText>
+                <AppText style={[styles.metricVal, { color: '#10B981' }]}>+{formatVnd(interestReceived, locale)}</AppText>
               </View>
             </View>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.iconWrap, { backgroundColor: '#10B98118' }]}>
                 <TrendingUp color="#10B981" size={15} />
               </View>
               <AppText style={[styles.cardTitle, { color: theme.foreground }]}>
-                Dòng tiền thực tế đã nhận
+                {t('ui.investor.actualCashflow')}
               </AppText>
             </View>
 
             <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
 
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Gốc đầu tư ban đầu:</AppText>
-              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{amount === null ? '—' : formatVnd(amount)}</AppText>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.initialPrincipal')}</AppText>
+                <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{amount === null ? '—' : formatVnd(amount, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Gốc đã thu hồi:</AppText>
-              <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(principalReturned)}</AppText>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.principalReturned')}</AppText>
+                <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(principalReturned, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Lãi đã nhận:</AppText>
-              <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(interestReceived)}</AppText>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.interestReceived')}</AppText>
+                <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(interestReceived, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Tổng đã nhận:</AppText>
-              <AppText style={[styles.cashflowVal, { color: theme.primary, fontWeight: '800' }]}>{formatVnd(totalReceived)}</AppText>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.totalReceived')}</AppText>
+                <AppText style={[styles.cashflowVal, { color: theme.primary, fontWeight: '800' }]}>{formatVnd(totalReceived, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Gốc còn phải thu:</AppText>
-              <AppText style={[styles.cashflowVal, { color: '#F59E0B', fontWeight: '700' }]}>{formatVnd(outstandingPrincipal)}</AppText>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.outstandingPrincipal')}</AppText>
+                <AppText style={[styles.cashflowVal, { color: '#F59E0B', fontWeight: '700' }]}>{formatVnd(outstandingPrincipal, locale)}</AppText>
             </View>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
                 <Clock color={theme.primary} size={15} />
               </View>
-              <AppText style={[styles.cardTitle, { color: theme.foreground }]}>Lịch sử trả nợ</AppText>
+              <AppText style={[styles.cardTitle, { color: theme.foreground }]}>{t('ui.investor.repaymentHistory')}</AppText>
             </View>
 
             <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
             {repayments.length === 0 ? (
               <AppText color="mutedForeground" style={styles.cashflowLabel}>
-                Chưa có khoản trả nợ đã được phân bổ.
+                {t('ui.investor.noRepayment')}
               </AppText>
             ) : (
               repayments.map((repayment) => (
                 <View key={repayment.id} style={styles.repaymentRow}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText style={[styles.repaymentDate, { color: theme.foreground }]}>
-                      {new Date(repayment.completedAt || repayment.createdAt).toLocaleDateString('vi-VN')}
+                      {formatLocaleDate(repayment.completedAt || repayment.createdAt, locale)}
                     </AppText>
                     <AppText color="mutedForeground" style={styles.repaymentBreakdown}>
-                      Gốc {formatVnd(repayment.principalAmount)} · Lãi {formatVnd(repayment.interestAmount)}
+                      {t('ui.investor.principalShort', { amount: formatVnd(repayment.principalAmount, locale) })} · {t('ui.investor.interestShort', { amount: formatVnd(repayment.interestAmount, locale) })}
                     </AppText>
                   </View>
                   <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '800' }]}>
-                    +{formatVnd(repayment.totalAmount)}
+                    +{formatVnd(repayment.totalAmount, locale)}
                   </AppText>
                 </View>
               ))
             )}
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
                 <UserRound color={theme.primary} size={15} />
               </View>
               <AppText style={[styles.cardTitle, { color: theme.foreground }]}>
-                Thông tin người vay & Mục đích
+                {t('ui.investor.borrowerAndPurpose')}
               </AppText>
             </View>
 
             <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
 
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Mục đích vay:</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.purpose')}:</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground, fontWeight: '700' }]}>{purpose}</AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Họ tên người vay:</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.borrowerName')}</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{borrowerName}</AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Xác thực định danh:</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.identityStatus')}</AppText>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <ShieldCheck color="#10B981" size={13} />
-                <AppText style={{ color: '#10B981', fontSize: 11, fontWeight: '600' }}>eKYC Đã thẩm định</AppText>
+                <AppText style={{ color: '#10B981', fontSize: 11, fontWeight: '600' }}>{t('ui.investor.verifiedEkyc')}</AppText>
               </View>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Quy mô khoản vay:</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.loanSize')}</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>
                 {loanAmountText}
               </AppText>
             </View>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.iconWrap, { backgroundColor: '#8B5CF618' }]}>
                 <ShieldCheck color="#8B5CF6" size={15} />
               </View>
               <AppText style={[styles.cardTitle, { color: theme.foreground }]}>
-                Pháp lý & Cam kết bảo vệ
+                {t('ui.investor.legalProtection')}
               </AppText>
             </View>
 
             <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
 
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Phương thức ký kết:</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.signatureMethod')}</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>
                 {investment.signatureMethod === 'SMART_OTP'
-                  ? 'Xác nhận bằng Smart OTP'
+                  ? t('ui.investor.signatureSmartOtp')
                   : investment.signatureMethod === 'SMART_CA'
-                    ? 'VNPT SmartCA'
-                    : 'Chữ ký điện tử'}
+                    ? t('ui.investor.signatureSmartCa')
+                    : t('ui.investor.signatureElectronic')}
               </AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Ngày kích hoạt:</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.activationDate')}</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{signedDate}</AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>Hiệu lực pháp lý:</AppText>
-              <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>Đang có hiệu lực</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.legalValidity')}</AppText>
+            <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>{t('ui.investor.contractActive')}</AppText>
             </View>
 
             <TouchableOpacity
@@ -334,7 +338,7 @@ export function InvestmentDetailScreen() {
             >
               <FileText color={theme.primary} size={14} />
               <AppText style={[styles.viewContractBtnText, { color: theme.primary }]}>
-                Xem toàn văn hợp đồng điện tử
+                {t('ui.investor.viewElectronicContract')}
               </AppText>
             </TouchableOpacity>
           </View>
@@ -353,7 +357,7 @@ export function InvestmentDetailScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                 <FileText color={theme.primary} size={18} />
                 <AppText style={[styles.modalTitle, { color: theme.foreground }]}>
-                  Hợp đồng đầu tư #{contractNo}
+                  {t('ui.investor.contractTitle', { code: contractNo })}
                 </AppText>
               </View>
               <TouchableOpacity onPress={() => setContractModalVisible(false)} style={styles.closeBtn}>
@@ -366,38 +370,39 @@ export function InvestmentDetailScreen() {
                 <View style={[styles.legalBanner, { backgroundColor: '#10B98115', borderColor: '#10B98135' }]}>
                   <ShieldCheck color="#10B981" size={16} />
                   <AppText style={{ color: '#047857', fontSize: 11, flex: 1 }}>
-                    Hợp đồng được lưu trữ an toàn, được mã hóa xác thực điện tử và có giá trị pháp lý đầy đủ.
+                    {t('ui.investor.contractStored')}
                   </AppText>
                 </View>
 
                 <View style={[styles.sectionBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
                   <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
-                    ĐIỀU 1. ĐỐI TƯỢNG HỢP ĐỒNG
+                    {t('ui.investor.articleOne')}
                   </AppText>
                   <AppText color="mutedForeground" style={styles.legalBody}>
-                    Bên Đầu tư đồng ý cung cấp số vốn {amount === null ? '—' : formatVnd(amount)} cho Bên Vay ({borrowerName}) thông qua Nền tảng P2P Lending nhằm phục vụ mục đích &quot;{purpose}&quot;.
+                    {t('ui.investor.articleOneBody', { amount: amount === null ? t('ui.common.unknown') : formatVnd(amount, locale), borrower: borrowerName, purpose })}
                   </AppText>
                 </View>
 
                 <View style={[styles.sectionBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
                   <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
-                    ĐIỀU 2. LÃI SUẤT VÀ KỲ HẠN
+                    {t('ui.investor.articleTwo')}
                   </AppText>
                   <AppText color="mutedForeground" style={styles.legalBody}>
-                    - Lãi suất đầu tư: {rate === null ? '—' : `${rate.toFixed(1)}%/năm`} cố định suốt thời hạn hợp đồng.{'\n'}
-                    - Kỳ hạn đầu tư: {termMonths === null ? '—' : `${termMonths} tháng`} kể từ ngày giải ngân.{'\n'}
-                    - Tổng đã nhận từ các kỳ trả nợ: {formatVnd(totalReceived)}.{'\n'}
-                    - Lãi dự kiến theo lịch (tham khảo): {formatVnd(expectedInterest)}.
+                    {t('ui.investor.articleTwoBody', {
+                      rate: rate === null ? t('ui.common.unknown') : t('ui.investor.annualRate', { rate: rate.toFixed(1) }),
+                      term: termMonths === null ? t('ui.common.unknown') : `${termMonths} ${t('ui.common.months')}`,
+                      received: formatVnd(totalReceived, locale),
+                      interest: formatVnd(expectedInterest, locale),
+                    })}
                   </AppText>
                 </View>
 
                 <View style={[styles.sectionBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
                   <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
-                    ĐIỀU 3. CAM KẾT VÀ BẢO VỆ
+                    {t('ui.investor.articleThree')}
                   </AppText>
                   <AppText color="mutedForeground" style={styles.legalBody}>
-                    - Nền tảng chịu trách nhiệm giám sát, nhắc nợ tự động và đối soát giao dịch hàng tháng.{'\n'}
-                    - Khoản thu hồi gốc và lãi sẽ được tự động cộng vào tài khoản thanh toán của Bên Đầu tư ngay khi Bên Vay hoàn tất nghĩa vụ.
+                    {t('ui.investor.articleThreeBody')}
                   </AppText>
                 </View>
               </View>
@@ -409,7 +414,7 @@ export function InvestmentDetailScreen() {
                 style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
               >
                 <AppText style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                  Đóng
+                  {t('ui.investor.closeContract')}
                 </AppText>
               </TouchableOpacity>
             </View>
@@ -425,10 +430,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     paddingBottom: 36,
-    gap: 12,
+    gap: 0,
   },
   centerBox: {
     flex: 1,
@@ -447,19 +452,16 @@ const styles = StyleSheet.create({
   },
 
   mainCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   contractCodeBadgeRow: {
     flexDirection: 'row',
@@ -467,8 +469,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconWrap: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',

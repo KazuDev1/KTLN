@@ -7,18 +7,15 @@ import { CreditCard, Eye, EyeOff, Info } from 'lucide-react-native';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { apiErrorMessage, financeApi, useFinanceResource, type ApiBankAccount } from '@/features/finance/api/finance.api';
+import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { typography } from '@/theme/tokens';
 
 function accountStatusLabel(status: string, activeLabel: string) {
   return status.toUpperCase() === 'ACTIVE' ? activeLabel : status;
-}
-
-function formatAvailableBalance(value: number) {
-  return `${new Intl.NumberFormat('vi-VN').format(Math.abs(value))} ₫`;
 }
 
 function AccountRow({
@@ -113,7 +110,7 @@ function LinkedAccountCard({
   pulseAnim?: Animated.Value;
 }) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const statusLabel = accountStatusLabel(account.status, t('banking.active'));
   const isAccountActive = account.status.toUpperCase() === 'ACTIVE';
   const accountDisplayNo = getMaskedAccountNo(account);
@@ -271,7 +268,7 @@ function LinkedAccountCard({
               numberOfLines={1}
               style={{ color: theme.primary, fontSize: 24, fontWeight: '800', lineHeight: 30 }}
             >
-              {showBalance ? formatAvailableBalance(account.availableBalance) : '•••••• ₫'}
+              {showBalance ? formatVnd(account.availableBalance, locale) : '•••••• ₫'}
             </AppText>
           )}
         </View>

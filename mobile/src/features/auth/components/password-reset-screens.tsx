@@ -52,19 +52,23 @@ import {
   sanitizePhoneInput,
 } from '@/features/auth/utils/normalize-phone-number';
 import { useAppTheme } from '@/theme/theme-provider';
+import { useI18n } from '@/i18n/i18n-provider';
+import type { TranslationKey } from '@/i18n/types';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
 const TEST_OTP_CODE = '123456';
 
-function resetErrorMessage(error: unknown) {
-  if (!(error instanceof AuthError)) return 'Không thể xử lý yêu cầu. Vui lòng thử lại.';
-  if (error.code === 'INVALID_CREDENTIALS') return 'Số điện thoại chưa đăng ký tài khoản.';
-  if (error.code === 'INVALID_OTP') return 'Mã OTP không chính xác.';
-  if (error.code === 'VALIDATION_ERROR') return 'Thông tin chưa hợp lệ.';
-  if (error.code === 'NETWORK_ERROR') return 'Không thể kết nối máy chủ.';
-  if (error.code === 'REQUEST_TIMEOUT') return 'Kết nối quá thời gian. Thử lại sau.';
-  return error.message || 'Đã có lỗi xảy ra. Vui lòng thử lại.';
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+
+function resetErrorMessage(error: unknown, t: Translate) {
+  if (!(error instanceof AuthError)) return t('ui.auth.requestFailed');
+  if (error.code === 'INVALID_CREDENTIALS') return t('ui.auth.unregisteredPhone');
+  if (error.code === 'INVALID_OTP') return t('ui.auth.invalidOtp');
+  if (error.code === 'VALIDATION_ERROR') return t('ui.auth.invalidInfo');
+  if (error.code === 'NETWORK_ERROR') return t('ui.auth.serverConnection');
+  if (error.code === 'REQUEST_TIMEOUT') return t('ui.auth.requestTimeout');
+  return error.message || t('ui.auth.requestFailed');
 }
 
 function formatCountdown(seconds: number) {
@@ -160,6 +164,7 @@ export function PasswordResetRequestScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { t } = useI18n();
 
   const setResetVerification = usePasswordResetStore((state) => state.setResetVerification);
 
@@ -225,7 +230,7 @@ export function PasswordResetRequestScreen() {
       timerWidthAnim.setValue(1);
       toast.showSuccess({ message: 'Mã xác thực OTP mới đã được gửi.' });
     } catch (error) {
-      form.setError('root', { message: resetErrorMessage(error) });
+      form.setError('root', { message: resetErrorMessage(error, t) });
     } finally {
       setIsSendingOtp(false);
     }
@@ -239,7 +244,7 @@ export function PasswordResetRequestScreen() {
       // Chuyển sang Bước 2 (Màn hình 2): Đặt lại mật khẩu mới
       router.push('/reset-password');
     } catch (error) {
-      form.setError('root', { message: resetErrorMessage(error) });
+      form.setError('root', { message: resetErrorMessage(error, t) });
     }
   }
 
@@ -277,16 +282,16 @@ export function PasswordResetRequestScreen() {
                   >
                     <KeyRound color="#B45309" size={12} strokeWidth={2.4} />
                     <AppText style={[styles.roleBadgeText, { color: '#B45309' }]}>
-                      Khôi phục tài khoản
+                      {t('ui.auth.recoveryAccount')}
                     </AppText>
                   </View>
                   <AppText style={[styles.stepBadge, { color: theme.primaryDark }]}>
-                    Bước 1/2
+                    {t('ui.auth.stepOneOfTwo')}
                   </AppText>
                 </View>
 
                 <View style={styles.titleRow}>
-                  <AppText style={styles.title}>Quên mật khẩu</AppText>
+                  <AppText style={styles.title}>{t('ui.auth.passwordResetTitle')}</AppText>
                 </View>
 
                 <View style={styles.progressBarBackground}>
@@ -299,7 +304,7 @@ export function PasswordResetRequestScreen() {
                 </View>
 
                 <AppText style={styles.subtitle}>
-                  Nhập số điện thoại đã đăng ký và xác thực mã OTP để tiếp tục đổi mật khẩu mới.
+                  {t('ui.auth.recoveryDescription')}
                 </AppText>
               </View>
 
@@ -321,7 +326,7 @@ export function PasswordResetRequestScreen() {
                     <View style={styles.fieldGroup}>
                       <View style={styles.labelRow}>
                         <AppText style={styles.label}>
-                          Số điện thoại đăng ký <AppText style={styles.asterisk}>*</AppText>
+                          {t('ui.auth.registeredPhone')} <AppText style={styles.asterisk}>*</AppText>
                         </AppText>
                         <Pressable
                           accessibilityRole="button"
@@ -345,7 +350,7 @@ export function PasswordResetRequestScreen() {
                                   { color: secondsLeft > 0 ? '#94A3B8' : theme.primaryDark },
                                 ]}
                               >
-                                {secondsLeft > 0 ? `Đã gửi (${secondsLeft}s)` : 'Gửi mã OTP'}
+                                {secondsLeft > 0 ? t('ui.auth.sentCountdown', { seconds: secondsLeft }) : t('ui.auth.otpSend')}
                               </AppText>
                             </View>
                           )}
@@ -484,7 +489,7 @@ export function PasswordResetRequestScreen() {
                     <View style={styles.clockBadge}>
                       <RotateCcw color="#B45309" size={12} strokeWidth={2.4} />
                     </View>
-                    <AppText style={styles.resendPrompt}>Chưa nhận được mã? </AppText>
+              <AppText style={styles.resendPrompt}>{t('ui.auth.resendPrompt')}</AppText>
                   </View>
                   <Pressable
                     accessibilityRole="button"
@@ -494,7 +499,7 @@ export function PasswordResetRequestScreen() {
                     style={styles.resendLinkButton}
                   >
                     <AppText style={[styles.resendLinkText, { color: theme.primaryDark }]}>
-                      Gửi lại mã OTP
+                        {t('ui.auth.resendOtp')}
                     </AppText>
                   </Pressable>
                 </View>
@@ -518,21 +523,21 @@ export function PasswordResetRequestScreen() {
                   {isSubmitting ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
-                    <AppText style={styles.primaryButtonText}>Tiếp tục</AppText>
+                    <AppText style={styles.primaryButtonText}>{t('ui.auth.continue')}</AppText>
                   )}
                 </View>
               </AnimatedPressable>
 
               {/* Back to Login Link */}
               <View style={styles.loginRow}>
-                <AppText style={styles.loginPrompt}>Đã nhớ mật khẩu? </AppText>
+                  <AppText style={styles.loginPrompt}>{t('ui.auth.rememberedPassword')}</AppText>
                 <Pressable
                   accessibilityRole="link"
                   onPress={() => router.replace('/login')}
                   style={styles.linkButton}
                 >
                   <AppText style={[styles.loginLink, { color: theme.primaryDark }]}>
-                    Đăng nhập
+                    {t('ui.auth.loginNow')}
                   </AppText>
                 </Pressable>
               </View>
@@ -552,6 +557,7 @@ export function PasswordResetConfirmScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { t } = useI18n();
 
   const phoneNumber = usePasswordResetStore((state) => state.phoneNumber);
   const otpCode = usePasswordResetStore((state) => state.otpCode);
@@ -593,16 +599,16 @@ export function PasswordResetConfirmScreen() {
           <View style={[styles.fallbackIconCircle, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
             <ShieldAlert color="#EF4444" size={38} strokeWidth={2} />
           </View>
-          <AppText style={styles.fallbackTitle}>Chưa xác thực OTP</AppText>
+          <AppText style={styles.fallbackTitle}>{t('ui.auth.otpNotVerifiedTitle')}</AppText>
           <AppText style={styles.fallbackDesc}>
-            Vui lòng nhập số điện thoại và xác thực mã OTP ở Bước 1 trước khi đặt lại mật khẩu mới.
+            {t('ui.auth.otpNotVerifiedMessage')}
           </AppText>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.replace('/forgot-password')}
             style={[styles.primaryButton, { backgroundColor: theme.primary, marginTop: 20 }]}
           >
-            <AppText style={styles.primaryButtonText}>Quay lại Bước 1</AppText>
+            <AppText style={styles.primaryButtonText}>{t('ui.auth.backToStepOne')}</AppText>
           </Pressable>
         </View>
       </View>
@@ -625,7 +631,7 @@ export function PasswordResetConfirmScreen() {
       Animated.spring(successScale, { friction: 6, toValue: 1, useNativeDriver: true }).start();
       setTimeout(() => router.replace('/login'), 1200);
     } catch (error) {
-      form.setError('root', { message: resetErrorMessage(error) });
+      form.setError('root', { message: resetErrorMessage(error, t) });
     }
   }
 
@@ -636,32 +642,32 @@ export function PasswordResetConfirmScreen() {
   const passwordRules = [
     {
       id: 'length',
-      label: 'Tối thiểu 12 ký tự',
+      label: t('ui.auth.minPassword'),
       passed: password.length >= 12,
     },
     {
       id: 'uppercase',
-      label: 'Chứa ít nhất 1 chữ cái in hoa (A-Z)',
+      label: t('ui.auth.uppercasePassword'),
       passed: /[A-Z]/.test(password),
     },
     {
       id: 'lowercase',
-      label: 'Chứa ít nhất 1 chữ cái in thường (a-z)',
+      label: t('ui.auth.lowercasePassword'),
       passed: /[a-z]/.test(password),
     },
     {
       id: 'number',
-      label: 'Chứa ít nhất 1 chữ số (0-9)',
+      label: t('ui.auth.numberPassword'),
       passed: /[0-9]/.test(password),
     },
     {
       id: 'special',
-      label: 'Chứa ít nhất 1 ký tự đặc biệt (!@#$%^&*)',
+      label: t('ui.auth.specialPassword'),
       passed: /[^A-Za-z0-9]/.test(password),
     },
     {
       id: 'match',
-      label: 'Mật khẩu xác nhận trùng khớp',
+      label: t('ui.auth.matchingPassword'),
       passed: confirmPassword.length > 0 && password === confirmPassword,
     },
   ];
@@ -702,9 +708,9 @@ export function PasswordResetConfirmScreen() {
               >
                 <CheckCircle2 color="#059669" size={48} strokeWidth={2.2} />
               </Animated.View>
-              <AppText style={styles.successTitle}>Đặt lại mật khẩu thành công!</AppText>
+              <AppText style={styles.successTitle}>{t('ui.auth.passwordResetSuccess')}</AppText>
               <AppText style={styles.successSubtitle}>
-                Mật khẩu mới đã được cập nhật. Đang chuyển về trang đăng nhập...
+                {t('ui.auth.resetSuccessMessage')}
               </AppText>
               <ActivityIndicator color={theme.primary} size="small" style={{ marginTop: 20 }} />
             </View>
@@ -722,16 +728,16 @@ export function PasswordResetConfirmScreen() {
                     >
                       <LockKeyhole color="#B45309" size={12} strokeWidth={2.4} />
                       <AppText style={[styles.roleBadgeText, { color: '#B45309' }]}>
-                        Thiết lập mật khẩu mới
+                        {t('ui.auth.newPasswordSetup')}
                       </AppText>
                     </View>
                     <AppText style={[styles.stepBadge, { color: theme.primaryDark }]}>
-                      Bước 2/2
+                      {t('ui.auth.stepTwoOfTwo')}
                     </AppText>
                   </View>
 
                   <View style={styles.titleRow}>
-                    <AppText style={styles.title}>Đặt lại mật khẩu</AppText>
+                    <AppText style={styles.title}>{t('ui.auth.passwordResetTitle')}</AppText>
                   </View>
 
                   <View style={styles.progressBarBackground}>
@@ -744,7 +750,7 @@ export function PasswordResetConfirmScreen() {
                   </View>
 
                   <AppText style={styles.subtitle}>
-                    Mã xác thực OTP đã được thông qua. Hãy nhập mật khẩu mới cho số điện thoại{' '}
+                    {t('ui.auth.otpApprovedPassword')}{' '}
                     <Text style={[styles.phoneHighlight, { color: theme.primaryDark }]}>
                       {maskPhoneNumber(verifiedPhoneNumber)}
                     </Text>
@@ -768,7 +774,7 @@ export function PasswordResetConfirmScreen() {
                     render={({ field, fieldState }) => (
                       <View style={styles.fieldGroup}>
                         <AppText style={styles.label}>
-                          Mật khẩu mới <AppText style={styles.asterisk}>*</AppText>
+                          {t('ui.auth.newPassword')} <AppText style={styles.asterisk}>*</AppText>
                         </AppText>
                         <View
                           style={[
@@ -803,7 +809,7 @@ export function PasswordResetConfirmScreen() {
                             onChangeText={field.onChange}
                             onFocus={() => setFocusedField('password')}
                             onSubmitEditing={() => confirmPasswordRef.current?.focus()}
-                            placeholder="Tạo mật khẩu (tối thiểu 12 ký tự)"
+                            placeholder={t('ui.auth.newPasswordPlaceholder')}
                             placeholderTextColor="#94A3B8"
                             returnKeyType="next"
                             secureTextEntry={!passwordVisible}
@@ -811,7 +817,7 @@ export function PasswordResetConfirmScreen() {
                             value={field.value}
                           />
                           <Pressable
-                            accessibilityLabel={passwordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                            accessibilityLabel={passwordVisible ? t('ui.auth.hidePassword') : t('ui.auth.showPassword')}
                             accessibilityRole="button"
                             onPress={() => setPasswordVisible(!passwordVisible)}
                             style={styles.eyeButton}
@@ -836,7 +842,7 @@ export function PasswordResetConfirmScreen() {
                     render={({ field, fieldState }) => (
                       <View style={styles.fieldGroup}>
                         <AppText style={styles.label}>
-                          Xác nhận mật khẩu mới <AppText style={styles.asterisk}>*</AppText>
+                          {t('ui.auth.confirmNewPassword')} <AppText style={styles.asterisk}>*</AppText>
                         </AppText>
                         <View
                           style={[
@@ -870,7 +876,7 @@ export function PasswordResetConfirmScreen() {
                             onChangeText={field.onChange}
                             onFocus={() => setFocusedField('confirmPassword')}
                             onSubmitEditing={form.handleSubmit(submit)}
-                            placeholder="Nhập lại mật khẩu mới"
+                            placeholder={t('ui.auth.confirmPasswordPlaceholder')}
                             placeholderTextColor="#94A3B8"
                             returnKeyType="done"
                             secureTextEntry={!confirmPasswordVisible}
@@ -878,7 +884,7 @@ export function PasswordResetConfirmScreen() {
                             value={field.value}
                           />
                           <Pressable
-                            accessibilityLabel={confirmPasswordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                            accessibilityLabel={confirmPasswordVisible ? t('ui.auth.hidePassword') : t('ui.auth.showPassword')}
                             accessibilityRole="button"
                             onPress={() => setConfirmPasswordVisible(!confirmPasswordVisible)}
                             style={styles.eyeButton}
@@ -946,21 +952,21 @@ export function PasswordResetConfirmScreen() {
                     {isSubmitting ? (
                       <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
-                      <AppText style={styles.primaryButtonText}>Xác nhận đổi mật khẩu</AppText>
+                      <AppText style={styles.primaryButtonText}>{t('ui.auth.confirmPasswordChange')}</AppText>
                     )}
                   </View>
                 </AnimatedPressable>
 
                 {/* Back to Step 1 Link */}
                 <View style={styles.loginRow}>
-                  <AppText style={styles.loginPrompt}>Cần đổi số điện thoại? </AppText>
+                  <AppText style={styles.loginPrompt}>{t('ui.auth.changePhone')}</AppText>
                   <Pressable
                     accessibilityRole="link"
                     onPress={() => router.replace('/forgot-password')}
                     style={styles.linkButton}
                   >
                     <AppText style={[styles.loginLink, { color: theme.primaryDark }]}>
-                      Quay lại Bước 1
+                      {t('ui.auth.backToStepOne')}
                     </AppText>
                   </Pressable>
                 </View>

@@ -1,18 +1,39 @@
-import { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  Modal,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
+  TextInput,
   View,
 } from 'react-native';
-import { CheckCircle2, ChevronDown, CircleAlert, X } from 'lucide-react-native';
+import {
+  Briefcase,
+  Building,
+  Calendar,
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  CircleDollarSign,
+  Compass,
+  Contact,
+  Home,
+  IdCard,
+  Landmark,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  WalletCards,
+  X,
+} from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';
-import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/features/finance/components/account-screens';
@@ -21,19 +42,24 @@ import {
   type BorrowerRiskProfile,
   type HomeOwnership,
 } from '@/features/profile/api/borrower-profile.api';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { useI18n } from '@/i18n';
+import type { Locale } from '@/i18n/types';
+import { formatLocaleDate } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { radii, spacing } from '@/theme/tokens';
 
 type FieldErrors = Partial<Record<'monthlyIncome' | 'homeOwnership' | 'employmentLengthYears', string>>;
 
-function digits(value: string) {
+function digitsOnly(value: string) {
   return value.replace(/[^0-9]/g, '');
 }
 
-function formatWholeNumber(value: string) {
+function formatVnd(value: string, locale: Locale) {
   if (!value) return '';
-  return new Intl.NumberFormat('vi-VN').format(Number(value));
+  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US').format(Number(value));
 }
 
 function parseRawIncome(value: unknown): string {
@@ -47,83 +73,44 @@ function parseRawIncome(value: unknown): string {
   return String(Math.round(num));
 }
 
-
-
-function ProfileSelect({
-  error,
-  label,
-  onSelect,
-  options,
-  placeholder,
-  value,
-}: {
-  error?: string;
-  label: string;
-  onSelect: (value: string) => void;
-  options: { label: string; value: string }[];
-  placeholder: string;
-  value: string;
-}) {
-  const theme = useTheme();
-  const [visible, setVisible] = useState(false);
-  const selected = options.find((option) => option.value === value);
-
-  return (
-    <View style={{ gap: spacing.xs }}>
-      <AppText style={{ fontSize: 12.5 }} variant="label">{label}</AppText>
-      <TouchableOpacity
-        accessibilityRole="button"
-        onPress={() => setVisible(true)}
-        style={[
-          styles.select,
-          {
-            backgroundColor: theme.input,
-            borderColor: error ? theme.destructive : theme.border,
-          },
-        ]}
-      >
-        <AppText style={{ color: selected ? theme.inputForeground : theme.placeholder, flex: 1, fontSize: 13.5 }}>
-          {selected?.label ?? placeholder}
-        </AppText>
-        <ChevronDown color={theme.mutedForeground} size={18} />
-      </TouchableOpacity>
-      {error ? <AppText color="destructive" style={{ fontSize: 11 }} variant="caption">{error}</AppText> : null}
-
-      <Modal animationType="slide" onRequestClose={() => setVisible(false)} transparent visible={visible}>
-        <Pressable onPress={() => setVisible(false)} style={styles.modalBackdrop}>
-          <Pressable onPress={(event) => event.stopPropagation()} style={[styles.modalSheet, { backgroundColor: theme.background }]}> 
-            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}> 
-              <AppText style={{ fontSize: 14 }} variant="bodyStrong">{label}</AppText>
-              <TouchableOpacity accessibilityLabel="Close" onPress={() => setVisible(false)}>
-                <X color={theme.foreground} size={20} />
-              </TouchableOpacity>
-            </View>
-            {options.map((option) => (
-              <TouchableOpacity
-                key={option.value}
-                onPress={() => {
-                  onSelect(option.value);
-                  setVisible(false);
-                }}
-                style={[styles.option, { borderBottomColor: theme.border }]}
-              >
-                <AppText style={{ color: option.value === value ? theme.primary : theme.foreground, fontSize: 13.5 }} variant="bodyStrong">
-                  {option.label}
-                </AppText>
-              </TouchableOpacity>
-            ))}
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </View>
-  );
+function formatDate(val: string | null | undefined, locale: Locale) {
+  if (!val) return '';
+  const trimmed = val.trim();
+  const formatted = formatLocaleDate(trimmed, locale);
+  return formatted === '—' ? trimmed : formatted;
 }
+
+const INCOME_PRESETS = [
+  { label: '10 triệu', value: '10000000' },
+  { label: '15 triệu', value: '15000000' },
+  { label: '25 triệu', value: '25000000' },
+  { label: '40 triệu', value: '40000000' },
+  { label: '60 triệu', value: '60000000' },
+];
+
+const EMPLOYMENT_PRESETS = [
+  { label: '< 1 năm', value: 0 },
+  { label: '1 - 2 năm', value: 2 },
+  { label: '3 - 5 năm', value: 4 },
+  { label: '5 - 10 năm', value: 7 },
+  { label: '> 10 năm', value: 10 },
+];
 
 export function FinancialRiskProfileScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { t } = useI18n();
-  const [, setProfile] = useState<BorrowerRiskProfile | null>(null);
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const insets = useSafeAreaInsets();
+  const { locale, t } = useI18n();
+
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const ekycProfile = useEkycStore((state) => state.profile);
+
+  const dashedBorderColor = isDark ? '#6B7280' : '#64748B';
+  const solidDividerColor = isDark ? '#9CA3AF' : '#475569';
+
+  const [profile, setProfile] = useState<BorrowerRiskProfile | null>(null);
   const [monthlyIncome, setMonthlyIncome] = useState('');
   const [homeOwnership, setHomeOwnership] = useState<HomeOwnership | ''>('');
   const [employmentLengthYears, setEmploymentLengthYears] = useState('');
@@ -144,7 +131,8 @@ export function FinancialRiskProfileScreen() {
     setLoading(true);
     setApiError(null);
     try {
-      applyProfile(await borrowerProfileApi.get());
+      const data = await borrowerProfileApi.get();
+      applyProfile(data);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : t('riskProfile.loadError'));
     } finally {
@@ -158,21 +146,81 @@ export function FinancialRiskProfileScreen() {
     }, [loadProfile]),
   );
 
-  const homeOptions = [
-    { label: t('riskProfile.homeOwnership.own'), value: 'OWN' },
-    { label: t('riskProfile.homeOwnership.rent'), value: 'RENT' },
-    { label: t('riskProfile.homeOwnership.mortgage'), value: 'MORTGAGE' },
-    { label: t('riskProfile.homeOwnership.other'), value: 'OTHER' },
-  ];
+  const homeOwnershipOptions = useMemo(
+    () => [
+      {
+        icon: Home,
+        label: t('riskProfile.homeOwnership.own'),
+        value: 'OWN' as HomeOwnership,
+      },
+      {
+        icon: Building,
+        label: t('riskProfile.homeOwnership.rent'),
+        value: 'RENT' as HomeOwnership,
+      },
+      {
+        icon: Landmark,
+        label: t('riskProfile.homeOwnership.mortgage'),
+        value: 'MORTGAGE' as HomeOwnership,
+      },
+      {
+        icon: Compass,
+        label: t('riskProfile.homeOwnership.other'),
+        value: 'OTHER' as HomeOwnership,
+      },
+    ],
+    [t],
+  );
+
+  const isIncomeValid = Number(monthlyIncome) > 0;
+  const isHousingValid = Boolean(homeOwnership);
+  const isEmploymentValid = employmentLengthYears !== '' && Number(employmentLengthYears) >= 0;
+
+  const completedCount = (isIncomeValid ? 1 : 0) + (isHousingValid ? 1 : 0) + (isEmploymentValid ? 1 : 0);
+  const completionPercentage = Math.round((completedCount / 3) * 100);
+  const isAllComplete = completedCount === 3;
+
+  const handleAdjustEmployment = (delta: number) => {
+    const current = Number(employmentLengthYears) || 0;
+    const next = Math.max(0, Math.min(60, current + delta));
+    setEmploymentLengthYears(String(next));
+    if (errors.employmentLengthYears) {
+      setErrors((prev) => ({ ...prev, employmentLengthYears: undefined }));
+    }
+  };
+
+  const handleSelectIncomePreset = (val: string) => {
+    setMonthlyIncome(val);
+    if (errors.monthlyIncome) {
+      setErrors((prev) => ({ ...prev, monthlyIncome: undefined }));
+    }
+  };
+
+  const handleSelectEmploymentPreset = (val: number) => {
+    setEmploymentLengthYears(String(val));
+    if (errors.employmentLengthYears) {
+      setErrors((prev) => ({ ...prev, employmentLengthYears: undefined }));
+    }
+  };
+
   const save = async () => {
     const income = Number(monthlyIncome);
     const employmentYears = Number(employmentLengthYears);
     const nextErrors: FieldErrors = {};
-    if (!Number.isFinite(income) || income <= 0 || income > 1_000_000_000_000) nextErrors.monthlyIncome = t('riskProfile.validation.income');
-    if (!homeOwnership) nextErrors.homeOwnership = t('riskProfile.validation.homeOwnership');
-    if (!Number.isInteger(employmentYears) || employmentYears < 0 || employmentYears > 60) nextErrors.employmentLengthYears = t('riskProfile.validation.employmentLength');
+
+    if (!Number.isFinite(income) || income <= 0 || income > 1_000_000_000_000) {
+      nextErrors.monthlyIncome = t('riskProfile.validation.income');
+    }
+    if (!homeOwnership) {
+      nextErrors.homeOwnership = t('riskProfile.validation.homeOwnership');
+    }
+    if (!Number.isInteger(employmentYears) || employmentYears < 0 || employmentYears > 60) {
+      nextErrors.employmentLengthYears = t('riskProfile.validation.employmentLength');
+    }
+
     setErrors(nextErrors);
     setSaved(false);
+
     if (Object.keys(nextErrors).length > 0 || !homeOwnership) return;
 
     setSaving(true);
@@ -192,82 +240,860 @@ export function FinancialRiskProfileScreen() {
     }
   };
 
-  const complete = Boolean(
-    monthlyIncome && homeOwnership && employmentLengthYears !== '',
-  );
+  const fullName = profile?.user?.fullName || ekycProfile?.fullName || currentUser?.fullName || '';
+  const dateOfBirthRaw = profile?.user?.dateOfBirth || ekycProfile?.dateOfBirth;
+  const isEkycVerified =
+    profile?.user?.ekycStatus === 'approved' ||
+    ekycProfile?.status === 'approved' ||
+    currentUser?.status === 'approved';
 
   return (
     <View style={{ backgroundColor: theme.background, flex: 1 }}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+
       <GradientHeader
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
         subtitle={t('riskProfile.subtitle')}
         title={t('riskProfile.title')}
       />
-      {loading ? (
-        <View style={styles.centered}><IosSpokesSpinner color={theme.primary} size={36} /></View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {apiError ? (
-            <View style={[styles.alert, { backgroundColor: `${theme.destructive}12`, borderColor: `${theme.destructive}45` }]}>
-              <CircleAlert color={theme.destructive} size={18} />
-              <AppText style={{ color: theme.destructive, flex: 1, fontSize: 12.5 }}>{apiError}</AppText>
-            </View>
-          ) : null}
 
-          <View style={[styles.statusCard, { backgroundColor: complete ? `${theme.success}12` : `${theme.warning}12`, borderColor: complete ? `${theme.success}42` : `${theme.warning}42` }]}>
-            {complete ? <CheckCircle2 color={theme.success} size={19} /> : <CircleAlert color={theme.warning} size={19} />}
-            <View style={{ flex: 1 }}>
-              <AppText style={{ fontSize: 13.5, lineHeight: 19 }} variant="bodyStrong">{complete ? t('riskProfile.completeTitle') : t('riskProfile.incompleteTitle')}</AppText>
-              <AppText color="mutedForeground" style={{ marginTop: 2, fontSize: 11.5, lineHeight: 16 }} variant="caption">
-                {complete ? t('riskProfile.completeDescription') : t('riskProfile.incompleteDescription')}
+      {loading ? (
+        <View style={styles.centered}>
+          <IosSpokesSpinner color={theme.primary} size={32} />
+        </View>
+      ) : (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+        >
+          <ScrollView
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: Math.max(insets.bottom, 12) + 24 },
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* API Error Notification */}
+            {apiError ? (
+              <View
+                style={[
+                  styles.flatAlert,
+                  {
+                    backgroundColor: `${theme.destructive}12`,
+                    borderColor: `${theme.destructive}35`,
+                  },
+                ]}
+              >
+                <CircleAlert color={theme.destructive} size={15} />
+                <AppText style={{ color: theme.destructive, flex: 1, fontSize: 11 }} variant="body">
+                  {apiError}
+                </AppText>
+              </View>
+            ) : null}
+
+            {/* Success Notification */}
+            {saved ? (
+              <View
+                style={[
+                  styles.flatAlert,
+                  {
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+                    borderColor: isDark ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0',
+                  },
+                ]}
+              >
+                <CheckCircle2 color="#059669" size={15} />
+                <AppText style={{ color: '#059669', flex: 1, fontSize: 11, fontWeight: '600' }} variant="body">
+                  {t('riskProfile.saved')}
+                </AppText>
+              </View>
+            ) : null}
+
+            {/* Flat Status Bar */}
+            <View
+              style={[
+                styles.readinessBar,
+                {
+                  backgroundColor: isAllComplete
+                    ? isDark
+                      ? 'rgba(16, 185, 129, 0.12)'
+                      : '#F0FDF4'
+                    : isDark
+                      ? 'rgba(245, 158, 11, 0.12)'
+                      : '#FFFBEB',
+                  borderColor: isAllComplete
+                    ? isDark
+                      ? 'rgba(16, 185, 129, 0.3)'
+                      : '#BBF7D0'
+                    : isDark
+                      ? 'rgba(245, 158, 11, 0.3)'
+                      : '#FDE68A',
+                },
+              ]}
+            >
+              <View style={styles.readinessRow}>
+                {isAllComplete ? (
+                  <CheckCircle2 color="#059669" size={16} strokeWidth={2.2} />
+                ) : (
+                  <Sparkles color="#D97706" size={16} strokeWidth={2.2} />
+                )}
+                <View style={{ flex: 1 }}>
+                  <AppText style={styles.readinessTitleText} variant="bodyStrong">
+                    {isAllComplete ? t('riskProfile.completeTitle') : t('riskProfile.incompleteTitle')}
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.readinessDescText} variant="caption">
+                    {isAllComplete
+                      ? t('riskProfile.completeDescription')
+                      : t('riskProfile.incompleteDescription')}
+                  </AppText>
+                </View>
+                <View
+                  style={[
+                    styles.readinessTag,
+                    {
+                      backgroundColor: isAllComplete
+                        ? isDark
+                          ? 'rgba(16, 185, 129, 0.22)'
+                          : '#DCFCE7'
+                        : isDark
+                          ? 'rgba(245, 158, 11, 0.22)'
+                          : '#FEF3C7',
+                    },
+                  ]}
+                >
+                  <AppText
+                    style={{
+                      color: isAllComplete ? '#059669' : '#D97706',
+                      fontSize: 9.5,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {isAllComplete ? '100%' : `${completedCount}/3`}
+                  </AppText>
+                </View>
+              </View>
+
+              {/* Mini progress bar */}
+              <View
+                style={[
+                  styles.progressBarBg,
+                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0' },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.progressBarFill,
+                    {
+                      backgroundColor: isAllComplete ? '#059669' : theme.primary,
+                      width: `${Math.max(completionPercentage, 6)}%`,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
+            {/* Phân vùng: Đường nét đứt phân cách sau Readiness */}
+            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+            {/* SECTION 1: Định danh liên kết (Dạng Flat) */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionTitleRow}>
+                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
+                  <View
+                    style={[
+                      styles.sectionIconBox,
+                      { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF' },
+                    ]}
+                  >
+                    <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={14} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                      {t('riskProfile.verifiedIdentity')}
+                    </AppText>
+                    <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
+                      Dữ liệu đối soát qua CCCD / eKYC
+                    </AppText>
+                  </View>
+                </View>
+                <View
+                  style={[
+                    styles.tagBadge,
+                    {
+                      backgroundColor: isEkycVerified
+                        ? isDark
+                          ? 'rgba(16, 185, 129, 0.15)'
+                          : '#ECFDF5'
+                        : isDark
+                          ? 'rgba(156, 163, 175, 0.15)'
+                          : '#F3F4F6',
+                      borderColor: isEkycVerified
+                        ? isDark
+                          ? 'rgba(16, 185, 129, 0.35)'
+                          : '#A7F3D0'
+                        : theme.border,
+                    },
+                  ]}
+                >
+                  <AppText
+                    style={{
+                      color: isEkycVerified ? '#059669' : '#6B7280',
+                      fontSize: 9.5,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {isEkycVerified ? 'eKYC Hợp lệ' : 'Chưa eKYC'}
+                  </AppText>
+                </View>
+              </View>
+
+              {/* Đường nét đậm phân cách dưới tiêu đề */}
+              <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
+
+              {/* Row 1: Họ và tên */}
+              <View style={styles.flatRow}>
+                <View style={styles.flatRowLeft}>
+                  <Contact color={isDark ? '#9CA3AF' : '#6B7280'} size={13} />
+                  <AppText style={styles.rowLabel} variant="bodyStrong">
+                    Họ và tên
+                  </AppText>
+                </View>
+                <AppText style={styles.rowValue} variant="bodyStrong">
+                  {fullName ? fullName.toUpperCase() : 'Chưa cập nhật'}
+                </AppText>
+              </View>
+
+              {/* Dashed line */}
+              <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
+
+              {/* Row 2: Ngày sinh */}
+              <View style={styles.flatRow}>
+                <View style={styles.flatRowLeft}>
+                  <Calendar color={isDark ? '#9CA3AF' : '#6B7280'} size={13} />
+                  <AppText style={styles.rowLabel} variant="bodyStrong">
+                    {t('riskProfile.dateOfBirth')}
+                  </AppText>
+                </View>
+                <AppText style={styles.rowValue} variant="bodyStrong">
+                  {dateOfBirthRaw ? formatDate(dateOfBirthRaw, locale) : t('riskProfile.dateOfBirthUnavailable')}
+                </AppText>
+              </View>
+            </View>
+
+            {/* Phân vùng: Đường nét đứt phân cách giữa Section 1 và 2 */}
+            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+            {/* SECTION 2: Thu nhập hàng tháng (Dạng Flat) */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionTitleRow}>
+                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
+                  <View
+                    style={[
+                      styles.sectionIconBox,
+                      { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.18)' : '#FEF3C7' },
+                    ]}
+                  >
+                    <WalletCards color={theme.primary} size={14} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                      {t('riskProfile.monthlyIncome')}
+                    </AppText>
+                    <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
+                      Thu nhập thực nhận mỗi tháng
+                    </AppText>
+                  </View>
+                </View>
+              </View>
+
+              {/* Đường nét đậm phân cách dưới tiêu đề */}
+              <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
+
+              {/* Input container */}
+              <View
+                style={[
+                  styles.flatInputShell,
+                  {
+                    backgroundColor: theme.input,
+                    borderColor: errors.monthlyIncome ? theme.destructive : theme.border,
+                  },
+                ]}
+              >
+                <CircleDollarSign color={theme.mutedForeground} size={15} />
+                <TextInput
+                  keyboardType="number-pad"
+                  onChangeText={(val) => {
+                    setMonthlyIncome(digitsOnly(val));
+                    if (errors.monthlyIncome) {
+                      setErrors((prev) => ({ ...prev, monthlyIncome: undefined }));
+                    }
+                  }}
+                  placeholder="0"
+                  placeholderTextColor={theme.placeholder}
+                  style={[styles.flatTextInput, { color: theme.foreground }]}
+                  value={formatVnd(monthlyIncome, locale)}
+                />
+                {monthlyIncome ? (
+                  <Pressable hitSlop={6} onPress={() => setMonthlyIncome('')} style={{ padding: 2 }}>
+                    <X color={theme.mutedForeground} size={13} />
+                  </Pressable>
+                ) : null}
+                <View style={[styles.inlineSuffix, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9' }]}>
+                  <AppText style={{ color: theme.foreground, fontSize: 10, fontWeight: '700' }}>
+                    VNĐ / tháng
+                  </AppText>
+                </View>
+              </View>
+
+              {errors.monthlyIncome ? (
+                <AppText color="destructive" style={styles.errorText} variant="caption">
+                  {errors.monthlyIncome}
+                </AppText>
+              ) : null}
+
+              {/* Preset chips (5 nút trên 1 hàng, chiều ngang = input) */}
+              <View style={styles.chipsRow}>
+                {INCOME_PRESETS.map((preset) => {
+                  const isSelected = monthlyIncome === preset.value;
+                  return (
+                    <Pressable
+                      key={preset.value}
+                      onPress={() => handleSelectIncomePreset(preset.value)}
+                      style={({ pressed }) => [
+                        styles.flatChip,
+                        {
+                          backgroundColor: isSelected
+                            ? isDark
+                              ? 'rgba(240, 167, 56, 0.22)'
+                              : '#FEF3C7'
+                            : theme.input,
+                          borderColor: isSelected ? theme.primary : theme.border,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        style={[
+                          styles.flatChipText,
+                          {
+                            color: isSelected ? theme.primary : theme.foreground,
+                            fontWeight: isSelected ? '700' : '500',
+                          },
+                        ]}
+                      >
+                        {preset.label}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Phân vùng: Đường nét đứt phân cách giữa Section 2 và 3 */}
+            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+            {/* SECTION 3: Tình trạng nhà ở (Dạng Flat Pills) */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionTitleRow}>
+                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
+                  <View
+                    style={[
+                      styles.sectionIconBox,
+                      { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' },
+                    ]}
+                  >
+                    <Home color={isDark ? '#34D399' : '#059669'} size={14} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                      {t('riskProfile.homeOwnershipLabel')}
+                    </AppText>
+                    <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
+                      Hình thức cư trú hiện tại
+                    </AppText>
+                  </View>
+                </View>
+              </View>
+
+              {/* Đường nét đậm phân cách dưới tiêu đề */}
+              <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
+
+              {/* Flat Pills 2x2, minHeight: 46 */}
+              <View style={styles.housingPillGrid}>
+                {homeOwnershipOptions.map((opt) => {
+                  const isSelected = homeOwnership === opt.value;
+                  const IconComp = opt.icon;
+                  return (
+                    <Pressable
+                      key={opt.value}
+                      onPress={() => {
+                        setHomeOwnership(opt.value);
+                        if (errors.homeOwnership) {
+                          setErrors((prev) => ({ ...prev, homeOwnership: undefined }));
+                        }
+                      }}
+                      style={({ pressed }) => [
+                        styles.housingPill,
+                        {
+                          backgroundColor: isSelected
+                            ? isDark
+                              ? 'rgba(240, 167, 56, 0.18)'
+                              : '#FFFDF9'
+                            : theme.input,
+                          borderColor: isSelected ? theme.primary : theme.border,
+                          borderWidth: isSelected ? 1.5 : 1,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <IconComp
+                        color={isSelected ? theme.primary : isDark ? '#9CA3AF' : '#6B7280'}
+                        size={16}
+                      />
+                      <AppText
+                        style={[
+                          styles.housingPillText,
+                          {
+                            color: isSelected ? theme.primary : theme.foreground,
+                            fontWeight: isSelected ? '700' : '500',
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </AppText>
+                      {isSelected ? (
+                        <Check color={theme.primary} size={14} strokeWidth={2.8} />
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {errors.homeOwnership ? (
+                <AppText color="destructive" style={styles.errorText} variant="caption">
+                  {errors.homeOwnership}
+                </AppText>
+              ) : null}
+            </View>
+
+            {/* Phân vùng: Đường nét đứt phân cách giữa Section 3 và 4 */}
+            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+            {/* SECTION 4: Thâm niên làm việc (Dạng Flat Stepper) */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionTitleRow}>
+                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
+                  <View
+                    style={[
+                      styles.sectionIconBox,
+                      { backgroundColor: isDark ? 'rgba(168, 85, 247, 0.15)' : '#F3E8FF' },
+                    ]}
+                  >
+                    <Briefcase color={isDark ? '#C084FC' : '#9333EA'} size={14} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                      {t('riskProfile.employmentLength')}
+                    </AppText>
+                    <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
+                      Thời gian làm việc tại cơ quan/nghề nghiệp
+                    </AppText>
+                  </View>
+                </View>
+              </View>
+
+              {/* Đường nét đậm phân cách dưới tiêu đề */}
+              <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
+
+              {/* Stepper row */}
+              <View
+                style={[
+                  styles.flatStepperShell,
+                  {
+                    backgroundColor: theme.input,
+                    borderColor: errors.employmentLengthYears ? theme.destructive : theme.border,
+                  },
+                ]}
+              >
+                <Pressable
+                  disabled={Number(employmentLengthYears) <= 0}
+                  hitSlop={6}
+                  onPress={() => handleAdjustEmployment(-1)}
+                  style={({ pressed }) => [
+                    styles.stepperIconButton,
+                    {
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F1F5F9',
+                      opacity: Number(employmentLengthYears) <= 0 ? 0.3 : pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Minus color={theme.foreground} size={14} strokeWidth={2.4} />
+                </Pressable>
+
+                <View style={styles.stepperCenterRow}>
+                  <TextInput
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    onChangeText={(val) => {
+                      setEmploymentLengthYears(digitsOnly(val).slice(0, 2));
+                      if (errors.employmentLengthYears) {
+                        setErrors((prev) => ({ ...prev, employmentLengthYears: undefined }));
+                      }
+                    }}
+                    placeholder="0"
+                    placeholderTextColor={theme.placeholder}
+                    style={[styles.stepperInputSmall, { color: theme.foreground }]}
+                    value={employmentLengthYears}
+                  />
+                  <AppText style={{ fontSize: 11, color: theme.mutedForeground }} variant="body">
+                    năm
+                  </AppText>
+                </View>
+
+                <Pressable
+                  disabled={Number(employmentLengthYears) >= 60}
+                  hitSlop={6}
+                  onPress={() => handleAdjustEmployment(1)}
+                  style={({ pressed }) => [
+                    styles.stepperIconButton,
+                    {
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F1F5F9',
+                      opacity: Number(employmentLengthYears) >= 60 ? 0.3 : pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Plus color={theme.foreground} size={14} strokeWidth={2.4} />
+                </Pressable>
+              </View>
+
+              {errors.employmentLengthYears ? (
+                <AppText color="destructive" style={styles.errorText} variant="caption">
+                  {errors.employmentLengthYears}
+                </AppText>
+              ) : null}
+
+              {/* Preset chips for employment (5 nút trên 1 hàng, chiều ngang = input) */}
+              <View style={styles.chipsRow}>
+                {EMPLOYMENT_PRESETS.map((preset) => {
+                  const isSelected =
+                    employmentLengthYears !== '' && Number(employmentLengthYears) === preset.value;
+                  return (
+                    <Pressable
+                      key={preset.label}
+                      onPress={() => handleSelectEmploymentPreset(preset.value)}
+                      style={({ pressed }) => [
+                        styles.flatChip,
+                        {
+                          backgroundColor: isSelected
+                            ? isDark
+                              ? 'rgba(240, 167, 56, 0.22)'
+                              : '#FEF3C7'
+                            : theme.input,
+                          borderColor: isSelected ? theme.primary : theme.border,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        style={[
+                          styles.flatChipText,
+                          {
+                            color: isSelected ? theme.primary : theme.foreground,
+                            fontWeight: isSelected ? '700' : '500',
+                          },
+                        ]}
+                      >
+                        {preset.label}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Phân vùng: Đường nét đứt phân cách trước Footer */}
+            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+            {/* Note row */}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingVertical: 2 }}>
+              <TrendingUp color={theme.primary} size={13} style={{ marginTop: 1 }} />
+              <AppText color="mutedForeground" style={{ flex: 1, fontSize: 10, lineHeight: 14 }} variant="caption">
+                Thông tin dùng để tự động chấm điểm tín dụng AI và tăng tỷ lệ giải ngân khoản vay. Dữ liệu được bảo mật an toàn.
               </AppText>
             </View>
-          </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText style={{ fontSize: 16, lineHeight: 22, fontWeight: '700' }} variant="bodyStrong">{t('riskProfile.financialTitle')}</AppText>
-            <AppText color="mutedForeground" style={{ marginTop: 2, fontSize: 11.5 }} variant="caption">{t('riskProfile.financialDescription')}</AppText>
-            <View style={styles.fields}>
-              <AppInput
-                error={errors.monthlyIncome}
-                keyboardType="number-pad"
-                label={t('riskProfile.monthlyIncome')}
-                onChangeText={(value) => setMonthlyIncome(digits(value))}
-                placeholder={t('riskProfile.monthlyIncomePlaceholder')}
-                value={formatWholeNumber(monthlyIncome)}
-              />
-              <ProfileSelect error={errors.homeOwnership} label={t('riskProfile.homeOwnershipLabel')} onSelect={(value) => setHomeOwnership(value as HomeOwnership)} options={homeOptions} placeholder={t('riskProfile.selectPlaceholder')} value={homeOwnership} />
-              <AppInput
-                error={errors.employmentLengthYears}
-                keyboardType="number-pad"
-                label={t('riskProfile.employmentLength')}
-                onChangeText={(value) => setEmploymentLengthYears(digits(value).slice(0, 2))}
-                placeholder={t('riskProfile.yearsPlaceholder')}
-                value={employmentLengthYears}
-              />
+            {/* Nút lưu thông tin tài chính nằm cuối cùng trang */}
+            <View style={{ marginTop: 6, marginBottom: 8 }}>
+              <AppButton
+                accessibilityLabel={t('riskProfile.save')}
+                loading={saving}
+                onPress={() => void save()}
+                style={styles.flatSaveButton}
+              >
+                <AppText
+                  style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' }}
+                  variant="bodyStrong"
+                >
+                  {t('riskProfile.save')}
+                </AppText>
+              </AppButton>
             </View>
-          </View>
-
-          {saved ? <View style={[styles.alert, { backgroundColor: `${theme.success}12`, borderColor: `${theme.success}42` }]}><CheckCircle2 color={theme.success} size={18} /><AppText color="success" style={{ fontSize: 12.5 }}>{t('riskProfile.saved')}</AppText></View> : null}
-          <AppButton accessibilityLabel={t('riskProfile.save')} loading={saving} onPress={() => void save()} style={{ minHeight: 45 }} textStyle={{ fontSize: 13.5 }}>{t('riskProfile.save')}</AppButton>
-        </ScrollView>
+          </ScrollView>
+        </KeyboardAvoidingView>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  alert: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, padding: spacing.sm },
-  card: { borderRadius: radii.lg, borderWidth: 1, gap: spacing.xs, padding: spacing.md },
-  centered: { alignItems: 'center', flex: 1, justifyContent: 'center' },
-  content: { gap: spacing.sm, padding: spacing.sm, paddingBottom: spacing.lg },
-  fields: { gap: spacing.sm, marginTop: spacing.md },
-  modalBackdrop: { backgroundColor: 'rgba(0, 0, 0, 0.48)', flex: 1, justifyContent: 'flex-end' },
-  modalHeader: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', padding: spacing.md },
-  modalSheet: { borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl, overflow: 'hidden' },
-  option: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
-  sectionTitle: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, marginBottom: 2 },
-  select: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', minHeight: 48, paddingHorizontal: spacing.sm },
-  statusCard: { alignItems: 'center', borderRadius: radii.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, padding: spacing.sm },
+  centered: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 12,
+  },
+  flatAlert: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+
+  // Readiness bar
+  readinessBar: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    gap: 8,
+  },
+  readinessRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  readinessTitleText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  readinessDescText: {
+    fontSize: 10,
+    lineHeight: 13,
+    marginTop: 1,
+  },
+  readinessTag: {
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  progressBarBg: {
+    borderRadius: 2,
+    height: 4,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  progressBarFill: {
+    borderRadius: 2,
+    height: '100%',
+  },
+
+  // Section blocks (Flat without card)
+  sectionBlock: {
+    gap: 7,
+    width: '100%',
+  },
+  sectionTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sectionIconBox: {
+    alignItems: 'center',
+    borderRadius: 7,
+    height: 26,
+    justifyContent: 'center',
+    width: 26,
+  },
+  sectionHeaderTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  sectionHeaderSubtitle: {
+    fontSize: 9.5,
+    marginTop: 0.5,
+  },
+  tagBadge: {
+    borderRadius: 5,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  hairline: {
+    borderRadius: 1,
+    height: 2,
+    marginBottom: 4,
+    marginTop: 2,
+    width: '100%',
+  },
+  dashedLine: {
+    borderBottomWidth: 1.5,
+    borderStyle: 'dashed',
+    marginVertical: 2,
+    width: '100%',
+  },
+  sectionDivider: {
+    borderBottomWidth: 1.5,
+    borderStyle: 'dashed',
+    marginVertical: 2,
+    width: '100%',
+  },
+
+  // Flat rows
+  flatRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 28,
+    paddingVertical: 4,
+  },
+  flatRowLeft: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 7,
+  },
+  rowLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  rowValue: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+
+  // Flat input
+  flatInputShell: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 6,
+    minHeight: 38,
+    paddingHorizontal: 9,
+  },
+  flatTextInput: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '700',
+    paddingVertical: 5,
+  },
+  inlineSuffix: {
+    borderRadius: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  errorText: {
+    fontSize: 10,
+    marginTop: -2,
+  },
+
+  // Chips (5 buttons on 1 row, width = input)
+  chipsRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+    marginTop: 4,
+    width: '100%',
+  },
+  flatChip: {
+    alignItems: 'center',
+    borderRadius: 7,
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 30,
+    paddingHorizontal: 2,
+    paddingVertical: 5,
+  },
+  flatChipText: {
+    fontSize: 9.5,
+    textAlign: 'center',
+  },
+
+  // Housing Pills
+  housingPillGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  housingPill: {
+    alignItems: 'center',
+    borderRadius: 9,
+    flexDirection: 'row',
+    gap: 7,
+    justifyContent: 'center',
+    minHeight: 46,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    width: '48.8%',
+  },
+  housingPillText: {
+    fontSize: 11.5,
+  },
+
+  // Stepper
+  flatStepperShell: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 38,
+    padding: 3,
+  },
+  stepperIconButton: {
+    alignItems: 'center',
+    borderRadius: 6,
+    height: 30,
+    justifyContent: 'center',
+    width: 30,
+  },
+  stepperCenterRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 4,
+  },
+  stepperInputSmall: {
+    fontSize: 13,
+    fontWeight: '800',
+    minWidth: 20,
+    padding: 0,
+    textAlign: 'center',
+  },
+
+  // Bottom action bar
+  flatBottomBar: {
+    borderTopWidth: 1,
+    bottom: 0,
+    left: 0,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    position: 'absolute',
+    right: 0,
+  },
+  flatSaveButton: {
+    alignItems: 'center',
+    borderRadius: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    minHeight: 48,
+  },
 });

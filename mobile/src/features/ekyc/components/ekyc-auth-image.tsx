@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import { getDocumentStreamPath } from '@/features/ekyc/api/ekyc.api';
 import { authenticatedRequest } from '@/services/api/authenticated-request';
+import { useI18n } from '@/i18n/i18n-provider';
 
 type Side = 'front' | 'back' | 'selfie';
 
@@ -59,6 +60,7 @@ function bufferToDataUrl(buffer: ArrayBuffer, contentType: string): string {
 }
 
 export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props) {
+  const { t } = useI18n();
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(remoteAvailable && !localUri));
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -150,8 +152,8 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
   if (error && remoteAvailable) {
     return (
       <Pressable onPress={load} style={[styles.center, style]}>
-        <Text style={styles.errorText}>Không tải được ảnh</Text>
-        <Text style={styles.retryText}>Nhấn để thử lại</Text>
+        <Text style={styles.errorText}>{t('ui.ekyc.imageLoadFailed')}</Text>
+        <Text style={styles.retryText}>{t('ui.ekyc.tapToRetry')}</Text>
       </Pressable>
     );
   }

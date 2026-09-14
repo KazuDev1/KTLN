@@ -338,7 +338,7 @@ export class EkycService {
       updateRequestReason: input.correctionReason,
     };
     const requiresReverification =
-      profile.status === 'APPROVED' || profile.status === 'VERIFIED';
+      profile.status === 'APPROVED';
     const updated = await this.profiles
       .findOneAndUpdate(
         { id: profile.id },
@@ -1080,7 +1080,7 @@ export class EkycService {
   private approvalTimestamp(profile: EkycProfile): Date | null {
     if (profile.approvedAt) return profile.approvedAt;
     const status = String(profile.status).toUpperCase();
-    return status === 'APPROVED' || status === 'VERIFIED'
+    return status === 'APPROVED'
       ? (profile.updatedAt ?? null)
       : null;
   }

@@ -570,7 +570,12 @@ export const financeApi = {
     method: 'GET',
   }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
-  investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),
+  investments: async () => {
+    const res = await request<ApiInvestment[] | ApiPaginatedInvestments>('/api/v1/investor/investments');
+    if (Array.isArray(res)) return res;
+    if (res && Array.isArray((res as any).items)) return (res as any).items as ApiInvestment[];
+    return [];
+  },
   investmentsPage: (params: { page: number; limit: number; status?: string }) => {
     const search = new URLSearchParams({
       page: String(params.page),
@@ -581,7 +586,12 @@ export const financeApi = {
   },
   investmentSummary: () => request<ApiInvestmentSummary>('/api/v1/investor/investments/summary'),
   investmentConstraints: () => request<ApiInvestmentConstraints>('/api/v1/investor/constraints'),
-  marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
+  marketplace: async () => {
+    const res = await request<ApiLoan[] | { items: ApiLoan[] }>('/api/v1/investor/loans');
+    if (Array.isArray(res)) return res;
+    if (res && Array.isArray((res as any).items)) return (res as any).items as ApiLoan[];
+    return [];
+  },
   marketplacePage: (params: { page: number; limit: number; sortBy: string; sortOrder: 'asc' | 'desc' }) => {
     const search = new URLSearchParams({
       page: String(params.page),

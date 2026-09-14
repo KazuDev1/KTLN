@@ -19,8 +19,9 @@ import {
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n/i18n-provider';
 import {
   apiErrorMessage,
   financeApi,
@@ -138,6 +139,7 @@ function getTransactionMeta(tx: ApiPayment, theme: any) {
 
 export function TransactionsScreen() {
   const theme = useTheme();
+  const { locale } = useI18n();
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -220,7 +222,7 @@ export function TransactionsScreen() {
                   SỐ DƯ KHẢ DỤNG TÀI KHOẢN
                 </AppText>
                 <AppText style={[styles.balanceAmount, { color: theme.foreground }]}>
-                  {formatVnd(activeAccount.availableBalance ?? 0)}
+                  {formatVnd(activeAccount.availableBalance ?? 0, locale)}
                 </AppText>
               </View>
               <View style={[styles.accountBadge, { backgroundColor: `${theme.primary}12` }]}>
@@ -323,11 +325,7 @@ export function TransactionsScreen() {
           <View style={[styles.txListCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             {filteredTransactions.map((tx, index) => {
               const meta = getTransactionMeta(tx, theme);
-              const d = new Date(tx.createdAt);
-              const isInvalidDate = isNaN(d.getTime());
-              const timeString = isInvalidDate
-                ? '—'
-                : `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')} - ${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
+              const timeString = formatLocaleDateTime(tx.createdAt, locale);
 
               const isLast = index === filteredTransactions.length - 1;
 
@@ -355,7 +353,7 @@ export function TransactionsScreen() {
                         ]}
                       >
                         {meta.isPositive ? '+' : '-'}
-                        {formatVnd(meta.numAmount)}
+                        {formatVnd(meta.numAmount, locale)}
                       </AppText>
                     </View>
 

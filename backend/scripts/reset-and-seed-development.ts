@@ -318,7 +318,7 @@ async function main(): Promise<void> {
       { userId: investor.id },
       {
         $set: {
-          bankAccount: investorAccount.accountNo,
+          bankAccount: investorAccount.accountNoMasked,
           bankName: investorAccount.bankName,
           bankVerifiedAt: new Date(),
           investmentTier: 'STANDARD',

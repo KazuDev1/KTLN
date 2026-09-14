@@ -1,151 +1,396 @@
+import React, { useCallback, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Href, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Clock3, FileText } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  BriefcaseBusiness,
+  ChevronRight,
+  Clock3,
+  Tag,
+  UserRound,
+} from 'lucide-react-native';
 
 import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
-import { ApiInvestment, apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import {
+  ApiInvestment,
+  apiErrorMessage,
+  financeApi,
+  useFinanceResource,
+} from '@/features/finance/api/finance.api';
+import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { AppPagination } from '@/components/ui/app-pagination';
+import {
+  SmoothRefreshHeader,
+  SMOOTH_SCROLL_PROPS,
+} from '@/components/ui/smooth-refresh-header';
+import { useI18n } from '@/i18n/i18n-provider';
+import type { TranslationKey } from '@/i18n/types';
 
 const PAGE_SIZE = 10;
 
-function statusDisplay(status: string) {
-  switch (status.toUpperCase()) {
+type FilterTab = 'ALL' | 'CONFIRMED' | 'ACTIVE' | 'COMPLETED';
+
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+
+function statusDisplay(status: string, t: Translate) {
+  const normalized = (status || '').toUpperCase();
+  switch (normalized) {
     case 'CONFIRMED':
+      return {
+        color: '#3B82F6',
+        label: t('ui.investor.confirmed') || 'Đã xác nhận',
+        bg: '#3B82F615',
+        border: '#3B82F635',
+      };
     case 'ACTIVE':
-      return { color: '#10B981', label: 'Đang đầu tư' };
+      return {
+        color: '#10B981',
+        label: t('ui.investor.earningInvestments') || 'Đang sinh lời',
+        bg: '#10B98115',
+        border: '#10B98135',
+      };
+    case 'COMMITTED':
+    case 'PENDING':
+    case 'FUNDING':
+      return {
+        color: '#F59E0B',
+        label: t('ui.investor.fundingInvestments') || 'Đang huy động',
+        bg: '#F59E0B15',
+        border: '#F59E0B35',
+      };
     case 'COMPLETED':
     case 'REPAID':
     case 'SETTLED':
-      return { color: '#3B82F6', label: 'Đã tất toán' };
-    case 'FAILED':
+      return {
+        color: '#10B981',
+        label: t('ui.investor.settledInvestments') || 'Đã tất toán',
+        bg: '#10B98115',
+        border: '#10B98135',
+      };
     case 'REFUNDED':
-      return { color: '#EF4444', label: status.toUpperCase() === 'REFUNDED' ? 'Đã hoàn tiền' : 'Thất bại' };
+      return {
+        color: '#6B7280',
+        label: t('ui.investor.refunded') || 'Đã hoàn tiền',
+        bg: '#6B728015',
+        border: '#6B728035',
+      };
+    case 'FAILED':
+      return {
+        color: '#EF4444',
+        label: t('ui.investor.failed') || 'Thất bại',
+        bg: '#EF444415',
+        border: '#EF444435',
+      };
     default:
-      return { color: '#F59E0B', label: 'Đang xử lý' };
+      return {
+        color: '#3B82F6',
+        label: status,
+        bg: '#3B82F615',
+        border: '#3B82F635',
+      };
   }
 }
 
-function orderDate(investment: ApiInvestment) {
+function orderDate(investment: ApiInvestment, locale: 'en' | 'vi', t: Translate) {
   const value = investment.acceptedAt || investment.createdAt;
-  if (!value) return 'Chưa có ngày tạo';
-  return new Date(value).toLocaleString('vi-VN');
+  if (!value) return t('ui.common.notAvailable');
+  return formatLocaleDateTime(value, locale);
 }
 
 export function InvestmentOrdersScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const { locale, t } = useI18n();
   const [currentPage, setCurrentPage] = useState(1);
+  const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
+
   const resource = useFinanceResource(
     useCallback(
-      () => financeApi.investmentsPage({ page: currentPage, limit: PAGE_SIZE }),
-      [currentPage],
+      () =>
+        financeApi.investmentsPage({
+          page: currentPage,
+          limit: PAGE_SIZE,
+          status: activeTab === 'ALL' ? undefined : activeTab,
+        }),
+      [currentPage, activeTab],
     ),
   );
+
   const investments = resource.data?.items ?? [];
   const totalPages = resource.data?.pagination.totalPages ?? 1;
+  const totalCount = resource.data?.pagination.totalItems ?? investments.length;
+
+  const filterTabs: Array<{ key: FilterTab; label: string }> = [
+    { key: 'ALL', label: 'Tất cả' },
+    { key: 'CONFIRMED', label: 'Đã xác nhận' },
+    { key: 'ACTIVE', label: 'Đang sinh lời' },
+    { key: 'COMPLETED', label: 'Đã tất toán' },
+  ];
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+
+      {/* Header chuẩn Main Tab */}
       <GradientHeader
-        subtitle="Theo dõi các lệnh đầu tư đã tạo"
-        title="Khoản đầu tư"
+        subtitle="Quản lý và theo dõi các lệnh đầu tư"
+        title={t('tabs.orders') || 'Khoản đầu tư'}
       />
 
       <ScrollView
+        {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={styles.scrollContent}
         refreshControl={(
           <RefreshControl
-            colors={[theme.primary]}
+            colors={['transparent']}
             onRefresh={resource.reload}
-            refreshing={resource.loading && Boolean(resource.data)}
-            tintColor={theme.primary}
+            progressBackgroundColor="transparent"
+            progressViewOffset={-1000}
+            refreshing={resource.loading}
+            tintColor="transparent"
           />
         )}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.summaryIcon}>
-            <FileText color={theme.primary} size={18} />
+        <SmoothRefreshHeader refreshing={resource.loading} />
+
+        {/* Thống kê số lượng lệnh */}
+        <View style={styles.sectionHeaderWrap}>
+          <View style={styles.headerTitleRow}>
+            <View
+              style={[
+                styles.iconSquare,
+                { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}15` },
+              ]}
+            >
+              <BriefcaseBusiness color={theme.primary} size={16} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                {t('ui.investor.myOrders')}
+              </AppText>
+              <AppText color="mutedForeground" style={styles.sectionSubtitle}>
+                {t('ui.investor.ordersRecorded', { count: totalCount })}
+              </AppText>
+            </View>
           </View>
-          <View style={styles.summaryCopy}>
-            <AppText style={[styles.summaryTitle, { color: theme.foreground }]}>Lệnh đầu tư của tôi</AppText>
-            <AppText color="mutedForeground" style={styles.summarySubtitle}>
-              {resource.data?.pagination.totalItems ?? investments.length} lệnh đầu tư đã ghi nhận trên hệ thống
-            </AppText>
-          </View>
+
+          {/* Dải bộ lọc trạng thái */}
+          <ScrollView
+            contentContainerStyle={styles.filterTabsWrap}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+          >
+            {filterTabs.map((tab) => {
+              const isActive = activeTab === tab.key;
+              return (
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  key={tab.key}
+                  onPress={() => {
+                    setActiveTab(tab.key);
+                    setCurrentPage(1);
+                  }}
+                  style={[
+                    styles.filterTabPill,
+                    {
+                      backgroundColor: isActive
+                        ? theme.primary
+                        : isDark
+                          ? 'rgba(255, 255, 255, 0.05)'
+                          : '#F3F4F6',
+                      borderColor: isActive
+                        ? theme.primary
+                        : isDark
+                          ? 'rgba(255, 255, 255, 0.08)'
+                          : '#E5E7EB',
+                    },
+                  ]}
+                >
+                  <AppText
+                    numberOfLines={1}
+                    style={[
+                      styles.filterTabPillText,
+                      {
+                        color: isActive ? '#FFFFFF' : theme.mutedForeground,
+                        fontWeight: isActive ? '700' : '500',
+                      },
+                    ]}
+                  >
+                    {tab.label}
+                  </AppText>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <View style={[styles.headerHairline, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]} />
         </View>
 
-        {resource.loading && !resource.data ? <LoadingState label="Đang tải danh sách lệnh đầu tư..." /> : null}
+        {resource.loading && !resource.data ? <LoadingState label={t('ui.investor.loadingOrders')} /> : null}
         {resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : null}
         {!resource.loading && !resource.error && investments.length === 0 ? (
           <EmptyState
-            message="Các lệnh đầu tư bạn tạo sẽ được hiển thị tại đây."
-            title="Chưa có lệnh đầu tư"
-            actionLabel="Xem cơ hội đầu tư"
+            actionLabel={t('ui.investor.exploreInvestments')}
+            message={t('ui.investor.noOrdersMessage')}
             onAction={() => router.push('/marketplace' as Href)}
+            title={t('ui.investor.noOrders')}
           />
         ) : null}
 
-        {!resource.error ? investments.map((investment) => {
-          const status = statusDisplay(investment.status);
-          const loanCode = investment.loan?.referenceCode || `#${investment.loanId.slice(-4).toUpperCase()}`;
-          const purpose = investment.loan?.purpose || '—';
+        {!resource.error
+          ? investments.map((investment) => {
+              const status = statusDisplay(investment.status, t);
+              const loanCode =
+                investment.loan?.referenceCode || `#${investment.loanId.slice(-4).toUpperCase()}`;
+              const orderCode =
+                investment.referenceCode || `#${investment.id.slice(-4).toUpperCase()}`;
+              const purpose =
+                investment.loan?.purpose?.trim() ||
+                (investment.loan?.borrowerName
+                  ? `Khoản vay - ${investment.loan.borrowerName}`
+                  : `Khoản vay #${(investment.loan?.referenceCode || investment.loanId).slice(-4).toUpperCase()}`);
+              const annualRate = Number(investment.loan?.annualInterestRate || 18).toFixed(1);
+              const termMonths = investment.loan?.termMonths || 12;
 
-          return (
-            <TouchableOpacity
-              activeOpacity={0.78}
-              key={investment.id}
-              onPress={() => router.push(`/investments/${investment.id}` as Href)}
-              style={[styles.orderCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            >
-              <View style={styles.orderHeader}>
-                <View style={[styles.orderIcon, { backgroundColor: `${theme.primary}15` }]}>
-                  <FileText color={theme.primary} size={16} />
-                </View>
-                <View style={styles.orderTitleCopy}>
-                  <AppText numberOfLines={1} style={[styles.orderTitle, { color: theme.foreground }]}>{purpose}</AppText>
-                  <AppText color="mutedForeground" style={styles.orderSubtitle}>{loanCode} · {orderDate(investment)}</AppText>
-                </View>
-                <View style={[styles.statusBadge, { backgroundColor: `${status.color}15`, borderColor: `${status.color}45` }]}>
-                  <AppText
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                    numberOfLines={1}
-                    style={[styles.statusText, { color: status.color }]}
+              return (
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  key={investment.id}
+                  onPress={() => router.push(`/investments/${investment.id}` as Href)}
+                  style={[
+                    styles.orderItem,
+                    { borderBottomColor: isDark ? '#374151' : '#E5E7EB' },
+                  ]}
+                >
+                  {/* Hàng trên: Tên khoản vay & Badge trạng thái */}
+                  <View style={styles.orderTopRow}>
+                    <View style={{ flex: 1, marginRight: 10 }}>
+                      <AppText numberOfLines={1} style={[styles.orderTitle, { color: theme.foreground }]}>
+                        {purpose}
+                      </AppText>
+                      <View style={styles.orderMetaRow}>
+                        <View style={styles.codeBadge}>
+                          <Tag color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
+                          <AppText style={[styles.codeText, { color: theme.mutedForeground }]}>
+                            {orderCode}
+                          </AppText>
+                        </View>
+                        <AppText style={{ color: theme.mutedForeground, fontSize: 10 }}>·</AppText>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                          <Clock3 color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
+                          <AppText color="mutedForeground" style={styles.orderDateText}>
+                            {orderDate(investment, locale, t)}
+                          </AppText>
+                        </View>
+                      </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.statusBadge,
+                        {
+                          backgroundColor: status.bg,
+                          borderColor: status.border,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        numberOfLines={1}
+                        style={[styles.statusText, { color: status.color }]}
+                      >
+                        {status.label}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Khung 3 thông số tài chính */}
+                  <View
+                    style={[
+                      styles.infoBox,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F9FAFB',
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB',
+                      },
+                    ]}
                   >
-                    {status.label}
-                  </AppText>
-                </View>
-              </View>
+                    <View style={styles.infoCol}>
+                      <AppText numberOfLines={1} style={[styles.infoLabel, { color: theme.mutedForeground }]}>
+                        SỐ TIỀN ĐẦU TƯ
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.infoValueAmount, { color: theme.primary }]}>
+                        {formatVnd(Number(investment.amount) || 0, locale)}
+                      </AppText>
+                    </View>
 
-              <View style={[styles.divider, { backgroundColor: `${theme.border}80` }]} />
-              <View style={styles.orderFooter}>
-                <View>
-                  <AppText color="mutedForeground" style={styles.amountLabel}>Số tiền đầu tư</AppText>
-                  <AppText style={[styles.amountValue, { color: theme.primary }]}>{formatVnd(Number(investment.amount) || 0)}</AppText>
-                </View>
-                <View style={styles.detailHint}>
-                  <Clock3 color={theme.mutedForeground} size={14} />
-                  <AppText color="mutedForeground" style={styles.detailHintText}>Xem chi tiết</AppText>
-                </View>
-              </View>
-            </TouchableOpacity>
-          );
-          }) : null}
+                    <View style={[styles.infoCol, { alignItems: 'center' }]}>
+                      <AppText numberOfLines={1} style={[styles.infoLabel, { color: theme.mutedForeground }]}>
+                        LÃI SUẤT
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.infoValue, { color: theme.foreground }]}>
+                        {annualRate}%/năm
+                      </AppText>
+                    </View>
+
+                    <View style={[styles.infoCol, { alignItems: 'flex-end' }]}>
+                      <AppText numberOfLines={1} style={[styles.infoLabel, { color: theme.mutedForeground }]}>
+                        KỲ HẠN
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.infoValue, { color: theme.foreground }]}>
+                        {termMonths} {t('home.months')}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Chân mục: Người vay & Nút chi tiết */}
+                  <View style={styles.orderFooterRow}>
+                    {investment.loan?.borrowerName ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1, marginRight: 10 }}>
+                        <UserRound color={theme.mutedForeground} size={11} />
+                        <AppText numberOfLines={1} style={{ fontSize: 11, color: theme.mutedForeground }}>
+                          {t('ui.investor.borrower')}
+                          <AppText style={{ fontWeight: '600', color: theme.foreground }}>
+                            {investment.loan.borrowerName}
+                          </AppText>
+                        </AppText>
+                      </View>
+                    ) : (
+                      <View style={{ flex: 1 }} />
+                    )}
+
+                    <View
+                      style={[
+                        styles.detailPill,
+                        {
+                          backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}12`,
+                          borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : `${theme.primary}35`,
+                        },
+                      ]}
+                    >
+                      <AppText style={[styles.detailPillText, { color: theme.primary }]}>
+                        {t('ui.investor.detail')}
+                      </AppText>
+                      <ChevronRight color={theme.primary} size={12} strokeWidth={2.4} />
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          : null}
+
         {!resource.error && investments.length > 0 ? (
           <AppPagination
             currentPage={currentPage}
-            itemName="lệnh đầu tư"
+            itemName={t('ui.investor.myOrders').toLowerCase()}
             onPageChange={setCurrentPage}
             pageSize={PAGE_SIZE}
-            totalItems={resource.data?.pagination.totalItems ?? investments.length}
+            totalItems={totalCount}
             totalPages={totalPages}
           />
         ) : null}
@@ -155,25 +400,160 @@ export function InvestmentOrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { gap: 10, padding: 12, paddingBottom: 28 },
-  summaryCard: { alignItems: 'center', borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 10, padding: 12 },
-  summaryIcon: { alignItems: 'center', backgroundColor: '#EFF6FF', borderRadius: 9, height: 34, justifyContent: 'center', width: 34 },
-  summaryCopy: { flex: 1, gap: 2 },
-  summaryTitle: { fontSize: 14, fontWeight: '700' },
-  summarySubtitle: { fontSize: 11 },
-  orderCard: { borderRadius: 14, borderWidth: 1, padding: 12 },
-  orderHeader: { alignItems: 'center', flexDirection: 'row', gap: 9 },
-  orderIcon: { alignItems: 'center', borderRadius: 8, height: 32, justifyContent: 'center', width: 32 },
-  orderTitleCopy: { flex: 1, gap: 2 },
-  orderTitle: { fontSize: 13, fontWeight: '700' },
-  orderSubtitle: { fontSize: 10 },
-  statusBadge: { alignItems: 'center', borderRadius: 999, borderWidth: 1, flexShrink: 0, minWidth: 88, paddingHorizontal: 8, paddingVertical: 3 },
-  statusText: { flexShrink: 0, fontSize: 9.5, fontWeight: '700', textAlign: 'center' },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: 10 },
-  orderFooter: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'space-between' },
-  amountLabel: { fontSize: 10 },
-  amountValue: { fontSize: 14, fontWeight: '800', marginTop: 2 },
-  detailHint: { alignItems: 'center', flexDirection: 'row', gap: 4 },
-  detailHintText: { fontSize: 10.5, fontWeight: '600' },
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    gap: 0,
+    paddingBottom: 24,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+  },
+
+  /* Tiêu đề phân mục chuẩn phẳng */
+  sectionHeaderWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    width: '100%',
+  },
+  headerTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 9,
+    marginBottom: 10,
+  },
+  iconSquare: {
+    alignItems: 'center',
+    borderRadius: 8,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  sectionTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  sectionSubtitle: {
+    fontSize: 10.5,
+    marginTop: 1,
+  },
+  filterTabsWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingBottom: 10,
+  },
+  filterTabPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5.5,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  filterTabPillText: {
+    fontSize: 11,
+  },
+  headerHairline: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
+  },
+
+  /* Dòng đơn hàng Edge-to-Edge */
+  orderItem: {
+    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    width: '100%',
+  },
+  orderTopRow: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  orderTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.1,
+  },
+  orderMetaRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+  },
+  codeBadge: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 3,
+  },
+  codeText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+  },
+  orderDateText: {
+    fontSize: 10.5,
+  },
+
+  statusBadge: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    flexShrink: 0,
+  },
+  statusText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    lineHeight: 14,
+  },
+
+  /* Khung thông số 3 cột */
+  infoBox: {
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  infoCol: {
+    flex: 1,
+  },
+  infoLabel: {
+    fontSize: 8.5,
+    fontWeight: '600',
+    letterSpacing: 0.25,
+    marginBottom: 2,
+  },
+  infoValueAmount: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  infoValue: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+  orderFooterRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+
+  detailPill: {
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  detailPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
 });

@@ -16,6 +16,7 @@ import {
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   financeApi,
@@ -23,6 +24,7 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
+import { useI18n } from '@/i18n/i18n-provider';
 
 export function InvestPreviewScreen() {
   const router = useRouter();
@@ -38,6 +40,8 @@ export function InvestPreviewScreen() {
   }>();
 
   const theme = useTheme();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
 
   const [isExpanded, setIsExpanded] = useState(false);
   const [selectedYear, setSelectedYear] = useState<string>('all');
@@ -150,18 +154,18 @@ export function InvestPreviewScreen() {
 
   const yearFilters = useMemo(() => {
     if (schedule.length <= 12) return [];
-    const list = [{ id: 'all', label: `Tất cả (${schedule.length})` }];
+    const list = [{ id: 'all', label: t('ui.investor.allPeriods', { count: schedule.length }) }];
     const totalYears = Math.ceil(schedule.length / 12);
     for (let y = 1; y <= totalYears; y++) {
       const startM = (y - 1) * 12 + 1;
       const endM = Math.min(y * 12, schedule.length);
       list.push({
         id: String(y),
-        label: `Năm ${y} (Kỳ ${startM}-${endM})`,
+        label: t('ui.investor.yearPeriod', { year: y, start: startM, end: endM }),
       });
     }
     return list;
-  }, [schedule.length]);
+  }, [schedule.length, t]);
 
   const displayedItems = useMemo(() => {
     if (!isCollapsible || isExpanded) {
@@ -225,28 +229,28 @@ export function InvestPreviewScreen() {
           <View>
             <View style={styles.periodTitleRow}>
               <AppText style={[styles.periodTitle, { color: theme.foreground }]}>
-                Kỳ thứ {item.period}
+                {t('ui.investor.period', { period: item.period })}
               </AppText>
               {item.isLast ? (
                 <View style={[styles.lastPeriodTag, { backgroundColor: '#10B98118' }]}>
                   <AppText style={[styles.lastPeriodTagText, { color: '#10B981' }]}>
-                    Kỳ cuối · Tất toán
+                    {t('ui.investor.finalSettlement')}
                   </AppText>
                 </View>
               ) : null}
             </View>
             <AppText style={[styles.periodSub, { color: theme.mutedForeground }]}>
-              Gốc: {formatVnd(item.principal)}
+              {t('ui.investor.principalShort', { amount: formatVnd(item.principal, locale) })}
             </AppText>
           </View>
         </View>
 
         <View style={styles.rowRight}>
           <AppText style={[styles.periodTotalText, { color: theme.foreground }]}>
-            {formatVnd(item.total)}
+            {formatVnd(item.total, locale)}
           </AppText>
           <AppText style={styles.periodInterestText}>
-            Lãi: +{formatVnd(item.interest)}
+            {t('ui.investor.interestShort', { amount: formatVnd(item.interest, locale) })}
           </AppText>
         </View>
       </View>
@@ -255,12 +259,12 @@ export function InvestPreviewScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={() => router.back()}
-        subtitle="Bước 2/4 · Lịch thu hồi vốn & lãi"
-        title="Xem trước thu nhập"
+        subtitle={t('ui.investor.previewStep')}
+        title={t('ui.investor.previewTitle')}
       />
 
       <ScrollView
@@ -271,41 +275,41 @@ export function InvestPreviewScreen() {
         style={styles.scrollView}
         {...SMOOTH_SCROLL_PROPS}
       >
-        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.summaryCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
           <View style={styles.cardHeaderRow}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-              TỔNG THU NHẬP DỰ KIẾN
+              {t('ui.investor.totalExpectedIncome')}
             </AppText>
             <View style={[styles.shareBadge, { backgroundColor: `${theme.primary}12` }]}>
               <AppText style={[styles.shareBadgeText, { color: theme.primary }]}>
-                {quantity} phần ({sharePercentage}%)
+                {t('ui.investor.shares', { quantity, percentage: sharePercentage })}
               </AppText>
             </View>
           </View>
 
           <AppText style={[styles.summaryCardAmount, { color: theme.foreground }]}>
-            {formatVnd(totalIncome)}
+            {formatVnd(totalIncome, locale)}
           </AppText>
 
           <View style={[styles.summaryCardColumns, { borderTopColor: `${theme.border}50` }]}>
             <View style={styles.summaryCardCol}>
-              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>Vốn gốc</AppText>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.principal')}</AppText>
               <AppText style={[styles.statValue, { color: theme.foreground }]}>
-                {formatVnd(investmentAmount)}
+                {formatVnd(investmentAmount, locale)}
               </AppText>
             </View>
 
             <View style={[styles.summaryCardCol, { alignItems: 'center' }]}>
-              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>Lợi nhuận</AppText>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.profit')}</AppText>
               <AppText style={[styles.statValue, { color: '#10B981' }]}>
-                +{formatVnd(totalProfit)}
+                +{formatVnd(totalProfit, locale)}
               </AppText>
             </View>
 
             <View style={[styles.summaryCardCol, { alignItems: 'flex-end' }]}>
-              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>Định kỳ / tháng</AppText>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.monthlyIncome')}</AppText>
               <AppText style={[styles.statValue, { color: theme.primary }]}>
-                ~{formatVnd(monthlyPayout)}
+                ~{formatVnd(monthlyPayout, locale)}
               </AppText>
             </View>
           </View>
@@ -314,10 +318,10 @@ export function InvestPreviewScreen() {
         <View style={styles.scheduleHeader}>
           <View>
             <AppText style={[styles.scheduleTitle, { color: theme.foreground }]}>
-              Chi tiết {termMonths} kỳ thu nhập
+              {t('ui.investor.scheduleTitle', { months: termMonths })}
             </AppText>
             <AppText style={[styles.scheduleCount, { color: theme.mutedForeground }]}>
-              Trả đều gốc & lãi hàng tháng
+              {t('ui.investor.scheduleSubtitle')}
             </AppText>
           </View>
 
@@ -328,7 +332,7 @@ export function InvestPreviewScreen() {
               style={[styles.headerToggleBtn, { backgroundColor: `${theme.primary}12` }]}
             >
               <AppText style={[styles.headerToggleText, { color: theme.primary }]}>
-                {isExpanded ? 'Thu gọn' : `Xem tất cả (${schedule.length})`}
+                {isExpanded ? t('ui.investor.collapseSummary') : t('ui.investor.showAllPeriods', { count: schedule.length })}
               </AppText>
               {isExpanded ? (
                 <ChevronUp color={theme.primary} size={13} />
@@ -374,13 +378,13 @@ export function InvestPreviewScreen() {
           </ScrollView>
         ) : null}
 
-        <View style={[styles.tableCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.tableCard, { borderTopColor: isDark ? '#374151' : '#E5E7EB', borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
           <View style={[styles.tableHeaderRow, { borderBottomColor: `${theme.border}60`, backgroundColor: `${theme.primary}04` }]}>
             <AppText style={[styles.tableHeaderLabel, { color: theme.mutedForeground }]}>
-              KỲ / TIỀN GỐC
+              {t('ui.investor.tablePrincipal')}
             </AppText>
             <AppText style={[styles.tableHeaderLabel, { color: theme.mutedForeground, textAlign: 'right' }]}>
-              TỔNG NHẬN / TIỀN LÃI
+              {t('ui.investor.tableIncome')}
             </AppText>
           </View>
 
@@ -410,16 +414,16 @@ export function InvestPreviewScreen() {
                   </View>
                   <View style={{ flex: 1, paddingRight: 6 }}>
                     <AppText style={[styles.collapsedTitle, { color: theme.foreground }]}>
-                      {hiddenCount} kỳ ở giữa (Kỳ 4 → Kỳ {schedule.length - 1})
+                      {t('ui.investor.middlePeriods', { count: hiddenCount, last: schedule.length - 1 })}
                     </AppText>
                     <AppText style={[styles.collapsedSubtitle, { color: theme.mutedForeground }]}>
-                      Nhận đều đặn ~{formatVnd(monthlyPayout)}/kỳ · Dư nợ giảm dần
+                      {t('ui.investor.middlePeriodsSubtitle', { amount: formatVnd(monthlyPayout, locale) })}
                     </AppText>
                   </View>
                 </View>
 
                 <View style={[styles.expandPill, { backgroundColor: theme.primary }]}>
-                  <AppText style={styles.expandPillText}>Xem hết</AppText>
+                  <AppText style={styles.expandPillText}>{t('ui.investor.viewAll')}</AppText>
                   <ChevronDown color="#FFFFFF" size={11} />
                 </View>
               </TouchableOpacity>
@@ -432,7 +436,7 @@ export function InvestPreviewScreen() {
                 style={[styles.toggleExpandButton, { borderTopColor: `${theme.border}60` }]}
               >
                 <AppText style={[styles.toggleExpandButtonText, { color: theme.primary }]}>
-                  Xem toàn bộ {schedule.length} kỳ thu nhập
+                  {t('ui.investor.showAllPeriods', { count: schedule.length })}
                 </AppText>
                 <ChevronDown color={theme.primary} size={13} />
               </TouchableOpacity>
@@ -449,22 +453,24 @@ export function InvestPreviewScreen() {
               style={[styles.toggleExpandButton, { borderTopColor: `${theme.border}60` }]}
             >
               <AppText style={[styles.toggleExpandButtonText, { color: theme.primary }]}>
-                Thu gọn danh sách (chỉ xem tóm tắt)
+                {t('ui.investor.collapseSummary')}
               </AppText>
               <ChevronUp color={theme.primary} size={13} />
             </TouchableOpacity>
           ) : null}
         </View>
 
-        <AppButton
-          disabled={!currentLoan || investmentAmount <= 0}
-          hitSlop={8}
-          onPress={handleContinue}
-          style={styles.continueButton}
-          textStyle={styles.continueButtonText}
-        >
-          Tiếp tục bước 3
-        </AppButton>
+        <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
+          <AppButton
+            disabled={!currentLoan || investmentAmount <= 0}
+            hitSlop={8}
+            onPress={handleContinue}
+            style={styles.continueButton}
+            textStyle={styles.continueButtonText}
+          >
+            {t('ui.investor.continueStep', { step: 3 })}
+          </AppButton>
+        </View>
       </ScrollView>
     </View>
   );
@@ -478,20 +484,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 12,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     gap: 10,
     paddingBottom: 24,
   },
 
   summaryCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -539,7 +542,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 4,
-    paddingHorizontal: 2,
+    paddingHorizontal: 16,
   },
   scheduleTitle: {
     fontSize: 12.5,
@@ -565,6 +568,7 @@ const styles = StyleSheet.create({
   yearTabsContainer: {
     flexDirection: 'row',
     gap: 6,
+    paddingHorizontal: 16,
     paddingVertical: 2,
   },
   yearChip: {
@@ -578,20 +582,15 @@ const styles = StyleSheet.create({
   },
 
   tableCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    width: '100%',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
   },
   tableHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -605,7 +604,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 9,
   },
   rowLeft: {
@@ -665,7 +664,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 10,
     borderTopWidth: 1,
     borderBottomWidth: 1,
@@ -721,19 +720,12 @@ const styles = StyleSheet.create({
   },
 
   continueButton: {
-    alignSelf: 'center',
     height: 44,
     minHeight: 44,
-    width: '94%',
-    borderRadius: 9,
+    width: '100%',
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2.5,
-    elevation: 2.5,
   },
   continueButtonText: {
     fontSize: 12,

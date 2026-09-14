@@ -32,6 +32,7 @@ import {
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
+import type { TranslationKey } from '@/i18n/types';
 import { typography } from '@/theme/tokens';
 import {
   FormInput,
@@ -86,6 +87,58 @@ function getFrequencyKey(
   return plural ? 'months' : 'month';
 }
 
+type LoanIntentTranslationKey = Extract<TranslationKey, `finance.loanApply.form.intentOptions.${string}`>;
+type FrequencyTranslationKey = Extract<TranslationKey, `finance.loanApply.frequency.${string}`>;
+type LoanProductNameKey = Extract<TranslationKey, `finance.loanProducts.${string}.name`>;
+type LoanProductDescriptionKey = Extract<TranslationKey, `finance.loanProducts.${string}.description`>;
+type FrequencyKey = ReturnType<typeof getFrequencyKey>;
+
+const loanIntentTranslationKeys: Partial<Record<string, LoanIntentTranslationKey>> = {
+  PERSONAL: 'finance.loanApply.form.intentOptions.PERSONAL',
+  EDUCATION: 'finance.loanApply.form.intentOptions.EDUCATION',
+  MEDICAL: 'finance.loanApply.form.intentOptions.MEDICAL',
+  VENTURE: 'finance.loanApply.form.intentOptions.VENTURE',
+  HOMEIMPROVEMENT: 'finance.loanApply.form.intentOptions.HOMEIMPROVEMENT',
+  DEBTCONSOLIDATION: 'finance.loanApply.form.intentOptions.DEBTCONSOLIDATION',
+};
+
+const frequencyTranslationKeys: Record<FrequencyKey, FrequencyTranslationKey> = {
+  month: 'finance.loanApply.frequency.month',
+  months: 'finance.loanApply.frequency.months',
+  year: 'finance.loanApply.frequency.year',
+  years: 'finance.loanApply.frequency.years',
+  week: 'finance.loanApply.frequency.week',
+  weeks: 'finance.loanApply.frequency.weeks',
+  day: 'finance.loanApply.frequency.day',
+  days: 'finance.loanApply.frequency.days',
+};
+
+const loanProductTranslationKeys: Partial<Record<string, {
+  name: LoanProductNameKey;
+  description: LoanProductDescriptionKey;
+}>> = {
+  P2PC: {
+    name: 'finance.loanProducts.P2PC.name',
+    description: 'finance.loanProducts.P2PC.description',
+  },
+  P2PS: {
+    name: 'finance.loanProducts.P2PS.name',
+    description: 'finance.loanProducts.P2PS.description',
+  },
+  P2PH: {
+    name: 'finance.loanProducts.P2PH.name',
+    description: 'finance.loanProducts.P2PH.description',
+  },
+  P2PA: {
+    name: 'finance.loanProducts.P2PA.name',
+    description: 'finance.loanProducts.P2PA.description',
+  },
+  P2PB: {
+    name: 'finance.loanProducts.P2PB.name',
+    description: 'finance.loanProducts.P2PB.description',
+  },
+};
+
 function formatEligibilityReason(reason: string): string {
   if (ELIGIBILITY_REASON_MAP[reason]) {
     return ELIGIBILITY_REASON_MAP[reason];
@@ -110,7 +163,7 @@ function parseFiniteDecimal(value: string) {
 export function LoanApplyScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const insets = useSafeAreaInsets();
 
   const eligibilityResource = useFinanceResource(
@@ -142,12 +195,15 @@ export function LoanApplyScreen() {
 
   const canonicalLoanIntent = selectedProduct?.loanIntent ?? selectedProduct?.purposeCategory ?? null;
   const purposeCategoryLabel = canonicalLoanIntent
-    ? t(`finance.loanApply.form.intentOptions.${canonicalLoanIntent}` as any)
+    ? t(loanIntentTranslationKeys[canonicalLoanIntent] ?? 'finance.loanApply.form.purposeCategoryUnavailable')
     : '';
+
+  const formatFrequency = (value: string | undefined, plural: boolean) =>
+    t(frequencyTranslationKeys[getFrequencyKey(value, plural)]);
 
   const generatePurposeSuggestion = () => {
     if (!canonicalLoanIntent || !purposeCategoryLabel) return;
-    const template = t('finance.loanApply.form.purposeSuggestionTemplate' as any);
+    const template = t('finance.loanApply.form.purposeSuggestionTemplate');
     setPurpose(template.replace('{{category}}', purposeCategoryLabel));
     setError(undefined);
   };
@@ -155,7 +211,7 @@ export function LoanApplyScreen() {
   const pickSupportingDocuments = async () => {
     const remaining = MAX_SUPPORTING_DOCUMENTS - supportingDocuments.length;
     if (remaining <= 0) {
-      setError(t('finance.loanApply.form.supportingDocumentsMax' as any));
+      setError(t('finance.loanApply.form.supportingDocumentsMax'));
       return;
     }
     const result = await DocumentPicker.getDocumentAsync({
@@ -170,7 +226,7 @@ export function LoanApplyScreen() {
       return !inferDocumentMime(asset.name, asset.mimeType) || size > MAX_SUPPORTING_DOCUMENT_SIZE;
     });
     if (invalid) {
-      setError(t('finance.loanApply.form.supportingDocumentsInvalid' as any));
+      setError(t('finance.loanApply.form.supportingDocumentsInvalid'));
       return;
     }
     setSupportingDocuments((current) => [
@@ -420,12 +476,12 @@ export function LoanApplyScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-          subtitle={t('finance.loanApply.chooseProductSubtitle' as any)}
-          title={t('finance.loanApply.headerTitle' as any)}
+          subtitle={t('finance.loanApply.chooseProductSubtitle')}
+          title={t('finance.loanApply.headerTitle')}
         />
         <EmptyState
-          message={t('finance.loanApply.noProductsMessage' as any)}
-          title={t('finance.loanApply.noProductsTitle' as any)}
+          message={t('finance.loanApply.noProductsMessage')}
+          title={t('finance.loanApply.noProductsTitle')}
         />
       </View>
     );
@@ -449,15 +505,15 @@ export function LoanApplyScreen() {
     const numericTerm = Number(termMonths.trim());
     const numericInterest = parseFiniteDecimal(requestedInterestRate);
     if (!canonicalLoanIntent) {
-      setError(t('finance.loanApply.form.purposeCategoryUnavailable' as any));
+      setError(t('finance.loanApply.form.purposeCategoryUnavailable'));
       return;
     }
     if (!Number.isInteger(numericAmount) || numericAmount < principalMin || numericAmount > principalMax) {
-      setError(`Số tiền vay phải từ ${formatVnd(principalMin)} đến ${formatVnd(principalMax)}.`);
+      setError(`Số tiền vay phải từ ${formatVnd(principalMin, locale)} đến ${formatVnd(principalMax, locale)}.`);
       return;
     }
     if (principalStep <= 0 || numericAmount % principalStep !== 0) {
-      setError(`Số tiền vay phải là bội số của ${formatVnd(principalStep)}.`);
+      setError(`Số tiền vay phải là bội số của ${formatVnd(principalStep, locale)}.`);
       return;
     }
     if (!Number.isInteger(numericTerm) || numericTerm < termMin || numericTerm > termMax) {
@@ -506,8 +562,8 @@ export function LoanApplyScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-          subtitle={t('finance.loanApply.chooseProductSubtitle' as any)}
-          title={t('finance.loanApply.chooseProductHeader' as any)}
+          subtitle={t('finance.loanApply.chooseProductSubtitle')}
+          title={t('finance.loanApply.chooseProductHeader')}
         />
 
         <ScrollView
@@ -524,10 +580,11 @@ export function LoanApplyScreen() {
         >
           <View style={{ width: '100%', maxWidth: 440, gap: 8 }}>
             {productResource.data.map((p) => {
-              const nameKey = `finance.loanProducts.${p.shortName}.name` as any;
-              const descKey = `finance.loanProducts.${p.shortName}.description` as any;
-              const localizedName = t(nameKey) === nameKey ? p.name : t(nameKey);
-              const localizedDesc = t(descKey) === descKey ? (p.description || p.shortName) : t(descKey);
+              const productTranslationKeys = loanProductTranslationKeys[p.shortName];
+              const localizedName = productTranslationKeys ? t(productTranslationKeys.name) : p.name;
+              const localizedDesc = productTranslationKeys
+                ? t(productTranslationKeys.description)
+                : p.description || p.shortName;
               
               const freq = getFrequencyKey(p.interestFrequencyType, false);
               const termFreq = getFrequencyKey(p.termFrequencyType, true);
@@ -592,12 +649,12 @@ export function LoanApplyScreen() {
                 >
                   <View>
                     <AppText color="mutedForeground" style={{ fontSize: 9, fontWeight: '600', letterSpacing: 0.3 }} variant="caption">
-                      {t('finance.loanApply.limit' as any)}
+                      {t('finance.loanApply.limit')}
                     </AppText>
                     <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '800', marginTop: 1 }}>
                       {p.eligibleForProduct
-                        ? `${formatVnd(p.effectiveMinPrincipal)} - ${formatVnd(p.effectiveMaxPrincipal)}`
-                        : `${formatVnd(p.principal.min ?? p.effectiveMinPrincipal)} - ${formatVnd(p.principal.max ?? p.effectiveMaxPrincipal)}`}
+                        ? `${formatVnd(p.effectiveMinPrincipal, locale)} - ${formatVnd(p.effectiveMaxPrincipal, locale)}`
+                        : `${formatVnd(p.principal.min ?? p.effectiveMinPrincipal, locale)} - ${formatVnd(p.principal.max ?? p.effectiveMaxPrincipal, locale)}`}
                     </AppText>
                   </View>
 
@@ -606,10 +663,10 @@ export function LoanApplyScreen() {
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <View style={{ flex: 1.1, paddingRight: 6 }}>
                       <AppText color="mutedForeground" style={{ fontSize: 9, fontWeight: '600' }} variant="caption">
-                        {t('finance.loanApply.interestRate' as any)}
+                        {t('finance.loanApply.interestRate')}
                       </AppText>
                       <AppText style={{ color: theme.foreground, fontSize: 11.5, fontWeight: '600', marginTop: 1 }}>
-                        {p.interest.min}% - {p.interest.max}%/{t(`finance.loanApply.frequency.${freq}` as any)}
+                        {p.interest.min}% - {p.interest.max}%/{formatFrequency(freq, false)}
                       </AppText>
                     </View>
 
@@ -617,10 +674,10 @@ export function LoanApplyScreen() {
 
                     <View style={{ flex: 0.9, paddingLeft: 12 }}>
                       <AppText color="mutedForeground" style={{ fontSize: 9, fontWeight: '600' }} variant="caption">
-                        {t('finance.loanApply.term' as any)}
+                        {t('finance.loanApply.term')}
                       </AppText>
                       <AppText style={{ color: theme.foreground, fontSize: 11.5, fontWeight: '600', marginTop: 1 }}>
-                        {p.term.min} - {p.term.max} {t(`finance.loanApply.frequency.${termFreq}` as any)}
+                        {p.term.min} - {p.term.max} {formatFrequency(termFreq, true)}
                       </AppText>
                     </View>
                   </View>
@@ -646,8 +703,8 @@ export function LoanApplyScreen() {
                   textStyle={{ fontSize: 13, fontWeight: '700' }}
                 >
                   {p.eligibleForProduct
-                    ? t('finance.loanApply.chooseThisProduct' as any)
-                    : t('finance.loanApply.unavailableProduct' as any)}
+                    ? t('finance.loanApply.chooseThisProduct')
+                    : t('finance.loanApply.unavailableProduct')}
                 </AppButton>
               </View>
             )})}
@@ -657,16 +714,18 @@ export function LoanApplyScreen() {
     );
   }
 
-  const selNameKey = `finance.loanProducts.${selectedProduct.shortName}.name` as any;
-  const selLocalizedName = t(selNameKey) === selNameKey ? selectedProduct.name : t(selNameKey);
+  const selectedProductTranslationKeys = loanProductTranslationKeys[selectedProduct.shortName];
+  const selLocalizedName = selectedProductTranslationKeys
+    ? t(selectedProductTranslationKeys.name)
+    : selectedProduct.name;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar style="light" />
       <GradientHeader
         onBack={() => setSelectedProductId(undefined)}
-        subtitle={`${t('finance.loanApply.productSubtitlePrefix' as any)} ${selLocalizedName}`}
-        title={t('finance.loanApply.headerTitle' as any)}
+        subtitle={`${t('finance.loanApply.productSubtitlePrefix')} ${selLocalizedName}`}
+        title={t('finance.loanApply.headerTitle')}
       />
 
       <ScrollView
@@ -707,23 +766,23 @@ export function LoanApplyScreen() {
             <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
 
             <FormInput
-              label={t('finance.loanApply.form.intent' as any)}
+              label={t('finance.loanApply.form.intent')}
               editable={false}
-              placeholder={t('finance.loanApply.form.intentPlaceholder' as any)}
+              placeholder={t('finance.loanApply.form.intentPlaceholder')}
               value={purposeCategoryLabel}
             />
             {!canonicalLoanIntent ? (
               <AppText color="destructive" style={{ fontSize: 12 }} variant="caption">
-                {t('finance.loanApply.form.purposeCategoryUnavailable' as any)}
+                {t('finance.loanApply.form.purposeCategoryUnavailable')}
               </AppText>
             ) : null}
             <FormInput
-              label={t('finance.loanApply.form.purpose' as any)}
+              label={t('finance.loanApply.form.purpose')}
               onChangeText={setPurpose}
-              placeholder={t('finance.loanApply.form.purposePlaceholder' as any)}
+              placeholder={t('finance.loanApply.form.purposePlaceholder')}
               trailing={(
                 <TouchableOpacity
-                  accessibilityLabel={t('finance.loanApply.form.purposeGenerate' as any)}
+                  accessibilityLabel={t('finance.loanApply.form.purposeGenerate')}
                   accessibilityRole="button"
                   disabled={!canonicalLoanIntent}
                   hitSlop={8}
@@ -736,17 +795,17 @@ export function LoanApplyScreen() {
               value={purpose}
             />
             <FormInput
-              helperText={`${t('finance.loanApply.form.limitHelper' as any)}: ${formatVnd(selectedProduct.effectiveMinPrincipal)} \u2013 ${formatVnd(selectedProduct.effectiveMaxPrincipal)} · Bội số ${formatVnd(applicationConstraints?.principal.step ?? 1)}`}
+              helperText={`${t('finance.loanApply.form.limitHelper')}: ${formatVnd(selectedProduct.effectiveMinPrincipal, locale)} \u2013 ${formatVnd(selectedProduct.effectiveMaxPrincipal, locale)} · Bội số ${formatVnd(applicationConstraints?.principal.step ?? 1, locale)}`}
               keyboardType="numeric"
-              label={t('finance.loanApply.form.amount' as any)}
+              label={t('finance.loanApply.form.amount')}
               onChangeText={(t: string) => setAmount(t.replace(/[^0-9]/g, ''))}
               placeholder="Nhập số tiền cần vay"
               value={amount ? amount.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ''}
               suffix="đ"
             />
             <RangeSlider
-              formatValue={formatVnd}
-              hint={t('finance.loanApply.form.quickSelectHint' as any)}
+              formatValue={(value) => formatVnd(value, locale)}
+              hint={t('finance.loanApply.form.quickSelectHint')}
               max={selectedProduct.effectiveMaxPrincipal}
               min={selectedProduct.effectiveMinPrincipal}
               onChange={(value) => setAmount(String(Math.round(value)))}
@@ -754,17 +813,17 @@ export function LoanApplyScreen() {
               value={amount}
             />
             <FormInput
-              helperText={`${t('finance.loanApply.form.termHelper' as any)}: ${applicationConstraints?.term.minMonths ?? selectedProduct.term.min} \u2013 ${applicationConstraints?.term.maxMonths ?? selectedProduct.term.max} ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}`}
+              helperText={`${t('finance.loanApply.form.termHelper')}: ${applicationConstraints?.term.minMonths ?? selectedProduct.term.min} \u2013 ${applicationConstraints?.term.maxMonths ?? selectedProduct.term.max} ${formatFrequency(selectedProduct.termFrequencyType, true)}`}
               keyboardType="numeric"
-              label={t('finance.loanApply.form.term' as any)}
+              label={t('finance.loanApply.form.term')}
               onChangeText={(t: string) => setTermMonths(t.replace(/[^0-9]/g, ''))}
               placeholder="Nhập kỳ hạn"
               value={termMonths}
-              suffix={t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}
+              suffix={formatFrequency(selectedProduct.termFrequencyType, true)}
             />
             <RangeSlider
-              formatValue={(value) => `${Math.round(value)} ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.termFrequencyType, true)}` as any)}`}
-              hint={t('finance.loanApply.form.quickSelectHint' as any)}
+              formatValue={(value) => `${Math.round(value)} ${formatFrequency(selectedProduct.termFrequencyType, true)}`}
+              hint={t('finance.loanApply.form.quickSelectHint')}
               max={applicationConstraints?.term.maxMonths ?? selectedProduct.term.max ?? selectedProduct.term.default}
               min={applicationConstraints?.term.minMonths ?? selectedProduct.term.min ?? selectedProduct.term.default}
               onChange={(value) => setTermMonths(String(Math.round(value)))}
@@ -772,17 +831,17 @@ export function LoanApplyScreen() {
               value={termMonths}
             />
             <FormInput
-              helperText={`${t('finance.loanApply.form.interestHelper' as any)}: ${applicationConstraints?.requestedInterestRate.min ?? selectedProduct.interest.min}% \u2013 ${applicationConstraints?.requestedInterestRate.max ?? selectedProduct.interest.max}% / ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.interestFrequencyType, false)}` as any)}`}
+              helperText={`${t('finance.loanApply.form.interestHelper')}: ${applicationConstraints?.requestedInterestRate.min ?? selectedProduct.interest.min}% \u2013 ${applicationConstraints?.requestedInterestRate.max ?? selectedProduct.interest.max}% / ${formatFrequency(selectedProduct.interestFrequencyType, false)}`}
               keyboardType="numeric"
-              label={t('finance.loanApply.form.interest' as any)}
+              label={t('finance.loanApply.form.interest')}
               onChangeText={(value: string) => setRequestedInterestRate(value.replace(/[^0-9.,]/g, '').replace(',', '.'))}
               placeholder="Nhập lãi suất"
               value={requestedInterestRate}
-              suffix={`% / ${t(`finance.loanApply.frequency.${getFrequencyKey(selectedProduct.interestFrequencyType, false)}` as any)}`}
+              suffix={`% / ${formatFrequency(selectedProduct.interestFrequencyType, false)}`}
             />
             <RangeSlider
               formatValue={(value) => `${Number(value.toFixed(2))}%`}
-              hint={t('finance.loanApply.form.quickSelectHint' as any)}
+              hint={t('finance.loanApply.form.quickSelectHint')}
               max={applicationConstraints?.requestedInterestRate.max ?? selectedProduct.interest.max ?? selectedProduct.interest.default}
               min={applicationConstraints?.requestedInterestRate.min ?? selectedProduct.interest.min ?? selectedProduct.interest.default}
               onChange={(value) => setRequestedInterestRate(String(Number(value.toFixed(2))))}
@@ -808,7 +867,7 @@ export function LoanApplyScreen() {
               style={{ marginTop: 8 }}
               textStyle={{ fontSize: 13 }}
             >
-              {previewing ? 'Đang tạo dự toán...' : t('finance.loanApply.form.preview' as any)}
+              {previewing ? 'Đang tạo dự toán...' : t('finance.loanApply.form.preview')}
             </AppButton>
           </View>
         </View>

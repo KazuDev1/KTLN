@@ -184,7 +184,7 @@ export function BorrowerTabsLayout() {
       <Tabs.Screen
         name="credit-score"
         options={{
-          title: 'Tín dụng',
+          title: t('tabs.creditScore'),
           tabBarIcon: ({ color, size }) => <Gauge color={color} size={size} />,
         }}
       />
@@ -200,7 +200,7 @@ export function BorrowerTabsLayout() {
       <Tabs.Screen
         name="transactions"
         options={{
-          title: 'Thông báo',
+          title: t('tabs.notifications'),
           tabBarIcon: ({ color, size }) => <Bell color={color} size={size} />,
         }}
       />

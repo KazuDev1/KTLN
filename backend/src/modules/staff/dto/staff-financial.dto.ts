@@ -8,7 +8,7 @@ import type {
 
 export interface StaffClientDto {
   id: string;
-  accountNo?: string;
+  accountNo?: string | null;
   externalId?: string;
   phoneNumber?: string;
   officeId?: number | null;

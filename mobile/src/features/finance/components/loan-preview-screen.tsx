@@ -16,7 +16,7 @@ import {
   type CreateLoanDraftRequest,
   type LocalLoanSupportingDocument,
 } from '@/features/finance/api/finance.api';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 import { typography, iconSizes } from '@/theme/tokens';
@@ -26,7 +26,7 @@ import { StyledCard, StyledRow } from './premium-ui';
 export function LoanPreviewScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const {
     amount,
     loanIntent,
@@ -198,7 +198,7 @@ export function LoanPreviewScreen() {
             <StyledRow 
               icon={<Banknote color="#6B7280" size={iconSizes.lg} />} 
               label={t('finance.loanPreview.loanAmount')}
-              value={formatVnd(preview.principal)} 
+              value={formatVnd(preview.principal, locale)}
             />
             <StyledRow 
               icon={<Percent color="#6B7280" size={iconSizes.lg} />} 
@@ -252,22 +252,22 @@ export function LoanPreviewScreen() {
             <StyledRow 
               icon={<TrendingUp color="#6B7280" size={iconSizes.lg} />} 
               label={t('finance.loanPreview.estimatedTotalInterest')}
-              value={formatVnd(preview.totalInterest)} 
+              value={formatVnd(preview.totalInterest, locale)}
             />
             <StyledRow
               icon={<CreditCard color="#6B7280" size={iconSizes.lg} />}
               label={t('finance.loanPreview.platformServiceFee')}
-              value={formatVnd(preview.platformFee ?? 0)}
+              value={formatVnd(preview.platformFee ?? 0, locale)}
             />
             <StyledRow
               icon={<TrendingUp color="#6B7280" size={iconSizes.lg} />}
               label={t('finance.loanPreview.totalLoanCost')}
-              value={formatVnd(preview.totalCost ?? preview.totalRepayment)}
+              value={formatVnd(preview.totalCost ?? preview.totalRepayment, locale)}
             />
             <StyledRow 
               icon={<CreditCard color="#6B7280" size={iconSizes.lg} />} 
               label={t('finance.loanPreview.estimatedTotalRepayment')}
-              value={formatVnd(preview.totalRepayment)} 
+              value={formatVnd(preview.totalRepayment, locale)}
               valueStyle={{ fontWeight: '700', fontSize: typography.fontSize.base }}
               isLast
             />
@@ -312,19 +312,19 @@ export function LoanPreviewScreen() {
                       </AppText>
 
                       <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs - 1 }}>
-                        {new Date(inst.dueDate).toLocaleDateString('vi-VN')}
+                        {formatLocaleDate(inst.dueDate, locale)}
                       </AppText>
 
                       <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs - 1, textAlign: 'right' }}>
-                        {formatVnd(inst.principal)}
+                        {formatVnd(inst.principal, locale)}
                       </AppText>
 
                       <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs - 1, textAlign: 'right' }}>
-                        {formatVnd(inst.interest)}
+                        {formatVnd(inst.interest, locale)}
                       </AppText>
 
                       <AppText style={{ flex: 1.1, fontSize: typography.fontSize.xs, fontWeight: '700', color: theme.foreground, textAlign: 'right' }}>
-                        {formatVnd(inst.total)}
+                        {formatVnd(inst.total, locale)}
                       </AppText>
                     </View>
                     {idx < preview.installments.length - 1 && (
@@ -361,12 +361,12 @@ export function LoanPreviewScreen() {
                   });
                   if (submittedLoan.status !== 'SUBMITTED') {
                     setSubmitError(
-                      t('finance.loanPreview.notSubmitted' as any),
+                      t('finance.loanPreview.notSubmitted'),
                     );
                     return;
                   }
                   if (!(await uploadSupportingDocuments(submittedLoan.id))) {
-                    setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed' as any));
+                    setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
                     return;
                   }
                   await financeApi.ensureLoanApplicationContract(submittedLoan.id);
@@ -389,8 +389,8 @@ export function LoanPreviewScreen() {
               textStyle={{ fontSize: 13 }}
             >
               {supportingDocuments.some((document) => document.status === 'FAILED')
-                ? t('finance.loanPreview.supportingDocumentsRetry' as any)
-                : t('finance.loanPreview.reviewApplication' as any)}
+                ? t('finance.loanPreview.supportingDocumentsRetry')
+                : t('finance.loanPreview.reviewApplication')}
             </AppButton>
           </View>
           </>
@@ -411,7 +411,7 @@ export function LoanPreviewScreen() {
               }}
               textStyle={{ fontSize: 13 }}
             >
-              {t('finance.loanPreview.next' as any)}
+              {t('finance.loanPreview.next')}
             </AppButton>
           </View>
           )}
