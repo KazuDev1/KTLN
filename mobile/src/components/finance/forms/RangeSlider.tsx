@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -24,10 +24,8 @@ export function RangeSlider({
   formatValue,
 }: RangeSliderProps) {
   const theme = useTheme();
-  const trackWidthRef = useRef(0);
-  const onChangeRef = useRef(onChange);
+  const [trackWidth, setTrackWidth] = useState(0);
   const [dragPercentage, setDragPercentage] = useState<number | null>(null);
-  onChangeRef.current = onChange;
   const safeStep = Math.max(step, 0.000001);
   const numericValue = Number(value);
   const clampedValue = Number.isFinite(numericValue)
@@ -40,13 +38,13 @@ export function RangeSlider({
   const valuePercentage = max > min ? ((steppedValue - min) / (max - min)) * 100 : 0;
   const percentage = dragPercentage ?? valuePercentage;
   const updateFromTouch = useCallback((locationX: number) => {
-    const width = trackWidthRef.current;
+    const width = trackWidth;
     if (width <= 0 || max <= min) return;
     const ratio = Math.min(1, Math.max(0, locationX / width));
     setDragPercentage(ratio * 100);
     const next = min + ratio * (max - min);
-    onChangeRef.current(Math.min(max, Math.max(min, Number((min + Math.round((next - min) / safeStep) * safeStep).toFixed(6)))));
-  }, [max, min, safeStep]);
+    onChange(Math.min(max, Math.max(min, Number((min + Math.round((next - min) / safeStep) * safeStep).toFixed(6)))));
+  }, [max, min, onChange, safeStep, trackWidth]);
   const panResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => max > min,
     onMoveShouldSetPanResponder: () => max > min,
@@ -62,7 +60,7 @@ export function RangeSlider({
         {...panResponder.panHandlers}
         onLayout={(event) => {
           const width = event.nativeEvent.layout.width;
-          trackWidthRef.current = width;
+          setTrackWidth(width);
         }}
         style={styles.trackContainer}
       >

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
@@ -29,14 +28,24 @@ import {
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import {
+  IosSpokesSpinner,
+  SmoothRefreshHeader,
+  SMOOTH_SCROLL_PROPS,
+} from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
+import type { Locale, TranslationKey } from '@/i18n/types';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
+import { formatLocaleDate, formatLocaleDateTime } from '@/features/finance/utils/formatters';
 
 type CategoryFilter = 'all' | 'unread' | 'loan' | 'transaction' | 'system';
+type NotificationCategory = 'loan' | 'transaction' | 'security' | 'credit' | 'alert' | 'system';
+type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
 interface NotificationMeta {
+  category: NotificationCategory;
   typeLabel: string;
   icon: any;
   iconBg: string;
@@ -46,13 +55,25 @@ interface NotificationMeta {
   targetLabel?: string;
 }
 
-/**
- * Phân tích thông minh loại thông báo dựa trên tiêu đề & nội dung
- */
-function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMeta {
-  const text = `${notif.title || ''} ${notif.body || ''} ${notif.type || ''}`.toLowerCase();
+function classifyNotificationCategory(notif: ApiNotification): NotificationCategory {
+  const type = (notif.type || '').toLowerCase();
+  if (type.includes('loan') || type.includes('borrow') || type.includes('disbursement') || type.includes('contract')) {
+    return 'loan';
+  }
+  if (type.includes('payment') || type.includes('transaction') || type.includes('transfer')) {
+    return 'transaction';
+  }
+  if (type.includes('security') || type.includes('auth') || type.includes('otp') || type.includes('ekyc')) {
+    return 'security';
+  }
+  if (type.includes('credit') || type.includes('score')) {
+    return 'credit';
+  }
+  if (type.includes('alert') || type.includes('overdue') || type.includes('reminder')) {
+    return 'alert';
+  }
 
-  // 1. Khoản vay & Duyệt hồ sơ
+  const text = `${notif.title || ''} ${notif.body || ''}`.toLowerCase();
   if (
     text.includes('khoản vay') ||
     text.includes('vay vốn') ||
@@ -62,40 +83,8 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     text.includes('duyệt') ||
     text.includes('loan')
   ) {
-    if (text.includes('từ chối') || text.includes('hủy') || text.includes('thất bại')) {
-      return {
-        typeLabel: 'Khoản vay',
-        icon: AlertCircle,
-        iconBg: '#FEE2E2',
-        iconColor: '#EF4444',
-        tone: 'danger',
-        targetRoute: '/(app)/(tabs)/loans',
-        targetLabel: 'Kiểm tra khoản vay',
-      };
-    }
-    if (text.includes('thành công') || text.includes('đã duyệt') || text.includes('giải ngân')) {
-      return {
-        typeLabel: 'Khoản vay',
-        icon: HandCoins,
-        iconBg: '#D1FAE5',
-        iconColor: '#10B981',
-        tone: 'success',
-        targetRoute: '/(app)/(tabs)/loans',
-        targetLabel: 'Xem khoản vay',
-      };
-    }
-    return {
-      typeLabel: 'Khoản vay',
-      icon: HandCoins,
-      iconBg: '#EDE9FE',
-      iconColor: theme.primary,
-      tone: 'primary',
-      targetRoute: '/(app)/(tabs)/loans',
-      targetLabel: 'Xem khoản vay',
-    };
+    return 'loan';
   }
-
-  // 2. Giao dịch & Thanh toán
   if (
     text.includes('thanh toán') ||
     text.includes('giao dịch') ||
@@ -105,18 +94,8 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     text.includes('trả nợ') ||
     text.includes('payment')
   ) {
-    return {
-      typeLabel: 'Giao dịch',
-      icon: ReceiptText,
-      iconBg: '#E0F2FE',
-      iconColor: '#0284C7',
-      tone: 'info',
-      targetRoute: '/(app)/(tabs)/transactions',
-      targetLabel: 'Xem lịch sử giao dịch',
-    };
+    return 'transaction';
   }
-
-  // 3. Bảo mật & eKYC & Tài khoản
   if (
     text.includes('ekyc') ||
     text.includes('bảo mật') ||
@@ -125,46 +104,113 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
     text.includes('đăng nhập') ||
     text.includes('xác thực')
   ) {
+    return 'security';
+  }
+  if (text.includes('tín dụng') || text.includes('credit') || text.includes('điểm')) {
+    return 'credit';
+  }
+  if (text.includes('quá hạn') || text.includes('cảnh báo') || text.includes('nhắc nhở')) {
+    return 'alert';
+  }
+  return 'system';
+}
+
+function getNotificationMeta(notif: ApiNotification, theme: any, t: Translate): NotificationMeta {
+  const category = classifyNotificationCategory(notif);
+  const text = `${notif.title || ''} ${notif.body || ''}`.toLowerCase();
+
+  if (category === 'loan') {
+    if (text.includes('từ chối') || text.includes('hủy') || text.includes('thất bại')) {
+      return {
+        category,
+        typeLabel: t('notifications.categoryLoan'),
+        icon: AlertCircle,
+        iconBg: '#FEE2E2',
+        iconColor: '#EF4444',
+        tone: 'danger',
+        targetRoute: '/(app)/(tabs)/loans',
+        targetLabel: t('notifications.reviewLoan'),
+      };
+    }
+    if (text.includes('thành công') || text.includes('đã duyệt') || text.includes('giải ngân')) {
+      return {
+        category,
+        typeLabel: t('notifications.categoryLoan'),
+        icon: HandCoins,
+        iconBg: '#D1FAE5',
+        iconColor: '#10B981',
+        tone: 'success',
+        targetRoute: '/(app)/(tabs)/loans',
+        targetLabel: t('notifications.viewLoan'),
+      };
+    }
     return {
-      typeLabel: 'Bảo mật',
+      category,
+      typeLabel: t('notifications.categoryLoan'),
+      icon: HandCoins,
+      iconBg: '#EDE9FE',
+      iconColor: theme.primary,
+      tone: 'primary',
+      targetRoute: '/(app)/(tabs)/loans',
+      targetLabel: t('notifications.viewLoan'),
+    };
+  }
+
+  if (category === 'transaction') {
+    return {
+      category,
+      typeLabel: t('notifications.categoryTransaction'),
+      icon: ReceiptText,
+      iconBg: '#E0F2FE',
+      iconColor: '#0284C7',
+      tone: 'info',
+      targetRoute: '/(app)/(tabs)/transactions',
+      targetLabel: t('notifications.viewTransactions'),
+    };
+  }
+
+  if (category === 'security') {
+    return {
+      category,
+      typeLabel: t('notifications.categorySecurity'),
       icon: ShieldCheck,
       iconBg: '#FEF3C7',
       iconColor: '#D97706',
       tone: 'warning',
       targetRoute: '/(app)/(tabs)/profile',
-      targetLabel: 'Cài đặt bảo mật',
+      targetLabel: t('notifications.securitySettings'),
     };
   }
 
-  // 4. Điểm tín dụng
-  if (text.includes('tín dụng') || text.includes('credit') || text.includes('điểm')) {
+  if (category === 'credit') {
     return {
-      typeLabel: 'Tín dụng',
+      category,
+      typeLabel: t('notifications.categoryCredit'),
       icon: Gauge,
       iconBg: '#EDE9FE',
       iconColor: theme.primary,
       tone: 'primary',
       targetRoute: '/(app)/(tabs)/credit-score',
-      targetLabel: 'Xem điểm tín dụng',
+      targetLabel: t('notifications.viewCreditScore'),
     };
   }
 
-  // 5. Cảnh báo quá hạn
-  if (text.includes('quá hạn') || text.includes('cảnh báo') || text.includes('nhắc nhở')) {
+  if (category === 'alert') {
     return {
-      typeLabel: 'Cảnh báo',
+      category,
+      typeLabel: t('notifications.categoryAlert'),
       icon: AlertTriangle,
       iconBg: '#FEE2E2',
       iconColor: '#DC2626',
       tone: 'danger',
       targetRoute: '/(app)/(tabs)/loans',
-      targetLabel: 'Thanh toán ngay',
+      targetLabel: t('notifications.payNow'),
     };
   }
 
-  // 6. Mặc định
   return {
-    typeLabel: 'Hệ thống',
+    category,
+    typeLabel: t('notifications.categorySystem'),
     icon: Bell,
     iconBg: '#F1F5F9',
     iconColor: '#64748B',
@@ -172,29 +218,28 @@ function getNotificationMeta(notif: ApiNotification, theme: any): NotificationMe
   };
 }
 
-/**
- * Định dạng thời gian tương đối thông minh
- */
-function formatRelativeTime(dateString: string): string {
+function formatRelativeTime(dateString: string, locale: Locale, t: Translate): string {
   if (!dateString) return '';
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return '—';
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffMin = Math.floor(diffMs / 60000);
 
-  if (diffMin < 1) return 'Vừa xong';
-  if (diffMin < 60) return `${diffMin} phút trước`;
+  if (diffMin < 1) return t('notifications.justNow');
+  if (diffMin < 60) return t('notifications.minutesAgo', { count: diffMin });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr} giờ trước`;
+  if (diffHr < 24) return t('notifications.hoursAgo', { count: diffHr });
   const diffDay = Math.floor(diffHr / 24);
-  if (diffDay === 1) return 'Hôm qua';
-  if (diffDay < 7) return `${diffDay} ngày trước`;
-  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  if (diffDay === 1) return t('notifications.yesterday');
+  if (diffDay < 7) return t('notifications.daysAgo', { count: diffDay });
+  return formatLocaleDate(date, locale);
 }
 
-export function NotificationsScreen() {
+export function NotificationsScreen({ showBack = true }: { showBack?: boolean } = {}) {
   const theme = useTheme();
   const router = useRouter();
+  const { locale, t } = useI18n();
 
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -203,7 +248,6 @@ export function NotificationsScreen() {
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('all');
   const [selectedNotification, setSelectedNotification] = useState<ApiNotification | null>(null);
 
-  // Tải danh sách thông báo
   const fetchNotifications = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -221,15 +265,16 @@ export function NotificationsScreen() {
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
+    const timeout = setTimeout(() => {
+      void fetchNotifications();
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [fetchNotifications]);
 
-  // Đếm số thông báo chưa đọc
   const unreadCount = useMemo(() => {
     return notifications.filter((n) => !n.readAt).length;
   }, [notifications]);
 
-  // Đánh dấu 1 thông báo là đã đọc
   const handleMarkAsRead = async (notif: ApiNotification) => {
     if (!notif.readAt) {
       setNotifications((prev) =>
@@ -244,7 +289,6 @@ export function NotificationsScreen() {
     setSelectedNotification(notif);
   };
 
-  // Đánh dấu tất cả là đã đọc
   const handleMarkAllAsRead = async () => {
     if (unreadCount === 0) return;
     const nowIso = new Date().toISOString();
@@ -257,145 +301,111 @@ export function NotificationsScreen() {
     }
   };
 
-  // Lọc danh sách theo Tab Filter
   const filteredNotifications = useMemo(() => {
     return notifications.filter((notif) => {
       if (activeFilter === 'all') return true;
       if (activeFilter === 'unread') return !notif.readAt;
 
-      const text = `${notif.title || ''} ${notif.body || ''} ${notif.type || ''}`.toLowerCase();
+      const category = classifyNotificationCategory(notif);
       if (activeFilter === 'loan') {
-        return (
-          text.includes('khoản vay') ||
-          text.includes('vay vốn') ||
-          text.includes('giải ngân') ||
-          text.includes('hồ sơ') ||
-          text.includes('hợp đồng') ||
-          text.includes('duyệt') ||
-          text.includes('loan')
-        );
+        return category === 'loan';
       }
       if (activeFilter === 'transaction') {
-        return (
-          text.includes('thanh toán') ||
-          text.includes('giao dịch') ||
-          text.includes('chuyển tiền') ||
-          text.includes('nạp tiền') ||
-          text.includes('rút tiền') ||
-          text.includes('trả nợ')
-        );
+        return category === 'transaction';
       }
       if (activeFilter === 'system') {
-        return (
-          text.includes('ekyc') ||
-          text.includes('bảo mật') ||
-          text.includes('smart otp') ||
-          text.includes('mật khẩu') ||
-          text.includes('tín dụng') ||
-          text.includes('cảnh báo') ||
-          text.includes('đăng nhập')
-        );
+        return category === 'security' || category === 'credit' || category === 'alert' || category === 'system';
       }
       return true;
     });
   }, [notifications, activeFilter]);
 
-  // Bộ lọc danh mục
-  const filters: { key: CategoryFilter; label: string; count?: number }[] = [
-    { key: 'all', label: 'Tất cả', count: notifications.length },
-    { key: 'unread', label: 'Chưa đọc', count: unreadCount },
-    { key: 'loan', label: 'Khoản vay' },
-    { key: 'transaction', label: 'Giao dịch' },
-    { key: 'system', label: 'Hệ thống' },
+  const categoryCounts = useMemo(() => {
+    let loan = 0;
+    let transaction = 0;
+    let system = 0;
+    for (const notif of notifications) {
+      const category = classifyNotificationCategory(notif);
+      if (category === 'loan') {
+        loan++;
+      } else if (category === 'transaction') {
+        transaction++;
+      } else {
+        system++;
+      }
+    }
+    return { loan, transaction, system };
+  }, [notifications]);
+
+  const filters: { key: CategoryFilter; label: string; count: number }[] = [
+    { key: 'all', label: t('notifications.filterAll'), count: notifications.length },
+    { key: 'unread', label: t('notifications.filterUnread'), count: unreadCount },
+    { key: 'loan', label: t('notifications.filterLoan'), count: categoryCounts.loan },
+    { key: 'transaction', label: t('notifications.filterTransaction'), count: categoryCounts.transaction },
+    { key: 'system', label: t('notifications.filterSystem'), count: categoryCounts.system },
   ];
 
-  // Render một Item thông báo
-  const renderItem = ({ item }: { item: ApiNotification }) => {
-    const meta = getNotificationMeta(item, theme);
+  const renderItem = ({ item, index }: { item: ApiNotification; index: number }) => {
+    const meta = getNotificationMeta(item, theme, t);
     const IconComponent = meta.icon;
     const isUnread = !item.readAt;
+    const isLast = index === filteredNotifications.length - 1;
 
     return (
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={() => handleMarkAsRead(item)}
         style={[
-          styles.cardItem,
-          {
-            backgroundColor: isUnread ? `${theme.primary}08` : theme.surface,
-            borderColor: isUnread ? `${theme.primary}35` : theme.border,
-          },
+          styles.rowItem,
+          { backgroundColor: isUnread ? `${theme.primary}06` : theme.surface },
         ]}
       >
-        {/* Icon dạng tròn có background tone màu nổi bật */}
+        {isUnread && (
+          <View style={[styles.unreadStripe, { backgroundColor: theme.primary }]} />
+        )}
+
         <View style={[styles.itemIconWrap, { backgroundColor: meta.iconBg }]}>
-          <IconComponent color={meta.iconColor} size={20} strokeWidth={2.2} />
+          <IconComponent color={meta.iconColor} size={19} strokeWidth={2.2} />
         </View>
 
-        {/* Nội dung thông báo */}
-        <View style={styles.itemContent}>
-          <View style={styles.itemTopRow}>
-            <View style={styles.typeBadgeRow}>
-              <View
-                style={[
-                  styles.typeBadge,
-                  {
-                    backgroundColor:
-                      meta.tone === 'danger'
-                        ? '#FEE2E2'
-                        : meta.tone === 'warning'
-                          ? '#FEF3C7'
-                          : meta.tone === 'success'
-                            ? '#D1FAE5'
-                            : '#EDE9FE',
-                  },
-                ]}
-              >
+        <View style={[styles.itemRight, !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border }]}>
+          <View style={styles.itemContent}>
+            <View style={styles.itemTopRow}>
+              <View style={styles.titleRow}>
                 <AppText
+                  numberOfLines={1}
                   style={[
-                    styles.typeBadgeText,
-                    {
-                      color:
-                        meta.tone === 'danger'
-                          ? '#DC2626'
-                          : meta.tone === 'warning'
-                            ? '#D97706'
-                            : meta.tone === 'success'
-                              ? '#059669'
-                              : theme.primary,
-                    },
+                    styles.itemTitle,
+                    { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
                   ]}
                 >
-                  {meta.typeLabel}
+                  {item.title}
                 </AppText>
+                {isUnread && (
+                  <View
+                    style={[
+                      styles.unreadDot,
+                      { backgroundColor: theme.primary, marginLeft: 6, flexShrink: 0 },
+                    ]}
+                  />
+                )}
               </View>
-              {isUnread && <View style={[styles.unreadDot, { backgroundColor: theme.primary }]} />}
+
+              <AppText style={[styles.itemTime, { color: theme.mutedForeground, flexShrink: 0 }]}>
+                {formatRelativeTime(item.createdAt, locale, t)}
+              </AppText>
             </View>
 
-            <AppText style={[styles.itemTime, { color: theme.mutedForeground }]}>
-              {formatRelativeTime(item.createdAt)}
+            <AppText
+              numberOfLines={2}
+              style={[styles.itemBody, { color: theme.mutedForeground }]}
+            >
+              {item.body}
             </AppText>
           </View>
 
-          <AppText
-            numberOfLines={1}
-            style={[
-              styles.itemTitle,
-              { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
-            ]}
-          >
-            {item.title}
-          </AppText>
-
-          <AppText
-            numberOfLines={2}
-            style={[styles.itemBody, { color: theme.mutedForeground }]}
-          >
-            {item.body}
-          </AppText>
+          <ChevronRight color={theme.mutedForeground} size={15} />
         </View>
-
-        <ChevronRight color={theme.mutedForeground} size={16} style={{ marginLeft: 4 }} />
       </TouchableOpacity>
     );
   };
@@ -404,20 +414,18 @@ export function NotificationsScreen() {
     <View style={[styles.screenContainer, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      {/* 1. Header chuẩn đồng bộ với toàn bộ màn hình khác trong ứng dụng */}
       <GradientHeader
-        onBack={() => router.back()}
+        onBack={showBack ? () => router.back() : undefined}
         onRightPress={unreadCount > 0 ? handleMarkAllAsRead : undefined}
         rightIcon={unreadCount > 0 ? CheckCheck : undefined}
         subtitle={
           unreadCount > 0
-            ? `Bạn có ${unreadCount} thông báo mới chưa đọc`
-            : 'Xem biến động số dư, khoản vay & hệ thống'
+            ? t('notifications.unreadSubtitle', { count: unreadCount })
+            : t('notifications.emptySubtitle')
         }
-        title="Thông báo"
+        title={t('notifications.title')}
       />
 
-      {/* 2. Thanh lọc danh mục (Filter Chips chuẩn Surface Theme) */}
       <View
         style={[
           styles.filterBarWrap,
@@ -445,56 +453,42 @@ export function NotificationsScreen() {
                 ]}
               >
                 <AppText
+                  numberOfLines={1}
                   style={[
                     styles.filterPillText,
-                    { color: isActive ? '#FFFFFF' : theme.mutedForeground },
+                    { color: isActive ? '#FFFFFF' : theme.foreground },
                     isActive && { fontWeight: '700' },
                   ]}
                 >
-                  {filter.label}
-                </AppText>
-                {filter.count !== undefined && filter.count > 0 && (
-                  <View
-                    style={[
-                      styles.filterBadge,
-                      {
-                        backgroundColor: isActive
-                          ? 'rgba(255, 255, 255, 0.25)'
-                          : filter.key === 'unread'
-                            ? '#EF4444'
-                            : theme.border,
-                      },
-                    ]}
+                  {filter.label}{' '}
+                  <AppText
+                    style={{
+                      color: isActive ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
+                      fontWeight: isActive ? '700' : '500',
+                      fontSize: 10.5,
+                    }}
                   >
-                    <AppText
-                      style={[
-                        styles.filterBadgeText,
-                        { color: '#FFFFFF' },
-                      ]}
-                    >
-                      {filter.count}
-                    </AppText>
-                  </View>
-                )}
+                    ({filter.count})
+                  </AppText>
+                </AppText>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* 3. Danh sách thông báo */}
       {loading && !refreshing ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator color={theme.primary} size="large" />
+          <IosSpokesSpinner color={theme.primary} size={36} />
           <AppText style={[styles.loadingText, { color: theme.mutedForeground }]}>
-            Đang tải thông báo...
+            {t('notifications.loading')}
           </AppText>
         </View>
       ) : error ? (
         <View style={styles.centerBox}>
           <AlertCircle color="#EF4444" size={48} />
           <AppText style={[styles.errorTitle, { color: theme.foreground }]}>
-            Không thể tải thông báo
+            {t('notifications.loadError')}
           </AppText>
           <AppText style={[styles.errorSubtitle, { color: theme.mutedForeground }]}>
             {error}
@@ -504,23 +498,27 @@ export function NotificationsScreen() {
             onPress={() => fetchNotifications(true)}
             style={[styles.retryButton, { backgroundColor: theme.primary }]}
           >
-            <AppText style={styles.retryButtonText}>Thử lại</AppText>
+            <AppText style={styles.retryButtonText}>{t('ui.common.retry')}</AppText>
           </TouchableOpacity>
         </View>
       ) : (
         <FlatList
+          {...SMOOTH_SCROLL_PROPS}
           contentContainerStyle={[
             styles.listContainer,
             filteredNotifications.length === 0 && { flex: 1 },
           ]}
           data={filteredNotifications}
           keyExtractor={(item) => item.id.toString()}
+          ListHeaderComponent={<SmoothRefreshHeader refreshing={refreshing} />}
           refreshControl={
             <RefreshControl
-              colors={[theme.primary]}
+              colors={['transparent']}
               onRefresh={() => fetchNotifications(true)}
+              progressBackgroundColor="transparent"
+              progressViewOffset={-1000}
               refreshing={refreshing}
-              tintColor={theme.primary}
+              tintColor="transparent"
             />
           }
           renderItem={renderItem}
@@ -530,50 +528,48 @@ export function NotificationsScreen() {
                 <BellOff color={theme.primary} size={40} strokeWidth={1.8} />
               </View>
               <AppText style={[styles.emptyTitle, { color: theme.foreground }]}>
-                {activeFilter === 'unread'
-                  ? 'Tuyệt vời! Không có thông báo chưa đọc'
-                  : 'Hộp thư thông báo trống'}
+                {t('notifications.emptyTitle')}
               </AppText>
               <AppText style={[styles.emptySubtitle, { color: theme.mutedForeground }]}>
-                {activeFilter === 'unread'
-                  ? 'Bạn đã xem toàn bộ thông báo trong hệ thống.'
-                  : 'Các thông báo về khoản vay, giao dịch và hệ thống sẽ xuất hiện tại đây.'}
+                {t('notifications.emptyMessage')}
               </AppText>
             </View>
           }
         />
       )}
 
-      {/* 4. Modal xem chi tiết thông báo */}
       <NotificationDetailModal
         isVisible={!!selectedNotification}
         notification={selectedNotification}
         onClose={() => setSelectedNotification(null)}
         theme={theme}
+        locale={locale}
+        t={t}
       />
     </View>
   );
 }
 
-/**
- * Modal hiển thị chi tiết nội dung thông báo & Hành động điều hướng thông minh
- */
 function NotificationDetailModal({
   isVisible,
   notification,
   onClose,
   theme,
+  locale,
+  t,
 }: {
   isVisible: boolean;
   notification: ApiNotification | null;
   onClose: () => void;
   theme: any;
+  locale: Locale;
+  t: Translate;
 }) {
   const router = useRouter();
 
   if (!notification) return null;
 
-  const meta = getNotificationMeta(notification, theme);
+  const meta = getNotificationMeta(notification, theme, t);
   const IconComponent = meta.icon;
 
   const handleAction = () => {
@@ -594,7 +590,6 @@ function NotificationDetailModal({
         <Pressable onPress={onClose} style={styles.modalBackdrop} />
 
         <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          {/* Header Modal */}
           <View style={styles.modalHeader}>
             <View style={[styles.modalIconCircle, { backgroundColor: meta.iconBg }]}>
               <IconComponent color={meta.iconColor} size={26} strokeWidth={2.3} />
@@ -609,7 +604,6 @@ function NotificationDetailModal({
             </TouchableOpacity>
           </View>
 
-          {/* Badge phân loại & Thời gian */}
           <View style={styles.modalMetaRow}>
             <View
               style={[
@@ -648,12 +642,11 @@ function NotificationDetailModal({
             <View style={styles.modalTimeBox}>
               <Clock color={theme.mutedForeground} size={12} />
               <AppText style={[styles.modalTimeText, { color: theme.mutedForeground }]}>
-                {new Date(notification.createdAt).toLocaleString('vi-VN')}
+                {formatLocaleDateTime(notification.createdAt, locale)}
               </AppText>
             </View>
           </View>
 
-          {/* Tiêu đề & Nội dung */}
           <AppText style={[styles.modalTitle, { color: theme.foreground }]}>
             {notification.title}
           </AppText>
@@ -664,7 +657,6 @@ function NotificationDetailModal({
             </AppText>
           </ScrollView>
 
-          {/* Các nút hành động */}
           <View style={styles.modalActionRow}>
             {meta.targetRoute && (
               <TouchableOpacity
@@ -673,7 +665,7 @@ function NotificationDetailModal({
                 style={[styles.modalPrimaryBtn, { backgroundColor: theme.primary }]}
               >
                 <AppText style={styles.modalPrimaryBtnText}>
-                  {meta.targetLabel || 'Xem chi tiết'}
+                  {meta.targetLabel || t('notifications.viewNow')}
                 </AppText>
                 <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.2} />
               </TouchableOpacity>
@@ -688,7 +680,7 @@ function NotificationDetailModal({
               ]}
             >
               <AppText style={[styles.modalSecondaryBtnText, { color: theme.foreground }]}>
-                Đóng
+                {t('notifications.close')}
               </AppText>
             </TouchableOpacity>
           </View>
@@ -703,78 +695,76 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  /* Filter Bar */
   filterBarWrap: {
-    borderBottomWidth: 1,
     paddingVertical: 8,
+    borderBottomWidth: 1,
   },
   filterScrollContent: {
-    flexDirection: 'row',
-    gap: 8,
     paddingHorizontal: 16,
+    gap: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   filterPill: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 6,
-  },
-  filterPillText: {
-    fontSize: 12,
-  },
-  filterBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 10,
-  },
-  filterBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
-  /* List & Cards */
-  listContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 30,
-    gap: 10,
-  },
-  cardItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 13,
+    paddingVertical: 5.5,
     borderRadius: 16,
     borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    flexShrink: 0,
+  },
+  filterPillText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+
+  listContainer: {
+    paddingTop: 0,
+    paddingBottom: 0,
+  },
+  rowItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 0,
+    minHeight: 80,
+  },
+  unreadStripe: {
+    width: 3,
+    alignSelf: 'stretch',
   },
   itemIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 14,
     marginRight: 12,
+    flexShrink: 0,
+  },
+  itemRight: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: 14,
+    paddingVertical: 14,
   },
   itemContent: {
     flex: 1,
+    marginRight: 8,
   },
   itemTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 3.5,
   },
-  typeBadgeRow: {
+  titleRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    marginRight: 8,
   },
   typeBadge: {
     paddingHorizontal: 7,
@@ -794,15 +784,15 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
   },
   itemTitle: {
-    fontSize: 13.5,
-    marginBottom: 3,
+    flexShrink: 1,
+    fontSize: 13,
+    lineHeight: 18,
   },
   itemBody: {
     fontSize: 11.5,
     lineHeight: 16,
   },
 
-  /* Center Box (Loading / Error / Empty) */
   centerBox: {
     flex: 1,
     alignItems: 'center',
@@ -863,7 +853,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  /* Modal Detail Styles */
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
@@ -872,7 +861,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
   },
   modalCard: {
     width: '100%',

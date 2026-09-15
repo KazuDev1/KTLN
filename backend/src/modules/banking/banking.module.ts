@@ -8,6 +8,7 @@ import {
   FineractSavingsAccountMapping,
   FineractSavingsAccountMappingSchema,
 } from './schemas/fineract-savings-account-mapping.schema';
+import { User, UserSchema } from '@modules/users/schemas/user.schema';
 
 @Module({
   controllers: [BankingController],
@@ -19,6 +20,7 @@ import {
         name: FineractSavingsAccountMapping.name,
         schema: FineractSavingsAccountMappingSchema,
       },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
   providers: [BankingService],

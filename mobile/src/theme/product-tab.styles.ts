@@ -1,13 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-/**
- * Product & Tab Styles copied and adapted from hdcap/mobile-app
- */
-
 export const productTabStyles = StyleSheet.create({
-  // ==========================================
-  // 1. Regular Tab Bar Button
-  // ==========================================
   tabPressable: {
     flex: 1,
     alignItems: 'center',
@@ -39,9 +32,6 @@ export const productTabStyles = StyleSheet.create({
     alignSelf: 'center',
   },
 
-  // ==========================================
-  // 2. Center Hero Tab Button (Nút Sản phẩm nhô vòm ở giữa)
-  // ==========================================
   centerTabPressable: {
     flex: 1,
     alignItems: 'center',
@@ -105,9 +95,6 @@ export const productTabStyles = StyleSheet.create({
     fontWeight: '800',
   },
 
-  // ==========================================
-  // 3. Product Screen Layout & Filter
-  // ==========================================
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',
@@ -157,9 +144,6 @@ export const productTabStyles = StyleSheet.create({
     color: '#006d77',
   },
 
-  // ==========================================
-  // 4. Product Card
-  // ==========================================
   fundCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
@@ -241,9 +225,6 @@ export const productTabStyles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // ==========================================
-  // 5. Price Metrics Trio (Trần / TC / Sàn)
-  // ==========================================
   priceTrioRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -272,9 +253,6 @@ export const productTabStyles = StyleSheet.create({
     backgroundColor: '#E2E8F0',
   },
 
-  // ==========================================
-  // 6. Metrics Row (NAV & Volume)
-  // ==========================================
   metricsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -297,9 +275,6 @@ export const productTabStyles = StyleSheet.create({
     color: '#006d77',
   },
 
-  // ==========================================
-  // 7. Card Action Buttons
-  // ==========================================
   cardActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -341,9 +316,6 @@ export const productTabStyles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  // ==========================================
-  // 8. Empty State
-  // ==========================================
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -59,8 +59,10 @@ try {
 
   Write-Host "`n[2/5] Restarting the active Fineract container..." -ForegroundColor Magenta
   $fineractContainer = $null
-  foreach ($candidate in @('fineract', 'fineract-1', 'fineract-dev')) {
-    docker inspect $candidate *> $null
+  foreach ($candidate in @('fineract', 'fineract-1', 'fineract-dev', 'fineract-dev-fineract-1')) {
+    try {
+      docker inspect $candidate *> $null 2>&1
+    } catch { }
     if ($LASTEXITCODE -eq 0) { $fineractContainer = $candidate; break }
   }
   if (-not $fineractContainer) {
@@ -82,7 +84,7 @@ try {
   if (-not $fineractReady) { throw 'Fineract did not become healthy after restart.' }
 
   Write-Host "`n[3/5] Seeding Fineract catalog..." -ForegroundColor Magenta
-  foreach ($seedCommand in @('fineract:seed:charges', 'fineract:seed:loans', 'fineract:seed:savings')) {
+  foreach ($seedCommand in @('fineract:seed:loans', 'fineract:seed:charges', 'fineract:seed:savings')) {
     npm.cmd run $seedCommand
     if ($LASTEXITCODE -ne 0) { throw "$seedCommand failed with exit code $LASTEXITCODE." }
   }

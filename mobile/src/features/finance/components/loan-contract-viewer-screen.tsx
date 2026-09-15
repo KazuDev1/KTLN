@@ -145,12 +145,22 @@ export function LoanContractViewerScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { t } = useI18n();
-  const { loanId } = useLocalSearchParams<{ loanId?: string }>();
+  const { loanId, role, final } = useLocalSearchParams<{ loanId?: string; role?: string; final?: string }>();
+  const isInvestor = role === 'investor';
+  const isFinal = final === 'true';
   const [viewerError, setViewerError] = useState(false);
   const resource = useFinanceResource<ViewerResource>(
     useCallback(async () => {
       if (!loanId) return Promise.reject(new Error('Missing loan ID'));
-      const review = await financeApi.loanApplicationReview(loanId);
+      const review = isFinal
+        ? ({
+            contract: isInvestor
+              ? await financeApi.investorFinalContract(loanId)
+              : await financeApi.finalContract(loanId),
+          } as unknown as ApiLoanApplicationReview)
+        : isInvestor
+          ? await financeApi.investorLoanApplicationReview(loanId)
+          : await financeApi.loanApplicationReview(loanId);
       const contract = review.contract;
       console.info('[loan-contract-viewer] contract metadata', {
         contractId: contract.id,
@@ -158,7 +168,13 @@ export function LoanContractViewerScreen() {
         hasPresignedUrl: Boolean(contract.documentUrl),
         loanId,
       });
-      const response = await financeApi.loanApplicationContractContent(loanId);
+      const response = isFinal
+        ? isInvestor
+          ? await financeApi.investorFinalContractContent(loanId)
+          : await financeApi.finalContractContent(loanId)
+        : isInvestor
+          ? await financeApi.investorLoanApplicationContractContent(loanId)
+          : await financeApi.loanApplicationContractContent(loanId);
       console.info('[loan-contract-viewer] contract content response', {
         contractId: contract.id,
         contractVersion: contract.version,
@@ -182,7 +198,7 @@ export function LoanContractViewerScreen() {
         viewerScript,
         workerScript,
       };
-    }, [loanId]),
+    }, [loanId, isInvestor, isFinal]),
   );
 
   const retry = () => {

@@ -179,7 +179,6 @@ function EkycImagesSection({ ekyc }: { ekyc: EkycDetail | null }) {
         }
       })
       .catch(() => {
-        // Fallback gracefully
       })
       .finally(() => {
         if (isMounted) setLoading(false);

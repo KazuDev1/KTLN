@@ -101,10 +101,17 @@ class EKYCResource:
         self.CONTENT_MODEL.conf = self.CONF_CONTENT_THRESHOLD
 
         # Sử dụng vgg_transformer thay vì vgg_seq2seq để nhận dạng dấu tiếng Việt chính xác hơn
-        self.config = Cfg.load_config_from_name("vgg_transformer")
+        vgg_config_file = WEIGHTS_DIR.parent / "vgg_transformer.yml"
+        if vgg_config_file.exists():
+            self.config = Cfg.load_config_from_file(str(vgg_config_file))
+        else:
+            self.config = Cfg.load_config_from_name("vgg_transformer")
         self.config["cnn"]["pretrained"] = False
         self.config["device"] = self.device
         self.config["predictor"]["beamsearch"] = True  # Beam search cho transformer
+        vgg_weights = WEIGHTS_DIR / "vgg_transformer.pth"
+        if vgg_weights.exists():
+            self.config["weights"] = str(vgg_weights)
         self.ocr_detector = Predictor(self.config)
 
         # Anti-Spoofing Model (MiniFASNetV2) - Silent Liveness Detection
@@ -550,16 +557,28 @@ class EKYCService:
             old_results = self.res.CONTENT_BACK(image, verbose=False)[0]
             old_class_names = {0: 'Issue_date', 1: 'Issuer', 2: 'MRZ', 3: 'Personal_identification', 4: 'fingerprint'}
 
+            old_data = {}
             for box in old_results.boxes:
-                if box.conf[0].item() < 0.6: continue
+                if box.conf[0].item() < 0.5: continue
                 cls_id = int(box.cls[0].item())
-                if old_class_names.get(cls_id) == "Issue_date":
-                    x1, y1, x2, y2 = map(int, box.xyxy[0])
-                    crop = image[y1:y2, x1:x2]
-                    crop_enhanced = enhance_image_for_ocr(crop)
-                    text = self.res.ocr_detector.predict(Image.fromarray(crop_enhanced)).strip()
+                label = old_class_names.get(cls_id)
+                x1, y1, x2, y2 = map(int, box.xyxy[0])
+                crop = image[y1:y2, x1:x2]
+                crop_enhanced = enhance_image_for_ocr(crop)
+                text = self.res.ocr_detector.predict(Image.fromarray(crop_enhanced)).strip()
+                if label == "Issue_date" and "init_date" not in old_data:
                     date_match = re.search(r'(\d{2}[\/\-\.]\d{2}[\/\-\.]\d{4})', text)
-                    return {"success": True, "version": "old", "data": {"init_date": date_match.group(1) if date_match else text}}
+                    old_data["init_date"] = date_match.group(1) if date_match else text
+                elif label == "Issuer" and "issuer" not in old_data:
+                    old_data["issuer"] = text
+
+            if "init_date" in old_data:
+                issuer_name = old_data.get("issuer", "").strip()
+                if issuer_name:
+                    old_data["issuing_authority"] = f"Cục Cảnh sát QLHC về TTXH ({issuer_name})"
+                else:
+                    old_data["issuing_authority"] = "Cục Cảnh sát QLHC về TTXH"
+                return {"success": True, "version": "old", "data": old_data}
 
             return {"success": False, "error": "Không phát hiện được thông tin mặt sau."}
         finally:

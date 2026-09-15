@@ -40,6 +40,31 @@ describe('SystemSettingsService', () => {
     expect(result).toMatchObject({ section: 'general', value: {} });
   });
 
+  it('returns the default auto-approval threshold for a new loan-risk section', async () => {
+    const { service } = buildService();
+    const result = await service.getSection('loan-risk');
+    expect(result.value).toEqual({
+      autoApprovalThreshold: 0.25,
+      autoApprovalEnabled: true,
+      assistedReviewThreshold: null,
+      maxAutoApprovalAmount: null,
+    });
+    await expect(service.getAutoApprovalThreshold()).resolves.toBe(0.25);
+  });
+
+  it('returns the separate default disbursement policy', async () => {
+    const { service } = buildService();
+    const result = await service.getSection('disbursement');
+    expect(result.value).toEqual({
+      autoDisbursementEnabled: true,
+      autoDisbursementThreshold: 30_000_000,
+    });
+    await expect(service.getDisbursementPolicy()).resolves.toMatchObject({
+      autoDisbursementEnabled: true,
+      autoDisbursementThreshold: 30_000_000,
+    });
+  });
+
   it('upserts a section and writes an audit entry', async () => {
     const { service, findOneAndUpdate, createAuditLog } = buildService();
     const result = await service.saveSection(
@@ -72,5 +97,66 @@ describe('SystemSettingsService', () => {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(AppException);
+  });
+
+  it('validates and normalizes the loan-risk threshold', async () => {
+    const { service, findOneAndUpdate } = buildService();
+    await service.saveSection(
+      'loan-risk',
+      { autoApprovalThreshold: 0.35 },
+      'staff-1',
+    );
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { section: 'loan-risk' },
+      {
+        $set: {
+          value: {
+            autoApprovalThreshold: 0.35,
+            autoApprovalEnabled: true,
+            assistedReviewThreshold: null,
+            maxAutoApprovalAmount: null,
+          },
+          updatedBy: 'staff-1',
+        },
+      },
+      expect.objectContaining({ new: true, upsert: true }),
+    );
+
+    await expect(
+      service.saveSection(
+        'loan-risk',
+        { autoApprovalThreshold: 1.01 },
+        'staff-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
+  });
+
+  it('validates and normalizes the disbursement policy separately', async () => {
+    const { service, findOneAndUpdate } = buildService();
+    await service.saveSection(
+      'disbursement',
+      { autoDisbursementEnabled: false, autoDisbursementThreshold: '40000000' },
+      'staff-1',
+    );
+    expect(findOneAndUpdate).toHaveBeenLastCalledWith(
+      { section: 'disbursement' },
+      {
+        $set: {
+          value: {
+            autoDisbursementEnabled: false,
+            autoDisbursementThreshold: 40_000_000,
+          },
+          updatedBy: 'staff-1',
+        },
+      },
+      expect.objectContaining({ new: true, upsert: true }),
+    );
+    await expect(
+      service.saveSection(
+        'disbursement',
+        { autoDisbursementThreshold: 0 },
+        'staff-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
   });
 });

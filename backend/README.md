@@ -61,6 +61,15 @@ npm run build
 mongosh "mongodb://127.0.0.1:27017/p2p_lending"
 ```
 
+## Loan auto-approval threshold
+
+On the admin portal's **Hồ sơ vay** screen, an ADMIN with
+`SYSTEM_CONFIG_MANAGE` can configure the probability-of-default threshold.
+After a successful AI assessment, a loan is automatically approved only when
+its probability of default is strictly below the configured value. The default
+is 25%; the value is persisted in the `system_settings` collection under the
+`loan-risk` section and each automatic decision is written to the audit log.
+
 `docs/p2p-auth-ekyc.http` contains the phone registration and eKYC flow.
 
 ## Development accounts

@@ -28,9 +28,6 @@ import {
   SIMULATED_BANK_SAVINGS_PRODUCT,
 } from './product-definitions';
 
-// ============================================================
-// Types
-// ============================================================
 
 interface FineractResourceResponse {
   resourceId: number;
@@ -77,17 +74,11 @@ interface BootstrapResult {
   errors: string[];
 }
 
-// ============================================================
-// CLI flags
-// ============================================================
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes('--dry-run');
 const RECONCILE = args.includes('--reconcile');
 
-// ============================================================
-// Logging helpers
-// ============================================================
 
 function log(tag: string, message: string) {
   const color =
@@ -109,9 +100,6 @@ function log(tag: string, message: string) {
   console.log(`${color}[${tag}]\x1b[0m ${message}`);
 }
 
-// ============================================================
-// Environment safety
-// ============================================================
 
 function validateEnvironment(): void {
   const nodeEnv = process.env.NODE_ENV ?? 'development';
@@ -121,7 +109,6 @@ function validateEnvironment(): void {
     );
   }
 
-  // Verify required env vars exist (don't log values)
   const requiredVars = [
     'FINERACT_BASE_URL',
     'FINERACT_USERNAME',
@@ -147,9 +134,6 @@ function validateEnvironment(): void {
   if (RECONCILE) log('INFO', 'Reconcile mode — will update drifted products');
 }
 
-// ============================================================
-// Currency activation
-// ============================================================
 
 async function ensureCurrencyActivated(): Promise<void> {
   log('INFO', 'Checking VND currency activation...');
@@ -174,9 +158,6 @@ async function ensureCurrencyActivated(): Promise<void> {
   log('CREATED', 'VND currency activated');
 }
 
-// ============================================================
-// Savings Products
-// ============================================================
 
 async function ensureSavingsProducts(
   result: BootstrapResult,
@@ -189,7 +170,6 @@ async function ensureSavingsProducts(
   const existing = allProducts.find((p) => p.shortName === def.shortName);
 
   if (existing) {
-    // Verify critical fields
     const drifts: string[] = [];
     if (existing.currency?.code !== def.currencyCode) {
       drifts.push(
@@ -253,7 +233,6 @@ async function ensureSavingsProducts(
     return;
   }
 
-  // Create new
   if (DRY_RUN) {
     log('DRY-RUN', `Would create savings "${def.name}"`);
     result.savingsProducts.push({
@@ -281,13 +260,7 @@ async function ensureSavingsProducts(
   });
 }
 
-// ============================================================
-// Loan Products have been moved to Python Seed Script
-// ============================================================
 
-// ============================================================
-// Smoke test: calculateLoanSchedule
-// ============================================================
 
 async function smokeTestLoanSchedule(
   result: BootstrapResult,
@@ -370,9 +343,6 @@ function formatFineractDate(date: Date): string {
   return `${String(date.getDate()).padStart(2, '0')} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-// ============================================================
-// Summary
-// ============================================================
 
 function printSummary(result: BootstrapResult): void {
   console.log('\n============================================================');
@@ -406,9 +376,6 @@ function printSummary(result: BootstrapResult): void {
   console.log('============================================================\n');
 }
 
-// ============================================================
-// Main
-// ============================================================
 
 async function main(): Promise<void> {
   console.log('============================================================');
@@ -422,29 +389,22 @@ async function main(): Promise<void> {
   };
 
   try {
-    // 1. Validate environment
     validateEnvironment();
 
-    // 2. Verify Fineract connectivity
     log('INFO', 'Verifying Fineract connection...');
     const officeId = await verifyConnection();
     log('PASS', `Connected to Fineract (default office ID: ${officeId})`);
 
-    // 3. Ensure VND currency
     await ensureCurrencyActivated();
 
-    // 4. Ensure Savings Products
     await ensureSavingsProducts(result);
 
 
 
-    // 6. Smoke test
     await smokeTestLoanSchedule(result);
 
-    // 7. Summary
     printSummary(result);
 
-    // Exit code
     if (result.errors.length > 0) {
       process.exit(1);
     }

@@ -40,6 +40,9 @@ export class RegistrationJob extends PublicDocument {
   @Prop({ default: null, type: String })
   fineractClientId!: string | null;
 
+  @Prop({ default: null, type: String })
+  fineractSavingsAccountId!: string | null;
+
   @Prop({ default: 0 })
   attemptCount!: number;
 

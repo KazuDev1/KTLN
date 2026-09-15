@@ -45,7 +45,6 @@ export function SecuritySection({ onDirtyChange }: SecuritySectionProps) {
     defaultValues,
   });
 
-  // Watch switch values to register toggling correctly
   const requireUppercase = watch("requireUppercase");
   const requireNumber = watch("requireNumber");
   const requireSpecial = watch("requireSpecial");

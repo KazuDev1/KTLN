@@ -2,7 +2,9 @@ import { registerAs } from '@nestjs/config';
 
 export const appConfig = registerAs('app', () => ({
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
-  docsEnabled: process.env.SWAGGER_ENABLED !== 'false',
+  docsEnabled:
+    (process.env.SWAGGER_ENABLED ??
+      (process.env.NODE_ENV === 'production' ? 'false' : 'true')) === 'true',
   docsPath: process.env.SWAGGER_PATH ?? 'docs',
   environment: process.env.NODE_ENV ?? 'development',
   port: Number(process.env.PORT ?? 3000),
@@ -10,8 +12,18 @@ export const appConfig = registerAs('app', () => ({
 
 export const authConfig = registerAs('auth', () => ({
   jwtSecret: process.env.JWT_SECRET,
-  registrationTestOtp: process.env.REGISTRATION_TEST_OTP ?? '123456',
+  passwordResetOtpDeliveryApiKey:
+    process.env.PASSWORD_RESET_OTP_DELIVERY_API_KEY,
+  passwordResetOtpDeliveryUrl: process.env.PASSWORD_RESET_OTP_DELIVERY_URL,
+  staffRefreshCookieDomain: process.env.AUTH_STAFF_REFRESH_COOKIE_DOMAIN,
+  staffRefreshCookieName:
+    process.env.AUTH_STAFF_REFRESH_COOKIE_NAME ?? 'p2p_staff_refresh',
+  staffRefreshCookieSameSite:
+    process.env.AUTH_STAFF_REFRESH_COOKIE_SAME_SITE ??
+    (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
   smartOtpEncryptionKey: process.env.SMART_OTP_ENCRYPTION_KEY,
+  testOtpEnabled: process.env.AUTH_TEST_OTP_ENABLED === 'true',
+  testOtpValue: process.env.AUTH_TEST_OTP_VALUE,
 }));
 
 export const databaseConfig = registerAs('database', () => ({
@@ -31,6 +43,10 @@ export const integrationsConfig = registerAs('integrations', () => ({
   ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
   ekycWebhookSecret: process.env.EKYC_WEBHOOK_SECRET,
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
+  fineractSettlementClientId: process.env.FINERACT_SETTLEMENT_CLIENT_ID,
+  fineractSettlementSavingsAccountId:
+    process.env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
+  devDefaultSavingsBalance: process.env.DEV_DEFAULT_SAVINGS_BALANCE,
   identityProvider: process.env.IDENTITY_PROVIDER,
   smartCaBaseUrl: process.env.SMART_CA_BASE_URL,
   smartCaCallbackUrl: process.env.SMART_CA_CALLBACK_URL,

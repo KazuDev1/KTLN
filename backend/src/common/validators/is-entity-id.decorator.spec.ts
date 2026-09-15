@@ -1,6 +1,9 @@
 import { validate } from 'class-validator';
 import { IsEntityId } from './is-entity-id.decorator';
-import { generateCanonicalId, generateReferenceCode } from '../utils/id-generator';
+import {
+  generateCanonicalId,
+  generateReferenceCode,
+} from '../utils/id-generator';
 
 class TestDto {
   @IsEntityId('loan', 'LN')

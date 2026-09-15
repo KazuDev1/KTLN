@@ -19,7 +19,7 @@ export class Notification extends PublicDocument {
   @Prop({ index: true, required: true })
   userId!: string;
 
-  @Prop({ required: true })
+  @Prop({ default: 'SYSTEM', required: true, type: String })
   type!: string;
 
   @Prop({ required: true })

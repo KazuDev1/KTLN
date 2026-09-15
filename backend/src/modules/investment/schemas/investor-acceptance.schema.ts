@@ -1,0 +1,60 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { SchemaTypes, Types } from 'mongoose';
+
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
+
+/** Immutable evidence that one investor accepted one signed loan offer. */
+@Schema({ collection: 'investor_acceptances', timestamps: true })
+export class InvestorAcceptance extends PublicDocument {
+  @Prop({
+    default: () => generateCanonicalId('accept'),
+    index: true,
+    required: true,
+    unique: true,
+  })
+  id!: string;
+
+  @Prop({ index: true, required: true, unique: true, type: String })
+  investmentId!: string;
+
+  @Prop({ index: true, required: true, type: String })
+  investorId!: string;
+
+  @Prop({ index: true, required: true, type: String })
+  loanId!: string;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  amount!: Types.Decimal128;
+
+  @Prop({ required: true, type: String })
+  loanOfferId!: string;
+
+  @Prop({ required: true, min: 1, type: Number })
+  loanOfferVersion!: number;
+
+  @Prop({ required: true, type: String })
+  loanOfferHash!: string;
+
+  @Prop({ required: true, type: Date })
+  acceptedAt!: Date;
+
+  @Prop({ default: 'SMART_OTP', enum: ['SMART_OTP'], type: String })
+  verificationMethod!: 'SMART_OTP';
+
+  /** Safe reference only; raw OTP/secret values are never persisted. */
+  @Prop({ default: null, type: String })
+  verificationReference!: string | null;
+
+  @Prop({ required: true, type: String })
+  acceptanceHash!: string;
+}
+
+export const InvestorAcceptanceSchema = configureSchema(
+  SchemaFactory.createForClass(InvestorAcceptance),
+);
+InvestorAcceptanceSchema.index({ loanId: 1, acceptedAt: 1 });
+InvestorAcceptanceSchema.index({ investorId: 1, loanId: 1, acceptedAt: 1 });

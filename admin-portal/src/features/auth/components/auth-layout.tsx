@@ -5,7 +5,6 @@ import { BrandPanel } from "./brand-panel";
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <main className="relative flex h-full min-h-full w-full items-center justify-center overflow-x-hidden overflow-y-auto bg-[var(--auth-background)] text-slate-100">
-      {/* Background decorations wrapped to prevent scrolling overflow */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden select-none">
         <div className="auth-glow-breathe absolute -left-28 -top-32 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
         <div className="auth-glow-breathe absolute -bottom-36 right-10 h-[28rem] w-[28rem] rounded-full bg-primary/10 blur-3xl" />

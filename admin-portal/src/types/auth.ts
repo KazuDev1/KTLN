@@ -4,7 +4,13 @@ export type Permission =
   | "USER_MANAGE"
   | "USER_READ"
   | "USER_UPDATE"
-  | "FINANCIAL_DATA_READ";
+  | "FINANCIAL_DATA_READ"
+  | "DISBURSEMENT_APPROVE"
+  | "DISBURSEMENT_RETRY"
+  | "FINANCIAL_ORCHESTRATION"
+  | "FUNDING_RETRY"
+  | "INVESTMENT_REFUND"
+  | "INVESTOR_RETURN_RECONCILE";
 
 export type UserRole =
   | "ADMIN"
@@ -24,7 +30,6 @@ export interface AuthUser {
 export interface AuthSession {
   accessToken: string;
   expiresIn?: number;
-  refreshToken: string;
   user: AuthUser;
 }
 
@@ -37,7 +42,6 @@ export interface LoginResponse {
   accessToken: string;
   actorType: "STAFF";
   expiresIn: number;
-  refreshToken: string;
   user: AuthUser;
 }
 

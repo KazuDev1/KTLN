@@ -175,7 +175,13 @@ describe('ContractService SmartCA signing', () => {
         { provide: TransactionManagerService, useValue: {} },
         { provide: SMART_CA_SIGNING_PROVIDER, useValue: provider },
         { provide: ObjectStorageService, useValue: storage },
-        { provide: LoanService, useValue: { previewRepayment: jest.fn() } },
+        {
+          provide: LoanService,
+          useValue: {
+            previewRepayment: jest.fn(),
+            orchestrateFundedLoan: jest.fn(),
+          },
+        },
         { provide: ConfigService, useValue: config },
       ],
     }).compile();
@@ -358,5 +364,53 @@ describe('ContractService SmartCA signing', () => {
     );
     expect(result.status).toBe('ACTIVE');
     expect(storage.uploadLoanContractSignature).toHaveBeenCalled();
+  });
+
+  it('signs the borrower-only funded contract and returns terms from its snapshot', async () => {
+    const fundedContract = {
+      ...baseContract(),
+      referenceCode: 'HD-0001',
+      scope: 'FUNDED',
+      termsSnapshot: { amount: 1_000_000, currency: 'VND', termMonths: 12 },
+    };
+    const signedFundedContract = {
+      ...fundedContract,
+      status: 'ACTIVE',
+      signatureMethod: 'HANDWRITTEN',
+      signedAt: new Date(),
+      signedByUserId: borrowerId,
+    };
+    loanModel.findOne.mockReturnValueOnce(
+      query({ ...loan, status: 'FUNDED' }),
+    );
+    contractModel.findOne.mockReturnValueOnce(query(fundedContract));
+    contractModel.findOneAndUpdate.mockReturnValueOnce(query(signedFundedContract));
+
+    const result = await service.signContract(borrowerId, loanId, {
+      consentAccepted: true,
+      signatureData: 'data:image/png;base64,iVBORw0KGgo=',
+      signatureMethod: 'HANDWRITTEN',
+    });
+
+    expect(result).toMatchObject({
+      amount: '1000000',
+      contractNumber: 'HD-0001',
+      currency: 'VND',
+      status: 'ACTIVE',
+      termMonths: 12,
+    });
+    expect(contractModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'PENDING',
+        $or: [{ scope: 'FUNDED' }, { scope: { $exists: false } }],
+      }),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          signatureMethod: 'HANDWRITTEN',
+          status: 'ACTIVE',
+        }),
+      }),
+      { returnDocument: 'after' },
+    );
   });
 });

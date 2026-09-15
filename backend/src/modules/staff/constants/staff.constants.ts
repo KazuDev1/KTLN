@@ -15,7 +15,16 @@ export function staffPermissions(role: StaffRole): Permission[] {
       Permission.USER_READ,
       Permission.USER_UPDATE,
       Permission.FINANCIAL_DATA_READ,
+      Permission.DISBURSEMENT_APPROVE,
+      Permission.DISBURSEMENT_RETRY,
+      Permission.FINANCIAL_ORCHESTRATION,
+      Permission.FUNDING_RETRY,
+      Permission.INVESTMENT_REFUND,
+      Permission.INVESTOR_RETURN_RECONCILE,
     ];
   }
-  return [Permission.USER_READ, Permission.FINANCIAL_DATA_READ];
+  return [
+    Permission.USER_READ,
+    Permission.FINANCIAL_DATA_READ,
+  ];
 }

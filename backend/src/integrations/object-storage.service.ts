@@ -337,7 +337,7 @@ export class ObjectStorageService implements OnModuleInit {
       );
     } catch (error) {
       this.logger.error(
-        `[MinIO/S3 Storage] Failed to upload eKYC image (Bucket: ${this.bucket}, Key: ${objectKey}):`,
+        '[MinIO/S3 Storage] Failed to upload eKYC image',
         error instanceof Error ? error.stack : String(error),
       );
       throw this.unavailable();
@@ -365,7 +365,7 @@ export class ObjectStorageService implements OnModuleInit {
     } catch (error) {
       if (error instanceof AppException) throw error;
       this.logger.error(
-        `[MinIO/S3 Storage] Failed to read private eKYC object (Key: ${objectKey}):`,
+        '[MinIO/S3 Storage] Failed to read private eKYC object',
         error instanceof Error ? error.stack : String(error),
       );
       throw this.unavailable();

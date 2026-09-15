@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -10,6 +19,10 @@ import { LoanService } from '@modules/loan/loan.service';
 import { CreateInvestmentDto } from './dto/create-investment.dto';
 import { InvestmentService } from './investment.service';
 import { AuthService } from '@modules/auth/auth.service';
+import { INVESTMENT_POLICY } from './investment.policy';
+import { InvestorMarketplaceQueryDto } from '@modules/loan/dto/investor-marketplace-query.dto';
+import { InvestmentListQueryDto } from './dto/investment-list-query.dto';
+import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 
 @ApiBearerAuth()
 @ApiTags('Investments')
@@ -23,16 +36,30 @@ export class InvestmentController {
   ) {}
 
   @Get('loans')
-  marketplace() {
-    return this.loans.marketplace();
+  marketplace(@Query() query: InvestorMarketplaceQueryDto) {
+    return this.loans.marketplace(query);
+  }
+
+  @Get('constraints')
+  constraints() {
+    return INVESTMENT_POLICY;
+  }
+
+  @Get('investments/summary')
+  summary(@CurrentUser() user: AuthenticatedUser) {
+    return this.investments.summary(user.id);
   }
 
   @Get('investments')
-  mine(@CurrentUser() user: AuthenticatedUser) {
-    return this.investments.listMine(user.id);
+  mine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: InvestmentListQueryDto,
+  ) {
+    return this.investments.listMine(user.id, query);
   }
 
   @Post('loans/:loanId/investments')
+  @SecurityRateLimit({ identifiers: ['user', 'param.loanId'], key: 'investment-create', limit: 10, ttlSeconds: 300 })
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   async create(
@@ -41,6 +68,24 @@ export class InvestmentController {
     @Body() input: CreateInvestmentDto,
   ) {
     await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    await this.authService.verifyTransactionPin(user.id, input.transactionPin);
     return this.investments.create(user.id, loanId, input);
+  }
+
+  @Post('investments')
+  @SecurityRateLimit({ identifiers: ['user', 'body.loanId'], key: 'investment-create-direct', limit: 10, ttlSeconds: 300 })
+  @RequireApprovedEkyc()
+  @UseGuards(ApprovedEkycGuard)
+  async createDirect(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: CreateInvestmentDto,
+  ) {
+    const targetLoanId = input.loanId;
+    if (!targetLoanId) {
+      throw new BadRequestException('loanId is required');
+    }
+    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    await this.authService.verifyTransactionPin(user.id, input.transactionPin);
+    return this.investments.create(user.id, targetLoanId, input);
   }
 }

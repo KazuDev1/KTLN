@@ -37,6 +37,10 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port', 3000);
   const corsOrigin = configService.get<string>('app.corsOrigin', '*');
+  const corsOrigins = corsOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
   const docsEnabled = configService.get<boolean>('app.docsEnabled', true);
   const docsPath = configService.get<string>('app.docsPath', 'docs');
 
@@ -47,7 +51,10 @@ async function bootstrap() {
   });
   app.use(helmet());
   app.enableCors({
-    origin: corsOrigin,
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-P2P-CSRF'],
+    credentials: !corsOrigins.includes('*'),
+    methods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    origin: corsOrigins.includes('*') ? '*' : corsOrigins,
   });
   app.useGlobalPipes(
     new ValidationPipe({

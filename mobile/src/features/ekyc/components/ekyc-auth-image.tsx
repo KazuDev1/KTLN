@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import { getDocumentStreamPath } from '@/features/ekyc/api/ekyc.api';
 import { authenticatedRequest } from '@/services/api/authenticated-request';
+import { useI18n } from '@/i18n/i18n-provider';
 
 type Side = 'front' | 'back' | 'selfie';
 
@@ -59,12 +60,13 @@ function bufferToDataUrl(buffer: ArrayBuffer, contentType: string): string {
 }
 
 export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props) {
+  const { t } = useI18n();
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(remoteAvailable && !localUri));
   const [imageLoaded, setImageLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
-  const pulse = useRef(new Animated.Value(0.55)).current;
+  const [pulse] = useState(() => new Animated.Value(0.55));
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -97,20 +99,26 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
 
   useEffect(() => {
     mountedRef.current = true;
-    // Reset khi props thay đổi
-    setDataUrl(null);
-    setError(null);
-    setImageLoaded(false);
-    setLoading(Boolean(remoteAvailable && !localUri));
+    const timeout = setTimeout(() => {
+      if (!mountedRef.current) return;
+      setDataUrl(null);
+      setError(null);
+      setImageLoaded(false);
+      setLoading(Boolean(remoteAvailable && !localUri));
+    }, 0);
     return () => {
       mountedRef.current = false;
+      clearTimeout(timeout);
     };
   }, [localUri, remoteAvailable, side]);
 
   useEffect(() => {
     // Chỉ fetch từ backend khi không có local URI nhưng server đã có ảnh
     if (!localUri && remoteAvailable) {
-      load();
+      const timeout = setTimeout(() => {
+        void load();
+      }, 0);
+      return () => clearTimeout(timeout);
     }
   }, [localUri, remoteAvailable, load]);
 
@@ -144,13 +152,12 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
   if (error && remoteAvailable) {
     return (
       <Pressable onPress={load} style={[styles.center, style]}>
-        <Text style={styles.errorText}>Không tải được ảnh</Text>
-        <Text style={styles.retryText}>Nhấn để thử lại</Text>
+        <Text style={styles.errorText}>{t('ui.ekyc.imageLoadFailed')}</Text>
+        <Text style={styles.retryText}>{t('ui.ekyc.tapToRetry')}</Text>
       </Pressable>
     );
   }
 
-  // Không có ảnh nào — placeholder
   return null;
 }
 
@@ -203,7 +210,11 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   thumbnailSkeleton: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     backgroundColor: 'rgba(148,163,184,0.22)',
     borderRadius: 8,
   },

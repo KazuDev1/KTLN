@@ -67,7 +67,6 @@ async function wipeKeycloak() {
     return;
   }
 
-  // Get Admin Token
   const tokenUrl = `${baseUrl}/realms/${realm}/protocol/openid-connect/token`;
   const tokenResponse = await fetch(tokenUrl, {
     method: 'POST',
@@ -84,7 +83,6 @@ async function wipeKeycloak() {
   }
   const { access_token } = (await tokenResponse.json()) as any;
 
-  // Get users
   const adminUrl = `${baseUrl}/admin/realms/${realm}/users`;
   const usersResponse = await fetch(adminUrl, {
     headers: { Authorization: `Bearer ${access_token}` },
@@ -159,7 +157,6 @@ async function wipeFineract() {
     } else {
       // It might fail if the client has transactions or active accounts. 
       // If it fails, we can try to close it instead of deleting it.
-      // But the prompt says "xóa ở fineract"
       console.warn(`[Fineract] Failed to delete client ${client.id}. (Fineract prevents deleting clients with active accounts/transactions). Resp: ${await deleteResponse.text()}`);
     }
   }

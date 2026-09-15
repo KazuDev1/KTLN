@@ -4,7 +4,13 @@ import { DatabaseModule } from '@infra/database/database.module';
 import { Contract, ContractSchema } from './schemas/contract.schema';
 import { ContractController } from './contract.controller';
 import { ContractStaffController } from './contract-staff.controller';
+import { InvestorContractController } from './investor-contract.controller';
 import { ContractService } from './contract.service';
+import { Investment, InvestmentSchema } from '@modules/investment/schemas/investment.schema';
+import {
+  InvestorAcceptance,
+  InvestorAcceptanceSchema,
+} from '@modules/investment/schemas/investor-acceptance.schema';
 import {
   SmartCaSigningTransaction,
   SmartCaSigningTransactionSchema,
@@ -29,7 +35,11 @@ import {
 } from '@modules/loan/schemas/loan-supporting-document.schema';
 
 @Module({
-  controllers: [ContractController, ContractStaffController],
+  controllers: [
+    ContractController,
+    ContractStaffController,
+    InvestorContractController,
+  ],
   exports: [ContractService],
   imports: [
     DatabaseModule,
@@ -38,6 +48,8 @@ import {
     IntegrationsModule.register(),
     MongooseModule.forFeature([
       { name: Contract.name, schema: ContractSchema },
+      { name: Investment.name, schema: InvestmentSchema },
+      { name: InvestorAcceptance.name, schema: InvestorAcceptanceSchema },
       {
         name: SmartCaSigningTransaction.name,
         schema: SmartCaSigningTransactionSchema,

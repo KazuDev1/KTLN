@@ -131,6 +131,7 @@ function maskSecret(value: string) {
 }
 
 function validatePhoneNumber(phoneNumber: string) {
+  if (phoneNumber.includes('@')) return phoneNumber.trim();
   if (!isVietnamMobileNumber(phoneNumber)) throw new AuthError('INVALID_PHONE_NUMBER');
   return normalizePhoneNumber(phoneNumber);
 }
@@ -159,30 +160,36 @@ function toAuthSession(response: ApiSession): AuthSession {
   };
 }
 
-async function persistSession(session: AuthSession) {
-  await secureTokenStorage.saveSession({
+function toSessionPayload(session: AuthSession) {
+  return {
     accessToken: session.accessToken,
     refreshToken: session.refreshToken,
     userJson: JSON.stringify(session.user),
-  });
+  };
 }
 
-async function readStoredSession(): Promise<AuthSession | null> {
-  const [accessToken, refreshToken, userJson] = await Promise.all([
-    secureTokenStorage.getAccessToken(),
-    secureTokenStorage.getRefreshToken(),
-    secureTokenStorage.getUserJson(),
-  ]);
-
-  if (!accessToken || !refreshToken || !userJson) return null;
+function parseSessionPayload(payload: Awaited<ReturnType<typeof secureTokenStorage.getSession>>): AuthSession | null {
+  if (!payload) return null;
 
   try {
-    const user = JSON.parse(userJson) as AuthUser;
+    const user = JSON.parse(payload.userJson) as AuthUser;
     if (!user.id || !user.phoneNumber || !user.fullName || !user.verificationStatus) return null;
-    return { accessToken, refreshToken, user };
+    return { accessToken: payload.accessToken, refreshToken: payload.refreshToken, user };
   } catch {
     return null;
   }
+}
+
+async function savePersistentSession(session: AuthSession) {
+  await secureTokenStorage.persistSession(toSessionPayload(session));
+}
+
+async function saveRuntimeSession(session: AuthSession) {
+  await secureTokenStorage.saveRuntimeSession(toSessionPayload(session));
+}
+
+async function updateStoredSession(session: AuthSession) {
+  await secureTokenStorage.updateSession(toSessionPayload(session));
 }
 
 async function exchangeFirebaseIdToken(idToken: string): Promise<FirebaseAuthenticationResult> {
@@ -193,7 +200,7 @@ async function exchangeFirebaseIdToken(idToken: string): Promise<FirebaseAuthent
   }
 
   const session = toAuthSession(response as ApiSession);
-  await persistSession(session);
+  await savePersistentSession(session);
   return { registrationRequired: false, session };
 }
 
@@ -251,14 +258,18 @@ export const authService = {
       phoneNumber: validatePhoneNumber(input.phoneNumber),
     });
     const session = toAuthSession(response);
-    await persistSession(session);
+    if (input.rememberMe) {
+      await savePersistentSession(session);
+    } else {
+      await saveRuntimeSession(session);
+    }
     return session;
   },
 
   async biometricLogin(input: { credential: string; deviceId: string }): Promise<AuthSession> {
     const response = await post<ApiSession>('/api/v1/auth/biometric/login', input);
     const session = toAuthSession(response);
-    await persistSession(session);
+    await savePersistentSession(session);
     return session;
   },
 
@@ -282,7 +293,8 @@ export const authService = {
   },
 
   async restoreSession() {
-    const storedSession = await readStoredSession();
+    const persistedPayload = await secureTokenStorage.loadPersistedSession();
+    const storedSession = parseSessionPayload(persistedPayload);
     if (!storedSession) {
       await secureTokenStorage.clearSession();
       return null;
@@ -303,7 +315,7 @@ export const authService = {
   },
 
   async refreshStoredSession(storedSession?: AuthSession): Promise<AuthSession> {
-    const currentSession = storedSession ?? (await readStoredSession());
+    const currentSession = storedSession ?? parseSessionPayload(await secureTokenStorage.getSession());
     if (!currentSession) throw new AuthError('INVALID_CREDENTIALS');
 
     return this.refreshWithToken(currentSession.refreshToken);
@@ -312,7 +324,7 @@ export const authService = {
   async refreshWithToken(refreshToken: string): Promise<AuthSession> {
     const response = await post<ApiSession>('/api/v1/auth/refresh', { refreshToken });
     const session = toAuthSession(response);
-    await persistSession(session);
+    await updateStoredSession(session);
     return session;
   },
 
@@ -330,11 +342,11 @@ export const authService = {
   },
 
   async updateEkycStatus(status: AuthUser['ekycStatus']) {
-    const session = await readStoredSession();
+    const session = parseSessionPayload(await secureTokenStorage.getSession());
     if (!session) throw new AuthError('UNEXPECTED_ERROR');
 
     const nextSession = { ...session, user: { ...session.user, ekycStatus: status } };
-    await persistSession(nextSession);
+    await updateStoredSession(nextSession);
     return nextSession;
   },
 };

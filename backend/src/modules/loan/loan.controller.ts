@@ -110,6 +110,21 @@ export class LoanController {
     return this.service.createDraft(user.id, input);
   }
 
+  /** Creates the application only on final submission; no normal DRAFT is persisted. */
+  @Post()
+  @RequireApprovedEkyc()
+  @UseGuards(ApprovedEkycGuard)
+  @Roles(P2pRole.BORROWER)
+  submitApplication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: CreateLoanDto,
+  ) {
+    if (!input.previewFingerprint) {
+      throw new AppException(ErrorCode.LOAN_PREVIEW_REQUIRED);
+    }
+    return this.service.submitApplication(user.id, input);
+  }
+
   @Get(':id/repayment-schedule')
   @Roles(P2pRole.BORROWER)
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {

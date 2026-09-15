@@ -60,7 +60,10 @@ export interface FineractLoanProduct {
     code: string;
     name: string;
     decimalPlaces: number;
+    inMultiplesOf?: number;
   };
+  digitsAfterDecimal?: number;
+  inMultiplesOf?: number;
   principal: number;
   minPrincipal?: number;
   maxPrincipal?: number;
@@ -133,6 +136,21 @@ export interface FineractSavingsAccount {
   availableBalance?: number;
 }
 
+export interface FineractSavingsTransferInput {
+  fromSavingsAccountId: string;
+  toSavingsAccountId: string;
+  fromClientId: string;
+  toClientId: string;
+  amount: number;
+  transactionDate: string;
+  externalReference: string;
+}
+
+export interface FineractSavingsTransferResult {
+  providerReference?: string;
+  transactionId?: string;
+}
+
 export interface FineractCharge {
   id: string;
   name?: string;
@@ -153,6 +171,29 @@ export interface FineractLoanSchedulePeriod {
   penaltyChargesDue?: number;
   totalDueForPeriod?: number;
   totalOutstandingForPeriod?: number;
+  principalPaid?: number;
+  interestPaid?: number;
+  feeChargesPaid?: number;
+  penaltyChargesPaid?: number;
+}
+
+export interface FineractLoanTransaction {
+  id?: number | string;
+  transactionId?: number | string;
+  resourceId?: number | string;
+  loanId?: number | string;
+  type?: string;
+  amount?: number;
+  principalPortion?: number;
+  interestPortion?: number;
+  feeChargesPortion?: number;
+  penaltyChargesPortion?: number;
+  principalPaid?: number;
+  interestPaid?: number;
+  feeChargesPaid?: number;
+  penaltyChargesPaid?: number;
+  externalId?: string;
+  transactionDate?: number[] | string;
 }
 
 export interface FineractLoanSchedule {
@@ -170,9 +211,22 @@ export interface FineractClientApi {
   createSavingsAccount(input: {
     clientId: string;
     productId: string;
+    initialBalance?: number;
   }): Promise<FineractSavingsAccount>;
   approveSavingsAccount(accountId: string): Promise<FineractSavingsAccount>;
   activateSavingsAccount(accountId: string): Promise<FineractSavingsAccount>;
+  transferSavingsFunds(
+    input: FineractSavingsTransferInput,
+  ): Promise<FineractSavingsTransferResult>;
+  findSavingsTransfer(
+    input: Pick<
+      FineractSavingsTransferInput,
+      | 'fromSavingsAccountId'
+      | 'toSavingsAccountId'
+      | 'amount'
+      | 'externalReference'
+    >,
+  ): Promise<FineractSavingsTransferResult | null>;
   getSavingsAccount(accountId: string): Promise<FineractSavingsAccount | null>;
   createClient(input: CreateFineractClientInput): Promise<FineractClient>;
   getClientById(clientId: string): Promise<FineractClient | null>;
@@ -222,7 +276,11 @@ export interface FineractClientApi {
   ): Promise<any>;
   disburseLoan(
     loanId: string,
-    input: { actualDisbursementDate: string; transactionAmount: number },
+    input: {
+      actualDisbursementDate: string;
+      transactionAmount: number;
+      externalId?: string;
+    },
   ): Promise<any>;
   repayLoan(
     loanId: string,
@@ -232,6 +290,7 @@ export interface FineractClientApi {
       externalId?: string;
     },
   ): Promise<any>;
+  listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]>;
 }
 
 export interface ExtractedEkycData {

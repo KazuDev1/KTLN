@@ -17,7 +17,6 @@ import { getCurrentUser, loginAdmin, logoutAdmin } from "./services/auth-api";
 import { mapAuthError } from "./services/auth-error-mapper";
 import {
   clearAuthSession,
-  getAuthSession,
   isAccessTokenExpired,
   publishAuthSession,
   setAuthSession,
@@ -78,13 +77,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     const syncStoredSession = async () => {
-      const storedSession = browserTokenStorage.get();
+      let storedSession = browserTokenStorage.get();
 
-      if (!storedSession || storedSession.user.actorType !== "STAFF") {
-        if (storedSession) clearAuthSession();
-      } else if (isAccessTokenExpired(storedSession.accessToken)) {
-        await refreshStaffSession();
-      } else {
+      if (storedSession && storedSession.user.actorType !== "STAFF") {
+        clearAuthSession();
+        storedSession = null;
+      }
+      if (!storedSession || isAccessTokenExpired(storedSession.accessToken)) {
+        storedSession = await refreshStaffSession();
+      }
+      if (storedSession) {
         try {
           const profile = await getCurrentUser(storedSession.accessToken);
           const currentStoredSession = browserTokenStorage.get();
@@ -115,29 +117,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const timeoutId = window.setTimeout(() => void syncStoredSession(), 0);
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== "admin_portal_session") return;
-      const nextSession = browserTokenStorage.get();
-      publishAuthSession(
-        nextSession?.user.actorType === "STAFF" ? nextSession : null,
-      );
-    };
-
-    window.addEventListener("storage", handleStorage);
     return () => {
       cancelled = true;
       window.clearTimeout(timeoutId);
-      window.removeEventListener("storage", handleStorage);
       unsubscribe();
     };
   }, []);
 
   const logout = useCallback(() => {
-    const currentSession = getAuthSession();
     clearAuthSession();
-    if (currentSession?.refreshToken) {
-      void logoutAdmin(currentSession.refreshToken).catch(() => undefined);
-    }
+    void logoutAdmin().catch(() => undefined);
   }, []);
 
   const login = useCallback(
@@ -146,14 +135,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(true);
 
       try {
-        const response = await loginAdmin(input);
+        const response = await loginAdmin(input, Boolean(options?.remember));
         const profile = await getCurrentUser(response.accessToken).catch(
           () => response.user,
         );
         const nextSession: AuthSession = {
           accessToken: response.accessToken,
           expiresIn: response.expiresIn,
-          refreshToken: response.refreshToken,
           user: {
             ...response.user,
             actorType: profile.actorType,

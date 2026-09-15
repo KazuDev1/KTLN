@@ -22,6 +22,7 @@ export class DocumentReferenceDto {
 export class ProfileCorrectionDto {
   @IsString()
   @MinLength(5)
+  @MaxLength(500)
   correctionReason!: string;
 
   @IsOptional()
@@ -52,16 +53,22 @@ export class ConsentDto {
 
 export class ProviderWebhookDto {
   @IsString()
+  @MinLength(1)
+  @MaxLength(160)
   eventId!: string;
 
   @IsString()
+  @MinLength(1)
+  @MaxLength(160)
   providerSessionId!: string;
 
   @IsString()
+  @IsIn(['APPROVED', 'REJECTED', 'MANUAL_REVIEW', 'PENDING'])
   outcome!: 'APPROVED' | 'REJECTED' | 'MANUAL_REVIEW' | 'PENDING';
 
   @IsOptional()
   @IsString()
+  @MaxLength(160)
   rejectionCode?: string;
 }
 
@@ -76,7 +83,7 @@ export class SelfieBase64Dto {
 
 export class DocumentBase64Dto {
   @IsString()
-  @MaxLength(15_000_000)
+  @MaxLength(14_000_000)
   image!: string;
 
   @IsIn(['image/jpeg', 'image/png', 'image/webp'])

@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router';
 
 import { AppText } from '@/components/ui/app-text';
 
@@ -22,7 +22,7 @@ interface CreditScoreGaugeProps {
 
 export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGaugeProps) {
   const isFocused = useIsFocused();
-  const animatedValue = useRef(new Animated.Value(0)).current;
+  const [animatedValue] = useState(() => new Animated.Value(0));
   const [displayScore, setDisplayScore] = useState(minScore);
 
   // 1. Calculate Score Ratio (Clamped between 0.02 and 1.0)
@@ -71,15 +71,20 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
 
     let listenerId: string | undefined;
     let anim: Animated.CompositeAnimation | undefined;
+    let deferredUpdate: ReturnType<typeof setTimeout> | undefined;
 
     if (isReducedMotionGlobal) {
       animatedValue.setValue(1);
-      setDisplayScore(score);
-      setIndicatorPos(polarToCartesian(startAngle + targetRatio * totalAngle));
+      deferredUpdate = setTimeout(() => {
+        setDisplayScore(score);
+        setIndicatorPos(polarToCartesian(startAngle + targetRatio * totalAngle));
+      }, 0);
     } else {
       animatedValue.setValue(0);
-      setDisplayScore(minScore);
-      setIndicatorPos(polarToCartesian(startAngle));
+      deferredUpdate = setTimeout(() => {
+        setDisplayScore(minScore);
+        setIndicatorPos(polarToCartesian(startAngle));
+      }, 0);
 
       listenerId = animatedValue.addListener(({ value }) => {
         // Synchronized Counter Animation
@@ -102,6 +107,7 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
     }
 
     return () => {
+      if (deferredUpdate) clearTimeout(deferredUpdate);
       if (anim) {
         anim.stop();
       }
@@ -114,7 +120,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
   return (
     <View style={styles.outerContainer}>
       <View style={styles.gaugeWrapper}>
-        {/* Layer 1 & 2: SVG Arc Layer & Marker Layer */}
         <Svg
           height="100%"
           viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
@@ -128,7 +133,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             </LinearGradient>
           </Defs>
 
-          {/* Background Track Arc */}
           <Path
             d={arcPath}
             fill="none"
@@ -137,7 +141,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             strokeWidth={strokeWidth}
           />
 
-          {/* Active Progress Arc */}
           <AnimatedPath
             d={arcPath}
             fill="none"
@@ -151,7 +154,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
             strokeWidth={strokeWidth}
           />
 
-          {/* Marker Circle Dot on Arc */}
           <Circle
             cx={indicatorPos.x}
             cy={indicatorPos.y}
@@ -162,7 +164,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
           />
         </Svg>
 
-        {/* Layer 3: Center Overlay Content */}
         <View style={styles.centerContentOverlay}>
           <AppText style={styles.subTitleText}>
             ĐIỂM HIỆN TẠI
@@ -177,7 +178,6 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
           </View>
         </View>
 
-        {/* Layer 4: Min / Max Endpoints Labels (Spaced Below Arc Tips) */}
         <View style={styles.minMaxOverlay}>
           <AppText style={styles.minMaxLabel}>
             {minScore}

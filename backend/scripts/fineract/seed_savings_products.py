@@ -3,6 +3,7 @@ import os
 import requests
 from dotenv import load_dotenv
 from savings_products import SIMULATED_BANK_SAVINGS_PRODUCTS
+from fineract_auth import fineract_headers
 
 
 def setup():
@@ -19,9 +20,9 @@ def main():
     parser.add_argument('--reconcile', action='store_true')
     args = parser.parse_args()
     base, tenant, username, password = setup()
-    headers = {'Fineract-Platform-TenantId': tenant, 'Content-Type': 'application/json'}
+    headers = fineract_headers(tenant, username, password)
     params = {'tenantIdentifier': tenant}
-    response = requests.get(f'{base}/savingsproducts', headers=headers, params=params, auth=(username, password))
+    response = requests.get(f'{base}/savingsproducts', headers=headers, params=params)
     response.raise_for_status()
     data = response.json()
     existing = data if isinstance(data, list) else data.get('pageItems', [])
@@ -34,14 +35,14 @@ def main():
                 if args.dry_run:
                     print(f"DRY-RUN RECONCILE {definition['shortName']}")
                 else:
-                    update = requests.put(f"{base}/savingsproducts/{found['id']}", params=params, headers=headers, json=definition, auth=(username, password))
+                    update = requests.put(f"{base}/savingsproducts/{found['id']}", params=params, headers=headers, json=definition)
                     update.raise_for_status()
                     print(f"RECONCILED {definition['shortName']} id={found['id']}")
             continue
         if args.dry_run:
             print(f"DRY-RUN CREATE {definition['shortName']} {definition['currencyCode']}")
             continue
-        created = requests.post(f'{base}/savingsproducts', params=params, headers=headers, json=definition, auth=(username, password))
+        created = requests.post(f'{base}/savingsproducts', params=params, headers=headers, json=definition)
         created.raise_for_status()
         print(f"CREATED {definition['shortName']} id={created.json().get('resourceId')}")
 

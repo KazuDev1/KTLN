@@ -1,2 +1,2 @@
-import { InvestmentDetailScreen } from '@/features/finance/components/investment-screens';
+import { InvestmentDetailScreen } from '@/features/investor/components/investment-detail-screen';
 export default function InvestmentDetailRoute() { return <InvestmentDetailScreen />; }

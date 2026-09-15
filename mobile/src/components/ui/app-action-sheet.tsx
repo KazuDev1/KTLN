@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ShieldCheck, X } from 'lucide-react-native';
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Animated, Image, ImageSourcePropType, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -33,7 +33,6 @@ type AppActionSheetProps = {
   headerAccessory?: ReactNode;
 };
 
-/** Reusable fintech-style action sheet with illustration-led choices. */
 export function AppActionSheet({
   visible,
   title,
@@ -46,7 +45,7 @@ export function AppActionSheet({
 }: AppActionSheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const translateY = useRef(new Animated.Value(520)).current;
+  const [translateY] = useState(() => new Animated.Value(520));
 
   useEffect(() => {
     if (!visible) return;
@@ -60,8 +59,8 @@ export function AppActionSheet({
     }).start();
   }, [translateY, visible]);
 
-  const panResponder = useRef(
-    PanResponder.create({
+  const panResponder = useMemo(
+    () => PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gestureState) => {
         return gestureState.dy > 10 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx);
@@ -93,8 +92,9 @@ export function AppActionSheet({
           }).start();
         }
       },
-    })
-  ).current;
+    }),
+    [onClose, translateY],
+  );
 
   return (
     <Modal animationType="fade" navigationBarTranslucent onRequestClose={onClose} statusBarTranslucent transparent visible={visible}>

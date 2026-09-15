@@ -35,7 +35,6 @@ export function useCreditScore() {
     setLoading(true);
     setError(null);
     try {
-      // Add artificial delay to demonstrate skeleton loader
       await new Promise(resolve => setTimeout(resolve, 1500));
       const summary = await creditScoreApi.getSummary();
       setData(summary);
@@ -47,7 +46,10 @@ export function useCreditScore() {
   }, []);
 
   useEffect(() => {
-    fetchScore();
+    const timeout = setTimeout(() => {
+      void fetchScore();
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [fetchScore]);
 
   return { data, loading, error, refetch: fetchScore };

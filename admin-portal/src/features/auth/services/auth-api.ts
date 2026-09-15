@@ -20,18 +20,17 @@ function toLoginResponse(response: StaffAuthResponse): LoginResponse {
   };
 }
 
-export async function loginAdmin(input: LoginRequest) {
+export async function loginAdmin(input: LoginRequest, remember = false) {
   const response = await transportRequest<StaffAuthResponse>("/api/v1/staff/auth/login", {
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, remember }),
     method: "POST",
   });
 
   return toLoginResponse(response);
 }
 
-export async function refreshAdminSession(refreshToken: string) {
+export async function refreshAdminSession() {
   const response = await transportRequest<StaffAuthResponse>("/api/v1/staff/auth/refresh", {
-    body: JSON.stringify({ refreshToken }),
     method: "POST",
   });
   return toLoginResponse(response);
@@ -45,9 +44,8 @@ export async function getCurrentUser(accessToken: string) {
   return toStaffUser(response);
 }
 
-export async function logoutAdmin(refreshToken: string) {
+export async function logoutAdmin() {
   return transportRequest<{ success: true }>("/api/v1/staff/auth/logout", {
-    body: JSON.stringify({ refreshToken }),
     method: "POST",
   });
 }

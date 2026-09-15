@@ -51,9 +51,6 @@ export const TAB_PALETTES: Record<string, TabTheme> = {
   },
 };
 
-/**
- * RegularTabButton — Nút tab có hiệu ứng chạm nảy nhẹ & vòng halo phát sáng
- */
 export function RegularTabButton({
   route,
   isFocused,
@@ -67,9 +64,9 @@ export function RegularTabButton({
   onLongPress: () => void;
   label: string;
 }) {
-  const pressAnim = React.useRef(new Animated.Value(0)).current;
-  const activeOpacity = React.useRef(new Animated.Value(isFocused ? 1 : 0)).current;
-  const activeScaleAnim = React.useRef(new Animated.Value(isFocused ? 1.04 : 1.0)).current;
+  const [pressAnim] = React.useState(() => new Animated.Value(0));
+  const [activeOpacity] = React.useState(() => new Animated.Value(isFocused ? 1 : 0));
+  const [activeScaleAnim] = React.useState(() => new Animated.Value(isFocused ? 1.04 : 1.0));
 
   const palette = TAB_PALETTES[route.name] || {
     icon: Compass,
@@ -150,9 +147,6 @@ export function RegularTabButton({
   );
 }
 
-/**
- * CenterHeroTabButton — Nút "Sản phẩm / Khám phá" nhô cao ở chính giữa thanh Navigation
- */
 export function CenterHeroTabButton({
   onPress,
   onLongPress,
@@ -164,11 +158,11 @@ export function CenterHeroTabButton({
   isSelected: boolean;
   label?: string;
 }) {
-  const pressAnim = React.useRef(new Animated.Value(0)).current;
-  const pulseAnim = React.useRef(new Animated.Value(0)).current;
-  const floatAnim = React.useRef(new Animated.Value(0)).current;
-  const spinAnim = React.useRef(new Animated.Value(0)).current;
-  const heartAnim = React.useRef(new Animated.Value(0)).current;
+  const [pressAnim] = React.useState(() => new Animated.Value(0));
+  const [pulseAnim] = React.useState(() => new Animated.Value(0));
+  const [floatAnim] = React.useState(() => new Animated.Value(0));
+  const [spinAnim] = React.useState(() => new Animated.Value(0));
+  const [heartAnim] = React.useState(() => new Animated.Value(0));
 
   React.useEffect(() => {
     const pulse = Animated.loop(
@@ -284,9 +278,6 @@ export function CenterHeroTabButton({
   );
 }
 
-/**
- * CustomCurvedTabBar — Thanh TabBar với mép cong tròn uốn lượn tại nút trung tâm
- */
 export const CustomCurvedTabBar: React.FC<any> = ({ state, descriptors, navigation, insets }) => {
   const width = Dimensions.get('window').width;
   const bottomInset = insets?.bottom > 0 ? insets.bottom : (Platform.OS === 'android' ? 10 : 8);

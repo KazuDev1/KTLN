@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Banknote, ChevronLeft, ChevronRight, CircleCheck, Wallet } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Wallet } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card } from "@/components/ui/card";
@@ -29,7 +29,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
-import { getStaffPayments } from "../services/oversight-api";
+import { getStaffPayments, reconcileStaffInvestorReturns, retryStaffInvestorReturn } from "../services/oversight-api";
 import type { PaymentListResponse } from "../types";
 
 const money = new Intl.NumberFormat("vi-VN");
@@ -57,6 +57,7 @@ export function PaymentsPage() {
   const [data, setData] = useState<PaymentListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retryingPaymentId, setRetryingPaymentId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -80,10 +81,35 @@ export function PaymentsPage() {
   }, [accessToken, page, search, status, type, t]);
 
   useEffect(() => {
-    // The request synchronizes this page with the current data.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  const retryInvestorReturn = async (paymentId: string) => {
+    if (!accessToken || retryingPaymentId) return;
+    setRetryingPaymentId(paymentId);
+    try {
+      await retryStaffInvestorReturn(accessToken, paymentId);
+      await load();
+    } catch {
+      setError(t("retryError"));
+    } finally {
+      setRetryingPaymentId(null);
+    }
+  };
+
+  const reconcileInvestorReturns = async (repaymentId: string) => {
+    if (!accessToken || retryingPaymentId) return;
+    setRetryingPaymentId(repaymentId);
+    try {
+      await reconcileStaffInvestorReturns(accessToken, repaymentId);
+      await load();
+    } catch {
+      setError(t("retryError"));
+    } finally {
+      setRetryingPaymentId(null);
+    }
+  };
 
   const columns = [
     t("columns.createdAt"),
@@ -94,6 +120,7 @@ export function PaymentsPage() {
     t("columns.breakdown"),
     t("columns.status"),
     t("columns.reference"),
+    t("columns.actions"),
   ];
 
   const handleExport = () => {
@@ -288,6 +315,31 @@ export function PaymentsPage() {
                       </td>
                       <td className="max-w-32 truncate px-4 py-3 font-mono text-xs text-muted-foreground" title={item.externalReference ?? ""}>
                         {item.externalReference ?? "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {item.type === "INVESTOR_RETURN" && item.status !== "COMPLETED" ? (
+                          <Button
+                            className="h-8 gap-1 px-2.5 text-xs"
+                            disabled={retryingPaymentId === item.id}
+                            onClick={() => void retryInvestorReturn(item.id)}
+                            size="sm"
+                            variant="outline"
+                          >
+                            <RefreshCw className={cn("h-3.5 w-3.5", retryingPaymentId === item.id && "animate-spin")} />
+                            {t("retry")}
+                          </Button>
+                        ) : item.type === "REPAYMENT" && item.allocationStatus && item.allocationStatus !== "COMPLETED" ? (
+                          <Button
+                            className="h-8 gap-1 px-2.5 text-xs"
+                            disabled={retryingPaymentId === item.id}
+                            onClick={() => void reconcileInvestorReturns(item.id)}
+                            size="sm"
+                            variant="outline"
+                          >
+                            <RefreshCw className={cn("h-3.5 w-3.5", retryingPaymentId === item.id && "animate-spin")} />
+                            {t("reconcile")}
+                          </Button>
+                        ) : null}
                       </td>
                     </tr>
                   ))}

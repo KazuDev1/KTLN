@@ -1,4 +1,4 @@
-import { IsString, Matches, MinLength } from 'class-validator';
+import { IsString, IsUUID, Matches, MinLength } from 'class-validator';
 
 export class PasswordResetRequestDto {
   @IsString()
@@ -7,6 +7,9 @@ export class PasswordResetRequestDto {
 }
 
 export class PasswordResetConfirmDto {
+  @IsUUID()
+  resetRequestId!: string;
+
   @IsString()
   @MinLength(1)
   phoneNumber!: string;

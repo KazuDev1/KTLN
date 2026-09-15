@@ -42,14 +42,12 @@ import { useAuth } from "@/features/auth/auth-context";
 import { getDashboardSummary, type DashboardSummary } from "@/features/dashboard/dashboard-api";
 import { cn } from "@/lib/utils";
 
-// Risk colors matching design system
 const AI_RISK_COLORS: Record<string, string> = {
   LOW: "#10b981",    // success emerald
   MEDIUM: "#f59e0b", // warning amber
   HIGH: "#ef4444",   // danger red
 };
 
-// Loan status Vietnamese labels
 const STATUS_LABELS: Record<string, string> = {
   DRAFT: "Bản nháp",
   SUBMITTED: "Chờ đánh giá",
@@ -148,7 +146,6 @@ export default function DashboardPage() {
         <ErrorState message={error} onAction={loadData} />
       ) : (
         <>
-          {/* 1. TOP 4 KPI CARDS */}
           <section className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
               icon={<Users className="h-5 w-5 text-primary" />}
@@ -176,9 +173,7 @@ export default function DashboardPage() {
             />
           </section>
 
-          {/* 2. ANALYTICS ROW 1: LOAN TREND & AI RISK */}
           <section className="grid gap-2.5 xl:grid-cols-[2fr_1fr] items-stretch">
-            {/* Chart 1: Xu hướng hồ sơ vay */}
             <SectionCard
               title={tDashboard("sections.loanTrend")}
               actions={
@@ -252,7 +247,6 @@ export default function DashboardPage() {
               </div>
             </SectionCard>
 
-            {/* Chart 2: Phân bố rủi ro AI */}
             <SectionCard title={tDashboard("sections.aiRisk")}>
               <div className="flex flex-col items-center justify-between h-[270px] w-full pt-1">
                 {loading || !isMounted ? (
@@ -291,7 +285,6 @@ export default function DashboardPage() {
                         <span className="text-[10px] text-muted-foreground uppercase font-medium">Hồ sơ phân tích</span>
                       </div>
                     </div>
-                    {/* Compact Legend */}
                     <div className="flex items-center justify-center gap-4 text-xs font-medium border-t border-border w-full pt-2">
                       {aiRiskData.map((item) => (
                         <div key={item.name} className="flex items-center gap-1.5">
@@ -311,9 +304,7 @@ export default function DashboardPage() {
             </SectionCard>
           </section>
 
-          {/* 3. ANALYTICS ROW 2: STATUS DISTRIBUTION & ATTENTION PANEL */}
           <section className="grid gap-2.5 xl:grid-cols-[2fr_1fr] items-stretch">
-            {/* Chart 3: Trạng thái hồ sơ vay - flex stretch to fill available card height 100% */}
             <SectionCard title={tDashboard("sections.loanStatus")}>
               <div className="flex flex-col justify-between flex-1 h-full min-h-[300px] w-full pt-1">
                 {loading || !isMounted ? (
@@ -343,7 +334,6 @@ export default function DashboardPage() {
                       </ResponsiveContainer>
                     </div>
 
-                    {/* Redesigned Summary Grid: 3 columns x 2 rows (Desktop) filling bottom space smoothly */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 border-t border-border pt-3 mt-2 shrink-0">
                       {statusData.map((st) => (
                         <div key={st.rawStatus} className="flex items-center justify-between rounded-md border border-border/80 bg-muted/20 px-3 py-1.5 text-xs transition-colors hover:bg-muted/40">
@@ -357,7 +347,6 @@ export default function DashboardPage() {
               </div>
             </SectionCard>
 
-            {/* Panel: Cần chú ý (Attention Summary) */}
             <SectionCard title={tDashboard("sections.needsAttention")}>
               <div className="space-y-2">
                 <Link href="/loan-applications" className="block transition-transform hover:scale-[1.01]">

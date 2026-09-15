@@ -10,9 +10,6 @@ import {
   P2P_WALLET_SAVINGS_PRODUCT,
 } from './product-definitions';
 
-// ============================================================
-// Product definitions tests
-// ============================================================
 
 describe('Product Definitions', () => {
   it('defines the simulated HD Bank VND product with a stable short name', () => {
@@ -55,9 +52,6 @@ describe('Product Definitions', () => {
 
 });
 
-// ============================================================
-// Environment safety tests
-// ============================================================
 
 describe('Environment Safety', () => {
   const originalEnv = process.env;
@@ -110,9 +104,6 @@ describe('Environment Safety', () => {
   });
 });
 
-// ============================================================
-// Idempotency logic tests
-// ============================================================
 
 describe('Idempotency Logic', () => {
   it('should match savings product by shortName', () => {

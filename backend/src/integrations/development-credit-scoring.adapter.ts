@@ -18,7 +18,6 @@ export class DevelopmentCreditScoringAdapter implements CreditScoringPort {
         `(intent=${input.loanIntent}, amount=${input.loanAmountVnd})`,
     );
 
-    // Simulate network delay
     await new Promise((resolve) => setTimeout(resolve, 1500));
 
     // Deterministic mock values required for Phase 06

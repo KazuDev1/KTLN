@@ -1,22 +1,52 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { randomUUID } from 'crypto';
+import { Model } from 'mongoose';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { IsObject } from 'class-validator';
+import { Permission } from '@common/constants/permission.constant';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { Permissions } from '@common/decorators/permissions.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import { Role } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { LoanService } from './loan.service';
+import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
+import { createLogger } from '@common/logger';
+import { StaffFinancialActionDto } from '@common/dto/staff-financial-action.dto';
+import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 import {
   RejectLoanDto,
   StaffLoanReviewQueryDto,
 } from './dto/staff-loan-review.dto';
+
+class SaveAutoApprovalSettingsDto {
+  @IsObject()
+  value!: Record<string, unknown>;
+}
 
 @ApiBearerAuth()
 @ApiTags('Staff Loans')
 @StaffOnly()
 @Controller({ path: 'staff/loans', version: '1' })
 export class StaffLoanController {
-  constructor(private readonly service: LoanService) {}
+  private readonly logger = createLogger(StaffLoanController.name);
+
+  constructor(
+    private readonly service: LoanService,
+    @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
+  ) {}
+
+  @Put('auto-approval-settings')
+  @Roles(Role.ADMIN)
+  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
+  saveAutoApprovalSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: SaveAutoApprovalSettingsDto,
+  ) {
+    return this.service.saveAutoApprovalSettings(body.value, user.id);
+  }
 
   @Get('review')
   @Roles(Role.ADMIN, Role.EMPLOYEE)
@@ -72,5 +102,120 @@ export class StaffLoanController {
     @Param('id') loanId: string,
   ) {
     return this.service.openFunding(loanId, user.id);
+  }
+
+  @Post(':id/financial-orchestration')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  @Permissions(Permission.FINANCIAL_ORCHESTRATION)
+  @SecurityRateLimit({ identifiers: ['user', 'param.id'], key: 'staff-loan-financial-orchestration', limit: 6, ttlSeconds: 300 })
+  orchestrateFinancialFlow(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+    @Body() input: StaffFinancialActionDto,
+  ) {
+    return this.runFinancialAction(
+      'LOAN_FINANCIAL_ORCHESTRATION_REQUESTED',
+      user.id,
+      loanId,
+      input.reason,
+      () => this.service.orchestrateFundedLoan(loanId, user.id),
+    );
+  }
+
+  @Post(':id/approve-disbursement')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  @Permissions(Permission.DISBURSEMENT_APPROVE)
+  @SecurityRateLimit({ identifiers: ['user', 'param.id'], key: 'staff-disbursement-approve', limit: 4, ttlSeconds: 900 })
+  approveDisbursement(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+    @Body() input: StaffFinancialActionDto,
+  ) {
+    return this.runFinancialAction(
+      'DISBURSEMENT_APPROVAL_REQUESTED',
+      user.id,
+      loanId,
+      input.reason,
+      () => this.service.approveDisbursement(loanId, user.id),
+    );
+  }
+
+  @Post(':id/retry-disbursement')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  @Permissions(Permission.DISBURSEMENT_RETRY)
+  @SecurityRateLimit({ identifiers: ['user', 'param.id'], key: 'staff-disbursement-retry', limit: 6, ttlSeconds: 300 })
+  retryDisbursement(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+    @Body() input: StaffFinancialActionDto,
+  ) {
+    return this.runFinancialAction(
+      'DISBURSEMENT_RETRY_REQUESTED',
+      user.id,
+      loanId,
+      input.reason,
+      () => this.service.retryDisbursement(loanId, user.id),
+    );
+  }
+
+  private async runFinancialAction<T extends { status?: string }>(
+    action: string,
+    actorUserId: string,
+    loanId: string,
+    reason: string,
+    operation: () => Promise<T>,
+  ) {
+    const correlationId = randomUUID();
+    try {
+      const result = await operation();
+      await this.recordFinancialAction({
+        action,
+        actorUserId,
+        correlationId,
+        reason,
+        result: 'SUCCESS',
+        resourceStatus: result?.status ?? null,
+        targetId: loanId,
+      });
+      return result;
+    } catch (error) {
+      await this.recordFinancialAction({
+        action,
+        actorUserId,
+        correlationId,
+        reason,
+        result: 'FAILED',
+        resourceStatus: null,
+        targetId: loanId,
+      });
+      throw error;
+    }
+  }
+
+  private async recordFinancialAction(input: {
+    action: string;
+    actorUserId: string;
+    correlationId: string;
+    reason: string;
+    result: 'SUCCESS' | 'FAILED';
+    resourceStatus: string | null;
+    targetId: string;
+  }) {
+    try {
+      await this.auditLogs.create({
+        action: input.action,
+        actorUserId: input.actorUserId,
+        correlationId: input.correlationId,
+        metadata: {
+          reason: input.reason,
+          resourceStatus: input.resourceStatus,
+        },
+        result: input.result,
+        targetId: input.targetId,
+        targetType: 'LOAN',
+      });
+    } catch {
+      this.logger.error('Financial action audit delivery failed');
+    }
   }
 }

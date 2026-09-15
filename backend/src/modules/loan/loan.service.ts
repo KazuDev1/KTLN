@@ -1,10 +1,15 @@
 import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types, type HydratedDocument, type QueryFilter } from 'mongoose';
 import { SubmitLoanDto } from './dto/submit-loan.dto';
-import { decimalToSafeNumber, toDecimal128 } from '@common/utils/decimal.util';
+import {
+  decimalToSafeNumber,
+  decimalToScaledInteger,
+  toDecimal128,
+} from '@common/utils/decimal.util';
 import { Loan } from './schemas/loan.schema';
+import { LOAN_ACTIVE_APPLICATION_STATUSES } from './schemas/loan.schema';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
@@ -18,6 +23,7 @@ import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { NotificationService } from '@modules/notification/notification.service';
 import { Payment } from '@modules/payment/schemas/payment.schema';
+import { Investment } from '@modules/investment/schemas/investment.schema';
 import { CREDIT_SCORING_PORT } from '@integrations/credit-scoring.port';
 import type {
   CreditScoringPort,
@@ -27,9 +33,14 @@ import type {
   FineractClient,
   FineractLoanProduct,
   FineractLoanSchedule,
+  FineractLoanTransaction,
 } from '@integrations/integration.types';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
-import { deriveExpectedDisbursementDate } from './loan-disbursement.policy';
+import {
+  DEFAULT_AUTO_DISBURSEMENT_THRESHOLD,
+  deriveExpectedDisbursementDate,
+  shouldAutoDisburse,
+} from './loan-disbursement.policy';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import {
@@ -39,6 +50,7 @@ import {
 import {
   RejectLoanDto,
   StaffLoanReviewDetail,
+  StaffLoanDisbursementSummary,
   StaffLoanReviewListItem,
   StaffLoanReviewQueryDto,
 } from './dto/staff-loan-review.dto';
@@ -55,12 +67,19 @@ import {
   BorrowerLoanListQueryDto,
   BorrowerLoanListResponse,
 } from './dto/borrower-loan-list-query.dto';
+import {
+  InvestorMarketplaceQueryDto,
+  InvestorMarketplaceResponse,
+} from './dto/investor-marketplace-query.dto';
 import { AI_HOME_OWNERSHIP_VALUES } from '../borrower/borrower-risk-profile.constants';
 import { AI_LOAN_INTENTS } from './loan-risk-prediction.constants';
 import { purposeCategoryForLoanProduct } from './loan-purpose.policy';
 import { BorrowerCreditHistoryDerivationService } from './borrower-credit-history-derivation.service';
 import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import { LoanSupportingDocumentService } from './loan-supporting-document.service';
+import { SystemSettingsService } from '@modules/system-settings/system-settings.service';
+import { BankingService } from '@modules/banking/banking.service';
+import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 import {
   AI_INPUT_POLICY_VERSION,
   aiInputDiagnostic,
@@ -68,8 +87,10 @@ import {
   type AiInputDiagnostic,
   type LoanAiInputSnapshot,
 } from './loan-ai-input';
+import { evaluateLoanDecision } from './loan-decision.policy';
 
 const DEV_DEBT_GROUP_THRESHOLDS = [9, 90, 180, 360];
+const AUTO_APPROVAL_ACTOR_ID = 'system:auto-approval';
 
 function determineDebtGroup(dpd: number): number {
   const index = DEV_DEBT_GROUP_THRESHOLDS.findIndex(
@@ -227,6 +248,8 @@ export class LoanService {
     @Optional()
     private readonly config?: ConfigService,
     @Optional()
+    private readonly systemSettings?: SystemSettingsService,
+    @Optional()
     @InjectModel(EkycProfile.name)
     private readonly ekycProfiles?: Model<EkycProfile>,
     @Optional()
@@ -238,6 +261,15 @@ export class LoanService {
     private readonly staffUsers?: Model<StaffUser>,
     @Optional()
     private readonly supportingDocuments?: LoanSupportingDocumentService,
+    @Optional()
+    @Inject(BankingService)
+    private readonly banking?: BankingService,
+    @Optional()
+    @Inject(FinancialMovementService)
+    private readonly financialMovements?: FinancialMovementService,
+    @Optional()
+    @InjectModel(Investment.name)
+    private readonly investmentModel?: Model<Investment>,
   ) {}
 
   /**
@@ -424,6 +456,21 @@ export class LoanService {
       });
     }
 
+    const principalStep = Number(
+      product.inMultiplesOf ?? product.currency?.inMultiplesOf ?? 1,
+    );
+    if (!Number.isInteger(principalStep) || principalStep <= 0) {
+      throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID);
+    }
+    if (input.amount % principalStep !== 0) {
+      throw new AppException(ErrorCode.LOAN_AMOUNT_NOT_MULTIPLE, {
+        details: {
+          requestedAmount: input.amount,
+          step: principalStep,
+        },
+      });
+    }
+
     if (
       product.minInterestRatePerPeriod == null ||
       product.maxInterestRatePerPeriod == null ||
@@ -564,9 +611,10 @@ export class LoanService {
       );
     };
 
-    // Check before insert so terminal records are never returned as a fresh
-    // draft. DRAFT/SUBMITTED retain the existing idempotent behavior; every
-    // other state is a new application attempt.
+    // Legacy /draft callers only reuse an actual draft or an already-submitted
+    // record. The final-submission endpoint owns full active-application
+    // idempotency; this endpoint must not hand an in-progress loan back as a
+    // mutable draft.
     const existing = await findExistingByFingerprint();
     if (existing && isIdempotentlyReusable(existing.status)) {
       logCreateDecision(existing, 'REUSE', existing.id ?? existing._id);
@@ -642,8 +690,127 @@ export class LoanService {
     );
   }
 
+  /**
+   * Final application creation path. Preview remains stateless; this method
+   * creates exactly one SUBMITTED application after re-deriving the same
+   * Fineract schedule and matching the client fingerprint.
+   */
+  async submitApplication(borrowerId: string, input: CreateLoanDto) {
+    if (!input.previewFingerprint) {
+      throw new AppException(ErrorCode.LOAN_PREVIEW_REQUIRED);
+    }
+
+    const { product, loanData } = await this.validateLoanInput(
+      borrowerId,
+      input,
+    );
+    const client = await this.fineract.findClient(borrowerId);
+    if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
+    const preview = await this.calculateRepaymentPreview(
+      loanData as Loan,
+      product,
+      client,
+      null,
+    );
+    if (preview.previewFingerprint !== input.previewFingerprint) {
+      throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
+    }
+
+    const acceptedPreview = {
+      ...preview,
+      currency: product.currency?.code ?? 'VND',
+    };
+    const submittedAt = new Date();
+    const submittedData: Record<string, unknown> = {
+      ...loanData,
+      status: 'SUBMITTED',
+      currency: product.currency?.code ?? 'VND',
+      submittedAt,
+      termsSnapshottedAt: submittedAt,
+      acceptedPlatformFee: toDecimal128(preview.platformFee, 4),
+      acceptedRepaymentPreview: acceptedPreview,
+      draftRepaymentPreview: null,
+      decisionOutcome: 'PENDING',
+      decisionReasons: [],
+      requiresHumanDecision: false,
+    };
+    const fingerprint = input.previewFingerprint;
+
+    const existingQuery: any = this.loans.findOne({
+      borrowerId,
+      draftCreationFingerprint: fingerprint,
+      status: { $in: LOAN_ACTIVE_APPLICATION_STATUSES },
+    });
+    const existing =
+      typeof existingQuery?.exec === 'function'
+        ? await existingQuery.exec()
+        : existingQuery;
+    if (existing && existing.status !== 'DRAFT') {
+      return (await this.recordLoanApplicationEvidence(existing)) ?? existing;
+    }
+
+    let submitted: any = null;
+    if (existing?.status === 'DRAFT') {
+      const updateQuery: any = this.loans.findOneAndUpdate(
+        {
+          id: existing.id,
+          borrowerId,
+          status: 'DRAFT',
+          draftCreationFingerprint: fingerprint,
+        },
+        { $set: submittedData },
+        { new: true },
+      );
+      submitted =
+        typeof updateQuery?.exec === 'function'
+          ? await updateQuery.exec()
+          : updateQuery;
+    }
+
+    if (!submitted) {
+      try {
+        submitted = await this.loans.create(submittedData);
+      } catch (error: any) {
+        if (error?.code === 11000) {
+          const concurrentQuery: any = this.loans.findOne({
+            borrowerId,
+            draftCreationFingerprint: fingerprint,
+            status: { $in: LOAN_ACTIVE_APPLICATION_STATUSES },
+          });
+          const concurrent =
+            typeof concurrentQuery?.exec === 'function'
+              ? await concurrentQuery.exec()
+              : concurrentQuery;
+          if (concurrent) {
+            return (await this.recordLoanApplicationEvidence(concurrent)) ??
+              concurrent;
+          }
+        }
+        throw error;
+      }
+    }
+
+    await this.auditLogs.create({
+      action: 'LOAN_SUBMITTED',
+      actorUserId: borrowerId,
+      result: 'SUCCESS',
+      targetId: submitted.id,
+      targetType: 'LOAN',
+      metadata: {
+        amount: Number(submitted.amount.toString()),
+        currency: submitted.currency,
+        termMonths: submitted.termMonths,
+        loanProductId: submitted.loanProductId,
+        submittedAt,
+        previewFingerprint: fingerprint,
+        source: 'FINAL_APPLICATION_SUBMIT',
+      },
+    });
+
+    return (await this.recordLoanApplicationEvidence(submitted)) ?? submitted;
+  }
+
   async submitLoan(borrowerId: string, draftId: string, input: SubmitLoanDto) {
-    // 1. Re-check eligibility
     const eligibility = await this.checkEligibility(borrowerId);
     if (!eligibility.eligible) {
       throw new AppException(ErrorCode.ELIGIBILITY_CHANGED, {
@@ -651,7 +818,6 @@ export class LoanService {
       });
     }
 
-    // 2. Find Draft or already submitted loan for idempotency
     const loan = await this.loans.findOne({
       id: draftId,
       borrowerId,
@@ -664,6 +830,37 @@ export class LoanService {
       // A response interruption or a previous gateway outage may have left
       // Mongo submitted while the evidence is not confirmed. Retrying the
       // same submit repairs only that evidence and never creates a new Loan.
+      // New applications start risk scoring only after application consent is
+      // signed, so a SUBMITTED record cannot auto-fund before that gate.
+      const signedApplicationQuery: any = this.contracts
+        .findOne({
+          id: loan.currentApplicationContractId,
+          loanId: loan.id,
+          scope: 'APPLICATION',
+          type: 'LOAN',
+          status: 'ACTIVE',
+          userId: borrowerId,
+        });
+      const signedApplication =
+        typeof signedApplicationQuery?.lean === 'function'
+          ? await signedApplicationQuery.lean().exec()
+          : typeof signedApplicationQuery?.exec === 'function'
+            ? await signedApplicationQuery.exec()
+            : signedApplicationQuery;
+      if (
+        loan.applicationSignatureStatus === 'SIGNED' &&
+        loan.currentApplicationContractId &&
+        signedApplication &&
+        loan.aiScoringStatus !== 'RUNNING' &&
+        loan.aiScoringStatus !== 'COMPLETED'
+      ) {
+        this.executeAiScoring(String(loan._id)).catch((err) => {
+          this.logger.error(
+            `Background AI scoring failed for loan ${loan.id}`,
+            err instanceof Error ? err.stack : String(err),
+          );
+        });
+      }
       return (await this.recordLoanApplicationEvidence(loan)) ?? loan;
     }
 
@@ -713,7 +910,6 @@ export class LoanService {
       });
     }
 
-    // 3. Resolve the canonical Fineract client for every schedule request.
     // The Mongo borrower UUID is never a valid Fineract clientId.
     const client = await this.fineract.findClient(borrowerId);
     if (!client) {
@@ -889,7 +1085,6 @@ export class LoanService {
       draftId: null,
     });
 
-    // 4. Staleness check
     if (
       currentFingerprint !== input.previewFingerprint &&
       statelessFingerprint !== input.previewFingerprint
@@ -911,7 +1106,6 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_CONTRACT_STALE);
     }
 
-    // 5. Update Loan to SUBMITTED
     const updated = await this.loans.findOneAndUpdate(
       { id: draftId, status: 'DRAFT', borrowerId },
       {
@@ -968,7 +1162,6 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_SUBMISSION_FAILED);
     }
 
-    // 6. Record Audit Event
     await this.auditLogs.create({
       action: 'LOAN_SUBMITTED',
       actorUserId: borrowerId,
@@ -986,7 +1179,6 @@ export class LoanService {
       },
     });
 
-    // 7. Trigger AI Scoring in background
     this.executeAiScoring(String(updated._id)).catch((err) => {
       this.logger.error(
         `Background AI scoring failed for loan ${updated._id}`,
@@ -1052,6 +1244,35 @@ export class LoanService {
       });
     }
     return this.getLoanReviewDetail(loanPublicId);
+  }
+
+  async saveAutoApprovalSettings(
+    value: Record<string, unknown>,
+    staffId: string,
+  ) {
+    if (!this.systemSettings) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: 'System settings are unavailable',
+      });
+    }
+
+    const saved = await this.systemSettings.saveSection(
+      'loan-risk',
+      value,
+      staffId,
+    );
+    let autoApprovedCount = 0;
+    try {
+      autoApprovedCount = await this.applyAutoApprovalPolicy();
+    } catch (error) {
+      // The threshold is still saved. Existing applications remain reviewable
+      // and can be picked up by a later save/retry if the bulk pass fails.
+      this.logger.warn(
+        'Unable to apply the updated auto-approval threshold to existing loans',
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+    return { ...saved, autoApprovedCount };
   }
 
   private async claimAiScoring(
@@ -1171,21 +1392,34 @@ export class LoanService {
         input,
       );
 
+      const aiResultUpdate: Record<string, unknown> = {
+        aiPredictedStatus: aiResponse.predictedStatus,
+        aiProbabilityOfDefault: aiResponse.probabilityOfDefault,
+        aiRecommendation: aiResponse.recommendation,
+        aiRiskLevel: aiResponse.riskLevel,
+        aiRiskScore: aiResponse.score,
+        aiModelVersion: aiResponse.modelVersion,
+        aiScoredAt: new Date(),
+        aiScoringFailureCode: null,
+        aiScoringMissingInputs: [],
+        aiScoringStatus: 'COMPLETED',
+        aiInputHash: sha256Canonical(snapshot),
+        aiInputSnapshot: snapshot,
+      };
+      // A missing optional settings provider must fail closed. The AI result
+      // remains stored for staff context, but the loan must still be queued
+      // for a human decision instead of becoming an unreviewable assessment.
+      if (!this.systemSettings) {
+        Object.assign(aiResultUpdate, {
+          decisionMode: 'MANUAL',
+          decisionOutcome: 'PENDING',
+          decisionSource: 'SYSTEM_POLICY',
+          decisionReasons: ['DECISION_POLICY_UNAVAILABLE'],
+          requiresHumanDecision: true,
+        });
+      }
       await this.loans.findByIdAndUpdate(loanStorageId, {
-        $set: {
-          aiPredictedStatus: aiResponse.predictedStatus,
-          aiProbabilityOfDefault: aiResponse.probabilityOfDefault,
-          aiRecommendation: aiResponse.recommendation,
-          aiRiskLevel: aiResponse.riskLevel,
-          aiRiskScore: aiResponse.score,
-          aiModelVersion: aiResponse.modelVersion,
-          aiScoredAt: new Date(),
-          aiScoringFailureCode: null,
-          aiScoringMissingInputs: [],
-          aiScoringStatus: 'COMPLETED',
-          aiInputHash: sha256Canonical(snapshot),
-          aiInputSnapshot: snapshot,
-        },
+        $set: aiResultUpdate,
       });
 
       await this.auditLogs.create({
@@ -1201,6 +1435,29 @@ export class LoanService {
           riskLevel: aiResponse.riskLevel,
         },
       });
+
+      // The model's predictedStatus is a technical model flag. The operational
+      // auto-approval policy is evaluated here from the admin-configured
+      // probability threshold and is deliberately snapshotted in the audit log.
+      try {
+        await this.autoApproveFromAi(
+          loanStorageId,
+          loanPublicId,
+          aiResponse.probabilityOfDefault,
+        );
+      } catch (error) {
+        // A settings/decision write failure must not turn a valid AI result into
+        // a retryable scoring failure. The application remains reviewable.
+        this.logger.warn(
+          `[AI Scoring] Auto-approval was not completed for ${loanPublicId}`,
+          error instanceof Error ? error.message : String(error),
+        );
+        await this.deferDecisionToManualReview(
+          loanStorageId,
+          loanPublicId,
+          'DECISION_POLICY_UNAVAILABLE',
+        );
+      }
       this.logger.log(`[AI Scoring] Completed for loan ${loanPublicId}`);
     } catch (error) {
       const failureCode = this.aiScoringFailureCode(error);
@@ -1208,13 +1465,30 @@ export class LoanService {
       this.logger.warn(
         `[AI Scoring] Failed for loan ${loanPublicId}: ${failureCode}`,
       );
-      await this.loans.findByIdAndUpdate(loanStorageId, {
-        $set: {
-          aiScoringFailureCode: failureCode,
-          aiScoringMissingInputs: missingInputs,
-          aiScoringStatus: 'RETRY_REQUIRED',
+      const failedAssessment = await this.loans.findOneAndUpdate(
+        {
+          _id: loanStorageId,
+          status: LOAN_REVIEWABLE_STATUS,
+          $or: [
+            { decisionOutcome: 'PENDING' },
+            { decisionOutcome: null },
+            { decisionOutcome: { $exists: false } },
+          ],
         },
-      });
+        {
+          $set: {
+            aiScoringFailureCode: failureCode,
+            aiScoringMissingInputs: missingInputs,
+            aiScoringStatus: 'RETRY_REQUIRED',
+            decisionMode: 'MANUAL',
+            decisionOutcome: 'PENDING',
+            decisionSource: 'SYSTEM_POLICY',
+            decisionReasons: [failureCode],
+            requiresHumanDecision: true,
+          },
+        },
+        { new: true },
+      );
       await this.auditLogs.create({
         action: 'AI_SCORING_FAILED',
         actorUserId: 'system',
@@ -1227,7 +1501,225 @@ export class LoanService {
           ...(missingInputs.length > 0 ? { missingInputs } : {}),
         },
       });
+      if (failedAssessment) {
+        await this.auditLogs.create({
+          action: 'LOAN_DECISION_PENDING',
+          actorUserId: 'system',
+          result: 'SUCCESS',
+          targetId: loanPublicId,
+          targetType: 'LOAN',
+          metadata: {
+            decisionMode: 'MANUAL',
+            decisionOutcome: 'PENDING',
+            decisionReasons: [failureCode],
+            source: 'AI_SCORING_FAILURE',
+          },
+        });
+        await this.notifyPendingReview(loan.borrowerId);
+      }
     }
+  }
+
+  private async applyOperationalLoanDecision(
+    loanStorageId: string,
+    loanPublicId: string,
+    probabilityOfDefault: number,
+  ): Promise<void> {
+    if (!this.systemSettings) return;
+
+    const policy =
+      typeof (this.systemSettings as any).getLoanRiskPolicy === 'function'
+        ? await this.systemSettings.getLoanRiskPolicy()
+        : {
+            autoApprovalEnabled: true,
+            autoApprovalThreshold:
+              await this.systemSettings.getAutoApprovalThreshold(),
+            assistedReviewThreshold: null,
+            maxAutoApprovalAmount: null,
+            policyVersion: 'legacy-loan-risk-policy',
+          };
+    const loan = await this.loans
+      .findById(loanStorageId)
+      .select(
+        'id borrowerId amount status aiScoringStatus applicationSignatureStatus',
+      )
+      .lean()
+      .exec();
+    if (!loan || loan.status !== LOAN_REVIEWABLE_STATUS) return;
+
+    const borrower = await this.users
+      .findOne({ id: loan.borrowerId })
+      .select('status ekycStatus enabled')
+      .lean()
+      .exec();
+    const hardBlockers: string[] = [];
+    if (!borrower || borrower.enabled === false || borrower.status !== 'ACTIVE') {
+      hardBlockers.push('BORROWER_NOT_ACTIVE');
+    }
+    if (!borrower || borrower.ekycStatus !== 'APPROVED') {
+      hardBlockers.push('EKYC_NOT_APPROVED');
+    }
+    if (loan.applicationSignatureStatus !== 'SIGNED') {
+      hardBlockers.push('APPLICATION_CONSENT_REQUIRED');
+    }
+
+    const evaluation = evaluateLoanDecision(
+      {
+        probabilityOfDefault,
+        loanAmount: Number(loan.amount?.toString?.() ?? loan.amount ?? 0),
+        hardBlockers,
+      },
+      policy,
+    );
+    const evaluatedAt = new Date();
+    const decisionSnapshot = {
+      ...policy,
+      probabilityOfDefault,
+      hardBlockers,
+      evaluation: evaluation.mode,
+      outcome: evaluation.outcome,
+    };
+    const decisionFilter: Record<string, unknown> = {
+      _id: loanStorageId,
+      status: LOAN_REVIEWABLE_STATUS,
+      $or: [
+        { decisionOutcome: 'PENDING' },
+        { decisionOutcome: null },
+        { decisionOutcome: { $exists: false } },
+      ],
+    };
+    const update: Record<string, unknown> = {
+      decisionMode: evaluation.mode,
+      decisionOutcome: evaluation.outcome,
+      decisionSource: evaluation.source,
+      decisionReasons: evaluation.reasons,
+      decisionPolicyVersion: policy.policyVersion,
+      decisionPolicySnapshot: decisionSnapshot,
+      decisionEvaluatedAt: evaluatedAt,
+      requiresHumanDecision: evaluation.requiresHumanDecision,
+    };
+    if (evaluation.outcome === 'APPROVED') {
+      Object.assign(update, {
+        status: 'FUNDING',
+        approvedBy: AUTO_APPROVAL_ACTOR_ID,
+        approvedAt: evaluatedAt,
+        decisionDecidedAt: evaluatedAt,
+        fundedAmount: toDecimal128(0),
+      });
+    }
+
+    const decided = await this.loans.findOneAndUpdate(
+      decisionFilter,
+      { $set: update },
+      { new: true },
+    );
+    if (!decided) return;
+
+    await this.auditLogs.create({
+      action:
+        evaluation.outcome === 'APPROVED'
+          ? 'LOAN_AUTO_APPROVED'
+          : 'LOAN_DECISION_PENDING',
+      actorUserId: AUTO_APPROVAL_ACTOR_ID,
+      result: 'SUCCESS',
+      targetId: loanPublicId,
+      targetType: 'LOAN',
+      metadata: {
+        decisionMode: evaluation.mode,
+        decisionOutcome: evaluation.outcome,
+        decisionReasons: evaluation.reasons,
+        probabilityOfDefault,
+        policyVersion: policy.policyVersion,
+        autoApprovalThreshold: policy.autoApprovalThreshold,
+        status: decided.status,
+      },
+    });
+    if (evaluation.outcome === 'APPROVED') {
+      await this.notifyReviewDecision(decided.borrowerId, 'APPROVED', 'AUTO');
+      this.logger.log(
+        `[AI Scoring] Auto-approved loan ${loanPublicId} directly into FUNDING`,
+      );
+    } else {
+      await this.notifyPendingReview(decided.borrowerId);
+    }
+  }
+
+  private async autoApproveFromAi(
+    loanStorageId: string,
+    loanPublicId: string,
+    probabilityOfDefault: number,
+  ): Promise<void> {
+    return this.applyOperationalLoanDecision(
+      loanStorageId,
+      loanPublicId,
+      probabilityOfDefault,
+    );
+  }
+
+  private async deferDecisionToManualReview(
+    loanStorageId: string,
+    loanPublicId: string,
+    reason: string,
+  ) {
+    let pending: any = null;
+    try {
+      pending = await this.loans.findOneAndUpdate(
+        {
+          _id: loanStorageId,
+          status: LOAN_REVIEWABLE_STATUS,
+          $or: [
+            { decisionOutcome: 'PENDING' },
+            { decisionOutcome: null },
+            { decisionOutcome: { $exists: false } },
+          ],
+        },
+        {
+          $set: {
+            decisionMode: 'MANUAL',
+            decisionOutcome: 'PENDING',
+            decisionSource: 'SYSTEM_POLICY',
+            decisionReasons: [reason],
+            requiresHumanDecision: true,
+          },
+        },
+        { new: true },
+      );
+    } catch (error) {
+      this.logger.error(
+        `[AI Scoring] Unable to queue manual decision for ${loanPublicId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      return;
+    }
+
+    if (!pending) return;
+    try {
+      await this.auditLogs.create({
+        action: 'LOAN_DECISION_PENDING',
+        actorUserId: AUTO_APPROVAL_ACTOR_ID,
+        result: 'SUCCESS',
+        targetId: loanPublicId,
+        targetType: 'LOAN',
+        metadata: {
+          decisionMode: 'MANUAL',
+          decisionOutcome: 'PENDING',
+          decisionReasons: [reason],
+          source: 'DECISION_POLICY_FAILURE',
+        },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `[AI Scoring] Manual decision audit failed for ${loanPublicId}`,
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+    if (pending.borrowerId) {
+      await this.notifyPendingReview(String(pending.borrowerId));
+    }
+  }
+
+  private async applyAutoApprovalPolicy(): Promise<number> {
+    return 0;
   }
 
   private async buildLoanRiskPredictionInput(
@@ -1670,6 +2162,13 @@ export class LoanService {
           p.maxPrincipal!,
           creditProfile.maxLoanAmount,
         );
+        const configuredPrincipalStep = Number(
+          p.inMultiplesOf ?? p.currency?.inMultiplesOf ?? 1,
+        );
+        const principalStep =
+          Number.isInteger(configuredPrincipalStep) && configuredPrincipalStep > 0
+            ? configuredPrincipalStep
+            : 1;
         return {
           id: p.id,
           name: p.name,
@@ -1703,6 +2202,27 @@ export class LoanService {
             min: p.minInterestRatePerPeriod,
             max: p.maxInterestRatePerPeriod,
           },
+          applicationConstraints: {
+            principal: {
+              min: effectiveMinPrincipal,
+              max: effectiveMaxPrincipal,
+              step: principalStep,
+              integer: true,
+              currency: p.currency.code,
+            },
+            term: {
+              minMonths: (p.minNumberOfRepayments ?? 1) * p.repaymentEvery,
+              maxMonths: (p.maxNumberOfRepayments ?? p.numberOfRepayments) * p.repaymentEvery,
+              stepMonths: p.repaymentEvery,
+            },
+            requestedInterestRate: {
+              min: p.minInterestRatePerPeriod,
+              max: p.maxInterestRatePerPeriod,
+              decimalPlaces: 2,
+              unit: p.interestRateFrequencyType.code,
+              step: 0.01,
+            },
+          },
           interestFrequencyType: p.interestRateFrequencyType.value,
           amortizationType: p.amortizationType.value,
           interestType: p.interestType.value,
@@ -1711,8 +2231,14 @@ export class LoanService {
       });
   }
 
+  private async findLoanForCoreOperation(loanId: string) {
+    const publicLoan = await this.loans.findOne({ id: loanId }).exec();
+    if (publicLoan || !Types.ObjectId.isValid(loanId)) return publicLoan;
+    return this.loans.findOne({ _id: loanId }).exec();
+  }
+
   async provisionFineractLoan(loanId: string) {
-    const loan = await this.loans.findOne({ _id: loanId }).exec();
+    const loan = await this.findLoanForCoreOperation(loanId);
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
     if (loan.status !== 'FUNDED') {
@@ -1725,9 +2251,12 @@ export class LoanService {
       throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
 
-    // Contract must be ACTIVE
     const contract = await this.contracts
-      .findOne({ loanId: String(loan.id), type: 'LOAN' })
+      .findOne({
+        loanId: String(loan.id),
+        type: 'LOAN',
+        $or: [{ scope: 'FUNDED' }, { scope: { $exists: false } }],
+      })
       .exec();
     if (!contract || contract.status !== 'ACTIVE') {
       throw new AppException(ErrorCode.CONTRACT_STATE_INVALID, {
@@ -1735,7 +2264,6 @@ export class LoanService {
       });
     }
 
-    // Idempotency check in our DB
     if (
       loan.fineractLoanId &&
       loan.fineractProvisioningStatus === 'PROVISIONED'
@@ -1748,7 +2276,7 @@ export class LoanService {
     const lockedLoan = await this.loans
       .findOneAndUpdate(
         {
-          _id: loanId,
+          id: loan.id,
           $or: [
             { fineractProvisioningStatus: null },
             { fineractProvisioningStatus: 'FAILED' },
@@ -1770,7 +2298,7 @@ export class LoanService {
 
     if (!lockedLoan) {
       // Either it was provisioned concurrently, or deleted, or actively PROVISIONING
-      const currentLoan = await this.loans.findOne({ _id: loanId }).exec();
+      const currentLoan = await this.loans.findOne({ id: loan.id }).exec();
       if (
         currentLoan &&
         currentLoan.fineractProvisioningStatus === 'PROVISIONED'
@@ -1790,15 +2318,12 @@ export class LoanService {
       });
     }
 
-    // Use lockedLoan for the rest of the flow
     const activeLoan = lockedLoan;
 
-    // Resolve Fineract Client
     const fineractClient = await this.fineract.findClient(
       activeLoan.borrowerId,
     );
     if (!fineractClient) {
-      // Release lock
       activeLoan.fineractProvisioningStatus = 'FAILED';
       await activeLoan.save();
       throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND, {
@@ -1806,7 +2331,7 @@ export class LoanService {
       });
     }
 
-    const externalId = `p2p-loan-${String(activeLoan._id)}`;
+    const externalId = `p2p-loan-${String(activeLoan.id)}`;
 
     let coreLoanId: string;
     let coreLoanAccountNo: string;
@@ -1819,11 +2344,9 @@ export class LoanService {
       coreLoanId = String(existingFineractLoan.id);
       coreLoanAccountNo = existingFineractLoan.accountNo;
     } else {
-      // Fetch Product to get IDs for mapping enum codes, and validate terms
       const products = await this.fineract.listLoanProducts();
       const product = products.find((p) => p.id === activeLoan.loanProductId);
       if (!product) {
-        // Release lock
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
         throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
@@ -1831,7 +2354,6 @@ export class LoanService {
         });
       }
 
-      // 13. ACCEPTED CURRENCY check
       if (product.currency?.code !== activeLoan.currency) {
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
@@ -1849,7 +2371,6 @@ export class LoanService {
         product.amortizationType.code !== activeLoan.productAmortizationType ||
         product.interestType.code !== activeLoan.productInterestType
       ) {
-        // Release lock
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
         throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
@@ -1858,7 +2379,6 @@ export class LoanService {
         });
       }
 
-      // Format dates
       const formatDate = (d: Date) => {
         const months = [
           'January',
@@ -1937,7 +2457,6 @@ export class LoanService {
       }
     }
 
-    // Persist Mapping
     activeLoan.fineractLoanId = coreLoanId;
     activeLoan.fineractLoanAccountNo = coreLoanAccountNo;
     activeLoan.fineractProvisioningStatus = 'PROVISIONED';
@@ -1964,8 +2483,489 @@ export class LoanService {
     return activeLoan;
   }
 
+  private async findFinalFundedAgreement(loanId: string) {
+    return this.contracts
+      .findOne({
+        loanId,
+        type: 'LOAN',
+        scope: 'FUNDED',
+        status: 'ACTIVE',
+        finalizedAt: { $ne: null },
+      })
+      .exec();
+  }
+
+  private async disbursementGuards(loan: Loan, agreement?: any) {
+    const finalAgreement = agreement ?? (await this.findFinalFundedAgreement(String(loan.id)));
+    const amount = loan.amount == null ? 0 : decimalToSafeNumber(loan.amount);
+    const fullyFunded = Boolean(
+      loan.amount != null &&
+        loan.fundedAmount != null &&
+        decimalToScaledInteger(loan.fundedAmount) ===
+          decimalToScaledInteger(loan.amount),
+    );
+    const finalAgreementFinalized = Boolean(
+      finalAgreement?.scope === 'FUNDED' &&
+        finalAgreement.status === 'ACTIVE' &&
+        finalAgreement.finalizedAt,
+    );
+    const borrowerSignatureExists = Boolean(
+      loan.applicationSignatureStatus === 'SIGNED' &&
+        loan.signedApplicationContractHash &&
+        finalAgreement?.borrowerAcceptance?.signatureId,
+    );
+    const acceptanceIds = Array.isArray(finalAgreement?.investorAcceptanceIds)
+      ? finalAgreement.investorAcceptanceIds
+      : [];
+    const acceptanceSnapshot = Array.isArray(
+      finalAgreement?.investorAcceptancesSnapshot,
+    )
+      ? finalAgreement.investorAcceptancesSnapshot
+      : [];
+    const acceptedAmount = acceptanceSnapshot.reduce(
+      (total: number, item: any) => total + Number(item?.amount ?? 0),
+      0,
+    );
+    const investorAcceptancesComplete = Boolean(
+      acceptanceIds.length > 0 &&
+        acceptanceSnapshot.length === acceptanceIds.length &&
+        acceptanceSnapshot.every((item: any) =>
+          acceptanceIds.includes(item?.acceptanceId),
+        ) &&
+        Number.isFinite(acceptedAmount) &&
+        Math.abs(acceptedAmount - amount) < 0.005,
+    );
+
+    let settlement: any = null;
+    let borrowerSavings: any = null;
+    try {
+      settlement = await this.fineract.getSavingsAccount(
+        this.fineract.getSettlementSavingsAccountId(),
+      );
+    } catch {
+      settlement = null;
+    }
+    try {
+      if (loan.receivingAccountId) {
+        borrowerSavings = await this.fineract.getSavingsAccount(
+          loan.receivingAccountId,
+        );
+        const client = await this.fineract.findClient(loan.borrowerId);
+        if (
+          client &&
+          !(await this.fineract.verifySavingsAccountOwnership(
+            String(client.id),
+            loan.receivingAccountId,
+          ))
+        ) {
+          borrowerSavings = null;
+        }
+      } else if (this.banking) {
+        borrowerSavings = await this.banking.getDefaultBankAccount(
+          loan.borrowerId,
+        );
+      }
+    } catch {
+      borrowerSavings = null;
+    }
+
+    const active = (account: any) =>
+      Boolean(
+        account &&
+          (account.active === true ||
+            account.status?.toUpperCase?.() === 'ACTIVE'),
+      );
+    const settlementCurrency = settlement?.currencyCode ?? settlement?.currency;
+    const borrowerCurrency =
+      borrowerSavings?.currencyCode ?? borrowerSavings?.currency;
+    const currencyMatches =
+      !settlementCurrency || !borrowerCurrency || settlementCurrency === borrowerCurrency;
+    const settlementBackingValid = Boolean(
+      active(settlement) &&
+        currencyMatches &&
+        (settlement.availableBalance ?? 0) >= amount,
+    );
+    const borrowerSavingsAccountExists = Boolean(
+      active(borrowerSavings) && currencyMatches,
+    );
+    const ready = Boolean(
+      loan.status === 'FUNDED' &&
+        fullyFunded &&
+        finalAgreementFinalized &&
+        borrowerSignatureExists &&
+        investorAcceptancesComplete &&
+        settlementBackingValid &&
+        borrowerSavingsAccountExists,
+    );
+
+    return {
+      fullyFunded,
+      finalAgreementFinalized,
+      borrowerSignatureExists,
+      investorAcceptancesComplete,
+      settlementBackingValid,
+      borrowerSavingsAccountExists,
+      ready,
+    };
+  }
+
+  private disbursementSummary(
+    loan: any,
+    guards?: Awaited<ReturnType<LoanService['disbursementGuards']>> | null,
+  ): StaffLoanDisbursementSummary {
+    const guardsEvaluated = guards !== undefined;
+    const displayGuards = guards ?? {
+      fullyFunded: Boolean(
+        loan.amount != null &&
+          loan.fundedAmount != null &&
+          decimalToScaledInteger(loan.fundedAmount) ===
+            decimalToScaledInteger(loan.amount),
+      ),
+      finalAgreementFinalized: false,
+      borrowerSignatureExists: false,
+      investorAcceptancesComplete: false,
+      settlementBackingValid: false,
+      borrowerSavingsAccountExists: false,
+      ready: false,
+    };
+    const approvalStatus = loan.disbursementApprovalStatus ?? null;
+    const status = loan.disbursementStatus ?? (loan.status === 'FUNDED' ? 'PENDING' : null);
+    return {
+      decisionMode: loan.disbursementDecisionMode ?? null,
+      approvalStatus,
+      status,
+      amount: this.toReviewNumber(loan.amount) ?? 0,
+      thresholdSnapshot: this.toReviewNumber(loan.disbursementThresholdSnapshot),
+      policyVersion: loan.disbursementPolicyVersion ?? null,
+      approvedBy: loan.disbursementApprovedBy ?? null,
+      approvedAt: loan.disbursementApprovedAt ?? null,
+      autoApprovedAt: loan.disbursementAutoApprovedAt ?? null,
+      decisionEvaluatedAt: loan.disbursementDecisionEvaluatedAt ?? null,
+      startedAt: loan.disbursementStartedAt ?? null,
+      disbursedAt: loan.disbursedAt ?? null,
+      failureCode: loan.disbursementFailureCode ?? null,
+      orchestrationStatus: loan.fundedOrchestrationStatus ?? null,
+      orchestrationStep: loan.fundedOrchestrationStep ?? null,
+      orchestrationAttemptAt: loan.fundedOrchestrationAttemptAt ?? null,
+      orchestrationRetryCount: loan.fundedOrchestrationRetryCount ?? 0,
+      orchestrationFailureCode: loan.fundedOrchestrationFailureCode ?? null,
+      canApprove: Boolean(
+        (guardsEvaluated ? displayGuards.ready : true) &&
+          loan.status === 'FUNDED' &&
+          (loan.disbursementDecisionMode === 'MANUAL' ||
+            loan.disbursementDecisionMode == null) &&
+          (approvalStatus === 'PENDING' || approvalStatus == null),
+      ),
+      canRetry: Boolean(
+        loan.status === 'FUNDED' &&
+          ['FAILED', 'RECONCILIATION_REQUIRED'].includes(status),
+      ),
+      guards: displayGuards,
+    };
+  }
+
+  private async getDisbursementPolicy() {
+    if (this.systemSettings && typeof (this.systemSettings as any).getDisbursementPolicy === 'function') {
+      return this.systemSettings.getDisbursementPolicy();
+    }
+    return {
+      autoDisbursementEnabled: true,
+      autoDisbursementThreshold: DEFAULT_AUTO_DISBURSEMENT_THRESHOLD,
+      policyVersion: 'disbursement-default-v1',
+    };
+  }
+
+  private async assertDisbursementReady(loan: Loan) {
+    const guards = await this.disbursementGuards(loan);
+    if (!guards.ready) {
+      throw new AppException(ErrorCode.LOAN_NOT_READY_FOR_DISBURSEMENT, {
+        message: 'Funding, final agreement, signatures, savings accounts, and settlement backing must all be valid',
+      });
+    }
+    return guards;
+  }
+
+  /** Evaluates the operational policy exactly once after the final agreement exists. */
+  async evaluateDisbursementPolicy(loanId: string, actorUserId = 'SYSTEM') {
+    let loan = await this.findLoanForCoreOperation(loanId);
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.status === 'ACTIVE' && loan.disbursementStatus === 'COMPLETED') return loan;
+    if (loan.status !== 'FUNDED') throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
+    if (loan.disbursementDecisionMode && loan.disbursementApprovalStatus) {
+      return loan;
+    }
+
+    const agreement = await this.findFinalFundedAgreement(String(loan.id));
+    const guards = await this.disbursementGuards(loan, agreement);
+    if (!guards.ready) return loan;
+
+    const policy = await this.getDisbursementPolicy();
+    const amount = decimalToSafeNumber(loan.amount);
+    const auto = shouldAutoDisburse(
+      amount,
+      policy.autoDisbursementThreshold,
+      policy.autoDisbursementEnabled,
+    );
+    const now = new Date();
+    const update = await this.loans
+      .findOneAndUpdate(
+        {
+          id: loan.id,
+          status: 'FUNDED',
+          $or: [
+            { disbursementDecisionMode: null },
+            { disbursementDecisionMode: { $exists: false } },
+          ],
+        },
+        {
+          $set: {
+            disbursementDecisionMode: auto ? 'AUTO' : 'MANUAL',
+            disbursementApprovalStatus: auto ? 'AUTO_APPROVED' : 'PENDING',
+            disbursementStatus: 'PENDING',
+            disbursementThresholdSnapshot: toDecimal128(
+              policy.autoDisbursementThreshold,
+            ),
+            disbursementPolicyVersion: policy.policyVersion,
+            disbursementDecisionEvaluatedAt: now,
+            disbursementAutoApprovedAt: auto ? now : null,
+            disbursementApprovedBy: auto ? 'SYSTEM' : null,
+            disbursementApprovedAt: auto ? now : null,
+            disbursementFailureCode: null,
+          },
+        },
+        { new: true },
+      )
+      .exec();
+    if (!update) {
+      return (await this.findLoanForCoreOperation(loanId)) ?? loan;
+    }
+    loan = update;
+    await this.auditLogs.create({
+      action: auto ? 'DISBURSEMENT_AUTO_APPROVED' : 'DISBURSEMENT_MANUAL_PENDING',
+      actorUserId,
+      result: 'SUCCESS',
+      targetId: String(loan.id),
+      targetType: 'LOAN',
+      metadata: {
+        amount,
+        thresholdSnapshot: policy.autoDisbursementThreshold,
+        decisionMode: auto ? 'AUTO' : 'MANUAL',
+        policyVersion: policy.policyVersion,
+      },
+    });
+    return auto ? this.executeDisbursement(String(loan.id), 'SYSTEM') : loan;
+  }
+
+  async approveDisbursement(loanId: string, staffUserId: string) {
+    let current = await this.findLoanForCoreOperation(loanId);
+    if (!current) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (current.status === 'ACTIVE' && current.disbursementStatus === 'COMPLETED') return current;
+    if (!current.disbursementDecisionMode) {
+      await this.evaluateDisbursementPolicy(loanId, 'SYSTEM');
+      current = await this.findLoanForCoreOperation(loanId);
+      if (!current) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+      if (!current.disbursementDecisionMode) {
+        await this.assertDisbursementReady(current);
+      }
+    }
+    if (current.disbursementDecisionMode === 'AUTO') {
+      return current;
+    }
+    if (current.disbursementApprovalStatus === 'MANUALLY_APPROVED') {
+      return this.executeDisbursement(loanId, staffUserId);
+    }
+    if (current.disbursementApprovalStatus !== 'PENDING') {
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Disbursement is not waiting for manual approval',
+      });
+    }
+    await this.assertDisbursementReady(current);
+    const approvedAt = new Date();
+    const approved = await this.loans
+      .findOneAndUpdate(
+        {
+          id: loanId,
+          status: 'FUNDED',
+          disbursementDecisionMode: 'MANUAL',
+          disbursementApprovalStatus: 'PENDING',
+        },
+        {
+          $set: {
+            disbursementApprovalStatus: 'MANUALLY_APPROVED',
+            disbursementApprovedBy: staffUserId,
+            disbursementApprovedAt: approvedAt,
+            disbursementFailureCode: null,
+          },
+        },
+        { new: true },
+      )
+      .exec();
+    if (!approved) {
+      const raced = await this.findLoanForCoreOperation(loanId);
+      if (raced?.disbursementApprovalStatus === 'MANUALLY_APPROVED') {
+        return this.executeDisbursement(loanId, staffUserId);
+      }
+      throw new AppException(ErrorCode.LOAN_REVIEW_CONFLICT);
+    }
+    await this.auditLogs.create({
+      action: 'DISBURSEMENT_MANUALLY_APPROVED',
+      actorUserId: staffUserId,
+      result: 'SUCCESS',
+      targetId: loanId,
+      targetType: 'LOAN',
+      metadata: { decisionMode: 'MANUAL' },
+    });
+    return this.executeDisbursement(loanId, staffUserId);
+  }
+
+  async retryDisbursement(loanId: string, staffUserId: string) {
+    const loan = await this.findLoanForCoreOperation(loanId);
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.status === 'ACTIVE' && loan.disbursementStatus === 'COMPLETED') return loan;
+    if (!['AUTO_APPROVED', 'MANUALLY_APPROVED'].includes(loan.disbursementApprovalStatus ?? '')) {
+      throw new AppException(ErrorCode.LOAN_NOT_READY_FOR_DISBURSEMENT, {
+        message: 'Disbursement approval is required before retrying',
+      });
+    }
+    if (!['FAILED', 'RECONCILIATION_REQUIRED'].includes(loan.disbursementStatus ?? '')) {
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Only a failed or reconcilable disbursement can be retried',
+      });
+    }
+    await this.auditLogs.create({
+      action: 'DISBURSEMENT_RETRY_REQUESTED',
+      actorUserId: staffUserId,
+      result: 'SUCCESS',
+      targetId: loanId,
+      targetType: 'LOAN',
+    });
+    return this.executeDisbursement(loanId, staffUserId);
+  }
+
+  private async executeDisbursement(loanId: string, actorUserId: string) {
+    const current = await this.findLoanForCoreOperation(loanId);
+    if (!current) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (current.status === 'ACTIVE' && current.disbursementStatus === 'COMPLETED') return current;
+    if (!['AUTO_APPROVED', 'MANUALLY_APPROVED'].includes(current.disbursementApprovalStatus ?? '')) {
+      throw new AppException(ErrorCode.LOAN_NOT_READY_FOR_DISBURSEMENT, {
+        message: 'Disbursement approval is required before execution',
+      });
+    }
+    const staleThreshold = new Date(Date.now() - 60_000);
+    const claimed = await this.loans
+      .findOneAndUpdate(
+        {
+          id: loanId,
+          status: 'FUNDED',
+          disbursementApprovalStatus: {
+            $in: ['AUTO_APPROVED', 'MANUALLY_APPROVED'],
+          },
+          $or: [
+            { disbursementStatus: null },
+            { disbursementStatus: 'PENDING' },
+            { disbursementStatus: 'FAILED' },
+            { disbursementStatus: 'RECONCILIATION_REQUIRED' },
+            {
+              disbursementStatus: 'PROCESSING',
+              disbursementLastAttemptAt: { $lt: staleThreshold },
+            },
+          ],
+        },
+        {
+          $set: {
+            disbursementStatus: 'PROCESSING',
+            disbursementStartedAt: current.disbursementStartedAt ?? new Date(),
+            disbursementLastAttemptAt: new Date(),
+            disbursementFailureCode: null,
+          },
+        },
+        { new: true },
+      )
+      .exec();
+    if (!claimed) {
+      const raced = await this.findLoanForCoreOperation(loanId);
+      if (raced?.status === 'ACTIVE' && raced.disbursementStatus === 'COMPLETED') return raced;
+      if (raced?.disbursementStatus === 'PROCESSING') {
+        throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
+      }
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Disbursement is already being processed or is not retryable',
+      });
+    }
+
+    try {
+      await this.assertDisbursementReady(claimed);
+      const provisioned = await this.provisionFineractLoan(loanId);
+      const result = await this.disburseFineractLoan(
+        String(provisioned.id),
+        actorUserId,
+      );
+      const completed = await this.loans
+        .findOneAndUpdate(
+          { id: loanId },
+          {
+            $set: {
+              disbursementStatus: 'COMPLETED',
+              disbursedAt: result.disbursedAt ?? result.actualDisbursementDate ?? new Date(),
+              disbursementFailureCode: null,
+            },
+          },
+          { new: true },
+        )
+        .exec();
+      await this.auditLogs.create({
+        action: 'DISBURSEMENT_COMPLETED',
+        actorUserId,
+        result: 'SUCCESS',
+        targetId: loanId,
+        targetType: 'LOAN',
+        metadata: { fineractLoanId: result.fineractLoanId },
+      });
+      return completed ?? result;
+    } catch (error: unknown) {
+      const failureCode =
+        error instanceof AppException
+          ? error.code
+          : ErrorCode.INTERNAL_SERVER_ERROR;
+      const latestState = await this.loans
+        .findOne({ id: loanId })
+        .select('fineractDisbursementStatus fineractPayoutStatus')
+        .lean()
+        .exec();
+      const reconciliationRequired = [
+        ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        ErrorCode.FINERACT_UNAVAILABLE,
+      ].includes(failureCode as any) ||
+        latestState?.fineractDisbursementStatus === 'DISBURSED';
+      await this.loans
+        .findOneAndUpdate(
+          { id: loanId },
+          {
+            $set: {
+              disbursementStatus: reconciliationRequired
+                ? 'RECONCILIATION_REQUIRED'
+                : 'FAILED',
+              disbursementFailureCode: failureCode,
+              disbursementLastAttemptAt: new Date(),
+            },
+          },
+          { new: true },
+        )
+        .exec();
+      await this.auditLogs.create({
+        action: 'DISBURSEMENT_FAILED',
+        actorUserId,
+        result: 'FAILURE',
+        targetId: loanId,
+        targetType: 'LOAN',
+        metadata: { failureCode },
+      });
+      throw error;
+    }
+  }
+
   async disburseFineractLoan(loanId: string, staffUserId: string) {
-    const loan = await this.loans.findOne({ _id: loanId }).exec();
+    const loan = await this.findLoanForCoreOperation(loanId);
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
     if (loan.status !== 'FUNDED') {
@@ -1976,7 +2976,11 @@ export class LoanService {
     }
 
     const contract = await this.contracts
-      .findOne({ loanId: String(loan.id), type: 'LOAN' })
+      .findOne({
+        loanId: String(loan.id),
+        type: 'LOAN',
+        $or: [{ scope: 'FUNDED' }, { scope: { $exists: false } }],
+      })
       .exec();
     if (!contract || contract.status !== 'ACTIVE') {
       throw new AppException(ErrorCode.CONTRACT_STATE_INVALID, {
@@ -1993,51 +2997,59 @@ export class LoanService {
       });
     }
 
-    if (loan.fineractDisbursementStatus === 'DISBURSED') {
-      return loan; // Idempotent
-    }
-
-    const staleThreshold = new Date(Date.now() - 60000);
-    const lockedLoan = await this.loans
-      .findOneAndUpdate(
-        {
-          _id: loanId,
-          $or: [
-            { fineractDisbursementStatus: null },
-            { fineractDisbursementStatus: 'FAILED' },
-            {
-              fineractDisbursementStatus: 'DISBURSING',
-              fineractDisbursementAttemptAt: { $lt: staleThreshold },
-            },
-          ],
-        },
-        {
-          $set: {
-            fineractDisbursementStatus: 'DISBURSING',
-            fineractDisbursementAttemptAt: new Date(),
+    const coreAlreadyDisbursed =
+      loan.fineractDisbursementStatus === 'DISBURSED';
+    let activeLoan = loan;
+    if (!coreAlreadyDisbursed) {
+      const staleThreshold = new Date(Date.now() - 60000);
+      const lockedLoan = await this.loans
+        .findOneAndUpdate(
+          {
+            id: loan.id,
+            $or: [
+              { fineractDisbursementStatus: null },
+              { fineractDisbursementStatus: 'FAILED' },
+              { fineractDisbursementStatus: 'RECONCILIATION_REQUIRED' },
+              { fineractDisbursementStatus: 'DISBURSED' },
+              {
+                fineractDisbursementStatus: 'DISBURSING',
+                fineractDisbursementAttemptAt: { $lt: staleThreshold },
+              },
+            ],
           },
-        },
-        { new: true },
-      )
-      .exec();
+          {
+            $set: {
+              fineractDisbursementStatus: 'DISBURSING',
+              fineractDisbursementAttemptAt: new Date(),
+            },
+          },
+          { new: true },
+        )
+        .exec();
 
-    if (!lockedLoan) {
-      const currentLoan = await this.loans.findOne({ _id: loanId }).exec();
-      if (currentLoan && currentLoan.fineractDisbursementStatus === 'DISBURSED')
-        return currentLoan;
-      if (
-        currentLoan &&
-        currentLoan.fineractDisbursementStatus === 'DISBURSING'
-      ) {
-        throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-          message: 'Loan is currently being disbursed by another process',
-        });
+      if (!lockedLoan) {
+        const currentLoan = await this.loans.findOne({ id: loan.id }).exec();
+        if (
+          currentLoan &&
+          currentLoan.fineractDisbursementStatus === 'DISBURSED'
+        ) {
+          activeLoan = currentLoan;
+        } else if (
+          currentLoan &&
+          currentLoan.fineractDisbursementStatus === 'DISBURSING'
+        ) {
+          throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+            message: 'Loan is currently being disbursed by another process',
+          });
+        } else {
+          throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+            message: 'Loan cannot be disbursed due to invalid state',
+          });
+        }
+      } else {
+        activeLoan = lockedLoan;
       }
-      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-        message: 'Loan cannot be disbursed due to invalid state',
-      });
     }
-    const activeLoan = lockedLoan;
 
     if (activeLoan.receivingAccountId) {
       const client = await this.fineract.findClient(activeLoan.borrowerId);
@@ -2089,6 +3101,19 @@ export class LoanService {
       throw new AppException(ErrorCode.CORE_LOAN_STATE_INVALID);
     }
 
+    // Confirm the core disbursement before paying the borrower. A retry reuses
+    // the deterministic movement instead of repeating the provider command.
+    if (
+      statusCode === 'loanStatusType.active' &&
+      coreLoan.summary?.principalOutstanding == null
+    ) {
+      activeLoan.fineractDisbursementStatus = 'FAILED';
+      await activeLoan.save();
+      throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
+        message: 'Fineract servicing outstanding is unavailable',
+      });
+    }
+
     const formatDate = (d: Date) => {
       const months = [
         'January',
@@ -2109,7 +3134,10 @@ export class LoanService {
     const nowStr = formatDate(new Date());
 
     try {
-      if (statusCode === 'loanStatusType.submitted.and.pending.approval') {
+      if (
+        !coreAlreadyDisbursed &&
+        statusCode === 'loanStatusType.submitted.and.pending.approval'
+      ) {
         await this.fineract.approveLoan(activeLoan.fineractLoanId!, {
           approvedLoanAmount: Number(activeLoan.amount.toString()),
           approvedOnDate: nowStr,
@@ -2130,16 +3158,25 @@ export class LoanService {
         ]);
       }
 
-      // Re-fetch status if we just approved, or proceed if already approved.
-      // Wait, we can just proceed because if it was 'submitted', we just approved it.
       if (
-        statusCode === 'loanStatusType.submitted.and.pending.approval' ||
-        statusCode === 'loanStatusType.approved'
+        !coreAlreadyDisbursed &&
+        (statusCode === 'loanStatusType.submitted.and.pending.approval' ||
+          statusCode === 'loanStatusType.approved')
       ) {
-        await this.fineract.disburseLoan(activeLoan.fineractLoanId!, {
-          transactionAmount: Number(activeLoan.amount.toString()),
-          actualDisbursementDate: nowStr,
-        });
+        const disbursementExternalId = `loan-disbursement:${activeLoan.id}`;
+        const transactions = await this.fineract.listLoanTransactions(
+          activeLoan.fineractLoanId!,
+        );
+        const alreadyRecorded = transactions.some(
+          (transaction) => transaction.externalId === disbursementExternalId,
+        );
+        if (!alreadyRecorded) {
+          await this.fineract.disburseLoan(activeLoan.fineractLoanId!, {
+            transactionAmount: Number(activeLoan.amount.toString()),
+            actualDisbursementDate: nowStr,
+            externalId: disbursementExternalId,
+          });
+        }
 
         await this.auditLogs.create([
           {
@@ -2153,28 +3190,51 @@ export class LoanService {
         ]);
       }
     } catch (err: any) {
-      activeLoan.fineractDisbursementStatus = 'FAILED';
-      await activeLoan.save();
-      await this.auditLogs.create([
-        {
-          action: 'LOAN_DISBURSEMENT_FAILED',
-          actorUserId: staffUserId || 'SYSTEM',
-          result: 'FAILURE',
-          targetId: activeLoan.id,
-          targetType: 'LOAN',
-          metadata: { error: err.message },
-        },
-      ]);
-      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
-        message: 'Disbursement failed in Fineract core',
-      });
+      // A provider timeout can happen after Fineract committed the command.
+      // Re-read the core resource before marking the operation as a failure;
+      // this prevents a duplicate command and lets the deterministic payout
+      // movement be safely reconciled on the next retry.
+      const reconciledCore = await this.fineract
+        .getLoan(activeLoan.fineractLoanId!)
+        .catch(() => null);
+      if (
+        reconciledCore?.status?.code === 'loanStatusType.active' &&
+        reconciledCore.summary?.principalOutstanding != null
+      ) {
+        coreLoan = reconciledCore;
+      } else {
+        activeLoan.fineractDisbursementStatus = 'RECONCILIATION_REQUIRED';
+        await activeLoan.save();
+        await this.auditLogs.create([
+          {
+            action: 'LOAN_DISBURSEMENT_FAILED',
+            actorUserId: staffUserId || 'SYSTEM',
+            result: 'FAILURE',
+            targetId: activeLoan.id,
+            targetType: 'LOAN',
+            metadata: {
+              errorCode:
+                err instanceof AppException
+                  ? err.code
+                  : ErrorCode.FINANCIAL_TRANSFER_FAILED,
+            },
+          },
+        ]);
+        throw new AppException(
+          err instanceof AppException &&
+            err.code === ErrorCode.FINERACT_UNAVAILABLE
+            ? ErrorCode.FINERACT_UNAVAILABLE
+            : ErrorCode.INTERNAL_SERVER_ERROR,
+          { message: 'Disbursement failed in Fineract core' },
+        );
+      }
     }
 
     let finalCoreLoan: any = null;
     try {
       finalCoreLoan = await this.fineract.getLoan(activeLoan.fineractLoanId!);
     } catch (e) {
-      activeLoan.fineractDisbursementStatus = 'FAILED';
+      activeLoan.fineractDisbursementStatus = 'RECONCILIATION_REQUIRED';
       await activeLoan.save();
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
         message:
@@ -2182,15 +3242,19 @@ export class LoanService {
       });
     }
 
-    if (!finalCoreLoan || finalCoreLoan.summary?.principalOutstanding == null) {
-      activeLoan.fineractDisbursementStatus = 'FAILED';
+    if (
+      !finalCoreLoan ||
+      finalCoreLoan.status?.code !== 'loanStatusType.active' ||
+      finalCoreLoan.summary?.principalOutstanding == null
+    ) {
+      activeLoan.fineractDisbursementStatus = 'RECONCILIATION_REQUIRED';
       await activeLoan.save();
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
-        message: 'Fineract servicing outstanding is unavailable',
+        message:
+          'Fineract servicing outstanding is unavailable: core loan is not active or servicing data is unavailable',
       });
     }
 
-    activeLoan.status = 'ACTIVE';
     activeLoan.fineractDisbursementStatus = 'DISBURSED';
     const actualDisbursementParts =
       finalCoreLoan.timeline?.actualDisbursementDate;
@@ -2210,6 +3274,41 @@ export class LoanService {
       finalCoreLoan.summary.principalOutstanding,
     );
     await activeLoan.save();
+
+    activeLoan.fineractPayoutStatus = 'PROCESSING';
+    activeLoan.fineractPayoutAttemptAt = new Date();
+    await activeLoan.save();
+    try {
+      await this.payoutBorrowerSavings(activeLoan);
+    } catch (error: unknown) {
+      activeLoan.fineractPayoutStatus =
+        error instanceof AppException &&
+        error.code === ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION
+          ? 'RECONCILIATION_REQUIRED'
+          : 'FAILED';
+      await activeLoan.save();
+      await this.auditLogs.create([
+        {
+          action: 'LOAN_BORROWER_PAYOUT_FAILED',
+          actorUserId: staffUserId || 'SYSTEM',
+          result: 'FAILURE',
+          targetId: activeLoan.id,
+          targetType: 'LOAN',
+          metadata: {
+            errorCode:
+              error instanceof AppException
+                ? error.code
+                : ErrorCode.FINANCIAL_TRANSFER_FAILED,
+          },
+        },
+      ]);
+      throw error;
+    }
+
+    activeLoan.fineractPayoutStatus = 'COMPLETED';
+    activeLoan.status = 'ACTIVE';
+    await activeLoan.save();
+    await this.activateLoanInvestments(activeLoan.id);
 
     await this.auditLogs.create([
       {
@@ -2231,6 +3330,102 @@ export class LoanService {
     return activeLoan;
   }
 
+  async orchestrateFundedLoan(loanId: string, actorUserId = 'SYSTEM') {
+    const loan = await this.findLoanForCoreOperation(loanId);
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.status === 'ACTIVE' && loan.fineractPayoutStatus === 'COMPLETED') {
+      return loan;
+    }
+    if (loan.status !== 'FUNDED') {
+      throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
+    }
+
+    const contract = await this.findFinalFundedAgreement(String(loan.id));
+    if (!contract || contract.status !== 'ACTIVE') {
+      return loan;
+    }
+
+    // Policy evaluation is the only entry point from final funding. It will
+    // execute automatically only below the configured threshold; a manual
+    // decision remains pending for the staff command endpoint.
+    return this.evaluateDisbursementPolicy(String(loan.id), actorUserId);
+  }
+
+  /**
+   * One-shot compatibility pass for FUNDED records created before the
+   * disbursement decision fields existed. It never fabricates a final
+   * agreement; records that fail a guard remain untouched for staff review.
+   */
+  async reconcileLegacyDisbursementDecisions() {
+    const candidates = await this.loans
+      .find({
+        status: 'FUNDED',
+        $or: [
+          { disbursementDecisionMode: null },
+          { disbursementDecisionMode: { $exists: false } },
+        ],
+      })
+      .select('id')
+      .lean()
+      .exec();
+    let evaluated = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (const candidate of candidates) {
+      try {
+        const result = await this.evaluateDisbursementPolicy(
+          String(candidate.id),
+          'SYSTEM:MIGRATION',
+        );
+        if (result.disbursementDecisionMode) evaluated += 1;
+        else skipped += 1;
+      } catch (error) {
+        failed += 1;
+        this.logger.warn(
+          `Legacy disbursement reconciliation failed for ${candidate.id}`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    }
+    return { candidates: candidates.length, evaluated, skipped, failed };
+  }
+
+  private async payoutBorrowerSavings(loan: Loan) {
+    if (!this.banking || !this.financialMovements) {
+      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
+    }
+
+    const target = loan.receivingAccountId
+      ? await this.fineract.getSavingsAccount(loan.receivingAccountId)
+      : await this.banking.getDefaultBankAccount(loan.borrowerId);
+    if (!target) throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    const targetIsActive =
+      ('active' in target && target.active === true) ||
+      target.status?.toUpperCase() === 'ACTIVE';
+    if (!targetIsActive) {
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_ACTIVE);
+    }
+
+    const movementKey = `loan-payout:${loan.id}`;
+    await this.financialMovements.createPending({
+      amount: decimalToSafeNumber(loan.amount),
+      currency: loan.currency ?? 'VND',
+      fromSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
+      fromUserId: null,
+      idempotencyKey: movementKey,
+      loanId: loan.id,
+      toSavingsAccountId: target.id,
+      toUserId: loan.borrowerId,
+      type: 'BORROWER_DISBURSEMENT',
+    });
+    const transfer = await this.financialMovements.execute(movementKey);
+    if (!transfer.completed) {
+      throw new AppException(
+        ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+      );
+    }
+  }
+
   async listMine(
     borrowerId: string,
     query: BorrowerLoanListQueryDto = new BorrowerLoanListQueryDto(),
@@ -2244,7 +3439,7 @@ export class LoanService {
     const baseItemsQuery: any = this.loans.find(filter);
     const itemsQuery: any = (
       typeof baseItemsQuery?.select === 'function'
-        ? baseItemsQuery.select('-aiRiskScore -aiRiskLevel -aiRecommendation')
+        ? baseItemsQuery.select('-aiModelVersion -aiScoredAt -aiScoringStatus -aiScoringFailureCode -aiScoringMissingInputs')
         : baseItemsQuery
     )
       .sort({ createdAt: -1, _id: -1 })
@@ -2446,10 +3641,11 @@ export class LoanService {
    * Returns the complete borrower-facing snapshot for one loan.
    *
    * The list endpoint is intentionally small, while the detail screen needs
-   * the accepted terms, lifecycle dates and the immutable preview snapshot.
+   * the accepted terms, lifecycle dates, immutable preview snapshot and the
+   * sanitized AI decision fields used by the borrower-facing assessment card.
    * Always scope this query by borrowerId so a borrower cannot inspect another
-   * user's loan by changing the route parameter. Internal scoring, staff
-   * identity and core-banking mapping fields are not part of the mobile
+   * user's loan by changing the route parameter. Internal scoring provenance,
+   * staff identity and core-banking mapping fields are not part of the mobile
    * contract.
    */
   async getBorrowerLoanDetail(borrowerId: string, loanId: string) {
@@ -2457,7 +3653,7 @@ export class LoanService {
     const selectedQuery =
       typeof query?.select === 'function'
         ? query.select(
-            '-borrowerId -approvedBy -rejectedBy -aiRiskScore -aiProbabilityOfDefault -aiRiskLevel -aiRecommendation -aiModelVersion -aiScoredAt -aiScoringStatus -fineractLoanId -fineractLoanAccountNo -fineractProvisioningStatus -fineractProvisioningAttemptAt -fineractProvisionedAt -fineractDisbursementStatus -fineractDisbursementAttemptAt -draftCreationFingerprint -blockchainTxId -receivingAccountId',
+            '-borrowerId -approvedBy -rejectedBy -fineractLoanId -fineractLoanAccountNo -fineractProvisioningStatus -fineractProvisioningAttemptAt -fineractProvisionedAt -fineractDisbursementStatus -fineractDisbursementAttemptAt -draftCreationFingerprint -blockchainTxId -receivingAccountId',
           )
         : query;
     const loan =
@@ -2468,6 +3664,19 @@ export class LoanService {
     if (!loan) {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
+
+    const fundedContractQuery: any = this.contracts
+      .findOne({
+        loanId: loan.id,
+        type: 'LOAN',
+        $or: [{ scope: 'FUNDED' }, { scope: { $exists: false } }],
+      });
+    const fundedContract =
+      typeof fundedContractQuery?.select === 'function'
+        ? await fundedContractQuery.select('id status signedAt').lean().exec()
+        : typeof fundedContractQuery?.exec === 'function'
+          ? await fundedContractQuery.exec()
+          : fundedContractQuery;
 
     let loanProductName: string | null = null;
     try {
@@ -2483,7 +3692,63 @@ export class LoanService {
     }
 
     const publicLoan = typeof loan.toJSON === 'function' ? loan.toJSON() : loan;
-    return { ...publicLoan, loanProductName };
+    const borrowerLoan = { ...publicLoan };
+    // Keep internal policy/debug fields out of the borrower contract. The
+    // normalized objects below contain only borrower-safe explanations.
+    delete borrowerLoan.decisionReasons;
+    delete borrowerLoan.decisionPolicyVersion;
+    delete borrowerLoan.decisionPolicySnapshot;
+    delete borrowerLoan.decisionSource;
+    delete borrowerLoan.decisionEvaluatedAt;
+    delete borrowerLoan.decisionDecidedAt;
+    delete borrowerLoan.decisionMode;
+    delete borrowerLoan.decisionOutcome;
+    delete borrowerLoan.requiresHumanDecision;
+    delete borrowerLoan.aiRiskScore;
+    delete borrowerLoan.aiProbabilityOfDefault;
+    delete borrowerLoan.aiRiskLevel;
+    delete borrowerLoan.aiRecommendation;
+    delete borrowerLoan.aiModelVersion;
+    delete borrowerLoan.aiScoredAt;
+    delete borrowerLoan.aiScoringStatus;
+    delete borrowerLoan.aiScoringFailureCode;
+    delete borrowerLoan.aiScoringMissingInputs;
+    delete borrowerLoan.aiPredictedStatus;
+    delete borrowerLoan.rejectionReason;
+    const scoringStatus = publicLoan.aiScoringStatus ?? 'NOT_STARTED';
+    const riskLevel =
+      typeof publicLoan.aiRiskLevel === 'string'
+        ? publicLoan.aiRiskLevel.toUpperCase()
+        : null;
+    const borrowerDescription =
+      riskLevel === 'LOW'
+        ? 'Mức rủi ro tín dụng của khoản vay được đánh giá ở mức thấp.'
+        : riskLevel === 'MEDIUM'
+          ? 'Mức rủi ro tín dụng của khoản vay được đánh giá ở mức trung bình.'
+          : riskLevel === 'HIGH'
+            ? 'Mức rủi ro tín dụng của khoản vay được đánh giá ở mức cao.'
+            : scoringStatus === 'RUNNING' || scoringStatus === 'PROCESSING'
+              ? 'Khoản vay đang được đánh giá tín dụng.'
+              : scoringStatus === 'RETRY_REQUIRED' || scoringStatus === 'FAILED'
+                ? 'Không thể đánh giá tự động cho khoản vay này.'
+                : null;
+    return {
+      ...borrowerLoan,
+      fundedContractId: fundedContract?.id ?? null,
+      fundedContractStatus: fundedContract?.status ?? null,
+      fundedContractSignedAt: fundedContract?.signedAt ?? null,
+      loanProductName,
+      aiAssessment: {
+        status: scoringStatus,
+        probabilityOfDefault: this.toReviewNumber(
+          publicLoan.aiProbabilityOfDefault,
+        ),
+        riskLevel,
+        score: this.toReviewNumber(publicLoan.aiRiskScore),
+        borrowerDescription,
+        assessedAt: publicLoan.aiScoredAt ?? null,
+      },
+    };
   }
 
   async getOfficialRepaymentSchedule(loanId: string, borrowerId: string) {
@@ -2518,7 +3783,10 @@ export class LoanService {
     }
   }
 
-  async syncLoanServicing(loanId: string) {
+  async syncLoanServicing(
+    loanId: string,
+    options: { recalculateDebt?: boolean } = {},
+  ) {
     const loan = await this.loans.findOne({ id: loanId }).exec();
     if (!loan || !loan.fineractLoanId) return null;
 
@@ -2540,6 +3808,8 @@ export class LoanService {
 
     if (coreLoan.status?.code === 'loanStatusType.closed.obligations.met') {
       loan.status = 'REPAID';
+    } else if (coreLoan.status?.code === 'loanStatusType.closed') {
+      loan.status = 'SETTLED';
     } else if (coreLoan.status?.code === 'loanStatusType.overdue') {
       loan.status = 'OVERDUE';
     } else if (coreLoan.status?.code === 'loanStatusType.active') {
@@ -2547,10 +3817,70 @@ export class LoanService {
     }
 
     await loan.save();
+    if (loan.status === 'ACTIVE') {
+      await this.activateLoanInvestments(loan.id);
+    }
 
-    await this.recalculateBorrowerDebtGroup(loan.borrowerId);
+    if (options.recalculateDebt !== false) {
+      await this.recalculateBorrowerDebtGroup(loan.borrowerId);
+    }
 
     return loan;
+  }
+
+  async syncOpenLoanServicing() {
+    const cursor = this.loans
+      .find({
+        fineractLoanId: { $type: 'string' },
+        status: { $in: ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'] },
+      })
+      .select('id borrowerId')
+      .sort({ _id: 1 })
+      .cursor();
+    const borrowerIds = new Set<string>();
+    let scanned = 0;
+    let synced = 0;
+    let failed = 0;
+    for await (const candidate of cursor) {
+      scanned += 1;
+      try {
+        const syncedLoan = await this.syncLoanServicing(String(candidate.id), {
+          recalculateDebt: false,
+        });
+        if (syncedLoan) {
+          synced += 1;
+          borrowerIds.add(syncedLoan.borrowerId);
+        }
+      } catch (error) {
+        failed += 1;
+        this.logger.warn(
+          `Servicing sync failed for ${candidate.id}`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    }
+    for (const borrowerId of borrowerIds) {
+      try {
+        await this.recalculateBorrowerDebtGroup(borrowerId);
+      } catch (error) {
+        failed += 1;
+        this.logger.warn(
+          `Debt group sync failed for ${borrowerId}`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    }
+    return { scanned, synced, failed, borrowers: borrowerIds.size };
+  }
+
+  private async activateLoanInvestments(loanId: string) {
+    if (!this.investmentModel) return;
+    await this.investmentModel
+      .updateMany(
+        { loanId, status: 'CONFIRMED' },
+        { $set: { status: 'ACTIVE' } },
+      )
+      .exec();
   }
 
   async recalculateBorrowerDebtGroup(borrowerId: string) {
@@ -2598,37 +3928,143 @@ export class LoanService {
     loanId: string,
     borrowerId: string,
     amount: number,
-    idempotencyKey: string,
+    clientIdempotencyKey: string,
   ) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw new AppException(ErrorCode.INVALID_DECIMAL_VALUE, {
+        message: 'VND repayment amount must be a positive integer',
+      });
+    }
     const loan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
     if (!loan) {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
-    if (loan.status !== 'ACTIVE' && loan.status !== 'OVERDUE') {
+    const idempotencyKey = this.scopedRepaymentIdempotencyKey(
+      borrowerId,
+      loan.id,
+      amount,
+      clientIdempotencyKey,
+    );
+    let payment = (await this.payments
+      .findOne({
+        $or: [
+          { clientIdempotencyKey },
+          { externalReference: idempotencyKey },
+          // Supports in-flight records created before scoped client keys.
+          { externalReference: clientIdempotencyKey },
+        ],
+      })
+      .exec()) as HydratedDocument<Payment> | null;
+    if (payment) {
+      this.assertRepaymentIdempotency(
+        payment,
+        borrowerId,
+        loan.id,
+        amount,
+      );
+    }
+    if (!payment && loan.status !== 'ACTIVE' && loan.status !== 'OVERDUE') {
       throw new AppException(ErrorCode.LOAN_NOT_ACTIVE);
     }
     if (!loan.fineractLoanId) {
       throw new AppException(ErrorCode.LOAN_NOT_PROVISIONED);
     }
-
-    let payment = await this.payments
-      .findOne({ externalReference: idempotencyKey })
-      .exec();
     if (payment) {
       if (payment.status === 'COMPLETED') {
+        await this.recoverRepaymentBreakdown(payment, loan.fineractLoanId);
         return payment;
       }
     } else {
-      payment = await this.payments.create({
-        userId: borrowerId,
-        loanId: loan.id,
-        type: 'REPAYMENT',
-        status: 'PROCESSING',
-        amount: toDecimal128(amount),
-        externalReference: idempotencyKey,
-      });
+      try {
+        payment = (await this.payments.create({
+          allocationStatus: null,
+          amount: toDecimal128(amount),
+          clientIdempotencyKey,
+          externalReference: idempotencyKey,
+          idempotencyKey,
+          userId: borrowerId,
+          loanId: loan.id,
+          type: 'REPAYMENT',
+          status: 'PROCESSING',
+        })) as HydratedDocument<Payment>;
+      } catch (error: unknown) {
+        if ((error as { code?: number }).code !== 11000) throw error;
+        payment = (await this.payments
+          .findOne({
+            $or: [
+              { clientIdempotencyKey },
+              { externalReference: idempotencyKey },
+            ],
+          })
+          .exec()) as HydratedDocument<Payment> | null;
+        if (!payment) throw error;
+        this.assertRepaymentIdempotency(
+          payment,
+          borrowerId,
+          loan.id,
+          amount,
+        );
+      }
     }
 
+    if (payment.status !== 'PROCESSING') {
+      payment.status = 'PROCESSING';
+      await payment.save();
+    }
+
+    if (!this.banking || !this.financialMovements) {
+      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
+    }
+
+    const source = await this.banking.getDefaultBankAccount(borrowerId);
+    if (!source) {
+      payment.status = 'FAILED';
+      payment.allocationStatus = 'FAILED';
+      await payment.save();
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    }
+    const settlementAccountId = this.fineract.getSettlementSavingsAccountId();
+    const repaymentMovementKey = `borrower-repayment:${loan.id}:${idempotencyKey}`;
+    const repaymentMovement = await this.financialMovements.createPending({
+      amount,
+      currency: loan.currency ?? source.currency ?? 'VND',
+      fromSavingsAccountId: source.id,
+      fromUserId: borrowerId,
+      idempotencyKey: repaymentMovementKey,
+      loanId: loan.id,
+      toSavingsAccountId: settlementAccountId,
+      toUserId: null,
+      type: 'BORROWER_REPAYMENT',
+    });
+    payment.financialMovementId = repaymentMovement.id;
+    payment.sourceSavingsAccountId = source.id;
+    payment.sourceSettlementAccountId = settlementAccountId;
+    payment.idempotencyKey = idempotencyKey;
+    await payment.save();
+
+    try {
+      const transfer = await this.financialMovements.execute(
+        repaymentMovementKey,
+      );
+      if (!transfer.completed) {
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
+    } catch (error: unknown) {
+      if (
+        error instanceof AppException &&
+        error.code === ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION
+      ) {
+        throw error;
+      }
+      payment.status = 'FAILED';
+      payment.allocationStatus = 'FAILED';
+      await payment.save();
+      throw error;
+    }
+
+    let repaymentResult: any = null;
     try {
       const now = new Date();
       const months = [
@@ -2647,14 +4083,45 @@ export class LoanService {
       ];
       const dateStr = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
 
-      await this.fineract.repayLoan(loan.fineractLoanId, {
-        transactionDate: dateStr,
-        transactionAmount: amount,
-        externalId: idempotencyKey,
-      });
+      const existingCoreTransaction = await this.findRepaymentTransaction(
+        loan.fineractLoanId,
+        idempotencyKey,
+      );
+      repaymentResult = existingCoreTransaction.transaction;
+      if (!repaymentResult) {
+        repaymentResult = await this.fineract.repayLoan(loan.fineractLoanId, {
+          transactionDate: dateStr,
+          transactionAmount: amount,
+          externalId: idempotencyKey,
+        });
+      }
+
+      const resolved = await this.resolveRepaymentTransaction(
+        loan.fineractLoanId,
+        idempotencyKey,
+        repaymentResult,
+      );
+      const breakdown = this.extractRepaymentBreakdown(resolved.transaction);
+      if (!breakdown) {
+        payment.status = 'COMPLETED';
+        payment.completedAt = payment.completedAt ?? new Date();
+        payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+        payment.fineractRepaymentTransactionId = this.transactionId(
+          resolved.transaction,
+        );
+        await payment.save();
+        await this.syncLoanServicing(loan.id);
+        return payment;
+      }
 
       payment.status = 'COMPLETED';
-      payment.completedAt = new Date();
+      payment.completedAt = payment.completedAt ?? new Date();
+      payment.allocationStatus = 'PENDING';
+      payment.fineractRepaymentTransactionId = breakdown.transactionId;
+      payment.principalAmount = toDecimal128(breakdown.principal, 0);
+      payment.interestAmount = toDecimal128(breakdown.interest, 0);
+      payment.feeAmount = toDecimal128(breakdown.fee, 0);
+      payment.penaltyAmount = toDecimal128(breakdown.penalty, 0);
       await payment.save();
 
       await this.syncLoanServicing(loan.id);
@@ -2662,12 +4129,282 @@ export class LoanService {
       return payment;
     } catch (e: any) {
       this.logger.error(`Repayment failed for ${loanId}`, e);
+      const reconciled = await this.findRepaymentTransaction(
+        loan.fineractLoanId,
+        idempotencyKey,
+      );
+      if (reconciled.transaction) {
+        const breakdown = this.extractRepaymentBreakdown(reconciled.transaction);
+        if (breakdown) {
+          payment.status = 'COMPLETED';
+          payment.completedAt = payment.completedAt ?? new Date();
+          payment.allocationStatus = 'PENDING';
+          payment.fineractRepaymentTransactionId = breakdown.transactionId;
+          payment.principalAmount = toDecimal128(breakdown.principal);
+          payment.interestAmount = toDecimal128(breakdown.interest);
+          payment.feeAmount = toDecimal128(breakdown.fee);
+          payment.penaltyAmount = toDecimal128(breakdown.penalty);
+          await payment.save();
+          await this.syncLoanServicing(loan.id);
+          return payment;
+        }
+        payment.status = 'PROCESSING';
+        payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+        await payment.save();
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
+      if (!reconciled.available) {
+        payment.status = 'PROCESSING';
+        payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+        await payment.save();
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
+
+      const compensated = await this.compensateBorrowerRepayment(
+        loan.id,
+        borrowerId,
+        source.id,
+        settlementAccountId,
+        amount,
+        idempotencyKey,
+        loan.currency ?? source.currency ?? 'VND',
+      );
+      if (!compensated) {
+        payment.status = 'PROCESSING';
+        payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+        await payment.save();
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
       payment.status = 'FAILED';
+      payment.allocationStatus = 'FAILED';
       await payment.save();
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
         message: 'Repayment transaction failed in core banking',
       });
     }
+  }
+
+  private scopedRepaymentIdempotencyKey(
+    borrowerId: string,
+    loanId: string,
+    amount: number,
+    clientIdempotencyKey: string,
+  ): string {
+    return `repay:${crypto
+      .createHash('sha256')
+      .update(
+        JSON.stringify({
+          amount,
+          borrowerId,
+          clientIdempotencyKey,
+          loanId,
+          type: 'REPAYMENT',
+        }),
+      )
+      .digest('hex')}`;
+  }
+
+  private assertRepaymentIdempotency(
+    payment: Payment,
+    borrowerId: string,
+    loanId: string,
+    amount: number,
+  ) {
+    const paymentAmount = decimalToSafeNumber(payment.amount);
+    if (
+      payment.userId !== borrowerId ||
+      payment.loanId !== loanId ||
+      payment.type !== 'REPAYMENT' ||
+      paymentAmount !== amount
+    ) {
+      throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+    }
+  }
+
+  private transactionId(transaction: any): string | null {
+    const value =
+      transaction?.id ??
+      transaction?.transactionId ??
+      transaction?.resourceId ??
+      transaction?.changes?.transactionId ??
+      transaction?.changes?.resourceId;
+    return value === null || value === undefined ? null : String(value);
+  }
+
+  private async findRepaymentTransaction(
+    loanId: string,
+    externalId: string,
+  ): Promise<{ available: boolean; transaction: FineractLoanTransaction | null }> {
+    try {
+      const transactions = await this.fineract.listLoanTransactions(loanId);
+      const transaction = transactions
+        .slice()
+        .reverse()
+        .find(
+          (item) =>
+            item.externalId === externalId ||
+            this.transactionId(item) === externalId,
+        );
+      return { available: true, transaction: transaction ?? null };
+    } catch {
+      return { available: false, transaction: null };
+    }
+  }
+
+  private async resolveRepaymentTransaction(
+    loanId: string,
+    externalId: string,
+    repaymentResult: any,
+  ): Promise<{ available: boolean; transaction: any }> {
+    const listed = await this.findRepaymentTransaction(loanId, externalId);
+    if (listed.transaction) return listed;
+    return { available: listed.available, transaction: repaymentResult };
+  }
+
+  private integerTransactionField(
+    transaction: any,
+    fields: string[],
+  ): number | null {
+    const sources = [transaction, transaction?.changes].filter(Boolean);
+    for (const source of sources) {
+      for (const field of fields) {
+        const value = Number(source[field]);
+        if (Number.isSafeInteger(value) && value >= 0) return value;
+      }
+    }
+    return null;
+  }
+
+  private extractRepaymentBreakdown(transaction: any) {
+    if (!transaction) return null;
+    const principal = this.integerTransactionField(transaction, [
+      'principalPortion',
+      'principalPaid',
+      'principalAmount',
+    ]);
+    const interest = this.integerTransactionField(transaction, [
+      'interestPortion',
+      'interestPaid',
+      'interestAmount',
+    ]);
+    if (principal === null || interest === null) return null;
+    const fee =
+      this.integerTransactionField(transaction, [
+        'feeChargesPortion',
+        'feeChargesPaid',
+        'feeAmount',
+      ]) ?? 0;
+    const penalty =
+      this.integerTransactionField(transaction, [
+        'penaltyChargesPortion',
+        'penaltyChargesPaid',
+        'penaltyAmount',
+      ]) ?? 0;
+    const amount =
+      this.integerTransactionField(transaction, [
+        'amount',
+        'transactionAmount',
+      ]) ??
+      Number(transaction?.changes?.transactionAmount);
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount !== principal + interest + fee + penalty
+    ) {
+      return null;
+    }
+    return {
+      fee,
+      interest,
+      penalty,
+      principal,
+      transactionId: this.transactionId(transaction),
+    };
+  }
+
+  private async recoverRepaymentBreakdown(
+    payment: Payment,
+    fineractLoanId: string,
+  ) {
+    if (
+      payment.principalAmount !== null &&
+      payment.interestAmount !== null &&
+      payment.fineractRepaymentTransactionId
+    ) {
+      return payment;
+    }
+    const externalId = payment.idempotencyKey ?? payment.externalReference;
+    if (!externalId) return payment;
+    const resolved = await this.resolveRepaymentTransaction(
+      fineractLoanId,
+      externalId,
+      null,
+    );
+    const breakdown = this.extractRepaymentBreakdown(resolved.transaction);
+    if (!breakdown) {
+      payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+      await this.payments
+        .updateOne(
+          { id: payment.id },
+          { $set: { allocationStatus: payment.allocationStatus } },
+        )
+        .exec();
+      return payment;
+    }
+    payment.fineractRepaymentTransactionId = breakdown.transactionId;
+    payment.principalAmount = toDecimal128(breakdown.principal, 0);
+    payment.interestAmount = toDecimal128(breakdown.interest, 0);
+    payment.feeAmount = toDecimal128(breakdown.fee, 0);
+    payment.penaltyAmount = toDecimal128(breakdown.penalty, 0);
+    payment.allocationStatus = 'PENDING';
+    await this.payments
+      .updateOne(
+        { id: payment.id },
+        {
+          $set: {
+            allocationStatus: payment.allocationStatus,
+            fineractRepaymentTransactionId:
+              payment.fineractRepaymentTransactionId,
+            principalAmount: payment.principalAmount,
+            interestAmount: payment.interestAmount,
+            feeAmount: payment.feeAmount,
+            penaltyAmount: payment.penaltyAmount,
+          },
+        },
+      )
+      .exec();
+    return payment;
+  }
+
+  private async compensateBorrowerRepayment(
+    loanId: string,
+    borrowerId: string,
+    borrowerSavingsAccountId: string,
+    settlementAccountId: string,
+    amount: number,
+    idempotencyKey: string,
+    currency: string,
+  ): Promise<boolean> {
+    if (!this.financialMovements) return false;
+    const movementKey = `borrower-repayment-refund:${loanId}:${idempotencyKey}`;
+    await this.financialMovements.createPending({
+      amount,
+      currency,
+      fromSavingsAccountId: settlementAccountId,
+      fromUserId: null,
+      idempotencyKey: movementKey,
+      loanId,
+      toSavingsAccountId: borrowerSavingsAccountId,
+      toUserId: borrowerId,
+      type: 'BORROWER_REPAYMENT',
+    });
+    const transfer = await this.financialMovements.execute(movementKey);
+    return transfer.completed;
   }
 
   async scheduleForBorrower(borrowerId: string, loanId: string) {
@@ -2683,12 +4420,42 @@ export class LoanService {
     );
   }
 
-  private reviewListStatuses = [
+  private readonly reviewListStatuses = [
     'SUBMITTED',
+    'FUNDING',
+    'FUNDED',
+    'ACTIVE',
+    'OVERDUE',
+    'REPAID',
+    'REJECTED',
+    'CANCELLED',
+    // Legacy values remain visible/searchable in the Admin application list.
+    'DRAFT',
     'CREDIT_ASSESSMENT',
     'APPROVED',
-    'REJECTED',
-  ];
+    'SETTLED',
+    'CLOSED',
+  ] as const;
+
+  private needsHumanReviewFilter(): Record<string, unknown> {
+    return {
+      $and: [
+        {
+          $or: [
+            { requiresHumanDecision: true },
+            { requiresHumanDecision: { $exists: false } },
+          ],
+        },
+        {
+          $or: [
+            { decisionOutcome: 'PENDING' },
+            { decisionOutcome: null },
+            { decisionOutcome: { $exists: false } },
+          ],
+        },
+      ],
+    };
+  }
 
   private toReviewNumber(value: unknown): number | null {
     if (value === null || value === undefined || value === '') return null;
@@ -2761,12 +4528,28 @@ export class LoanService {
         status: loan.status,
         aiScoringStatus: loan.aiScoringStatus ?? null,
         aiRiskScore: this.toReviewNumber(loan.aiRiskScore),
+        aiProbabilityOfDefault: this.toReviewNumber(
+          loan.aiProbabilityOfDefault,
+        ),
         aiRiskLevel: loan.aiRiskLevel ?? null,
         aiRecommendation: loan.aiRecommendation ?? null,
         createdAt: loan.createdAt ?? null,
         submittedAt: loan.submittedAt ?? loan.createdAt ?? null,
-        reviewReady: isLoanReviewReady(loan),
+        reviewReady:
+          isLoanReviewReady(loan) && loan.requiresHumanDecision !== false,
         reviewedAt: loan.approvedAt ?? loan.rejectedAt ?? null,
+        decisionMode: loan.decisionMode ?? null,
+        decisionOutcome: loan.decisionOutcome ?? null,
+        decisionSource: loan.decisionSource ?? null,
+        decisionReasons: Array.isArray(loan.decisionReasons)
+          ? loan.decisionReasons
+          : [],
+        // Legacy review records do not have this field. Treat them as
+        // human-review candidates until a policy decision explicitly sets it
+        // to false; otherwise the detail screen would disable the only valid
+        // staff action for those records.
+        requiresHumanDecision: loan.requiresHumanDecision !== false,
+        disbursement: this.disbursementSummary(loan),
       };
     });
   }
@@ -2776,18 +4559,35 @@ export class LoanService {
     // staff controller always supplies the paginated query DTO.
     if (!query) {
       return this.loans
-        .find({ status: LOAN_REVIEWABLE_STATUS })
+        .find({
+          status: LOAN_REVIEWABLE_STATUS,
+          $or: [
+            { requiresHumanDecision: true },
+            { requiresHumanDecision: { $exists: false } },
+          ],
+        })
         .select(
-          'borrowerId amount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation createdAt',
+          'borrowerId amount termMonths purpose loanProductId status aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation createdAt disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
         )
         .lean()
         .exec();
     }
     const page = Math.max(1, Number(query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
-    const filter: Record<string, any> = {
-      status: query.status ? query.status : { $in: this.reviewListStatuses },
-    };
+    const reviewScope = query.reviewScope ?? 'NEEDS_REVIEW';
+    const needsHumanReviewFilter = this.needsHumanReviewFilter();
+    const filter: Record<string, any> = query.status
+      ? { status: query.status }
+      : {};
+    if (reviewScope === 'NEEDS_REVIEW') {
+      filter.$and = [
+        ...(Array.isArray((needsHumanReviewFilter as any).$and)
+          ? (needsHumanReviewFilter as any).$and
+          : []),
+      ];
+    } else if (reviewScope !== 'ALL') {
+      filter.decisionMode = reviewScope;
+    }
     if (query.aiRiskLevel) filter.aiRiskLevel = query.aiRiskLevel;
     if (query.loanProductId) filter.loanProductId = query.loanProductId;
     if (query.fromDate || query.toDate) {
@@ -2809,9 +4609,14 @@ export class LoanService {
         .select('id')
         .lean()
         .exec();
-      filter.$or = [
-        { id: { $regex: escaped, $options: 'i' } },
-        { borrowerId: { $in: matchingUsers.map((user: any) => user.id) } },
+      filter.$and = [
+        ...(Array.isArray(filter.$and) ? filter.$and : []),
+        {
+          $or: [
+            { id: { $regex: escaped, $options: 'i' } },
+            { borrowerId: { $in: matchingUsers.map((user: any) => user.id) } },
+          ],
+        },
       ];
     }
     if (query.creditRating) {
@@ -2835,9 +4640,9 @@ export class LoanService {
     const sortDirection = query.sortOrder === 'asc' ? 1 : -1;
     const reviewQuery: any = this.loans
       .find(filter)
-      .select(
-        'id borrowerId amount currency termMonths purpose loanProductId status aiScoringStatus aiRiskScore aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt',
-      );
+        .select(
+          'id borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status aiScoringStatus aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
+        );
     if (typeof reviewQuery.sort === 'function')
       reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
     if (typeof reviewQuery.skip === 'function')
@@ -2860,6 +4665,25 @@ export class LoanService {
       products.map((product) => [String(product.id), product.name ?? null]),
     );
     let items = await this.mapReviewItems(loans, productNames);
+    items = await Promise.all(
+      items.map(async (item, index) => {
+        const loan = loans[index];
+        const needsGuardEvaluation = Boolean(
+          loan?.status === 'FUNDED' &&
+            (loan.disbursementDecisionMode === 'MANUAL' ||
+              loan.disbursementDecisionMode == null) &&
+            (loan.disbursementApprovalStatus === 'PENDING' ||
+              loan.disbursementApprovalStatus == null),
+        );
+        if (!needsGuardEvaluation) return item;
+
+        const guards = await this.disbursementGuards(loan).catch(() => null);
+        return {
+          ...item,
+          disbursement: this.disbursementSummary(loan, guards),
+        };
+      }),
+    );
     if (query.creditRating) {
       items = items.filter(
         (item) => item.borrower.creditRating === query.creditRating,
@@ -2882,22 +4706,32 @@ export class LoanService {
 
   async getLoanReviewSummary() {
     const statuses = this.reviewListStatuses;
-    const totals = await Promise.all(
-      statuses.map(async (status) => {
-        const countQuery: any = this.loans.countDocuments({
-          status: status as Loan['status'],
-        });
-        const count =
-          typeof countQuery?.exec === 'function'
-            ? await countQuery.exec()
-            : await countQuery;
-        return [status, Number(count) || 0] as const;
-      }),
+    const needsReviewCountQuery: any = this.loans.countDocuments(
+      this.needsHumanReviewFilter(),
     );
-    return Object.fromEntries(totals) as Record<
-      (typeof statuses)[number],
-      number
-    >;
+    const needsReviewCountExecution =
+      typeof needsReviewCountQuery?.exec === 'function'
+        ? needsReviewCountQuery.exec()
+        : needsReviewCountQuery;
+    const [needsHumanReview, totals] = await Promise.all([
+      needsReviewCountExecution,
+      Promise.all(
+        statuses.map(async (status) => {
+          const countQuery: any = this.loans.countDocuments({
+            status: status as Loan['status'],
+          });
+          const count =
+            typeof countQuery?.exec === 'function'
+              ? await countQuery.exec()
+              : await countQuery;
+          return [status, Number(count) || 0] as const;
+        }),
+      ),
+    ]);
+    return {
+      needsHumanReview: Number(needsHumanReview) || 0,
+      ...Object.fromEntries(totals),
+    } as Record<(typeof statuses)[number] | 'needsHumanReview', number>;
   }
 
   async getLoanReviewDetail(loanId: string): Promise<StaffLoanReviewDetail> {
@@ -2913,6 +4747,7 @@ export class LoanService {
       borrowerProfile,
       decisionUser,
       supportingDocuments,
+      fundedAgreement,
     ] = await Promise.all([
       this.mapReviewItems([loan]),
       Promise.resolve()
@@ -2948,10 +4783,17 @@ export class LoanService {
       this.supportingDocuments
         ? this.supportingDocuments.listForStaff(loanId).catch(() => [])
         : Promise.resolve([]),
+      this.findFinalFundedAgreement(loanId).catch(() => null),
     ]);
     const item = items[0];
+    const disbursement = this.disbursementSummary(
+      loan,
+      await this.disbursementGuards(loan, fundedAgreement),
+    );
     const decisionActorName =
-      decisionUser?.fullName || decisionUser?.email || null;
+      decisionUser?.fullName ||
+      decisionUser?.email ||
+      (decisionUserId === AUTO_APPROVAL_ACTOR_ID ? 'Hệ thống tự động' : null);
     const acceptedPreview = (loan.acceptedRepaymentPreview ?? null) as any;
     const product = products.find(
       (entry) => String(entry.id) === String(loan.loanProductId),
@@ -2976,6 +4818,7 @@ export class LoanService {
       : null;
     return {
       ...item,
+      disbursement,
       acceptedTerms: {
         principal: item.amount,
         currency: loan.currency ?? item.currency,
@@ -3060,6 +4903,17 @@ export class LoanService {
         rejectedByName: loan.rejectedBy ? decisionActorName : null,
         rejectedAt: loan.rejectedAt ?? null,
         rejectionReason: loan.rejectionReason ?? null,
+        mode: loan.decisionMode ?? null,
+        outcome: loan.decisionOutcome ?? null,
+        source: loan.decisionSource ?? null,
+        reasons: Array.isArray(loan.decisionReasons)
+          ? loan.decisionReasons
+          : [],
+        policyVersion: loan.decisionPolicyVersion ?? null,
+        policySnapshot: loan.decisionPolicySnapshot ?? null,
+        evaluatedAt: loan.decisionEvaluatedAt ?? null,
+        decidedAt: loan.decisionDecidedAt ?? null,
+        requiresHumanDecision: loan.requiresHumanDecision !== false,
       },
       blockchain: {
         status: loan.blockchainStatus ?? null,
@@ -3117,10 +4971,26 @@ export class LoanService {
   private async throwReviewDecisionError(loanId: string): Promise<never> {
     const lookup: any = this.loans.findOne({ id: loanId });
     const existing = lookup?.select
-      ? await lookup.select('status aiScoringStatus').lean().exec()
+      ? await lookup
+          .select('status aiScoringStatus decisionOutcome')
+          .lean()
+          .exec()
       : await lookup;
     if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-    if (existing.status === 'APPROVED' || existing.status === 'REJECTED') {
+    if (
+      [
+        'APPROVED',
+        'FUNDING',
+        'FUNDED',
+        'ACTIVE',
+        'OVERDUE',
+        'REPAID',
+        'SETTLED',
+        'REJECTED',
+      ].includes(existing.status) ||
+      existing.decisionOutcome === 'APPROVED' ||
+      existing.decisionOutcome === 'REJECTED'
+    ) {
       throw new AppException(ErrorCode.LOAN_ALREADY_REVIEWED);
     }
     if (existing.status !== LOAN_REVIEWABLE_STATUS) {
@@ -3132,15 +5002,21 @@ export class LoanService {
   private async notifyReviewDecision(
     borrowerId: string,
     decision: 'APPROVED' | 'REJECTED',
+    source: 'AUTO' | 'STAFF' = 'STAFF',
   ) {
     try {
+      const isAutoApproval = source === 'AUTO' && decision === 'APPROVED';
       await this.notifications.create(
         borrowerId,
         decision === 'APPROVED'
-          ? 'Khoản vay đã được duyệt'
+          ? isAutoApproval
+            ? 'Khoản vay đã được tự động phê duyệt'
+            : 'Khoản vay đã được phê duyệt'
           : 'Khoản vay đã bị từ chối',
         decision === 'APPROVED'
-          ? 'Khoản vay của bạn đã được nhân viên phê duyệt.'
+          ? isAutoApproval
+            ? 'Hồ sơ vay của bạn đã được tự động phê duyệt và đang mở gọi vốn.'
+            : 'Hồ sơ vay của bạn đã được phê duyệt và đang mở gọi vốn.'
           : 'Khoản vay của bạn đã bị từ chối. Vui lòng xem lý do trong ứng dụng.',
       );
     } catch (error) {
@@ -3151,17 +5027,64 @@ export class LoanService {
     }
   }
 
+  private async notifyPendingReview(borrowerId: string) {
+    try {
+      await this.notifications.create(
+        borrowerId,
+        'Hồ sơ đang được xét duyệt',
+        'Hồ sơ vay của bạn đang được xét duyệt. Bạn sẽ được thông báo khi có kết quả.',
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Unable to notify borrower ${borrowerId} about pending loan review`,
+        error,
+      );
+    }
+  }
+
   async approveLoan(loanId: string, reviewerId: string) {
+    const currentQuery: any = this.loans.findOne({
+      id: loanId,
+      status: LOAN_REVIEWABLE_STATUS,
+    });
+    const current =
+      typeof currentQuery?.exec === 'function'
+        ? await currentQuery.exec()
+        : currentQuery;
+    if (!current) {
+      return this.throwReviewDecisionError(loanId);
+    }
+    if (current.applicationSignatureStatus !== 'SIGNED') {
+      throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+    }
+    const decidedAt = new Date();
     const loan = await this.loans.findOneAndUpdate(
       {
         id: loanId,
         status: LOAN_REVIEWABLE_STATUS,
+        applicationSignatureStatus: 'SIGNED',
+        $or: [
+          { decisionOutcome: 'PENDING' },
+          { decisionOutcome: null },
+          { decisionOutcome: { $exists: false } },
+        ],
       },
       {
         $set: {
-          status: 'APPROVED',
+          status: 'FUNDING',
           approvedBy: reviewerId,
-          approvedAt: new Date(),
+          approvedAt: decidedAt,
+          decisionMode:
+            current.decisionMode === 'ASSISTED' ? 'ASSISTED' : 'MANUAL',
+          decisionOutcome: 'APPROVED',
+          decisionSource: 'STAFF',
+          decisionReasons: [
+            ...(current.decisionReasons ?? []),
+            'STAFF_APPROVED',
+          ],
+          decisionDecidedAt: decidedAt,
+          requiresHumanDecision: false,
+          fundedAmount: toDecimal128(0),
         },
       },
       { new: true },
@@ -3192,7 +5115,7 @@ export class LoanService {
         error,
       );
     }
-    await this.notifyReviewDecision(loan.borrowerId, 'APPROVED');
+    await this.notifyReviewDecision(loan.borrowerId, 'APPROVED', 'STAFF');
 
     return loan;
   }
@@ -3212,6 +5135,11 @@ export class LoanService {
       {
         id: loanId,
         status: LOAN_REVIEWABLE_STATUS,
+        $or: [
+          { decisionOutcome: 'PENDING' },
+          { decisionOutcome: null },
+          { decisionOutcome: { $exists: false } },
+        ],
       },
       {
         $set: {
@@ -3219,6 +5147,12 @@ export class LoanService {
           rejectedBy: reviewerId,
           rejectedAt: new Date(),
           rejectionReason: normalizedReason,
+          decisionMode: 'MANUAL',
+          decisionOutcome: 'REJECTED',
+          decisionSource: 'STAFF',
+          decisionReasons: ['STAFF_REJECTED'],
+          decisionDecidedAt: new Date(),
+          requiresHumanDecision: false,
         },
       },
       { new: true },
@@ -3250,7 +5184,7 @@ export class LoanService {
         error,
       );
     }
-    await this.notifyReviewDecision(loan.borrowerId, 'REJECTED');
+    await this.notifyReviewDecision(loan.borrowerId, 'REJECTED', 'STAFF');
 
     return loan;
   }
@@ -3270,8 +5204,10 @@ export class LoanService {
     );
 
     if (!loan) {
+      const current = await this.loans.findOne({ id: loanId }).exec();
+      if (current?.status === 'FUNDING') return current;
       throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-        message: 'Loan is not eligible for funding (must be APPROVED).',
+        message: 'Loan is not eligible for funding.',
       });
     }
 
@@ -3286,21 +5222,52 @@ export class LoanService {
     return loan;
   }
 
-  async marketplace() {
-    const loans = await this.loans
-      .find({ status: 'FUNDING' })
+  async marketplace(query?: InvestorMarketplaceQueryDto): Promise<any> {
+    const hasPagination = Boolean(query && Object.keys(query).length > 0);
+    const page = Math.max(1, Number(query?.page ?? 1));
+    const limit = Math.min(50, Math.max(1, Number(query?.limit ?? 10)));
+    const sortBy = query?.sortBy ?? 'createdAt';
+    const sortOrder = query?.sortOrder === 'asc' ? 1 : -1;
+    const marketplaceFilter = {
+      status: 'FUNDING',
+      $expr: { $gt: ['$amount', '$fundedAmount'] },
+    } as QueryFilter<Loan>;
+    let loansQuery = this.loans
+      .find(marketplaceFilter)
       .select(
-        'id amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
+        'id borrowerId amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation aiProbabilityOfDefault expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
       )
-      .lean()
-      .exec();
+      .sort({ [sortBy]: sortOrder, id: 1 });
+    if (hasPagination) {
+      loansQuery = loansQuery.skip((page - 1) * limit).limit(limit);
+    }
+    const [loans, totalItems] = await Promise.all([
+      loansQuery.lean().exec(),
+      hasPagination
+        ? this.loans.countDocuments(marketplaceFilter).exec()
+        : Promise.resolve(0),
+    ]);
 
-    return loans
+    const borrowerIds = [
+      ...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean)),
+    ];
+    const borrowers =
+      borrowerIds.length > 0
+        ? await this.users
+            .find({ id: { $in: borrowerIds } })
+            .select('id fullName')
+            .lean()
+            .exec()
+        : [];
+    const borrowerMap = new Map(borrowers.map((b) => [b.id, b.fullName]));
+
+    const items = loans
       .map((loan) => {
         // Marketplace consumers use the public UUID to invest. Do not leak
         // or accidentally substitute Mongo's internal _id in this API.
         const publicLoan = { ...loan } as Record<string, any>;
         delete publicLoan._id;
+        delete publicLoan.borrowerId;
         const amount = Number(loan.amount.toString());
         const fundedAmount = Number(
           loan.fundedAmount ? loan.fundedAmount.toString() : 0,
@@ -3308,6 +5275,7 @@ export class LoanService {
         return {
           ...publicLoan,
           id: loan.id,
+          borrowerName: borrowerMap.get(loan.borrowerId) ?? null,
           amount,
           fundedAmount,
           remainingAmount: amount - fundedAmount,
@@ -3318,8 +5286,27 @@ export class LoanService {
           annualInterestRate: loan.annualInterestRate
             ? Number(loan.annualInterestRate.toString())
             : 0,
+          aiRiskScore: loan.aiRiskScore ?? null,
+          aiRiskLevel: loan.aiRiskLevel ?? null,
+          aiProbabilityOfDefault: loan.aiProbabilityOfDefault ?? null,
+          aiRecommendation: loan.aiRecommendation ?? null,
         };
       })
       .filter((loan) => loan.remainingAmount > 0);
+
+    if (!hasPagination) return items;
+    const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+    const response: InvestorMarketplaceResponse = {
+      items,
+      pagination: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
+    return response;
   }
 }

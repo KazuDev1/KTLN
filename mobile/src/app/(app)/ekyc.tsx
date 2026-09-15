@@ -17,7 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { TabScreenTransition } from '@/components/ui/tab-screen-transition';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
 import { EkycIntroductionScreen } from '@/features/ekyc/components/ekyc-flow-screens';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
@@ -25,6 +25,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { getEkycRoute } from '@/features/ekyc/utils/ekyc-route';
 import { formatRelativeTime } from '@/features/ekyc/utils/format-relative-time';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { iconSizes, typography } from '@/theme/tokens';
 
@@ -57,6 +58,9 @@ function formatGender(g?: string | null) {
 export default function EkycNestedRoute() {
   const router = useRouter();
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const dashedBorderColor = isDark ? '#4B5563' : '#9CA3AF';
   const { locale, t } = useI18n();
   const profile = useEkycStore((state) => state.profile);
   const currentUser = useAuthStore((state) => state.currentUser);
@@ -80,32 +84,32 @@ export default function EkycNestedRoute() {
       case 'approved': {
         const approvedRows = [
           {
-            icon: <Contact color="#6B7280" size={iconSizes.lg} />,
+            icon: <Contact color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
             label: 'Họ và tên',
             value: profile?.fullName || currentUser?.fullName || 'Chưa cập nhật',
           },
           {
-            icon: <IdCard color="#6B7280" size={iconSizes.lg} />,
+            icon: <IdCard color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
             label: 'Số CCCD',
             value: profile?.citizenId || 'Chưa cập nhật',
           },
           {
-            icon: <Calendar color="#6B7280" size={iconSizes.lg} />,
+            icon: <Calendar color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
             label: 'Ngày sinh',
             value: formatDob(profile?.dateOfBirth),
           },
           {
-            icon: <Users color="#6B7280" size={iconSizes.lg} />,
+            icon: <Users color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
             label: 'Giới tính',
             value: formatGender(profile?.gender),
           },
           {
-            icon: <Home color="#6B7280" size={iconSizes.lg} />,
+            icon: <Home color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
             label: 'Địa chỉ thường trú',
             value: profile?.permanentAddress || 'Chưa cập nhật',
           },
           {
-            icon: <Clock color="#6B7280" size={iconSizes.lg} />,
+            icon: <Clock color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
             label: 'Ngày phê duyệt',
             value: formatRelativeTime(
               profile?.approvedAt,
@@ -121,94 +125,84 @@ export default function EkycNestedRoute() {
         ];
 
         return (
-          <View style={styles.cardContainer}>
-            {/* Top Success Banner */}
+          <View style={{ width: '100%' }}>
+            {/* Banner trạng thái xác minh */}
             <View
               style={{
                 alignItems: 'center',
-                backgroundColor: `${theme.success}15`,
-                borderColor: `${theme.success}40`,
-                borderRadius: 14,
-                borderWidth: 1,
+                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(16, 185, 129, 0.08)',
+                borderRadius: 10,
                 flexDirection: 'row',
-                gap: 12,
-                padding: 12,
-                marginBottom: 4,
+                gap: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 9,
+                marginBottom: 14,
+                width: '100%',
               }}
             >
-              <CheckCircle2 color={theme.success} size={24} />
+              <CheckCircle2 color="#10B981" size={18} />
               <View style={{ flex: 1 }}>
-                <AppText style={{ color: theme.success, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                <AppText style={{ color: '#10B981', fontSize: 12, fontWeight: '700' }} variant="bodyStrong">
                   Xác minh thành công
                 </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 1 }} variant="caption">
-                  Tài khoản của bạn đã được xác minh danh tính thành công.
+                <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }} variant="caption">
+                  Tài khoản của bạn đã được xác thực danh tính cá nhân.
                 </AppText>
               </View>
             </View>
 
-            {/* Main Info Card */}
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingTop: 12,
-                paddingBottom: 4,
-                width: '100%',
-              }}
-            >
-              {/* Header Row */}
+            {/* Section 1: Thông tin định danh eKYC (Flat không dùng Card) */}
+            <View style={{ width: '100%' }}>
               <View
                 style={{
                   alignItems: 'center',
                   flexDirection: 'row',
                   justifyContent: 'space-between',
-                  marginBottom: 12,
+                  marginBottom: 5,
                 }}
               >
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                   <View
                     style={{
-                      backgroundColor: '#EFF6FF',
-                      borderRadius: 10,
-                      marginRight: 12,
-                      padding: 6,
+                      alignItems: 'center',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                      borderRadius: 8,
+                      height: 32,
+                      justifyContent: 'center',
+                      marginRight: 9,
+                      width: 32,
                     }}
                   >
-                    <ShieldCheck color="#2563EB" size={20} />
+                    <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
                       Thông tin định danh eKYC
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
                       Dữ liệu xác thực định danh cá nhân
                     </AppText>
                   </View>
                 </View>
+
                 <View
                   style={{
-                    backgroundColor: `${theme.success}18`,
-                    borderColor: theme.success,
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+                    borderColor: '#10B981',
                     borderRadius: 12,
                     borderWidth: 1,
                     paddingHorizontal: 8,
-                    paddingVertical: 3,
+                    paddingVertical: 2.5,
                   }}
                 >
-                  <AppText style={{ color: theme.success, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
+                  <AppText style={{ color: '#10B981', fontSize: 10.5, fontWeight: '600' }} variant="caption">
                     Đã xác thực
                   </AppText>
                 </View>
               </View>
 
-              {/* Solid separator */}
-              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
+              <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 2 }} />
 
-              {/* Rows */}
               {approvedRows.map((row, index) => (
                 <View key={index}>
                   <View
@@ -216,23 +210,24 @@ export default function EkycNestedRoute() {
                       alignItems: 'center',
                       flexDirection: 'row',
                       justifyContent: 'space-between',
-                      paddingVertical: 10,
+                      minHeight: 32,
+                      paddingVertical: 5.5,
                     }}
                   >
-                    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, flexShrink: 0 }}>
                       {row.icon}
-                      <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
+                      <AppText style={{ fontSize: 11, fontWeight: '700' }} variant="bodyStrong">
                         {row.label}
                       </AppText>
                     </View>
                     <AppText
                       style={{
                         color: row.value === 'Chưa cập nhật' ? '#9CA3AF' : theme.foreground,
-                        fontSize: typography.fontSize.sm,
-                        fontWeight: '600',
                         flex: 1,
+                        fontSize: 11,
+                        fontWeight: '600',
+                        marginLeft: 12,
                         textAlign: 'right',
-                        marginLeft: 16,
                       }}
                       numberOfLines={2}
                       variant="bodyStrong"
@@ -243,8 +238,8 @@ export default function EkycNestedRoute() {
                   {index < approvedRows.length - 1 ? (
                     <View
                       style={{
+                        borderBottomColor: dashedBorderColor,
                         borderBottomWidth: 1,
-                        borderBottomColor: theme.border,
                         borderStyle: 'dashed',
                       }}
                     />
@@ -253,64 +248,51 @@ export default function EkycNestedRoute() {
               ))}
             </View>
 
-            {/* CCCD Documents Photos Card */}
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingTop: 12,
-                paddingBottom: 14,
-                width: '100%',
-                marginTop: 4,
-              }}
-            >
-              {/* Header Row */}
+            {/* Section 2: Hình ảnh giấy tờ xác minh (CCCD) (Flat không dùng Card) */}
+            <View style={{ marginTop: 14, width: '100%' }}>
               <View
                 style={{
                   alignItems: 'center',
                   flexDirection: 'row',
                   justifyContent: 'space-between',
-                  marginBottom: 12,
+                  marginBottom: 5,
                 }}
               >
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
                   <View
                     style={{
-                      backgroundColor: '#EFF6FF',
-                      borderRadius: 10,
-                      marginRight: 12,
-                      padding: 6,
+                      alignItems: 'center',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                      borderRadius: 8,
+                      height: 32,
+                      justifyContent: 'center',
+                      marginRight: 9,
+                      width: 32,
                     }}
                   >
-                    <IdCard color="#2563EB" size={20} />
+                    <IdCard color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
+                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
                       Hình ảnh giấy tờ xác minh (CCCD)
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
                       Ảnh chụp mặt trước và mặt sau đã lưu
                     </AppText>
                   </View>
                 </View>
               </View>
 
-              {/* Solid separator */}
-              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
+              <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 10 }} />
 
-              {/* Photos Stack */}
-              <View style={{ gap: 12 }}>
-                {/* Front Image */}
-                <View style={{ gap: 6 }}>
-                  <AppText color="mutedForeground" style={{ fontSize: 12, fontWeight: '600' }} variant="caption">
+              <View style={{ gap: 10 }}>
+                <View style={{ gap: 4 }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 11, fontWeight: '600' }} variant="caption">
                     Mặt trước CCCD
                   </AppText>
                   <View
                     style={{
-                      borderRadius: 12,
+                      borderRadius: 10,
                       borderWidth: 1,
                       borderColor: theme.border,
                       overflow: 'hidden',
@@ -327,14 +309,13 @@ export default function EkycNestedRoute() {
                   </View>
                 </View>
 
-                {/* Back Image */}
-                <View style={{ gap: 6 }}>
-                  <AppText color="mutedForeground" style={{ fontSize: 12, fontWeight: '600' }} variant="caption">
+                <View style={{ gap: 4 }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 11, fontWeight: '600' }} variant="caption">
                     Mặt sau CCCD
                   </AppText>
                   <View
                     style={{
-                      borderRadius: 12,
+                      borderRadius: 10,
                       borderWidth: 1,
                       borderColor: theme.border,
                       overflow: 'hidden',
@@ -358,99 +339,68 @@ export default function EkycNestedRoute() {
 
       case 'rejected':
         return (
-          <View style={styles.cardContainer}>
+          <View style={{ width: '100%', gap: 12 }}>
             <View
               style={{
                 alignItems: 'center',
-                backgroundColor: `${theme.destructive}15`,
-                borderColor: `${theme.destructive}40`,
-                borderRadius: 14,
-                borderWidth: 1,
+                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)',
+                borderRadius: 10,
                 flexDirection: 'row',
-                gap: 12,
-                padding: 12,
-                marginBottom: 4,
+                gap: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                width: '100%',
               }}
             >
-              <XCircle color={theme.destructive} size={24} />
+              <XCircle color={theme.destructive} size={20} />
               <View style={{ flex: 1 }}>
-                <AppText style={{ color: theme.destructive, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                <AppText style={{ color: theme.destructive, fontSize: 12, fontWeight: '700' }} variant="bodyStrong">
                   Xác minh danh tính thất bại
                 </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 1 }} variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }} variant="caption">
                   {profile?.rejectionReason || 'Hình ảnh hoặc thông tin chưa hợp lệ. Vui lòng thử lại.'}
                 </AppText>
               </View>
             </View>
 
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingTop: 12,
-                paddingBottom: 12,
-                width: '100%',
-                gap: 12,
-              }}
-            >
-              <AppText color="mutedForeground" style={{ fontSize: 13, textAlign: 'center' }} variant="body">
-                Vui lòng chuẩn bị giấy tờ CCCD rõ nét, không mờ nhòe hay lóa sáng để chụp lại.
-              </AppText>
-              <AppButton onPress={handleStartVerification}>Thực hiện xác minh lại</AppButton>
-            </View>
+            <AppText color="mutedForeground" style={{ fontSize: 11, textAlign: 'center', paddingHorizontal: 8 }} variant="body">
+              Vui lòng chuẩn bị giấy tờ CCCD rõ nét, không mờ nhòe hay lóa sáng để chụp lại.
+            </AppText>
+            <AppButton onPress={handleStartVerification}>Thực hiện xác minh lại</AppButton>
           </View>
         );
 
       case 'expired':
         return (
-          <View style={styles.cardContainer}>
+          <View style={{ width: '100%', gap: 12 }}>
             <View
               style={{
                 alignItems: 'center',
-                backgroundColor: `${theme.warning}15`,
-                borderColor: `${theme.warning}40`,
-                borderRadius: 14,
-                borderWidth: 1,
+                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : 'rgba(245, 158, 11, 0.08)',
+                borderRadius: 10,
                 flexDirection: 'row',
-                gap: 12,
-                padding: 12,
-                marginBottom: 4,
+                gap: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                width: '100%',
               }}
             >
-              <ShieldAlert color={theme.warning} size={24} />
+              <ShieldAlert color={theme.warning} size={20} />
               <View style={{ flex: 1 }}>
-                <AppText style={{ color: theme.warning, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                <AppText style={{ color: theme.warning, fontSize: 12, fontWeight: '700' }} variant="bodyStrong">
                   Dữ liệu xác minh hết hạn
                 </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 11.5, marginTop: 1 }} variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }} variant="caption">
                   Vui lòng cập nhật hình ảnh CCCD và sinh trắc học mới.
                 </AppText>
               </View>
             </View>
 
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingTop: 12,
-                paddingBottom: 12,
-                width: '100%',
-                gap: 12,
-              }}
-            >
-              <AppButton onPress={handleStartVerification}>Bắt đầu xác minh lại</AppButton>
-            </View>
+            <AppButton onPress={handleStartVerification}>Bắt đầu xác minh lại</AppButton>
           </View>
         );
 
       default:
-        // 'not_started', 'in_progress', 'needs_update'
         return <EkycIntroductionScreen />;
     }
   };
@@ -465,7 +415,7 @@ export default function EkycNestedRoute() {
 
   return (
     <TabScreenTransition style={{ flex: 1, backgroundColor: theme.background }}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={() => router.back()}
@@ -476,23 +426,16 @@ export default function EkycNestedRoute() {
       <ScrollView
         contentContainerStyle={{
           alignItems: 'center',
-          paddingBottom: 24,
-          paddingHorizontal: 12,
-          paddingTop: 10,
+          paddingBottom: 32,
+          paddingHorizontal: 16,
+          paddingTop: 14,
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+        <View style={{ width: '100%', maxWidth: 520 }}>
           {renderContent()}
         </View>
       </ScrollView>
     </TabScreenTransition>
   );
 }
-
-const styles = StyleSheet.create({
-  cardContainer: {
-    gap: 10,
-    width: '100%',
-  },
-});

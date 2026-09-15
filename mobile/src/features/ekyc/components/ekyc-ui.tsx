@@ -37,6 +37,8 @@ import { cloneElement, ReactNode, useCallback, useEffect, useRef, useState } fro
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { GradientHeader } from '@/components/navigation/app-header';
+import { useAppTheme } from '@/theme/theme-provider';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppButton } from '@/components/ui/app-button';
@@ -62,58 +64,35 @@ export function EkycStepLayout({
   scrollable?: boolean;
 }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
 
   return (
     <View style={[styles.page, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
-      {/* Header exact match to image design extending to top edge */}
-      <View style={styles.heroHeaderWrap}>
-        <LinearGradient
-          colors={[theme.primary, `${theme.primary}D8`]}
-          end={{ x: 0, y: 1 }}
-          start={{ x: 0, y: 0 }}
-          style={[styles.heroGradient, { paddingTop: Math.max(insets.top, 12) + 6 }]}
-        >
-          <View style={styles.headerBar}>
-            {onBack ? (
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={onBack}
-                style={styles.whiteBackBtn}
-              >
-                <ArrowLeft color={theme.primary} size={18} />
-              </TouchableOpacity>
-            ) : null}
-            <View style={styles.headerTitleWrap}>
-              <AppText style={styles.heroTitleText} variant="title">
-                {title}
-              </AppText>
-              <AppText style={styles.heroSubtitleText} variant="caption">
-                {subtitle}
-              </AppText>
-            </View>
-          </View>
-        </LinearGradient>
-      </View>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <GradientHeader
+        onBack={onBack}
+        subtitle={subtitle}
+        title={title}
+      />
 
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.page}>
-          {scrollable ? (
-            <ScrollView
-              contentContainerStyle={styles.scrollContent}
-              keyboardDismissMode="on-drag"
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.compactContent}>{children}</View>
-            </ScrollView>
-          ) : (
-            <View style={styles.noScrollContent}>
-              <View style={styles.compactContent}>{children}</View>
-            </View>
-          )}
-        </KeyboardAvoidingView>
-      </View>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.page}>
+        {scrollable ? (
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.compactContent}>{children}</View>
+          </ScrollView>
+        ) : (
+          <View style={styles.noScrollContent}>
+            <View style={styles.compactContent}>{children}</View>
+          </View>
+        )}
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -133,10 +112,14 @@ export function EkycStepTimeline({
   faceUri?: string | null;
 }) {
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const dashedBorderColor = isDark ? '#4B5563' : '#9CA3AF';
+
   const steps = [
     {
       done: Boolean(frontDone),
-      icon: <Smartphone color={theme.primary} size={18} />,
+      icon: <Smartphone color={isDark ? '#60A5FA' : '#2563EB'} size={14} />,
       id: 1,
       subtitle: frontDone ? 'Đã tải lên ảnh mặt trước' : 'Chụp hoặc tải ảnh mặt trước thẻ CCCD',
       title: 'Mặt trước CCCD',
@@ -146,7 +129,7 @@ export function EkycStepTimeline({
     },
     {
       done: Boolean(backDone),
-      icon: <Barcode color={theme.primary} size={18} />,
+      icon: <Barcode color={isDark ? '#60A5FA' : '#2563EB'} size={14} />,
       id: 2,
       subtitle: backDone ? 'Đã tải lên ảnh mặt sau' : 'Chụp mặt sau có mã vạch / mã QR chip',
       title: 'Mặt sau CCCD',
@@ -156,7 +139,7 @@ export function EkycStepTimeline({
     },
     {
       done: Boolean(faceDone),
-      icon: <User color={theme.primary} size={18} />,
+      icon: <User color={isDark ? '#60A5FA' : '#2563EB'} size={14} />,
       id: 3,
       subtitle: faceDone ? 'Đã xác thực khuôn mặt' : 'Chụp selfie để đối chiếu với ảnh thẻ',
       title: 'Xác thực khuôn mặt',
@@ -167,53 +150,97 @@ export function EkycStepTimeline({
   ];
 
   return (
-    <View style={[styles.timelineCard, { backgroundColor: theme.input, borderColor: theme.border }]}>
-      <AppText color="mutedForeground" style={styles.timelineCardTitle} variant="caption">
-        CÁC BƯỚC THỰC HIỆN
-      </AppText>
+    <View style={{ width: '100%', marginTop: 8 }}>
+      <View
+        style={{
+          alignItems: 'center',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          marginBottom: 5,
+        }}
+      >
+        <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+              borderRadius: 8,
+              height: 32,
+              justifyContent: 'center',
+              marginRight: 9,
+              width: 32,
+            }}
+          >
+            <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+              Các bước thực hiện
+            </AppText>
+            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+              Quy trình định danh cá nhân an toàn
+            </AppText>
+          </View>
+        </View>
+      </View>
+
+      <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 2 }} />
+
       {steps.map((step, idx) => (
-        <View key={step.id} style={styles.timelineRow}>
-          <View style={styles.timelineTrack}>
-            <View style={[styles.stepCircleNumber, step.done && { backgroundColor: theme.success, borderColor: theme.success }]}>
-              {step.done ? (
-                <Check color="#FFF" size={12} />
-              ) : (
-                <AppText style={[styles.stepNumberText, { color: theme.primary }]} variant="caption">
-                  {step.id}
+        <View key={step.id}>
+          <View
+            style={{
+              alignItems: 'center',
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              minHeight: 44,
+              paddingVertical: 8,
+            }}
+          >
+            <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, flex: 1 }}>
+              <View
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 13,
+                  backgroundColor: step.done ? theme.success : isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3F4F6',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {step.done ? (
+                  <Check color="#FFFFFF" size={14} />
+                ) : (
+                  <AppText style={{ fontSize: 11, fontWeight: '700', color: theme.primary }}>{step.id}</AppText>
+                )}
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <AppText style={{ fontSize: 11.5, fontWeight: '700', color: step.done ? theme.success : theme.foreground }} variant="bodyStrong">
+                  {step.title}
                 </AppText>
-              )}
+                <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                  {step.subtitle}
+                </AppText>
+              </View>
             </View>
-            {idx < steps.length - 1 ? (
-              <View style={[styles.timelineLine, step.done && { backgroundColor: theme.success }]} />
+
+            {step.uri || step.remoteAvailable ? (
+              <View style={{ width: 36, height: 36, borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: theme.border }}>
+                <EkycAuthImage localUri={step.uri ?? null} remoteAvailable={step.remoteAvailable} side={step.side} style={{ width: '100%', height: '100%' }} />
+              </View>
             ) : null}
           </View>
 
-          {step.uri || step.remoteAvailable ? (
-            <View style={styles.stepThumbWrapper}>
-              <EkycAuthImage
-                localUri={step.uri ?? null}
-                remoteAvailable={step.remoteAvailable}
-                side={step.side}
-                style={styles.stepThumbImage}
-              />
-              <View style={[styles.stepThumbBadge, { backgroundColor: theme.success }]}>
-                <Check color="#FFF" size={9} />
-              </View>
-            </View>
-          ) : (
-            <View style={[styles.stepIconBox, { backgroundColor: `${theme.primary}12` }]}>
-              {step.icon}
-            </View>
-          )}
-
-          <View style={styles.stepTextContent}>
-            <AppText style={[styles.stepTitle, step.done && { color: theme.success }]} variant="bodyStrong">
-              {step.title}
-            </AppText>
-            <AppText color="mutedForeground" style={styles.stepSubtitle} variant="caption">
-              {step.subtitle}
-            </AppText>
-          </View>
+          {idx < steps.length - 1 ? (
+            <View
+              style={{
+                borderBottomColor: dashedBorderColor,
+                borderBottomWidth: 1,
+                borderStyle: 'dashed',
+              }}
+            />
+          ) : null}
         </View>
       ))}
     </View>
@@ -236,138 +263,131 @@ export function DocumentCaptureFrame({
   compact?: boolean;
 }) {
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
   const hasImage = Boolean(uri || remoteAvailable);
   const uploadConfirmed = remoteAvailable;
 
   return (
-    <View style={styles.captureWrap}>
+    <View style={{ width: '100%' }}>
       <View
-        style={[
-          styles.uploadCard,
-          compact && styles.uploadCardCompact,
-          { backgroundColor: theme.input, borderColor: hasImage ? theme.success : theme.border },
-        ]}
+        style={{
+          alignItems: 'center',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          marginBottom: 5,
+        }}
       >
-        <View style={styles.uploadCardHeader}>
-          <View style={[styles.stepBadge, { backgroundColor: `${theme.primary}15` }]}>
-            <AppText style={[styles.stepBadgeText, { color: theme.primary }]} variant="caption">
-              {side === 'front' ? '01' : '02'}
-            </AppText>
+        <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+              borderRadius: 8,
+              height: 32,
+              justifyContent: 'center',
+              marginRight: 9,
+              width: 32,
+            }}
+          >
+            <IdCard color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
           </View>
-          <View style={styles.grow}>
-            <AppText style={styles.captureTitleCompact} variant="bodyStrong">
+          <View style={{ flex: 1 }}>
+            <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
               {side === 'front' ? 'Mặt trước CCCD' : 'Mặt sau CCCD'}
             </AppText>
-            <AppText
-              color="mutedForeground"
-              numberOfLines={1}
-              style={styles.captureSubtitleCompact}
-              variant="caption"
-            >
-              CCCD gắn chip còn hạn
+            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+              {hasImage ? (uploadConfirmed ? 'Đã tải lên và xác nhận' : 'Ảnh đã chụp, sẵn sàng xử lý') : 'Chụp hoặc tải ảnh giấy tờ tùy thân'}
             </AppText>
           </View>
-          {uploadConfirmed ? (
-            <View style={[styles.successBadge, { backgroundColor: `${theme.success}18`, borderColor: theme.success }]}>
-              <Check color={theme.success} size={12} />
-              <AppText style={{ color: theme.success }} variant="caption">
-                Hoàn tất
-              </AppText>
-            </View>
-          ) : null}
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={loading ? undefined : onSelectSource}
-          style={[
-            styles.uploadZone,
-            compact && styles.uploadZoneCompact,
-            hasImage ? styles.uploadZoneActive : styles.uploadZoneEmpty,
-            { borderColor: hasImage ? theme.success : theme.border },
-          ]}
+        <View
+          style={{
+            backgroundColor: hasImage ? (isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5') : (isDark ? 'rgba(156, 163, 175, 0.15)' : '#F3F4F6'),
+            borderColor: hasImage ? '#10B981' : isDark ? '#4B5563' : '#9CA3AF',
+            borderRadius: 12,
+            borderWidth: 1,
+            paddingHorizontal: 8,
+            paddingVertical: 2.5,
+          }}
         >
-          {hasImage ? (
-            <View style={[styles.imageWrapper, compact && styles.imageWrapperCompact]}>
-              <EkycAuthImage
-                localUri={uri}
-                remoteAvailable={remoteAvailable}
-                side={side === 'front' ? 'front' : 'back'}
-                style={styles.cardImage}
-              />
-              {loading ? (
-                <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', zIndex: 10 }]}>
-                  <ActivityIndicator color={theme.primary} size="large" />
-                </View>
-              ) : (
-                <>
-                  <LinearGradient colors={['transparent', 'rgba(15,23,42,0.7)']} style={styles.imageOverlay}>
-                    <View style={styles.retakeRow}>
-                      <View style={styles.retakeBtn}>
-                        <RefreshCw color="#FFF" size={13} />
-                        <AppText style={styles.retakeBtnText} variant="caption">
-                          Chụp lại
-                        </AppText>
-                      </View>
-                    </View>
-                  </LinearGradient>
-                  <View style={[styles.imageSuccessBadge, { backgroundColor: theme.background }]}>
-                    <CheckCircle2 color={theme.success} size={18} />
-                  </View>
-                </>
-              )}
-            </View>
-          ) : loading ? (
-            <View style={[styles.processingOverlay, { backgroundColor: theme.background }]}>
-              <View style={styles.skeletonCaptureIcon} />
-              <View style={styles.skeletonCaptureCopy}>
-                <View
-                  style={[
-                    styles.skeletonLine,
-                    styles.skeletonTextLineMd,
-                    { backgroundColor: 'rgba(148,163,184,0.22)' },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.skeletonLine,
-                    styles.skeletonTextLineSm,
-                    { backgroundColor: 'rgba(148,163,184,0.16)' },
-                  ]}
-                />
-              </View>
-            </View>
-          ) : (
-            <View style={styles.placeholder}>
-              <View style={[styles.placeholderIcon, { borderColor: `${theme.primary}40` }]}>
-                <IdCard color={theme.primary} size={26} />
-              </View>
-              <AppText style={styles.center} variant="bodyStrong">
-                Chạm để chọn nguồn ảnh
-              </AppText>
-              <AppText color="mutedForeground" style={styles.center} variant="caption">
-                Ảnh rõ nét, không bị lóa sáng
-              </AppText>
-
-              {/* Corner Frame Guides */}
-              <View style={styles.frameGuide}>
-                <View style={[styles.corner, styles.cornerTL, { borderColor: theme.primary }]} />
-                <View style={[styles.corner, styles.cornerTR, { borderColor: theme.primary }]} />
-                <View style={[styles.corner, styles.cornerBL, { borderColor: theme.primary }]} />
-                <View style={[styles.corner, styles.cornerBR, { borderColor: theme.primary }]} />
-              </View>
-            </View>
-          )}
-        </Pressable>
+          <AppText style={{ color: hasImage ? '#10B981' : isDark ? '#9CA3AF' : '#6B7280', fontSize: 10.5, fontWeight: '600' }} variant="caption">
+            {hasImage ? (uploadConfirmed ? 'Đã lưu' : 'Đã chụp') : 'Chưa chụp'}
+          </AppText>
+        </View>
       </View>
 
+      <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 10 }} />
+
+      <Pressable
+        accessibilityLabel={`Chụp lại ${side === 'front' ? 'mặt trước' : 'mặt sau'}`}
+        accessibilityRole="button"
+        onPress={onSelectSource}
+        style={{
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: hasImage ? theme.success : theme.border,
+          overflow: 'hidden',
+          backgroundColor: theme.input,
+          height: 195,
+          width: '100%',
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        {loading ? (
+          <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator color={theme.primary} size="large" />
+            <AppText style={{ fontSize: 11, fontWeight: '600', marginTop: 8 }} variant="caption">
+              Đang phân tích hình ảnh...
+            </AppText>
+          </View>
+        ) : hasImage ? (
+          <View style={{ width: '100%', height: '100%' }}>
+            <EkycAuthImage
+              localUri={uri}
+              remoteAvailable={remoteAvailable}
+              side={side}
+              style={{ width: '100%', height: '100%' }}
+            />
+            <View style={{ position: 'absolute', bottom: 10, right: 10 }}>
+              <View style={{ alignItems: 'center', backgroundColor: 'rgba(15, 23, 42, 0.72)', borderRadius: 6, flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingVertical: 4 }}>
+                <RefreshCw color="#FFF" size={11} />
+                <AppText style={{ color: '#FFF', fontSize: 10, fontWeight: '600' }} variant="caption">
+                  Chạm để chụp lại
+                </AppText>
+              </View>
+            </View>
+          </View>
+        ) : (
+          <View style={{ alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+            <View style={{ alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.12)', borderRadius: 20, height: 40, justifyContent: 'center', marginBottom: 8, width: 40 }}>
+              <Camera color={theme.primary} size={22} />
+            </View>
+            <AppText style={{ fontSize: 13, fontWeight: '600', textAlign: 'center' }} variant="bodyStrong">
+              Chạm để chụp {side === 'front' ? 'mặt trước' : 'mặt sau'} CCCD
+            </AppText>
+            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 4, textAlign: 'center' }} variant="caption">
+              Đặt vừa khít trong khung hình chữ nhật, đủ ánh sáng và không chói
+            </AppText>
+
+            <View style={styles.frameGuide}>
+              <View style={[styles.corner, styles.cornerTL, { borderColor: theme.primary }]} />
+              <View style={[styles.corner, styles.cornerTR, { borderColor: theme.primary }]} />
+              <View style={[styles.corner, styles.cornerBL, { borderColor: theme.primary }]} />
+              <View style={[styles.corner, styles.cornerBR, { borderColor: theme.primary }]} />
+            </View>
+          </View>
+        )}
+      </Pressable>
     </View>
   );
 }
 
 export function DocumentCaptureSkeleton() {
   const theme = useTheme();
-  const pulseAnim = useRef(new Animated.Value(0.55)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0.55));
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -489,106 +509,98 @@ export function AiOcrPreviewCard({
   loading?: boolean;
 }) {
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const dashedBorderColor = isDark ? '#4B5563' : '#9CA3AF';
 
   const rows = side === 'back'
     ? [
         {
-          icon: <Calendar color="#6B7280" size={18} />,
+          icon: <Calendar color="#6B7280" size={14} />,
           label: 'Ngày cấp',
           value: data.citizenIdIssuedDate || 'Chưa cập nhật',
         },
         {
-          icon: <MapPin color="#6B7280" size={18} />,
+          icon: <MapPin color="#6B7280" size={14} />,
           label: 'Nơi cấp',
           value: data.citizenIdIssuedPlace || 'Chưa cập nhật',
         },
       ]
     : [
         {
-          icon: <Contact color="#6B7280" size={18} />,
+          icon: <Contact color="#6B7280" size={14} />,
           label: 'Tên',
           value: data.fullName || 'Chưa cập nhật',
         },
         {
-          icon: <Users color="#6B7280" size={18} />,
+          icon: <Users color="#6B7280" size={14} />,
           label: 'Giới tính',
           value: data.gender ? (data.gender === 'male' || data.gender === 'MALE' || data.gender === 'Nam' ? 'Nam' : 'Nữ') : 'Chưa cập nhật',
         },
         {
-          icon: <Calendar color="#6B7280" size={18} />,
+          icon: <Calendar color="#6B7280" size={14} />,
           label: 'Ngày sinh',
           value: data.dateOfBirth || 'Chưa cập nhật',
         },
         {
-          icon: <IdCard color="#6B7280" size={18} />,
+          icon: <IdCard color="#6B7280" size={14} />,
           label: 'CMND/CCCD',
           value: data.citizenId || 'Chưa cập nhật',
         },
         {
-          icon: <Globe color="#6B7280" size={18} />,
+          icon: <Globe color="#6B7280" size={14} />,
           label: 'Quốc gia',
           value: data.nationality || 'Việt Nam',
         },
         {
-          icon: <Home color="#6B7280" size={18} />,
+          icon: <Home color="#6B7280" size={14} />,
           label: 'Địa chỉ cư trú',
           value: data.currentAddress || 'Chưa cập nhật',
         },
         {
-          icon: <MapPin color="#6B7280" size={18} />,
+          icon: <MapPin color="#6B7280" size={14} />,
           label: 'Địa chỉ thường trú',
           value: data.permanentAddress || 'Chưa cập nhật',
         },
       ];
 
   return (
-    <View
-      style={{
-        backgroundColor: theme.input,
-        borderColor: theme.border,
-        borderRadius: 16,
-        borderWidth: 1,
-        padding: compact ? 12 : 16,
-        width: '100%',
-        marginTop: 2,
-        marginBottom: 0,
-      }}
-    >
-      {/* Header Row */}
+    <View style={{ width: '100%', marginTop: 8 }}>
       <View
         style={{
           alignItems: 'center',
           flexDirection: 'row',
           justifyContent: 'space-between',
-          marginBottom: compact ? 8 : 12,
+          marginBottom: 5,
         }}
       >
         <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
           <View
             style={{
-              backgroundColor: '#EFF6FF',
-              borderRadius: 10,
-              marginRight: compact ? 9 : 12,
-              padding: compact ? 6 : 8,
+              alignItems: 'center',
+              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+              borderRadius: 8,
+              height: 32,
+              justifyContent: 'center',
+              marginRight: 9,
+              width: 32,
             }}
           >
-            <ShieldCheck color="#2563EB" size={compact ? 18 : 22} />
+            <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
           </View>
           <View style={{ flex: 1 }}>
             <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
               {title}
             </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: compact ? 10 : 11 }} variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
               {side === 'back' ? 'Dữ liệu trích xuất từ mặt sau CCCD' : 'Xác thực giúp bảo vệ tài khoản'}
             </AppText>
           </View>
         </View>
       </View>
 
-      {/* Solid separator below header */}
-      <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 0 }} />
+      <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 2 }} />
 
-      {/* Rows */}
       {rows.map((row, index) => (
         <View key={index}>
           <View
@@ -596,12 +608,13 @@ export function AiOcrPreviewCard({
               alignItems: 'center',
               flexDirection: 'row',
               justifyContent: 'space-between',
-              paddingVertical: compact ? 7 : 12,
+              minHeight: 32,
+              paddingVertical: 5.5,
             }}
           >
-            <View style={{ alignItems: 'center', flexDirection: 'row', gap: compact ? 7 : 10 }}>
-              {cloneElement(row.icon, { size: compact ? 15 : 18 })}
-              <AppText color="mutedForeground" style={{ fontSize: compact ? 11 : 12.5 }} variant="body">
+            <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+              {cloneElement(row.icon, { size: 14, color: isDark ? '#9CA3AF' : '#6B7280' })}
+              <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="body">
                 {row.label}
               </AppText>
             </View>
@@ -611,7 +624,7 @@ export function AiOcrPreviewCard({
               <AppText
                 style={{
                   color: row.value === 'Chưa cập nhật' ? '#9CA3AF' : theme.foreground,
-                  fontSize: compact ? 11 : 12.5,
+                  fontSize: 11,
                   fontWeight: '600',
                   flex: 1,
                   textAlign: 'right',
@@ -627,8 +640,8 @@ export function AiOcrPreviewCard({
           {index < rows.length - 1 ? (
             <View
               style={{
+                borderBottomColor: dashedBorderColor,
                 borderBottomWidth: 1,
-                borderBottomColor: theme.border,
                 borderStyle: 'dashed',
               }}
             />
@@ -655,12 +668,14 @@ export function RealtimeFaceDetectionCamera({
   const [started, setStarted] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(1));
   const capturedPhotosRef = useRef<string[]>([]);
   const capturedPhotosBase64Ref = useRef<string[]>([]);
   const isCapturingRef = useRef(false);
   const onCompletedRef = useRef(onCompleted);
-  onCompletedRef.current = onCompleted;
+  useEffect(() => {
+    onCompletedRef.current = onCompleted;
+  }, [onCompleted]);
 
   const steps = [
     { instruction: 'Nhìn thẳng vào camera' },
@@ -958,13 +973,36 @@ export function ConsentCheckbox({ checked, label, onPress }: { checked: boolean;
 
 export function VerificationStatusCard({ title, message, tone }: { title: string; message: string; tone: 'success' | 'warning' | 'danger' }) {
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
   const color = tone === 'success' ? theme.success : tone === 'warning' ? theme.warning : theme.destructive;
+  const bg = tone === 'success'
+    ? isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(16, 185, 129, 0.08)'
+    : tone === 'warning'
+      ? isDark ? 'rgba(245, 158, 11, 0.12)' : 'rgba(245, 158, 11, 0.08)'
+      : isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)';
+
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.status, { backgroundColor: theme.input, borderColor: color }]}>
-      <ShieldCheck color={color} size={24} />
-      <View style={styles.grow}>
-        <AppText variant="bodyStrong">{title}</AppText>
-        <AppText color="mutedForeground" variant="caption">
+    <View
+      accessibilityLiveRegion="polite"
+      style={{
+        alignItems: 'center',
+        backgroundColor: bg,
+        borderRadius: 10,
+        flexDirection: 'row',
+        gap: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        width: '100%',
+        marginBottom: 8,
+      }}
+    >
+      <ShieldCheck color={color} size={18} />
+      <View style={{ flex: 1 }}>
+        <AppText style={{ color, fontSize: 12, fontWeight: '700' }} variant="bodyStrong">
+          {title}
+        </AppText>
+        <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }} variant="caption">
           {message}
         </AppText>
       </View>
@@ -974,14 +1012,29 @@ export function VerificationStatusCard({ title, message, tone }: { title: string
 
 export function RejectionReasonCard({ reason }: { reason: string }) {
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+
   return (
-    <View style={[styles.rejection, { backgroundColor: theme.input, borderColor: theme.destructive }]}>
+    <View
+      style={{
+        alignItems: 'center',
+        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)',
+        borderRadius: 10,
+        flexDirection: 'row',
+        gap: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        width: '100%',
+        marginBottom: 8,
+      }}
+    >
       <X color={theme.destructive} size={18} />
-      <View style={styles.grow}>
-        <AppText color="destructive" variant="bodyStrong">
-          Cần bổ sung
+      <View style={{ flex: 1 }}>
+        <AppText style={{ color: theme.destructive, fontSize: 12, fontWeight: '700' }} variant="bodyStrong">
+          Cần bổ sung / Xác minh lại
         </AppText>
-        <AppText color="mutedForeground" variant="caption">
+        <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }} variant="caption">
           {reason}
         </AppText>
       </View>
@@ -1263,7 +1316,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   processingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     alignItems: 'center',
     gap: 10,
     justifyContent: 'center',
@@ -1318,7 +1375,11 @@ const styles = StyleSheet.create({
     width: 48,
   },
   frameGuide: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     margin: 4,
   },
   corner: {
@@ -1399,7 +1460,11 @@ const styles = StyleSheet.create({
     width: '72%',
   },
   skeletonCornerWrap: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     margin: 4,
   },
   skeletonPrimaryButton: {
@@ -1560,7 +1625,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cameraOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

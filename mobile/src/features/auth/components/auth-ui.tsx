@@ -41,10 +41,10 @@ export function AuthScaffold({
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
-      <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <View style={[styles.glow, styles.topGlow, { backgroundColor: theme.primary }]} />
         <View style={[styles.glow, styles.bottomGlow, { backgroundColor: theme.focusRing }]} />
-        <Svg height="100%" style={StyleSheet.absoluteFillObject} width="100%">
+        <Svg height="100%" style={StyleSheet.absoluteFill} width="100%">
           <Defs>
             <Pattern height="20" id="authDots" patternUnits="userSpaceOnUse" width="20">
               <Circle cx="2" cy="2" fill={theme.mutedForeground} opacity={0.22} r="1.15" />

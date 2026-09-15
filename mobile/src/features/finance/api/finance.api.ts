@@ -11,7 +11,6 @@ export type ApiBankAccount = {
   id: string;
   bankCode: string;
   bankName: string;
-  accountNo?: string;
   accountNoMasked: string;
   currency: string;
   status: string;
@@ -31,11 +30,36 @@ export type ApiContract = {
   id: string;
   contractNumber?: string;
   loanId: string;
+  version?: number;
   amount: string;
   termMonths: number;
   currency: string;
   status: string;
+  signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
   signedAt?: string;
+  signedByUserId?: string | null;
+  documentHash?: string | null;
+  finalizedAt?: string | null;
+  borrowerAcceptance?: {
+    signatureId: string;
+    sourceDocumentId: string;
+    sourceDocumentVersion: number;
+    sourceDocumentHash: string;
+    signedAt: string;
+    verificationMethod: string | null;
+    verificationReference: string | null;
+  } | null;
+  investorAcceptances?: Array<{
+    acceptanceId: string;
+    investmentId: string;
+    investorId: string;
+    displayName: string;
+    amount: number;
+    currency: string;
+    acceptedAt: string;
+    verificationMethod: string;
+    verificationReference: string | null;
+  }>;
   createdAt: string;
 };
 
@@ -50,6 +74,9 @@ export type ApiLoanApplicationContract = {
   generatedAt: string;
   previewFingerprint: string;
   signedAt: string | null;
+  signedByUserId?: string | null;
+  signatureHash?: string | null;
+  signatureReference?: string | null;
   signatureMethod: 'HANDWRITTEN' | 'SMART_CA' | null;
   signedContractVersion?: number | null;
   signedContractHash?: string | null;
@@ -78,8 +105,8 @@ export type ApiSmartCaSigningTransaction = {
 export type ApiLoanApplicationReview = {
   borrower: {
     fullName: string;
-    citizenIdMasked: string;
-    phoneNumber: string;
+    citizenIdMasked?: string;
+    phoneNumber?: string;
   };
   contract: ApiLoanApplicationContract;
   loan: {
@@ -128,7 +155,6 @@ export type ApiOfficialRepaymentSchedule = {
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
 
 export const financeConstraints = {
-  investmentMinimum: 100_000,
   loanMaximum: 2_000_000_000,
   loanMinimum: 1_000_000,
   loanPurposeMinimumLength: 5,
@@ -136,6 +162,14 @@ export const financeConstraints = {
   termMonthsMaximum: 60,
   termMonthsMinimum: 1,
 } as const;
+
+export type ApiInvestmentConstraints = {
+  currency: string;
+  digitsAfterDecimal: number;
+  inMultiplesOf: number;
+  minimum: number;
+  maximum: number;
+};
 
 export function isApiUuid(value: string): boolean {
   if (!value || typeof value !== 'string') return false;
@@ -167,6 +201,11 @@ export type ApiLoanProduct = {
   term: { default: number; min?: number; max?: number };
   termFrequencyType: string;
   interest: { default: number; min?: number; max?: number };
+  applicationConstraints?: {
+    principal: { min: number; max: number; step: number; integer: boolean; currency: string };
+    term: { minMonths: number; maxMonths: number; stepMonths: number };
+    requestedInterestRate: { min: number; max: number; decimalPlaces: number; unit: string; step: number };
+  };
   interestFrequencyType: string;
   amortizationType: string;
   interestType: string;
@@ -213,11 +252,22 @@ export type CreateLoanDraftRequest = {
   loanIntent: string;
   purpose: string;
   requestedInterestRate: number;
+  receivingAccountId?: string;
   previewFingerprint?: string;
+};
+
+export type ApiLoanAiAssessment = {
+  status?: 'NOT_STARTED' | 'RUNNING' | 'COMPLETED' | 'RETRY_REQUIRED' | 'FAILED' | string | null;
+  probabilityOfDefault?: number | null;
+  riskLevel?: string | null;
+  score?: number | null;
+  borrowerDescription?: string | null;
+  assessedAt?: string | null;
 };
 
 export type ApiLoan = {
   id: string;
+  referenceCode?: string | null;
   loanProductId: number;
   loanProductName?: string | null;
   amount: string;
@@ -237,6 +287,7 @@ export type ApiLoan = {
   expectedDisbursementDate?: string | null;
   actualDisbursementDate?: string | null;
   purpose: string;
+  borrowerName?: string | null;
   loanIntent?: string | null;
   status: string;
   createdAt: string;
@@ -245,7 +296,16 @@ export type ApiLoan = {
   approvedAt?: string;
   rejectedAt?: string | null;
   rejectionReason?: string | null;
+  applicationSignatureStatus?: 'PENDING' | 'SIGNED';
+  currentApplicationContractId?: string | null;
+  fundedContractStatus?: 'PENDING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | null;
+  fundedContractSignedAt?: string | null;
   settledAt?: string | null;
+  aiRiskScore?: number | null;
+  aiRiskLevel?: string | null;
+  aiProbabilityOfDefault?: number | null;
+  aiRecommendation?: string | null;
+  aiAssessment?: ApiLoanAiAssessment | null;
   acceptedRepaymentPreview?: {
     totalPrincipal?: number;
     totalInterest?: number;
@@ -257,7 +317,13 @@ export type ApiLoan = {
   } | null;
 };
 
-export type ApiLoanDetail = ApiLoan;
+/** Borrower detail contract intentionally contains only normalized AI data. */
+export type ApiLoanDetail = Omit<
+  ApiLoan,
+  'aiRiskScore' | 'aiRiskLevel' | 'aiProbabilityOfDefault' | 'aiRecommendation'
+> & {
+  aiAssessment?: ApiLoanAiAssessment | null;
+};
 
 export type ApiLoanListPagination = {
   page: number;
@@ -279,6 +345,56 @@ export type ApiInvestment = {
   loan: ApiLoan | null;
   loanId: string;
   status: string;
+  investedPrincipal: number;
+  principalReturned: number;
+  interestReceived: number;
+  totalReceived: number;
+  outstandingPrincipal: number;
+  expectedInterest?: number;
+  fundingDate?: string;
+  disbursementDate?: string | null;
+  maturityDate?: string | null;
+  repayments: ApiInvestorRepayment[];
+  referenceCode?: string;
+  contractStatus?: string;
+  signatureMethod?: string;
+  signedAt?: string;
+  acceptedAt?: string | null;
+  investorAcceptanceId?: string | null;
+  loanOfferId?: string | null;
+  loanOfferVersion?: number | null;
+  loanOfferHash?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type ApiInvestorRepayment = {
+  borrowerRepaymentId: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  fineractRepaymentTransactionId: string | null;
+  feeAmount: number;
+  id: string;
+  interestAmount: number;
+  penaltyAmount: number;
+  principalAmount: number;
+  status: string;
+  totalAmount: number;
+};
+
+export type ApiInvestmentSummary = {
+  totalInvested: number;
+  activePrincipal: number;
+  principalReturned: number;
+  interestEarned: number;
+  totalReceived: number;
+  activeInvestments: number;
+  completedInvestments: number;
+};
+
+export type ApiPaginatedInvestments = {
+  items: ApiInvestment[];
+  pagination: ApiLoanListPagination;
 };
 
 export type ApiPayment = {
@@ -288,6 +404,15 @@ export type ApiPayment = {
   loanId: string | null;
   status: string;
   type: string;
+  completedAt?: string | null;
+  principalAmount?: string | number | null;
+  interestAmount?: string | number | null;
+  feeAmount?: string | number | null;
+  penaltyAmount?: string | number | null;
+  allocationStatus?: string | null;
+  fineractRepaymentTransactionId?: string | null;
+  idempotencyKey?: string | null;
+  financialMovementId?: string | null;
 };
 
 export type ApiNotification = {
@@ -332,11 +457,31 @@ export const financeApi = {
     return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
   },
   borrowerLoanDetail: (loanId: string) => request<ApiLoanDetail>(`/api/v1/borrower/loans/${loanId}`),
-  createInvestment: (loanId: string, amount: number, smartOtp: string) => request<ApiInvestment>('/api/v1/investor/investments', {
-    body: JSON.stringify({ amount, loanId, smartOtp }),
+  createInvestment: (
+    loanId: string,
+    amount: number,
+    smartOtp: string,
+    transactionPin: string,
+    signatureMethod?: string,
+    sourceSavingsAccountId?: string,
+    idempotencyKey?: string,
+  ) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
+    body: JSON.stringify({
+      amount,
+      idempotencyKey,
+      loanId,
+      signatureMethod,
+      smartOtp,
+      transactionPin,
+      sourceSavingsAccountId,
+    }),
     method: 'POST',
   }),
   createLoanDraft: (payload: CreateLoanDraftRequest) => request<ApiLoan>('/api/v1/borrower/loans/draft', {
+    body: JSON.stringify(payload),
+    method: 'POST',
+  }),
+  submitLoanApplication: (payload: CreateLoanDraftRequest) => request<ApiLoan>('/api/v1/borrower/loans', {
     body: JSON.stringify(payload),
     method: 'POST',
   }),
@@ -351,6 +496,7 @@ export const financeApi = {
     method: 'POST',
   }),
   loanApplicationReview: (loanId: string) => request<ApiLoanApplicationReview>(`/api/v1/borrower/loans/${loanId}/review`),
+  investorLoanApplicationReview: (loanId: string) => request<ApiLoanApplicationReview>(`/api/v1/investor/loans/${loanId}/review`),
   supportingDocuments: (loanId: string) => request<ApiLoanSupportingDocument[]>(`/api/v1/borrower/loans/${loanId}/supporting-documents`),
   uploadSupportingDocument: async (
     loanId: string,
@@ -375,6 +521,9 @@ export const financeApi = {
   }),
   getLoanApplicationContract: (loanId: string) => request<ApiLoanApplicationContract>(`/api/v1/borrower/loans/${loanId}/application-contract`),
   loanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/borrower/loans/${loanId}/application-contract/content`, {
+    method: 'GET',
+  }),
+  investorLoanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/application-contract/content`, {
     method: 'GET',
   }),
   createSmartCaSigningTransaction: (loanId: string, contractId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {
@@ -403,13 +552,55 @@ export const financeApi = {
   createContract: (loanId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract`, {
     method: 'POST',
   }),
-  signContract: (loanId: string, transactionId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract/sign`, {
-    body: JSON.stringify({ transactionId }),
+  signContract: (loanId: string, input: {
+    consentAccepted: boolean;
+    signatureMethod: 'HANDWRITTEN' | 'SMART_CA';
+    signatureData?: string;
+    transactionId?: string;
+  }) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/contract/sign`, {
+    body: JSON.stringify(input),
     method: 'POST',
   }),
+  finalContract: (loanId: string) => request<ApiContract>(`/api/v1/borrower/loans/${loanId}/final-contract`),
+  finalContractContent: (loanId: string) => authenticatedRequest(`/api/v1/borrower/loans/${loanId}/final-contract/content`, {
+    method: 'GET',
+  }),
+  investorFinalContract: (loanId: string) => request<ApiContract>(`/api/v1/investor/loans/${loanId}/final-contract`),
+  investorFinalContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/final-contract/content`, {
+    method: 'GET',
+  }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
-  investments: () => request<ApiInvestment[]>('/api/v1/investor/investments'),
-  marketplace: () => request<ApiLoan[]>('/api/v1/investor/loans'),
+  investments: async () => {
+    const res = await request<ApiInvestment[] | ApiPaginatedInvestments>('/api/v1/investor/investments');
+    if (Array.isArray(res)) return res;
+    if (res && Array.isArray((res as any).items)) return (res as any).items as ApiInvestment[];
+    return [];
+  },
+  investmentsPage: (params: { page: number; limit: number; status?: string }) => {
+    const search = new URLSearchParams({
+      page: String(params.page),
+      limit: String(params.limit),
+    });
+    if (params.status) search.set('status', params.status);
+    return request<ApiPaginatedInvestments>(`/api/v1/investor/investments?${search.toString()}`);
+  },
+  investmentSummary: () => request<ApiInvestmentSummary>('/api/v1/investor/investments/summary'),
+  investmentConstraints: () => request<ApiInvestmentConstraints>('/api/v1/investor/constraints'),
+  marketplace: async () => {
+    const res = await request<ApiLoan[] | { items: ApiLoan[] }>('/api/v1/investor/loans');
+    if (Array.isArray(res)) return res;
+    if (res && Array.isArray((res as any).items)) return (res as any).items as ApiLoan[];
+    return [];
+  },
+  marketplacePage: (params: { page: number; limit: number; sortBy: string; sortOrder: 'asc' | 'desc' }) => {
+    const search = new URLSearchParams({
+      page: String(params.page),
+      limit: String(params.limit),
+      sortBy: params.sortBy,
+      sortOrder: params.sortOrder,
+    });
+    return request<ApiPaginatedLoans>(`/api/v1/investor/loans?${search.toString()}`);
+  },
   notifications: () => request<ApiNotification[]>('/api/v1/notifications'),
   markNotificationRead: (id: string) => request<{ count: number }>(`/api/v1/notifications/${id}/read`, {
     method: 'PATCH',
@@ -418,8 +609,8 @@ export const financeApi = {
     method: 'PATCH',
   }),
   payments: () => request<ApiPayment[]>('/api/v1/payments'),
-  requestRepayment: (loanId: string, amount: number, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
-    body: JSON.stringify({ amount, loanId, smartOtp, idempotencyKey }),
+  requestRepayment: (loanId: string, amount: number, transactionPin: string, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ amount, loanId, transactionPin, smartOtp, idempotencyKey }),
     method: 'POST',
   }),
 };
@@ -439,7 +630,16 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
     return () => { active = false; };
   }, [load]);
 
-  useEffect(() => reload(), [reload]);
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    const timeout = setTimeout(() => {
+      cleanup = reload();
+    }, 0);
+    return () => {
+      clearTimeout(timeout);
+      cleanup?.();
+    };
+  }, [reload]);
   return { data, error, loading, reload };
 }
 
@@ -453,18 +653,31 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'BANK_NOT_SUPPORTED') return 'Ngân hàng mô phỏng này chưa được hỗ trợ.';
     if (error.code === 'BANK_SAVINGS_PRODUCT_NOT_FOUND') return 'Tài khoản HD Bank mô phỏng chưa sẵn sàng. Vui lòng thử lại sau.';
     if (error.code === 'BANK_ACCOUNT_ACTIVATION_FAILED' || error.code === 'BANK_ACCOUNT_LINK_FAILED') return 'Không thể liên kết tài khoản ngân hàng mô phỏng. Vui lòng thử lại.';
+    if (error.code === 'SAVINGS_ACCOUNT_NOT_FOUND') return 'Savings account was not found.';
+    if (error.code === 'SAVINGS_ACCOUNT_NOT_ACTIVE') return 'Savings account is not active.';
+    if (error.code === 'INSUFFICIENT_FUNDS') return 'Insufficient available funds for this transaction.';
+    if (error.code === 'INVALID_PAYMENT_SOURCE') return 'The payment source is invalid.';
+    if (error.code === 'FINANCIAL_TRANSFER_PENDING_RECONCILIATION') return 'The transaction is pending reconciliation. Please retry later.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
+    if (error.code === 'LOAN_INTEREST_RATE_OUT_OF_RANGE') return 'Lãi suất yêu cầu không hợp lệ.';
+    if (error.code === 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT') return 'Số tiền vay không nằm trong hạn mức cho phép.';
+    if (error.code === 'LOAN_TERM_INVALID') return 'Kỳ hạn vay không hợp lệ.';
     if (error.code === 'LOAN_DOCUMENT_UNAVAILABLE') return 'The contract document is temporarily unavailable. Please try again.';
     if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
     if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';
     if (error.code === 'SMART_OTP_LOCKED') return 'Smart OTP đang tạm khóa do nhập sai quá nhiều lần.';
+    if (error.code === 'TRANSACTION_PIN_NOT_CONFIGURED') return 'Bạn cần thiết lập Transaction PIN trước khi đầu tư.';
+    if (error.code === 'TRANSACTION_PIN_INVALID') return 'Transaction PIN không hợp lệ.';
+    if (error.code === 'TRANSACTION_PIN_LOCKED') return 'Transaction PIN đang tạm khóa. Vui lòng thử lại sau.';
+    if (error.code === 'INVESTMENT_LIMIT_EXCEEDED') return 'Số tiền đầu tư không nằm trong giới hạn hoặc không đúng bội số cho phép.';
+    if (error.code === 'INVALID_DECIMAL_VALUE') return 'Số tiền đầu tư phải là số nguyên VND hợp lệ.';
     if (error.code === 'CONTRACT_ALREADY_SIGNED') return 'Hợp đồng này đã được ký.';
     if (error.code === 'SIGNATURE_METHOD_INVALID') return 'Phương thức ký không hợp lệ.';
     if (error.code === 'SIGNATURE_UPLOAD_FAILED' || error.code === 'SIGNATURE_CAPTURE_FAILED') return 'Không thể lưu chữ ký. Vui lòng thử lại.';
-    if (error.status >= 400) return 'The request could not be completed. Please check the details and try again.';
     if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     if (error.status === 403) return 'Tài khoản không có quyền xem dữ liệu này.';
+    if (error.status >= 400) return 'Không thể xử lý yêu cầu. Vui lòng kiểm tra lại thông tin và thử lại.';
     if (error.status === 0) return 'Chưa cấu hình địa chỉ API cho ứng dụng.';
   }
   return 'Không thể kết nối máy chủ. Vui lòng thử lại.';

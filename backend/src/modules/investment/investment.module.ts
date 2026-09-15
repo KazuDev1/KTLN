@@ -2,14 +2,23 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { DatabaseModule } from '@infra/database/database.module';
 import { Investment, InvestmentSchema } from './schemas/investment.schema';
+import {
+  InvestorAcceptance,
+  InvestorAcceptanceSchema,
+} from './schemas/investor-acceptance.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { LoanModule } from '@modules/loan/loan.module';
+import { ContractModule } from '@modules/contract/contract.module';
 import { Loan, LoanSchema } from '../loan/schemas/loan.schema';
+import { Contract, ContractSchema } from '@modules/contract/schemas/contract.schema';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
+import { Payment, PaymentSchema } from '@modules/payment/schemas/payment.schema';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { InvestmentController } from './investment.controller';
 import { InvestmentStaffController } from './investment-staff.controller';
 import { InvestmentService } from './investment.service';
+import { BankingModule } from '@modules/banking/banking.module';
+import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 import {
   AuditLog,
   AuditLogSchema,
@@ -20,14 +29,20 @@ import {
   exports: [InvestmentService],
   imports: [
     AuthModule,
+    BankingModule,
     DatabaseModule,
+    ContractModule,
+    FinancialMovementModule,
     FineractModule,
     LoanModule,
     MongooseModule.forFeature([
       { name: Investment.name, schema: InvestmentSchema },
+      { name: InvestorAcceptance.name, schema: InvestorAcceptanceSchema },
+      { name: Contract.name, schema: ContractSchema },
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: Loan.name, schema: LoanSchema },
       { name: User.name, schema: UserSchema },
+      { name: Payment.name, schema: PaymentSchema },
     ]),
   ],
   providers: [InvestmentService],

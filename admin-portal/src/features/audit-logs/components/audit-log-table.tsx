@@ -108,7 +108,6 @@ export function AuditLogTable() {
   }, [accessToken, page, search, action, targetType, result, fromDate, toDate, t]);
 
   useEffect(() => {
-    // The request synchronizes this page with the current data.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);

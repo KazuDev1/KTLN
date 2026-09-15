@@ -143,7 +143,6 @@ export function SettingsLayout() {
         </main>
       </div>
 
-      {/* Discard Confirmation Dialog */}
       <Dialog open={pendingSectionChange !== null} onOpenChange={(open) => { if (!open) setPendingSectionChange(null); }}>
         <DialogContent>
           <DialogTitle>{t("resetTitle")}</DialogTitle>

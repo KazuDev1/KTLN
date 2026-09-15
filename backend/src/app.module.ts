@@ -7,6 +7,8 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@common/guards/permissions.guard';
 import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
+import { SecurityRateLimitGuard } from '@common/security/security-rate-limit.guard';
+import { SecurityRateLimitModule } from '@common/security/security-rate-limit.module';
 import {
   appConfig,
   authConfig,
@@ -35,6 +37,7 @@ import { BankingModule } from '@modules/banking/banking.module';
 import { StaffModule } from '@modules/staff/staff.module';
 import { AuditLogModule } from '@modules/audit-log/audit-log.module';
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
+import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 
 @Module({
   imports: [
@@ -61,6 +64,7 @@ import { SystemSettingsModule } from '@modules/system-settings/system-settings.m
       }),
     }),
     LoggerModule,
+    SecurityRateLimitModule,
     HealthModule,
     UsersModule,
     AuthModule,
@@ -79,11 +83,16 @@ import { SystemSettingsModule } from '@modules/system-settings/system-settings.m
     StaffModule,
     AuditLogModule,
     SystemSettingsModule,
+    FinancialMovementModule,
   ],
   providers: [
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: SecurityRateLimitGuard,
     },
     {
       provide: APP_GUARD,

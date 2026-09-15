@@ -1,13 +1,21 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
 
 import en from '@/i18n/locales/en.json';
 import vi from '@/i18n/locales/vi.json';
-import { Locale, TranslationKey } from '@/i18n/types';
+import { Locale, supportedLocales, TranslationKey } from '@/i18n/types';
 
 const translations = {
   en,
   vi,
 } as const;
+
+const LOCALE_STORAGE_KEY = 'p2p_locale';
+const MISSING_TRANSLATION_FALLBACK = '—';
+
+function isSupportedLocale(value: string | null): value is Locale {
+  return value !== null && (supportedLocales as readonly string[]).includes(value);
+}
 
 function getTranslationValue(translationsForLocale: unknown, key: TranslationKey): string | undefined {
   let value: unknown = translationsForLocale;
@@ -23,21 +31,47 @@ function getTranslationValue(translationsForLocale: unknown, key: TranslationKey
 type I18nContextValue = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
-  t: (key: TranslationKey) => string;
+  t: (key: TranslationKey, values?: Record<string, string | number>) => string;
 };
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>('vi');
+  const [locale, setLocaleState] = useState<Locale>('vi');
+
+  useEffect(() => {
+    let mounted = true;
+
+    void SecureStore.getItemAsync(LOCALE_STORAGE_KEY)
+      .then((storedLocale) => {
+        if (mounted && isSupportedLocale(storedLocale)) {
+          setLocaleState(storedLocale);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const setLocale = useCallback((nextLocale: Locale) => {
+    setLocaleState(nextLocale);
+    void SecureStore.setItemAsync(LOCALE_STORAGE_KEY, nextLocale).catch(() => undefined);
+  }, []);
 
   const value = useMemo<I18nContextValue>(
     () => ({
       locale,
       setLocale,
-      t: (key) => getTranslationValue(translations[locale], key)
-        ?? getTranslationValue(translations.en, key)
-        ?? key,
+      t: (key, values) => {
+        const template = getTranslationValue(translations[locale], key)
+          ?? getTranslationValue(translations.en, key)
+          ?? MISSING_TRANSLATION_FALLBACK;
+        return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+          values?.[name] === undefined ? `{{${name}}}` : String(values[name]),
+        );
+      },
     }),
     [locale],
   );

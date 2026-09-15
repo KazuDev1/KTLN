@@ -104,8 +104,12 @@ describe('ID Generator Utility (Phase 1 & 2)', () => {
       expect(isEntityIdentifier(legacyUuid, 'loan', 'LN')).toBe(true);
 
       // Wrong prefix should fail canonical check unless legacy UUID
-      expect(isEntityIdentifier('usr_01j7x8k2m9p4q5r6s7t8u9v0w1', 'loan', 'LN')).toBe(false);
-      expect(isEntityIdentifier('invalid-random-string', 'loan', 'LN')).toBe(false);
+      expect(
+        isEntityIdentifier('usr_01j7x8k2m9p4q5r6s7t8u9v0w1', 'loan', 'LN'),
+      ).toBe(false);
+      expect(isEntityIdentifier('invalid-random-string', 'loan', 'LN')).toBe(
+        false,
+      );
     });
   });
 });

@@ -30,6 +30,8 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   USER_MANAGE: 'Manage roles and account status',
   FINANCIAL_DATA_READ: 'View Fineract financial data',
   SYSTEM_CONFIG_MANAGE: 'Manage storage and system audit configuration',
+  DISBURSEMENT_APPROVE: 'Approve manual loan disbursements',
+  DISBURSEMENT_RETRY: 'Retry failed loan disbursements',
 };
 
 @Injectable()

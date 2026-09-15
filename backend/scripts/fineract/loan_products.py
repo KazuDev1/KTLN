@@ -15,15 +15,15 @@ LOAN_PRODUCTS = [
         "description": "Flexible personal consumer loan for P2P lending",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 1,
+        "inMultiplesOf": 100000,
         
         "principal": 20000000,
-        "minPrincipal": 100000,
+        "minPrincipal": 1000000,
         "maxPrincipal": 100000000,
         
         "numberOfRepayments": 12,
         "minNumberOfRepayments": 3,
-        "maxNumberOfRepayments": 60,
+        "maxNumberOfRepayments": 36,
         "repaymentEvery": 1,
         "repaymentFrequencyType": 2, # MONTHS
         
@@ -55,7 +55,7 @@ LOAN_PRODUCTS = [
         "description": "Unsecured salary-based personal loan",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 1,
+        "inMultiplesOf": 100000,
         
         "principal": 30000000,
         "minPrincipal": 5000000,
@@ -63,7 +63,7 @@ LOAN_PRODUCTS = [
         
         "numberOfRepayments": 12,
         "minNumberOfRepayments": 3,
-        "maxNumberOfRepayments": 84,
+        "maxNumberOfRepayments": 60,
         "repaymentEvery": 1,
         "repaymentFrequencyType": 2,
         
@@ -92,15 +92,15 @@ LOAN_PRODUCTS = [
         "description": "Long-term housing purchase / construction / renovation loan",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 1,
+        "inMultiplesOf": 100000,
         
-        "principal": 500000000,
-        "minPrincipal": 100000000,
-        "maxPrincipal": 5000000000,
+        "principal": 300000000,
+        "minPrincipal": 50000000,
+        "maxPrincipal": 1000000000,
         
         "numberOfRepayments": 60,
         "minNumberOfRepayments": 12,
-        "maxNumberOfRepayments": 360,
+        "maxNumberOfRepayments": 120,
         "repaymentEvery": 1,
         "repaymentFrequencyType": 2,
         
@@ -129,15 +129,15 @@ LOAN_PRODUCTS = [
         "description": "Vehicle purchase financing",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 1,
+        "inMultiplesOf": 100000,
         
         "principal": 300000000,
         "minPrincipal": 50000000,
-        "maxPrincipal": 3000000000,
+        "maxPrincipal": 1500000000,
         
         "numberOfRepayments": 36,
         "minNumberOfRepayments": 6,
-        "maxNumberOfRepayments": 96,
+        "maxNumberOfRepayments": 84,
         "repaymentEvery": 1,
         "repaymentFrequencyType": 2,
         
@@ -166,7 +166,7 @@ LOAN_PRODUCTS = [
         "description": "Small business financing via P2P marketplace",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 1,
+        "inMultiplesOf": 100000,
         
         "principal": 100000000,
         "minPrincipal": 20000000,
@@ -180,7 +180,7 @@ LOAN_PRODUCTS = [
         
         "interestRatePerPeriod": 2.0,
         "minInterestRatePerPeriod": 0.8,
-        "maxInterestRatePerPeriod": 4.0,
+        "maxInterestRatePerPeriod": 3.0,
         "interestRateFrequencyType": 2,
         "interestType": 0,
         "interestCalculationPeriodType": 1,

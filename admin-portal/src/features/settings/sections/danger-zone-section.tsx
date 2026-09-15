@@ -121,7 +121,6 @@ export function DangerZoneSection() {
         </div>
       </SectionCard>
 
-      {/* Confirmation Dialogs */}
       <Dialog open={showRestoreModal} onOpenChange={setShowRestoreModal}>
         <DialogContent>
           <DialogTitle>{t("resetTitle")}</DialogTitle>

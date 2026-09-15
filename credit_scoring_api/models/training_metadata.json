@@ -13,7 +13,7 @@
   },
   "train_samples": 25343,
   "test_samples": 6336,
-  "elapsed_seconds": 1.2380866999992577,
-  "trained_at_utc": "2026-08-16T06:46:14.979095+00:00",
+  "elapsed_seconds": 25.432101599988528,
+  "trained_at_utc": "2026-08-29T14:09:26.138664+00:00",
   "dataset_sha256": "ce3c6d2167717bf1627d1c0c81cbccd28323cd4aa7b96d542599366d5ff6aac8"
 }

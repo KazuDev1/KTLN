@@ -45,6 +45,36 @@ export class Payment extends PublicDocument {
   @Prop({ default: null, type: String })
   investmentId!: string | null;
 
+  @Prop({ default: null, index: true, type: String })
+  borrowerRepaymentId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  fineractRepaymentTransactionId!: string | null;
+
+  @Prop({ default: null, type: String })
+  sourceSavingsAccountId!: string | null;
+
+  @Prop({ default: null, type: String })
+  sourceSettlementAccountId!: string | null;
+
+  @Prop({ default: null, type: String })
+  destinationInvestorSavingsAccountId!: string | null;
+
+  @Prop({ default: null, type: String })
+  providerTransactionId!: string | null;
+
+  @Prop({ default: null, index: true, type: String, unique: true, sparse: true })
+  idempotencyKey!: string | null;
+
+  // Preserves the client intent separately from the scoped provider reference.
+  // A globally unique client key lets us reject a retry whose money metadata
+  // differs instead of accidentally replaying it against another repayment.
+  @Prop({ default: null, index: true, type: String, unique: true, sparse: true })
+  clientIdempotencyKey!: string | null;
+
+  @Prop({ default: null, type: String })
+  financialMovementId!: string | null;
+
   @Prop({ enum: PAYMENT_TYPES, required: true, type: String })
   type!: PaymentType;
 
@@ -68,6 +98,9 @@ export class Payment extends PublicDocument {
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
   penaltyAmount!: Types.Decimal128 | null;
 
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  feeAmount!: Types.Decimal128 | null;
+
   @Prop({ type: String })
   externalReference!: string | null;
 
@@ -79,6 +112,12 @@ export class Payment extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   completedAt!: Date | null;
+
+  @Prop({ default: null, index: true, type: String })
+  allocationStatus!: string | null;
+
+  @Prop({ default: null, type: Date })
+  allocationCompletedAt!: Date | null;
 }
 export const PaymentSchema = configureSchema(
   SchemaFactory.createForClass(Payment),

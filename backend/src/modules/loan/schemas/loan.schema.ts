@@ -15,6 +15,34 @@ import {
   type AiLoanIntent,
 } from '../loan-risk-prediction.constants';
 import type { AiInputDiagnostic, LoanAiInputSnapshot } from '../loan-ai-input';
+import {
+  LOAN_DECISION_MODES,
+  LOAN_DECISION_OUTCOMES,
+  LOAN_DECISION_SOURCES,
+  type LoanDecisionMode,
+  type LoanDecisionOutcome,
+  type LoanDecisionSource,
+} from '../loan-decision.policy';
+import {
+  DISBURSEMENT_APPROVAL_STATUSES,
+  DISBURSEMENT_DECISION_MODES,
+  DISBURSEMENT_STATUSES,
+  type DisbursementApprovalStatus,
+  type DisbursementDecisionMode,
+  type DisbursementStatus,
+} from '../loan-disbursement.policy';
+
+/** Statuses for which a final application fingerprint remains idempotent. */
+export const LOAN_ACTIVE_APPLICATION_STATUSES = [
+  'DRAFT',
+  'SUBMITTED',
+  'CREDIT_ASSESSMENT',
+  'APPROVED',
+  'FUNDING',
+  'FUNDED',
+  'ACTIVE',
+  'OVERDUE',
+] as const;
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
@@ -46,6 +74,13 @@ export class Loan extends PublicDocument {
     type: SchemaTypes.Decimal128,
   })
   fundedAmount!: Types.Decimal128;
+
+  /** Funding allocations claimed in Mongo before the external transfer settles. */
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
+  reservedFundingAmount!: Types.Decimal128;
 
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   outstandingPrincipal!: Types.Decimal128;
@@ -153,6 +188,99 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   rejectionReason!: string | null;
 
+  /** Immutable operational decision snapshot, separate from Loan.status. */
+  @Prop({ default: null, enum: LOAN_DECISION_MODES, type: String })
+  decisionMode!: LoanDecisionMode | null;
+
+  @Prop({ default: 'PENDING', enum: LOAN_DECISION_OUTCOMES, type: String })
+  decisionOutcome!: LoanDecisionOutcome;
+
+  @Prop({ default: null, enum: LOAN_DECISION_SOURCES, type: String })
+  decisionSource!: LoanDecisionSource | null;
+
+  @Prop({ default: [], type: [String] })
+  decisionReasons!: string[];
+
+  @Prop({ default: null, type: String })
+  decisionPolicyVersion!: string | null;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  decisionPolicySnapshot!: Record<string, unknown> | null;
+
+  @Prop({ default: null, type: Date })
+  decisionEvaluatedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  decisionDecidedAt!: Date | null;
+
+  @Prop({ default: false, index: true, type: Boolean })
+  requiresHumanDecision!: boolean;
+
+  /** Operational disbursement decision; intentionally separate from credit decision fields. */
+  @Prop({ default: null, enum: DISBURSEMENT_DECISION_MODES, type: String })
+  disbursementDecisionMode!: DisbursementDecisionMode | null;
+
+  @Prop({
+    default: null,
+    enum: DISBURSEMENT_APPROVAL_STATUSES,
+    type: String,
+  })
+  disbursementApprovalStatus!: DisbursementApprovalStatus | null;
+
+  @Prop({ default: null, enum: DISBURSEMENT_STATUSES, index: true, type: String })
+  disbursementStatus!: DisbursementStatus | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  disbursementThresholdSnapshot!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: String })
+  disbursementPolicyVersion!: string | null;
+
+  @Prop({ default: null, type: String })
+  disbursementApprovedBy!: string | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementApprovedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementAutoApprovedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementDecisionEvaluatedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementStartedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  disbursedAt!: Date | null;
+
+  /** Safe category/code only; provider error details never enter this field. */
+  @Prop({ default: null, type: String })
+  disbursementFailureCode!: string | null;
+
+  @Prop({ default: null, type: Date })
+  disbursementLastAttemptAt!: Date | null;
+
+  @Prop({
+    default: null,
+    enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'RECONCILIATION_REQUIRED'],
+    index: true,
+    type: String,
+  })
+  fundedOrchestrationStatus!: string | null;
+
+  @Prop({ default: null, type: String })
+  fundedOrchestrationStep!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fundedOrchestrationAttemptAt!: Date | null;
+
+  @Prop({ default: 0, type: Number })
+  fundedOrchestrationRetryCount!: number;
+
+  @Prop({ default: null, type: String })
+  fundedOrchestrationFailureCode!: string | null;
+
   @Prop({ default: null, type: Date })
   settledAt!: Date | null;
 
@@ -186,7 +314,6 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   currency!: string | null;
 
-  // AI Credit Scoring Fields
   @Prop({ default: null, type: Number })
   aiRiskScore!: number | null;
 
@@ -232,7 +359,6 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: SchemaTypes.Mixed })
   acceptedRepaymentPreview!: Record<string, unknown> | null;
 
-  // Fineract Mapping
   @Prop({ default: null, type: String })
   fineractLoanId!: string | null;
 
@@ -253,6 +379,12 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   fineractDisbursementAttemptAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  fineractPayoutStatus!: string | null;
+
+  @Prop({ default: null, type: Date })
+  fineractPayoutAttemptAt!: Date | null;
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
@@ -275,7 +407,7 @@ LoanSchema.index(
     // with the same terms and therefore the same preview fingerprint.
     partialFilterExpression: {
       draftCreationFingerprint: { $type: 'string' },
-      status: { $in: ['DRAFT', 'SUBMITTED'] },
+      status: { $in: LOAN_ACTIVE_APPLICATION_STATUSES },
     },
     unique: true,
   },

@@ -46,7 +46,6 @@ export function BrandPanel() {
       <div className="absolute bottom-24 right-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
 
       <div className="relative flex flex-col w-full justify-between gap-[clamp(16px,2.5vh,28px)]">
-        {/* Brand logo & name */}
         <div className="relative flex items-center gap-3">
           <div className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.08] shadow-[0_14px_44px_rgba(8,47,73,0.32)] backdrop-blur-xl">
             <div className="absolute inset-x-1 top-1 h-3 rounded-full bg-white/20 blur-sm" />
@@ -60,7 +59,6 @@ export function BrandPanel() {
           </div>
         </div>
 
-        {/* Hero Content */}
         <div className="relative flex items-center py-1">
           <div className="w-full space-y-[clamp(16px,2.8vh,32px)]">
             <div className="space-y-[clamp(8px,1.2vh,14px)]">
@@ -101,7 +99,6 @@ export function BrandPanel() {
           </div>
         </div>
 
-        {/* Status Bar */}
         <div className="relative flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.055] px-5 py-3 text-[12px] lg:text-xs text-slate-300 shadow-[0_14px_44px_rgba(2,8,23,0.22)] backdrop-blur-xl">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_18px_rgba(167,139,250,0.85)]" />

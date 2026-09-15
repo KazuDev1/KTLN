@@ -11,6 +11,7 @@ import { Roles } from '@common/decorators/roles.decorator';
 import { P2pRole } from '@common/constants/role.constant';
 import { SignLoanApplicationContractDto } from './dto/sign-loan-application-contract.dto';
 import { CreateSmartCaSigningTransactionDto } from './dto/create-smart-ca-signing-transaction.dto';
+import { SignFundedContractDto } from './dto/sign-funded-contract.dto';
 
 @ApiBearerAuth()
 @ApiTags('Contracts')
@@ -19,7 +20,8 @@ export class ContractController {
   constructor(private readonly service: ContractService) {}
 
   private assertLoanId(loanId: string) {
-    if (!isEntityIdentifier(loanId, 'loan', 'LN')) throw new AppException(ErrorCode.INVALID_LOAN_ID);
+    if (!isEntityIdentifier(loanId, 'loan', 'LN'))
+      throw new AppException(ErrorCode.INVALID_LOAN_ID);
   }
 
   @Get('contracts')
@@ -161,14 +163,40 @@ export class ContractController {
     return this.service.getByLoan(user.id, loanId);
   }
 
+  @Get(':loanId/final-contract')
+  @Roles(P2pRole.BORROWER)
+  finalContract(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+  ) {
+    this.assertLoanId(loanId);
+    return this.service.getByLoan(user.id, loanId);
+  }
+
+  @Get(':loanId/final-contract/content')
+  @Roles(P2pRole.BORROWER)
+  async finalContractContent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+    @Res() res: Response,
+  ) {
+    this.assertLoanId(loanId);
+    const document = await this.service.streamFinalContractForBorrower(user.id, loanId);
+    res.setHeader('Content-Type', document.contentType);
+    res.setHeader('Content-Length', document.body.byteLength);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', 'inline');
+    res.end(Buffer.from(document.body));
+  }
+
   @Post(':loanId/contract/sign')
   @Roles(P2pRole.BORROWER)
   sign(
     @CurrentUser() user: AuthenticatedUser,
     @Param('loanId') loanId: string,
-    @Body('transactionId') transactionId: string,
+    @Body() input: SignFundedContractDto,
   ) {
     this.assertLoanId(loanId);
-    return this.service.signContract(user.id, loanId, transactionId);
+    return this.service.signContract(user.id, loanId, input);
   }
 }

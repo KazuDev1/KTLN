@@ -17,21 +17,23 @@ export const HUMAN_SAFE_UPPER = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
  */
 export function encodeCrockfordBase32(buffer: Buffer): string {
   if (buffer.length !== 16) {
-    throw new Error('Buffer must be exactly 16 bytes for Crockford Base32 128-bit encoding');
+    throw new Error(
+      'Buffer must be exactly 16 bytes for Crockford Base32 128-bit encoding',
+    );
   }
 
   // 128 bits = 25 * 5 bits + 3 bits = 26 Base32 characters (130 bits total, 2 bits zero padding at MSB)
   let str = '';
-  
+
   // Char 0: top 3 bits of byte 0
   str += CROCKFORD_BASE32_LOWER[(buffer[0] >> 5) & 0x07];
   // Char 1: bottom 5 bits of byte 0
   str += CROCKFORD_BASE32_LOWER[buffer[0] & 0x1f];
-  
+
   // Bytes 1..15 are 15 bytes = 120 bits = 24 characters of 5 bits each
   let bitBuffer = 0;
   let bitCount = 0;
-  
+
   for (let i = 1; i < 16; i++) {
     bitBuffer = (bitBuffer << 8) | buffer[i];
     bitCount += 8;
@@ -55,9 +57,14 @@ export function encodeCrockfordBase32(buffer: Buffer): string {
  * - Distributed safety: p < 10^-18 collision risk without centralized locks.
  * - Lowercase & URL-safe.
  */
-export function generateCanonicalId(prefix: string, timestamp = Date.now()): string {
+export function generateCanonicalId(
+  prefix: string,
+  timestamp = Date.now(),
+): string {
   if (!prefix || !/^[a-z][a-z0-9]{1,7}$/.test(prefix)) {
-    throw new Error(`Invalid entity prefix: "${prefix}". Prefix must be 2-8 lowercase alphanumeric chars starting with a letter.`);
+    throw new Error(
+      `Invalid entity prefix: "${prefix}". Prefix must be 2-8 lowercase alphanumeric chars starting with a letter.`,
+    );
   }
 
   const timeBuf = Buffer.alloc(6);
@@ -80,9 +87,14 @@ export function generateCanonicalId(prefix: string, timestamp = Date.now()): str
  * - For 1,000 creations/day: p < 0.056%.
  * - With atomic retry loop: p < 10^-12.
  */
-export function generateReferenceCode(prefix: string, date = new Date()): string {
+export function generateReferenceCode(
+  prefix: string,
+  date = new Date(),
+): string {
   if (!prefix || !/^[A-Z]{2,4}$/.test(prefix)) {
-    throw new Error(`Invalid reference prefix: "${prefix}". Reference prefix must be 2-4 uppercase letters.`);
+    throw new Error(
+      `Invalid reference prefix: "${prefix}". Reference prefix must be 2-4 uppercase letters.`,
+    );
   }
 
   const yy = String(date.getFullYear()).slice(-2);
@@ -101,7 +113,10 @@ export function generateReferenceCode(prefix: string, date = new Date()): string
 /**
  * Checks if a string is a valid Canonical TypeID.
  */
-export function isCanonicalId(value: unknown, expectedPrefix?: string): boolean {
+export function isCanonicalId(
+  value: unknown,
+  expectedPrefix?: string,
+): boolean {
   if (typeof value !== 'string') return false;
   if (expectedPrefix) {
     const regex = new RegExp(`^${expectedPrefix}_[0-9a-z]{26}$`);
@@ -113,7 +128,10 @@ export function isCanonicalId(value: unknown, expectedPrefix?: string): boolean 
 /**
  * Checks if a string is a valid Business Reference Code.
  */
-export function isReferenceCode(value: unknown, expectedPrefix?: string): boolean {
+export function isReferenceCode(
+  value: unknown,
+  expectedPrefix?: string,
+): boolean {
   if (typeof value !== 'string') return false;
   if (expectedPrefix) {
     const regex = new RegExp(`^${expectedPrefix}-\\d{6}-[0-9A-Z]{6}$`);
@@ -127,7 +145,9 @@ export function isReferenceCode(value: unknown, expectedPrefix?: string): boolea
  */
 export function isLegacyUuid(value: unknown): boolean {
   if (typeof value !== 'string') return false;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
 }
 
 /**

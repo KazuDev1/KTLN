@@ -6,10 +6,23 @@ import type {
   LoanReviewSummary,
 } from "../types";
 
+export interface LoanRiskSettings {
+  autoApprovalThreshold: number;
+  autoApprovalEnabled?: boolean;
+  assistedReviewThreshold?: number | null;
+  maxAutoApprovalAmount?: number | null;
+}
+
+export interface LoanDisbursementSettings {
+  autoDisbursementEnabled: boolean;
+  autoDisbursementThreshold: number;
+}
+
 export interface LoanReviewQuery {
   page?: number;
   limit?: number;
   status?: string;
+  reviewScope?: "ALL" | "NEEDS_REVIEW" | "AUTO" | "ASSISTED" | "MANUAL";
   search?: string;
   aiRiskLevel?: string;
   creditRating?: string;
@@ -43,6 +56,48 @@ export function getLoanReviewSummary(token: string) {
   });
 }
 
+export function getLoanRiskSettings(token: string) {
+  return apiRequest<{ value: LoanRiskSettings }>(
+    "/api/v1/staff/settings/loan-risk",
+    { accessToken: token },
+  );
+}
+
+export function saveLoanRiskSettings(
+  token: string,
+  value: LoanRiskSettings,
+) {
+  return apiRequest<{ value: LoanRiskSettings; autoApprovedCount: number }>(
+    "/api/v1/staff/loans/auto-approval-settings",
+    {
+      method: "PUT",
+      accessToken: token,
+      body: JSON.stringify({ value }),
+    },
+  );
+}
+
+export function getLoanDisbursementSettings(token: string) {
+  return apiRequest<{ value: LoanDisbursementSettings }>(
+    "/api/v1/staff/settings/disbursement",
+    { accessToken: token },
+  );
+}
+
+export function saveLoanDisbursementSettings(
+  token: string,
+  value: LoanDisbursementSettings,
+) {
+  return apiRequest<{ value: LoanDisbursementSettings }>(
+    "/api/v1/staff/settings/disbursement",
+    {
+      method: "PUT",
+      accessToken: token,
+      body: JSON.stringify({ value }),
+    },
+  );
+}
+
 export function requestLoanRiskAssessment(token: string, id: string) {
   return apiRequest<LoanReviewDetail>(
     `/api/v1/staff/loans/${encodeURIComponent(id)}/risk-assessment`,
@@ -73,4 +128,25 @@ export function openLoanFunding(token: string, id: string) {
     method: "POST",
     accessToken: token,
   });
+}
+
+export function approveLoanDisbursement(token: string, id: string) {
+  return apiRequest<LoanReviewItem>(
+    `/api/v1/staff/loans/${encodeURIComponent(id)}/approve-disbursement`,
+    { method: "POST", accessToken: token },
+  );
+}
+
+export function retryLoanDisbursement(token: string, id: string) {
+  return apiRequest<LoanReviewItem>(
+    `/api/v1/staff/loans/${encodeURIComponent(id)}/retry-disbursement`,
+    { method: "POST", accessToken: token },
+  );
+}
+
+export function orchestrateFundedLoan(token: string, id: string) {
+  return apiRequest<LoanReviewItem>(
+    `/api/v1/staff/investments/loans/${encodeURIComponent(id)}/financial-orchestration`,
+    { method: "POST", accessToken: token },
+  );
 }

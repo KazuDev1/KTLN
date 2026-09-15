@@ -64,7 +64,6 @@ export function EkycReviewDetail() {
   }, [accessToken, params.id, t]);
 
   useEffect(() => {
-    // Detail data is refreshed when the authenticated reviewer or record changes.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);

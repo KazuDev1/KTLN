@@ -1,37 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { CreditCard, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react-native';
+import { CreditCard, Eye, EyeOff, Info } from 'lucide-react-native';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { apiErrorMessage, financeApi, useFinanceResource, type ApiBankAccount } from '@/features/finance/api/finance.api';
+import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
-import { iconSizes, typography } from '@/theme/tokens';
-
-const SKELETON_ACCOUNT: ApiBankAccount = {
-  id: 'skeleton',
-  bankCode: 'HDBANK',
-  bankName: 'HDBank',
-  accountNo: '00000018',
-  accountNoMasked: '00000018',
-  currency: 'VND',
-  status: 'ACTIVE',
-  isDefault: true,
-  availableBalance: 0,
-  simulated: true,
-};
+import { typography } from '@/theme/tokens';
 
 function accountStatusLabel(status: string, activeLabel: string) {
   return status.toUpperCase() === 'ACTIVE' ? activeLabel : status;
-}
-
-function formatAvailableBalance(value: number) {
-  return `${new Intl.NumberFormat('vi-VN').format(Math.abs(value))} ₫`;
 }
 
 function AccountRow({
@@ -103,13 +87,13 @@ function AccountRow({
   );
 }
 
-function getUnmaskedAccountNo(account: ApiBankAccount): string {
-  const raw = account.accountNo || account.accountNoMasked || '';
+function getMaskedAccountNo(account: ApiBankAccount): string {
+  const raw = account.accountNoMasked || '';
   const cleaned = raw.replace(/^[•*\s]+/, '').trim();
-  if (cleaned.length > 0) {
-    return cleaned.length < 8 && !cleaned.startsWith('DEV-') ? cleaned.padStart(8, '0') : cleaned;
+  if (raw.length > 0) {
+    return raw;
   }
-  return raw || '00000018';
+  return raw || '—';
 }
 
 function LinkedAccountCard({
@@ -126,10 +110,10 @@ function LinkedAccountCard({
   pulseAnim?: Animated.Value;
 }) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const statusLabel = accountStatusLabel(account.status, t('banking.active'));
   const isAccountActive = account.status.toUpperCase() === 'ACTIVE';
-  const accountDisplayNo = getUnmaskedAccountNo(account);
+  const accountDisplayNo = getMaskedAccountNo(account);
 
   const rows = [
     { label: t('banking.bank'), value: account.bankName },
@@ -142,7 +126,6 @@ function LinkedAccountCard({
 
   return (
     <View style={{ width: '100%', gap: 12 }}>
-      {/* Card 1: Thẻ ngân hàng liên kết & Số dư */}
       <View
         style={{
           backgroundColor: theme.input,
@@ -155,7 +138,6 @@ function LinkedAccountCard({
           width: '100%',
         }}
       >
-        {/* Card Header Row */}
         <View
           style={{
             alignItems: 'center',
@@ -197,7 +179,6 @@ function LinkedAccountCard({
             </View>
           </View>
 
-          {/* Badge: Trạng thái */}
           {isLoading ? (
             <Animated.View
               style={{
@@ -244,10 +225,8 @@ function LinkedAccountCard({
           )}
         </View>
 
-        {/* Solid Separator */}
         <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
 
-        {/* Available Balance Box */}
         <View
           style={{
             backgroundColor: `${theme.primary}0D`,
@@ -283,13 +262,17 @@ function LinkedAccountCard({
               }}
             />
           ) : (
-            <AppText style={{ color: theme.primary, fontSize: 26, fontWeight: '800' }}>
-              {showBalance ? formatAvailableBalance(account.availableBalance) : '•••••• ₫'}
+            <AppText
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              numberOfLines={1}
+              style={{ color: theme.primary, fontSize: 24, fontWeight: '800', lineHeight: 30 }}
+            >
+              {showBalance ? formatVnd(account.availableBalance, locale) : '•••••• ₫'}
             </AppText>
           )}
         </View>
 
-        {/* Account Quick Specs */}
         <View style={{ gap: 8 }}>
           <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
             <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
@@ -323,7 +306,6 @@ function LinkedAccountCard({
         </View>
       </View>
 
-      {/* Card 2: Thông tin chi tiết tài khoản */}
       <View
         style={{
           backgroundColor: theme.input,
@@ -336,7 +318,6 @@ function LinkedAccountCard({
           width: '100%',
         }}
       >
-        {/* Header Row */}
         <View
           style={{
             alignItems: 'center',
@@ -367,10 +348,8 @@ function LinkedAccountCard({
           </View>
         </View>
 
-        {/* Solid Separator */}
         <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 4 }} />
 
-        {/* Data Table Rows */}
         {rows.map((row, index) => (
           <AccountRow
             isLoading={isLoading}
@@ -398,7 +377,7 @@ export function LinkedBankAccountScreen() {
   const linkedAccounts = accounts.data?.accounts ?? [];
   const bank = banks.data?.find((item) => item.available);
 
-  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0.3));
 
   useEffect(() => {
     const pulse = Animated.loop(
@@ -440,7 +419,6 @@ export function LinkedBankAccountScreen() {
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar style="light" />
 
-      {/* Gradient Header - Matching Hồ sơ cá nhân Header */}
       <GradientHeader
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
         subtitle={t('banking.subtitle')}
@@ -459,18 +437,8 @@ export function LinkedBankAccountScreen() {
         <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
           {hasError ? <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} /> : null}
 
-          {/* Skeleton State when loading */}
-          {isDataLoading && !hasError ? (
-            <LinkedAccountCard
-              account={SKELETON_ACCOUNT}
-              isLoading={true}
-              onToggleBalance={() => setShowBalance((value) => !value)}
-              pulseAnim={pulseAnim}
-              showBalance={showBalance}
-            />
-          ) : null}
+          {isDataLoading && !hasError ? <LoadingState /> : null}
 
-          {/* Empty State Card */}
           {!isDataLoading && !hasError && linkedAccounts.length === 0 ? (
             <View
               style={{
@@ -515,7 +483,6 @@ export function LinkedBankAccountScreen() {
             </View>
           ) : null}
 
-          {/* Linked Bank Cards */}
           {!isDataLoading &&
             !hasError &&
             linkedAccounts.map((account) => (
@@ -527,7 +494,6 @@ export function LinkedBankAccountScreen() {
               />
             ))}
 
-          {/* Information / Disclaimer Card */}
           {!hasError && (linkedAccounts.length > 0 || (!accounts.loading && !banks.loading)) ? (
             <View
               style={{

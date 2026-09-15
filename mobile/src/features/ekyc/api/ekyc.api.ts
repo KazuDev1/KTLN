@@ -99,6 +99,48 @@ function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfi
   // local document URIs or completion flags into a newly authenticated user.
   const base = current?.userId === user.id ? current : emptyProfile(user);
   const status = mapStatus(source.status);
+
+  const cleanCitizenId = (val?: string | null) => {
+    if (!val) return '';
+    return String(val).replace(/\s+/g, '');
+  };
+
+  const rawCitizenId =
+    source.citizenId !== undefined && source.citizenId !== null && String(source.citizenId).trim() !== ''
+      ? String(source.citizenId).trim()
+      : base.citizenId;
+
+  const citizenId = cleanCitizenId(rawCitizenId);
+
+  const fullName =
+    source.fullName !== undefined && source.fullName !== null && String(source.fullName).trim() !== ''
+      ? String(source.fullName).trim()
+      : base.fullName;
+
+  const permanentAddress =
+    source.permanentAddress !== undefined && source.permanentAddress !== null && String(source.permanentAddress).trim() !== ''
+      ? String(source.permanentAddress).trim()
+      : base.permanentAddress;
+
+  const currentAddress =
+    source.currentAddress !== undefined && source.currentAddress !== null && String(source.currentAddress).trim() !== ''
+      ? String(source.currentAddress).trim()
+      : base.currentAddress;
+
+  const gender =
+    source.gender !== undefined && source.gender !== null && String(source.gender).trim() !== ''
+      ? String(source.gender).trim()
+      : base.gender;
+
+  const nationality =
+    source.nationality !== undefined && source.nationality !== null && String(source.nationality).trim() !== ''
+      ? String(source.nationality).trim()
+      : base.nationality;
+
+  const dateOfBirth = toIso(source.dateOfBirth) || base.dateOfBirth;
+  const issueDate = toIso(source.issueDate) || base.citizenIdIssuedDate;
+  const issuePlace = source.issuePlace ?? base.citizenIdIssuedPlace;
+
   // Preserve local URIs (file://) — these are authoritative for display right after capture.
   // Remote availability flags come from server and are NOT overridden by local state.
   return {
@@ -107,26 +149,26 @@ function mergeApiProfile(user: AuthUser, source: ApiProfile, current?: EkycProfi
     backDocumentUri: base.backDocumentUri,
     frontDocumentUri: base.frontDocumentUri,
     selfieUri: base.selfieUri,
-    // Remote availability — sourced from server truth
-    backRemoteAvailable: source.hasBackDocument === true,
-    frontRemoteAvailable: source.hasFrontDocument === true,
-    selfieRemoteAvailable: source.hasSelfieDocument === true,
+    // Remote availability — retain previous truth if not explicitly provided in response
+    backRemoteAvailable: source.hasBackDocument !== undefined ? source.hasBackDocument === true : base.backRemoteAvailable,
+    frontRemoteAvailable: source.hasFrontDocument !== undefined ? source.hasFrontDocument === true : base.frontRemoteAvailable,
+    selfieRemoteAvailable: source.hasSelfieDocument !== undefined ? source.hasSelfieDocument === true : base.selfieRemoteAvailable,
     // Uploaded selfie files are not evidence of a completed face verification.
-    livenessCompleted: source.livenessPassed === true,
-    // Text data from server
-    approvedAt: source.approvedAt ?? null,
-    citizenId: source.citizenId ?? '',
-    citizenIdIssuedDate: toIso(source.issueDate),
-    citizenIdIssuedPlace: source.issuePlace ?? '',
-    currentAddress: source.currentAddress ?? '',
-    fullName: source.fullName ?? base.fullName,
-    gender: source.gender ?? '',
-    nationality: source.nationality ?? '',
-    ocrCompleted: Boolean(source.fullName && source.citizenId),
-    permanentAddress: source.permanentAddress ?? '',
-    rejectionReason: source.rejectionReason ?? null,
-    status,
-    dateOfBirth: toIso(source.dateOfBirth),
+    livenessCompleted: source.livenessPassed !== undefined ? source.livenessPassed === true : base.livenessCompleted,
+    // Text data from server - preserve base values if not in source
+    approvedAt: source.approvedAt ?? base.approvedAt,
+    citizenId,
+    citizenIdIssuedDate: issueDate,
+    citizenIdIssuedPlace: issuePlace,
+    currentAddress,
+    fullName,
+    gender,
+    nationality,
+    ocrCompleted: Boolean(fullName && citizenId),
+    permanentAddress,
+    rejectionReason: source.rejectionReason ?? base.rejectionReason,
+    status: status || base.status,
+    dateOfBirth,
   };
 }
 
@@ -390,10 +432,28 @@ export const ekycService = {
   },
 
   async submitEkyc(profile: EkycProfile) {
-    await request('/api/v1/ekyc/consent', { body: JSON.stringify({ accepted: true }), method: 'POST' });
-    const result = await request<{ status: string }>('/api/v1/ekyc/submit', { method: 'POST' });
+    const doSubmit = async () => {
+      await request('/api/v1/ekyc/consent', { body: JSON.stringify({ accepted: true }), method: 'POST' });
+      return await request<{ status: string }>('/api/v1/ekyc/submit', { method: 'POST' });
+    };
+
+    let result: { status: string };
+    try {
+      result = await doSubmit();
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.includes('EKYC_SESSION_NOT_FOUND') || msg.includes('phiên eKYC') || msg.includes('404')) {
+        console.log('[ekyc.submit] Session expired; creating a new session and retrying submit');
+        await request('/api/v1/ekyc/sessions', { method: 'POST' });
+        result = await doSubmit();
+      } else {
+        throw error;
+      }
+    }
+
     const finalStatus = mapStatus(result.status);
     const nowIso = new Date().toISOString();
+
     return {
       ...profile,
       approvedAt: finalStatus === 'approved' ? nowIso : profile.approvedAt,

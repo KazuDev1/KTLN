@@ -58,6 +58,11 @@ The output includes `default_probability`, `risk_level`, a staff-facing
 is a model default-risk flag, not a loan decision. The derived Python
 `credit_score` must never be used as the P2P borrower credit score.
 
+The admin-configured auto-approval threshold is an operational backend policy,
+not a setting in this Python service. The backend compares the returned
+`default_probability` with the current `loan-risk` system setting after a
+successful assessment.
+
 ## Internal authentication
 
 Set `CREDIT_SCORING_INTERNAL_API_KEY` for the Python service and configure the

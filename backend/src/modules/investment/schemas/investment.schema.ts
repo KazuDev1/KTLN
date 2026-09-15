@@ -36,8 +36,35 @@ export class Investment extends PublicDocument {
   @Prop({ index: true, required: true })
   loanId!: string;
 
+  @Prop({ default: null, index: true, type: String })
+  sourceSavingsAccountId!: string | null;
+
+  @Prop({
+    default: null,
+    index: true,
+    type: String,
+    unique: true,
+    sparse: true,
+  })
+  fundingIdempotencyKey!: string | null;
+
+  @Prop({ default: null, type: String })
+  fundingMovementId!: string | null;
+
+  @Prop({ default: null, type: String })
+  refundMovementId!: string | null;
+
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   amount!: Types.Decimal128;
+
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  principalReturned!: Types.Decimal128;
+
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  interestReceived!: Types.Decimal128;
+
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  totalReceived!: Types.Decimal128;
 
   @Prop({
     default: 'PENDING',
@@ -49,6 +76,31 @@ export class Investment extends PublicDocument {
 
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;
+
+  @Prop({ default: null, type: String })
+  signatureMethod?: string | null;
+
+  @Prop({ default: null, type: Date })
+  signedAt?: Date | null;
+
+  /** Set only after the money transfer and investor acceptance are durable. */
+  @Prop({ default: null, index: true, type: String })
+  investorAcceptanceId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  acceptedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  loanOfferId!: string | null;
+
+  @Prop({ default: null, type: Number })
+  loanOfferVersion!: number | null;
+
+  @Prop({ default: null, type: String })
+  loanOfferHash!: string | null;
+
+  @Prop({ default: 'ACTIVE', type: String })
+  contractStatus?: string | null;
 }
 export const InvestmentSchema = configureSchema(
   SchemaFactory.createForClass(Investment),

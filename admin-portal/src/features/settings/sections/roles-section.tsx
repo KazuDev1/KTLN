@@ -25,7 +25,6 @@ export function RolesSection() {
   }, [accessToken]);
 
   useEffect(() => {
-    // The request synchronizes this page with the current data.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);

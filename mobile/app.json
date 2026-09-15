@@ -12,7 +12,6 @@
     },
     "android": {
       "package": "com.p2plending.mobile",
-      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -62,7 +61,10 @@
         }
       ],
       "./plugins/with-android-cleartext",
-      "expo-font"
+      "expo-font",
+      "expo-asset",
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true

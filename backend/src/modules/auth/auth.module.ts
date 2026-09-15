@@ -37,6 +37,10 @@ import {
   RefreshTokenSchema,
 } from './schemas/refresh-token.schema';
 import {
+  PasswordResetOtp,
+  PasswordResetOtpSchema,
+} from './schemas/password-reset-otp.schema';
+import {
   BorrowerProfile,
   BorrowerProfileSchema,
 } from '../borrower/schemas/borrower-profile.schema';
@@ -53,6 +57,8 @@ import {
   SavingsAccountSchema,
 } from '../fineract/schemas/savings-account.schema';
 import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
+import { BankingModule } from '@modules/banking/banking.module';
+import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.service';
 
 @Module({
   controllers: [AuthController],
@@ -65,6 +71,7 @@ import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
   ],
   imports: [
     DatabaseModule,
+    BankingModule,
     FirebaseModule,
     IntegrationsModule.register(),
     MongooseModule.forFeature([
@@ -78,6 +85,7 @@ import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
       { name: RoleDefinition.name, schema: RoleDefinitionSchema },
       { name: PermissionDefinition.name, schema: PermissionDefinitionSchema },
       { name: RefreshToken.name, schema: RefreshTokenSchema },
+      { name: PasswordResetOtp.name, schema: PasswordResetOtpSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: InvestorProfile.name, schema: InvestorProfileSchema },
       { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
@@ -94,6 +102,7 @@ import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
   providers: [
     ApprovedEkycGuard,
     AuthService,
+    PasswordResetOtpDeliveryService,
     PermissionService,
     Pbkdf2PasswordHasher,
     { provide: PASSWORD_HASHER, useExisting: Pbkdf2PasswordHasher },

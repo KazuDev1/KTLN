@@ -75,7 +75,6 @@ export function ContractsPage() {
   }, [accessToken, page, search, status, scope, t]);
 
   useEffect(() => {
-    // The request synchronizes this page with the current data.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);

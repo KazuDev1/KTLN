@@ -5,13 +5,23 @@ import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/uti
 
 type Translate = (key: TranslationKey) => string;
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isEmailOrVietnamPhone(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.includes('@')) {
+    return EMAIL_REGEX.test(trimmed);
+  }
+  return isVietnamMobileNumber(trimmed);
+}
+
 export function createLoginSchema(t: Translate) {
   return z.object({
     phoneNumber: z
       .string()
       .trim()
-      .min(1, t('auth.validation.phoneRequired'))
-      .refine(isVietnamMobileNumber, t('auth.validation.phoneInvalid'))
+      .min(1, 'Vui lòng nhập số điện thoại')
+      .refine(isVietnamMobileNumber, 'Số điện thoại không hợp lệ')
       .transform(normalizePhoneNumber),
     password: z
       .string()

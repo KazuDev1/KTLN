@@ -8,9 +8,12 @@ import { User } from '@modules/users/schemas/user.schema';
 import { CreateRepaymentDto } from './dto/create-repayment.dto';
 import type { PaymentStaffQueryDto } from './dto/payment-staff-query.dto';
 import { LoanService } from '../loan/loan.service';
-import { randomUUID } from 'crypto';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
+import {
+  FinancialMovement,
+} from '@modules/financial-movement/schemas/financial-movement.schema';
+import { InvestorRepaymentAllocationService } from './investor-repayment-allocation.service';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -19,13 +22,43 @@ const escapeRegex = (value: string): string =>
 export class PaymentService {
   constructor(
     @InjectModel(Payment.name) private readonly payments: Model<Payment>,
+    @InjectModel(FinancialMovement.name)
+    private readonly movements: Model<FinancialMovement>,
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly loanService: LoanService,
+    private readonly investorReturns: InvestorRepaymentAllocationService,
   ) {}
 
-  listForUser(userId: string) {
-    return this.payments.find({ userId }).sort({ createdAt: -1 }).exec();
+  async listForUser(userId: string) {
+    const [payments, movements] = await Promise.all([
+      this.payments.find({ userId }).sort({ createdAt: -1 }).exec(),
+      this.movements
+        .find({
+          $or: [
+            { fromUserId: userId, type: 'INVESTMENT_FUNDING' },
+            { toUserId: userId, type: { $in: ['INVESTMENT_REFUND', 'BORROWER_DISBURSEMENT'] } },
+          ],
+        })
+        .sort({ createdAt: -1 })
+        .exec(),
+    ]);
+
+    const movementRows = movements.map((movement) => ({
+      amount: movement.amount.toString(),
+      completedAt: movement.completedAt,
+      createdAt: movement.createdAt,
+      financialMovementId: movement.id,
+      id: movement.id,
+      loanId: movement.loanId,
+      status: movement.status,
+      type: movement.type,
+      userId,
+    }));
+    return [...payments, ...movementRows].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
   }
 
   /** Staff oversight list of payments with completed-volume summary. */
@@ -108,6 +141,7 @@ export class PaymentService {
             $convert: { input: '$penaltyAmount', to: 'double', onError: null },
           },
           externalReference: 1,
+          allocationStatus: 1,
           blockchainTxId: 1,
           dueAt: 1,
           completedAt: 1,
@@ -168,12 +202,20 @@ export class PaymentService {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
-    const idempotencyKey = input.idempotencyKey || randomUUID();
-    return this.loanService.repayFineractLoan(
+    const payment = await this.loanService.repayFineractLoan(
       loan.id,
       userId,
       input.amount,
-      idempotencyKey,
+      input.idempotencyKey,
     );
+    return this.investorReturns.allocateForRepayment(payment);
+  }
+
+  retryInvestorReturn(paymentId: string) {
+    return this.investorReturns.retryInvestorReturn(paymentId);
+  }
+
+  reconcileRepayment(repaymentId: string) {
+    return this.investorReturns.reconcileRepayment(repaymentId);
   }
 }

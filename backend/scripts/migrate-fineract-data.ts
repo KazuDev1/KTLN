@@ -13,7 +13,6 @@ async function bootstrap() {
 
   console.log('Starting migration...');
 
-  // Find users that have fineractClientId set
   const users = await usersCollection.find({ fineractClientId: { $ne: null } }).toArray();
   
   console.log(`Found ${users.length} users with Fineract data to migrate.`);
@@ -25,7 +24,6 @@ async function bootstrap() {
     try {
       const now = new Date();
 
-      // Upsert Fineract Client mapping
       await fineractClientsCollection.updateOne(
         { userId: user.id },
         {
@@ -49,7 +47,6 @@ async function bootstrap() {
         { upsert: true }
       );
 
-      // Upsert Savings Account mapping if it exists
       if (user.fineractSavingsAccountId) {
         await savingsAccountsCollection.updateOne(
           { userId: user.id, fineractSavingsAccountId: String(user.fineractSavingsAccountId) },

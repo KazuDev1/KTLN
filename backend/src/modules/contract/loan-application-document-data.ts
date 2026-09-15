@@ -64,6 +64,29 @@ export type LoanApplicationDocumentData = {
     environment: string | null;
     certificateStatus: string | null;
   };
+  /** Present only on the immutable post-funding agreement snapshot. */
+  finalAgreement?: {
+    finalizedAt: string;
+    borrowerAcceptance: {
+      signatureId: string;
+      sourceDocumentId: string;
+      sourceDocumentVersion: number;
+      sourceDocumentHash: string;
+      signedAt: string;
+      verificationMethod: string | null;
+      verificationReference: string | null;
+    };
+    lenders: Array<{
+      acceptanceId: string;
+      investorId: string;
+      displayName: string;
+      amount: number;
+      currency: string;
+      acceptedAt: string;
+      verificationMethod: string;
+      verificationReference: string | null;
+    }>;
+  };
   integrity: {
     documentHash: string | null;
     hashAlgorithm: 'SHA-256';

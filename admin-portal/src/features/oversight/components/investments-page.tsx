@@ -84,7 +84,6 @@ export function InvestmentsPage() {
   }, [accessToken, page, search, status, t]);
 
   useEffect(() => {
-    // The request synchronizes this page with the current data.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
