@@ -128,7 +128,7 @@ export function LoginForm() {
   async function submit(values: LoginSubmitValues) {
     form.clearErrors('root');
     try {
-      await login.mutateAsync(values);
+      await login.mutateAsync({ ...values, rememberMe });
       const status = await biometricAuth.getStatus();
       if (status.available && !status.enabled) {
         setBiometricModalVisible(true);

@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
+import { PanResponder, Text, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import ViewShot, { type CaptureOptions, type ViewShotRef } from 'react-native-view-shot';
 
@@ -16,6 +16,9 @@ type LoanSignaturePadProps = {
   backgroundColor: string;
   borderColor: string;
   strokeColor: string;
+  height?: number;
+  placeholder?: string;
+  placeholderColor?: string;
 };
 
 const captureOptions: CaptureOptions = {
@@ -28,15 +31,18 @@ export const LoanSignaturePad = forwardRef<LoanSignaturePadHandle, LoanSignature
   backgroundColor,
   borderColor,
   strokeColor,
+  height = 150,
+  placeholder,
+  placeholderColor,
 }, ref) {
   const viewShotRef = useRef<ViewShotRef>(null);
   const strokesRef = useRef<Stroke[]>([]);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
-  const [size, setSize] = useState({ height: 180, width: 340 });
+  const [size, setSize] = useState({ height, width: 340 });
 
   const updateSize = (event: LayoutChangeEvent) => {
-    const { height, width } = event.nativeEvent.layout;
-    if (width > 0 && height > 0) setSize({ height, width });
+    const { height: layoutHeight, width } = event.nativeEvent.layout;
+    if (width > 0 && layoutHeight > 0) setSize({ height: layoutHeight, width });
   };
 
   const beginStroke = (point: Point) => {
@@ -74,8 +80,37 @@ export const LoanSignaturePad = forwardRef<LoanSignaturePadHandle, LoanSignature
   }), []);
 
   return (
-    <ViewShot ref={viewShotRef} options={captureOptions} style={{ backgroundColor, borderColor, borderRadius: 12, borderWidth: 1, overflow: 'hidden' }}>
-      <View onLayout={updateSize} {...panResponder.panHandlers} style={{ backgroundColor, height: 180, width: '100%' }}>
+    <ViewShot ref={viewShotRef} options={captureOptions} style={{ backgroundColor, borderColor, borderRadius: 10, borderWidth: 1, overflow: 'hidden' }}>
+      <View onLayout={updateSize} {...panResponder.panHandlers} style={{ backgroundColor, height, width: '100%', position: 'relative' }}>
+        {strokes.length === 0 ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: 0.6,
+            }}
+          >
+            <View style={{ alignItems: 'center', gap: 6 }}>
+              <Text style={{ color: placeholderColor ?? '#94A3B8', fontSize: 12, fontWeight: '500' }}>
+                {placeholder ?? 'Ký tên tại đây'}
+              </Text>
+              <View
+                style={{
+                  borderBottomColor: placeholderColor ?? '#94A3B8',
+                  borderBottomWidth: 1,
+                  borderStyle: 'dashed',
+                  width: 140,
+                }}
+              />
+            </View>
+          </View>
+        ) : null}
         <Svg height={size.height} width={size.width}>
           {strokes.map((stroke, index) => (
             <Path

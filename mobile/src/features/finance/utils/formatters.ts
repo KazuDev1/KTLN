@@ -5,8 +5,9 @@ const localeMap: Record<Locale, string> = {
   vi: 'vi-VN',
 };
 
-export function formatVnd(value: number, locale: Locale = 'vi') {
-  return `${new Intl.NumberFormat(localeMap[locale]).format(Math.abs(value))} ₫`;
+export function formatVnd(value: number, locale: Locale = 'vi', options?: Intl.NumberFormatOptions) {
+  const rounded = Math.round(value);
+  return `${new Intl.NumberFormat(localeMap[locale], { maximumFractionDigits: 0, ...options }).format(Math.abs(rounded))}\u00A0₫`;
 }
 
 export function formatSignedVnd(value: number, locale: Locale = 'vi') {

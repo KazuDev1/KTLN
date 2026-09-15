@@ -19,6 +19,7 @@ export type AuthUser = {
 export type LoginInput = {
   phoneNumber: string;
   password: string;
+  rememberMe: boolean;
 };
 
 export type PasswordResetInput = {

@@ -15,7 +15,7 @@ LOAN_PRODUCTS = [
         "description": "Flexible personal consumer loan for P2P lending",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 10000,
+        "inMultiplesOf": 100000,
         
         "principal": 20000000,
         "minPrincipal": 1000000,
@@ -55,7 +55,7 @@ LOAN_PRODUCTS = [
         "description": "Unsecured salary-based personal loan",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 10000,
+        "inMultiplesOf": 100000,
         
         "principal": 30000000,
         "minPrincipal": 5000000,
@@ -92,7 +92,7 @@ LOAN_PRODUCTS = [
         "description": "Long-term housing purchase / construction / renovation loan",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 10000,
+        "inMultiplesOf": 100000,
         
         "principal": 300000000,
         "minPrincipal": 50000000,
@@ -129,7 +129,7 @@ LOAN_PRODUCTS = [
         "description": "Vehicle purchase financing",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 10000,
+        "inMultiplesOf": 100000,
         
         "principal": 300000000,
         "minPrincipal": 50000000,
@@ -166,7 +166,7 @@ LOAN_PRODUCTS = [
         "description": "Small business financing via P2P marketplace",
         "currencyCode": "VND",
         "digitsAfterDecimal": 0,
-        "inMultiplesOf": 10000,
+        "inMultiplesOf": 100000,
         
         "principal": 100000000,
         "minPrincipal": 20000000,

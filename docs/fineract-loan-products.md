@@ -14,7 +14,7 @@ The system supports the following 5 base products:
 | P2P Auto Loan | P2PA | 50,000,000 | 300,000,000 | 1,500,000,000 | 6 - 84 | 0.5% - 1.5% / month |
 | P2P Business Loan | P2PB | 20,000,000 | 100,000,000 | 500,000,000 | 6 - 60 | 0.8% - 3.0% / month |
 
-All five products use VND with `digitsAfterDecimal = 0`, `inMultiplesOf = 10000`, monthly repayment (`repaymentEvery = 1`, frequency Months), Declining Balance interest, and Equal Installments amortization.
+All five products use VND with `digitsAfterDecimal = 0`, `inMultiplesOf = 100000`, monthly repayment (`repaymentEvery = 1`, frequency Months), Declining Balance interest, and Equal Installments amortization.
 
 ## Purpose vs Product
 

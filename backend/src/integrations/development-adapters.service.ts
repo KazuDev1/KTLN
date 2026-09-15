@@ -89,6 +89,8 @@ const DEVELOPMENT_LOAN_PRODUCT_CHARGE: FineractLoanProductCharge = {
   chargePaymentMode: { id: 0, code: 'chargepaymentmode.regular' },
 };
 
+const DEVELOPMENT_LOAN_AMOUNT_STEP = 100_000;
+
 const DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS = [
   {
     id: 1,
@@ -176,10 +178,10 @@ function createDevelopmentLoanProduct(
       code: 'VND',
       name: 'Vietnamese Dong',
       decimalPlaces: 0,
-      inMultiplesOf: 10_000,
+        inMultiplesOf: DEVELOPMENT_LOAN_AMOUNT_STEP,
     },
     digitsAfterDecimal: 0,
-    inMultiplesOf: 10_000,
+    inMultiplesOf: DEVELOPMENT_LOAN_AMOUNT_STEP,
     repaymentEvery: 1,
     repaymentFrequencyType: {
       id: 2,

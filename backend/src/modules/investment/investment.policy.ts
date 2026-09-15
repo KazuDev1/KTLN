@@ -4,7 +4,7 @@ import { ErrorCode } from '@common/constants/error-code.constant';
 export const INVESTMENT_POLICY = {
   currency: 'VND',
   digitsAfterDecimal: 0,
-  inMultiplesOf: 10_000,
+  inMultiplesOf: 100_000,
   minimum: 100_000,
   maximum: 2_000_000_000,
 } as const;
@@ -27,7 +27,7 @@ export function assertValidInvestmentAmount(amount: number): void {
   }
   if (amount % INVESTMENT_POLICY.inMultiplesOf !== 0) {
     throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED, {
-      message: 'Investment amount must be a multiple of 10000 VND',
+      message: 'Investment amount must be a multiple of 100000 VND',
     });
   }
 }

@@ -1,23 +1,58 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CircleCheck, FileText, Landmark, LockKeyhole, UserRound } from 'lucide-react-native';
+import {
+  ArrowRight,
+  Calendar,
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  CreditCard,
+  ExternalLink,
+  Eye,
+  FileText,
+  Landmark,
+  LockKeyhole,
+  Paperclip,
+  PenTool,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+  UserRound,
+  X,
+} from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { ConsentCheckbox } from '@/features/ekyc/components/ekyc-ui';
-import { apiErrorMessage, financeApi, type ApiLoanApplicationContract, type ApiSmartCaSigningTransaction, type LoanApplicationSignatureMethod, useFinanceResource } from '@/features/finance/api/finance.api';
+import {
+  apiErrorMessage,
+  financeApi,
+  type ApiLoanApplicationContract,
+  type ApiSmartCaSigningTransaction,
+  type LoanApplicationSignatureMethod,
+  useFinanceResource,
+} from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/finance/components/loan-signature-pad';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
-import { typography } from '@/theme/tokens';
-
-import { StyledCard, StyledRow } from './premium-ui';
 
 function fillTemplate(template: string, value: string | number) {
   return template.replace('{{version}}', String(value)).replace('{{date}}', String(value));
@@ -26,15 +61,23 @@ function fillTemplate(template: string, value: string | number) {
 export function LoanApplicationReviewScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
   const { locale, t } = useI18n();
+  const insets = useSafeAreaInsets();
   const { loanId } = useLocalSearchParams<{ loanId?: string }>();
+
+  // Distinct divider colors matching flat design language
+  const solidDividerColor = isDark ? 'rgba(255, 255, 255, 0.18)' : '#CBD5E1';
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.22)' : '#94A3B8';
+  const rowDividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0';
+
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [actionError, setActionError] = useState<string>();
   const [actionInProgress, setActionInProgress] = useState(false);
   const [signedContract, setSignedContract] = useState<ApiLoanApplicationContract>();
   const [signatureMethod, setSignatureMethod] = useState<LoanApplicationSignatureMethod>('HANDWRITTEN');
-  const [signaturePadVisible, setSignaturePadVisible] = useState(false);
-  const [smartCaVisible, setSmartCaVisible] = useState(false);
+  const [signModalVisible, setSignModalVisible] = useState(false);
   const [smartCaTransaction, setSmartCaTransaction] = useState<ApiSmartCaSigningTransaction>();
   const signaturePadRef = useRef<LoanSignaturePadHandle>(null);
   const actionLockRef = useRef(false);
@@ -55,6 +98,7 @@ export function LoanApplicationReviewScreen() {
   const review = resource.data;
   const contract = signedContract ?? review?.contract;
   const isSigned = contract?.status === 'ACTIVE';
+
   const formatDateTime = (value: string | null | undefined) => {
     if (!value) return '';
     const date = new Date(value);
@@ -90,8 +134,7 @@ export function LoanApplicationReviewScreen() {
         ...input,
       });
       setSignedContract(signed);
-      setSignaturePadVisible(false);
-      setSmartCaVisible(false);
+      setSignModalVisible(false);
       setSmartCaTransaction(undefined);
       await submitSignedApplication(signed.previewFingerprint);
     } catch (reason) {
@@ -102,21 +145,14 @@ export function LoanApplicationReviewScreen() {
     }
   };
 
-  const openSignaturePad = () => {
-    if (!consentAccepted) return;
-    signaturePadRef.current?.clear();
-    setSignaturePadVisible(true);
-  };
-
-  const openSmartCa = async () => {
-    if (!loanId || !contract || !consentAccepted || actionLockRef.current) return;
+  const initializeSmartCa = async () => {
+    if (!loanId || !contract || actionLockRef.current) return;
     actionLockRef.current = true;
     setActionInProgress(true);
     setActionError(undefined);
     try {
       const transaction = await financeApi.createSmartCaSigningTransaction(loanId, contract.id);
       setSmartCaTransaction(transaction);
-      setSmartCaVisible(true);
     } catch (reason) {
       setActionError(apiErrorMessage(reason));
     } finally {
@@ -125,22 +161,25 @@ export function LoanApplicationReviewScreen() {
     }
   };
 
+  const handleSelectMethod = (method: LoanApplicationSignatureMethod) => {
+    setSignatureMethod(method);
+    setActionError(undefined);
+    if (method === 'HANDWRITTEN') {
+      signaturePadRef.current?.clear();
+    } else if (method === 'SMART_CA' && !smartCaTransaction) {
+      void initializeSmartCa();
+    }
+  };
+
   const beginSelectedSignature = () => {
     if (!review || !contract || !consentAccepted) return;
-    Alert.alert(
-      t('finance.loanApplicationReview.confirmSignTitle'),
-      t('finance.loanApplicationReview.confirmSignMessage'),
-      [
-        { style: 'cancel', text: t('finance.loanApplicationReview.cancel') },
-        {
-          onPress: () => {
-            if (signatureMethod === 'HANDWRITTEN') openSignaturePad();
-            else void openSmartCa();
-          },
-          text: t('finance.loanApplicationReview.confirm'),
-        },
-      ],
-    );
+    setActionError(undefined);
+    setSignModalVisible(true);
+    if (signatureMethod === 'HANDWRITTEN') {
+      signaturePadRef.current?.clear();
+    } else if (signatureMethod === 'SMART_CA' && !smartCaTransaction) {
+      void initializeSmartCa();
+    }
   };
 
   const confirmHandwrittenSignature = async () => {
@@ -152,9 +191,11 @@ export function LoanApplicationReviewScreen() {
       const signatureData = await signaturePadRef.current.capture();
       await sign({ signatureData, signatureMethod: 'HANDWRITTEN' });
     } catch (reason) {
-      setActionError(reason instanceof Error && reason.message === 'SIGNATURE_CAPTURE_FAILED'
-        ? t('finance.loanApplicationReview.signatureCaptureFailed')
-        : apiErrorMessage(reason));
+      setActionError(
+        reason instanceof Error && reason.message === 'SIGNATURE_CAPTURE_FAILED'
+          ? t('finance.loanApplicationReview.signatureCaptureFailed')
+          : apiErrorMessage(reason),
+      );
     }
   };
 
@@ -168,7 +209,7 @@ export function LoanApplicationReviewScreen() {
       setSmartCaTransaction(confirmed);
       const refreshed = await financeApi.loanApplicationReview(loanId);
       setSignedContract(refreshed.contract);
-      setSmartCaVisible(false);
+      setSignModalVisible(false);
       await submitSignedApplication(refreshed.contract.previewFingerprint);
     } catch (reason) {
       setActionError(apiErrorMessage(reason));
@@ -192,17 +233,29 @@ export function LoanApplicationReviewScreen() {
     return (
       <View style={{ backgroundColor: theme.background, flex: 1 }}>
         <StatusBar style="light" />
-        <GradientHeader title={t('finance.loanApplicationReview.title')} subtitle={t('finance.loanApplicationReview.subtitle')} onBack={() => router.back()} />
+        <GradientHeader
+          onBack={() => router.back()}
+          subtitle={t('finance.loanApplicationReview.subtitle')}
+          title={t('finance.loanApplicationReview.title')}
+        />
         <LoadingState />
       </View>
     );
   }
+
   if (resource.error || !review || !contract) {
     return (
       <View style={{ backgroundColor: theme.background, flex: 1 }}>
         <StatusBar style="light" />
-        <GradientHeader title={t('finance.loanApplicationReview.title')} subtitle={t('finance.loanApplicationReview.subtitle')} onBack={() => router.back()} />
-        <ErrorState message={resource.error ? apiErrorMessage(resource.error) : t('finance.loanApplicationReview.documentUnavailable')} onRetry={resource.reload} />
+        <GradientHeader
+          onBack={() => router.back()}
+          subtitle={t('finance.loanApplicationReview.subtitle')}
+          title={t('finance.loanApplicationReview.title')}
+        />
+        <ErrorState
+          message={resource.error ? apiErrorMessage(resource.error) : t('finance.loanApplicationReview.documentUnavailable')}
+          onRetry={resource.reload}
+        />
       </View>
     );
   }
@@ -210,170 +263,960 @@ export function LoanApplicationReviewScreen() {
   return (
     <View style={{ backgroundColor: theme.background, flex: 1 }}>
       <StatusBar style="light" />
-      <GradientHeader title={t('finance.loanApplicationReview.title')} subtitle={t('finance.loanApplicationReview.subtitle')} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ alignItems: 'center', paddingBottom: 28, paddingHorizontal: 12, paddingTop: 10 }} showsVerticalScrollIndicator={false}>
-        <View style={{ gap: 8, maxWidth: 440, width: '100%' }}>
-          <StyledCard
-            icon={<UserRound color={theme.primary} size={22} />}
-            title={t('finance.loanApplicationReview.borrowerInformation')}
-          >
-            <StyledRow label={t('finance.loanApplicationReview.fullName')} value={review.borrower.fullName || '—'} />
-            <StyledRow label={t('finance.loanApplicationReview.citizenId')} value={review.borrower.citizenIdMasked || '—'} />
-            <StyledRow isLast label={t('finance.loanApplicationReview.phoneNumber')} value={review.borrower.phoneNumber || '—'} />
-          </StyledCard>
 
-          <StyledCard
-            icon={<Landmark color={theme.primary} size={22} />}
-            title={t('finance.loanApplicationReview.loanInformation')}
-          >
-            <StyledRow label={t('finance.loanApplicationReview.amount')} value={formatVnd(review.loan.amount, locale)} />
-            <StyledRow label={t('finance.loanApplicationReview.purpose')} value={review.loan.purpose || '—'} />
-            <StyledRow label={t('finance.loanApplicationReview.term')} value={`${review.loan.termMonths} ${t('finance.loanPreview.months')}`} />
-            <StyledRow label={t('finance.loanApplicationReview.interestRate')} value={`${review.loan.annualInterestRate}%`} isLast />
-          </StyledCard>
+      {/* Header */}
+      <GradientHeader
+        onBack={() => router.back()}
+        subtitle={t('finance.loanApplicationReview.subtitle')}
+        title={t('finance.loanApplicationReview.title')}
+      />
 
-          <StyledCard
-            icon={<FileText color={theme.primary} size={22} />}
-            title={t('finance.loanApplicationReview.supportingDocumentsTitle')}
-            subtitle={t('finance.loanApplicationReview.supportingDocumentsSubtitle')}
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 16) + 24 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.mainBlock}>
+          {/* Hero KPI Status Banner (Flat) */}
+          <View
+            style={[
+              styles.heroBanner,
+              {
+                backgroundColor: isDark ? 'rgba(240, 167, 56, 0.12)' : '#FEF3C7',
+                borderColor: isDark ? 'rgba(240, 167, 56, 0.3)' : '#FDE68A',
+              },
+            ]}
           >
-            <View style={{ gap: 8, paddingVertical: 12 }}>
-              {supportingDocumentsResource.data?.length ? supportingDocumentsResource.data.map((document) => (
-                <View key={document.id} style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                  <FileText color={theme.primary} size={17} />
-                  <AppText color="mutedForeground" style={{ flex: 1, fontSize: typography.fontSize.xs }} numberOfLines={1}>
-                    {document.originalFileName}
-                  </AppText>
-                  <AppButton
-                    containerStyle={{ alignSelf: 'flex-start', width: 'auto' }}
-                    disabled={!document.viewUrl}
-                    onPress={() => document.viewUrl ? void WebBrowser.openBrowserAsync(document.viewUrl, { toolbarColor: theme.primary }) : undefined}
-                    style={{ backgroundColor: theme.input, borderColor: theme.primary, borderWidth: 1, minHeight: 32, paddingHorizontal: 10 }}
-                    textStyle={{ color: theme.primary, fontSize: typography.fontSize.xs }}
-                  >
-                    {t('finance.loanApplicationReview.viewDocument')}
-                  </AppButton>
-                </View>
-              )) : (
-                <AppText color="mutedForeground" variant="caption">
-                  {t('finance.loanApplicationReview.noSupportingDocuments')}
+            <View style={styles.heroBannerTop}>
+              <View
+                style={[
+                  styles.heroIconBox,
+                  { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.22)' : 'rgba(217, 119, 6, 0.14)' },
+                ]}
+              >
+                <Landmark color={theme.primary} size={18} strokeWidth={2.2} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppText style={styles.heroLabel} variant="caption">
+                  KHOẢN VAY ĐĂNG KÝ
                 </AppText>
-              )}
-            </View>
-          </StyledCard>
-
-          <StyledCard
-            icon={<FileText color={theme.primary} size={22} />}
-            title={t('finance.loanApplicationReview.loanContract')}
-            subtitle={fillTemplate(t('finance.loanApplicationReview.contractVersion'), contract.version)}
-            titleStyle={styles.contractCardTitle}
-            subtitleStyle={styles.contractCardSubtitle}
-          >
-            <View style={{ gap: 12, paddingVertical: 12 }}>
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                {isSigned ? <CircleCheck color={theme.success} size={18} /> : <LockKeyhole color={theme.warning} size={18} />}
-                <AppText color={isSigned ? 'success' : 'mutedForeground'} style={styles.contractCardStrongText} variant="bodyStrong">
-                  {isSigned ? t('finance.loanApplicationReview.contractSigned') : t('finance.loanApplicationReview.contractPending')}
+                <AppText style={[styles.heroAmount, { color: theme.primary }]} variant="title">
+                  {formatVnd(review.loan.amount, locale)}
                 </AppText>
               </View>
-              {isSigned ? (
-                <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">
-                  {fillTemplate(t('finance.loanApplicationReview.signedAt'), formatDateTime(contract.signedAt))}
+              <View
+                style={[
+                  styles.tagBadge,
+                  {
+                    backgroundColor: isSigned
+                      ? isDark
+                        ? 'rgba(16, 185, 129, 0.22)'
+                        : '#DCFCE7'
+                      : isDark
+                        ? 'rgba(240, 167, 56, 0.25)'
+                        : '#FDE68A',
+                  },
+                ]}
+              >
+                <AppText
+                  style={{
+                    color: isSigned ? '#059669' : theme.primary,
+                    fontSize: 9.5,
+                    fontWeight: '700',
+                  }}
+                >
+                  {isSigned ? 'Đã ký hợp đồng' : 'Chờ người vay ký'}
                 </AppText>
-              ) : null}
-              {isSigned && contract.signatureMethod ? (
-                <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">
-                  {t('finance.loanApplicationReview.signedMethod')}: {contract.signatureMethod === 'HANDWRITTEN'
-                    ? t('finance.loanApplicationReview.handwritten')
-                    : t('finance.loanApplicationReview.smartCa')}
-                </AppText>
-              ) : null}
-              <AppButton onPress={viewContract} style={{ backgroundColor: theme.input, borderColor: theme.primary, borderWidth: 1, elevation: 0 }} textStyle={{ color: theme.primary, fontSize: typography.fontSize.xs, lineHeight: 17 }}>
-                {t('finance.loanApplicationReview.viewContract')}
-              </AppButton>
-              {!isSigned ? (
-                <>
-                  <AppText style={styles.contractCardStrongText} variant="bodyStrong">{t('finance.loanApplicationReview.signatureMethod')}</AppText>
-                  <View style={{ gap: 8 }}>
-                    {(['HANDWRITTEN', 'SMART_CA'] as LoanApplicationSignatureMethod[]).map((method) => {
-                      const selected = signatureMethod === method;
-                      return (
-                        <Pressable
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected }}
-                          key={method}
-                          onPress={() => setSignatureMethod(method)}
-                          style={[styles.methodOption, { backgroundColor: selected ? `${theme.primary}12` : theme.input, borderColor: selected ? theme.primary : theme.border }]}
-                        >
-                          <View style={[styles.methodRadio, { borderColor: selected ? theme.primary : theme.border }]}>
-                            {selected ? <View style={[styles.methodRadioDot, { backgroundColor: theme.primary }]} /> : null}
-                          </View>
-                          <View style={{ flex: 1, gap: 2 }}>
-                            <AppText style={styles.contractCardStrongText} variant="bodyStrong">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwritten') : t('finance.loanApplicationReview.smartCa')}</AppText>
-                            <AppText color="mutedForeground" style={styles.contractCardCaption} variant="caption">{method === 'HANDWRITTEN' ? t('finance.loanApplicationReview.handwrittenDescription') : t('finance.loanApplicationReview.smartCaDescription')}</AppText>
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  <ConsentCheckbox checked={consentAccepted} label={t('finance.loanApplicationReview.consent')} onPress={() => setConsentAccepted((value) => !value)} />
-                  <AppButton disabled={!consentAccepted || actionInProgress} loading={actionInProgress} onPress={beginSelectedSignature} textStyle={{ fontSize: typography.fontSize.xs, lineHeight: 17 }}>
-                    {t('finance.loanApplicationReview.signApplication')}
-                  </AppButton>
-                </>
-              ) : null}
+              </View>
             </View>
-          </StyledCard>
 
+            <View
+              style={[
+                styles.heroDivider,
+                { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.2)' : 'rgba(217, 119, 6, 0.18)' },
+              ]}
+            />
+
+            <View style={styles.kpiRow}>
+              <View style={styles.kpiCol}>
+                <AppText style={styles.kpiColLabel}>KỲ HẠN</AppText>
+                <AppText style={[styles.kpiColVal, { color: theme.foreground }]}>
+                  {review.loan.termMonths} tháng
+                </AppText>
+              </View>
+              <View style={styles.kpiCol}>
+                <AppText style={styles.kpiColLabel}>LÃI SUẤT NĂM</AppText>
+                <AppText style={[styles.kpiColVal, { color: theme.foreground }]}>
+                  {review.loan.annualInterestRate}% / năm
+                </AppText>
+              </View>
+              <View style={styles.kpiCol}>
+                <AppText style={styles.kpiColLabel}>NGƯỜI ĐỨNG TÊN</AppText>
+                <AppText numberOfLines={1} style={[styles.kpiColVal, { color: theme.foreground }]}>
+                  {review.borrower.fullName || '—'}
+                </AppText>
+              </View>
+            </View>
+          </View>
+
+          {/* Phân vùng: Nét đứt sau Hero Banner */}
+          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+          {/* SECTION 1: Thông tin người vay (Flat) */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionTitleRow}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
+                <View
+                  style={[
+                    styles.sectionIconBox,
+                    { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF' },
+                  ]}
+                >
+                  <UserRound color={isDark ? '#60A5FA' : '#2563EB'} size={14} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                    {t('finance.loanApplicationReview.borrowerInformation')}
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
+                    Dữ liệu người đứng tên đề nghị vay vốn
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            {/* Đường nét đậm phân cách dưới tiêu đề */}
+            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor }]} />
+
+            {/* Rows */}
+            <View style={styles.detailRowsWrapper}>
+              <View style={styles.flatRow}>
+                <AppText color="mutedForeground" style={styles.rowLabelText}>
+                  {t('finance.loanApplicationReview.fullName')}
+                </AppText>
+                <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
+                  {review.borrower.fullName || '—'}
+                </AppText>
+              </View>
+              <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+              <View style={styles.flatRow}>
+                <AppText color="mutedForeground" style={styles.rowLabelText}>
+                  {t('finance.loanApplicationReview.citizenId')}
+                </AppText>
+                <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
+                  {review.borrower.citizenIdMasked || '—'}
+                </AppText>
+              </View>
+              <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+              <View style={styles.flatRow}>
+                <AppText color="mutedForeground" style={styles.rowLabelText}>
+                  {t('finance.loanApplicationReview.phoneNumber')}
+                </AppText>
+                <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
+                  {review.borrower.phoneNumber || '—'}
+                </AppText>
+              </View>
+            </View>
+          </View>
+
+          {/* Phân vùng: Nét đứt giữa Section 1 và 2 */}
+          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+          {/* SECTION 2: Thông tin khoản vay (Flat) */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionTitleRow}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
+                <View
+                  style={[
+                    styles.sectionIconBox,
+                    { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.18)' : '#FEF3C7' },
+                  ]}
+                >
+                  <Landmark color={theme.primary} size={14} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                    {t('finance.loanApplicationReview.loanInformation')}
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
+                    Chi tiết số tiền và điều khoản đăng ký
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            {/* Đường nét đậm phân cách dưới tiêu đề */}
+            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor }]} />
+
+            {/* Rows */}
+            <View style={styles.detailRowsWrapper}>
+              <View style={styles.flatRow}>
+                <AppText color="mutedForeground" style={styles.rowLabelText}>
+                  {t('finance.loanApplicationReview.amount')}
+                </AppText>
+                <AppText style={[styles.rowValueText, { color: theme.foreground, fontWeight: '700' }]}>
+                  {formatVnd(review.loan.amount, locale)}
+                </AppText>
+              </View>
+              <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+              {/* Mục đích vay: multi-line display để không bao giờ bị cắt thành "Mục ... " */}
+              <View style={styles.flatRowStacked}>
+                <AppText color="mutedForeground" style={styles.rowLabelText}>
+                  {t('finance.loanApplicationReview.purpose')}
+                </AppText>
+                <AppText style={[styles.rowValueMultiLine, { color: theme.foreground }]}>
+                  {review.loan.purpose || '—'}
+                </AppText>
+              </View>
+              <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+              <View style={styles.flatRow}>
+                <AppText color="mutedForeground" style={styles.rowLabelText}>
+                  {t('finance.loanApplicationReview.term')}
+                </AppText>
+                <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
+                  {review.loan.termMonths} {t('finance.loanPreview.months')}
+                </AppText>
+              </View>
+              <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+              <View style={styles.flatRow}>
+                <AppText color="mutedForeground" style={styles.rowLabelText}>
+                  {t('finance.loanApplicationReview.interestRate')}
+                </AppText>
+                <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
+                  {review.loan.annualInterestRate}% / năm
+                </AppText>
+              </View>
+            </View>
+          </View>
+
+          {/* Phân vùng: Nét đứt giữa Section 2 và 3 */}
+          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+          {/* SECTION 3: Tài liệu chứng minh mục đích vay (Flat) */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionTitleRow}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
+                <View
+                  style={[
+                    styles.sectionIconBox,
+                    { backgroundColor: isDark ? 'rgba(236, 72, 153, 0.15)' : '#FDF2F8' },
+                  ]}
+                >
+                  <Paperclip color={isDark ? '#F472B6' : '#DB2777'} size={14} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                    {t('finance.loanApplicationReview.supportingDocumentsTitle')}
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
+                    {t('finance.loanApplicationReview.supportingDocumentsSubtitle')}
+                  </AppText>
+                </View>
+              </View>
+              <View
+                style={[
+                  styles.tagBadge,
+                  { backgroundColor: isDark ? 'rgba(236, 72, 153, 0.2)' : '#FCE7F3' },
+                ]}
+              >
+                <AppText style={{ color: isDark ? '#F472B6' : '#DB2777', fontSize: 9.5, fontWeight: '700' }}>
+                  {supportingDocumentsResource.data?.length ?? 0} tệp
+                </AppText>
+              </View>
+            </View>
+
+            {/* Đường nét đậm phân cách dưới tiêu đề */}
+            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor }]} />
+
+            {/* Documents List */}
+            <View style={{ gap: 6 }}>
+              {supportingDocumentsResource.data?.length ? (
+                supportingDocumentsResource.data.map((document) => (
+                  <View
+                    key={document.id}
+                    style={[
+                      styles.docCardRow,
+                      {
+                        backgroundColor: theme.input,
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <FileText color={theme.primary} size={15} />
+                    <AppText
+                      color="foreground"
+                      numberOfLines={1}
+                      style={{ flex: 1, fontSize: 11.5, fontWeight: '500' }}
+                    >
+                      {document.originalFileName}
+                    </AppText>
+                    {document.viewUrl ? (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() =>
+                          document.viewUrl
+                            ? void WebBrowser.openBrowserAsync(document.viewUrl, { toolbarColor: theme.primary })
+                            : undefined
+                        }
+                        style={[
+                          styles.docViewButton,
+                          {
+                            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#FFFFFF',
+                            borderColor: theme.border,
+                          },
+                        ]}
+                      >
+                        <AppText style={{ color: theme.primary, fontSize: 10.5, fontWeight: '700' }}>
+                          {t('finance.loanApplicationReview.viewDocument')}
+                        </AppText>
+                        <ExternalLink color={theme.primary} size={11} />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                ))
+              ) : (
+                <View
+                  style={[
+                    styles.emptyDocBox,
+                    { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC', borderColor: theme.border },
+                  ]}
+                >
+                  <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+                    {t('finance.loanApplicationReview.noSupportingDocuments')}
+                  </AppText>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Phân vùng: Nét đứt giữa Section 3 và 4 */}
+          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+          {/* SECTION 4: Hợp đồng vay & Ký xác nhận (Flat) */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionTitleRow}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
+                <View
+                  style={[
+                    styles.sectionIconBox,
+                    { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' },
+                  ]}
+                >
+                  <ShieldCheck color={isDark ? '#34D399' : '#059669'} size={14} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                    {t('finance.loanApplicationReview.loanContract')}
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
+                    {fillTemplate(t('finance.loanApplicationReview.contractVersion'), contract.version)}
+                  </AppText>
+                </View>
+              </View>
+
+              {/* Status Badge */}
+              <View
+                style={[
+                  styles.tagBadge,
+                  {
+                    backgroundColor: isSigned
+                      ? isDark
+                        ? 'rgba(16, 185, 129, 0.22)'
+                        : '#DCFCE7'
+                      : isDark
+                        ? 'rgba(245, 158, 11, 0.2)'
+                        : '#FEF3C7',
+                  },
+                ]}
+              >
+                <AppText
+                  style={{
+                    color: isSigned ? '#059669' : '#D97706',
+                    fontSize: 9.5,
+                    fontWeight: '700',
+                  }}
+                >
+                  {isSigned
+                    ? t('finance.loanApplicationReview.contractSigned')
+                    : t('finance.loanApplicationReview.contractPending')}
+                </AppText>
+              </View>
+            </View>
+
+            {/* Đường nét đậm phân cách dưới tiêu đề */}
+            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor }]} />
+
+            {/* Contract Details */}
+            <View style={{ gap: 10 }}>
+              {/* Nút xem hợp đồng điện tử */}
+              <TouchableOpacity
+                accessibilityLabel={t('finance.loanApplicationReview.viewContract')}
+                accessibilityRole="button"
+                onPress={viewContract}
+                style={[
+                  styles.viewContractButton,
+                  {
+                    backgroundColor: isDark ? 'rgba(240, 167, 56, 0.12)' : '#FEF3C7',
+                    borderColor: isDark ? 'rgba(240, 167, 56, 0.3)' : '#FDE68A',
+                  },
+                ]}
+              >
+                <FileText color={theme.primary} size={15} strokeWidth={2.2} />
+                <AppText style={{ color: theme.primary, flex: 1, fontSize: 12.5, fontWeight: '700' }}>
+                  {t('finance.loanApplicationReview.viewContract')}
+                </AppText>
+                <ExternalLink color={theme.primary} size={14} />
+              </TouchableOpacity>
+
+              {isSigned ? (
+                <View
+                  style={[
+                    styles.signedInfoBox,
+                    {
+                      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.1)' : '#ECFDF5',
+                      borderColor: isDark ? 'rgba(16, 185, 129, 0.25)' : '#A7F3D0',
+                    },
+                  ]}
+                >
+                  <CheckCircle2 color="#059669" size={16} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText style={{ color: '#059669', fontSize: 11.5, fontWeight: '700' }}>
+                      {fillTemplate(t('finance.loanApplicationReview.signedAt'), formatDateTime(contract.signedAt))}
+                    </AppText>
+                    {contract.signatureMethod ? (
+                      <AppText color="mutedForeground" style={{ fontSize: 10.5 }}>
+                        {t('finance.loanApplicationReview.signedMethod')}:{' '}
+                        {contract.signatureMethod === 'HANDWRITTEN'
+                          ? t('finance.loanApplicationReview.handwritten')
+                          : t('finance.loanApplicationReview.smartCa')}
+                      </AppText>
+                    ) : null}
+                  </View>
+                </View>
+              ) : (
+                /* Signature Method selection if not yet signed */
+                <View style={{ gap: 8, marginTop: 4 }}>
+                  <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
+                    {t('finance.loanApplicationReview.signatureMethod')}
+                  </AppText>
+
+                  {/* Radio 1: Ký viết tay */}
+                  <Pressable
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: signatureMethod === 'HANDWRITTEN' }}
+                    onPress={() => setSignatureMethod('HANDWRITTEN')}
+                    style={[
+                      styles.methodCard,
+                      {
+                        backgroundColor:
+                          signatureMethod === 'HANDWRITTEN'
+                            ? isDark
+                              ? 'rgba(240, 167, 56, 0.12)'
+                              : '#FEF3C7'
+                            : theme.input,
+                        borderColor: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.radioOuter,
+                        { borderColor: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.border },
+                      ]}
+                    >
+                      {signatureMethod === 'HANDWRITTEN' ? (
+                        <View style={[styles.radioInner, { backgroundColor: theme.primary }]} />
+                      ) : null}
+                    </View>
+                    <View style={styles.methodIconBox}>
+                      <PenTool color={signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground} size={15} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <AppText
+                        style={{
+                          color: signatureMethod === 'HANDWRITTEN' ? theme.foreground : theme.mutedForeground,
+                          fontSize: 12,
+                          fontWeight: signatureMethod === 'HANDWRITTEN' ? '700' : '600',
+                        }}
+                      >
+                        {t('finance.loanApplicationReview.handwritten')}
+                      </AppText>
+                      <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }}>
+                        {t('finance.loanApplicationReview.handwrittenDescription')}
+                      </AppText>
+                    </View>
+                  </Pressable>
+
+                  {/* Radio 2: Ký số SmartCA */}
+                  <Pressable
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: signatureMethod === 'SMART_CA' }}
+                    onPress={() => setSignatureMethod('SMART_CA')}
+                    style={[
+                      styles.methodCard,
+                      {
+                        backgroundColor:
+                          signatureMethod === 'SMART_CA'
+                            ? isDark
+                              ? 'rgba(240, 167, 56, 0.12)'
+                              : '#FEF3C7'
+                            : theme.input,
+                        borderColor: signatureMethod === 'SMART_CA' ? theme.primary : theme.border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.radioOuter,
+                        { borderColor: signatureMethod === 'SMART_CA' ? theme.primary : theme.border },
+                      ]}
+                    >
+                      {signatureMethod === 'SMART_CA' ? (
+                        <View style={[styles.radioInner, { backgroundColor: theme.primary }]} />
+                      ) : null}
+                    </View>
+                    <View style={styles.methodIconBox}>
+                      <ShieldCheck color={signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground} size={15} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <AppText
+                        style={{
+                          color: signatureMethod === 'SMART_CA' ? theme.foreground : theme.mutedForeground,
+                          fontSize: 12,
+                          fontWeight: signatureMethod === 'SMART_CA' ? '700' : '600',
+                        }}
+                      >
+                        {t('finance.loanApplicationReview.smartCa')}
+                      </AppText>
+                      <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }}>
+                        {t('finance.loanApplicationReview.smartCaDescription')}
+                      </AppText>
+                    </View>
+                  </Pressable>
+
+                  {/* Consent Checkbox */}
+                  <View style={{ marginTop: 6 }}>
+                    <ConsentCheckbox
+                      checked={consentAccepted}
+                      label={t('finance.loanApplicationReview.consent')}
+                      onPress={() => setConsentAccepted((value) => !value)}
+                    />
+                  </View>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Phân vùng: Nét đứt trước nút hành động */}
+          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
+          {/* Thông báo lỗi nếu có */}
           {actionError ? (
-            <View style={{ backgroundColor: `${theme.destructive}15`, borderRadius: 10, padding: 12 }}>
-              <AppText color="destructive" style={{ fontSize: typography.fontSize.sm }} variant="caption">{actionError}</AppText>
+            <View
+              style={[
+                styles.flatAlert,
+                {
+                  backgroundColor: `${theme.destructive}12`,
+                  borderColor: `${theme.destructive}35`,
+                  marginBottom: 8,
+                },
+              ]}
+            >
+              <CircleAlert color={theme.destructive} size={15} />
+              <AppText style={{ color: theme.destructive, flex: 1, fontSize: 11 }} variant="body">
+                {actionError}
+              </AppText>
             </View>
           ) : null}
 
+          {/* Nút thao tác nằm ở cuối luồng ScrollView */}
+          <View style={styles.actionButtonsContainer}>
+            {!isSigned ? (
+              <TouchableOpacity
+                accessibilityLabel={t('finance.loanApplicationReview.signApplication')}
+                accessibilityRole="button"
+                disabled={!consentAccepted || actionInProgress}
+                onPress={beginSelectedSignature}
+                style={[
+                  styles.flatSubmitButton,
+                  {
+                    backgroundColor: theme.primary,
+                    opacity: !consentAccepted || actionInProgress ? 0.55 : 1,
+                  },
+                ]}
+              >
+                {actionInProgress ? (
+                  <ActivityIndicator color={theme.primaryForeground} size="small" />
+                ) : (
+                  <>
+                    <PenTool color={theme.primaryForeground} size={15} strokeWidth={2.2} />
+                    <AppText style={{ color: theme.primaryForeground, fontSize: 13.5, fontWeight: '700' }}>
+                      {t('finance.loanApplicationReview.signApplication')} & Nộp thẩm định
+                    </AppText>
+                    <ArrowRight color={theme.primaryForeground} size={15} strokeWidth={2.2} />
+                  </>
+                )}
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                accessibilityLabel={t('finance.loanApplicationReview.done')}
+                accessibilityRole="button"
+                onPress={() => router.replace('/(app)/(tabs)/loans')}
+                style={[
+                  styles.flatSubmitButton,
+                  {
+                    backgroundColor: theme.primary,
+                  },
+                ]}
+              >
+                <Check color={theme.primaryForeground} size={16} strokeWidth={2.4} />
+                <AppText style={{ color: theme.primaryForeground, fontSize: 13.5, fontWeight: '700' }}>
+                  {t('finance.loanApplicationReview.done')}
+                </AppText>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </ScrollView>
-      <Modal animationType="slide" onRequestClose={() => setSignaturePadVisible(false)} transparent visible={signaturePadVisible}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText variant="title">{t('finance.loanApplicationReview.handwrittenTitle')}</AppText>
-            <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.handwrittenDescription')}</AppText>
-            <LoanSignaturePad
-              backgroundColor={theme.input}
-              borderColor={theme.border}
-              ref={signaturePadRef}
-              strokeColor={theme.foreground}
-            />
-            {actionError ? <AppText color="destructive" variant="caption">{actionError}</AppText> : null}
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <AppButton containerStyle={{ flex: 1 }} onPress={() => signaturePadRef.current?.clear()} style={{ backgroundColor: theme.input, borderColor: theme.border, borderWidth: 1 }} textStyle={{ color: theme.foreground }}>
-                {t('finance.loanApplicationReview.clearSignature')}
-              </AppButton>
-              <AppButton containerStyle={{ flex: 1 }} disabled={actionInProgress} loading={actionInProgress} onPress={() => void confirmHandwrittenSignature()}>
-                {t('finance.loanApplicationReview.confirm')}
-              </AppButton>
+
+      {/* Modal Xác nhận ký hồ sơ vay */}
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setSignModalVisible(false)}
+        transparent
+        visible={signModalVisible}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            {/* Modal Header */}
+            <View style={styles.modalHeaderRow}>
+              <View
+                style={[
+                  styles.modalIconBox,
+                  { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.2)' : '#FEF3C7' },
+                ]}
+              >
+                <ShieldCheck color={theme.primary} size={18} strokeWidth={2.2} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppText style={styles.modalTitle} variant="bodyStrong">
+                  {t('finance.loanApplicationReview.confirmSignTitle')}
+                </AppText>
+                <AppText color="mutedForeground" style={styles.modalSubtitle} variant="caption">
+                  Kiểm tra cam kết và ký để hoàn tất hồ sơ
+                </AppText>
+              </View>
+              <TouchableOpacity
+                accessibilityLabel={t('finance.loanApplicationReview.cancel')}
+                accessibilityRole="button"
+                hitSlop={10}
+                onPress={() => setSignModalVisible(false)}
+                style={[styles.modalCloseBtn, { backgroundColor: theme.input }]}
+              >
+                <X color={theme.mutedForeground} size={15} />
+              </TouchableOpacity>
             </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-      <Modal animationType="slide" onRequestClose={() => setSmartCaVisible(false)} transparent visible={smartCaVisible}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText variant="title">{t('finance.loanApplicationReview.smartCaTitle')}</AppText>
-            <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaDescription')}</AppText>
-            <View style={{ backgroundColor: theme.input, borderColor: theme.border, borderRadius: 12, borderWidth: 1, gap: 6, padding: 12 }}>
-              <AppText variant="bodyStrong">{t('finance.loanApplicationReview.smartCaPending')}</AppText>
-              <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaTransaction')}: {smartCaTransaction?.providerTransactionId?.slice(0, 24)}…</AppText>
-              <AppText color="mutedForeground" variant="caption">{t('finance.loanApplicationReview.smartCaEnvironment')}</AppText>
-            </View>
-            {actionError ? <AppText color="destructive" variant="caption">{actionError}</AppText> : null}
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <AppButton containerStyle={{ flex: 1 }} onPress={() => setSmartCaVisible(false)} style={{ backgroundColor: theme.input, borderColor: theme.border, borderWidth: 1 }} textStyle={{ color: theme.foreground }}>
-                {t('finance.loanApplicationReview.cancel')}
-              </AppButton>
-              <AppButton containerStyle={{ flex: 1 }} disabled={actionInProgress} loading={actionInProgress} onPress={() => void confirmSmartCaSignature()}>
-                {t('finance.loanApplicationReview.confirm')}
-              </AppButton>
+
+            {/* Đường nét đậm phân cách dưới tiêu đề */}
+            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor, marginBottom: 4, marginTop: 0 }]} />
+
+            <ScrollView
+              contentContainerStyle={{ gap: 10, paddingVertical: 6 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              style={{ maxHeight: 420 }}
+            >
+              {/* Snapshot Tóm tắt khoản vay & hợp đồng */}
+              <View
+                style={[
+                  styles.modalSummaryBox,
+                  { backgroundColor: theme.input, borderColor: theme.border },
+                ]}
+              >
+                <View style={styles.modalSummaryRow}>
+                  <AppText color="mutedForeground" style={{ fontSize: 11 }}>
+                    {t('finance.loanApplicationReview.amount')}
+                  </AppText>
+                  <AppText style={{ color: theme.primary, fontSize: 13.5, fontWeight: '800' }}>
+                    {formatVnd(review.loan.amount, locale)}
+                  </AppText>
+                </View>
+                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                <View style={styles.modalSummaryRow}>
+                  <AppText color="mutedForeground" style={{ fontSize: 11 }}>
+                    {t('finance.loanApplicationReview.term')} & {t('finance.loanApplicationReview.interestRate')}
+                  </AppText>
+                  <AppText style={{ color: theme.foreground, fontSize: 11.5, fontWeight: '600' }}>
+                    {review.loan.termMonths} tháng • {review.loan.annualInterestRate}% / năm
+                  </AppText>
+                </View>
+                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                <View style={styles.modalSummaryRow}>
+                  <AppText color="mutedForeground" style={{ fontSize: 11 }}>
+                    {t('finance.loanApplicationReview.fullName')}
+                  </AppText>
+                  <AppText style={{ color: theme.foreground, fontSize: 11.5, fontWeight: '600' }}>
+                    {review.borrower.fullName || '—'}
+                  </AppText>
+                </View>
+                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                <View style={styles.modalSummaryRow}>
+                  <AppText color="mutedForeground" style={{ fontSize: 11 }}>
+                    {fillTemplate(t('finance.loanApplicationReview.contractVersion'), contract.version)}
+                  </AppText>
+                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 4 }}>
+                    <CheckCircle2 color="#059669" size={12} />
+                    <AppText style={{ color: '#059669', fontSize: 10.5, fontWeight: '700' }}>
+                      Đã xác nhận điều khoản
+                    </AppText>
+                  </View>
+                </View>
+              </View>
+
+              {/* Lựa chọn phương thức ký nhanh trong modal */}
+              <View style={{ gap: 6 }}>
+                <AppText style={{ fontSize: 11, fontWeight: '700' }}>
+                  {t('finance.loanApplicationReview.signatureMethod')}
+                </AppText>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => handleSelectMethod('HANDWRITTEN')}
+                    style={[
+                      styles.methodTab,
+                      {
+                        backgroundColor:
+                          signatureMethod === 'HANDWRITTEN'
+                            ? isDark
+                              ? 'rgba(240, 167, 56, 0.18)'
+                              : '#FEF3C7'
+                            : theme.input,
+                        borderColor: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.border,
+                      },
+                    ]}
+                  >
+                    <PenTool
+                      color={signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground}
+                      size={13}
+                    />
+                    <AppText
+                      style={{
+                        color: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground,
+                        fontSize: 11.5,
+                        fontWeight: signatureMethod === 'HANDWRITTEN' ? '700' : '500',
+                      }}
+                    >
+                      {t('finance.loanApplicationReview.handwritten')}
+                    </AppText>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => handleSelectMethod('SMART_CA')}
+                    style={[
+                      styles.methodTab,
+                      {
+                        backgroundColor:
+                          signatureMethod === 'SMART_CA'
+                            ? isDark
+                              ? 'rgba(240, 167, 56, 0.18)'
+                              : '#FEF3C7'
+                            : theme.input,
+                        borderColor: signatureMethod === 'SMART_CA' ? theme.primary : theme.border,
+                      },
+                    ]}
+                  >
+                    <ShieldCheck
+                      color={signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground}
+                      size={13}
+                    />
+                    <AppText
+                      style={{
+                        color: signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground,
+                        fontSize: 11.5,
+                        fontWeight: signatureMethod === 'SMART_CA' ? '700' : '500',
+                      }}
+                    >
+                      {t('finance.loanApplicationReview.smartCa')}
+                    </AppText>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Vùng thực hiện ký */}
+              {signatureMethod === 'HANDWRITTEN' ? (
+                <View style={{ gap: 6 }}>
+                  <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <AppText style={{ fontSize: 11, fontWeight: '700' }}>
+                      {t('finance.loanApplicationReview.handwrittenTitle')}
+                    </AppText>
+                    <TouchableOpacity
+                      hitSlop={8}
+                      onPress={() => signaturePadRef.current?.clear()}
+                      style={[
+                        styles.clearBtn,
+                        {
+                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#FFFFFF',
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <RotateCcw color={theme.mutedForeground} size={11} />
+                      <AppText color="mutedForeground" style={{ fontSize: 10.5, fontWeight: '600' }}>
+                        {t('finance.loanApplicationReview.clearSignature')}
+                      </AppText>
+                    </TouchableOpacity>
+                  </View>
+
+                  <LoanSignaturePad
+                    backgroundColor={isDark ? 'rgba(0, 0, 0, 0.28)' : '#F8FAFC'}
+                    borderColor={theme.border}
+                    height={150}
+                    placeholder="Vẽ chữ ký của bạn vào khung này"
+                    placeholderColor={isDark ? 'rgba(255, 255, 255, 0.3)' : '#94A3B8'}
+                    ref={signaturePadRef}
+                    strokeColor={theme.foreground}
+                  />
+
+                  <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                    {t('finance.loanApplicationReview.handwrittenDescription')}
+                  </AppText>
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.smartCaCard,
+                    {
+                      backgroundColor: isDark ? 'rgba(240, 167, 56, 0.08)' : '#FFFBEB',
+                      borderColor: isDark ? 'rgba(240, 167, 56, 0.25)' : '#FDE68A',
+                    },
+                  ]}
+                >
+                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+                    <ShieldCheck color={theme.primary} size={16} />
+                    <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>
+                      {t('finance.loanApplicationReview.smartCaPending')}
+                    </AppText>
+                  </View>
+                  <AppText color="mutedForeground" style={{ fontSize: 10.5 }}>
+                    {smartCaTransaction?.providerTransactionId
+                      ? `${t('finance.loanApplicationReview.smartCaTransaction')}: ${smartCaTransaction.providerTransactionId.slice(0, 24)}…`
+                      : 'Đang chuẩn bị phiên ký số SmartCA…'}
+                  </AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                    {t('finance.loanApplicationReview.smartCaEnvironment')}
+                  </AppText>
+                </View>
+              )}
+
+              {/* Lời cam kết pháp lý */}
+              <View
+                style={[
+                  styles.legalNoteBox,
+                  {
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F1F5F9',
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <AppText color="mutedForeground" style={{ fontSize: 10, lineHeight: 14 }}>
+                  {t('finance.loanApplicationReview.confirmSignMessage')}
+                </AppText>
+              </View>
+
+              {/* Action Error nếu có */}
+              {actionError ? (
+                <View
+                  style={[
+                    styles.flatAlert,
+                    {
+                      backgroundColor: `${theme.destructive}12`,
+                      borderColor: `${theme.destructive}35`,
+                    },
+                  ]}
+                >
+                  <CircleAlert color={theme.destructive} size={14} />
+                  <AppText style={{ color: theme.destructive, flex: 1, fontSize: 10.5 }} variant="body">
+                    {actionError}
+                  </AppText>
+                </View>
+              ) : null}
+            </ScrollView>
+
+            {/* Đường nét đậm phân cách trên các nút thao tác */}
+            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor, marginBottom: 0, marginTop: 4 }]} />
+
+            {/* Footer Buttons */}
+            <View style={{ flexDirection: 'row', gap: 8, paddingTop: 10 }}>
+              <TouchableOpacity
+                disabled={actionInProgress}
+                onPress={() => setSignModalVisible(false)}
+                style={[
+                  styles.modalActionButton,
+                  {
+                    backgroundColor: theme.input,
+                    borderColor: theme.border,
+                    borderWidth: 1,
+                    flex: 1,
+                  },
+                ]}
+              >
+                <AppText style={{ color: theme.foreground, fontSize: 12, fontWeight: '600' }}>
+                  {t('finance.loanApplicationReview.cancel')}
+                </AppText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                disabled={actionInProgress}
+                onPress={() => {
+                  if (signatureMethod === 'HANDWRITTEN') {
+                    void confirmHandwrittenSignature();
+                  } else {
+                    void confirmSmartCaSignature();
+                  }
+                }}
+                style={[
+                  styles.modalActionButton,
+                  {
+                    backgroundColor: theme.primary,
+                    flex: 1.5,
+                    opacity: actionInProgress ? 0.65 : 1,
+                  },
+                ]}
+              >
+                {actionInProgress ? (
+                  <ActivityIndicator color={theme.primaryForeground} size="small" />
+                ) : (
+                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
+                    <Check color={theme.primaryForeground} size={15} strokeWidth={2.4} />
+                    <AppText style={{ color: theme.primaryForeground, fontSize: 12.5, fontWeight: '700' }}>
+                      {t('finance.loanApplicationReview.confirm')}
+                    </AppText>
+                  </View>
+                )}
+              </TouchableOpacity>
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -383,50 +1226,331 @@ export function LoanApplicationReviewScreen() {
 }
 
 const styles = StyleSheet.create({
-  contractCardTitle: {
-    fontSize: typography.fontSize.sm,
+  scrollContent: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
   },
-  contractCardSubtitle: {
-    fontSize: typography.fontSize.xs,
+  mainBlock: {
+    gap: 2,
+    width: '100%',
   },
-  contractCardStrongText: {
-    fontSize: typography.fontSize.sm,
-    lineHeight: 18,
+
+  // Hero KPI Status Banner (Flat)
+  heroBanner: {
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 12,
   },
-  contractCardCaption: {
-    fontSize: typography.fontSize.xs,
-    lineHeight: 16,
-  },
-  methodOption: {
+  heroBannerTop: {
     alignItems: 'center',
-    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 10,
+  },
+  heroIconBox: {
+    alignItems: 'center',
+    borderRadius: 8,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  heroLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  heroAmount: {
+    fontSize: 18,
+    fontWeight: '800',
+    marginTop: 1,
+  },
+  heroDivider: {
+    height: 1,
+    marginVertical: 10,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  kpiCol: {
+    flex: 1,
+  },
+  kpiColLabel: {
+    color: '#94A3B8',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    marginBottom: 2,
+  },
+  kpiColVal: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+
+  // Section Dividers (Lines)
+  sectionDivider: {
+    borderBottomWidth: 1.2,
+    borderStyle: 'dashed',
+    marginVertical: 10,
+  },
+  solidHairline: {
+    height: 1.2,
+    marginBottom: 10,
+    marginTop: 8,
+    width: '100%',
+  },
+
+  // Section Blocks
+  sectionBlock: {
+    gap: 0,
+  },
+  sectionTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sectionIconBox: {
+    alignItems: 'center',
+    borderRadius: 6,
+    height: 26,
+    justifyContent: 'center',
+    width: 26,
+  },
+  sectionHeaderTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  sectionHeaderSubtitle: {
+    fontSize: 9.5,
+    marginTop: 1,
+  },
+  tagBadge: {
+    borderRadius: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+
+  // Detail Key-Value Rows (Flat)
+  detailRowsWrapper: {
+    gap: 0,
+  },
+  flatRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 30,
+    paddingVertical: 6,
+  },
+  flatRowStacked: {
+    gap: 3,
+    paddingVertical: 6,
+  },
+  rowLabelText: {
+    fontSize: 11.5,
+  },
+  rowValueText: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'right',
+  },
+  rowValueMultiLine: {
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 17,
+  },
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
+  },
+
+  // Documents
+  docCardRow: {
+    alignItems: 'center',
+    borderRadius: 7,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  docViewButton: {
+    alignItems: 'center',
+    borderRadius: 5,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 4,
+    minHeight: 28,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  emptyDocBox: {
+    borderRadius: 7,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+
+  // Contract View & Signatures
+  viewContractButton: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  signedInfoBox: {
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 9,
+    padding: 10,
+  },
+  methodCard: {
+    alignItems: 'center',
+    borderRadius: 8,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 10,
-    padding: 12,
+    minHeight: 48,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
-  methodRadio: {
+  methodIconBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 22,
+  },
+  radioOuter: {
+    alignItems: 'center',
+    borderRadius: 9,
+    borderWidth: 1.5,
+    height: 18,
+    justifyContent: 'center',
+    width: 18,
+  },
+  radioInner: {
+    borderRadius: 4.5,
+    height: 9,
+    width: 9,
+  },
+
+  // Bottom action buttons
+  actionButtonsContainer: {
+    marginTop: 2,
+    width: '100%',
+  },
+  flatAlert: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  flatSubmitButton: {
     alignItems: 'center',
     borderRadius: 10,
-    borderWidth: 1.5,
-    height: 20,
+    flexDirection: 'row',
+    gap: 7,
     justifyContent: 'center',
-    width: 20,
+    minHeight: 46,
+    paddingHorizontal: 12,
   },
-  methodRadioDot: { borderRadius: 5, height: 10, width: 10 },
+
+  // Modals
   modalBackdrop: {
     alignItems: 'center',
-    backgroundColor: 'rgba(2,6,23,0.72)',
+    backgroundColor: 'rgba(2, 6, 23, 0.72)',
     flex: 1,
     justifyContent: 'center',
     padding: 16,
   },
   modalCard: {
-    borderRadius: 18,
+    borderRadius: 14,
     borderWidth: 1,
-    gap: 12,
+    gap: 0,
     maxWidth: 440,
-    padding: 16,
+    padding: 14,
     width: '100%',
+  },
+  modalHeaderRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+    paddingBottom: 10,
+  },
+  modalIconBox: {
+    alignItems: 'center',
+    borderRadius: 8,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  modalTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  modalSubtitle: {
+    fontSize: 10,
+    marginTop: 1,
+  },
+  modalCloseBtn: {
+    alignItems: 'center',
+    borderRadius: 14,
+    height: 28,
+    justifyContent: 'center',
+    width: 28,
+  },
+  modalSummaryBox: {
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+  },
+  modalSummaryRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 28,
+    paddingVertical: 4,
+  },
+  methodTab: {
+    alignItems: 'center',
+    borderRadius: 7,
+    borderWidth: 1,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    height: 36,
+    justifyContent: 'center',
+  },
+  clearBtn: {
+    alignItems: 'center',
+    borderRadius: 5,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  smartCaCard: {
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 6,
+    padding: 10,
+  },
+  legalNoteBox: {
+    borderRadius: 7,
+    borderWidth: 1,
+    padding: 8,
+  },
+  modalActionButton: {
+    alignItems: 'center',
+    borderRadius: 8,
+    justifyContent: 'center',
+    minHeight: 42,
   },
 });
