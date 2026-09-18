@@ -88,14 +88,14 @@ export function InvestorDashboardScreen() {
       const defaultAcc = accounts.find((a) => a.isDefault) ?? accounts[0];
       return typeof defaultAcc.availableBalance === 'number'
         ? defaultAcc.availableBalance
-        : 100000000;
+        : 0;
     }
-    return 100000000;
+    return 0;
   }, [bankAccountsResource.data]);
 
-  // Tiền lãi đã nhận tháng này
-  const monthlyInterest = useMemo(() => {
-    return summaryResource.data?.interestEarned ?? 20000000;
+  // Tổng tiền lãi đã nhận
+  const totalInterestEarned = useMemo(() => {
+    return summaryResource.data?.interestEarned ?? 0;
   }, [summaryResource.data]);
 
   // Cơ hội đầu tư nổi bật
@@ -109,35 +109,16 @@ export function InvestorDashboardScreen() {
         return {
           id: loan.id,
           purpose: loan.purpose?.trim() || loan.loanProductName || 'Khoản vay P2P',
-          annualRate: Number(loan.annualInterestRate) || 14,
-          termMonths: loan.termMonths || 6,
+          annualRate: Number(loan.annualInterestRate) || 0,
+          termMonths: loan.termMonths || 0,
           amount: amt,
-          percent: percent || (idx % 2 === 0 ? 70 : 50),
+          percent: percent || 0,
           accentColor: idx % 2 === 0 ? '#10B981' : '#F59E0B',
         };
       });
     }
 
-    return [
-      {
-        id: 'demo-1',
-        purpose: 'Tiêu dùng cá nhân',
-        annualRate: 14,
-        termMonths: 6,
-        amount: 50000000,
-        percent: 70,
-        accentColor: '#10B981',
-      },
-      {
-        id: 'demo-2',
-        purpose: 'Vay mua sắm',
-        annualRate: 14,
-        termMonths: 6,
-        amount: 50000000,
-        percent: 50,
-        accentColor: '#F59E0B',
-      },
-    ];
+    return [];
   }, [marketplaceResource.data]);
 
   const handleAction = (type: string) => {
@@ -153,11 +134,7 @@ export function InvestorDashboardScreen() {
         router.push('/(app)/wallet' as Href);
         break;
       case 'AUTO_INVEST':
-        Alert.alert(
-          'Tự động đầu tư',
-          'Tính năng Auto-Invest dựa trên AI sắp ra mắt để tối ưu hóa lợi nhuận danh mục.',
-          [{ text: 'Đã hiểu' }],
-        );
+        router.push('/(app)/investments/auto-invest' as Href);
         break;
       case 'REPAYMENT_SCHEDULE':
         router.push('/(app)/(tabs)/portfolio' as Href);
@@ -171,14 +148,10 @@ export function InvestorDashboardScreen() {
   };
 
   const handleInvestNow = (loanId: string) => {
-    if (loanId.startsWith('demo')) {
-      router.push('/(app)/(tabs)/marketplace' as Href);
-    } else {
-      router.push({
-        pathname: '/(app)/investments/invest',
-        params: { loanId },
-      } as Href);
-    }
+    router.push({
+      pathname: '/(app)/investments/invest',
+      params: { loanId },
+    } as Href);
   };
 
   return (
@@ -246,7 +219,7 @@ export function InvestorDashboardScreen() {
             </View>
 
             <AppText style={styles.interestNote}>
-              Tiền lãi đã nhận tháng này: {formatVnd(monthlyInterest, locale)}
+              Tổng tiền lãi đã nhận: {showBalance ? formatVnd(totalInterestEarned, locale) : '•••••••• VNĐ'}
             </AppText>
           </LinearGradient>
         </View>
@@ -396,86 +369,94 @@ export function InvestorDashboardScreen() {
             Cơ hội đầu tư nổi bật
           </AppText>
           
-          <ScrollView
-            contentContainerStyle={styles.horizontalScrollList}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-          >
-            {highlightLoans.map((item) => (
-              <View
-                key={item.id}
-                style={[
-                  styles.opportunityCard,
-                  {
-                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FEF3C7',
-                    borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FDE68A',
-                  },
-                ]}
-              >
-                <AppText numberOfLines={1} style={[styles.loanTitle, { color: theme.foreground }]}>
-                  {item.purpose}
-                </AppText>
-
-                <View style={styles.loanMetaRow}>
-                  <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
-                    Lãi suất:
-                  </AppText>
-                  <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
-                    {item.annualRate}%/năm
-                  </AppText>
-                </View>
-
-                <View style={styles.loanMetaRow}>
-                  <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
-                    Kỳ hạn:
-                  </AppText>
-                  <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
-                    {item.termMonths} tháng
-                  </AppText>
-                </View>
-
-                <View style={styles.loanMetaRow}>
-                  <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
-                    Tiền gọi vốn:
-                  </AppText>
-                  <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
-                    {formatVnd(item.amount, locale)}
-                  </AppText>
-                </View>
-
-                <View style={styles.progressRow}>
-                  <AppText style={[styles.progressText, { color: theme.foreground }]}>
-                    Tiến độ {item.percent}%
-                  </AppText>
-                </View>
-
+          {highlightLoans.length > 0 ? (
+            <ScrollView
+              contentContainerStyle={styles.horizontalScrollList}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+            >
+              {highlightLoans.map((item) => (
                 <View
+                  key={item.id}
                   style={[
-                    styles.progressBarTrack,
-                    { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E5E7EB' },
+                    styles.opportunityCard,
+                    {
+                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FEF3C7',
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FDE68A',
+                    },
                   ]}
                 >
+                  <AppText numberOfLines={1} style={[styles.loanTitle, { color: theme.foreground }]}>
+                    {item.purpose}
+                  </AppText>
+
+                  <View style={styles.loanMetaRow}>
+                    <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
+                      Lãi suất:
+                    </AppText>
+                    <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
+                      {item.annualRate}%/năm
+                    </AppText>
+                  </View>
+
+                  <View style={styles.loanMetaRow}>
+                    <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
+                      Kỳ hạn:
+                    </AppText>
+                    <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
+                      {item.termMonths} tháng
+                    </AppText>
+                  </View>
+
+                  <View style={styles.loanMetaRow}>
+                    <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
+                      Tiền gọi vốn:
+                    </AppText>
+                    <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
+                      {formatVnd(item.amount, locale)}
+                    </AppText>
+                  </View>
+
+                  <View style={styles.progressRow}>
+                    <AppText style={[styles.progressText, { color: theme.foreground }]}>
+                      Tiến độ {item.percent}%
+                    </AppText>
+                  </View>
+
                   <View
                     style={[
-                      styles.progressBarFill,
-                      {
-                        width: `${Math.min(100, Math.max(3, item.percent))}%`,
-                        backgroundColor: item.accentColor || '#10B981',
-                      },
+                      styles.progressBarTrack,
+                      { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E5E7EB' },
                     ]}
-                  />
-                </View>
+                  >
+                    <View
+                      style={[
+                        styles.progressBarFill,
+                        {
+                          width: `${Math.min(100, Math.max(3, item.percent))}%`,
+                          backgroundColor: item.accentColor || '#10B981',
+                        },
+                      ]}
+                    />
+                  </View>
 
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => handleInvestNow(item.id)}
-                  style={[styles.investButton, { backgroundColor: theme.primary }]}
-                >
-                  <AppText style={styles.investButtonText}>ĐẦU TƯ NGAY</AppText>
-                </TouchableOpacity>
-              </View>
-            ))}
-          </ScrollView>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => handleInvestNow(item.id)}
+                    style={[styles.investButton, { backgroundColor: theme.primary }]}
+                  >
+                    <AppText style={styles.investButtonText}>ĐẦU TƯ NGAY</AppText>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </ScrollView>
+          ) : (
+            <View style={{ paddingVertical: 18, alignItems: 'center' }}>
+              <AppText style={{ color: theme.mutedForeground, fontSize: 13 }}>
+                Hiện chưa có cơ hội đầu tư nổi bật.
+              </AppText>
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>

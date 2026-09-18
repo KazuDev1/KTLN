@@ -62,6 +62,7 @@ export const styles = StyleSheet.create({
     marginBottom: 16,
     paddingVertical: 18,
     paddingHorizontal: 12,
+    borderRadius: 16,
     borderWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -93,11 +94,12 @@ export const styles = StyleSheet.create({
     lineHeight: 15,
   },
 
-  /* 4. Section: Cơ hội đầu tư nổi bật */
+  /* 4. Section: Cơ hội đầu tư nổi bật / Khoản cần thanh toán / Gói vay đề xuất */
   opportunitiesSection: {
     marginHorizontal: 16,
     paddingVertical: 18,
     paddingHorizontal: 14,
+    borderRadius: 16,
     borderWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -108,6 +110,12 @@ export const styles = StyleSheet.create({
   sectionHeading: {
     fontSize: 16,
     fontWeight: '800',
+    marginBottom: 14,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 14,
   },
   horizontalScrollList: {
@@ -167,5 +175,60 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.4,
+  },
+
+  /* 5. Shared Borrower & General Card Styles */
+  cardItem: {
+    width: SCREEN_WIDTH * 0.70,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    justifyContent: 'space-between',
+  },
+  cardItemTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    marginBottom: 10,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  metaLabel: {
+    fontSize: 12,
+  },
+  metaVal: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  dueDaysContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginTop: 2,
+  },
+  dueDaysText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  cardActionButton: {
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  cardActionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  heroSubtitleNote: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#f9f1d4ff',
   },
 });
