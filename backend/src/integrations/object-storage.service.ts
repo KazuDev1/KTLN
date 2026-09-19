@@ -152,7 +152,7 @@ export class ObjectStorageService implements OnModuleInit {
     }
   }
 
-  async deleteLoanSupportingDocument(objectKey: string): Promise<void> {
+  async deleteLoanSupportingDocument(objectKey: string): Promise<boolean> {
     try {
       await this.client.send(
         new DeleteObjectCommand({
@@ -160,10 +160,12 @@ export class ObjectStorageService implements OnModuleInit {
           Key: objectKey,
         }),
       );
+      return true;
     } catch (error) {
       this.logger.warn(
         `[MinIO/S3 Storage] Failed to delete loan supporting document (Bucket: ${this.supportingDocumentBucket}, Key: ${objectKey}): ${error instanceof Error ? error.message : String(error)}`,
       );
+      return false;
     }
   }
 

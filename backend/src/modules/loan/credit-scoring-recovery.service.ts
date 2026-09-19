@@ -50,7 +50,7 @@ export class CreditScoringRecoveryService
       const result = await this.loans.recoverPendingAiScorings(batchSize);
       if (result.pending > 0 || result.claimed > 0) {
         this.logger.log(
-          `[CREDIT_SCORING_RECOVERY] pending=${result.pending} claimed=${result.claimed}`,
+          `[CREDIT_SCORING_RECOVERY] pending=${result.pending} processing=${result.claimed} success=${result.succeeded} retry=${result.retried} failed=${result.failed}`,
         );
       }
     } catch (error) {

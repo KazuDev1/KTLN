@@ -1239,14 +1239,33 @@ export class LoanService {
    * Claims and processes one record selected by the recovery worker. Stale
    * RUNNING records are allowed here only after the worker timeout has passed.
    */
-  private async executeAiScoringRecovery(loanStorageId: string): Promise<boolean> {
-    if (this.isAiScoringDisabled()) return false;
+  private async executeAiScoringRecovery(
+    loanStorageId: string,
+  ): Promise<'SKIPPED' | 'COMPLETED' | 'RETRY_REQUIRED' | 'FAILED'> {
+    if (this.isAiScoringDisabled()) return 'SKIPPED';
     const loan = await this.claimAiScoring(loanStorageId, {
       allowStaleProcessing: true,
+      allowCompletedWithoutScore: true,
     });
-    if (!loan) return false;
-    await this.runAiScoring(loan);
-    return true;
+    if (!loan) return 'SKIPPED';
+    if ((loan.aiScoringAttemptCount ?? 0) >= AI_SCORING_MAX_AUTOMATIC_ATTEMPTS) {
+      await this.markAiScoringExhausted(loanStorageId, String(loan.id ?? loanStorageId));
+      return 'FAILED';
+    }
+    try {
+      const outcome = await this.runAiScoring(loan);
+      return outcome === 'COMPLETED'
+        ? 'COMPLETED'
+        : outcome === 'FAILED'
+          ? 'FAILED'
+          : 'RETRY_REQUIRED';
+    } catch (error) {
+      this.logger.error(
+        `[CREDIT_SCORING_RECOVERY] worker failed for loan ${loanStorageId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      return 'FAILED';
+    }
   }
 
   /**
@@ -1276,7 +1295,7 @@ export class LoanService {
       Math.max(1, Number(limit) || AI_SCORING_RECOVERY_BATCH_SIZE),
     );
     const retryableStatus = {
-      $in: [null, 'PENDING', 'RETRY_REQUIRED'],
+      $in: [null, 'PENDING', 'RETRY_REQUIRED', 'COMPLETED'],
     };
     const scoreMissing = {
       $or: [
@@ -1344,8 +1363,16 @@ export class LoanService {
     };
 
     for (const candidate of Array.isArray(candidates) ? candidates : []) {
-      const claimed = await this.executeAiScoringRecovery(String(candidate._id));
-      if (claimed) summary.claimed += 1;
+      const candidateId = candidate._id ?? candidate.id;
+      if (!candidateId) {
+        summary.failed += 1;
+        continue;
+      }
+      const outcome = await this.executeAiScoringRecovery(String(candidateId));
+      if (outcome !== 'SKIPPED') summary.claimed += 1;
+      if (outcome === 'COMPLETED') summary.succeeded += 1;
+      if (outcome === 'RETRY_REQUIRED') summary.retried += 1;
+      if (outcome === 'FAILED') summary.failed += 1;
     }
     return summary;
   }
@@ -1368,8 +1395,11 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
     }
 
+    const allowLegacyMockRescore = this.shouldRescoreLegacyMock(existing);
     const claimed = await this.claimAiScoring(String(existing._id), {
-      allowLegacyMockRescore: this.shouldRescoreLegacyMock(existing),
+      allowLegacyMockRescore,
+      allowCompletedWithoutScore:
+        existing.aiRiskScore == null && !allowLegacyMockRescore,
       ignoreBackoff: true,
     });
     if (claimed) {
@@ -1426,10 +1456,11 @@ export class LoanService {
     options: {
       allowLegacyMockRescore?: boolean;
       allowStaleProcessing?: boolean;
+      allowCompletedWithoutScore?: boolean;
       ignoreBackoff?: boolean;
     } = {},
   ) {
-    const statusConditions = [
+    const statusConditions: Array<Record<string, unknown>> = [
       { aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] } },
     ];
     if (options.allowStaleProcessing) {
@@ -1451,8 +1482,19 @@ export class LoanService {
         aiModelVersion: { $in: ['dev-mock-v1', null] },
       });
     }
+    if (options.allowCompletedWithoutScore) {
+      statusConditions.push({
+        aiScoringStatus: 'COMPLETED',
+        $or: [
+          { aiRiskScore: null },
+          { aiRiskScore: { $exists: false } },
+        ],
+      });
+    }
     const aiScoringStatus =
-      statusConditions.length === 1 && !options.allowStaleProcessing
+      statusConditions.length === 1 &&
+      !options.allowStaleProcessing &&
+      !options.allowCompletedWithoutScore
         ? statusConditions[0]
         : { $or: statusConditions };
     const setFields: Record<string, unknown> = {
@@ -1482,10 +1524,11 @@ export class LoanService {
       });
     }
     const filter: Record<string, unknown> = {
-        _id: loanStorageId,
-        status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
-        ...aiScoringStatus,
-      };
+      _id: loanStorageId,
+      status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+      applicationSignatureStatus: 'SIGNED',
+      ...aiScoringStatus,
+    };
     if (!options.ignoreBackoff) {
       filter.$and = [
         {
@@ -1521,6 +1564,7 @@ export class LoanService {
       {
         _id: loanStorageId,
         status: { $in: ['SUBMITTED', LOAN_REVIEWABLE_STATUS] },
+        applicationSignatureStatus: 'SIGNED',
         $or: [
           { aiScoringStatus: { $nin: ['COMPLETED'] } },
           { aiScoringStatus: null },
@@ -1531,6 +1575,13 @@ export class LoanService {
             $or: [
               { aiRiskScore: null },
               { aiRiskScore: { $exists: false } },
+            ],
+          },
+          {
+            $or: [
+              { decisionOutcome: 'PENDING' },
+              { decisionOutcome: null },
+              { decisionOutcome: { $exists: false } },
             ],
           },
         ],
@@ -1556,6 +1607,45 @@ export class LoanService {
         `[CREDIT_SCORING_RECOVERY] loan=${String(pending.id ?? loanStorageId)} status=RETRY_REQUIRED reason=${failureCode}`,
       );
     }
+  }
+
+  private async markAiScoringExhausted(
+    loanStorageId: string,
+    loanPublicId: string,
+  ): Promise<void> {
+    const failed = await this.loans.findOneAndUpdate(
+      {
+        _id: loanStorageId,
+        status: LOAN_REVIEWABLE_STATUS,
+        aiScoringStatus: 'RUNNING',
+      },
+      {
+        $set: {
+          aiScoringStatus: 'FAILED',
+          aiScoringFailureCategory: AI_SCORING_FAILURE_CATEGORIES.PERMANENT,
+          aiScoringNextRetryAt: null,
+          decisionMode: 'MANUAL',
+          decisionOutcome: 'PENDING',
+          decisionSource: 'SYSTEM_POLICY',
+          decisionReasons: ['AI_SCORING_MAX_ATTEMPTS_EXCEEDED'],
+          requiresHumanDecision: true,
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (!failed) return;
+    await this.auditLogs.create({
+      action: 'AI_SCORING_FAILED',
+      actorUserId: 'system',
+      result: 'FAILURE',
+      targetId: loanStorageId,
+      targetType: 'LOAN',
+      correlationId: loanPublicId,
+      metadata: {
+        failureCode: 'AI_SCORING_MAX_ATTEMPTS_EXCEEDED',
+        failureCategory: AI_SCORING_FAILURE_CATEGORIES.PERMANENT,
+      },
+    });
   }
 
   /**
@@ -1585,7 +1675,9 @@ export class LoanService {
     );
   }
 
-  private async runAiScoring(loan: Loan & { _id: unknown }): Promise<void> {
+  private async runAiScoring(
+    loan: Loan & { _id: unknown },
+  ): Promise<'COMPLETED' | 'RETRY_REQUIRED' | 'FAILED'> {
     const loanStorageId = String(loan._id);
     const loanPublicId = String(loan.id ?? loanStorageId);
     try {
@@ -1693,6 +1785,7 @@ export class LoanService {
         );
       }
       this.logger.log(`[AI Scoring] Completed for loan ${loanPublicId}`);
+      return 'COMPLETED';
     } catch (error) {
       const failureCode = this.aiScoringFailureCode(error);
       const failureCategory = this.aiScoringFailureCategory(
@@ -1713,6 +1806,12 @@ export class LoanService {
               ),
           )
         : null;
+      const persistedStatus =
+        failureCode === ErrorCode.LOAN_AI_INPUT_INCOMPLETE
+          ? 'RETRY_REQUIRED'
+          : retryable
+            ? 'RETRY_REQUIRED'
+            : 'FAILED';
       this.logger.warn(
         `[AI Scoring] Failed for loan ${loanPublicId}: ${failureCode} (${failureCategory})`,
       );
@@ -1731,14 +1830,14 @@ export class LoanService {
             aiScoringFailureCode: failureCode,
             aiScoringFailureCategory: failureCategory,
             aiScoringMissingInputs: missingInputs,
-            aiScoringStatus: retryable ? 'RETRY_REQUIRED' : 'FAILED',
+            aiScoringStatus: persistedStatus,
             aiScoringAttemptCount: attemptCount,
             aiScoringNextRetryAt: nextRetryAt,
-            decisionMode: 'MANUAL',
+            decisionMode: retryable ? null : 'MANUAL',
             decisionOutcome: 'PENDING',
             decisionSource: 'SYSTEM_POLICY',
             decisionReasons: [failureCode],
-            requiresHumanDecision: true,
+            requiresHumanDecision: !retryable,
           },
         },
         { returnDocument: 'after' },
@@ -1760,21 +1859,38 @@ export class LoanService {
         },
       });
       if (failedAssessment) {
-        await this.auditLogs.create({
-          action: 'LOAN_DECISION_PENDING',
-          actorUserId: 'system',
-          result: 'SUCCESS',
-          targetId: loanPublicId,
-          targetType: 'LOAN',
-          metadata: {
-            decisionMode: 'MANUAL',
-            decisionOutcome: 'PENDING',
-            decisionReasons: [failureCode],
-            source: 'AI_SCORING_FAILURE',
-          },
-        });
-        await this.notifyPendingReview(loan.borrowerId);
+        if (retryable) {
+          await this.auditLogs.create({
+            action: 'AI_SCORING_RETRY_SCHEDULED',
+            actorUserId: 'system',
+            result: 'SUCCESS',
+            targetId: loanPublicId,
+            targetType: 'LOAN',
+            metadata: {
+              failureCode,
+              failureCategory,
+              attemptCount,
+              nextRetryAt,
+            },
+          });
+        } else {
+          await this.auditLogs.create({
+            action: 'LOAN_DECISION_PENDING',
+            actorUserId: 'system',
+            result: 'SUCCESS',
+            targetId: loanPublicId,
+            targetType: 'LOAN',
+            metadata: {
+              decisionMode: 'MANUAL',
+              decisionOutcome: 'PENDING',
+              decisionReasons: [failureCode],
+              source: 'AI_SCORING_FAILURE',
+            },
+          });
+          await this.notifyPendingReview(loan.borrowerId);
+        }
       }
+      return persistedStatus === 'FAILED' ? 'FAILED' : 'RETRY_REQUIRED';
     }
   }
 
@@ -3995,6 +4111,10 @@ export class LoanService {
     delete borrowerLoan.aiScoredAt;
     delete borrowerLoan.aiScoringStatus;
     delete borrowerLoan.aiScoringFailureCode;
+    delete borrowerLoan.aiScoringFailureCategory;
+    delete borrowerLoan.aiScoringAttemptCount;
+    delete borrowerLoan.aiScoringLastAttemptAt;
+    delete borrowerLoan.aiScoringNextRetryAt;
     delete borrowerLoan.aiScoringMissingInputs;
     delete borrowerLoan.aiPredictedStatus;
     delete borrowerLoan.rejectionReason;
@@ -5081,7 +5201,7 @@ export class LoanService {
     const reviewQuery: any = this.loans
       .find(filter)
         .select(
-          'id borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status aiScoringStatus aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
+          'id borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
         );
     if (typeof reviewQuery.sort === 'function')
       reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
@@ -5436,6 +5556,7 @@ export class LoanService {
         scoredAt: loan.aiScoredAt ?? null,
         scoringStatus: loan.aiScoringStatus ?? null,
         scoringFailureCode: loan.aiScoringFailureCode ?? null,
+        scoringFailureCategory: loan.aiScoringFailureCategory ?? null,
         missingInputs: Array.isArray(loan.aiScoringMissingInputs)
           ? sanitizeAiInputDiagnostics(loan.aiScoringMissingInputs)
           : [],

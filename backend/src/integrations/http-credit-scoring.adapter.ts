@@ -34,7 +34,9 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
       this.logger.error(
         'Credit scoring HTTP adapter has no API URL configuration',
       );
-      throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE);
+      throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
+        details: { failureCategory: 'AI_UNAVAILABLE' },
+      });
     }
 
     const controller = new AbortController();

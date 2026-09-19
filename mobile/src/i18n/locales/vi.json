@@ -470,6 +470,9 @@
       "supportingDocumentsPending": "Chờ tải lên",
       "supportingDocumentsRemove": "Xóa",
       "supportingDocumentsRetry": "Thử tải tài liệu lại",
+
+      "supportingDocumentsNetworkFailed": "Không thể tải tệp lên. Vui lòng kiểm tra kết nối.",
+      "supportingDocumentsStorageFailed": "Tải tài liệu thất bại. Vui lòng thử lại.",
       "loanOverview": "Tổng quan khoản vay",
       "basicInfo": "Các thông tin cơ bản",
       "loanInfoSection": "THÔNG TIN KHOẢN VAY",

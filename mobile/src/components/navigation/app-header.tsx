@@ -81,6 +81,8 @@ export function AppHeader({
                 styles.iconBtn,
                 {
                   backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3F4F6',
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.25)' : '#94A3B8',
+                  borderWidth: 1.2,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}
@@ -112,6 +114,8 @@ export function AppHeader({
               styles.iconBtn,
               {
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3F4F6',
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.25)' : '#94A3B8',
+                borderWidth: 1.2,
                 opacity: pressed ? 0.7 : 1,
               },
             ]}

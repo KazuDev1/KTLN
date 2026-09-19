@@ -101,11 +101,11 @@ export class IntegrationsModule {
           ],
           provide: CREDIT_SCORING_PORT,
           useFactory: (
-          config: ConfigService,
-          dev: DevelopmentCreditScoringAdapter,
-          http: HttpCreditScoringAdapter,
-          disabled: DisabledCreditScoringAdapter,
-        ) => {
+            config: ConfigService,
+            dev: DevelopmentCreditScoringAdapter,
+            http: HttpCreditScoringAdapter,
+            disabled: DisabledCreditScoringAdapter,
+          ) => {
             const provider = config.get<string>(
               'integrations.creditScoringProvider',
             );
@@ -124,7 +124,9 @@ export class IntegrationsModule {
               return dev;
             }
             if (provider === 'disabled') {
-              logger.warn('Credit scoring provider: DISABLED (pending recovery)');
+              logger.warn(
+                'Credit scoring provider: DISABLED (pending recovery)',
+              );
               return disabled;
             }
             throw new Error(

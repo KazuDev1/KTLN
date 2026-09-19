@@ -502,6 +502,9 @@
       "supportingDocumentsPending": "Pending",
       "supportingDocumentsRemove": "Remove",
       "supportingDocumentsRetry": "Retry document upload",
+
+      "supportingDocumentsNetworkFailed": "Unable to upload the file. Check your connection and try again.",
+      "supportingDocumentsStorageFailed": "Document upload failed. Please try again.",
       "loanOverview": "Loan Overview",
       "basicInfo": "Basic information",
       "loanInfoSection": "LOAN INFORMATION",

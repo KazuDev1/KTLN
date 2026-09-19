@@ -354,7 +354,7 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   aiScoringFailureCategory!: string | null;
 
-  /** Number of completed scoring attempts for the current assessment. */
+  /** Number of scoring attempts for the current assessment. */
   @Prop({ default: 0, type: Number })
   aiScoringAttemptCount!: number;
 

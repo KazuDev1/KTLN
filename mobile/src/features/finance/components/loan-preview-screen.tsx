@@ -27,6 +27,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finan
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   apiErrorMessage,
+  FinanceApiError,
   financeApi,
   useFinanceResource,
   type ApiRepaymentPreview,
@@ -129,30 +130,142 @@ export function LoanPreviewScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
   const [supportingDocuments, setSupportingDocuments] = useState<LocalLoanSupportingDocument[]>(initialSupportingDocuments);
+  const [submittedLoanId, setSubmittedLoanId] = useState<string | null>(null);
   const [isScheduleExpanded, setIsScheduleExpanded] = useState(false);
   const submitLockRef = useRef(false);
+
+  const supportingDocumentErrorMessage = (reason: unknown) => {
+    if (!(reason instanceof FinanceApiError)) {
+      return t('finance.loanPreview.supportingDocumentsNetworkFailed');
+    }
+    if (reason.status === 0) {
+      return t('finance.loanPreview.supportingDocumentsNetworkFailed');
+    }
+    if (
+      reason.code === 'LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE' ||
+      reason.code === 'LOAN_SUPPORTING_DOCUMENT_TOO_LARGE' ||
+      reason.code === 'LIMIT_FILE_SIZE' ||
+      reason.status === 413
+    ) {
+      return t('finance.loanApply.form.supportingDocumentsInvalid');
+    }
+    if (reason.code === 'LOAN_DOCUMENT_UNAVAILABLE' || reason.status >= 500) {
+      return t('finance.loanPreview.supportingDocumentsStorageFailed');
+    }
+    return t('finance.loanPreview.supportingDocumentsUploadFailed');
+  };
+
+  const logSupportingDocumentUpload = (
+    loanId: string,
+    document: Pick<LocalLoanSupportingDocument, 'name'>,
+    status: 'success' | 'failure',
+    reason?: unknown,
+  ) => {
+    if (process.env.NODE_ENV === 'production') return;
+    const error = reason instanceof FinanceApiError ? reason : undefined;
+    const writeLog = status === 'failure' ? console.warn : console.log;
+    writeLog('[LOAN_DOCUMENT_UPLOAD]', {
+      errorCode: error?.code ?? (reason ? 'NETWORK_ERROR' : undefined),
+      fileName: document.name,
+      httpStatus: error?.status ?? null,
+      loanId,
+      status,
+    });
+  };
+
+  const uploadSingleSupportingDocument = async (loanId: string, localId: string): Promise<boolean> => {
+    const document = supportingDocuments.find((item) => item.localId === localId);
+    if (!document || document.status === 'UPLOADED') return true;
+    setSupportingDocuments((current) =>
+      current.map((item) => (item.localId === localId ? { ...item, status: 'UPLOADING', error: undefined } : item))
+    );
+    try {
+      await financeApi.uploadSupportingDocument(loanId, document);
+      logSupportingDocumentUpload(loanId, document, 'success');
+      setSupportingDocuments((current) =>
+        current.map((item) => (item.localId === localId ? { ...item, status: 'UPLOADED', error: undefined } : item))
+      );
+      return true;
+    } catch (reason) {
+      logSupportingDocumentUpload(loanId, document, 'failure', reason);
+      setSupportingDocuments((current) =>
+        current.map((item) =>
+          item.localId === localId
+            ? { ...item, status: 'FAILED', error: supportingDocumentErrorMessage(reason) }
+            : item,
+        )
+      );
+      return false;
+    }
+  };
 
   const uploadSupportingDocuments = async (loanId: string): Promise<boolean> => {
     const pending = supportingDocuments.filter((document) => document.status !== 'UPLOADED');
     if (!pending.length) return true;
-    let failed = false;
+    let success = true;
     for (const document of pending) {
-      setSupportingDocuments((current) =>
-        current.map((item) => (item.localId === document.localId ? { ...item, status: 'UPLOADING', error: undefined } : item))
-      );
-      try {
-        await financeApi.uploadSupportingDocument(loanId, document);
-        setSupportingDocuments((current) =>
-          current.map((item) => (item.localId === document.localId ? { ...item, status: 'UPLOADED', error: undefined } : item))
-        );
-      } catch (reason) {
-        failed = true;
-        setSupportingDocuments((current) =>
-          current.map((item) => (item.localId === document.localId ? { ...item, status: 'FAILED', error: apiErrorMessage(reason) } : item))
-        );
-      }
+      if (!(await uploadSingleSupportingDocument(loanId, document.localId))) success = false;
     }
-    return !failed;
+    return success;
+  };
+
+  const finalizeSubmittedLoan = async (loanId: string) => {
+    await financeApi.ensureLoanApplicationContract(loanId);
+    router.replace({
+      pathname: '/(app)/loans/review',
+      params: { loanId },
+    });
+  };
+
+  const retrySupportingDocuments = async () => {
+    if (!submittedLoanId || submitLockRef.current) return;
+    submitLockRef.current = true;
+    setSubmitting(true);
+    setSubmitError(undefined);
+    try {
+      if (!(await uploadSupportingDocuments(submittedLoanId))) {
+        setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
+        return;
+      }
+      await finalizeSubmittedLoan(submittedLoanId);
+    } catch (reason) {
+      setSubmitError(apiErrorMessage(reason));
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const retrySingleDocument = async (localId: string) => {
+    if (!submittedLoanId || submitLockRef.current) return;
+    submitLockRef.current = true;
+    setSubmitting(true);
+    setSubmitError(undefined);
+    try {
+      if (!(await uploadSingleSupportingDocument(submittedLoanId, localId))) {
+        setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
+        return;
+      }
+      const otherPending = supportingDocuments.some(
+        (document) => document.localId !== localId && document.status !== 'UPLOADED',
+      );
+      if (!otherPending) await finalizeSubmittedLoan(submittedLoanId);
+    } catch (reason) {
+      setSubmitError(apiErrorMessage(reason));
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const removeSupportingDocument = (localId: string) => {
+    setSupportingDocuments((current) =>
+      current.filter((document) =>
+        document.localId !== localId ||
+        (document.status !== 'PENDING' && document.status !== 'FAILED'),
+      ),
+    );
+    setSubmitError(undefined);
   };
 
   const resource = useFinanceResource(
@@ -170,28 +283,30 @@ export function LoanPreviewScreen() {
   const activePreviewInput = isDetailsScreen ? cachedPreviewInput : previewInput;
 
   const handleSubmit = async () => {
-    if (!resource.data || !activePreviewInput || submitLockRef.current) return;
+    if (!resource.data || (!activePreviewInput && !submittedLoanId) || submitLockRef.current) return;
     submitLockRef.current = true;
     setSubmitting(true);
     setSubmitError(undefined);
     try {
-      const submittedLoan = await financeApi.submitLoanApplication({
-        ...activePreviewInput,
-        previewFingerprint: resource.data.previewFingerprint,
-      });
-      if (submittedLoan.status !== 'SUBMITTED') {
-        setSubmitError(t('finance.loanPreview.notSubmitted'));
-        return;
+      let loanId = submittedLoanId;
+      if (!loanId) {
+        if (!activePreviewInput) return;
+        const submittedLoan = await financeApi.submitLoanApplication({
+          ...activePreviewInput,
+          previewFingerprint: resource.data.previewFingerprint,
+        });
+        if (submittedLoan.status !== 'SUBMITTED') {
+          setSubmitError(t('finance.loanPreview.notSubmitted'));
+          return;
+        }
+        loanId = submittedLoan.id;
+        setSubmittedLoanId(loanId);
       }
-      if (!(await uploadSupportingDocuments(submittedLoan.id))) {
+      if (!(await uploadSupportingDocuments(loanId))) {
         setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
         return;
       }
-      await financeApi.ensureLoanApplicationContract(submittedLoan.id);
-      router.replace({
-        pathname: '/(app)/loans/review',
-        params: { loanId: submittedLoan.id },
-      });
+      await finalizeSubmittedLoan(loanId);
     } catch (reason: any) {
       if (reason?.code === 'LOAN_PREVIEW_STALE') {
         setSubmitError('Điều khoản sản phẩm đã thay đổi. Vui lòng xem lại lịch trả nợ dự kiến.');
@@ -694,28 +809,82 @@ export function LoanPreviewScreen() {
                   <View style={[styles.solidHairline, { backgroundColor: solidDividerColor }]} />
 
                   <View style={{ gap: 6 }}>
-                    {supportingDocuments.map((doc, idx) => (
-                      <View
-                        key={doc.localId || idx}
-                        style={[
-                          styles.docRow,
-                          {
-                            backgroundColor: theme.input,
-                            borderColor: theme.border,
-                          },
-                        ]}
-                      >
-                        <Paperclip color={theme.mutedForeground} size={13} />
-                        <AppText numberOfLines={1} style={{ color: theme.foreground, flex: 1, fontSize: 11 }}>
-                          {doc.name || `Tài liệu ${idx + 1}`}
-                        </AppText>
-                        <View style={[styles.tagBadge, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.18)' : '#DCFCE7' }]}>
-                          <AppText style={{ color: '#059669', fontSize: 9, fontWeight: '700' }}>
-                            Đã đính kèm
-                          </AppText>
+                    {supportingDocuments.map((doc, idx) => {
+                      const status = doc.status ?? 'PENDING';
+                      const isFailed = status === 'FAILED';
+                      const isPending = status === 'PENDING';
+                      const statusColor =
+                        status === 'UPLOADED'
+                          ? '#059669'
+                          : status === 'FAILED'
+                            ? theme.destructive
+                            : theme.mutedForeground;
+                      const statusLabel =
+                        status === 'UPLOADED'
+                          ? t('finance.loanPreview.supportingDocumentsUploaded')
+                          : status === 'UPLOADING'
+                            ? t('finance.loanPreview.supportingDocumentsUploading')
+                            : status === 'FAILED'
+                              ? t('finance.loanPreview.supportingDocumentsFailed')
+                              : t('finance.loanPreview.supportingDocumentsPending');
+                      return (
+                        <View
+                          key={doc.localId || idx}
+                          style={[
+                            styles.docRow,
+                            {
+                              backgroundColor: theme.input,
+                              borderColor: isFailed ? theme.destructive : theme.border,
+                            },
+                          ]}
+                        >
+                          {status === 'UPLOADING' ? (
+                            <ActivityIndicator color={theme.primary} size="small" />
+                          ) : status === 'UPLOADED' ? (
+                            <CheckCircle2 color={statusColor} size={15} />
+                          ) : (
+                            <CircleAlert color={statusColor} size={15} />
+                          )}
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <AppText numberOfLines={1} style={{ color: theme.foreground, fontSize: 11 }}>
+                              {doc.name || 'Tài liệu ' + (idx + 1)}
+                            </AppText>
+                            <AppText style={{ color: statusColor, fontSize: 9.5, fontWeight: '600' }}>
+                              {statusLabel}
+                            </AppText>
+                            {doc.error ? (
+                              <AppText color="mutedForeground" numberOfLines={2} style={{ fontSize: 9 }}>
+                                {doc.error}
+                              </AppText>
+                            ) : null}
+                          </View>
+                          {isFailed ? (
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              disabled={submitting}
+                              onPress={() => void retrySingleDocument(doc.localId)}
+                              style={[styles.documentAction, { borderColor: theme.primary }]}
+                            >
+                              <AppText style={{ color: theme.primary, fontSize: 9.5, fontWeight: '700' }}>
+                                {t('finance.loanPreview.supportingDocumentsRetry')}
+                              </AppText>
+                            </TouchableOpacity>
+                          ) : null}
+                          {isPending || isFailed ? (
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              disabled={submitting}
+                              onPress={() => removeSupportingDocument(doc.localId)}
+                              style={[styles.documentAction, { borderColor: theme.border }]}
+                            >
+                              <AppText color="mutedForeground" style={{ fontSize: 9.5, fontWeight: '700' }}>
+                                {t('finance.loanPreview.supportingDocumentsRemove')}
+                              </AppText>
+                            </TouchableOpacity>
+                          ) : null}
                         </View>
-                      </View>
-                    ))}
+                      );
+                    })}
                   </View>
                 </View>
               </>
@@ -1002,10 +1171,10 @@ export function LoanPreviewScreen() {
 
               {/* Direct Proceed Button: Tiếp tục nộp hồ sơ */}
               <TouchableOpacity
-                accessibilityLabel={t('finance.loanPreview.reviewApplication')}
+                accessibilityLabel={supportingDocuments.some((document) => document.status === 'FAILED') ? t('finance.loanPreview.supportingDocumentsRetry') : t('finance.loanPreview.reviewApplication')}
                 accessibilityRole="button"
                 disabled={submitting}
-                onPress={handleSubmit}
+                onPress={supportingDocuments.some((document) => document.status === 'FAILED') ? retrySupportingDocuments : handleSubmit}
                 style={[
                   styles.flatSubmitButton,
                   {
@@ -1031,10 +1200,10 @@ export function LoanPreviewScreen() {
           ) : (
             /* When on Schedule tab */
             <TouchableOpacity
-              accessibilityLabel={t('finance.loanPreview.reviewApplication')}
+              accessibilityLabel={supportingDocuments.some((document) => document.status === 'FAILED') ? t('finance.loanPreview.supportingDocumentsRetry') : t('finance.loanPreview.reviewApplication')}
               accessibilityRole="button"
               disabled={submitting}
-              onPress={handleSubmit}
+              onPress={supportingDocuments.some((document) => document.status === 'FAILED') ? retrySupportingDocuments : handleSubmit}
               style={[
                 styles.flatSubmitButton,
                 {
@@ -1254,6 +1423,12 @@ const styles = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: 10,
     paddingVertical: 6,
+  },
+  documentAction: {
+    borderRadius: 5,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
   },
 
   // Disclaimer box

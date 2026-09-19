@@ -53,7 +53,7 @@ describe('LoanSupportingDocumentService', () => {
       createLoanSupportingDocumentReadUrl: jest
         .fn()
         .mockResolvedValue('https://minio.test/signed'),
-      deleteLoanSupportingDocument: jest.fn().mockResolvedValue(undefined),
+      deleteLoanSupportingDocument: jest.fn().mockResolvedValue(true),
     };
     service = new LoanSupportingDocumentService(
       loans,
@@ -113,7 +113,11 @@ describe('LoanSupportingDocumentService', () => {
     });
 
     loans.findOne.mockReturnValueOnce(
-      query({ ...draftLoan, status: 'SUBMITTED', applicationSignatureStatus: 'SIGNED' }),
+      query({
+        ...draftLoan,
+        status: 'SUBMITTED',
+        applicationSignatureStatus: 'SIGNED',
+      }),
     );
     await expect(
       service.upload('loan-1', 'borrower-1', pdf),
@@ -148,5 +152,16 @@ describe('LoanSupportingDocumentService', () => {
     ).rejects.toMatchObject({
       code: ErrorCode.LOAN_SUPPORTING_DOCUMENT_LIMIT_EXCEEDED,
     });
+  });
+
+  it('compensates MinIO when metadata persistence fails', async () => {
+    documents.create.mockRejectedValueOnce(new Error('database unavailable'));
+
+    await expect(service.upload('loan-1', 'borrower-1', pdf)).rejects.toThrow(
+      'database unavailable',
+    );
+
+    expect(storage.uploadLoanSupportingDocument).toHaveBeenCalledTimes(1);
+    expect(storage.deleteLoanSupportingDocument).toHaveBeenCalledTimes(1);
   });
 });

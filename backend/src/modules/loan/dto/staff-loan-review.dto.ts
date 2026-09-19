@@ -247,6 +247,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     scoredAt: Date | null;
     scoringStatus: string | null;
     scoringFailureCode: string | null;
+    scoringFailureCategory: string | null;
     missingInputs: AiInputDiagnostic[];
     predictedStatus: 0 | 1 | null;
   };

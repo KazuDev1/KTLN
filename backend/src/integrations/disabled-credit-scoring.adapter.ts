@@ -10,12 +10,16 @@ import type {
 /** Provider used when scoring is intentionally paused by configuration. */
 @Injectable()
 export class DisabledCreditScoringAdapter implements CreditScoringPort {
-  async scoreLoan(
-    _loanId: string,
-    _input: LoanRiskPredictionInput,
+  scoreLoan(
+    loanId: string,
+    input: LoanRiskPredictionInput,
   ): Promise<AiScoringResult> {
-    throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
-      details: { failureCategory: 'AI_DISABLED' },
-    });
+    void loanId;
+    void input;
+    return Promise.reject(
+      new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
+        details: { failureCategory: 'AI_DISABLED' },
+      }),
+    );
   }
 }
