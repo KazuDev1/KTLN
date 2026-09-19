@@ -68,6 +68,7 @@ export interface PaymentItem {
   payerName: string | null;
   payerEmail: string | null;
   loanId: string | null;
+  installmentNumber?: number | null;
   loanStatus: string | null;
   type: string;
   status: string;

@@ -24,13 +24,13 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export type SecurityStatusResponse = {
+  enabled: boolean;
+  smartOtpEnabled: boolean;
   transactionPinConfigured: boolean;
-  smartOtpConfigured: boolean;
-  smartOtpStatus: 'NOT_CONFIGURED' | 'PENDING' | 'ACTIVE' | 'DISABLED';
 };
 
 export type SmartOtpActivationResponse = {
-  activationId: string;
+  status: 'ACTIVE';
   secret: string;
   algorithm: string;
   digits: number;
@@ -46,7 +46,5 @@ export const accountSecurityApi = {
   logoutAll: () => post<{ success: boolean }>('/api/v1/auth/logout-all', {}),
 
   activateSmartOtp: () => post<SmartOtpActivationResponse>('/api/v1/auth/smart-otp/activate', {}),
-  confirmSmartOtpActivation: (activationId: string, otp: string) => post<{ success: boolean }>('/api/v1/auth/smart-otp/activate/confirm', { activationId, otp }),
   verifySmartOtp: (otp: string) => post<{ valid: boolean }>('/api/v1/auth/smart-otp/verify', { otp }),
-  disableSmartOtp: () => post<{ success: boolean }>('/api/v1/auth/smart-otp/disable', {}),
 };

@@ -293,6 +293,7 @@ export function PaymentsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <p className="max-w-40 truncate font-mono text-xs text-foreground/80" title={item.loanId ?? ""}>{item.loanId ?? "—"}</p>
+                        {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground">Installment {item.installmentNumber}</p> : null}
                         {item.loanStatus ? (
                           <Badge className="mt-1 text-[10px]" variant="outline">{item.loanStatus}</Badge>
                         ) : null}

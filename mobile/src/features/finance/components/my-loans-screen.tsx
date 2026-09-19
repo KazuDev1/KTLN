@@ -57,13 +57,6 @@ function formatFullAmount(amount: number, locale: Locale): string {
   return formatVnd(amount, locale);
 }
 
-function calcMonthlyEstimate(amount: number, termMonths: number, annualRate: number, locale: Locale): string {
-  if (amount <= 0 || termMonths <= 0 || annualRate < 0) return '—';
-  const principalMonthly = amount / termMonths;
-  const interestMonthly = amount * (annualRate / 100 / 12);
-  const total = Math.round(principalMonthly + interestMonthly);
-  return `~${formatVnd(total, locale)}`;
-}
 
 export function getVietnameseStatus(status: string) {
   switch (status) {
@@ -351,17 +344,10 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             </AppText>
           </View>
 
-          <View style={[styles.statCol, { alignItems: 'center' }]}>
+          <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.term')}</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
               {termMonths} {t('home.months')}
-            </AppText>
-          </View>
-
-          <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.monthlyEstimate')}</AppText>
-            <AppText style={[styles.statValue, { color: theme.foreground }]}>
-              {calcMonthlyEstimate(amount, termMonths, annualRate, locale)}
             </AppText>
           </View>
         </View>

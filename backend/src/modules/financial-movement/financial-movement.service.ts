@@ -248,7 +248,11 @@ export class FinancialMovementService {
       !providerTransferExists &&
       (from.availableBalance ?? 0) < decimalToSafeNumber(movement.amount)
     ) {
-      throw new AppException(ErrorCode.INSUFFICIENT_FUNDS);
+      throw new AppException(
+        movement.type === 'BORROWER_REPAYMENT'
+          ? ErrorCode.INSUFFICIENT_BALANCE
+          : ErrorCode.INSUFFICIENT_FUNDS,
+      );
     }
     if (from.id === to.id) {
       throw new AppException(ErrorCode.INVALID_PAYMENT_SOURCE);

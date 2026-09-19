@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -35,6 +36,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 
 export function InvestConfirmationScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     loanId,
     quantity: quantityParam,
@@ -481,7 +483,9 @@ export function InvestConfirmationScreen() {
 
       <Modal
         animationType="fade"
+        navigationBarTranslucent
         onRequestClose={() => setOtpModalVisible(false)}
+        statusBarTranslucent
         transparent
         visible={otpModalVisible}
       >
@@ -490,7 +494,15 @@ export function InvestConfirmationScreen() {
           keyboardVerticalOffset={0}
           style={styles.otpKeyboardAvoidingView}
         >
-          <View style={styles.otpModalBackdrop}>
+          <View
+            style={[
+              styles.otpModalBackdrop,
+              {
+                paddingTop: insets.top,
+                paddingBottom: insets.bottom,
+              },
+            ]}
+          >
             <Pressable
               onPress={() => {
                 Keyboard.dismiss();

@@ -25,6 +25,7 @@ import { ContractService } from '@modules/contract/contract.service';
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { InvestorAcceptance } from './schemas/investor-acceptance.schema';
 import { Payment } from '@modules/payment/schemas/payment.schema';
+import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
 import { createHash } from 'crypto';
 import { generateCanonicalId } from '@common/utils/id-generator';
 import { assertValidInvestmentAmount } from './investment.policy';
@@ -67,6 +68,9 @@ export class InvestmentService {
     @Optional()
     @Inject(ContractService)
     private readonly contractService?: ContractService,
+    @Optional()
+    @InjectModel(SmartOtpCredential.name)
+    private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
@@ -418,6 +422,25 @@ export class InvestmentService {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
     assertValidInvestmentAmount(input.amount);
+
+    // ── Security prerequisites guard ────────────────────────────
+    // Backend is the authority: even if mobile is bypassed, this blocks.
+    const investor = await this.users.findOne({ id: investorId }).select('+transactionPinHash ekycStatus').exec();
+    if (!investor) throw new AppException(ErrorCode.USER_NOT_FOUND);
+    if (investor.ekycStatus !== 'APPROVED') throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
+    if (!investor.transactionPinHash) {
+      throw new AppException(ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING, {
+        message: 'Transaction PIN chưa được thiết lập',
+      });
+    }
+    if (this.smartOtpCredentials) {
+      const smartOtpCred = await this.smartOtpCredentials.findOne({ userId: investorId }).select('status').exec();
+      if (!smartOtpCred || smartOtpCred.status !== 'ACTIVE') {
+        throw new AppException(ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING, {
+          message: 'Smart OTP chưa được kích hoạt',
+        });
+      }
+    }
 
     const initialLoan = await this.loans.findOne({ id: loanId }).exec();
     if (!initialLoan) {
@@ -972,7 +995,7 @@ export class InvestmentService {
             },
             $inc: { fundedOrchestrationRetryCount: 1 },
           },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
       if (!claimed) return;
@@ -1314,7 +1337,7 @@ export class InvestmentService {
           verificationReference: `smart-otp:${investment.id}`,
         },
       },
-      { new: true, upsert: true, session, setDefaultsOnInsert: true },
+      { returnDocument: 'after', upsert: true, session, setDefaultsOnInsert: true },
     ).exec();
     if (!acceptance) throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     if (

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -31,6 +32,7 @@ import {
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/types';
+import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 
 function parseVndDigits(text: string): number {
   const digits = text.replace(/\D/g, '');
@@ -52,6 +54,38 @@ export function InvestAmountScreen() {
   const [amountText, setAmountText] = useState<string>('');
   const initializedLoanId = useRef<string | null>(null);
   const [isFocused, setIsFocused] = useState<boolean>(false);
+
+  // ── Security prerequisites gate ─────────────────────────────
+  useEffect(() => {
+    let active = true;
+    accountSecurityApi.getStatus().then((status) => {
+      if (!active) return;
+      if (!status.transactionPinConfigured) {
+        Alert.alert(
+          'Thiết lập mã PIN giao dịch',
+          'Bạn cần thiết lập mã PIN giao dịch trước khi đầu tư.',
+          [
+            { text: 'Quay lại', style: 'cancel', onPress: () => router.back() },
+            { text: 'Thiết lập ngay', onPress: () => { router.back(); router.push('/(app)/settings/security' as any); } },
+          ],
+          { cancelable: false },
+        );
+        return;
+      }
+      if (!status.smartOtpEnabled) {
+        Alert.alert(
+          'Kích hoạt Smart OTP',
+          'Bạn cần kích hoạt Smart OTP trước khi đầu tư.',
+          [
+            { text: 'Quay lại', style: 'cancel', onPress: () => router.back() },
+            { text: 'Kích hoạt ngay', onPress: () => { router.back(); router.push('/(app)/settings/smart-otp' as any); } },
+          ],
+          { cancelable: false },
+        );
+      }
+    }).catch(() => { /* silent – let the flow continue; backend will enforce */ });
+    return () => { active = false; };
+  }, [router]);
 
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
   const constraintsResource = useFinanceResource(

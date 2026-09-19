@@ -4,7 +4,6 @@ const SMART_OTP_KEY_PREFIX = 'smart_otp_credential_';
 const LEGACY_SMART_OTP_KEY = 'smart_otp_credential';
 
 export interface SmartOtpCredentialLocalData {
-  activationId: string;
   secret: string;
   algorithm: string;
   digits: number;
@@ -50,8 +49,6 @@ function isValidCredential(value: unknown): value is SmartOtpCredentialLocalData
   if (!value || typeof value !== 'object') return false;
   const credential = value as Record<string, unknown>;
   return (
-    typeof credential.activationId === 'string' &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(credential.activationId) &&
     typeof credential.secret === 'string' &&
     /^[A-Z2-7]+=*$/.test(credential.secret) &&
     (credential.algorithm === 'SHA1' || credential.algorithm === 'SHA256' || credential.algorithm === 'SHA512') &&

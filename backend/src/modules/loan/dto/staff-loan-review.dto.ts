@@ -120,6 +120,7 @@ export interface StaffLoanReviewListItem {
   termMonths: number;
   purpose: string;
   loanProductId: number;
+  repaymentType: 'BULLET' | 'INSTALLMENT';
   product: { id: number; name: string | null };
   status: string;
   aiScoringStatus: string | null;
@@ -183,6 +184,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     principal: number;
     currency: string | null;
     termMonths: number;
+    repaymentType: 'BULLET' | 'INSTALLMENT';
     annualInterestRate: number;
     interestRatePerPeriod: number | null;
     repaymentEvery: number | null;
@@ -265,6 +267,54 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
       total: number;
     }>;
   } | null;
+  repaymentSummary: {
+    source: 'FINERACT' | 'UNAVAILABLE';
+    repaymentType: 'BULLET' | 'INSTALLMENT';
+    totalPrincipal: number;
+    totalInterest: number;
+    totalRepayment: number;
+    totalPaid: number;
+    principalPaid: number;
+    interestPaid: number;
+    remainingPrincipal: number;
+    remainingTotal: number;
+    nextInstallment: {
+      installmentNumber: number;
+      dueDate: string | null;
+      principalDue: number;
+      interestDue: number;
+      totalDue: number;
+    } | null;
+    installments: Array<{
+      installmentNumber: number;
+      dueDate: string | null;
+      principalDue: number;
+      interestDue: number;
+      totalDue: number;
+      totalPaid: number;
+      remainingTotal: number;
+      status: string;
+    }>;
+    history: Array<{
+      id: string;
+      installmentNumber: number | null;
+      amount: number;
+      principalAmount: number;
+      interestAmount: number;
+      status: string;
+      allocationStatus: string | null;
+      completedAt: Date | null;
+    }>;
+    distributions: Array<{
+      id: string;
+      investmentId: string | null;
+      amount: number;
+      principalAmount: number;
+      interestAmount: number;
+      status: string;
+      completedAt: Date | null;
+    }>;
+  };
   decision: {
     approvedBy: string | null;
     approvedByName: string | null;

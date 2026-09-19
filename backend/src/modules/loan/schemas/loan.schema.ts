@@ -44,6 +44,9 @@ export const LOAN_ACTIVE_APPLICATION_STATUSES = [
   'OVERDUE',
 ] as const;
 
+export const LOAN_REPAYMENT_TYPES = ['BULLET', 'INSTALLMENT'] as const;
+export type LoanRepaymentType = (typeof LOAN_REPAYMENT_TYPES)[number];
+
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
   @Prop({
@@ -90,6 +93,14 @@ export class Loan extends PublicDocument {
 
   @Prop({ required: true })
   termMonths!: number;
+
+  /** Product-derived repayment mode. It is immutable once the loan is ACTIVE. */
+  @Prop({
+    default: 'INSTALLMENT',
+    enum: LOAN_REPAYMENT_TYPES,
+    type: String,
+  })
+  repaymentType!: LoanRepaymentType;
 
   @Prop({ required: true, type: Number })
   loanProductId!: number;
@@ -339,6 +350,22 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   aiScoringFailureCode!: string | null;
 
+  /** Coarse retry classification used by the recovery worker. */
+  @Prop({ default: null, type: String })
+  aiScoringFailureCategory!: string | null;
+
+  /** Number of completed scoring attempts for the current assessment. */
+  @Prop({ default: 0, type: Number })
+  aiScoringAttemptCount!: number;
+
+  /** Timestamp of the latest claim, used to recover crashed workers. */
+  @Prop({ default: null, type: Date })
+  aiScoringLastAttemptAt!: Date | null;
+
+  /** Earliest time at which a transient failure may be retried. */
+  @Prop({ default: null, type: Date, index: true })
+  aiScoringNextRetryAt!: Date | null;
+
   /** Safe field-level diagnostics for an incomplete model input. */
   @Prop({ default: [], type: SchemaTypes.Mixed })
   aiScoringMissingInputs!: AiInputDiagnostic[];
@@ -391,6 +418,12 @@ LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
 LoanSchema.index({ borrowerId: 1, createdAt: -1 });
 LoanSchema.index({ borrowerId: 1, actualDisbursementDate: 1 });
 LoanSchema.index({ status: 1, createdAt: -1 });
+LoanSchema.index({
+  status: 1,
+  aiScoringStatus: 1,
+  aiScoringNextRetryAt: 1,
+  aiScoringAttemptCount: 1,
+});
 LoanSchema.index(
   { fineractLoanId: 1 },
   {

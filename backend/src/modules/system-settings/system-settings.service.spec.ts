@@ -75,7 +75,7 @@ describe('SystemSettingsService', () => {
     expect(findOneAndUpdate).toHaveBeenCalledWith(
       { section: 'general' },
       { $set: { value: { systemName: 'P2P Admin' }, updatedBy: 'staff-1' } },
-      expect.objectContaining({ new: true, upsert: true }),
+      expect.objectContaining({ returnDocument: 'after', upsert: true }),
     );
     expect(result.value).toEqual({ systemName: 'P2P Admin' });
     expect(createAuditLog).toHaveBeenCalled();
@@ -119,7 +119,7 @@ describe('SystemSettingsService', () => {
           updatedBy: 'staff-1',
         },
       },
-      expect.objectContaining({ new: true, upsert: true }),
+      expect.objectContaining({ returnDocument: 'after', upsert: true }),
     );
 
     await expect(
@@ -149,7 +149,7 @@ describe('SystemSettingsService', () => {
           updatedBy: 'staff-1',
         },
       },
-      expect.objectContaining({ new: true, upsert: true }),
+      expect.objectContaining({ returnDocument: 'after', upsert: true }),
     );
     await expect(
       service.saveSection(

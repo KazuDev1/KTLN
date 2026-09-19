@@ -664,7 +664,7 @@ export class ContractService {
                 status: 'ACTIVE',
               },
             },
-            { new: true },
+            { returnDocument: 'after' },
           )
           .exec();
         if (reconciled) {
@@ -769,7 +769,7 @@ export class ContractService {
             status: 'ACTIVE',
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!signed) {
@@ -1072,7 +1072,7 @@ export class ContractService {
             status: 'ACTIVE',
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!signed) {
@@ -1099,6 +1099,22 @@ export class ContractService {
         version: signed.version,
       },
     });
+    // The stateless submission endpoint creates SUBMITTED applications before
+    // the borrower signs. Start the normal scoring workflow once consent is
+    // projected, while keeping the operation outside the signing write path.
+    if (
+      loan.status === 'SUBMITTED' &&
+      typeof (this.loanService as any)?.executeAiScoring === 'function'
+    ) {
+      void this.loanService
+        .executeAiScoring(String(loan._id ?? loan.id))
+        .catch((error) => {
+        this.logger.error(
+          `Background AI scoring failed after consent for loan ${loan.id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+        });
+    }
     return this.toApplicationResponse(signed);
   }
 

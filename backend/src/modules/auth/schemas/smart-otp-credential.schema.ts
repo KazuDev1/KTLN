@@ -6,7 +6,7 @@ import {
 } from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
-const SMART_OTP_STATUSES = ['PENDING', 'ACTIVE', 'DISABLED'] as const;
+const SMART_OTP_STATUSES = ['ACTIVE'] as const;
 export type SmartOtpStatus = (typeof SMART_OTP_STATUSES)[number];
 
 @Schema({ collection: 'smart_otp_credentials', timestamps: true })
@@ -26,12 +26,8 @@ export class SmartOtpCredential extends PublicDocument {
   @Prop({ required: true, select: false, type: String })
   secretEncrypted!: string;
 
-  @Prop({ default: 'PENDING', enum: SMART_OTP_STATUSES, type: String })
+  @Prop({ default: 'ACTIVE', enum: SMART_OTP_STATUSES, type: String })
   status!: SmartOtpStatus;
-
-  /** Binds a locally provisioned secret to one pending activation attempt. */
-  @Prop({ default: null, type: String })
-  activationId!: string | null;
 
   @Prop({ default: 'SHA1', type: String })
   algorithm!: string;

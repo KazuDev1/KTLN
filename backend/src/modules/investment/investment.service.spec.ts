@@ -13,6 +13,8 @@ import { toDecimal128 } from '@common/utils/decimal.util';
 import { AppException } from '@common/exceptions/app.exception';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
+import { Payment } from '@modules/payment/schemas/payment.schema';
+import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
 
 describe('InvestmentService', () => {
   let service: InvestmentService;
@@ -23,6 +25,8 @@ describe('InvestmentService', () => {
   let transactionsService: any;
   let bankingService: any;
   let financialMovementsService: any;
+  let userModel: any;
+  let smartOtpCredentialModel: any;
 
   beforeEach(async () => {
     investmentModel = {
@@ -88,6 +92,28 @@ describe('InvestmentService', () => {
       execute: jest.fn().mockResolvedValue({ completed: true }),
     };
 
+    // User model mock – security guard needs ekycStatus + transactionPinHash
+    userModel = {
+      findOne: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            id: 'investor-1',
+            ekycStatus: 'APPROVED',
+            transactionPinHash: '$2b$10$hash',
+          }),
+        }),
+      }),
+    };
+
+    // SmartOtpCredential model mock – security guard checks status === 'ACTIVE'
+    smartOtpCredentialModel = {
+      findOne: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ userId: 'investor-1', status: 'ACTIVE' }),
+        }),
+      }),
+    };
+
     transactionsService = {
       runInTransaction: jest.fn().mockImplementation(async (cb) => {
         return cb({});
@@ -99,8 +125,10 @@ describe('InvestmentService', () => {
         InvestmentService,
         { provide: getModelToken(Investment.name), useValue: investmentModel },
         { provide: getModelToken(Loan.name), useValue: loanModel },
-        { provide: getModelToken(User.name), useValue: {} },
+        { provide: getModelToken(User.name), useValue: userModel },
+        { provide: getModelToken(Payment.name), useValue: {} },
         { provide: getModelToken(AuditLog.name), useValue: auditLogModel },
+        { provide: getModelToken(SmartOtpCredential.name), useValue: smartOtpCredentialModel },
         { provide: TransactionManagerService, useValue: transactionsService },
         { provide: FineractService, useValue: fineractService },
         { provide: BankingService, useValue: bankingService },
@@ -130,6 +158,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 100000,
           smartOtp: '123456',
+          transactionPin: '123456',
         }),
       ).rejects.toThrow(AppException);
     });
@@ -145,6 +174,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 100000,
           smartOtp: '123456',
+          transactionPin: '123456',
         }),
       ).rejects.toThrow(AppException);
     });
@@ -166,6 +196,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 100000,
           smartOtp: '123456',
+          transactionPin: '123456',
           sourceSavingsAccountId: 'invalid-acc',
         }),
       ).rejects.toThrow(AppException);
@@ -218,6 +249,7 @@ describe('InvestmentService', () => {
       await service.create(investorId, publicLoanId, {
         amount: 100000,
         smartOtp: '123456',
+        transactionPin: '123456',
       });
 
       expect(loanModel.findById).not.toHaveBeenCalled();
@@ -294,6 +326,7 @@ describe('InvestmentService', () => {
       const res = await service.create(investorId, loanId, {
         amount: 200000,
         smartOtp: '123456',
+        transactionPin: '123456',
       });
 
       expect(res).toBeDefined();
@@ -358,6 +391,7 @@ describe('InvestmentService', () => {
       const res = await service.create(investorId, loanId, {
         amount: 200000,
         smartOtp: '123456',
+        transactionPin: '123456',
       });
 
       expect(res).toBeDefined();
@@ -399,6 +433,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 200000,
           smartOtp: '123456',
+          transactionPin: '123456',
         }),
       ).rejects.toThrow('Investment exceeds the remaining loan amount');
     });
@@ -417,8 +452,70 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 100000,
           smartOtp: '123456',
+          transactionPin: '123456',
         }),
       ).rejects.toThrow('Loan is not open for funding (must be FUNDING)');
+    });
+  });
+
+  describe('Security prerequisites guard', () => {
+    const loanId = 'loan-1';
+    const investorId = 'investor-1';
+
+    it('rejects when Transaction PIN is not configured', async () => {
+      userModel.findOne.mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            id: investorId,
+            ekycStatus: 'APPROVED',
+            transactionPinHash: null,
+          }),
+        }),
+      });
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100000,
+          smartOtp: '123456',
+          transactionPin: '123456',
+        }),
+      ).rejects.toThrow(AppException);
+    });
+
+    it('rejects when Smart OTP is not active', async () => {
+      smartOtpCredentialModel.findOne.mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ userId: investorId, status: 'PENDING' }),
+        }),
+      });
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100000,
+          smartOtp: '123456',
+          transactionPin: '123456',
+        }),
+      ).rejects.toThrow(AppException);
+    });
+
+    it('rejects when eKYC is not approved', async () => {
+      userModel.findOne.mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            id: investorId,
+            ekycStatus: 'PENDING',
+            transactionPinHash: '$2b$10$hash',
+          }),
+        }),
+      });
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100000,
+          smartOtp: '123456',
+          transactionPin: '123456',
+        }),
+      ).rejects.toThrow(AppException);
     });
   });
 });

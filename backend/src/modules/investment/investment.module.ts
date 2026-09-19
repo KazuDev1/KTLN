@@ -13,6 +13,10 @@ import { Loan, LoanSchema } from '../loan/schemas/loan.schema';
 import { Contract, ContractSchema } from '@modules/contract/schemas/contract.schema';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
 import { Payment, PaymentSchema } from '@modules/payment/schemas/payment.schema';
+import {
+  SmartOtpCredential,
+  SmartOtpCredentialSchema,
+} from '@modules/auth/schemas/smart-otp-credential.schema';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { InvestmentController } from './investment.controller';
 import { InvestmentStaffController } from './investment-staff.controller';
@@ -43,6 +47,7 @@ import {
       { name: Loan.name, schema: LoanSchema },
       { name: User.name, schema: UserSchema },
       { name: Payment.name, schema: PaymentSchema },
+      { name: SmartOtpCredential.name, schema: SmartOtpCredentialSchema },
     ]),
   ],
   providers: [InvestmentService],

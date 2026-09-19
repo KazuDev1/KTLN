@@ -267,9 +267,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   ) {
     errors.push('DEV_DEFAULT_SAVINGS_BALANCE must be a non-negative amount');
   }
-  if (!['development', 'http'].includes(creditScoringProvider)) {
+  if (!['development', 'http', 'disabled'].includes(creditScoringProvider)) {
     errors.push(
-      'CREDIT_SCORING_PROVIDER must be either "development" or "http"',
+      'CREDIT_SCORING_PROVIDER must be either "development", "http" or "disabled"',
     );
   }
   if (nodeEnv === 'production' && creditScoringProvider !== 'http') {

@@ -246,7 +246,7 @@ describe('ContractService SmartCA signing', () => {
       expect.objectContaining({
         $set: expect.objectContaining({ signatureMethod: 'SMART_CA' }),
       }),
-      expect.objectContaining({ new: true }),
+      expect.objectContaining({ returnDocument: 'after' }),
     );
   });
 

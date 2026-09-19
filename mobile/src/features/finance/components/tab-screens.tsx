@@ -15,7 +15,7 @@ import {
 } from 'lucide-react-native';
 import { Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppText } from '@/components/ui/app-text';
@@ -46,6 +46,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '@/i18n/i18n-provider';
 import { AppHeader } from '@/components/navigation/app-header';
+import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 
 const HomeHeader = AppHeader;
 
@@ -190,7 +191,36 @@ function LoanCard({ loan }: { loan: ApiLoan }) {
 
       <TouchableOpacity
         activeOpacity={0.8}
-        onPress={() => router.push({ pathname: '/(app)/investments/invest', params: { loanId: loan.id } } as Href)}
+        onPress={() => {
+          accountSecurityApi.getStatus().then((status) => {
+            if (!status.transactionPinConfigured) {
+              Alert.alert(
+                'Thiết lập mã PIN giao dịch',
+                'Bạn cần thiết lập mã PIN giao dịch trước khi đầu tư.',
+                [
+                  { text: 'Huỷ', style: 'cancel' },
+                  { text: 'Thiết lập ngay', onPress: () => router.push('/(app)/settings/security' as any) },
+                ],
+              );
+              return;
+            }
+            if (!status.smartOtpEnabled) {
+              Alert.alert(
+                'Kích hoạt Smart OTP',
+                'Bạn cần kích hoạt Smart OTP trước khi đầu tư.',
+                [
+                  { text: 'Huỷ', style: 'cancel' },
+                  { text: 'Kích hoạt ngay', onPress: () => router.push('/(app)/settings/smart-otp' as any) },
+                ],
+              );
+              return;
+            }
+            router.push({ pathname: '/(app)/investments/invest', params: { loanId: loan.id } } as Href);
+          }).catch(() => {
+            // Fallback: let user proceed; backend will enforce
+            router.push({ pathname: '/(app)/investments/invest', params: { loanId: loan.id } } as Href);
+          });
+        }}
         style={[styles.primaryActionBtn, { backgroundColor: theme.primary, marginTop: 6 }]}
       >
         <Zap color="#FFFFFF" fill="#FFFFFF" size={13} />

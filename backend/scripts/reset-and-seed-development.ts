@@ -11,7 +11,6 @@ import { RegistrationRole } from '../src/modules/auth/dto/register.dto';
 import { BankingService } from '../src/modules/banking/banking.service';
 import { FineractService } from '../src/modules/fineract/fineract.service';
 import { Pbkdf2PasswordHasher } from '../src/common/utils/pbkdf2-password-hasher.service';
-import { generateTotp } from '../src/common/utils/totp';
 import { User } from '../src/modules/users/schemas/user.schema';
 import { UserDevice } from '../src/modules/auth/schemas/user-device.schema';
 import { BorrowerProfile } from '../src/modules/borrower/schemas/borrower-profile.schema';
@@ -172,11 +171,7 @@ async function configureSmartOtp(
     pin: PIN,
   });
 
-  const activation = await auth.activateSmartOtp(user.id);
-  await auth.confirmSmartOtpActivation(user.id, {
-    activationId: activation.activationId,
-    otp: generateTotp(activation.secret),
-  });
+  await auth.activateSmartOtp(user.id);
 
   const [credential, storedUser] = await Promise.all([
     credentials.findOne({ userId: user.id }).exec(),

@@ -78,6 +78,7 @@ describe('LoanService', () => {
         status: 'ACTIVE',
       }),
       getSettlementSavingsAccountId: jest.fn().mockReturnValue('settlement-1'),
+      getLoan: jest.fn().mockResolvedValue(null),
     };
 
     bankingService = {
@@ -122,6 +123,11 @@ describe('LoanService', () => {
     };
 
     paymentModel = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      }),
       findOne: jest
         .fn()
         .mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
@@ -1778,7 +1784,7 @@ describe('LoanService', () => {
             decisionOutcome: 'APPROVED',
           }),
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(auditLogsModel.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1847,7 +1853,7 @@ describe('LoanService', () => {
             requiresHumanDecision: true,
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(notificationService.create).toHaveBeenCalledWith(
         'user-1',
@@ -1941,7 +1947,7 @@ describe('LoanService', () => {
             requiresHumanDecision: true,
           }),
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
     });
 
@@ -1986,7 +1992,7 @@ describe('LoanService', () => {
             requiresHumanDecision: true,
           }),
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
 
       mockRiskInputSources();
@@ -2053,7 +2059,7 @@ describe('LoanService', () => {
             ]),
           }),
         }),
-        { new: true },
+        { returnDocument: 'after' },
       );
     });
 
@@ -2100,7 +2106,7 @@ describe('LoanService', () => {
           ],
         }),
         expect.any(Object),
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(loanModel.findOneAndUpdate.mock.calls[0][1]).toEqual({
         $set: expect.objectContaining({
@@ -2193,7 +2199,7 @@ describe('LoanService', () => {
           ],
         },
         expect.objectContaining({ $set: expect.objectContaining({ status: 'FUNDING', approvedBy: 'admin-1' }) }),
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(res.status).toBe('FUNDING');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
@@ -2222,7 +2228,7 @@ describe('LoanService', () => {
           ],
         },
         expect.objectContaining({ $set: expect.objectContaining({ status: 'REJECTED', rejectedBy: 'admin-1', rejectionReason: 'Too risky' }) }),
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(res.status).toBe('REJECTED');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
@@ -2261,7 +2267,7 @@ describe('LoanService', () => {
           ],
         },
         expect.any(Object),
-        { new: true },
+        { returnDocument: 'after' },
       );
     });
 
@@ -2293,7 +2299,7 @@ describe('LoanService', () => {
           ],
         },
         expect.any(Object),
-        { new: true },
+        { returnDocument: 'after' },
       );
     });
 
@@ -2550,7 +2556,7 @@ describe('LoanService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         { id: publicLoanId, status: 'APPROVED' },
         { $set: { status: 'FUNDING', fundedAmount: toDecimal128(0) } },
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(auditLogsModel.create).toHaveBeenCalledWith({
         action: 'LOAN_FUNDING_OPENED',
@@ -2570,7 +2576,7 @@ describe('LoanService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         { id: publicLoanId, status: 'APPROVED' },
         expect.any(Object),
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(auditLogsModel.create).not.toHaveBeenCalled();
     });
@@ -3413,6 +3419,71 @@ describe('LoanService', () => {
       fineractService.repayLoan = jest
         .fn()
         .mockResolvedValue({ success: true });
+    });
+
+    it('normalizes the official Fineract schedule and exposes the next due installment', async () => {
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        accountNo: 'LN-1',
+        status: { code: 'loanStatusType.active' },
+        repaymentSchedule: {
+          periods: [
+            {
+              period: 1,
+              dueDate: [2099, 1, 15],
+              principalDue: 900000,
+              interestDue: 100000,
+              totalDueForPeriod: 1000000,
+            },
+            {
+              period: 2,
+              dueDate: [2099, 2, 15],
+              principalDue: 1000000,
+              interestDue: 80000,
+              totalDueForPeriod: 1080000,
+            },
+          ],
+        },
+      });
+
+      const result = await service.getOfficialRepaymentSchedule(
+        loanId,
+        'borrower-1',
+      );
+
+      expect(result).toMatchObject({
+        repaymentType: 'INSTALLMENT',
+        totalPrincipal: 1900000,
+        totalInterest: 180000,
+        totalRepayment: 2080000,
+        remainingTotal: 2080000,
+        nextInstallment: expect.objectContaining({
+          installmentNumber: 1,
+          remainingTotal: 1000000,
+          status: 'DUE',
+        }),
+      });
+      expect(result.installments[1].status).toBe('PENDING');
+    });
+
+    it('derives the repayment amount from the requested official installment', async () => {
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        accountNo: 'LN-1',
+        repaymentSchedule: {
+          periods: [{
+            period: 1,
+            dueDate: [2099, 1, 15],
+            principalDue: 900000,
+            interestDue: 100000,
+            totalDueForPeriod: 1000000,
+          }],
+        },
+      });
+
+      await expect(
+        service.getRepaymentAmountForInstallment(loanId, 'borrower-1', 1),
+      ).resolves.toMatchObject({ amount: 1000000 });
     });
 
     it('1. Payment Idempotency Test', async () => {

@@ -333,6 +333,7 @@ function ReviewDetailDialog({
             <Metric label={t("detail.interestRate")} value={`${detail.acceptedTerms.annualInterestRate}%`} />
             <Metric label={t("detail.interestRatePerPeriod")} value={detail.acceptedTerms.interestRatePerPeriod === null ? "—" : `${detail.acceptedTerms.interestRatePerPeriod}%`} />
             <Metric label={t("detail.repaymentFrequency")} value={enumLabel(detail.acceptedTerms.repaymentFrequencyType, t)} />
+            <Metric label="Repayment type" value={detail.acceptedTerms.repaymentType} />
             <Metric label={t("detail.numberOfRepayments")} value={valueOrDash(detail.acceptedTerms.expectedNumberOfRepayments)} />
             <Metric label={t("detail.interestMethod")} value={enumLabel(detail.acceptedTerms.interestType, t)} />
             <Metric label={t("detail.amortizationMethod")} value={enumLabel(detail.acceptedTerms.amortizationType, t)} />
@@ -447,7 +448,53 @@ function ReviewDetailDialog({
         ) : null}
 
         {active === "schedule" ? (
-          detail.repaymentPreview ? (
+          <div className="space-y-5">
+            {detail.repaymentSummary ? (
+              <div className="space-y-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold">Actual repayment servicing</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Source: {detail.repaymentSummary.source} · {detail.repaymentSummary.repaymentType}</p>
+                  </div>
+                  <Badge className={statusClass(detail.repaymentSummary.source)} variant="outline">{detail.repaymentSummary.source}</Badge>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <Metric label="Total paid" value={formatMoney(detail.repaymentSummary.totalPaid, detail.acceptedTerms.currency ?? "đ")} emphasis />
+                  <Metric label="Principal paid" value={formatMoney(detail.repaymentSummary.principalPaid, detail.acceptedTerms.currency ?? "đ")} />
+                  <Metric label="Interest paid" value={formatMoney(detail.repaymentSummary.interestPaid, detail.acceptedTerms.currency ?? "đ")} />
+                  <Metric label="Remaining" value={formatMoney(detail.repaymentSummary.remainingTotal, detail.acceptedTerms.currency ?? "đ")} emphasis />
+                </div>
+                <div className="rounded-lg border border-border/70 bg-card p-3 text-sm">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <span><strong>Next installment:</strong> {detail.repaymentSummary.nextInstallment?.installmentNumber ?? "—"}</span>
+                    <span><strong>Due date:</strong> {formatDate(detail.repaymentSummary.nextInstallment?.dueDate ?? null)}</span>
+                    <span><strong>Next principal:</strong> {formatMoney(detail.repaymentSummary.nextInstallment?.principalDue, detail.acceptedTerms.currency ?? "đ")}</span>
+                    <span><strong>Next interest:</strong> {formatMoney(detail.repaymentSummary.nextInstallment?.interestDue, detail.acceptedTerms.currency ?? "đ")}</span>
+                  </div>
+                </div>
+                {detail.repaymentSummary.installments.length ? (
+                  <div className="max-h-[36vh] overflow-auto rounded-lg border border-border bg-card">
+                    <table className="w-full min-w-[680px] text-left text-sm">
+                      <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr>{["Installment", "Due date", "Principal", "Interest", "Paid", "Remaining", "Status"].map((column) => <th className="px-3 py-2 font-medium" key={column}>{column}</th>)}</tr></thead>
+                      <tbody className="divide-y divide-border">{detail.repaymentSummary.installments.map((installment) => <tr key={installment.installmentNumber}><td className="px-3 py-2">{installment.installmentNumber}</td><td className="px-3 py-2">{formatDate(installment.dueDate)}</td><td className="px-3 py-2">{formatMoney(installment.principalDue, detail.acceptedTerms.currency ?? "đ")}</td><td className="px-3 py-2">{formatMoney(installment.interestDue, detail.acceptedTerms.currency ?? "đ")}</td><td className="px-3 py-2">{formatMoney(installment.totalPaid, detail.acceptedTerms.currency ?? "đ")}</td><td className="px-3 py-2">{formatMoney(installment.remainingTotal, detail.acceptedTerms.currency ?? "đ")}</td><td className="px-3 py-2"><Badge className={statusClass(installment.status)} variant="outline">{installment.status}</Badge></td></tr>)}</tbody>
+                    </table>
+                  </div>
+                ) : null}
+                {detail.repaymentSummary.history.length ? (
+                  <div className="rounded-lg border border-border bg-card p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Borrower repayment history</p>
+                    <div className="mt-2 space-y-2">{detail.repaymentSummary.history.map((payment) => <div className="flex flex-wrap items-center justify-between gap-2 text-sm" key={payment.id}><span>Kỳ {payment.installmentNumber ?? "—"} · {formatDate(payment.completedAt)}</span><span>{formatMoney(payment.amount, detail.acceptedTerms.currency ?? "đ")} · {payment.status}</span></div>)}</div>
+                  </div>
+                ) : null}
+                {detail.repaymentSummary.distributions.length ? (
+                  <div className="rounded-lg border border-border bg-card p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Investor distributions</p>
+                    <div className="mt-2 space-y-2">{detail.repaymentSummary.distributions.map((distribution) => <div className="flex flex-wrap items-center justify-between gap-2 text-sm" key={distribution.id}><span>{distribution.investmentId ?? "Investment"} · {distribution.status}</span><span>Gốc {formatMoney(distribution.principalAmount, detail.acceptedTerms.currency ?? "đ")} · Lãi {formatMoney(distribution.interestAmount, detail.acceptedTerms.currency ?? "đ")}</span></div>)}</div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {detail.repaymentPreview ? (
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Metric label={t("detail.principal")} value={formatMoney(detail.repaymentPreview.totalPrincipal, detail.acceptedTerms.currency ?? "đ")} emphasis />
@@ -463,7 +510,8 @@ function ReviewDetailDialog({
                 </table>
               </div>
             </div>
-          ) : <EmptyState message={t("detail.noSchedule")} />
+            ) : !detail.repaymentSummary ? <EmptyState message={t("detail.noSchedule")} /> : null}
+          </div>
         ) : null}
 
         {active === "blockchain" ? (
@@ -682,7 +730,7 @@ export function LoanReviewDetail() {
 
           <Card className="shrink-0"><CardHeader className="pb-3"><CardTitle>{t("detail.supportingDocuments")}</CardTitle></CardHeader><CardContent>{detail.supportingDocuments.length ? <div className="space-y-2">{detail.supportingDocuments.map((document) => <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/20 p-3" key={document.id}><div className="min-w-0"><p className="truncate text-sm font-medium">{document.originalFileName}</p><p className="mt-1 text-xs text-muted-foreground">{document.mimeType} · {formatFileSize(document.sizeBytes)} · {formatDate(document.uploadedAt)}</p></div>{document.viewUrl ? <Button asChild size="sm" variant="outline"><a href={document.viewUrl} rel="noreferrer" target="_blank"><Eye className="h-3.5 w-3.5" />{t("detail.viewDocument")}</a></Button> : null}</div>)}</div> : <p className="text-sm text-muted-foreground">{t("detail.noSupportingDocuments")}</p>}</CardContent></Card>
 
-          <Card className="shrink-0"><CardHeader className="pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.financialSummary")}</CardTitle><ViewDetailsButton disabled={!detail.repaymentPreview} icon={<CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />} label={t("detail.viewSchedule")} onClick={() => openModal("schedule")} /></div></CardHeader><CardContent>{detail.repaymentPreview ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"><Metric label={t("detail.principal")} value={formatMoney(detail.repaymentPreview.totalPrincipal, detail.acceptedTerms.currency ?? "đ")} /><Metric label={t("detail.interest")} value={formatMoney(detail.repaymentPreview.totalInterest, detail.acceptedTerms.currency ?? "đ")} /><Metric label={t("detail.totalFees")} value={formatMoney(detail.repaymentPreview.totalFees, detail.acceptedTerms.currency ?? "đ")} /><Metric label={t("detail.installmentCount")} value={detail.repaymentPreview.installments.length} /><Metric emphasis label={t("detail.totalRepayment")} value={formatMoney(detail.repaymentPreview.totalRepayment, detail.acceptedTerms.currency ?? "đ")} /></div> : <p className="text-sm text-muted-foreground">{t("detail.noSchedule")}</p>}</CardContent></Card>
+          <Card className="shrink-0"><CardHeader className="pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.financialSummary")}</CardTitle><ViewDetailsButton disabled={!detail.repaymentPreview && !detail.repaymentSummary} icon={<CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />} label={t("detail.viewSchedule")} onClick={() => openModal("schedule")} /></div></CardHeader><CardContent>{detail.repaymentSummary ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"><Metric label="Repayment type" value={detail.repaymentSummary.repaymentType} /><Metric label="Principal paid" value={formatMoney(detail.repaymentSummary.principalPaid, detail.acceptedTerms.currency ?? "đ")} /><Metric label="Interest paid" value={formatMoney(detail.repaymentSummary.interestPaid, detail.acceptedTerms.currency ?? "đ")} /><Metric label="Remaining" value={formatMoney(detail.repaymentSummary.remainingTotal, detail.acceptedTerms.currency ?? "đ")} /><Metric emphasis label="Total repayment" value={formatMoney(detail.repaymentSummary.totalRepayment, detail.acceptedTerms.currency ?? "đ")} /></div> : <p className="text-sm text-muted-foreground">{t("detail.noSchedule")}</p>}</CardContent></Card>
 
           <div className="grid shrink-0 gap-3 sm:grid-cols-2"><Card><CardContent className="flex items-center justify-between gap-3 p-3"><div><p className="text-xs font-semibold">{t("detail.blockchain")}</p><p className="mt-1 text-xs text-muted-foreground">{detail.blockchain.status ? enumLabel(detail.blockchain.status, t) : t("detail.noEvidence")}</p></div><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("blockchain")} /></CardContent></Card><Card><CardContent className="flex items-center justify-between gap-3 p-3"><div><p className="text-xs font-semibold">{t("detail.documents")}</p><p className="mt-1 text-xs text-muted-foreground">{detail.ekyc.images.length ? t("detail.secureDocuments") : t("detail.noDocuments")}</p></div><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("ekyc")} /></CardContent></Card></div>
         </main>
@@ -768,7 +816,7 @@ export function LoanReviewDetail() {
 
           <Card className="shrink-0"><CardHeader className="flex-row items-center justify-between space-y-0 pb-3"><CardTitle>{t("detail.timeline")}</CardTitle>{detail.timeline.length > recentTimeline.length ? <ViewDetailsButton label={t("detail.viewAll")} onClick={() => openModal("timeline")} /> : null}</CardHeader><CardContent>{recentTimeline.length ? <ol className="space-y-3">{recentTimeline.map((entry) => <li className="flex gap-2.5" key={`${entry.event}-${entry.occurredAt}`}><div className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary"><TimelineIcon event={entry.event} /></div><div className="min-w-0"><p className="truncate text-sm font-medium">{t(`timeline.${entry.event}`)}</p><p className="text-xs text-muted-foreground">{formatDate(entry.occurredAt)}</p></div></li>)}</ol> : <EmptyState message={t("detail.noTimeline")} />}</CardContent></Card>
 
-          <Card className="shrink-0"><CardContent className="grid gap-2 p-3"><Button className="justify-start" onClick={() => openModal("loan")} variant="outline">{t("detail.loanDetails")}</Button><Button className="justify-start" onClick={() => openModal("borrower")} variant="outline">{t("detail.borrowerDetails")}</Button><Button className="justify-start" onClick={() => openModal("ekyc")} variant="outline">{t("detail.ekycDetails")}</Button><Button className="justify-start" onClick={() => openModal("schedule")} variant="outline" disabled={!detail.repaymentPreview}>{t("detail.scheduleDetails")}</Button><Button className="justify-start" onClick={() => openModal("blockchain")} variant="outline">{t("detail.blockchainDetails")}</Button><Button className="justify-start" onClick={() => openModal("timeline")} variant="outline">{t("detail.timelineDetails")}</Button></CardContent></Card>
+          <Card className="shrink-0"><CardContent className="grid gap-2 p-3"><Button className="justify-start" onClick={() => openModal("loan")} variant="outline">{t("detail.loanDetails")}</Button><Button className="justify-start" onClick={() => openModal("borrower")} variant="outline">{t("detail.borrowerDetails")}</Button><Button className="justify-start" onClick={() => openModal("ekyc")} variant="outline">{t("detail.ekycDetails")}</Button><Button className="justify-start" onClick={() => openModal("schedule")} variant="outline" disabled={!detail.repaymentPreview && !detail.repaymentSummary}>{t("detail.scheduleDetails")}</Button><Button className="justify-start" onClick={() => openModal("blockchain")} variant="outline">{t("detail.blockchainDetails")}</Button><Button className="justify-start" onClick={() => openModal("timeline")} variant="outline">{t("detail.timelineDetails")}</Button></CardContent></Card>
         </aside>
       </div>
 

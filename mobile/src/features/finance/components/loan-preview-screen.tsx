@@ -427,7 +427,7 @@ export function LoanPreviewScreen() {
                 <View style={[styles.kpiBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
                   <AppText style={styles.kpiLabel}>TỔNG TIỀN LÃI</AppText>
                   <AppText numberOfLines={1} style={[styles.kpiValue, { color: '#D97706' }]}>
-                    +{formatVnd(preview.totalInterest, locale)}
+                    {formatVnd(preview.totalInterest, locale)}
                   </AppText>
                 </View>
 
@@ -623,7 +623,7 @@ export function LoanPreviewScreen() {
                     {t('finance.loanPreview.estimatedTotalInterest')}
                   </AppText>
                   <AppText style={[styles.rowValueText, { color: '#D97706', fontWeight: '700' }]}>
-                    +{formatVnd(preview.totalInterest, locale)}
+                    {formatVnd(preview.totalInterest, locale)}
                   </AppText>
                 </View>
                 <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
@@ -924,7 +924,7 @@ export function LoanPreviewScreen() {
                   {formatVnd(preview.principal, locale)}
                 </AppText>
                 <AppText numberOfLines={1} style={[styles.tableSummaryText, { flex: 1, textAlign: 'right', color: '#D97706' }]}>
-                  +{formatVnd(preview.totalInterest, locale)}
+                  {formatVnd(preview.totalInterest, locale)}
                 </AppText>
                 <AppText numberOfLines={1} style={[styles.tableSummaryText, { flex: 1.15, textAlign: 'right', color: theme.primary, fontWeight: '800' }]}>
                   {formatVnd(preview.totalRepayment, locale)}

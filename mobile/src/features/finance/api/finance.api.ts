@@ -145,11 +145,38 @@ export type LocalLoanSupportingDocument = {
 };
 
 export type ApiOfficialRepaymentSchedule = {
+  loanId: string;
+  repaymentType: 'BULLET' | 'INSTALLMENT';
+  currency: string;
   principal: number;
+  totalPrincipal: number;
   totalInterest: number;
+  totalFees: number;
+  totalPenalties: number;
   totalRepayment: number;
+  remainingPrincipal: number;
+  remainingInterest: number;
+  remainingFees: number;
+  remainingPenalties: number;
+  remainingTotal: number;
   numberOfRepayments: number;
-  installments: ApiRepaymentPreviewInstallment[];
+  nextInstallment: ApiOfficialRepaymentInstallment | null;
+  installments: ApiOfficialRepaymentInstallment[];
+};
+
+export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallment, 'dueDate'> & {
+  dueDate: string | null;
+  principalDue: number;
+  interestDue: number;
+  feesDue: number;
+  penaltyDue: number;
+  principalPaid: number;
+  interestPaid: number;
+  feesPaid: number;
+  penaltyPaid: number;
+  totalPaid: number;
+  remainingTotal: number;
+  status: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
 };
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
@@ -290,6 +317,7 @@ export type ApiLoan = {
   borrowerName?: string | null;
   loanIntent?: string | null;
   status: string;
+  repaymentType?: 'BULLET' | 'INSTALLMENT';
   createdAt: string;
   updatedAt?: string;
   submittedAt?: string | null;
@@ -402,6 +430,7 @@ export type ApiPayment = {
   createdAt: string;
   id: string;
   loanId: string | null;
+  installmentNumber?: number | null;
   status: string;
   type: string;
   completedAt?: string | null;
@@ -609,8 +638,8 @@ export const financeApi = {
     method: 'PATCH',
   }),
   payments: () => request<ApiPayment[]>('/api/v1/payments'),
-  requestRepayment: (loanId: string, amount: number, transactionPin: string, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
-    body: JSON.stringify({ amount, loanId, transactionPin, smartOtp, idempotencyKey }),
+  requestRepayment: (loanId: string, installmentNumber: number, transactionPin: string, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ loanId, installmentNumber, transactionPin, smartOtp, idempotencyKey }),
     method: 'POST',
   }),
 };

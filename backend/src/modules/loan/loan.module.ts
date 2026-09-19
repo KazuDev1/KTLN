@@ -51,6 +51,7 @@ import { SystemSettingsModule } from '@modules/system-settings/system-settings.m
 import { BankingModule } from '@modules/banking/banking.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 import { LoanServicingSyncService } from './loan-servicing-sync.service';
+import { CreditScoringRecoveryService } from './credit-scoring-recovery.service';
 
 @Module({
   controllers: [
@@ -89,6 +90,7 @@ import { LoanServicingSyncService } from './loan-servicing-sync.service';
   providers: [
     LoanService,
     LoanServicingSyncService,
+    CreditScoringRecoveryService,
     ReducingBalanceService,
     BorrowerCreditHistoryDerivationService,
     LoanSupportingDocumentService,

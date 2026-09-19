@@ -7,6 +7,7 @@ describe('InvestmentController Smart OTP enforcement', () => {
     };
     const smartOtp = {
       verifySmartOtp: jest.fn().mockResolvedValue({ valid: true }),
+      verifyTransactionPin: jest.fn().mockResolvedValue({ valid: true }),
     };
     const controller = new InvestmentController(
       investments as any,
@@ -18,6 +19,7 @@ describe('InvestmentController Smart OTP enforcement', () => {
       amount: 100_000,
       loanId: 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269',
       smartOtp: '012345',
+      transactionPin: '123456',
     };
 
     await controller.create(
@@ -42,6 +44,7 @@ describe('InvestmentController Smart OTP enforcement', () => {
       verifySmartOtp: jest
         .fn()
         .mockRejectedValue(new Error('SMART_OTP_INVALID')),
+      verifyTransactionPin: jest.fn().mockResolvedValue({ valid: true }),
     };
     const controller = new InvestmentController(
       investments as any,
@@ -56,6 +59,7 @@ describe('InvestmentController Smart OTP enforcement', () => {
         {
           amount: 100_000,
           smartOtp: '012345',
+          transactionPin: '123456',
         },
       ),
     ).rejects.toThrow('SMART_OTP_INVALID');

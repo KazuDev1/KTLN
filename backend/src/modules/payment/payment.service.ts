@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage } from 'mongoose';
-import { toDecimal128 } from '@common/utils/decimal.util';
+import { decimalToSafeNumber } from '@common/utils/decimal.util';
 import { Payment } from './schemas/payment.schema';
 import { Loan } from '../loan/schemas/loan.schema';
 import { User } from '@modules/users/schemas/user.schema';
@@ -14,6 +14,7 @@ import {
   FinancialMovement,
 } from '@modules/financial-movement/schemas/financial-movement.schema';
 import { InvestorRepaymentAllocationService } from './investor-repayment-allocation.service';
+import { AuthService } from '@modules/auth/auth.service';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -28,6 +29,7 @@ export class PaymentService {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly loanService: LoanService,
     private readonly investorReturns: InvestorRepaymentAllocationService,
+    private readonly authService: AuthService,
   ) {}
 
   async listForUser(userId: string) {
@@ -121,6 +123,7 @@ export class PaymentService {
           payerName: '$payer.fullName',
           payerEmail: '$payer.email',
           loanId: 1,
+          installmentNumber: 1,
           loanStatus: '$loan.status',
           type: 1,
           status: 1,
@@ -202,11 +205,52 @@ export class PaymentService {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
+    // Idempotency is resolved before security verification. A lost response
+    // must be safely retryable even though Smart OTP is single-use.
+    const existing = await this.payments
+      .findOne({ clientIdempotencyKey: input.idempotencyKey })
+      .exec();
+    if (existing) {
+      if (
+        existing.userId !== userId ||
+        existing.loanId !== loan.id ||
+        (existing.installmentNumber != null &&
+          existing.installmentNumber !== input.installmentNumber)
+      ) {
+        throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+      }
+      if (existing.status === 'COMPLETED') {
+        return this.investorReturns.allocateForRepayment(existing);
+      }
+
+      // Reuse the original server-side amount. The client can never change a
+      // retry into a different debit by changing its request body.
+      await this.authService.verifyTransactionPin(userId, input.transactionPin);
+      await this.authService.verifySmartOtp(userId, { otp: input.smartOtp });
+      const payment = await this.loanService.repayFineractLoan(
+        loan.id,
+        userId,
+        decimalToSafeNumber(existing.amount),
+        input.idempotencyKey,
+        existing.installmentNumber ?? input.installmentNumber,
+      );
+      return this.investorReturns.allocateForRepayment(payment);
+    }
+
+    const resolved = await this.loanService.getRepaymentAmountForInstallment(
+      loan.id,
+      userId,
+      input.installmentNumber,
+    );
+    await this.authService.verifyTransactionPin(userId, input.transactionPin);
+    await this.authService.verifySmartOtp(userId, { otp: input.smartOtp });
+
     const payment = await this.loanService.repayFineractLoan(
       loan.id,
       userId,
-      input.amount,
+      resolved.amount,
       input.idempotencyKey,
+      input.installmentNumber,
     );
     return this.investorReturns.allocateForRepayment(payment);
   }

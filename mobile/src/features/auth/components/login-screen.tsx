@@ -11,14 +11,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
-import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { LoginForm } from '@/features/auth/components/login-form';
 
 export function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
-  const cardTopOffset = Math.max(190, insets.top + 163);
-  const headerHeight = cardTopOffset + 80;
+  const { theme, isDark } = useAppTheme();
+  const cardTopOffset = Math.max(190, insets.top + 160);
+  const headerHeight = cardTopOffset + 90;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -31,7 +31,12 @@ export function LoginScreen() {
           style={StyleSheet.absoluteFill}
         >
           <LinearGradient
-            colors={['rgba(15, 23, 42, 0.35)', 'rgba(15, 23, 42, 0.65)']}
+            colors={
+              isDark
+                ? ['rgba(11, 15, 25, 0.42)', 'rgba(11, 15, 25, 0.72)', '#0F172A']
+                : ['rgba(15, 23, 42, 0.35)', 'rgba(15, 23, 42, 0.70)', theme.surface]
+            }
+            locations={[0, 0.55, 1]}
             style={StyleSheet.absoluteFill}
           />
           <View style={[styles.logoSafeArea, { height: cardTopOffset, paddingTop: insets.top + 12 }]}>
@@ -42,25 +47,10 @@ export function LoginScreen() {
                 <AppText style={styles.logoMate}>Mate</AppText>
                 <View style={[styles.brandAccentDot, { backgroundColor: theme.primary }]} />
               </View>
-              <View style={styles.dotsRow}>
-                {[0.4, 0.75, 1, 0.75, 0.4].map((opacity, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.amberDot,
-                      {
-                        backgroundColor: theme.primary,
-                        opacity,
-                        width: i === 2 ? 14 : 4,
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
               <View style={styles.sloganRow}>
-                <View style={styles.sloganLine} />
+                <View style={[styles.sloganLine, { backgroundColor: `${theme.primary}66` }]} />
                 <AppText style={styles.sloganText}>NGƯỜI BẠN ĐỒNG HÀNH TÀI CHÍNH TIN CẬY</AppText>
-                <View style={styles.sloganLine} />
+                <View style={[styles.sloganLine, { backgroundColor: `${theme.primary}66` }]} />
               </View>
             </View>
           </View>
@@ -82,7 +72,8 @@ export function LoginScreen() {
             style={[
               styles.sheetCard,
               {
-                backgroundColor: theme.surface,
+                backgroundColor: isDark ? '#0F172A' : theme.surface,
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
                 paddingBottom: Math.max(insets.bottom, 16) + 16,
               },
             ]}
@@ -121,28 +112,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ambientGlow: {
-    backgroundColor: 'rgba(217, 119, 6, 0.14)',
-    borderRadius: 30,
-    height: 54,
+    backgroundColor: 'rgba(245, 190, 96, 0.2)',
+    borderRadius: 40,
+    height: 60,
     position: 'absolute',
-    top: 4,
-    width: 180,
+    top: 2,
+    width: 220,
   },
   brandTitleRow: {
     alignItems: 'baseline',
     flexDirection: 'row',
   },
   logoLend: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: '900',
     letterSpacing: 0.8,
     textShadowColor: 'rgba(217, 119, 6, 0.65)',
     textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 12,
+    textShadowRadius: 14,
   },
   logoMate: {
     color: '#FFFFFF',
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: '700',
     letterSpacing: -0.2,
     textShadowColor: 'rgba(0, 0, 0, 0.55)',
@@ -166,61 +157,47 @@ const styles = StyleSheet.create({
           elevation: 4,
         }),
   },
-  dotsRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 5,
-    marginVertical: 4,
-  },
-  amberDot: {
-    borderRadius: 2,
-    height: 3.5,
-    ...(Platform.OS === 'ios'
-      ? {
-          shadowColor: '#D97706',
-          shadowOffset: { height: 1, width: 0 },
-          shadowOpacity: 0.8,
-          shadowRadius: 3,
-        }
-      : {}),
-  },
   sloganRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 7,
-    marginTop: 2,
+    gap: 8,
+    marginTop: 6,
   },
   sloganLine: {
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
-    height: 0.75,
-    width: 14,
+    height: 1,
+    width: 18,
   },
   sloganText: {
-    color: '#FFFFFF',
-    fontSize: 8.5,
+    color: '#F1F5F9',
+    fontSize: 9.5,
     fontWeight: '600',
-    letterSpacing: 1.3,
-    opacity: 0.9,
+    letterSpacing: 1.2,
+    opacity: 0.95,
     textAlign: 'center',
   },
   scrollContent: {
     flexGrow: 1,
   },
   sheetCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
     flex: 1,
     overflow: 'hidden',
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingHorizontal: 22,
+    paddingTop: 24,
     width: '100%',
     ...(Platform.OS === 'ios'
       ? {
           shadowColor: '#000000',
-          shadowOffset: { height: -3, width: 0 },
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
+          shadowOffset: { height: -4, width: 0 },
+          shadowOpacity: 0.25,
+          shadowRadius: 12,
         }
-      : {}),
+      : {
+          elevation: 8,
+        }),
   },
 });

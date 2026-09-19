@@ -191,18 +191,18 @@ async function seedTestInvestor() {
       {
         $set: {
           userId: investorId,
-          secretEncrypted,
           status: 'ACTIVE',
           algorithm: 'SHA1',
           digits: 6,
           period: 30,
-          activatedAt: new Date(),
           lastVerifiedAt: new Date(),
           failedAttempts: 0,
           lockedUntil: null,
         },
         $setOnInsert: {
           id: generateCanonicalId('sotp'),
+          secretEncrypted,
+          activatedAt: new Date(),
         },
       },
       { upsert: true },

@@ -982,27 +982,31 @@ export function ProfileScreen() {
               }}
             />
 
-            {/* Hàng 6: Hồ sơ tài chính */}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/profile/financial-risk' as never)}
-              style={({ pressed }) => ({
-                alignItems: 'center',
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                minHeight: 32,
-                opacity: pressed ? 0.75 : 1,
-                paddingVertical: 5.5,
-              })}
-            >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                <CircleDollarSign color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  {t('profile.financialRisk')}
-                </AppText>
-              </View>
-              <ChevronRight color="#9CA3AF" size={13} />
-            </Pressable>
+            {currentUser?.role === 'borrower' ? (
+              <>
+                {/* Hàng 6: Hồ sơ tài chính — chỉ dành cho BORROWER */}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/profile/financial-risk' as never)}
+                  style={({ pressed }) => ({
+                    alignItems: 'center',
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    minHeight: 32,
+                    opacity: pressed ? 0.75 : 1,
+                    paddingVertical: 5.5,
+                  })}
+                >
+                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+                    <CircleDollarSign color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
+                    <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
+                      {t('profile.financialRisk')}
+                    </AppText>
+                  </View>
+                  <ChevronRight color="#9CA3AF" size={13} />
+                </Pressable>
+              </>
+            ) : null}
           </View>
 
           {/* Nút Đăng xuất dạng flat pill pastel red giống hệt ảnh tham khảo */}

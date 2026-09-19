@@ -71,7 +71,7 @@ export class StaffUserService {
 
   async updateRole(staffUserId: string, role: StaffRole, actorStaffId: string) {
     const staff = await this.staffUsers
-      .findOneAndUpdate({ id: staffUserId }, { $set: { role } }, { new: true })
+      .findOneAndUpdate({ id: staffUserId }, { $set: { role } }, { returnDocument: 'after' })
       .exec();
     if (!staff) throw new AppException(ErrorCode.USER_NOT_FOUND);
     await this.audit(actorStaffId, 'STAFF_USER_ROLE_UPDATED', staff.id, {
@@ -92,7 +92,7 @@ export class StaffUserService {
       .findOneAndUpdate(
         { id: staffUserId },
         { $set: { status } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!staff) throw new AppException(ErrorCode.USER_NOT_FOUND);

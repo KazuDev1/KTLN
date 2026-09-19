@@ -11,7 +11,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Activity,
   AlertCircle,
   Banknote,
   Calendar,
@@ -43,11 +42,11 @@ import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   apiErrorMessage,
   financeApi,
+  type ApiOfficialRepaymentSchedule,
   type ApiLoanDetail,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
-import { getVietnameseStatus } from './my-loans-screen';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -85,59 +84,6 @@ function formatMethod(value?: string | null) {
   return value.replace(/_/g, ' ');
 }
 
-function getStatusBadge(status: string) {
-  switch (status) {
-    case 'ACTIVE':
-    case 'FUNDED':
-    case 'APPROVED':
-      return {
-        bg: '#10B98118',
-        border: '#10B98135',
-        color: '#10B981',
-        icon: CheckCircle2,
-      };
-    case 'FUNDING':
-      return {
-        bg: '#0284C718',
-        border: '#0284C735',
-        color: '#0284C7',
-        icon: Activity,
-      };
-    case 'OVERDUE':
-    case 'REJECTED':
-      return {
-        bg: '#EF444418',
-        border: '#EF444435',
-        color: '#EF4444',
-        icon: AlertCircle,
-      };
-    case 'DRAFT':
-    case 'SUBMITTED':
-    case 'CREDIT_ASSESSMENT':
-      return {
-        bg: '#F59E0B18',
-        border: '#F59E0B35',
-        color: '#F59E0B',
-        icon: Clock,
-      };
-    case 'REPAID':
-    case 'SETTLED':
-      return {
-        bg: '#6B728018',
-        border: '#6B728035',
-        color: '#6B7280',
-        icon: CheckCircle2,
-      };
-    default:
-      return {
-        bg: '#8B5CF618',
-        border: '#8B5CF635',
-        color: '#8B5CF6',
-        icon: Clock,
-      };
-  }
-}
-
 export function BorrowerLoanDetailScreen() {
   const router = useRouter();
   const { theme, mode } = useAppTheme();
@@ -151,6 +97,7 @@ export function BorrowerLoanDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [officialSchedule, setOfficialSchedule] = useState<ApiOfficialRepaymentSchedule | null>(null);
   const generationRef = useRef(0);
 
   const handleBack = useCallback(() => {
@@ -177,8 +124,12 @@ export function BorrowerLoanDetailScreen() {
         financeApi.borrowerLoanDetail(loanId),
         isRefresh ? new Promise((resolve) => setTimeout(resolve, 400)) : Promise.resolve(),
       ]);
+      const schedule = ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(data.status)
+        ? await financeApi.officialSchedule(loanId).catch(() => null)
+        : null;
       if (gen !== generationRef.current) return;
       setLoan(data);
+      setOfficialSchedule(schedule);
     } catch (err) {
       if (gen === generationRef.current && !isRefresh) {
         setError(err);
@@ -192,6 +143,8 @@ export function BorrowerLoanDetailScreen() {
   }, [loanId]);
 
   useEffect(() => {
+    // The initial fetch synchronizes this screen with the authenticated API.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchLoan();
   }, [fetchLoan]);
 
@@ -293,22 +246,20 @@ export function BorrowerLoanDetailScreen() {
     ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status);
 
   // Tính ước tính thanh toán góp hàng tháng
-  const monthlyEstimate = preview?.installments?.[0]?.total
+  const monthlyEstimate = officialSchedule?.nextInstallment?.remainingTotal ?? (preview?.installments?.[0]?.total
     ? Number(preview.installments[0].total)
     : termMonths > 0
       ? Math.round((amount / termMonths) + (amount * (annualRate / 100 / 12)))
-      : 0;
+      : 0);
 
-  const totalInterestEstimate = preview?.totalInterest !== undefined
+  const totalInterestEstimate = officialSchedule?.totalInterest ?? (preview?.totalInterest !== undefined
     ? Number(preview.totalInterest)
-    : Math.round(amount * (annualRate / 100 / 12) * termMonths);
+    : Math.round(amount * (annualRate / 100 / 12) * termMonths));
 
-  const totalRepaymentEstimate = preview?.totalRepayment !== undefined
+  const totalRepaymentEstimate = officialSchedule?.remainingTotal ?? (preview?.totalRepayment !== undefined
     ? Number(preview.totalRepayment)
-    : amount + totalInterestEstimate;
+    : amount + totalInterestEstimate);
 
-  const statusBadge = getStatusBadge(loan.status);
-  const StatusIcon = statusBadge.icon;
   const aiInfo = getAiScoringDetails(loan);
   const loanCode = loan.referenceCode || (loan.id ? `#${loan.id.slice(-4).toUpperCase()}` : '#0000');
 
@@ -438,18 +389,6 @@ export function BorrowerLoanDetailScreen() {
                     {loan.loanProductName || `Gói vay P2P #${loan.loanProductId}`}
                   </AppText>
                 </View>
-              </View>
-
-              <View
-                style={[
-                  styles.statusBadge,
-                  { backgroundColor: statusBadge.bg, borderColor: statusBadge.border },
-                ]}
-              >
-                <StatusIcon color={statusBadge.color} size={10} />
-                <AppText style={[styles.statusBadgeText, { color: statusBadge.color }]}>
-                  {getVietnameseStatus(loan.status)}
-                </AppText>
               </View>
             </View>
 
@@ -630,6 +569,17 @@ export function BorrowerLoanDetailScreen() {
               <Coins color={theme.primary} size={20} />
             </View>
 
+            {officialSchedule ? (
+              <View style={[styles.monthlyBanner, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.08)' : '#ECFDF5', borderColor: isDark ? 'rgba(16, 185, 129, 0.24)' : '#A7F3D0' }]}>
+                <View style={{ flex: 1 }}>
+                  <AppText style={[styles.monthlyBannerLabel, { color: theme.mutedForeground }]}>LỊCH Fineract CHÍNH THỨC · {officialSchedule.repaymentType}</AppText>
+                  <AppText style={[styles.monthlyBannerValue, { color: '#10B981' }]}>Còn phải trả: {formatVnd(officialSchedule.remainingTotal, locale)}</AppText>
+                  {officialSchedule.nextInstallment ? <AppText style={{ color: theme.mutedForeground, fontSize: 10, marginTop: 3 }}>Kỳ {officialSchedule.nextInstallment.installmentNumber} · đến hạn {officialSchedule.nextInstallment.dueDate ? formatDate(officialSchedule.nextInstallment.dueDate, locale) : '—'}</AppText> : <AppText style={{ color: '#10B981', fontSize: 10, marginTop: 3 }}>Đã hoàn tất nghĩa vụ</AppText>}
+                </View>
+                <ShieldCheck color="#10B981" size={20} />
+              </View>
+            ) : null}
+
             <View style={styles.costBreakdownRow}>
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TIỀN GỐC</AppText>
@@ -641,7 +591,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TỔNG TIỀN LÃI</AppText>
                 <AppText style={[styles.costVal, { color: '#F59E0B' }]}>
-                  +{formatVnd(totalInterestEstimate, locale)}
+                  {formatVnd(totalInterestEstimate, locale)}
                 </AppText>
               </View>
 
@@ -1004,7 +954,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     flex: 1,
-    marginRight: 8,
   },
   iconSquare: {
     width: 28,
