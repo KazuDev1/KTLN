@@ -1005,7 +1005,13 @@ describe('LoanService', () => {
         .mockResolvedValue({ id: 1001, externalId: 'user-1' });
       jest
         .spyOn(service as any, 'calculateRepaymentPreview')
-        .mockResolvedValue({ previewFingerprint: 'CANONICAL_FINGERPRINT' });
+        .mockResolvedValue({
+          previewFingerprint: 'CANONICAL_FINGERPRINT',
+          platformFee: 0,
+          totalInterest: 0,
+          totalRepayment: 150000,
+          installments: [],
+        });
     };
 
     it('reuses the same DRAFT for a retry with the same fingerprint', async () => {
@@ -1104,6 +1110,60 @@ describe('LoanService', () => {
       expect(result).toBe(created);
       expect(result.id).not.toBe(existing.id);
       expect(result.status).toBe('DRAFT');
+    });
+
+    it('prepares a pending-signature application without submission side effects', async () => {
+      prepareConfirmedPreview();
+      const prepared = {
+        _id: 'storage-prepared',
+        id: 'loan-prepared',
+        amount: toDecimal128(150000),
+        currency: 'VND',
+        loanProductId: 99,
+        status: 'PENDING_SIGNATURE',
+        termMonths: 12,
+      };
+      mockLoanModel.create.mockResolvedValue(prepared);
+
+      const result = await service.submitApplication('user-1', {
+        ...draftInput,
+        previewFingerprint: 'CANONICAL_FINGERPRINT',
+      } as any);
+
+      expect(result).toBe(prepared);
+      expect(mockLoanModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          applicationSignatureStatus: 'PENDING',
+          status: 'PENDING_SIGNATURE',
+          submittedAt: null,
+          termsSnapshottedAt: null,
+        }),
+      );
+      expect(auditLogsModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'LOAN_APPLICATION_PREPARED_FOR_SIGNATURE',
+        }),
+      );
+    });
+
+    it('reuses an existing pending-signature application by preview fingerprint', async () => {
+      prepareConfirmedPreview();
+      const existing = {
+        id: 'loan-prepared-existing',
+        status: 'PENDING_SIGNATURE',
+      };
+      mockLoanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existing),
+      });
+
+      await expect(
+        service.submitApplication('user-1', {
+          ...draftInput,
+          previewFingerprint: 'CANONICAL_FINGERPRINT',
+        } as any),
+      ).resolves.toBe(existing);
+      expect(mockLoanModel.create).not.toHaveBeenCalled();
+      expect(auditLogsModel.create).not.toHaveBeenCalled();
     });
   });
 
@@ -2077,6 +2137,7 @@ describe('LoanService', () => {
         _id: 'mongo-loan-legacy',
         id: 'loan-legacy',
         status: 'SUBMITTED',
+        applicationSignatureStatus: 'SIGNED',
         aiScoringStatus: 'COMPLETED',
         aiModelVersion: 'dev-mock-v1',
       };
@@ -2124,6 +2185,7 @@ describe('LoanService', () => {
         _id: 'mongo-loan-real',
         id: 'loan-real',
         status: 'SUBMITTED',
+        applicationSignatureStatus: 'SIGNED',
         aiScoringStatus: 'COMPLETED',
         aiModelVersion: 'xgboost-credit-risk-v1',
       };
@@ -2328,6 +2390,7 @@ describe('LoanService', () => {
 
     it('6. summarizes application statuses without changing any loan state', async () => {
       const counts: Record<string, number> = {
+        PENDING_SIGNATURE: 0,
         SUBMITTED: 3,
         FUNDING: 4,
         FUNDED: 5,

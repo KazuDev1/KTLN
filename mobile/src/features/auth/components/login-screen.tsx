@@ -24,7 +24,8 @@ export function LoginScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
-      <View style={[styles.headerContainer, { height: headerHeight }]}>
+      {/* Header ảnh nền – pointerEvents="none" để scroll không bị chặn */}
+      <View pointerEvents="none" style={[styles.headerContainer, { height: headerHeight }]}>
         <ImageBackground
           resizeMode="cover"
           source={require('@/assets/images/auth-bg.jpg')}
@@ -59,12 +60,12 @@ export function LoginScreen() {
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        enabled={Platform.OS === 'ios'}
         style={styles.flex}
       >
         <ScrollView
           bounces={false}
           contentContainerStyle={[styles.scrollContent, { paddingTop: cardTopOffset }]}
-          keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -74,7 +75,7 @@ export function LoginScreen() {
               {
                 backgroundColor: isDark ? '#0F172A' : theme.surface,
                 borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-                paddingBottom: Math.max(insets.bottom, 16) + 16,
+                paddingBottom: Math.max(insets.bottom, 16) + 24,
               },
             ]}
           >
@@ -184,7 +185,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: 1,
-    flex: 1,
+    minHeight: '100%',
     overflow: 'hidden',
     paddingHorizontal: 22,
     paddingTop: 24,

@@ -130,7 +130,7 @@ export function LoanPreviewScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
   const [supportingDocuments, setSupportingDocuments] = useState<LocalLoanSupportingDocument[]>(initialSupportingDocuments);
-  const [submittedLoanId, setSubmittedLoanId] = useState<string | null>(null);
+  const [preparedLoanId, setPreparedLoanId] = useState<string | null>(null);
   const [isScheduleExpanded, setIsScheduleExpanded] = useState(false);
   const submitLockRef = useRef(false);
 
@@ -209,7 +209,7 @@ export function LoanPreviewScreen() {
     return success;
   };
 
-  const finalizeSubmittedLoan = async (loanId: string) => {
+  const finalizePreparedLoan = async (loanId: string) => {
     await financeApi.ensureLoanApplicationContract(loanId);
     router.replace({
       pathname: '/(app)/loans/review',
@@ -218,16 +218,16 @@ export function LoanPreviewScreen() {
   };
 
   const retrySupportingDocuments = async () => {
-    if (!submittedLoanId || submitLockRef.current) return;
+    if (!preparedLoanId || submitLockRef.current) return;
     submitLockRef.current = true;
     setSubmitting(true);
     setSubmitError(undefined);
     try {
-      if (!(await uploadSupportingDocuments(submittedLoanId))) {
+      if (!(await uploadSupportingDocuments(preparedLoanId))) {
         setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
         return;
       }
-      await finalizeSubmittedLoan(submittedLoanId);
+      await finalizePreparedLoan(preparedLoanId);
     } catch (reason) {
       setSubmitError(apiErrorMessage(reason));
     } finally {
@@ -237,19 +237,19 @@ export function LoanPreviewScreen() {
   };
 
   const retrySingleDocument = async (localId: string) => {
-    if (!submittedLoanId || submitLockRef.current) return;
+    if (!preparedLoanId || submitLockRef.current) return;
     submitLockRef.current = true;
     setSubmitting(true);
     setSubmitError(undefined);
     try {
-      if (!(await uploadSingleSupportingDocument(submittedLoanId, localId))) {
+      if (!(await uploadSingleSupportingDocument(preparedLoanId, localId))) {
         setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
         return;
       }
       const otherPending = supportingDocuments.some(
         (document) => document.localId !== localId && document.status !== 'UPLOADED',
       );
-      if (!otherPending) await finalizeSubmittedLoan(submittedLoanId);
+      if (!otherPending) await finalizePreparedLoan(preparedLoanId);
     } catch (reason) {
       setSubmitError(apiErrorMessage(reason));
     } finally {
@@ -283,30 +283,34 @@ export function LoanPreviewScreen() {
   const activePreviewInput = isDetailsScreen ? cachedPreviewInput : previewInput;
 
   const handleSubmit = async () => {
-    if (!resource.data || (!activePreviewInput && !submittedLoanId) || submitLockRef.current) return;
+    if (!resource.data || (!activePreviewInput && !preparedLoanId) || submitLockRef.current) return;
     submitLockRef.current = true;
     setSubmitting(true);
     setSubmitError(undefined);
     try {
-      let loanId = submittedLoanId;
+      let loanId = preparedLoanId;
       if (!loanId) {
         if (!activePreviewInput) return;
-        const submittedLoan = await financeApi.submitLoanApplication({
+        const preparedLoan = await financeApi.submitLoanApplication({
           ...activePreviewInput,
           previewFingerprint: resource.data.previewFingerprint,
         });
-        if (submittedLoan.status !== 'SUBMITTED') {
+        const isPendingSignature =
+          preparedLoan.status === 'PENDING_SIGNATURE' ||
+          (preparedLoan.status === 'SUBMITTED' &&
+            preparedLoan.applicationSignatureStatus !== 'SIGNED');
+        if (!isPendingSignature) {
           setSubmitError(t('finance.loanPreview.notSubmitted'));
           return;
         }
-        loanId = submittedLoan.id;
-        setSubmittedLoanId(loanId);
+        loanId = preparedLoan.id;
+        setPreparedLoanId(loanId);
       }
       if (!(await uploadSupportingDocuments(loanId))) {
         setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
         return;
       }
-      await finalizeSubmittedLoan(loanId);
+      await finalizePreparedLoan(loanId);
     } catch (reason: any) {
       if (reason?.code === 'LOAN_PREVIEW_STALE') {
         setSubmitError('Điều khoản sản phẩm đã thay đổi. Vui lòng xem lại lịch trả nợ dự kiến.');

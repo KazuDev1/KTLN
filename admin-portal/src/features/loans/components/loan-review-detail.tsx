@@ -34,6 +34,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { useAuth } from "@/features/auth/auth-context";
 import { appToast } from "@/lib/toast";
+import { financialActionErrorMessage } from "@/lib/financial-action-error";
 import {
   approveLoanDisbursement,
   approveLoanReview,
@@ -48,7 +49,7 @@ import type { LoanReviewDetail as LoanReviewDetailData } from "../types";
 
 const money = new Intl.NumberFormat("vi-VN");
 type ModalKind = "loan" | "borrower" | "ekyc" | "ai" | "schedule" | "blockchain" | "timeline";
-type DisbursementAction = "approve" | "retry";
+type DisbursementAction = "approve" | "retry" | "orchestrate";
 type Translate = ReturnType<typeof useTranslations>;
 
 function valueOrDash(value: unknown) {
@@ -80,7 +81,7 @@ function statusClass(status: string | null) {
   if (status === "FUNDING") return "border-info/30 bg-info/10 text-info";
   if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED") return "border-success/30 bg-success/10 text-success";
   if (status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED") return "border-destructive/30 bg-destructive/10 text-destructive";
-  if (status === "CREDIT_ASSESSMENT" || status === "PENDING" || status === "SUBMITTED" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-warning/30 bg-warning/10 text-warning";
+  if (status === "PENDING_SIGNATURE" || status === "CREDIT_ASSESSMENT" || status === "PENDING" || status === "SUBMITTED" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-warning/30 bg-warning/10 text-warning";
   return "border-border bg-muted text-muted-foreground";
 }
 
@@ -124,6 +125,7 @@ const enumTranslationKeys: Record<string, string> = {
   PROCESSING: "values.processing",
   COMPLETED: "values.completed",
   RECONCILIATION_REQUIRED: "values.reconciliationRequired",
+  PENDING_SIGNATURE: "values.pendingSignature",
 };
 
 function humanize(value: string) {
@@ -553,8 +555,8 @@ export function LoanReviewDetail() {
   const [fundingOpen, setFundingOpen] = useState(false);
   const [fundingPending, setFundingPending] = useState(false);
   const [disbursementAction, setDisbursementAction] = useState<DisbursementAction | null>(null);
+  const [disbursementReason, setDisbursementReason] = useState("");
   const [disbursementPending, setDisbursementPending] = useState(false);
-  const [orchestrationPending, setOrchestrationPending] = useState(false);
   const [reason, setReason] = useState("");
   const [activeModal, setActiveModal] = useState<ModalKind | null>(null);
   const [previewDocument, setPreviewDocument] = useState<{ side: string; url: string } | null>(null);
@@ -585,6 +587,11 @@ export function LoanReviewDetail() {
       // A background refresh must not replace the current review workspace.
     }
   }, [accessToken, canReview, id]);
+
+  const openDisbursementAction = (action: DisbursementAction) => {
+    setDisbursementReason("");
+    setDisbursementAction(action);
+  };
 
   useEffect(() => {
     if (detail?.aiAssessment.scoringStatus !== "RUNNING") return;
@@ -643,40 +650,43 @@ export function LoanReviewDetail() {
 
   const confirmDisbursement = async () => {
     if (!accessToken || !disbursementAction || disbursementPending) return;
+    const reason = disbursementReason.trim();
+    if (reason.length < 5) return;
     setDisbursementPending(true);
     try {
       if (disbursementAction === "approve") {
-        await approveLoanDisbursement(accessToken, id);
+        await approveLoanDisbursement(accessToken, id, reason);
+      } else if (disbursementAction === "retry") {
+        await retryLoanDisbursement(accessToken, id, reason);
       } else {
-        await retryLoanDisbursement(accessToken, id);
+        await orchestrateFundedLoan(accessToken, id, reason);
       }
       appToast.success({
         title: t(
           disbursementAction === "approve"
             ? "actions.successApproveDisbursement"
-            : "actions.successRetryDisbursement",
+            : disbursementAction === "retry"
+              ? "actions.successRetryDisbursement"
+              : "actions.successFinancialOrchestration",
         ),
       });
       setDisbursementAction(null);
       await load();
-    } catch {
-      appToast.error({ title: t("actions.disbursementFailure") });
+    } catch (error) {
+      appToast.error({
+        title: t(
+          disbursementAction === "orchestrate"
+            ? "actions.financialOrchestrationFailure"
+            : "actions.disbursementFailure",
+        ),
+        description: financialActionErrorMessage(
+          error,
+          "Không thể thực hiện thao tác tài chính. Vui lòng kiểm tra trạng thái khoản vay.",
+        ),
+      });
     } finally {
       setDisbursementPending(false);
-    }
-  };
-
-  const retryFinancialOrchestration = async () => {
-    if (!accessToken || orchestrationPending) return;
-    setOrchestrationPending(true);
-    try {
-      await orchestrateFundedLoan(accessToken, id);
-      appToast.success({ title: t("actions.successFinancialOrchestration") });
-      await load();
-    } catch {
-      appToast.error({ title: t("actions.financialOrchestrationFailure") });
-    } finally {
-      setOrchestrationPending(false);
+      setDisbursementReason("");
     }
   };
 
@@ -684,7 +694,14 @@ export function LoanReviewDetail() {
   if (loading) return <PageContainer><DetailCardsSkeleton /></PageContainer>;
   if (error || !detail) return <PageContainer><ErrorState message={error || t("error")} onAction={() => void load()} /></PageContainer>;
 
-  const canDecide = detail.reviewReady && detail.decision.requiresHumanDecision !== false && !pending;
+  const awaitingBorrowerSignature =
+    detail.status === "PENDING_SIGNATURE" ||
+    (detail.status === "SUBMITTED" && detail.applicationSignatureStatus !== "SIGNED");
+  const canDecide =
+    !awaitingBorrowerSignature &&
+    detail.reviewReady &&
+    detail.decision.requiresHumanDecision !== false &&
+    !pending;
   // Any status past the staff decision keeps the summary view, so a loan that
   // already moved to funding or repayment never shows actionable buttons again.
   const decisionComplete = [
@@ -736,7 +753,7 @@ export function LoanReviewDetail() {
         </main>
 
         <aside className="min-h-0 space-y-4 overflow-y-auto pr-1 scrollbar-thin">
-          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div><div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs"><div className="grid gap-2 sm:grid-cols-2"><span><strong>Decision mode:</strong> {detail.decision.mode ?? "—"}</span><span><strong>Outcome:</strong> {detail.decision.outcome ?? "—"}</span><span><strong>Source:</strong> {detail.decision.source ?? "—"}</span><span><strong>Policy:</strong> {detail.decision.policyVersion ?? "—"}</span></div>{detail.decision.reasons.length ? <p className="mt-2"><strong>Reasons:</strong> {detail.decision.reasons.join(", ")}</p> : null}</div>{decisionComplete ? <><div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "REJECTED" ? t("detail.rejectedSummary") : t("detail.approvedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.status === "REJECTED" ? detail.decision.rejectedByName ?? detail.decision.rejectedBy : detail.decision.approvedByName ?? detail.decision.approvedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive"><span className="font-semibold">{t("detail.rejectionReasonLabel")}: </span>{detail.decision.rejectionReason}</p> : null}</div>{detail.status === "APPROVED" ? <Button className="w-full" disabled={fundingPending} onClick={() => setFundingOpen(true)}><Rocket className="h-4 w-4" />{t("actions.openFunding")}</Button> : detail.status === "FUNDING" ? <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm font-medium text-success"><Rocket className="h-4 w-4 shrink-0" />{t("detail.fundingOpened")}</div> : null}</> : <div className="space-y-2"><Button className="w-full" disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
+          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div><div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs"><div className="grid gap-2 sm:grid-cols-2"><span><strong>Decision mode:</strong> {detail.decision.mode ?? "—"}</span><span><strong>Outcome:</strong> {detail.decision.outcome ?? "—"}</span><span><strong>Source:</strong> {detail.decision.source ?? "—"}</span><span><strong>Policy:</strong> {detail.decision.policyVersion ?? "—"}</span></div>{detail.decision.reasons.length ? <p className="mt-2"><strong>Reasons:</strong> {detail.decision.reasons.join(", ")}</p> : null}</div>{decisionComplete ? <><div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "REJECTED" ? t("detail.rejectedSummary") : t("detail.approvedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.status === "REJECTED" ? detail.decision.rejectedByName ?? detail.decision.rejectedBy : detail.decision.approvedByName ?? detail.decision.approvedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive"><span className="font-semibold">{t("detail.rejectionReasonLabel")}: </span>{detail.decision.rejectionReason}</p> : null}</div>{detail.status === "APPROVED" ? <Button className="w-full" disabled={fundingPending} onClick={() => setFundingOpen(true)}><Rocket className="h-4 w-4" />{t("actions.openFunding")}</Button> : detail.status === "FUNDING" ? <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm font-medium text-success"><Rocket className="h-4 w-4 shrink-0" />{t("detail.fundingOpened")}</div> : null}</> : <div className="space-y-2"><Button className="w-full" hidden={awaitingBorrowerSignature} disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" hidden={awaitingBorrowerSignature} disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
 
           <Card className="shrink-0 border-primary/20 shadow-sm">
             <CardHeader className="pb-3">
@@ -792,18 +809,18 @@ export function LoanReviewDetail() {
                 </p>
               ) : null}
               {disbursement.canApprove ? (
-                <Button className="w-full" disabled={disbursementPending} onClick={() => setDisbursementAction("approve")}>
+                <Button className="w-full" disabled={disbursementPending} onClick={() => openDisbursementAction("approve")}>
                   <Check className="h-4 w-4" />{t("actions.approveDisbursement")}
                 </Button>
               ) : disbursement.canRetry ? (
-                <Button className="w-full" disabled={disbursementPending} onClick={() => setDisbursementAction("retry")} variant="outline">
+                <Button className="w-full" disabled={disbursementPending} onClick={() => openDisbursementAction("retry")} variant="outline">
                   <RefreshCw className="h-4 w-4" />{t("actions.retryDisbursement")}
                 </Button>
               ) : null}
               {detail.status === "FUNDED" && disbursement.orchestrationStatus !== "COMPLETED" ? (
-                <Button className="w-full" disabled={orchestrationPending} onClick={() => void retryFinancialOrchestration()} variant="outline">
+                <Button className="w-full" disabled={disbursementPending} onClick={() => openDisbursementAction("orchestrate")} variant="outline">
                   <RefreshCw className="h-4 w-4" />
-                  {orchestrationPending ? t("values.processing") : t("actions.retryFinancialOrchestration")}
+                  {disbursementPending ? t("values.processing") : t("actions.retryFinancialOrchestration")}
                 </Button>
               ) : null}
               {disbursement.approvalStatus === "PENDING" && !disbursement.canApprove ? (
@@ -898,16 +915,55 @@ export function LoanReviewDetail() {
       </Dialog>
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogTitle>{t("actions.reject")}</DialogTitle><DialogDescription className="mt-2 text-sm text-muted-foreground">{t("actions.rejectDescription")}</DialogDescription>{detail.aiAssessment.scoringStatus !== "COMPLETED" ? <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{t("detail.aiDecisionWarning")}</p> : null}<Textarea className="mt-4" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t("actions.reasonPlaceholder")} minLength={5} maxLength={1000} /><div className="mt-5 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={pending || reason.trim().length < 5} onClick={() => void decide("reject")} variant="destructive">{t("actions.confirmReject")}</Button></div></DialogContent></Dialog>
       <Dialog open={fundingOpen} onOpenChange={setFundingOpen}><DialogContent className="sm:max-w-md"><DialogTitle>{t("actions.openFunding")}</DialogTitle><DialogDescription className="mt-1 text-sm text-muted-foreground">{t("actions.openFundingDescription")}</DialogDescription><div className="mt-4 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={fundingPending} onClick={() => void confirmOpenFunding()}><Rocket className="h-4 w-4" />{t("actions.confirmOpenFunding")}</Button></div></DialogContent></Dialog>
-      <Dialog open={Boolean(disbursementAction)} onOpenChange={(open) => { if (!open) setDisbursementAction(null); }}>
+      <Dialog open={Boolean(disbursementAction)} onOpenChange={(open) => { if (!open) { setDisbursementAction(null); setDisbursementReason(""); } }}>
         <DialogContent className="sm:max-w-md">
-          <DialogTitle>{t(disbursementAction === "approve" ? "actions.confirmApproveDisbursement" : "actions.confirmRetryDisbursement")}</DialogTitle>
+          <DialogTitle>
+            {t(
+              disbursementAction === "approve"
+                ? "actions.confirmApproveDisbursement"
+                : disbursementAction === "retry"
+                  ? "actions.confirmRetryDisbursement"
+                  : "actions.confirmRetryFinancialOrchestration",
+            )}
+          </DialogTitle>
           <DialogDescription className="mt-2 text-sm text-muted-foreground">
-            {t(disbursementAction === "approve" ? "actions.disbursementApprovalDescription" : "actions.disbursementRetryDescription")}
+            {t(
+              disbursementAction === "approve"
+                ? "actions.disbursementApprovalDescription"
+                : disbursementAction === "retry"
+                  ? "actions.disbursementRetryDescription"
+                  : "actions.financialOrchestrationDescription",
+            )}
           </DialogDescription>
+          <div className="mt-4 space-y-2">
+            <label className="text-sm font-medium" htmlFor="loan-detail-disbursement-reason">
+              {t("actions.financialActionReasonLabel")}
+            </label>
+            <Textarea
+              id="loan-detail-disbursement-reason"
+              value={disbursementReason}
+              onChange={(event) => setDisbursementReason(event.target.value)}
+              placeholder={t("actions.financialActionReasonPlaceholder")}
+              minLength={5}
+              maxLength={500}
+              autoFocus
+            />
+            {disbursementReason.length > 0 && disbursementReason.trim().length < 5 ? (
+              <p className="text-xs text-destructive">{t("actions.financialActionReasonMinLength")}</p>
+            ) : null}
+          </div>
           <div className="mt-5 flex justify-end gap-2">
             <DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose>
-            <Button disabled={disbursementPending} onClick={() => void confirmDisbursement()}>
-              {disbursementPending ? t("values.processing") : t(disbursementAction === "approve" ? "actions.approveDisbursement" : "actions.retryDisbursement")}
+            <Button disabled={disbursementPending || disbursementReason.trim().length < 5} onClick={() => void confirmDisbursement()}>
+              {disbursementPending
+                ? t("values.processing")
+                : t(
+                    disbursementAction === "approve"
+                      ? "actions.approveDisbursement"
+                      : disbursementAction === "retry"
+                        ? "actions.retryDisbursement"
+                        : "actions.retryFinancialOrchestration",
+                  )}
             </Button>
           </div>
         </DialogContent>

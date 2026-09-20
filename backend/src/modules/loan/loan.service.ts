@@ -88,6 +88,7 @@ import {
   type LoanAiInputSnapshot,
 } from './loan-ai-input';
 import { evaluateLoanDecision } from './loan-decision.policy';
+import type { TransactionClient } from '@infra/database/transaction/transaction-manager.service';
 
 const DEV_DEBT_GROUP_THRESHOLDS = [9, 90, 180, 360];
 const AUTO_APPROVAL_ACTOR_ID = 'system:auto-approval';
@@ -704,9 +705,10 @@ export class LoanService {
   }
 
   /**
-   * Final application creation path. Preview remains stateless; this method
-   * creates exactly one SUBMITTED application after re-deriving the same
-   * Fineract schedule and matching the client fingerprint.
+   * Prepares exactly one application for borrower contract signing. Preview
+   * remains stateless; this method only persists the accepted terms and keeps
+   * the loan at PENDING_SIGNATURE. SUBMITTED is committed by the contract
+   * signing flow after durable signature evidence exists.
    */
   async submitApplication(borrowerId: string, input: CreateLoanDto) {
     if (!input.previewFingerprint) {
@@ -733,16 +735,20 @@ export class LoanService {
       ...preview,
       currency: product.currency?.code ?? 'VND',
     };
-    const submittedAt = new Date();
-    const submittedData: Record<string, unknown> = {
+    const preparedData: Record<string, unknown> = {
       ...loanData,
-      status: 'SUBMITTED',
+      status: 'PENDING_SIGNATURE',
       currency: product.currency?.code ?? 'VND',
-      submittedAt,
-      termsSnapshottedAt: submittedAt,
+      submittedAt: null,
+      termsSnapshottedAt: null,
       acceptedPlatformFee: toDecimal128(preview.platformFee, 4),
       acceptedRepaymentPreview: acceptedPreview,
       draftRepaymentPreview: null,
+      applicationSignatureStatus: 'PENDING',
+      currentApplicationContractId: null,
+      currentApplicationContractVersion: null,
+      signedApplicationContractHash: null,
+      applicationContractSignedAt: null,
       decisionOutcome: 'PENDING',
       decisionReasons: [],
       requiresHumanDecision: false,
@@ -765,7 +771,7 @@ export class LoanService {
         ? await existingQuery.exec()
         : existingQuery;
     if (existing && existing.status !== 'DRAFT') {
-      return (await this.recordLoanApplicationEvidence(existing)) ?? existing;
+      return existing;
     }
 
     let submitted: any = null;
@@ -777,7 +783,7 @@ export class LoanService {
           status: 'DRAFT',
           draftCreationFingerprint: fingerprint,
         },
-        { $set: submittedData },
+        { $set: preparedData },
         { returnDocument: 'after' },
       );
       submitted =
@@ -788,7 +794,7 @@ export class LoanService {
 
     if (!submitted) {
       try {
-        submitted = await this.loans.create(submittedData);
+        submitted = await this.loans.create(preparedData);
       } catch (error: any) {
         if (error?.code === 11000) {
           const concurrentQuery: any = this.loans.findOne({
@@ -801,8 +807,7 @@ export class LoanService {
               ? await concurrentQuery.exec()
               : concurrentQuery;
           if (concurrent) {
-            return (await this.recordLoanApplicationEvidence(concurrent)) ??
-              concurrent;
+            return concurrent;
           }
         }
         throw error;
@@ -810,7 +815,7 @@ export class LoanService {
     }
 
     await this.auditLogs.create({
-      action: 'LOAN_SUBMITTED',
+      action: 'LOAN_APPLICATION_PREPARED_FOR_SIGNATURE',
       actorUserId: borrowerId,
       result: 'SUCCESS',
       targetId: submitted.id,
@@ -820,13 +825,12 @@ export class LoanService {
         currency: submitted.currency,
         termMonths: submitted.termMonths,
         loanProductId: submitted.loanProductId,
-        submittedAt,
         previewFingerprint: fingerprint,
-        source: 'FINAL_APPLICATION_SUBMIT',
+        source: 'APPLICATION_PREPARE',
       },
     });
 
-    return (await this.recordLoanApplicationEvidence(submitted)) ?? submitted;
+    return submitted;
   }
 
   async submitLoan(borrowerId: string, draftId: string, input: SubmitLoanDto) {
@@ -1384,6 +1388,9 @@ export class LoanService {
   ): Promise<StaffLoanReviewDetail> {
     const existing = await this.loans.findOne({ id: loanPublicId }).exec();
     if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (existing.applicationSignatureStatus !== 'SIGNED') {
+      throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
+    }
 
     if (
       existing.aiScoringStatus === 'RUNNING' ||
@@ -3979,6 +3986,121 @@ export class LoanService {
     return 'BLOCKCHAIN_WRITE_FAILED';
   }
 
+  /**
+   * Commits the application lifecycle transition only after the contract
+   * signature projection has been written in the same Mongo session.
+   *
+   * The PENDING_SIGNATURE -> SUBMITTED update is intentionally conditional so
+   * duplicate sign requests are safe and only the winner owns the submission
+   * side effects that run after commit.
+   */
+  async commitApplicationSubmissionAfterSignature(
+    borrowerId: string,
+    loanId: string,
+    contract: Pick<Contract, 'id' | 'version' | 'documentHash'>,
+    session?: TransactionClient,
+  ): Promise<{ loan: Loan; transitioned: boolean }> {
+    const submittedAt = new Date();
+    const options = {
+      returnDocument: 'after' as const,
+      ...(session ? { session } : {}),
+    };
+    const transitionedQuery: any = this.loans.findOneAndUpdate(
+      {
+        id: loanId,
+        borrowerId,
+        status: { $in: ['DRAFT', 'PENDING_SIGNATURE'] },
+        applicationSignatureStatus: 'SIGNED',
+        currentApplicationContractId: contract.id,
+        currentApplicationContractVersion: contract.version,
+        signedApplicationContractHash: contract.documentHash,
+      },
+      {
+        $set: {
+          status: 'SUBMITTED',
+          submittedAt,
+          termsSnapshottedAt: submittedAt,
+        },
+      },
+      options,
+    );
+    const transitioned =
+      typeof transitionedQuery?.exec === 'function'
+        ? await transitionedQuery.exec()
+        : transitionedQuery;
+    if (transitioned) return { loan: transitioned, transitioned: true };
+
+    const existingQuery: any = this.loans.findOne({
+      id: loanId,
+      borrowerId,
+    });
+    if (session && typeof existingQuery?.session === 'function') {
+      existingQuery.session(session);
+    }
+    const existing =
+      typeof existingQuery?.exec === 'function'
+        ? await existingQuery.exec()
+        : existingQuery;
+    if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (
+      existing.status === 'SUBMITTED' &&
+      existing.applicationSignatureStatus === 'SIGNED' &&
+      existing.currentApplicationContractId === contract.id &&
+      existing.currentApplicationContractVersion === contract.version &&
+      existing.signedApplicationContractHash === contract.documentHash
+    ) {
+      return { loan: existing, transitioned: false };
+    }
+    throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+  }
+
+  /**
+   * Runs submission side effects only after the signature transaction has
+   * committed. Blockchain/audit/scoring failures must not roll back a valid
+   * signature or turn the API into a second submission command.
+   */
+  async finalizeApplicationSubmissionAfterSignature(
+    loanId: string,
+    borrowerId: string,
+    transitioned: boolean,
+  ) {
+    const loan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (transitioned) {
+      await this.auditLogs.create({
+        action: 'LOAN_SUBMITTED',
+        actorUserId: borrowerId,
+        result: 'SUCCESS',
+        targetId: loan.id,
+        targetType: 'LOAN',
+        metadata: {
+          amount: Number(loan.amount.toString()),
+          currency: loan.currency,
+          termMonths: loan.termMonths,
+          loanProductId: loan.loanProductId,
+          submittedAt: loan.submittedAt,
+          source: 'APPLICATION_CONTRACT_SIGNED',
+        },
+      });
+      await this.recordLoanApplicationEvidence(loan);
+    }
+
+    if (
+      loan.status === 'SUBMITTED' &&
+      loan.applicationSignatureStatus === 'SIGNED' &&
+      loan.aiScoringStatus !== 'RUNNING' &&
+      loan.aiScoringStatus !== 'COMPLETED'
+    ) {
+      void this.executeAiScoring(String(loan._id ?? loan.id)).catch((error) => {
+        this.logger.error(
+          `Background AI scoring failed after application signature for loan ${loan.id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
+    }
+    return loan;
+  }
+
   private async recordLoanApplicationEvidence(loan: any) {
     if (!this.blockchain || loan?.blockchainStatus === 'CONFIRMED') return loan;
     const input = this.buildLoanApplicationEvidenceInput(loan);
@@ -4976,6 +5098,7 @@ export class LoanService {
   }
 
   private readonly reviewListStatuses = [
+    'PENDING_SIGNATURE',
     'SUBMITTED',
     'FUNDING',
     'FUNDED',
@@ -5006,6 +5129,15 @@ export class LoanService {
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
             { decisionOutcome: { $exists: false } },
+          ],
+        },
+        {
+          $nor: [
+            { status: 'PENDING_SIGNATURE' },
+            {
+              status: 'SUBMITTED',
+              applicationSignatureStatus: { $ne: 'SIGNED' },
+            },
           ],
         },
       ],
@@ -5059,6 +5191,10 @@ export class LoanService {
       const user = userById.get(loan.borrowerId);
       const profile = profileByUserId.get(loan.borrowerId);
       const creditScore = this.toReviewNumber(profile?.creditScore);
+      const reviewStatus =
+        loan.status === 'SUBMITTED' && loan.applicationSignatureStatus !== 'SIGNED'
+          ? 'PENDING_SIGNATURE'
+          : loan.status;
       return {
         id: String(loan.id),
         referenceCode: loan.referenceCode ?? null,
@@ -5085,7 +5221,8 @@ export class LoanService {
           id: Number(loan.loanProductId),
           name: productNames.get(String(loan.loanProductId)) ?? null,
         },
-        status: loan.status,
+        status: reviewStatus,
+        applicationSignatureStatus: loan.applicationSignatureStatus ?? 'PENDING',
         aiScoringStatus: loan.aiScoringStatus ?? null,
         aiRiskScore: this.toReviewNumber(loan.aiRiskScore),
         aiProbabilityOfDefault: this.toReviewNumber(
@@ -5096,7 +5233,9 @@ export class LoanService {
         createdAt: loan.createdAt ?? null,
         submittedAt: loan.submittedAt ?? loan.createdAt ?? null,
         reviewReady:
-          isLoanReviewReady(loan) && loan.requiresHumanDecision !== false,
+          reviewStatus !== 'PENDING_SIGNATURE' &&
+          isLoanReviewReady(loan) &&
+          loan.requiresHumanDecision !== false,
         reviewedAt: loan.approvedAt ?? loan.rejectedAt ?? null,
         decisionMode: loan.decisionMode ?? null,
         decisionOutcome: loan.decisionOutcome ?? null,
@@ -5136,9 +5275,20 @@ export class LoanService {
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
     const reviewScope = query.reviewScope ?? 'NEEDS_REVIEW';
     const needsHumanReviewFilter = this.needsHumanReviewFilter();
-    const filter: Record<string, any> = query.status
-      ? { status: query.status }
-      : {};
+    const filter: Record<string, any> =
+      query.status === 'PENDING_SIGNATURE'
+        ? {
+            $or: [
+              { status: 'PENDING_SIGNATURE' },
+              {
+                status: 'SUBMITTED',
+                applicationSignatureStatus: { $ne: 'SIGNED' },
+              },
+            ],
+          }
+        : query.status
+          ? { status: query.status }
+          : {};
     if (reviewScope === 'NEEDS_REVIEW') {
       filter.$and = [
         ...(Array.isArray((needsHumanReviewFilter as any).$and)

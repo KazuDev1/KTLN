@@ -1,6 +1,15 @@
 import { registerAs } from '@nestjs/config';
 
 export const appConfig = registerAs('app', () => ({
+  allowAdminDatabaseReset: (() => {
+    const environment = process.env.NODE_ENV ?? 'development';
+    return (
+      environment !== 'production' &&
+      (environment === 'development' ||
+        environment === 'test' ||
+        process.env.ALLOW_ADMIN_DATABASE_RESET === 'true')
+    );
+  })(),
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
   docsEnabled:
     (process.env.SWAGGER_ENABLED ??

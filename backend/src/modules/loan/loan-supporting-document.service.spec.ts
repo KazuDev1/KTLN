@@ -93,6 +93,19 @@ describe('LoanSupportingDocumentService', () => {
     );
   });
 
+  it('keeps supporting documents mutable while the application waits for signature', async () => {
+    loans.findOne.mockReturnValueOnce(
+      query({ ...draftLoan, status: 'PENDING_SIGNATURE' }),
+    );
+
+    await expect(
+      service.upload('loan-1', 'borrower-1', pdf),
+    ).resolves.toEqual(expect.objectContaining({ status: 'UPLOADED' }));
+    expect(documents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'UPLOADED' }),
+    );
+  });
+
   it('rejects spoofed MIME/magic bytes before storage', async () => {
     await expect(
       service.upload('loan-1', 'borrower-1', {

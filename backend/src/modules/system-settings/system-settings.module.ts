@@ -10,6 +10,7 @@ import {
 } from './schemas/system-setting.schema';
 import { SystemSettingsController } from './system-settings.controller';
 import { SystemSettingsService } from './system-settings.service';
+import { DatabaseMaintenanceService } from './database-maintenance.service';
 
 @Module({
   controllers: [SystemSettingsController],
@@ -20,6 +21,6 @@ import { SystemSettingsService } from './system-settings.service';
       { name: AuditLog.name, schema: AuditLogSchema },
     ]),
   ],
-  providers: [SystemSettingsService],
+  providers: [DatabaseMaintenanceService, SystemSettingsService],
 })
 export class SystemSettingsModule {}

@@ -8,6 +8,14 @@ import { SummaryCard } from "@/components/cards/summary-card";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeleton-presets";
@@ -29,11 +37,13 @@ import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
+import { financialActionErrorMessage } from "@/lib/financial-action-error";
 import { getStaffPayments, reconcileStaffInvestorReturns, retryStaffInvestorReturn } from "../services/oversight-api";
 import type { PaymentListResponse } from "../types";
 
 const money = new Intl.NumberFormat("vi-VN");
 const PAGE_SIZE = 20;
+type InvestorAction = { paymentId: string; action: "retry" | "reconcile" };
 
 function formatMoney(value: number | null | undefined) {
   return value === null || value === undefined ? "—" : `${money.format(value)} đ`;
@@ -58,6 +68,8 @@ export function PaymentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryingPaymentId, setRetryingPaymentId] = useState<string | null>(null);
+  const [investorAction, setInvestorAction] = useState<InvestorAction | null>(null);
+  const [actionReason, setActionReason] = useState("");
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -85,29 +97,36 @@ export function PaymentsPage() {
     void load();
   }, [load]);
 
-  const retryInvestorReturn = async (paymentId: string) => {
+  const requestInvestorAction = (paymentId: string, action: InvestorAction["action"]) => {
     if (!accessToken || retryingPaymentId) return;
-    setRetryingPaymentId(paymentId);
-    try {
-      await retryStaffInvestorReturn(accessToken, paymentId);
-      await load();
-    } catch {
-      setError(t("retryError"));
-    } finally {
-      setRetryingPaymentId(null);
-    }
+    setActionReason("");
+    setInvestorAction({ paymentId, action });
   };
 
-  const reconcileInvestorReturns = async (repaymentId: string) => {
-    if (!accessToken || retryingPaymentId) return;
-    setRetryingPaymentId(repaymentId);
+  const runInvestorAction = async () => {
+    if (!accessToken || !investorAction || retryingPaymentId) return;
+    const reason = actionReason.trim();
+    if (reason.length < 5) return;
+    const { paymentId, action } = investorAction;
+    setRetryingPaymentId(paymentId);
     try {
-      await reconcileStaffInvestorReturns(accessToken, repaymentId);
+      if (action === "retry") {
+        await retryStaffInvestorReturn(accessToken, paymentId, reason);
+      } else {
+        await reconcileStaffInvestorReturns(accessToken, paymentId, reason);
+      }
       await load();
-    } catch {
-      setError(t("retryError"));
+      setInvestorAction(null);
+    } catch (caught) {
+      setError(
+        financialActionErrorMessage(
+          caught,
+          "Không thể thực hiện thao tác phân bổ cho nhà đầu tư.",
+        ),
+      );
     } finally {
       setRetryingPaymentId(null);
+      setActionReason("");
     }
   };
 
@@ -322,7 +341,7 @@ export function PaymentsPage() {
                           <Button
                             className="h-8 gap-1 px-2.5 text-xs"
                             disabled={retryingPaymentId === item.id}
-                            onClick={() => void retryInvestorReturn(item.id)}
+                            onClick={() => requestInvestorAction(item.id, "retry")}
                             size="sm"
                             variant="outline"
                           >
@@ -333,7 +352,7 @@ export function PaymentsPage() {
                           <Button
                             className="h-8 gap-1 px-2.5 text-xs"
                             disabled={retryingPaymentId === item.id}
-                            onClick={() => void reconcileInvestorReturns(item.id)}
+                            onClick={() => requestInvestorAction(item.id, "reconcile")}
                             size="sm"
                             variant="outline"
                           >
@@ -402,6 +421,51 @@ export function PaymentsPage() {
           </Card>
         )}
       </div>
+
+      <Dialog
+        open={Boolean(investorAction)}
+        onOpenChange={(open) => {
+          if (!open && !retryingPaymentId) {
+            setInvestorAction(null);
+            setActionReason("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>
+            {investorAction?.action === "retry" ? t("confirmRetry") : t("confirmReconcile")}
+          </DialogTitle>
+          <DialogDescription className="mt-2 text-sm text-muted-foreground">
+            {t("actionDescription")}
+          </DialogDescription>
+          <div className="mt-4 space-y-2">
+            <label className="text-sm font-medium" htmlFor="investor-allocation-reason">
+              {t("actionReasonLabel")}
+            </label>
+            <Textarea
+              id="investor-allocation-reason"
+              value={actionReason}
+              onChange={(event) => setActionReason(event.target.value)}
+              placeholder={t("actionReasonPlaceholder")}
+              minLength={5}
+              maxLength={500}
+              autoFocus
+            />
+            {actionReason.length > 0 && actionReason.trim().length < 5 ? (
+              <p className="text-xs text-destructive">{t("actionReasonMinLength")}</p>
+            ) : null}
+          </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <DialogClose asChild><Button variant="outline">{t("cancel")}</Button></DialogClose>
+            <Button
+              disabled={Boolean(retryingPaymentId) || actionReason.trim().length < 5}
+              onClick={() => void runInvestorAction()}
+            >
+              {retryingPaymentId ? t("processing") : investorAction?.action === "retry" ? t("retry") : t("reconcile")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }

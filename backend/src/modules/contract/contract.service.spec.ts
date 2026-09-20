@@ -172,7 +172,16 @@ describe('ContractService SmartCA signing', () => {
           useValue: supportingDocumentModel,
         },
         { provide: getModelToken(AuditLog.name), useValue: auditModel },
-        { provide: TransactionManagerService, useValue: {} },
+        {
+          provide: TransactionManagerService,
+          useValue: {
+            runInTransaction: jest
+              .fn()
+              .mockImplementation(async (callback: (session: unknown) => unknown) =>
+                callback({}),
+              ),
+          },
+        },
         { provide: SMART_CA_SIGNING_PROVIDER, useValue: provider },
         { provide: ObjectStorageService, useValue: storage },
         {
@@ -180,6 +189,12 @@ describe('ContractService SmartCA signing', () => {
           useValue: {
             previewRepayment: jest.fn(),
             orchestrateFundedLoan: jest.fn(),
+            commitApplicationSubmissionAfterSignature: jest
+              .fn()
+              .mockResolvedValue({ loan, transitioned: true }),
+            finalizeApplicationSubmissionAfterSignature: jest
+              .fn()
+              .mockResolvedValue(loan),
           },
         },
         { provide: ConfigService, useValue: config },

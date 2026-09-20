@@ -13,6 +13,7 @@ import {
 import type { AiInputDiagnostic } from '../loan-ai-input';
 
 export const STAFF_LOAN_REVIEW_STATUSES = [
+  'PENDING_SIGNATURE',
   'SUBMITTED',
   'FUNDING',
   'FUNDED',
@@ -123,6 +124,7 @@ export interface StaffLoanReviewListItem {
   repaymentType: 'BULLET' | 'INSTALLMENT';
   product: { id: number; name: string | null };
   status: string;
+  applicationSignatureStatus: 'PENDING' | 'SIGNED';
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
   aiProbabilityOfDefault: number | null;

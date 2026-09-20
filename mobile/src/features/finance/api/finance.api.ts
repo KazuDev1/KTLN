@@ -87,6 +87,22 @@ export type ApiLoanApplicationContract = {
 
 export type LoanApplicationSignatureMethod = 'HANDWRITTEN' | 'SMART_CA';
 
+export type ApiLoanStatus =
+  | 'DRAFT'
+  | 'PENDING_SIGNATURE'
+  | 'SUBMITTED'
+  | 'CREDIT_ASSESSMENT'
+  | 'APPROVED'
+  | 'FUNDING'
+  | 'FUNDED'
+  | 'ACTIVE'
+  | 'OVERDUE'
+  | 'REPAID'
+  | 'SETTLED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'CLOSED';
+
 export type ApiSmartCaSigningTransaction = {
   transactionId: string;
   providerTransactionId: string;
@@ -115,7 +131,7 @@ export type ApiLoanApplicationReview = {
     annualInterestRate: number;
     currency: string;
     purpose: string;
-    status: string;
+    status: ApiLoanStatus;
     termMonths: number;
   };
 };
@@ -316,7 +332,7 @@ export type ApiLoan = {
   purpose: string;
   borrowerName?: string | null;
   loanIntent?: string | null;
-  status: string;
+  status: ApiLoanStatus;
   repaymentType?: 'BULLET' | 'INSTALLMENT';
   createdAt: string;
   updatedAt?: string;

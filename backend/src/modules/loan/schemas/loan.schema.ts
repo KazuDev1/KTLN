@@ -35,6 +35,7 @@ import {
 /** Statuses for which a final application fingerprint remains idempotent. */
 export const LOAN_ACTIVE_APPLICATION_STATUSES = [
   'DRAFT',
+  'PENDING_SIGNATURE',
   'SUBMITTED',
   'CREDIT_ASSESSMENT',
   'APPROVED',

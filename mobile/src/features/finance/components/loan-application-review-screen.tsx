@@ -136,7 +136,7 @@ export function LoanApplicationReviewScreen() {
       setSignedContract(signed);
       setSignModalVisible(false);
       setSmartCaTransaction(undefined);
-      await submitSignedApplication(signed.previewFingerprint);
+      await handleSignatureCommitted();
     } catch (reason) {
       setActionError(apiErrorMessage(reason));
     } finally {
@@ -210,7 +210,7 @@ export function LoanApplicationReviewScreen() {
       const refreshed = await financeApi.loanApplicationReview(loanId);
       setSignedContract(refreshed.contract);
       setSignModalVisible(false);
-      await submitSignedApplication(refreshed.contract.previewFingerprint);
+      await handleSignatureCommitted();
     } catch (reason) {
       setActionError(apiErrorMessage(reason));
     } finally {
@@ -219,9 +219,8 @@ export function LoanApplicationReviewScreen() {
     }
   };
 
-  const submitSignedApplication = async (previewFingerprint: string) => {
+  const handleSignatureCommitted = async () => {
     if (!review) return;
-    await financeApi.submitLoanDraft(review.loan.id, previewFingerprint);
     Alert.alert(
       t('finance.loanApplicationReview.submittedTitle'),
       t('finance.loanApplicationReview.submittedMessage'),
@@ -859,7 +858,7 @@ export function LoanApplicationReviewScreen() {
                   <>
                     <PenTool color={theme.primaryForeground} size={15} strokeWidth={2.2} />
                     <AppText style={{ color: theme.primaryForeground, fontSize: 13.5, fontWeight: '700' }}>
-                      {t('finance.loanApplicationReview.signApplication')} & Nộp thẩm định
+                      {t('finance.loanApplicationReview.signApplication')}
                     </AppText>
                     <ArrowRight color={theme.primaryForeground} size={15} strokeWidth={2.2} />
                   </>

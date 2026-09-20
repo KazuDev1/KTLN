@@ -49,6 +49,7 @@ const AI_RISK_COLORS: Record<string, string> = {
 };
 
 const STATUS_LABELS: Record<string, string> = {
+  PENDING_SIGNATURE: "Chờ người vay ký",
   DRAFT: "Bản nháp",
   SUBMITTED: "Chờ đánh giá",
   CREDIT_ASSESSMENT: "Đang đánh giá",
@@ -131,7 +132,7 @@ export default function DashboardPage() {
       }
     }
 
-    const allStatuses = ["DRAFT", "SUBMITTED", "CREDIT_ASSESSMENT", "APPROVED", "ACTIVE", "CLOSED"];
+    const allStatuses = ["PENDING_SIGNATURE", "DRAFT", "SUBMITTED", "CREDIT_ASSESSMENT", "APPROVED", "ACTIVE", "CLOSED"];
 
     return allStatuses.map((st) => ({
       name: STATUS_LABELS[st] ?? st,

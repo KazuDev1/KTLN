@@ -18,6 +18,7 @@ export interface LoanReviewItem {
   repaymentType?: "BULLET" | "INSTALLMENT";
   product: { id: number; name: string | null };
   status: string;
+  applicationSignatureStatus: "PENDING" | "SIGNED";
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
   aiProbabilityOfDefault: number | null;
@@ -78,6 +79,7 @@ export interface LoanReviewListResponse {
 
 export type LoanReviewSummary = {
   needsHumanReview: number;
+  PENDING_SIGNATURE: number;
   SUBMITTED: number;
   FUNDING: number;
   FUNDED: number;

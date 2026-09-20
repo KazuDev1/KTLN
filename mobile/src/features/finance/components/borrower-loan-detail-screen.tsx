@@ -241,8 +241,12 @@ export function BorrowerLoanDetailScreen() {
   const hasOutstanding = loan.outstandingPrincipal !== undefined && loan.outstandingPrincipal !== null;
   const outstandingAmount = Number(loan.outstandingPrincipal || 0);
   const fundingProgress = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
+  const isApplicationSigned = loan.applicationSignatureStatus === 'SIGNED';
+  const isPendingSignature =
+    loan.status === 'PENDING_SIGNATURE' ||
+    (loan.status === 'SUBMITTED' && !isApplicationSigned);
   const hasBottomActions =
-    loan.status === 'SUBMITTED' ||
+    isPendingSignature ||
     ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status);
 
   // Tính ước tính thanh toán góp hàng tháng
@@ -268,22 +272,26 @@ export function BorrowerLoanDetailScreen() {
     {
       key: 'SUBMIT',
       title: 'Đăng ký & Nộp hồ sơ',
-      desc: 'Hồ sơ đã được gửi thành công',
+      desc: isPendingSignature ? 'Chờ người vay ký hồ sơ' : 'Hồ sơ đã được gửi thành công',
       date: formatDate(loan.createdAt || loan.submittedAt, locale),
-      status: 'DONE',
+      status: isPendingSignature ? 'CURRENT' : 'DONE',
     },
     {
       key: 'ASSESS',
       title: 'Thẩm định tín dụng & AI',
       desc: isRejected
         ? 'Hồ sơ không qua thẩm định'
-        : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
+        : isPendingSignature
+          ? 'Chờ ký hồ sơ trước khi thẩm định'
+          : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'Đang chấm điểm rủi ro và xác thực'
           : `Đã thẩm định · ${aiInfo.label}`,
       date: formatDate(loan.submittedAt || loan.createdAt, locale),
       status: isRejected
         ? 'REJECTED'
-        : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
+        : isPendingSignature
+          ? 'PENDING'
+          : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'CURRENT'
           : 'DONE',
     },
@@ -292,7 +300,7 @@ export function BorrowerLoanDetailScreen() {
       title: 'Phê duyệt & Gọi vốn',
       desc: isRejected
         ? 'Không mở huy động vốn'
-        : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
+        : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'Chờ phê duyệt hồ sơ'
           : loan.status === 'FUNDING'
             ? `Đang huy động (${fundingProgress}%)`
@@ -300,7 +308,7 @@ export function BorrowerLoanDetailScreen() {
       date: formatDate(loan.approvedAt, locale),
       status: isRejected
         ? 'CANCELLED'
-        : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
+        : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'PENDING'
           : loan.status === 'FUNDING'
             ? 'CURRENT'
@@ -309,13 +317,13 @@ export function BorrowerLoanDetailScreen() {
     {
       key: 'DISBURSE',
       title: 'Ký hợp đồng & Giải ngân',
-      desc: ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
+      desc: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'Chờ đủ vốn và kích hoạt hợp đồng'
         : loan.status === 'FUNDED'
           ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
           : 'Tiền đã giải ngân vào tài khoản',
       date: formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate, locale),
-      status: ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
+      status: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'PENDING'
         : loan.status === 'FUNDED'
           ? 'CURRENT'
@@ -860,14 +868,14 @@ export function BorrowerLoanDetailScreen() {
             },
           ]}
         >
-          {loan.status === 'SUBMITTED' ? (
+          {isPendingSignature ? (
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => router.push(`/loans/review?loanId=${loan.id}`)}
               style={[styles.primaryActionBtn, { backgroundColor: theme.primary }]}
             >
               <FileCheck color="#FFFFFF" size={15} />
-              <AppText style={styles.primaryActionBtnText}>Tiếp tục xác nhận hồ sơ</AppText>
+              <AppText style={styles.primaryActionBtnText}>Kiểm tra & ký hồ sơ</AppText>
             </TouchableOpacity>
           ) : loan.status === 'ACTIVE' || loan.status === 'OVERDUE' ? (
             <View style={{ gap: 8 }}>

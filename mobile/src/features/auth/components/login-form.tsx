@@ -37,6 +37,10 @@ import {
   LoginFormValues,
   LoginSubmitValues,
 } from '@/features/auth/schemas/login.schema';
+import {
+  formatPhoneInputDisplay,
+  sanitizePhoneInput,
+} from '@/features/auth/utils/normalize-phone-number';
 
 const DEFAULT_VALUES: LoginFormValues = {
   password: 'TestClient123@',
@@ -61,6 +65,7 @@ export function LoginForm() {
   const { t } = useI18n();
   const login = useLogin();
   const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
+  const phoneRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
 
   const [rememberMe, setRememberMe] = useState(true);
@@ -78,10 +83,6 @@ export function LoginForm() {
     mode: 'onChange',
     resolver: zodResolver(schema),
   });
-
-  useEffect(() => {
-    void form.trigger();
-  }, [form]);
 
   useEffect(() => {
     let active = true;
@@ -175,7 +176,8 @@ export function LoginForm() {
                 <AppText style={[styles.label, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
                   {t('ui.auth.phoneNumber')} <AppText style={styles.asterisk}>*</AppText>
                 </AppText>
-                <View
+                <Pressable
+                  onPress={() => phoneRef.current?.focus()}
                   style={[
                     styles.inputWrapper,
                     {
@@ -186,13 +188,7 @@ export function LoginForm() {
                           : isDark
                           ? '#334155'
                           : '#E2E8F0',
-                    },
-                    focusedField === 'phoneNumber' && {
-                      shadowColor: theme.primary,
-                      shadowOffset: { width: 0, height: 0 },
-                      shadowOpacity: isDark ? 0.35 : 0.2,
-                      shadowRadius: 6,
-                      elevation: 3,
+                      borderWidth: focusedField === 'phoneNumber' ? 1.5 : 1,
                     },
                     !!fieldState.error && styles.inputWrapperError,
                   ]}
@@ -203,6 +199,7 @@ export function LoginForm() {
                     strokeWidth={1.8}
                   />
                   <TextInput
+                    ref={phoneRef}
                     autoCapitalize="none"
                     autoCorrect={false}
                     editable={!isSubmitting}
@@ -211,19 +208,19 @@ export function LoginForm() {
                       setFocusedField(null);
                       field.onBlur();
                     }}
-                    onChangeText={field.onChange}
+                    onChangeText={(text) => field.onChange(sanitizePhoneInput(text))}
                     onFocus={() => setFocusedField('phoneNumber')}
                     onSubmitEditing={() => passwordRef.current?.focus()}
                     placeholder="0900 000 000"
                     placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                     returnKeyType="next"
                     style={[styles.textInput, { color: theme.foreground }]}
-                    value={field.value}
+                    value={formatPhoneInputDisplay(field.value || '')}
                   />
                   {field.value && !fieldState.error ? (
                     <CheckCircle2 color={theme.success} size={17} strokeWidth={2.2} />
                   ) : null}
-                </View>
+                </Pressable>
                 {fieldState.error?.message ? (
                   <AppText style={styles.fieldError}>{fieldState.error.message}</AppText>
                 ) : null}
@@ -239,7 +236,8 @@ export function LoginForm() {
                 <AppText style={[styles.label, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
                   {t('ui.auth.password')} <AppText style={styles.asterisk}>*</AppText>
                 </AppText>
-                <View
+                <Pressable
+                  onPress={() => passwordRef.current?.focus()}
                   style={[
                     styles.inputWrapper,
                     {
@@ -250,13 +248,7 @@ export function LoginForm() {
                           : isDark
                           ? '#334155'
                           : '#E2E8F0',
-                    },
-                    focusedField === 'password' && {
-                      shadowColor: theme.primary,
-                      shadowOffset: { width: 0, height: 0 },
-                      shadowOpacity: isDark ? 0.35 : 0.2,
-                      shadowRadius: 6,
-                      elevation: 3,
+                      borderWidth: focusedField === 'password' ? 1.5 : 1,
                     },
                     !!fieldState.error && styles.inputWrapperError,
                   ]}
@@ -267,6 +259,7 @@ export function LoginForm() {
                     strokeWidth={1.8}
                   />
                   <TextInput
+                    ref={passwordRef}
                     autoCapitalize="none"
                     autoCorrect={false}
                     editable={!isSubmitting}
@@ -279,7 +272,6 @@ export function LoginForm() {
                     onSubmitEditing={form.handleSubmit(submit)}
                     placeholder={t('ui.auth.passwordPlaceholder')}
                     placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    ref={passwordRef}
                     returnKeyType="done"
                     secureTextEntry={!passwordVisible}
                     style={[styles.textInput, { color: theme.foreground }]}
@@ -298,7 +290,7 @@ export function LoginForm() {
                       <Eye color={isDark ? '#94A3B8' : '#64748B'} size={18} strokeWidth={1.8} />
                     )}
                   </Pressable>
-                </View>
+                </Pressable>
                 {fieldState.error?.message ? (
                   <AppText style={styles.fieldError}>{fieldState.error.message}</AppText>
                 ) : null}
@@ -484,8 +476,6 @@ export function LoginForm() {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    justifyContent: 'space-between',
     width: '100%',
   },
   formContent: {

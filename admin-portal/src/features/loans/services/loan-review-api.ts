@@ -130,23 +130,35 @@ export function openLoanFunding(token: string, id: string) {
   });
 }
 
-export function approveLoanDisbursement(token: string, id: string) {
+export function approveLoanDisbursement(token: string, id: string, reason: string) {
   return apiRequest<LoanReviewItem>(
     `/api/v1/staff/loans/${encodeURIComponent(id)}/approve-disbursement`,
-    { method: "POST", accessToken: token },
+    {
+      method: "POST",
+      accessToken: token,
+      body: JSON.stringify({ reason: reason.trim() }),
+    },
   );
 }
 
-export function retryLoanDisbursement(token: string, id: string) {
+export function retryLoanDisbursement(token: string, id: string, reason: string) {
   return apiRequest<LoanReviewItem>(
     `/api/v1/staff/loans/${encodeURIComponent(id)}/retry-disbursement`,
-    { method: "POST", accessToken: token },
+    {
+      method: "POST",
+      accessToken: token,
+      body: JSON.stringify({ reason: reason.trim() }),
+    },
   );
 }
 
-export function orchestrateFundedLoan(token: string, id: string) {
+export function orchestrateFundedLoan(token: string, id: string, reason: string) {
   return apiRequest<LoanReviewItem>(
     `/api/v1/staff/investments/loans/${encodeURIComponent(id)}/financial-orchestration`,
-    { method: "POST", accessToken: token },
+    {
+      method: "POST",
+      accessToken: token,
+      body: JSON.stringify({ reason: reason.trim() }),
+    },
   );
 }

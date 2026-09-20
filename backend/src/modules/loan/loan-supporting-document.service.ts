@@ -288,7 +288,7 @@ export class LoanSupportingDocumentService {
     loan: Pick<Loan, 'status' | 'applicationSignatureStatus'>,
   ) {
     if (
-      !['DRAFT', 'SUBMITTED'].includes(loan.status) ||
+      !['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status) ||
       loan.applicationSignatureStatus === 'SIGNED'
     ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_STATE_INVALID);
