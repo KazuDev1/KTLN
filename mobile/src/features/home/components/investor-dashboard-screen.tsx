@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   Image,
   RefreshControl,
   ScrollView,
@@ -131,13 +130,15 @@ export function InvestorDashboardScreen() {
         router.push('/(app)/(tabs)/portfolio' as Href);
         break;
       case 'TRANSACTIONS':
-        router.push('/(app)/wallet' as Href);
+        // router.push('/(app)/wallet' as Href);
+        alert("Tính năng đang được phát triển")
         break;
       case 'AUTO_INVEST':
         router.push('/(app)/investments/auto-invest' as Href);
         break;
       case 'REPAYMENT_SCHEDULE':
-        router.push('/(app)/(tabs)/portfolio' as Href);
+        // router.push('/(app)/(tabs)/portfolio' as Href);
+        alert("Tính năng đang được phát triển")
         break;
       case 'WALLET':
         router.push('/(app)/wallet' as Href);

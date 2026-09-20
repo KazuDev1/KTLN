@@ -1,4 +1,4 @@
-import { PortfolioScreen } from '@/features/investor/components/portfolio-screen';
+import { PortfolioScreen } from '@/features/investor/portfolio-screen';
 import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
 import { TabScreenTransition } from '@/components/ui/tab-screen-transition';
 

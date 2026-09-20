@@ -2231,6 +2231,19 @@ export class LoanService {
       });
   }
 
+  async listInvestmentProducts() {
+    const fineractProducts = await this.fineract.listLoanProducts();
+
+    return fineractProducts
+      .filter((product) => product.status === 'loanProduct.active')
+      .map((product) => ({
+        id: product.id,
+        loanIntent: purposeCategoryForLoanProduct(product.shortName),
+        name: product.name,
+        shortName: product.shortName,
+      }));
+  }
+
   private async findLoanForCoreOperation(loanId: string) {
     const publicLoan = await this.loans.findOne({ id: loanId }).exec();
     if (publicLoan || !Types.ObjectId.isValid(loanId)) return publicLoan;

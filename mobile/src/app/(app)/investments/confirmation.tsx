@@ -1,5 +1,5 @@
 import React from 'react';
-import { InvestConfirmationScreen } from '@/features/investor/components/invest-confirmation';
+import { InvestConfirmationScreen } from '@/features/investor/invest-confirmation';
 import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
 
 export default function InvestmentConfirmationRoute() {

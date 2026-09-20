@@ -45,6 +45,11 @@ export class InvestmentController {
     return INVESTMENT_POLICY;
   }
 
+  @Get('loan-products')
+  loanProducts() {
+    return this.loans.listInvestmentProducts();
+  }
+
   @Get('investments/summary')
   summary(@CurrentUser() user: AuthenticatedUser) {
     return this.investments.summary(user.id);

@@ -218,6 +218,8 @@ export type ApiLoanProduct = {
   };
 };
 
+export type ApiInvestorLoanProduct = Pick<ApiLoanProduct, 'id' | 'name' | 'shortName' | 'loanIntent'>;
+
 export type ApiRepaymentPreviewInstallment = {
   installmentNumber: number;
   dueDate: string;
@@ -586,6 +588,7 @@ export const financeApi = {
   },
   investmentSummary: () => request<ApiInvestmentSummary>('/api/v1/investor/investments/summary'),
   investmentConstraints: () => request<ApiInvestmentConstraints>('/api/v1/investor/constraints'),
+  investorLoanProducts: () => request<ApiInvestorLoanProduct[]>('/api/v1/investor/loan-products'),
   marketplace: async () => {
     const res = await request<ApiLoan[] | { items: ApiLoan[] }>('/api/v1/investor/loans');
     if (Array.isArray(res)) return res;
