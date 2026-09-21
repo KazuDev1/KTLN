@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -14,6 +14,7 @@ import { Loan } from '@modules/loan/schemas/loan.schema';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { Payment } from './schemas/payment.schema';
+import { AutoInvestConfig } from '@modules/auto-invest/schemas/auto-invest-config.schema';
 
 type AllocationRow = {
   investment: Investment;
@@ -25,6 +26,36 @@ type RepaymentBreakdown = {
   principal: bigint;
   interest: bigint;
 };
+
+export function calculateAutoInvestRepaymentCounters(input: {
+  activePrincipal: bigint;
+  autoReinvest: boolean;
+  eligibleAmount: bigint;
+  interestReturned: bigint;
+  principalReturned: bigint;
+  reservedAmount: bigint;
+  totalBudget: bigint;
+}) {
+  const nextActivePrincipal =
+    input.activePrincipal > input.principalReturned
+      ? input.activePrincipal - input.principalReturned
+      : 0n;
+  const remainingCapacity =
+    input.totalBudget > nextActivePrincipal + input.reservedAmount
+      ? input.totalBudget - nextActivePrincipal - input.reservedAmount
+      : 0n;
+  const reinvestableReturn = input.autoReinvest
+    ? input.principalReturned + input.interestReturned
+    : 0n;
+  const requestedEligible = input.eligibleAmount + reinvestableReturn;
+  return {
+    activePrincipal: nextActivePrincipal,
+    eligibleAmount:
+      requestedEligible < remainingCapacity
+        ? requestedEligible
+        : remainingCapacity,
+  };
+}
 
 @Injectable()
 export class InvestorRepaymentAllocationService {
@@ -39,6 +70,9 @@ export class InvestorRepaymentAllocationService {
     private readonly fineract: FineractService,
     private readonly financialMovements: FinancialMovementService,
     private readonly transactions: TransactionManagerService,
+    @Optional()
+    @InjectModel(AutoInvestConfig.name)
+    private readonly autoInvestConfigs?: Model<AutoInvestConfig>,
   ) {}
 
   async retryInvestorReturn(paymentId: string): Promise<Payment> {
@@ -441,6 +475,31 @@ export class InvestorRepaymentAllocationService {
         currentInvestment.status = 'COMPLETED';
       }
       await currentInvestment.save({ session });
+
+      if (currentInvestment.autoInvestConfigId && this.autoInvestConfigs) {
+        const config = await this.autoInvestConfigs
+          .findOne({ id: currentInvestment.autoInvestConfigId })
+          .session(session)
+          .exec();
+        if (config) {
+          const activePrincipal = this.vnd(config.activePrincipal) ?? 0n;
+          const reservedAmount = this.vnd(config.reservedAmount) ?? 0n;
+          const totalBudget = this.vnd(config.totalBudget) ?? 0n;
+          const eligibleAmount = this.vnd(config.eligibleAmount) ?? 0n;
+          const next = calculateAutoInvestRepaymentCounters({
+            activePrincipal,
+            autoReinvest: config.autoReinvest,
+            eligibleAmount,
+            interestReturned: payoutInterest,
+            principalReturned: payoutPrincipal,
+            reservedAmount,
+            totalBudget,
+          });
+          config.activePrincipal = toDecimal128(Number(next.activePrincipal));
+          config.eligibleAmount = toDecimal128(Number(next.eligibleAmount));
+          await config.save({ session });
+        }
+      }
 
       currentPayment.providerTransactionId =
         transfer.movement.providerReference ??

@@ -38,6 +38,7 @@ import { StaffModule } from '@modules/staff/staff.module';
 import { AuditLogModule } from '@modules/audit-log/audit-log.module';
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
+import { AutoInvestModule } from '@modules/auto-invest/auto-invest.module';
 
 @Module({
   imports: [
@@ -84,6 +85,7 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
     AuditLogModule,
     SystemSettingsModule,
     FinancialMovementModule,
+    AutoInvestModule,
   ],
   providers: [
     {

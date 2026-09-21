@@ -426,6 +426,53 @@ export type ApiNotification = {
   type: string;
 };
 
+export type ApiAutoInvestConfig = {
+  activePrincipal: string;
+  autoReinvest: boolean;
+  configVersion: number;
+  eligibleAmount: string;
+  id: string;
+  investorId: string;
+  loanProductIds: number[];
+  mandateCode: string;
+  matchedLoansCount: number;
+  maxInterestRate: string;
+  minInterestRate: string;
+  perBorrowerLimit: string;
+  perLoanAmount: string;
+  reservedAmount: string;
+  riskLevels: ('LOW' | 'MEDIUM' | 'HIGH')[];
+  signedAt: string;
+  status: 'ACTIVE' | 'PAUSED' | 'CANCELLED';
+  termRanges: { maxMonths: number; minMonths: number }[];
+  totalBudget: string;
+};
+
+export type SetupAutoInvestRequest = {
+  autoReinvest: boolean;
+  loanProductIds: number[];
+  maxInterestRate: number;
+  minInterestRate: number;
+  perBorrowerLimit: number;
+  perLoanAmount: number;
+  riskLevels: ('LOW' | 'MEDIUM' | 'HIGH')[];
+  smartOtp: string;
+  termRanges: { maxMonths: number; minMonths: number }[];
+  totalBudget: number;
+  transactionPin: string;
+};
+
+export type UpdateAutoInvestRequest = SetupAutoInvestRequest & {
+  configVersion: number;
+};
+
+export type TopUpAutoInvestRequest = {
+  amount: number;
+  idempotencyKey: string;
+  smartOtp: string;
+  transactionPin: string;
+};
+
 export class FinanceApiError extends Error {
   constructor(readonly status: number, readonly code: string) {
     super(code);
@@ -443,6 +490,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const financeApi = {
+  autoInvest: () => request<ApiAutoInvestConfig | null>('/api/v1/investor/auto-invest'),
+  setupAutoInvest: (input: SetupAutoInvestRequest) =>
+    request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/setup', {
+      body: JSON.stringify(input),
+      method: 'POST',
+    }),
+  updateAutoInvest: (input: UpdateAutoInvestRequest) =>
+    request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest', {
+      body: JSON.stringify(input),
+      method: 'PATCH',
+    }),
+  pauseAutoInvest: () => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/pause', { method: 'PATCH' }),
+  resumeAutoInvest: () => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/resume', { method: 'PATCH' }),
+  topUpAutoInvest: (input: TopUpAutoInvestRequest) => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/top-up', {
+    body: JSON.stringify(input),
+    method: 'POST',
+  }),
   supportedBanks: () => request<ApiSupportedBank[]>('/api/v1/banking/banks'),
   bankAccounts: () => request<{ accounts: ApiBankAccount[] }>('/api/v1/banking/accounts'),
   linkBankAccount: (bankCode: string) => request<ApiBankAccount>('/api/v1/banking/accounts/link', {

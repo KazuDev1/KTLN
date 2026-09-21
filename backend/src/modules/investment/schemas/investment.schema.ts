@@ -37,6 +37,9 @@ export class Investment extends PublicDocument {
   loanId!: string;
 
   @Prop({ default: null, index: true, type: String })
+  borrowerId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
   sourceSavingsAccountId!: string | null;
 
   @Prop({
@@ -53,6 +56,21 @@ export class Investment extends PublicDocument {
 
   @Prop({ default: null, type: String })
   refundMovementId!: string | null;
+
+  @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AUTO_INVEST'], index: true })
+  origin!: 'MANUAL' | 'AUTO_INVEST';
+
+  @Prop({ default: null, index: true, type: String })
+  autoInvestConfigId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  autoInvestExecutionId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  mandateId!: string | null;
+
+  @Prop({ default: 'SMART_OTP', enum: ['SMART_OTP', 'AUTO_INVEST_MANDATE'] })
+  authorizationMethod!: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
 
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   amount!: Types.Decimal128;

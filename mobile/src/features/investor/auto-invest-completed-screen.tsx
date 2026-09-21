@@ -18,10 +18,10 @@ type CompletedParams = {
   minimumRate?: string;
   perBorrower?: string;
   perLoan?: string;
-  productNames?: string;
-  risks?: string;
+  loanProductIds?: string;
+  riskLevels?: string;
   signedAt?: string;
-  termClassifications?: string;
+  termRanges?: string;
 };
 
 export function AutoInvestCompletedScreen() {

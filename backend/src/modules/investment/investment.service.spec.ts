@@ -13,6 +13,7 @@ import { toDecimal128 } from '@common/utils/decimal.util';
 import { AppException } from '@common/exceptions/app.exception';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
+import { Payment } from '@modules/payment/schemas/payment.schema';
 
 describe('InvestmentService', () => {
   let service: InvestmentService;
@@ -100,6 +101,7 @@ describe('InvestmentService', () => {
         { provide: getModelToken(Investment.name), useValue: investmentModel },
         { provide: getModelToken(Loan.name), useValue: loanModel },
         { provide: getModelToken(User.name), useValue: {} },
+        { provide: getModelToken(Payment.name), useValue: {} },
         { provide: getModelToken(AuditLog.name), useValue: auditLogModel },
         { provide: TransactionManagerService, useValue: transactionsService },
         { provide: FineractService, useValue: fineractService },
@@ -130,6 +132,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 100000,
           smartOtp: '123456',
+          transactionPin: '123456',
         }),
       ).rejects.toThrow(AppException);
     });
@@ -145,6 +148,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 100000,
           smartOtp: '123456',
+          transactionPin: '123456',
         }),
       ).rejects.toThrow(AppException);
     });
@@ -166,6 +170,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 100000,
           smartOtp: '123456',
+          transactionPin: '123456',
           sourceSavingsAccountId: 'invalid-acc',
         }),
       ).rejects.toThrow(AppException);
@@ -218,6 +223,7 @@ describe('InvestmentService', () => {
       await service.create(investorId, publicLoanId, {
         amount: 100000,
         smartOtp: '123456',
+        transactionPin: '123456',
       });
 
       expect(loanModel.findById).not.toHaveBeenCalled();
@@ -294,6 +300,7 @@ describe('InvestmentService', () => {
       const res = await service.create(investorId, loanId, {
         amount: 200000,
         smartOtp: '123456',
+        transactionPin: '123456',
       });
 
       expect(res).toBeDefined();
@@ -358,6 +365,7 @@ describe('InvestmentService', () => {
       const res = await service.create(investorId, loanId, {
         amount: 200000,
         smartOtp: '123456',
+        transactionPin: '123456',
       });
 
       expect(res).toBeDefined();
@@ -399,6 +407,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 200000,
           smartOtp: '123456',
+          transactionPin: '123456',
         }),
       ).rejects.toThrow('Investment exceeds the remaining loan amount');
     });
@@ -417,6 +426,7 @@ describe('InvestmentService', () => {
         service.create(investorId, loanId, {
           amount: 100000,
           smartOtp: '123456',
+          transactionPin: '123456',
         }),
       ).rejects.toThrow('Loan is not open for funding (must be FUNDING)');
     });

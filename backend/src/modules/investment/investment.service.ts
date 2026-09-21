@@ -38,6 +38,17 @@ const COMMITTED_INVESTMENT_STATUSES = [
   'COMPLETED',
 ] as const;
 
+export type InvestmentFundingInput = Pick<
+  CreateInvestmentDto,
+  'amount' | 'sourceSavingsAccountId' | 'idempotencyKey'
+> & Partial<Pick<CreateInvestmentDto, 'smartOtp' | 'transactionPin'>> & {
+  origin?: 'MANUAL' | 'AUTO_INVEST';
+  autoInvestConfigId?: string;
+  autoInvestExecutionId?: string;
+  mandateId?: string;
+  authorizationMethod?: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
+};
+
 @Injectable()
 export class InvestmentService {
   private readonly logger = new Logger(InvestmentService.name);
@@ -413,7 +424,7 @@ export class InvestmentService {
     return result.toISOString();
   }
 
-  async create(investorId: string, loanId: string, input: CreateInvestmentDto) {
+  async create(investorId: string, loanId: string, input: InvestmentFundingInput) {
     if (!this.financialMovements || !this.banking) {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
@@ -636,12 +647,18 @@ export class InvestmentService {
 
       const investment = new this.investments({
         amount,
+        authorizationMethod: input.authorizationMethod ?? 'SMART_OTP',
+        autoInvestConfigId: input.autoInvestConfigId ?? null,
+        autoInvestExecutionId: input.autoInvestExecutionId ?? null,
+        borrowerId: loan.borrowerId,
         contractStatus: 'ACTIVE',
         fundingIdempotencyKey: idempotencyKey,
         investorId,
         loanId: loan.id,
+        mandateId: input.mandateId ?? null,
+        origin: input.origin ?? 'MANUAL',
         sourceSavingsAccountId,
-        signatureMethod: 'SMART_OTP',
+        signatureMethod: input.authorizationMethod ?? 'SMART_OTP',
         signedAt: null,
         status: 'PENDING',
       });
@@ -1309,9 +1326,12 @@ export class InvestmentService {
           loanOfferHash: offer.documentHash,
           loanOfferId: offer.id,
           loanOfferVersion: offer.version,
-          verificationMethod: 'SMART_OTP',
-          // This is an opaque evidence reference, never the OTP itself.
-          verificationReference: `smart-otp:${investment.id}`,
+          verificationMethod: investment.authorizationMethod ?? 'SMART_OTP',
+          // Opaque evidence reference only; raw credentials are never persisted.
+          verificationReference:
+            investment.authorizationMethod === 'AUTO_INVEST_MANDATE'
+              ? `auto-invest-mandate:${investment.mandateId}`
+              : `smart-otp:${investment.id}`,
         },
       },
       { new: true, upsert: true, session, setDefaultsOnInsert: true },
@@ -1324,7 +1344,7 @@ export class InvestmentService {
       acceptance.loanOfferVersion !== offer.version ||
       acceptance.loanOfferHash !== offer.documentHash ||
       acceptance.amount.toString() !== investment.amount.toString() ||
-      acceptance.verificationMethod !== 'SMART_OTP' ||
+      acceptance.verificationMethod !== (investment.authorizationMethod ?? 'SMART_OTP') ||
       acceptance.acceptanceHash !==
         this.investorAcceptanceHash(investment, offer, acceptance.acceptedAt)
     ) {

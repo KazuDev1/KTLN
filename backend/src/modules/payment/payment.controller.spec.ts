@@ -7,6 +7,7 @@ describe('PaymentController Smart OTP enforcement', () => {
     };
     const smartOtp = {
       verifySmartOtp: jest.fn().mockResolvedValue({ valid: true }),
+      verifyTransactionPin: jest.fn().mockResolvedValue({ valid: true }),
     };
     const controller = new PaymentController(payments as any, smartOtp as any);
     const user = { id: 'user-1' } as any;
@@ -14,6 +15,8 @@ describe('PaymentController Smart OTP enforcement', () => {
       amount: 100_000,
       loanId: 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269',
       smartOtp: '012345',
+      transactionPin: '123456',
+      idempotencyKey: 'repayment-test-1',
     };
 
     await controller.repay(user, input);
@@ -30,6 +33,7 @@ describe('PaymentController Smart OTP enforcement', () => {
       verifySmartOtp: jest
         .fn()
         .mockRejectedValue(new Error('SMART_OTP_REPLAYED')),
+      verifyTransactionPin: jest.fn(),
     };
     const controller = new PaymentController(payments as any, smartOtp as any);
 
@@ -38,6 +42,8 @@ describe('PaymentController Smart OTP enforcement', () => {
         amount: 100_000,
         loanId: 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269',
         smartOtp: '012345',
+        transactionPin: '123456',
+        idempotencyKey: 'repayment-test-2',
       }),
     ).rejects.toThrow('SMART_OTP_REPLAYED');
     expect(payments.requestRepayment).not.toHaveBeenCalled();

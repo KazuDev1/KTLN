@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useCallback } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AutoInvestActiveView } from '@/features/investor/components/AutoInvestActiveView';
 import { AutoInvestNotConfigured } from '@/features/investor/components/AutoInvestNotConfigured';
 import { useAppTheme } from '@/theme/theme-provider';
 import { styles } from '@/styles/auto-invest-screen.styles';
+import { financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 
 export function AutoInvestScreen() {
   const router = useRouter();
@@ -17,9 +17,31 @@ export function AutoInvestScreen() {
   const { mode, theme } = useAppTheme();
   const isDark = mode === 'dark';
 
-  // State chuyển đổi giữa 2 trạng thái để demo / xem thử
-  const [isConfigured, setIsConfigured] = useState<boolean>(true);
-  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const loadAutoInvest = useCallback(async () => {
+    const [config, bankAccounts] = await Promise.all([
+      financeApi.autoInvest(),
+      financeApi.bankAccounts(),
+    ]);
+    return { config, bankAccounts };
+  }, []);
+  const { data, loading, reload } = useFinanceResource(loadAutoInvest);
+  const config = data?.config;
+  const termRanges = Array.isArray(config?.termRanges) ? config.termRanges : [];
+  const riskLevels = Array.isArray(config?.riskLevels) ? config.riskLevels : [];
+  const hasValidConfig = Boolean(
+    config &&
+      config.status !== 'CANCELLED' &&
+      Number(config.totalBudget) >= 100_000 &&
+      Number(config.perLoanAmount) >= 100_000 &&
+      termRanges.length > 0 &&
+      riskLevels.length > 0 &&
+      Array.isArray(config.loanProductIds) &&
+      config.loanProductIds.length > 0 &&
+      config.mandateCode &&
+      config.signedAt,
+  );
+  const walletAvailableBalance =
+    data?.bankAccounts.accounts.find((account) => account.isDefault)?.availableBalance ?? 0;
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -40,68 +62,61 @@ export function AutoInvestScreen() {
         title="Đầu tư tự động"
       />
 
-      {/* Thanh Toggle chuyển đổi xem thử giữa 2 trạng thái */}
-      <View style={screenStyles.toggleContainer}>
-        <View style={screenStyles.segmentedTrack}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setIsConfigured(false)}
-            style={[
-              screenStyles.segmentedTab,
-              !isConfigured && screenStyles.segmentedTabActive,
-            ]}
-          >
-            <AppText
-              style={[
-                screenStyles.segmentedText,
-                !isConfigured && { color: theme.primary, fontWeight: '700' },
-              ]}
-            >
-              Chưa thiết lập
-            </AppText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setIsConfigured(true)}
-            style={[
-              screenStyles.segmentedTab,
-              isConfigured && screenStyles.segmentedTabActive,
-            ]}
-          >
-            <AppText
-              style={[
-                screenStyles.segmentedText,
-                isConfigured && { color: theme.primary, fontWeight: '700' },
-              ]}
-            >
-              Đang hoạt động (Đã bật)
-            </AppText>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Hiển thị component tương ứng theo trạng thái */}
-      {isConfigured ? (
+      {loading ? (
+        <ActivityIndicator color={theme.primary} style={{ marginTop: 48 }} />
+      ) : config && hasValidConfig ? (
         <AutoInvestActiveView
           config={{
-            budget: 10000000,
-            investedAmount: 7500000,
-            availableAmount: 2500000,
-            matchedLoansCount: 15,
-            isPaused,
-            perLoan: 500000,
-            minRate: 10,
-            maxRate: 18,
-            terms: '3, 6, 12 tháng',
-            risks: 'A, B',
-            perBorrower: 1000000,
+            budget: Number(config.totalBudget),
+            investedAmount: Number(config.activePrincipal),
+            availableAmount: Math.max(
+              0,
+              Number(config.totalBudget) - Number(config.activePrincipal) - Number(config.reservedAmount),
+            ),
+            matchedLoansCount: config.matchedLoansCount,
+            isPaused: config.status === 'PAUSED',
+            perLoan: Number(config.perLoanAmount),
+            minRate: Number(config.minInterestRate),
+            maxRate: Number(config.maxInterestRate),
+            terms:
+              termRanges.length > 0
+                ? termRanges
+                    .map((range) => `${range.minMonths}-${range.maxMonths} tháng`)
+                    .join(', ')
+                : 'Chưa thiết lập',
+            risks:
+              riskLevels.length > 0
+                ? riskLevels
+                    .map(
+                      (level) =>
+                        ({ HIGH: 'Cao', LOW: 'Thấp', MEDIUM: 'Trung bình' })[
+                          level
+                        ],
+                    )
+                    .join(', ')
+                : 'Chưa thiết lập',
+            perBorrower: Number(config.perBorrowerLimit),
+            autoReinvest: config.autoReinvest,
+            eligibleAmount: Number(config.eligibleAmount),
+            reservedAmount: Number(config.reservedAmount),
+            walletAvailableBalance,
           }}
-          onEditPress={() => router.push('/investments/auto-invest-setup')}
+          onEditPress={() => router.push({
+            pathname: '/investments/auto-invest-setup',
+            params: { mode: 'edit' },
+          })}
           onHistoryPress={() => {
             // Chuyển đến lịch sử đầu tư hoặc thông báo
           }}
-          onTogglePausePress={() => setIsPaused((prev) => !prev)}
+          onTopUpBudget={async (input) => {
+            await financeApi.topUpAutoInvest(input);
+            await reload();
+          }}
+          onTogglePausePress={async () => {
+            if (config.status === 'PAUSED') await financeApi.resumeAutoInvest();
+            else await financeApi.pauseAutoInvest();
+            reload();
+          }}
         />
       ) : (
         <AutoInvestNotConfigured
@@ -116,42 +131,3 @@ export function AutoInvestScreen() {
     </View>
   );
 }
-
-const screenStyles = StyleSheet.create({
-  toggleContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  segmentedTrack: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
-    padding: 3,
-  },
-  segmentedTab: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-  },
-  segmentedTabActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  segmentedText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  segmentedTextActive: {
-    color: '#EA580C',
-    fontWeight: '700',
-  },
-});
-

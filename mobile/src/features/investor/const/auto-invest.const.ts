@@ -1,23 +1,14 @@
-export type AutoInvestTermCriterion = '1_3_MONTHS' | '3_6_MONTHS' | '6_12_MONTHS' | '12_24_MONTHS';
-export type AutoInvestTermClassification = 1 | 2 | 3 | 4;
+export const AUTO_INVEST_TERM_OPTIONS = {
+  '1_3_MONTHS': { minMonths: 1, maxMonths: 3 },
+  '4_6_MONTHS': { minMonths: 4, maxMonths: 6 },
+  '7_12_MONTHS': { minMonths: 7, maxMonths: 12 },
+  '13_24_MONTHS': { minMonths: 13, maxMonths: 24 },
+} as const;
 
-export const AUTO_INVEST_TERM_OPTIONS: readonly {
-  classification: AutoInvestTermClassification;
-  criterion: AutoInvestTermCriterion;
-  label: string;
-}[] = [
-  { classification: 1, criterion: '1_3_MONTHS', label: '1-3 tháng' },
-  { classification: 2, criterion: '3_6_MONTHS', label: '3-6 tháng' },
-  { classification: 3, criterion: '6_12_MONTHS', label: '6-12 tháng' },
-  { classification: 4, criterion: '12_24_MONTHS', label: '12-24 tháng' },
-];
+export type AutoInvestTermCriterion =
+  keyof typeof AUTO_INVEST_TERM_OPTIONS;
 
-export const AUTO_INVEST_TERM_CLASSIFICATION_BY_CRITERION: Record<
-  AutoInvestTermCriterion,
-  AutoInvestTermClassification
-> = {
-  '1_3_MONTHS': 1,
-  '3_6_MONTHS': 2,
-  '6_12_MONTHS': 3,
-  '12_24_MONTHS': 4,
-};
+export const AUTO_INVEST_RISK_OPTIONS = ['LOW', 'MEDIUM', 'HIGH'] as const;
+
+export type AutoInvestRiskLevel =
+  (typeof AUTO_INVEST_RISK_OPTIONS)[number];

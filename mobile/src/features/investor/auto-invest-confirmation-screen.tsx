@@ -27,21 +27,36 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
-import { AUTO_INVEST_TERM_OPTIONS } from '@/features/investor/const/auto-invest.const';
+import { financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
+import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
+import {
+  AUTO_INVEST_RISK_OPTIONS,
+  type AutoInvestRiskLevel,
+} from '@/features/investor/const/auto-invest.const';
 import { AutoInvestMandateModal } from '@/features/investor/components/AutoInvestMandateModal';
+import { useI18n } from '@/i18n';
 import { styles } from '@/styles/auto-invest-confirmation-screen.styles';
 import { useAppTheme } from '@/theme/theme-provider';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { generateCurrentSmartOtp } from '@/features/auth/services/smart-otp-generator';
 
 type ConfirmationParams = {
   autoReinvest?: string;
   budget?: string;
+  configVersion?: string;
   maximumRate?: string;
   minimumRate?: string;
+  mode?: string;
   perBorrower?: string;
   perLoan?: string;
-  productNames?: string;
-  risks?: string;
-  termClassifications?: string;
+  loanProductIds?: string;
+  riskLevels?: string;
+  termRanges?: string;
+};
+
+type TermRange = {
+  maxMonths: number;
+  minMonths: number;
 };
 
 function parseStringArray(value: string | undefined): string[] {
@@ -64,6 +79,23 @@ function parseNumberArray(value: string | undefined): number[] {
   }
 }
 
+function parseTermRanges(value: string | undefined): TermRange[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is TermRange =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as TermRange).minMonths === 'number' &&
+        typeof (item as TermRange).maxMonths === 'number',
+    );
+  } catch {
+    return [];
+  }
+}
+
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.summaryRow}>
@@ -73,18 +105,35 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+function parseMoney(value: string | undefined): number {
+  return Number((value ?? '').replace(/\D/g, '')) || 0;
+}
+
 export function AutoInvestConfirmationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { mode, theme } = useAppTheme();
+  const userId = useAuthStore((state) => state.currentUser?.id);
+  const { t } = useI18n();
   const isDark = mode === 'dark';
   const params = useLocalSearchParams<ConfirmationParams>();
-  const risks = parseStringArray(params.risks);
-  const productNames = parseStringArray(params.productNames);
-  const classifications = parseNumberArray(params.termClassifications);
-  const termLabels = AUTO_INVEST_TERM_OPTIONS
-    .filter((option) => classifications.includes(option.classification))
-    .map((option) => option.label);
+  const riskLevels = parseStringArray(params.riskLevels).filter(
+    (level): level is AutoInvestRiskLevel =>
+      AUTO_INVEST_RISK_OPTIONS.some((option) => option === level),
+  );
+  const loanProductIds = parseNumberArray(params.loanProductIds);
+  const termRanges = parseTermRanges(params.termRanges);
+  const loadProducts = React.useCallback(() => financeApi.investorLoanProducts(), []);
+  const { data: products, loading: productsLoading } = useFinanceResource(loadProducts);
+  const productNames = products
+    ?.filter((product) => loanProductIds.includes(product.id))
+    .map((product) => {
+      const nameKey = getLoanProductNameTranslationKey(product.shortName);
+      return nameKey ? t(nameKey) : product.name;
+    }) ?? [];
+  const termLabels = termRanges.map(
+    ({ minMonths, maxMonths }) => `${minMonths}-${maxMonths} tháng`,
+  );
 
   // Mandate Agreement States (default to unselected so user deliberately accepts)
   const [agreed, setAgreed] = useState<boolean>(false);
@@ -105,13 +154,16 @@ export function AutoInvestConfirmationScreen() {
   // OTP Timer countdown
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
-    if (otpModalVisible && otpTimer > 0) {
-      interval = setInterval(() => {
-        setOtpTimer((prev) => Math.max(0, prev - 1));
-      }, 1000);
+    if (otpModalVisible) {
+      const updateRemainingTime = () => {
+        const epochSeconds = Math.floor(Date.now() / 1000);
+        setOtpTimer(30 - (epochSeconds % 30));
+      };
+      updateRemainingTime();
+      interval = setInterval(updateRemainingTime, 1000);
     }
     return () => clearInterval(interval);
-  }, [otpModalVisible, otpTimer]);
+  }, [otpModalVisible]);
 
   useEffect(() => {
     if (!otpModalVisible) return;
@@ -162,8 +214,20 @@ export function AutoInvestConfirmationScreen() {
     }
   };
 
-  const handleExecuteSigning = () => {
-    if (otpTimer <= 0 || !/^\d{6}$/.test(smartOtp)) {
+  const handleExecuteSigning = async () => {
+    const parsedConfigVersion = Number(params.configVersion);
+    if (
+      params.mode === 'edit' &&
+      (!Number.isInteger(parsedConfigVersion) || parsedConfigVersion < 1)
+    ) {
+      setErrorMessage(
+        'Không tải được phiên bản cấu hình. Vui lòng quay lại và mở lại màn hình chỉnh sửa.',
+      );
+      return;
+    }
+    const deviceOtp = userId ? await generateCurrentSmartOtp(userId) : null;
+    const otpToVerify = deviceOtp ?? smartOtp;
+    if (!/^\d{6}$/.test(otpToVerify)) {
       setErrorMessage('Mã Smart OTP không hợp lệ hoặc đã hết hạn.');
       return;
     }
@@ -171,26 +235,42 @@ export function AutoInvestConfirmationScreen() {
     setSubmitting(true);
     setErrorMessage(null);
 
-    // Simulate signing process and generate Standing Mandate Evidence Reference
-    setTimeout(() => {
+    try {
+      const setupInput = {
+        autoReinvest: params.autoReinvest === 'true',
+        loanProductIds,
+        maxInterestRate: Number(params.maximumRate ?? 0),
+        minInterestRate: Number(params.minimumRate ?? 0),
+        perBorrowerLimit: parseMoney(params.perBorrower),
+        perLoanAmount: parseMoney(params.perLoan),
+        riskLevels,
+        smartOtp: otpToVerify,
+        termRanges,
+        totalBudget: parseMoney(params.budget),
+        transactionPin: pin,
+      };
+      const config = params.mode === 'edit'
+        ? await financeApi.updateAutoInvest({
+            ...setupInput,
+            configVersion: parsedConfigVersion,
+          })
+        : await financeApi.setupAutoInvest(setupInput);
       setSubmitting(false);
       setPin('');
       setOtpModalVisible(false);
-
-      const mandateCode = `AUT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(
-        100000 + Math.random() * 900000,
-      )}`;
-      const signedAt = new Date().toISOString();
 
       router.push({
         pathname: '/investments/auto-invest-completed',
         params: {
           ...params,
-          mandateCode,
-          signedAt,
+          mandateCode: config.mandateCode,
+          signedAt: config.signedAt,
         },
       });
-    }, 600);
+    } catch (error) {
+      setSubmitting(false);
+      setErrorMessage(error instanceof Error ? error.message : 'Không thể kích hoạt Auto Invest.');
+    }
   };
 
   return (
@@ -222,14 +302,22 @@ export function AutoInvestConfirmationScreen() {
               <Pencil color={theme.primary} size={18} />
             </Pressable>
           </View>
-          <SummaryRow label="Tổng ngân sách" value={`${params.budget ?? '—'} VND`} />
-          <SummaryRow label="Số tiền mỗi khoản" value={`${params.perLoan ?? '—'} VND`} />
-          <SummaryRow label="Tối đa một người vay" value={`${params.perBorrower ?? '—'} VND`} />
+          <SummaryRow label="Hạn mức Auto Invest" value={`${params.budget ?? '—'} VND`} />
+          <SummaryRow label="Mức đầu tư mỗi khoản" value={`${params.perLoan ?? '—'} VND`} />
+          <SummaryRow label="Hạn mức mỗi người vay" value={`${params.perBorrower ?? '—'} VND`} />
           <SummaryRow label="Lãi suất kỳ vọng" value={`${params.minimumRate ?? '—'}% - ${params.maximumRate ?? '—'}%`} />
           <SummaryRow label="Kỳ hạn cho vay" value={termLabels.join(', ') || '—'} />
-          <SummaryRow label="Mức độ rủi ro" value={risks.join(', ') || '—'} />
-          <SummaryRow label="Loại khoản vay" value={productNames.join(', ') || '—'} />
-          <SummaryRow label="Tái đầu tư gốc" value={params.autoReinvest === 'true' ? 'Có' : 'Không'} />
+          <SummaryRow
+            label="Mức độ rủi ro"
+            value={riskLevels
+              .map((level) => ({ HIGH: 'Cao', LOW: 'Thấp', MEDIUM: 'Trung bình' })[level])
+              .join(', ') || '—'}
+          />
+          <SummaryRow
+            label="Sản phẩm vay"
+            value={productsLoading ? 'Đang tải...' : productNames.join(', ') || '—'}
+          />
+          <SummaryRow label="Tái đầu tư" value={params.autoReinvest === 'true' ? 'Cả gốc và lãi' : 'Không'} />
         </View>
 
         {/* Master Mandate Agreement Card */}
@@ -462,12 +550,22 @@ export function AutoInvestConfirmationScreen() {
                 <View style={styles.otpBody}>
                   <TouchableOpacity
                     activeOpacity={0.7}
-                    onPress={() => setSmartOtp('123456')}
+                    onPress={async () => {
+                      const otp = userId ? await generateCurrentSmartOtp(userId) : null;
+                      if (!otp) {
+                        setErrorMessage(
+                          'Smart OTP chưa được kích hoạt trên thiết bị. Vui lòng thiết lập trong mục Bảo mật.',
+                        );
+                        return;
+                      }
+                      setErrorMessage(null);
+                      setSmartOtp(otp);
+                    }}
                     style={[styles.autoFillPill, { backgroundColor: theme.input }]}
                   >
                     <Zap color={theme.foreground} size={13} />
                     <AppText style={[styles.autoFillText, { color: theme.foreground }]}>
-                      Chạm để điền mã OTP mẫu (123456)
+                      Lấy mã Smart OTP trên thiết bị
                     </AppText>
                   </TouchableOpacity>
 

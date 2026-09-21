@@ -1,7 +1,6 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   Switch,
@@ -10,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Minus, Plus } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,8 +18,9 @@ import { GradientHeader } from '@/components/navigation/app-header';
 import { financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
 import {
-  AUTO_INVEST_TERM_CLASSIFICATION_BY_CRITERION,
+  AUTO_INVEST_RISK_OPTIONS,
   AUTO_INVEST_TERM_OPTIONS,
+  type AutoInvestRiskLevel,
   type AutoInvestTermCriterion,
 } from '@/features/investor/const/auto-invest.const';
 import { styles as contentStyles } from '@/styles/auto-invest-setup-content.styles';
@@ -28,32 +28,34 @@ import { styles as screenStyles } from '@/styles/auto-invest-setup-screen.styles
 import { useI18n } from '@/i18n';
 import { useAppTheme } from '@/theme/theme-provider';
 
-const RISKS = [
+const RISK_PRESENTATION: Record<
+  AutoInvestRiskLevel,
   {
-    id: 'Thấp (A)',
-    label: 'Thấp',
-    grade: 'Hạng A',
-    description: 'An toàn, rủi ro thấp',
-    color: '#10B981',
+    background: string;
+    color: string;
+    description: string;
+    label: string;
+  }
+> = {
+  LOW: {
     background: '#ECFDF5',
+    color: '#10B981',
+    description: 'An toàn, rủi ro thấp',
+    label: 'Thấp',
   },
-  {
-    id: 'Trung bình (B, C)',
-    label: 'Trung bình',
-    grade: 'Hạng B, C',
-    description: 'Cân bằng, rủi ro vừa',
-    color: '#F59E0B',
+  MEDIUM: {
     background: '#FFF8E5',
+    color: '#F59E0B',
+    description: 'Cân bằng, rủi ro vừa',
+    label: 'Trung bình',
   },
-  {
-    id: 'Cao (D, E, F, G)',
-    label: 'Cao',
-    grade: 'Hạng D, E, F, G',
-    description: 'Lợi nhuận & rủi ro cao',
-    color: '#EF4444',
+  HIGH: {
     background: '#FEF2F2',
+    color: '#EF4444',
+    description: 'Lợi nhuận & rủi ro cao',
+    label: 'Cao',
   },
-] as const;
+};
 
 function formatNumberWithDots(val: string): string {
   const digits = val.replace(/\D/g, '');
@@ -140,6 +142,8 @@ function SectionTitle({ number, primaryColor, title }: { number: number; primary
 
 export function AutoInvestSetupScreen() {
   const router = useRouter();
+  const routeParams = useLocalSearchParams<{ mode?: string }>();
+  const isEditMode = routeParams.mode === 'edit';
   const insets = useSafeAreaInsets();
   const { mode, theme } = useAppTheme();
   const isDark = mode === 'dark';
@@ -158,22 +162,53 @@ export function AutoInvestSetupScreen() {
 
   // 3. Other items start unselected
   const [termCriteria, setTermCriteria] = useState<AutoInvestTermCriterion[]>([]);
-  const [risks, setRisks] = useState<string[]>([]);
+  const [riskLevels, setRiskLevels] = useState<AutoInvestRiskLevel[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<number[]>([]);
   const [autoReinvest, setAutoReinvest] = useState(false);
+  const [configVersion, setConfigVersion] = useState<number | null>(null);
 
   const loadProducts = useCallback(() => financeApi.investorLoanProducts(), []);
   const { data: products, error, loading, reload } = useFinanceResource(loadProducts);
 
-  const termClassifications = termCriteria.map(
-    (criterion) => AUTO_INVEST_TERM_CLASSIFICATION_BY_CRITERION[criterion],
-  );
-  const selectedProductNames = products
-    ?.filter((product) => selectedProducts.includes(product.id))
-    .map((product) => {
-      const nameKey = getLoanProductNameTranslationKey(product.shortName);
-      return nameKey ? t(nameKey) : product.name;
-    }) ?? [];
+  useEffect(() => {
+    if (!isEditMode) return;
+    let active = true;
+    void financeApi.autoInvest().then((config) => {
+      if (!active || !config) return;
+      setBudget(formatNumberWithDots(String(Number(config.totalBudget))));
+      setPerLoan(formatNumberWithDots(String(Number(config.perLoanAmount))));
+      setPerBorrower(formatNumberWithDots(String(Number(config.perBorrowerLimit))));
+      setMinimumRate(Number(config.minInterestRate));
+      setMaximumRate(Number(config.maxInterestRate));
+      setMinRateText(String(Number(config.minInterestRate)));
+      setMaxRateText(String(Number(config.maxInterestRate)));
+      const savedTermRanges = Array.isArray(config.termRanges) ? config.termRanges : [];
+      setTermCriteria(
+        (Object.keys(AUTO_INVEST_TERM_OPTIONS) as AutoInvestTermCriterion[]).filter(
+          (criterion) => {
+            const option = AUTO_INVEST_TERM_OPTIONS[criterion];
+            return savedTermRanges.some(
+              (range) =>
+                range.minMonths === option.minMonths && range.maxMonths === option.maxMonths,
+            );
+          },
+        ),
+      );
+      setRiskLevels(Array.isArray(config.riskLevels) ? config.riskLevels : []);
+      setSelectedProducts(Array.isArray(config.loanProductIds) ? config.loanProductIds : []);
+      setAutoReinvest(config.autoReinvest);
+      setConfigVersion(
+        Number.isInteger(config.configVersion) && config.configVersion >= 1
+          ? config.configVersion
+          : null,
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [isEditMode]);
+
+  const termRanges = termCriteria.map((criterion) => AUTO_INVEST_TERM_OPTIONS[criterion]);
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -254,7 +289,7 @@ export function AutoInvestSetupScreen() {
       ? !isMultipleOf100k(perLoan)
         ? 'Số tiền phải là bội số của 100.000 VNĐ'
         : budgetNum > 0 && perLoanNum > budgetNum
-          ? 'Không được lớn hơn tổng ngân sách'
+          ? 'Không được lớn hơn hạn mức Auto Invest'
           : null
       : null;
 
@@ -263,9 +298,9 @@ export function AutoInvestSetupScreen() {
       ? !isMultipleOf100k(perBorrower)
         ? 'Số tiền phải là bội số của 100.000 VNĐ'
         : budgetNum > 0 && perBorrowerNum > budgetNum
-          ? 'Không được lớn hơn tổng ngân sách'
+          ? 'Không được lớn hơn hạn mức Auto Invest'
           : perLoanNum > 0 && perBorrowerNum < perLoanNum
-            ? 'Không được bé hơn số tiền đầu tư mỗi khoản vay'
+            ? 'Không được nhỏ hơn mức đầu tư mỗi khoản'
             : null
       : null;
 
@@ -279,7 +314,7 @@ export function AutoInvestSetupScreen() {
     perBorrowerNum >= perLoanNum;
   const isRateValid = minimumRate >= 0 && maximumRate <= 20 && minimumRate <= maximumRate;
   const isTermsValid = termCriteria.length > 0;
-  const isRisksValid = risks.length > 0;
+  const isRisksValid = riskLevels.length > 0;
   const isProductsValid = Boolean(products && products.length > 0 && selectedProducts.length > 0);
 
   const isFormValid =
@@ -289,7 +324,8 @@ export function AutoInvestSetupScreen() {
     isRateValid &&
     isTermsValid &&
     isRisksValid &&
-    isProductsValid;
+    isProductsValid &&
+    (!isEditMode || configVersion !== null);
 
   const handleContinue = () => {
     if (!isFormValid) return;
@@ -299,13 +335,15 @@ export function AutoInvestSetupScreen() {
       params: {
         autoReinvest: String(autoReinvest),
         budget,
+        ...(configVersion === null ? {} : { configVersion: String(configVersion) }),
+        mode: isEditMode ? 'edit' : 'setup',
         maximumRate: String(maximumRate),
         minimumRate: String(minimumRate),
         perBorrower,
         perLoan,
-        productNames: JSON.stringify(selectedProductNames),
-        risks: JSON.stringify(risks),
-        termClassifications: JSON.stringify(termClassifications),
+        loanProductIds: JSON.stringify(selectedProducts),
+        riskLevels: JSON.stringify(riskLevels),
+        termRanges: JSON.stringify(termRanges),
       },
     });
   };
@@ -316,8 +354,8 @@ export function AutoInvestSetupScreen() {
 
       <GradientHeader
         onBack={handleBack}
-        subtitle="Bước 1/3: Cài đặt tiêu chí"
-        title="Thiết lập đầu tư tự động"
+        subtitle={isEditMode ? 'Cập nhật phạm vi ủy quyền' : 'Bước 1/3: Cài đặt tiêu chí'}
+        title={isEditMode ? 'Chỉnh sửa đầu tư tự động' : 'Thiết lập đầu tư tự động'}
       />
 
       <ScrollView
@@ -328,25 +366,25 @@ export function AutoInvestSetupScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Section 1: Ngân sách và số tiền đầu tư */}
-        <SectionTitle number={1} primaryColor={theme.primary} title="Ngân sách và số tiền đầu tư" />
+        {/* Section 1: Hạn mức đầu tư */}
+        <SectionTitle number={1} primaryColor={theme.primary} title="Hạn mức đầu tư" />
         <MoneyField
           errorText={budgetError}
-          label="Tổng ngân sách dành cho Auto Invest"
+          label="Hạn mức Auto Invest"
           onChangeText={setBudget}
           placeholder="Ví dụ: 10.000.000"
           value={budget}
         />
         <MoneyField
           errorText={perLoanError}
-          label="Số tiền đầu tư mỗi khoản vay"
+          label="Mức đầu tư mỗi khoản"
           onChangeText={setPerLoan}
           placeholder="Ví dụ: 500.000"
           value={perLoan}
         />
         <MoneyField
           errorText={perBorrowerError}
-          label="Số tiền tối đa cho một người vay"
+          label="Hạn mức mỗi người vay"
           onChangeText={setPerBorrower}
           placeholder="Ví dụ: 1.000.000"
           value={perBorrower}
@@ -446,18 +484,27 @@ export function AutoInvestSetupScreen() {
         {/* Kỳ hạn khoản vay */}
         <AppText style={contentStyles.groupLabel}>Kỳ hạn khoản vay</AppText>
         <View
-          accessibilityValue={{ text: termClassifications.join(', ') }}
+          accessibilityValue={{
+            text: termRanges
+              .map(({ minMonths, maxMonths }) => `${minMonths}-${maxMonths} tháng`)
+              .join(', '),
+          }}
           style={contentStyles.optionsWrap}
         >
-          {AUTO_INVEST_TERM_OPTIONS.map((option) => (
-            <Checkbox
-              checked={termCriteria.includes(option.criterion)}
-              key={option.criterion}
-              label={option.label}
-              onPress={() => toggleValue(option.criterion, termCriteria, setTermCriteria)}
-              primaryColor={theme.primary}
-            />
-          ))}
+          {(Object.keys(AUTO_INVEST_TERM_OPTIONS) as AutoInvestTermCriterion[]).map(
+            (criterion) => {
+              const { minMonths, maxMonths } = AUTO_INVEST_TERM_OPTIONS[criterion];
+              return (
+                <Checkbox
+                  checked={termCriteria.includes(criterion)}
+                  key={criterion}
+                  label={`${minMonths}-${maxMonths} tháng`}
+                  onPress={() => toggleValue(criterion, termCriteria, setTermCriteria)}
+                  primaryColor={theme.primary}
+                />
+              );
+            },
+          )}
         </View>
 
         {/* Mức độ rủi ro */}
@@ -465,37 +512,44 @@ export function AutoInvestSetupScreen() {
           <AppText style={contentStyles.groupLabel}>Mức độ rủi ro</AppText>
         </View>
         <View style={contentStyles.riskRow}>
-          {RISKS.map((risk) => {
-            const selected = risks.includes(risk.id);
+          {AUTO_INVEST_RISK_OPTIONS.map((riskLevel) => {
+            const selected = riskLevels.includes(riskLevel);
+            const presentation = RISK_PRESENTATION[riskLevel];
             return (
               <Pressable
-                key={risk.id}
-                onPress={() => toggleValue(risk.id, risks, setRisks)}
+                key={riskLevel}
+                onPress={() => toggleValue(riskLevel, riskLevels, setRiskLevels)}
                 style={[
                   contentStyles.riskCard,
-                  { backgroundColor: risk.background, borderColor: selected ? risk.color : '#E2E8F0' },
+                  {
+                    backgroundColor: presentation.background,
+                    borderColor: selected ? presentation.color : '#E2E8F0',
+                  },
                 ]}
               >
                 <View style={contentStyles.riskTitleRow}>
                   <View
                     style={[
                       contentStyles.checkbox,
-                      selected && { backgroundColor: risk.color, borderColor: risk.color },
+                      selected && {
+                        backgroundColor: presentation.color,
+                        borderColor: presentation.color,
+                      },
                     ]}
                   >
                     {selected && <Check color="#FFFFFF" size={10} strokeWidth={3} />}
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText numberOfLines={1} style={[contentStyles.riskTitle, { color: risk.color }]}>
-                      {risk.label}
-                    </AppText>
-                    <AppText numberOfLines={1} style={[contentStyles.riskGrade, { color: risk.color }]}>
-                      {risk.grade}
+                    <AppText
+                      numberOfLines={1}
+                      style={[contentStyles.riskTitle, { color: presentation.color }]}
+                    >
+                      {presentation.label}
                     </AppText>
                   </View>
                 </View>
                 <AppText numberOfLines={2} style={contentStyles.riskDescription}>
-                  {risk.description}
+                  {presentation.description}
                 </AppText>
               </Pressable>
             );
@@ -535,7 +589,7 @@ export function AutoInvestSetupScreen() {
         {/* Section 3: Tùy chọn nâng cao */}
         <SectionTitle number={3} primaryColor={theme.primary} title="Tùy chọn nâng cao" />
         <View style={contentStyles.toggleRow}>
-          <AppText style={contentStyles.toggleLabel}>Cho phép tái đầu tư tự động tiền gốc trả về</AppText>
+          <AppText style={contentStyles.toggleLabel}>Tự động tái đầu tư tiền hoàn trả</AppText>
           <Switch
             onValueChange={setAutoReinvest}
             thumbColor="#FFFFFF"
@@ -561,7 +615,7 @@ export function AutoInvestSetupScreen() {
               !isFormValid && contentStyles.continueTextDisabled,
             ]}
           >
-            Tiếp tục
+            {isEditMode ? 'Xác nhận thay đổi' : 'Tiếp tục'}
           </AppText>
         </Pressable>
       </ScrollView>
