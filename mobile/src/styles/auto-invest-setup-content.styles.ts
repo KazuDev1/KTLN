@@ -143,11 +143,6 @@ export const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 5,
   },
-  infoBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 2,
-  },
   groupLabel: {
     color: '#263246',
     fontSize: 12,
@@ -250,10 +245,17 @@ export const styles = StyleSheet.create({
     height: 48,
     justifyContent: 'center',
   },
+  continueButtonDisabled: {
+    backgroundColor: '#E2E8F0',
+    opacity: 0.6,
+  },
   continueText: {
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
+  },
+  continueTextDisabled: {
+    color: '#94A3B8',
   },
   pressed: {
     opacity: 0.75,

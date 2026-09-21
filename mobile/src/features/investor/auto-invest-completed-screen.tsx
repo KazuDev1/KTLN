@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, ChevronLeft, FileCheck, FileText, ShieldCheck, X } from 'lucide-react-native';
+import { Check, FileCheck, FileText, ShieldCheck, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
-import { AutoInvestStepIndicator } from '@/features/investor/components/AutoInvestStepIndicator';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { styles } from '@/styles/auto-invest-completed-screen.styles';
 import { useAppTheme } from '@/theme/theme-provider';
 
@@ -27,7 +27,8 @@ type CompletedParams = {
 export function AutoInvestCompletedScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { theme } = useAppTheme();
+  const { mode, theme } = useAppTheme();
+  const isDark = mode === 'dark';
   const params = useLocalSearchParams<CompletedParams>();
 
   const [docModalVisible, setDocModalVisible] = useState(false);
@@ -52,30 +53,19 @@ export function AutoInvestCompletedScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Header */}
-      <View style={[styles.navigationBar, { height: 48 + insets.top, paddingTop: insets.top }]}>
-        <Pressable
-          accessibilityLabel="Quay lại"
-          accessibilityRole="button"
-          hitSlop={10}
-          onPress={handleBack}
-          style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}
-        >
-          <ChevronLeft color="#172033" size={22} strokeWidth={2} />
-        </Pressable>
-        <AppText style={styles.navigationTitle}>Hoàn tất</AppText>
-        <View style={styles.headerAction} />
-      </View>
+      <GradientHeader
+        onBack={handleBack}
+        subtitle="Bước 3/3: Biên nhận ủy quyền"
+        title="Hoàn tất thiết lập"
+      />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        <AutoInvestStepIndicator currentStep={3} primaryColor={theme.primary} />
-
         <View style={styles.successContent}>
           <View style={[styles.successIconOuter, { backgroundColor: `${theme.primary}18` }]}>
             <View style={[styles.successIcon, { backgroundColor: theme.primary }]}>

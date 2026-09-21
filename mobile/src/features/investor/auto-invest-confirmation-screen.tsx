@@ -15,7 +15,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Check,
-  ChevronLeft,
   FileText,
   Info,
   LockKeyhole,
@@ -27,8 +26,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { AUTO_INVEST_TERM_OPTIONS } from '@/features/investor/const/auto-invest.const';
-import { AutoInvestStepIndicator } from '@/features/investor/components/AutoInvestStepIndicator';
 import { AutoInvestMandateModal } from '@/features/investor/components/AutoInvestMandateModal';
 import { styles } from '@/styles/auto-invest-confirmation-screen.styles';
 import { useAppTheme } from '@/theme/theme-provider';
@@ -77,7 +76,8 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 export function AutoInvestConfirmationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { theme } = useAppTheme();
+  const { mode, theme } = useAppTheme();
+  const isDark = mode === 'dark';
   const params = useLocalSearchParams<ConfirmationParams>();
   const risks = parseStringArray(params.risks);
   const productNames = parseStringArray(params.productNames);
@@ -194,30 +194,19 @@ export function AutoInvestConfirmationScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Header */}
-      <View style={[styles.navigationBar, { height: 48 + insets.top, paddingTop: insets.top }]}>
-        <Pressable
-          accessibilityLabel="Quay lại"
-          accessibilityRole="button"
-          hitSlop={10}
-          onPress={handleBack}
-          style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}
-        >
-          <ChevronLeft color="#172033" size={22} strokeWidth={2} />
-        </Pressable>
-        <AppText style={styles.navigationTitle}>Xác nhận thiết lập</AppText>
-        <View style={styles.headerAction} />
-      </View>
+      <GradientHeader
+        onBack={handleBack}
+        subtitle="Bước 2/3: Ký hợp đồng ủy quyền"
+        title="Xác nhận thiết lập"
+      />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        <AutoInvestStepIndicator currentStep={2} primaryColor={theme.primary} />
-
         <View style={styles.notice}>
           <Info color={theme.primary} size={18} />
           <AppText style={styles.noticeText}>

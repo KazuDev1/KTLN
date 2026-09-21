@@ -11,10 +11,11 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import { Check, ChevronLeft, Info, Minus, Plus } from 'lucide-react-native';
+import { Check, Minus, Plus } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
 import {
@@ -22,7 +23,6 @@ import {
   AUTO_INVEST_TERM_OPTIONS,
   type AutoInvestTermCriterion,
 } from '@/features/investor/const/auto-invest.const';
-import { AutoInvestStepIndicator } from '@/features/investor/components/AutoInvestStepIndicator';
 import { styles as contentStyles } from '@/styles/auto-invest-setup-content.styles';
 import { styles as screenStyles } from '@/styles/auto-invest-setup-screen.styles';
 import { useI18n } from '@/i18n';
@@ -75,21 +75,15 @@ type FieldProps = {
   errorText?: string | null;
   label: string;
   onChangeText: (value: string) => void;
-  onInfoPress?: () => void;
   placeholder?: string;
   value: string;
 };
 
-function MoneyField({ errorText, label, onChangeText, onInfoPress, placeholder, value }: FieldProps) {
+function MoneyField({ errorText, label, onChangeText, placeholder, value }: FieldProps) {
   return (
     <View style={contentStyles.fieldBlock}>
       <View style={contentStyles.labelRow}>
         <AppText style={contentStyles.fieldLabel}>{label}</AppText>
-        {onInfoPress && (
-          <TouchableOpacity hitSlop={8} onPress={onInfoPress} style={contentStyles.infoBtn}>
-            <Info color="#64748B" size={15} />
-          </TouchableOpacity>
-        )}
       </View>
       <View style={[contentStyles.inputShell, Boolean(errorText) && { borderColor: '#EF4444' }]}>
         <TextInput
@@ -147,7 +141,8 @@ function SectionTitle({ number, primaryColor, title }: { number: number; primary
 export function AutoInvestSetupScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { theme } = useAppTheme();
+  const { mode, theme } = useAppTheme();
+  const isDark = mode === 'dark';
   const { t } = useI18n();
 
   // 1. Budget inputs (default empty with placeholders)
@@ -191,14 +186,6 @@ export function AutoInvestSetupScreen() {
 
   const toggleValue = <T,>(value: T, values: T[], setter: React.Dispatch<React.SetStateAction<T[]>>) => {
     setter(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
-  };
-
-  const showMultipleInfo = () => {
-    Alert.alert(
-      'Quy định số tiền đầu tư',
-      'Số tiền nhập vào phải là bội số của 100.000 VNĐ (Ví dụ: 500.000, 1.000.000, 10.000.000 VNĐ).',
-      [{ text: 'Đã hiểu' }],
-    );
   };
 
   // Interest rate steppers and inputs
@@ -277,14 +264,19 @@ export function AutoInvestSetupScreen() {
         ? 'Số tiền phải là bội số của 100.000 VNĐ'
         : budgetNum > 0 && perBorrowerNum > budgetNum
           ? 'Không được lớn hơn tổng ngân sách'
-          : null
+          : perLoanNum > 0 && perBorrowerNum < perLoanNum
+            ? 'Không được bé hơn số tiền đầu tư mỗi khoản vay'
+            : null
       : null;
 
   // Complete validation check: must fill all fields correctly
   const isBudgetValid = budget.length > 0 && isMultipleOf100k(budget);
   const isPerLoanValid = perLoan.length > 0 && isMultipleOf100k(perLoan) && perLoanNum <= budgetNum;
   const isPerBorrowerValid =
-    perBorrower.length > 0 && isMultipleOf100k(perBorrower) && perBorrowerNum <= budgetNum;
+    perBorrower.length > 0 &&
+    isMultipleOf100k(perBorrower) &&
+    perBorrowerNum <= budgetNum &&
+    perBorrowerNum >= perLoanNum;
   const isRateValid = minimumRate >= 0 && maximumRate <= 20 && minimumRate <= maximumRate;
   const isTermsValid = termCriteria.length > 0;
   const isRisksValid = risks.length > 0;
@@ -319,23 +311,14 @@ export function AutoInvestSetupScreen() {
   };
 
   return (
-    <View style={screenStyles.container}>
-      <StatusBar style="dark" />
+    <View style={[screenStyles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      <View style={[screenStyles.navigationBar, { height: 48 + insets.top, paddingTop: insets.top }]}> 
-        <Pressable
-          accessibilityLabel="Quay lại"
-          accessibilityRole="button"
-          hitSlop={10}
-          onPress={handleBack}
-          style={({ pressed }) => [screenStyles.headerAction, pressed && screenStyles.pressed]}
-        >
-          <ChevronLeft color="#172033" size={22} strokeWidth={2} />
-        </Pressable>
-
-        <AppText style={screenStyles.navigationTitle}>Thiết lập đầu tư tự động</AppText>
-        <View style={screenStyles.headerAction} />
-      </View>
+      <GradientHeader
+        onBack={handleBack}
+        subtitle="Bước 1/3: Cài đặt tiêu chí"
+        title="Thiết lập đầu tư tự động"
+      />
 
       <ScrollView
         contentContainerStyle={[
@@ -345,23 +328,19 @@ export function AutoInvestSetupScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <AutoInvestStepIndicator currentStep={1} primaryColor={theme.primary} />
-
         {/* Section 1: Ngân sách và số tiền đầu tư */}
         <SectionTitle number={1} primaryColor={theme.primary} title="Ngân sách và số tiền đầu tư" />
         <MoneyField
           errorText={budgetError}
           label="Tổng ngân sách dành cho Auto Invest"
           onChangeText={setBudget}
-          onInfoPress={showMultipleInfo}
           placeholder="Ví dụ: 10.000.000"
           value={budget}
         />
         <MoneyField
           errorText={perLoanError}
-          label="Số tiền đầu tư mỗi khoản"
+          label="Số tiền đầu tư mỗi khoản vay"
           onChangeText={setPerLoan}
-          onInfoPress={showMultipleInfo}
           placeholder="Ví dụ: 500.000"
           value={perLoan}
         />
@@ -369,7 +348,6 @@ export function AutoInvestSetupScreen() {
           errorText={perBorrowerError}
           label="Số tiền tối đa cho một người vay"
           onChangeText={setPerBorrower}
-          onInfoPress={showMultipleInfo}
           placeholder="Ví dụ: 1.000.000"
           value={perBorrower}
         />
@@ -566,19 +544,26 @@ export function AutoInvestSetupScreen() {
           />
         </View>
 
-        {/* Chỉ hiện nút tiếp tục khi đã nhập/chọn đầy đủ các mục */}
-        {isFormValid ? (
-          <Pressable
-            onPress={handleContinue}
-            style={({ pressed }) => [
-              contentStyles.continueButton,
-              { backgroundColor: theme.primary },
-              pressed && contentStyles.pressed,
+        {/* Nút tiếp tục: luôn hiển thị, bị mờ và vô hiệu hóa khi chưa đạt yêu cầu */}
+        <Pressable
+          disabled={!isFormValid}
+          onPress={handleContinue}
+          style={({ pressed }) => [
+            contentStyles.continueButton,
+            { backgroundColor: isFormValid ? theme.primary : '#CBD5E1' },
+            !isFormValid && contentStyles.continueButtonDisabled,
+            pressed && isFormValid && contentStyles.pressed,
+          ]}
+        >
+          <AppText
+            style={[
+              contentStyles.continueText,
+              !isFormValid && contentStyles.continueTextDisabled,
             ]}
           >
-            <AppText style={contentStyles.continueText}>Tiếp tục</AppText>
-          </Pressable>
-        ) : null}
+            Tiếp tục
+          </AppText>
+        </Pressable>
       </ScrollView>
     </View>
   );
