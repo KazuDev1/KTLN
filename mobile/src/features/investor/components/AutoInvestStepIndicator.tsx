@@ -16,7 +16,7 @@ export function AutoInvestStepIndicator({ currentStep, primaryColor }: AutoInves
     <View style={styles.container}>
       {STEPS.map((label, index) => {
         const step = (index + 1) as 1 | 2 | 3;
-        const active = step <= currentStep;
+        const active = step === currentStep;
 
         return (
           <React.Fragment key={label}>

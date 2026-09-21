@@ -25,7 +25,4 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 20,
   },
-  setupNavigationTitle: {
-    color: '#172033',
-  },
 });
