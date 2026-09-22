@@ -2,7 +2,6 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import {
   Alert,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -18,9 +17,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Check,
   LockKeyhole,
+  PenTool,
   ShieldCheck,
   X,
-  Zap,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -28,10 +27,16 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
+  apiErrorMessage,
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
+import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/finance/components/loan-signature-pad';
 import { formatVnd } from '@/features/finance/utils/formatters';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { accountSecurityApi } from '@/features/auth/api/account-security.api';
+import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
+import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useI18n } from '@/i18n/i18n-provider';
 
 export function InvestConfirmationScreen() {
@@ -116,30 +121,13 @@ export function InvestConfirmationScreen() {
   const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
   const pinInputRef = useRef<TextInput>(null);
 
-  const [smartOtp, setSmartOtp] = useState<string>('');
-  const [otpModalVisible, setOtpModalVisible] = useState<boolean>(false);
-  const [otpTimer, setOtpTimer] = useState<number>(30);
+  const currentUserId = useAuthStore((state) => state.currentUser?.id ?? null);
+  const [signatureModalVisible, setSignatureModalVisible] = useState<boolean>(false);
+  const [signatureData, setSignatureData] = useState<string | null>(null);
+  const [pinVerifying, setPinVerifying] = useState<boolean>(false);
+  const signaturePadRef = useRef<LoanSignaturePadHandle>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const otpInputRef = useRef<TextInput>(null);
-
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (otpModalVisible && otpTimer > 0) {
-      interval = setInterval(() => {
-        setOtpTimer((prev) => {
-          return Math.max(0, prev - 1);
-        });
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [otpModalVisible, otpTimer]);
-
-  useEffect(() => {
-    if (!otpModalVisible) return;
-    const timeout = setTimeout(() => otpInputRef.current?.focus(), 80);
-    return () => clearTimeout(timeout);
-  }, [otpModalVisible]);
 
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
 
@@ -179,12 +167,6 @@ export function InvestConfirmationScreen() {
     }
   }, [pinModalVisible]);
 
-  const handleClosePinModal = () => {
-    Keyboard.dismiss();
-    setPinModalVisible(false);
-    setKeyboardHeight(0);
-  };
-
   const handleConfirmPress = () => {
     if (!agreed) {
       Alert.alert(t('ui.investor.termsNotAcceptedTitle'), t('ui.investor.termsNotAcceptedMessage'));
@@ -195,10 +177,27 @@ export function InvestConfirmationScreen() {
       return;
     }
     setPin('');
-    setPinModalVisible(true);
-    setTimeout(() => {
-      pinInputRef.current?.focus();
-    }, 120);
+    setSignatureData(null);
+    setErrorMessage(null);
+    signaturePadRef.current?.clear();
+    setSignatureModalVisible(true);
+  };
+
+  const handleSignatureConfirmed = async () => {
+    if (!signaturePadRef.current?.hasSignature()) {
+      setErrorMessage(t('ui.investor.signatureRequired'));
+      return;
+    }
+    try {
+      const captured = await signaturePadRef.current.capture();
+      setSignatureData(captured);
+      setErrorMessage(null);
+      setSignatureModalVisible(false);
+      setPinModalVisible(true);
+      setTimeout(() => pinInputRef.current?.focus(), 120);
+    } catch {
+      setErrorMessage(t('ui.investor.signatureCaptureFailed'));
+    }
   };
 
   const handlePinChange = (val: string) => {
@@ -206,43 +205,62 @@ export function InvestConfirmationScreen() {
     setPin(cleaned);
     if (cleaned.length === 6) {
       Keyboard.dismiss();
-      setTimeout(() => {
-        setPinModalVisible(false);
-        setKeyboardHeight(0);
-        setSmartOtp('');
-        setOtpTimer(30);
-        setErrorMessage(null);
-        setOtpModalVisible(true);
-      }, 250);
+      void handleExecuteInvestment(cleaned);
     }
   };
 
-  const handleExecuteInvestment = async () => {
-    if (otpTimer <= 0 || !/^\d{6}$/.test(smartOtp)) {
-      setErrorMessage(t('ui.investor.invalidOtp'));
-      return;
-    }
-
+  const handleExecuteInvestment = async (pinValue: string) => {
+    if (submitting || pinVerifying || !signatureData) return;
     if (!loanId) {
       setErrorMessage(t('ui.investor.loanNotFound'));
       return;
     }
 
+    setPinVerifying(true);
     setSubmitting(true);
     setErrorMessage(null);
+    let smartOtpSetupMessage: string | null = null;
     try {
+      await accountSecurityApi.verifyTransactionPin(pinValue);
+      if (!currentUserId) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
+        throw new Error(smartOtpSetupMessage);
+      }
+      const securityStatus = await accountSecurityApi.getStatus();
+      if (!securityStatus.smartOtpEnabled) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpNotActive');
+        throw new Error(smartOtpSetupMessage);
+      }
+      const credential = await smartOtpStorage.getSmartOtpSecret(currentUserId);
+      if (!credential) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
+        throw new Error(smartOtpSetupMessage);
+      }
+      let currentOtp: string;
+      try {
+        currentOtp = generateSmartOtp(credential);
+      } catch {
+        smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
+        throw new Error(smartOtpSetupMessage);
+      }
+      if (!/^\d{6}$/.test(currentOtp)) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
+        throw new Error(smartOtpSetupMessage);
+      }
       const investment = await financeApi.createInvestment(
         loanId,
         investmentAmount,
-        smartOtp,
-        pin,
-        'SMART_OTP',
+        currentOtp,
+        pinValue,
+        'HANDWRITTEN',
         sourceSavingsAccountId,
         idempotencyKey,
+        signatureData,
       );
 
       setPin('');
-      setOtpModalVisible(false);
+      setPinModalVisible(false);
+      setSignatureData(null);
       router.replace({
         pathname: '/(app)/investments/contract',
         params: {
@@ -252,11 +270,37 @@ export function InvestConfirmationScreen() {
           investmentId: investment.id,
         },
       });
-    } catch {
-      setErrorMessage(t('ui.investor.investmentFailed'));
+    } catch (reason) {
+      setPin('');
+      setErrorMessage(smartOtpSetupMessage ?? apiErrorMessage(reason));
+      if (smartOtpSetupMessage) {
+        Alert.alert(
+          t('ui.investor.smartOtpUnavailableTitle'),
+          smartOtpSetupMessage,
+          [
+            { text: t('ui.common.cancel'), style: 'cancel' },
+            {
+              text: t('ui.investor.smartOtpReactivate'),
+              onPress: () => {
+                setPinModalVisible(false);
+                router.push('/settings/smart-otp');
+              },
+            },
+          ],
+        );
+      }
     } finally {
+      setPinVerifying(false);
       setSubmitting(false);
     }
+  };
+
+  const handleClosePinModal = () => {
+    if (pinVerifying) return;
+    Keyboard.dismiss();
+    setPinModalVisible(false);
+    setPin('');
+    setKeyboardHeight(0);
   };
 
   return (
@@ -482,157 +526,68 @@ export function InvestConfirmationScreen() {
       </Modal>
 
       <Modal
-        animationType="fade"
-        navigationBarTranslucent
-        onRequestClose={() => setOtpModalVisible(false)}
+        animationType="slide"
+        onRequestClose={() => setSignatureModalVisible(false)}
         statusBarTranslucent
         transparent
-        visible={otpModalVisible}
+        visible={signatureModalVisible}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          keyboardVerticalOffset={0}
-          style={styles.otpKeyboardAvoidingView}
-        >
-          <View
-            style={[
-              styles.otpModalBackdrop,
-              {
-                paddingTop: insets.top,
-                paddingBottom: insets.bottom,
-              },
-            ]}
-          >
-            <Pressable
-              onPress={() => {
-                Keyboard.dismiss();
-                setOtpModalVisible(false);
-              }}
-              style={StyleSheet.absoluteFill}
+        <View style={[styles.signatureBackdrop, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          <Pressable onPress={() => setSignatureModalVisible(false)} style={StyleSheet.absoluteFill} />
+          <View style={[styles.signatureCard, { backgroundColor: theme.surface }]}>
+            <View style={styles.signatureTitleRow}>
+              <View style={[styles.signatureIcon, { backgroundColor: `${theme.primary}18` }]}>
+                <PenTool color={theme.primary} size={18} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppText style={[styles.signatureTitle, { color: theme.foreground }]}>
+                  {t('ui.investor.signatureTitle')}
+                </AppText>
+                <AppText style={[styles.signatureSubtitle, { color: theme.mutedForeground }]}>
+                  {t('ui.investor.signatureSubtitle')}
+                </AppText>
+              </View>
+              <TouchableOpacity onPress={() => setSignatureModalVisible(false)} style={styles.closeBtn}>
+                <X color={theme.mutedForeground} size={20} />
+              </TouchableOpacity>
+            </View>
+
+            <LoanSignaturePad
+              backgroundColor={theme.input}
+              borderColor={theme.border}
+              placeholder={t('ui.investor.signaturePlaceholder')}
+              placeholderColor={theme.mutedForeground}
+              ref={signaturePadRef}
+              strokeColor={theme.foreground}
             />
-            <ScrollView
-              bounces={false}
-              contentContainerStyle={styles.otpModalScrollContent}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              style={styles.otpModalScroll}
-            >
-              <Pressable style={[styles.otpCard, { backgroundColor: theme.surface }]}>
-            <View style={[styles.otpHeaderBar, { backgroundColor: theme.primary }]}>
-              <View style={styles.otpHeaderLeft}>
-                <View style={styles.otpShieldBox}>
-                  <ShieldCheck color="#FFFFFF" size={18} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={styles.otpHeaderTitle}>
-                    {t('ui.investor.otpHeader')}
-                  </AppText>
-                  <AppText numberOfLines={1} style={styles.otpHeaderSub}>
-                    {t('ui.investor.otpHeaderSubtitle', { amount: formatVnd(investmentAmount, locale) })}
-                  </AppText>
-                </View>
-              </View>
 
-              <View style={styles.otpTimerBadge}>
-                <AppText style={styles.otpTimerBadgeText}>
-                  {otpTimer}
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.otpBody}>
-              <View style={[styles.autoFillPill, { backgroundColor: theme.input }]}>
-                <Zap color={theme.foreground} size={13} />
-                <AppText style={[styles.autoFillText, { color: theme.foreground }]}>
-                  {t('ui.investor.otpHint')}
-                </AppText>
-              </View>
-
-              <AppText style={[styles.otpActionLabel, { color: theme.mutedForeground }]}>
-                {t('ui.investor.otpAction')}
+            {errorMessage ? (
+              <AppText color="destructive" style={styles.signatureError}>
+                {errorMessage}
               </AppText>
+            ) : null}
 
-              <TextInput
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="number-pad"
-                maxLength={6}
-                onChangeText={(value) => {
-                  setSmartOtp(value.replace(/\D/g, '').slice(0, 6));
-                  setErrorMessage(null);
-                }}
-                ref={otpInputRef}
-                secureTextEntry
-                style={[styles.otpInput, { borderColor: theme.border, color: theme.foreground }]}
-                value={smartOtp}
-              />
-
-              <View style={styles.otpDigitsRow}>
-                {Array.from({ length: 6 }, (_, idx) => smartOtp[idx] ?? '').map((digit, idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.otpDigitBox,
-                      {
-                        backgroundColor: theme.surface,
-                        borderColor: idx === smartOtp.length ? theme.primary : theme.border,
-                      },
-                    ]}
-                  >
-                    <AppText style={[styles.otpDigitText, { color: theme.foreground }]}>
-                      {digit}
-                    </AppText>
-                  </View>
-                ))}
-              </View>
-
-              <View style={[styles.otpProgressTrack, { backgroundColor: theme.border }]}>
-                <View
-                  style={[
-                    styles.otpProgressFill,
-                    {
-                      backgroundColor: theme.primary,
-                      width: `${(otpTimer / 30) * 100}%`,
-                    },
-                  ]}
-                />
-              </View>
-
-              <AppText style={[styles.otpTimerText, { color: theme.mutedForeground }]}>
-                {t('ui.investor.otpExpires', { seconds: otpTimer })}
-              </AppText>
-
-              {errorMessage ? (
-                <AppText color="destructive" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 8 }}>
-                  {errorMessage}
+            <View style={styles.signatureActions}>
+              <TouchableOpacity
+                onPress={() => setSignatureModalVisible(false)}
+                style={[styles.signatureCancelButton, { backgroundColor: theme.input }]}
+              >
+                <AppText style={[styles.signatureCancelText, { color: theme.foreground }]}>
+                  {t('ui.common.cancel')}
                 </AppText>
-              ) : null}
-
-              <View style={styles.otpActionButtons}>
-                <TouchableOpacity
-                  onPress={() => setOtpModalVisible(false)}
-                  style={[styles.otpCancelBtn, { backgroundColor: theme.input }]}
-                >
-                  <AppText style={[styles.otpCancelText, { color: theme.foreground }]}>
-                    {t('ui.investor.otpCancel')}
-                  </AppText>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  disabled={submitting}
-                  onPress={() => void handleExecuteInvestment()}
-                  style={[styles.otpConfirmBtn, { backgroundColor: theme.primary }]}
-                >
-                  <AppText style={styles.otpConfirmText}>
-                    {t('ui.common.confirm')}
-                  </AppText>
-                </TouchableOpacity>
-              </View>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={submitting}
+                onPress={() => void handleSignatureConfirmed()}
+                style={[styles.signatureConfirmButton, { backgroundColor: theme.primary }]}
+              >
+                <AppText style={styles.signatureConfirmText}>
+                  {t('ui.investor.signatureContinue')}
+                </AppText>
+              </TouchableOpacity>
             </View>
-              </Pressable>
-            </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );
@@ -769,15 +724,16 @@ const styles = StyleSheet.create({
   },
 
   confirmButton: {
-    height: 44,
+    height: 50,
+    minHeight: 50,
     width: '100%',
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   confirmButtonText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
@@ -885,171 +841,70 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
 
-  otpKeyboardAvoidingView: {
-    flex: 1,
-  },
-  otpModalBackdrop: {
+  signatureBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 12,
   },
-  otpModalScroll: {
-    width: '100%',
-  },
-  otpModalScrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingVertical: 20,
-  },
-  otpCard: {
-    width: '100%',
-    maxWidth: 380,
+  signatureCard: {
     borderRadius: 24,
-    overflow: 'hidden',
+    padding: 18,
+    gap: 14,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.16,
     shadowRadius: 16,
     elevation: 8,
   },
-  otpHeaderBar: {
+  signatureTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
     gap: 10,
   },
-  otpHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  otpShieldBox: {
+  signatureIcon: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  otpHeaderTitle: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  otpHeaderSub: {
-    fontSize: 11.5,
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 1,
-  },
-  otpTimerBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  otpTimerBadgeText: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#193B32',
-  },
-  otpBody: {
-    padding: 20,
-    alignItems: 'center',
-  },
-  autoFillPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    marginBottom: 14,
-  },
-  autoFillText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  otpActionLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 14,
-  },
-  otpInput: {
-    borderRadius: 10,
-    borderWidth: 1,
+  signatureTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    height: 44,
-    letterSpacing: 4,
-    marginBottom: 14,
-    paddingHorizontal: 12,
-    textAlign: 'center',
-    width: '100%',
-  },
-  otpDigitsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
-    width: '100%',
-  },
-  otpDigitBox: {
-    width: 44,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  otpDigitText: {
-    fontSize: 20,
     fontWeight: '800',
   },
-  otpProgressTrack: {
-    height: 3.5,
-    borderRadius: 2,
-    width: '100%',
-    marginTop: 18,
-    overflow: 'hidden',
-  },
-  otpProgressFill: {
-    height: '100%',
-  },
-  otpTimerText: {
+  signatureSubtitle: {
     fontSize: 11.5,
-    marginTop: 6,
+    marginTop: 3,
   },
-  otpActionButtons: {
+  signatureError: {
+    fontSize: 12.5,
+    textAlign: 'center',
+  },
+  signatureActions: {
     flexDirection: 'row',
     gap: 12,
     width: '100%',
-    marginTop: 20,
   },
-  otpCancelBtn: {
+  signatureCancelButton: {
     flex: 1,
     height: 48,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  otpCancelText: {
+  signatureCancelText: {
     fontSize: 14,
     fontWeight: '700',
   },
-  otpConfirmBtn: {
+  signatureConfirmButton: {
     flex: 1,
     height: 48,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  otpConfirmText: {
+  signatureConfirmText: {
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',

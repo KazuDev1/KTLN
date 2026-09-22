@@ -291,19 +291,26 @@ export function LoanPreviewScreen() {
       let loanId = preparedLoanId;
       if (!loanId) {
         if (!activePreviewInput) return;
-        const preparedLoan = await financeApi.submitLoanApplication({
-          ...activePreviewInput,
-          previewFingerprint: resource.data.previewFingerprint,
-        });
-        const isPendingSignature =
-          preparedLoan.status === 'PENDING_SIGNATURE' ||
-          (preparedLoan.status === 'SUBMITTED' &&
-            preparedLoan.applicationSignatureStatus !== 'SIGNED');
-        if (!isPendingSignature) {
-          setSubmitError(t('finance.loanPreview.notSubmitted'));
-          return;
+        const recoveredLoan = await financeApi.recoverLoanApplication(
+          resource.data.previewFingerprint,
+        );
+        loanId = recoveredLoan?.id ?? null;
+
+        if (!loanId) {
+          const preparedLoan = await financeApi.submitLoanApplication({
+            ...activePreviewInput,
+            previewFingerprint: resource.data.previewFingerprint,
+          });
+          const isPendingSignature =
+            preparedLoan.status === 'PENDING_SIGNATURE' ||
+            (preparedLoan.status === 'SUBMITTED' &&
+              preparedLoan.applicationSignatureStatus !== 'SIGNED');
+          if (!isPendingSignature) {
+            setSubmitError(t('finance.loanPreview.notSubmitted'));
+            return;
+          }
+          loanId = preparedLoan.id;
         }
-        loanId = preparedLoan.id;
         setPreparedLoanId(loanId);
       }
       if (!(await uploadSupportingDocuments(loanId))) {

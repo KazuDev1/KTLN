@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { deflateSync, inflateSync } from 'zlib';
 
 import type { LoanApplicationDocumentData } from './loan-application-document-data';
 
@@ -590,6 +591,98 @@ function normalizeInput(input: PdfInput): LoanApplicationDocumentData {
 
 type Page = { commands: string[] };
 
+type DecodedPng = {
+  height: number;
+  rgb: Buffer;
+  width: number;
+};
+
+/** Decode the PNGs emitted by LoanSignaturePad into a PDF-safe RGB image. */
+function decodeSignaturePng(input: Buffer | null | undefined): DecodedPng | null {
+  if (!input || input.length < 32 || input.readUInt32BE(0) !== 0x89504e47) {
+    return null;
+  }
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idat: Buffer[] = [];
+  while (offset + 12 <= input.length) {
+    const length = input.readUInt32BE(offset);
+    const type = input.toString('ascii', offset + 4, offset + 8);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (dataEnd + 4 > input.length) return null;
+    const chunk = input.subarray(dataStart, dataEnd);
+    if (type === 'IHDR' && chunk.length >= 13) {
+      width = chunk.readUInt32BE(0);
+      height = chunk.readUInt32BE(4);
+      bitDepth = chunk[8];
+      colorType = chunk[9];
+      if (chunk[10] !== 0 || chunk[11] !== 0 || chunk[12] !== 0) return null;
+    } else if (type === 'IDAT') {
+      idat.push(chunk);
+    } else if (type === 'IEND') {
+      break;
+    }
+    offset = dataEnd + 4;
+  }
+  if (!width || !height || bitDepth !== 8 || !idat.length || ![2, 6].includes(colorType)) {
+    return null;
+  }
+
+  try {
+    const bytesPerPixel = colorType === 6 ? 4 : 3;
+    const rowBytes = width * bytesPerPixel;
+    const decoded = inflateSync(Buffer.concat(idat));
+    const expected = height * (rowBytes + 1);
+    if (decoded.length < expected) return null;
+    const rows = Buffer.alloc(height * rowBytes);
+    let sourceOffset = 0;
+    for (let row = 0; row < height; row += 1) {
+      const filter = decoded[sourceOffset++];
+      const rowStart = row * rowBytes;
+      for (let column = 0; column < rowBytes; column += 1) {
+        const raw = decoded[sourceOffset++];
+        const left = column >= bytesPerPixel ? rows[rowStart + column - bytesPerPixel] : 0;
+        const up = row > 0 ? rows[rowStart - rowBytes + column] : 0;
+        const upperLeft = row > 0 && column >= bytesPerPixel
+          ? rows[rowStart - rowBytes + column - bytesPerPixel]
+          : 0;
+        let value = raw;
+        if (filter === 1) value = (raw + left) & 0xff;
+        else if (filter === 2) value = (raw + up) & 0xff;
+        else if (filter === 3) value = (raw + Math.floor((left + up) / 2)) & 0xff;
+        else if (filter === 4) {
+          const estimate = left + up - upperLeft;
+          const pa = Math.abs(estimate - left);
+          const pb = Math.abs(estimate - up);
+          const pc = Math.abs(estimate - upperLeft);
+          const predictor = pa <= pb && pa <= pc ? left : pb <= pc ? up : upperLeft;
+          value = (raw + predictor) & 0xff;
+        } else if (filter !== 0) {
+          return null;
+        }
+        rows[rowStart + column] = value;
+      }
+    }
+
+    const rgb = Buffer.alloc(width * height * 3);
+    for (let index = 0; index < width * height; index += 1) {
+      const source = index * bytesPerPixel;
+      const target = index * 3;
+      const alpha = colorType === 6 ? rows[source + 3] / 255 : 1;
+      rgb[target] = Math.round(rows[source] * alpha + 255 * (1 - alpha));
+      rgb[target + 1] = Math.round(rows[source + 1] * alpha + 255 * (1 - alpha));
+      rgb[target + 2] = Math.round(rows[source + 2] * alpha + 255 * (1 - alpha));
+    }
+    return { height, rgb, width };
+  } catch {
+    return null;
+  }
+}
+
 class PdfLayout {
   readonly pages: Page[] = [];
   private page: Page;
@@ -674,6 +767,23 @@ class PdfLayout {
     this.page.commands.push(
       `${fill} rg ${stroke} RG 0.6 w ${x} ${y.toFixed(2)} ${width} ${height} re B`,
     );
+  }
+
+  signatureImage(image: Buffer | null | undefined, center: number, maxWidth: number, maxHeight: number) {
+    const decoded = decodeSignaturePng(image);
+    if (!decoded) return false;
+    const scale = Math.min(maxWidth / decoded.width, maxHeight / decoded.height);
+    const width = Math.max(1, decoded.width * scale);
+    const height = Math.max(1, decoded.height * scale);
+    this.ensure(height + 18);
+    const x = center - width / 2;
+    const y = this.y - height;
+    const compressed = deflateSync(decoded.rgb).toString('hex').toUpperCase();
+    this.page.commands.push(
+      `q ${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm BI /W ${decoded.width} /H ${decoded.height} /CS /RGB /BPC 8 /F [/ASCIIHexDecode /FlateDecode] ID ${compressed}> EI Q`,
+    );
+    this.y = y - 18;
+    return true;
   }
 
   section(title: string, roman = '') {
@@ -836,7 +946,7 @@ class PdfLayout {
   }
 
   /** Two-party signature block mirroring the Word contract closing. */
-  signatureBlock(data: LoanApplicationDocumentData) {
+  legacySignatureBlock(data: LoanApplicationDocumentData) {
     this.ensure(140);
     const half = CONTENT_WIDTH / 2;
     const leftCenter = LEFT + half / 2;
@@ -874,10 +984,14 @@ class PdfLayout {
     const borrowerStatus = signed
       ? `Đã ký số${data.signature.signer ? ` - ${data.signature.signer}` : ''}${data.signature.signedAt ? ` · ${vnDate(data.signature.signedAt)}` : ''}`
       : 'Chưa ký';
-    const bottomLeft = drawColumn(leftCenter, 'BÊN CHO VAY (BÊN A)', [
-      '(Ký tên, điểm chỉ,',
-      'ghi rõ họ tên)',
-    ]);
+    const bottomLeft = drawColumn(
+      leftCenter,
+      'BÊN CHO VAY (BÊN A)',
+      data.finalAgreement
+        ? ['Investor participation evidence', 'See entries below']
+        : ['(Ký tên, điểm chỉ,', 'ghi rõ họ tên)'],
+      data.finalAgreement ? 'Confirmed per investment' : undefined,
+    );
     const bottomRight = drawColumn(
       rightCenter,
       'BÊN VAY (BÊN B)',
@@ -903,7 +1017,7 @@ class PdfLayout {
     this.gap(6);
   }
 
-  finalAcceptanceSection(data: LoanApplicationDocumentData) {
+  legacyFinalAcceptanceSection(data: LoanApplicationDocumentData) {
     if (!data.finalAgreement) return;
 
     this.section('B\u1eb0NG CH\u1eeeNG CH\u1eee K\u00dd NG\u01af\u1edcI VAY');
@@ -929,7 +1043,7 @@ class PdfLayout {
       ],
     ]);
 
-    this.section('C\u00c1C B\u00caN CHO VAY');
+    this.section('C\u00c1C B\u00caN CHO VAY - PARTICIPATION EVIDENCE');
     const lenders = data.finalAgreement.lenders;
     if (lenders.length === 0) {
       this.text(
@@ -943,23 +1057,140 @@ class PdfLayout {
       this.gap(8);
       return;
     }
-    this.table(
-      [
-        'STT',
-        'Nh\u00e0 \u0111\u1ea7u t\u01b0',
-        'S\u1ed1 ti\u1ec1n',
-        '\u0110\u00e3 x\u00e1c nh\u1eadn',
-        'Smart OTP / Acceptance ID',
-      ],
-      lenders.map((lender, index) => [
-        String(index + 1),
-        lender.displayName || lender.investorId,
-        money(lender.amount, lender.currency),
-        vnDate(lender.acceptedAt),
-        `${lender.verificationMethod} / ${lender.acceptanceId}`,
-      ]),
-      [28, 128, 100, 90, 157],
+    lenders.forEach((lender, index) => {
+      this.ensure(92);
+      this.text(
+        `Participation ${index + 1}: ${lender.displayName || lender.investorId}`,
+        LEFT,
+        9.5,
+        { bold: true, color: ACCENT },
+      );
+      this.twoColumnGrid([
+        [
+          'Amount',
+          money(lender.amount, lender.currency),
+          'Accepted at',
+          vnDate(lender.acceptedAt),
+        ],
+        [
+          'Verification',
+          lender.verificationMethod,
+          'Acceptance ID',
+          lender.acceptanceId,
+        ],
+        [
+          'Investment ID',
+          lender.investmentId,
+          'Verification reference',
+          lender.verificationReference ?? 'Opaque reference; raw OTP not stored',
+        ],
+      ]);
+      this.gap(5);
+    });
+  }
+
+  signatureBlock(data: LoanApplicationDocumentData) {
+    this.ensure(155);
+    const half = CONTENT_WIDTH / 2;
+    const leftCenter = LEFT + half / 2;
+    const rightCenter = LEFT + half + half / 2;
+    const top = this.y;
+    const drawCentered = (value: string, center: number, y: number, size: number, bold = false, color = ACCENT) => {
+      const font = bold ? this.boldFont : this.regularFont;
+      const width = font.measure(value, size);
+      this.absoluteText(value, center - width / 2, y, size, bold, color);
+    };
+
+    drawCentered('\u0042\u00caN CHO VAY (B\u00caN A)', leftCenter, top, 10, true);
+    drawCentered('\u0042\u00caN VAY (B\u00caN B)', rightCenter, top, 10, true);
+    drawCentered(
+      data.finalAgreement ? 'Ch\u1eef k\u00fd c\u1ee7a t\u1eebng participation' : '(K\u00fd t\u00ean, ghi r\u00f5 h\u1ecd t\u00ean)',
+      leftCenter,
+      top - 16,
+      8,
+      false,
+      MUTED,
     );
+    drawCentered('(K\u00fd t\u00ean, ghi r\u00f5 h\u1ecd t\u00ean)', rightCenter, top - 16, 8, false, MUTED);
+
+    let leftBottom = top - 40;
+    let rightBottom = top - 40;
+    this.y = top - 32;
+    if (data.finalAgreement) {
+      drawCentered('Xem ch\u1eef k\u00fd theo t\u1eebng participation b\u00ean d\u01b0\u1edbi', leftCenter, this.y, 7.5, false, MUTED);
+      leftBottom = this.y - 16;
+    } else {
+      drawCentered('Ch\u01b0a k\u00fd', leftCenter, this.y, 8, false, MUTED);
+      leftBottom = this.y - 16;
+    }
+
+    this.y = top - 32;
+    if (data.signature.method === 'HANDWRITTEN') {
+      if (!this.signatureImage(data.signature.signatureImage, rightCenter, half - 26, 54)) {
+        drawCentered('Ch\u01b0a c\u00f3 \u1ea3nh ch\u1eef k\u00fd', rightCenter, this.y, 8, false, MUTED);
+        this.y -= 16;
+      }
+      rightBottom = this.y;
+    } else if (data.signature.method === 'SMART_CA') {
+      drawCentered('K\u00fd \u0111i\u1ec7n t\u1eed b\u1eb1ng SmartCA', rightCenter, this.y, 8, false, MUTED);
+      this.y -= 14;
+      drawCentered(data.signature.signer ?? '', rightCenter, this.y, 8, false, MUTED);
+      this.y -= 14;
+      drawCentered(data.signature.signedAt ? `K\u00fd ng\u00e0y ${vnDate(data.signature.signedAt)}` : '', rightCenter, this.y, 8, false, MUTED);
+      this.y -= 16;
+      rightBottom = this.y;
+    } else {
+      drawCentered('Ch\u01b0a k\u00fd', rightCenter, this.y, 8, false, MUTED);
+      this.y -= 16;
+      rightBottom = this.y;
+    }
+
+    this.page.commands.push(
+      `${BORDER} RG 0.5 w ${(LEFT + half).toFixed(2)} ${top.toFixed(2)} m ${(LEFT + half).toFixed(2)} ${Math.min(leftBottom, rightBottom).toFixed(2)} l S`,
+    );
+    this.y = Math.min(leftBottom, rightBottom) - 22;
+    this.gap(6);
+  }
+
+  finalAcceptanceSection(data: LoanApplicationDocumentData) {
+    if (!data.finalAgreement) return;
+
+    this.section('C\u00c1C B\u00caN CHO VAY');
+    const lenders = data.finalAgreement.lenders;
+    if (lenders.length === 0) {
+      this.text('Ch\u01b0a c\u00f3 th\u00f4ng tin b\u00ean cho vay.', LEFT, 9, { color: MUTED });
+      this.gap(8);
+      return;
+    }
+    lenders.forEach((lender, index) => {
+      this.ensure(118);
+      this.text(
+        `Participation ${index + 1} - ${lender.displayName || lender.investorId}`,
+        LEFT,
+        9.5,
+        { bold: true, color: ACCENT },
+      );
+      this.twoColumnGrid([
+        [
+          'S\u1ed1 ti\u1ec1n',
+          money(lender.amount, lender.currency),
+          'Ng\u00e0y k\u00fd/x\u00e1c nh\u1eadn',
+          vnDate(lender.acceptedAt),
+        ],
+        [
+          'Ph\u01b0\u01a1ng th\u1ee9c k\u00fd',
+          lender.signatureMethod === 'SMART_CA' ? 'K\u00fd \u0111i\u1ec7n t\u1eed b\u1eb1ng SmartCA' : 'Ch\u1eef k\u00fd tay',
+          'Ph\u01b0\u01a1ng th\u1ee9c x\u00e1c th\u1ef1c',
+          lender.verificationMethod ?? 'SMART OTP',
+        ],
+      ]);
+      if (lender.signatureMethod === 'SMART_CA') {
+        this.text(`K\u00fd \u0111i\u1ec7n t\u1eed b\u1eb1ng SmartCA - ${vnDate(lender.acceptedAt)}`, LEFT, 8, { color: MUTED });
+      } else if (!this.signatureImage(lender.signatureImage, LEFT + CONTENT_WIDTH / 2, 180, 52)) {
+        this.text('Ch\u01b0a c\u00f3 \u1ea3nh ch\u1eef k\u00fd tay.', LEFT, 8, { color: MUTED });
+      }
+      this.gap(5);
+    });
   }
 
   table(headers: string[], rows: string[][], widths: number[]) {
@@ -1349,27 +1580,29 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   }
   layout.gap(6);
 
-  layout.text('TH\u00d4NG TIN X\u00c1C TH\u1ef0C T\u00c0I LI\u1ec6U', LEFT, 8, {
-    bold: true,
-    color: MUTED,
-  });
-  layout.gap(5);
-  const metadataRows: Array<[string, string, string, string]> = [
-    [
-      'Contract version',
-      String(data.version),
-      'Hash algorithm',
-      data.integrity.hashAlgorithm,
-    ],
-    ['Document hash', hashDisplay, 'Generated at', vnDate(data.generatedAt)],
-    [
-      'Transaction reference',
-      data.signature.transactionReference ?? 'Ch\u01b0a c\u00f3',
-      'Environment',
-      data.signature.environment ?? 'Ch\u01b0a c\u00f3',
-    ],
-  ];
-  layout.twoColumnGrid(metadataRows);
+  if (!data.finalAgreement) {
+    layout.text('TH\u00d4NG TIN X\u00c1C TH\u1ef0C T\u00c0I LI\u1ec6U', LEFT, 8, {
+      bold: true,
+      color: MUTED,
+    });
+    layout.gap(5);
+    const metadataRows: Array<[string, string, string, string]> = [
+      [
+        'Contract version',
+        String(data.version),
+        'Hash algorithm',
+        data.integrity.hashAlgorithm,
+      ],
+      ['Document hash', hashDisplay, 'Generated at', vnDate(data.generatedAt)],
+      [
+        'Transaction reference',
+        data.signature.transactionReference ?? 'Ch\u01b0a c\u00f3',
+        'Environment',
+        data.signature.environment ?? 'Ch\u01b0a c\u00f3',
+      ],
+    ];
+    layout.twoColumnGrid(metadataRows);
+  }
 
   addFooter(layout, data);
 

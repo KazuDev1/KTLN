@@ -78,12 +78,14 @@ export class Investment extends PublicDocument {
   blockchainTxId!: string | null;
 
   @Prop({ default: null, type: String })
+  /** Legacy compatibility alias; InvestorAcceptance is the acceptance source of truth. */
   signatureMethod?: string | null;
 
   @Prop({ default: null, type: Date })
+  /** Legacy compatibility alias; use InvestorAcceptance.acceptedAt for acceptance evidence. */
   signedAt?: Date | null;
 
-  /** Set only after the money transfer and investor acceptance are durable. */
+  /** Canonical per-investment acceptance evidence link. */
   @Prop({ default: null, index: true, type: String })
   investorAcceptanceId!: string | null;
 

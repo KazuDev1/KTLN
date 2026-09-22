@@ -507,7 +507,7 @@ export class ContractService {
       // signed representation from the persisted evidence so the viewer can
       // never label an unsigned cached PDF as signed.
       const signedPdf = renderLoanApplicationContractPdf(
-        this.buildApplicationSignedDocumentData(contract),
+        await this.buildApplicationSignedDocumentData(contract),
       );
       return {
         body: signedPdf,
@@ -766,7 +766,41 @@ export class ContractService {
 
   async getLoanApplicationReview(userId: string, loanId: string) {
     const loan = await this.findOwnedLoan(userId, loanId);
-    const currentContract = await this.findCurrentApplicationContract(loan);
+    let currentContract = await this.contracts
+      .findOne({
+        id: loan.currentApplicationContractId,
+        loanId: loan.id,
+        scope: 'APPLICATION',
+        type: 'LOAN',
+      })
+      .exec();
+
+    if (!currentContract) {
+      const canRecover =
+        ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status) &&
+        loan.applicationSignatureStatus !== 'SIGNED';
+      if (!canRecover) {
+        throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+      }
+
+      // Review is also an entry point for legacy/partially persisted
+      // applications. Reuse the canonical, idempotent generator instead of
+      // turning a recoverable missing contract into a 404.
+      await this.ensureLoanApplicationContract(userId, loanId);
+      const repairedLoan = await this.findOwnedLoan(userId, loanId);
+      currentContract = await this.contracts
+        .findOne({
+          id: repairedLoan.currentApplicationContractId,
+          loanId: repairedLoan.id,
+          scope: 'APPLICATION',
+          type: 'LOAN',
+        })
+        .exec();
+      if (!currentContract) {
+        throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+      }
+    }
+
     const identity = currentContract.identitySnapshot as Record<
       string,
       unknown
@@ -800,32 +834,39 @@ export class ContractService {
     investorId: string,
     loanId: string,
   ): Promise<void> {
-    if (!this.investments || !this.investorAcceptances) {
-      throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
-    }
-    const investment = await this.investments
-      .findOne({
-        investorId,
-        loanId,
-        status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
-      })
-      .select('id investorAcceptanceId')
+    const loan = await this.loans
+      .findOne({ id: loanId })
+      .select('id borrowerId status currentApplicationContractId')
       .lean()
       .exec();
-    if (!investment?.investorAcceptanceId) {
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.borrowerId === investorId) {
       throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
     }
-    const acceptance = await this.investorAcceptances
+    if (loan.status !== 'FUNDING') {
+      throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN);
+    }
+
+    const offer = await this.contracts
       .findOne({
-        id: investment.investorAcceptanceId,
-        investmentId: investment.id,
-        investorId,
+        id: loan.currentApplicationContractId,
         loanId,
+        scope: 'APPLICATION',
+        type: 'LOAN',
+        status: 'ACTIVE',
       })
-      .select('id')
+      .select('id signedAt signedContractHash signedContractVersion documentHash version')
       .lean()
       .exec();
-    if (!acceptance) throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
+    if (
+      !offer ||
+      !offer.signedAt ||
+      !offer.signedContractHash ||
+      offer.signedContractHash !== offer.documentHash ||
+      offer.signedContractVersion !== offer.version
+    ) {
+      throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+    }
   }
 
   async getInvestorLoanApplicationReview(
@@ -914,7 +955,7 @@ export class ContractService {
     }
     if (contract.status === 'ACTIVE') {
       const signedPdf = renderLoanApplicationContractPdf(
-        this.buildApplicationSignedDocumentData(contract),
+        await this.buildApplicationSignedDocumentData(contract),
       );
       return {
         body: signedPdf,
@@ -1128,6 +1169,35 @@ export class ContractService {
   }
 
   /**
+   * Stores one investor's handwritten signature in the private contract
+   * bucket. The returned values are safe evidence references; the PNG/base64
+   * never enters Mongo or the API response.
+   */
+  async storeInvestorSignature(
+    loanId: string,
+    investmentId: string,
+    signatureData: string | undefined,
+  ): Promise<{ signatureHash: string; signatureObjectKey: string }> {
+    const signatureBody = this.decodeHandwrittenSignature(signatureData);
+    const signatureHash = createHash('sha256').update(signatureBody).digest('hex');
+    const objectKey = `loans/${loanId}/contracts/investments/${investmentId}/signatures/${randomUUID()}.png`;
+    const stored = await this.storage.uploadLoanContractSignature({
+      body: signatureBody,
+      contractId: investmentId,
+      loanId,
+      objectKey,
+      signatureHash,
+      version: 1,
+    });
+    return { signatureHash, signatureObjectKey: stored.objectKey };
+  }
+
+  async deleteStoredSignature(objectKey: string | null | undefined) {
+    if (!objectKey) return;
+    await this.storage.deleteLoanContractSignature(objectKey).catch(() => undefined);
+  }
+
+  /**
    * Explicitly finalizes the funded agreement. The borrower has already
    * signed the application offer; this command never creates a second
    * borrower-signature requirement.
@@ -1206,17 +1276,23 @@ export class ContractService {
         const acceptance = acceptanceByInvestment.get(investment.id);
         return (
           !acceptance ||
+          investment.investorAcceptanceId !== acceptance.id ||
           acceptance.loanOfferId !== offer.id ||
           acceptance.loanOfferVersion !== offer.version ||
           acceptance.loanOfferHash !== offer.documentHash ||
           acceptance.investorId !== investment.investorId ||
           acceptance.amount.toString() !== investment.amount.toString() ||
           acceptance.verificationMethod !== 'SMART_OTP' ||
+          acceptance.signatureMethod !== 'HANDWRITTEN' ||
+          !acceptance.signatureHash ||
+          !acceptance.signatureObjectKey ||
+          !acceptance.signedAt ||
           acceptance.acceptanceHash !==
             this.investorAcceptanceHash(
               investment,
               offer,
               acceptance.acceptedAt,
+              acceptance.signatureHash ?? undefined,
             )
         );
       })
@@ -1253,6 +1329,9 @@ export class ContractService {
         acceptedAt: acceptance.acceptedAt,
         verificationMethod: acceptance.verificationMethod,
         verificationReference: acceptance.verificationReference,
+        signatureMethod: acceptance.signatureMethod ?? null,
+        signatureHash: acceptance.signatureHash ?? null,
+        signatureObjectKey: acceptance.signatureObjectKey ?? null,
       };
     });
     const borrowerAcceptance = {
@@ -1269,8 +1348,11 @@ export class ContractService {
         offer.smartCaProviderTransactionId ??
         offer.smartCaTransactionId ??
         offer.id,
+      signatureMethod: offer.signatureMethod,
+      signatureHash: offer.signatureHash,
+      signatureObjectKey: offer.signatureObjectKey,
     };
-    const documentData = this.buildFinalAgreementDocumentData(
+    const documentData = await this.buildFinalAgreementDocumentData(
       requested,
       offer,
       borrowerAcceptance,
@@ -1531,13 +1613,31 @@ export class ContractService {
   private toFundedContractResponse(contract: Contract) {
     const terms = (contract.termsSnapshot ?? {}) as Record<string, unknown>;
     const borrowerAcceptance = contract.borrowerAcceptance ?? null;
-    const borrowerSignatureMethod =
-      contract.signatureMethod ??
-      (borrowerAcceptance
-        ? borrowerAcceptance.verificationMethod === 'SMART_CA'
-          ? 'SMART_CA'
-          : 'HANDWRITTEN'
-        : null);
+    const publicBorrowerAcceptance = borrowerAcceptance
+      ? (() => {
+          const {
+            signatureHash: _signatureHash,
+            signatureObjectKey: _signatureObjectKey,
+            ...safeAcceptance
+          } = borrowerAcceptance;
+          return safeAcceptance;
+        })()
+      : null;
+    const publicInvestorAcceptances = (contract.investorAcceptancesSnapshot ?? []).map(
+      (acceptance) => {
+        const {
+          signatureHash: _signatureHash,
+          signatureObjectKey: _signatureObjectKey,
+          ...safeAcceptance
+        } = acceptance;
+        return safeAcceptance;
+      },
+    );
+    const borrowerSignatureMethod = borrowerAcceptance
+      ? borrowerAcceptance.verificationMethod === 'SMART_CA'
+        ? 'SMART_CA'
+        : 'HANDWRITTEN'
+      : contract.signatureMethod;
     return {
       id: contract.id,
       contractNumber: contract.referenceCode ?? contract.id,
@@ -1548,17 +1648,19 @@ export class ContractService {
       currency: String(terms.currency ?? 'VND'),
       status: contract.status,
       signatureMethod: borrowerSignatureMethod,
-      signedAt: contract.signedAt ?? borrowerAcceptance?.signedAt ?? null,
-      signedByUserId: contract.signedByUserId ?? contract.userId ?? null,
+      signedAt: borrowerAcceptance?.signedAt ?? contract.signedAt ?? null,
+      signedByUserId: borrowerAcceptance
+        ? contract.userId
+        : contract.signedByUserId ?? contract.userId ?? null,
       documentHash: contract.documentHash,
       finalizedAt: contract.finalizedAt ?? null,
-      borrowerAcceptance,
-      investorAcceptances: contract.investorAcceptancesSnapshot ?? [],
+      borrowerAcceptance: publicBorrowerAcceptance,
+      investorAcceptances: publicInvestorAcceptances,
       createdAt: contract.createdAt,
     };
   }
 
-  private buildFinalAgreementDocumentData(
+  private async buildFinalAgreementDocumentData(
     loan: Loan,
     offer: Contract,
     borrowerAcceptance: NonNullable<Contract['borrowerAcceptance']>,
@@ -1572,10 +1674,13 @@ export class ContractService {
       acceptedAt: Date;
       verificationMethod: string;
       verificationReference: string | null;
+      signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
+      signatureHash?: string | null;
+      signatureObjectKey?: string | null;
     }>,
     finalizedAt: Date,
     finalContractId: string,
-  ): LoanApplicationDocumentData {
+  ): Promise<LoanApplicationDocumentData> {
     const terms = (offer.termsSnapshot ?? {}) as Record<string, any>;
     const identity = (offer.identitySnapshot ?? {}) as Record<string, any>;
     const schedule = Array.isArray(terms.repaymentSchedule)
@@ -1591,7 +1696,9 @@ export class ContractService {
       contractId: finalContractId,
       loanId: loan.id,
       version: 1,
-      generatedAt: offer.generatedAt ?? finalizedAt,
+      // The final agreement is generated at finalization time. The borrower
+      // offer timestamp remains available through borrowerAcceptance.
+      generatedAt: finalizedAt,
       borrower: {
         borrowerId: loan.borrowerId,
         fullName: String(identity.fullName ?? ''),
@@ -1647,6 +1754,11 @@ export class ContractService {
       signature: {
         status: 'ACTIVE',
         method: offer.signatureMethod,
+        signatureImage: offer.signatureObjectKey
+          ? Buffer.from(
+              (await this.storage.readLoanContractSignature(offer.signatureObjectKey)).body,
+            )
+          : null,
         signer: String(identity.fullName ?? loan.borrowerId),
         signedAt: iso(borrowerAcceptance.signedAt),
         transactionReference: borrowerAcceptance.verificationReference,
@@ -1659,10 +1771,19 @@ export class ContractService {
           ...borrowerAcceptance,
           signedAt: borrowerAcceptance.signedAt.toISOString(),
         },
-        lenders: lenders.map((lender) => ({
-          ...lender,
-          acceptedAt: lender.acceptedAt.toISOString(),
-        })),
+        lenders: await Promise.all(
+          lenders.map(async (lender) => ({
+            ...lender,
+            acceptedAt: lender.acceptedAt.toISOString(),
+            signatureImage: lender.signatureObjectKey
+              ? Buffer.from(
+                  (await this.storage.readLoanContractSignature(
+                    lender.signatureObjectKey,
+                  )).body,
+                )
+              : null,
+          })),
+        ),
       },
       integrity: {
         documentHash: null,
@@ -1676,6 +1797,7 @@ export class ContractService {
     investment: Investment,
     offer: Contract,
     acceptedAt: Date,
+    signatureHash?: string,
   ): string {
     return createHash('sha256')
       .update(
@@ -1688,14 +1810,15 @@ export class ContractService {
           loanOfferVersion: offer.version,
           investmentId: investment.id,
           acceptedAt: acceptedAt.toISOString(),
+          ...(signatureHash ? { signatureHash } : {}),
         }),
       )
       .digest('hex');
   }
 
-  private buildApplicationSignedDocumentData(
+  private async buildApplicationSignedDocumentData(
     contract: Contract,
-  ): LoanApplicationDocumentData {
+  ): Promise<LoanApplicationDocumentData> {
     const terms = (contract.termsSnapshot ?? {}) as Record<string, any>;
     const identity = (contract.identitySnapshot ?? {}) as Record<string, any>;
     const schedule = Array.isArray(terms.repaymentSchedule)
@@ -1763,6 +1886,11 @@ export class ContractService {
       signature: {
         status: contract.status === 'ACTIVE' ? 'ACTIVE' : 'PENDING',
         method: contract.signatureMethod,
+        signatureImage: contract.signatureObjectKey
+          ? Buffer.from(
+              (await this.storage.readLoanContractSignature(contract.signatureObjectKey)).body,
+            )
+          : null,
         signer: contract.signedByUserId ?? null,
         signedAt: iso(contract.signedAt),
         transactionReference:

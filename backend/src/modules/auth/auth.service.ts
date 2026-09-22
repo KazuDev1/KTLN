@@ -800,6 +800,8 @@ export class AuthService {
       throw new AppException(ErrorCode.SMART_OTP_INVALID);
     }
 
+    const verificationReference = randomUUID();
+
     const accepted = await this.smartOtpCredentials
       .findOneAndUpdate(
         {
@@ -828,6 +830,7 @@ export class AuthService {
         'SMART_OTP_CREDENTIAL',
         userId,
         'FAILED',
+        verificationReference,
       );
       throw new AppException(ErrorCode.SMART_OTP_REPLAYED);
     }
@@ -838,8 +841,9 @@ export class AuthService {
       'SMART_OTP_CREDENTIAL',
       userId,
       'SUCCESS',
+      verificationReference,
     );
-    return { valid: true };
+    return { valid: true, verificationReference };
   }
 
   private smartOtpEncryptionKey(): string {

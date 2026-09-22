@@ -630,9 +630,39 @@ export class DevelopmentFineractClient implements FineractClientApi {
     principal?: number;
     timeline?: any;
     summary?: { principalOutstanding?: number };
+    repaymentSchedule?: any;
+    transactions?: any[];
   } | null> {
     for (const loan of this.loans.values()) {
       if (String(loan.id) === loanId) return loan;
+    }
+    const numId = Number(loanId);
+    if (Number.isInteger(numId) && numId >= 1000) {
+      const schedule = await this.calculateLoanSchedule({
+        principal: 1000000,
+        numberOfRepayments: 12,
+        repaymentEvery: 1,
+        interestRatePerPeriod: 1.5,
+      });
+      const synthesized = {
+        id: numId,
+        loanId: numId,
+        accountNo: `LN-${numId}`,
+        loanAccountNo: `LN-${numId}`,
+        summary: {
+          daysInArrears: 0,
+          principalOutstanding: 1000000,
+        },
+        repaymentSchedule: schedule,
+        transactions: [] as FineractLoanTransaction[],
+        status: {
+          id: 300,
+          code: 'loanStatusType.active',
+          value: 'Active',
+        },
+      };
+      this.loans.set(`synth_${numId}`, synthesized);
+      return synthesized;
     }
     return null;
   }

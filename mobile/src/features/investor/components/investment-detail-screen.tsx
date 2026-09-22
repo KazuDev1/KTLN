@@ -75,8 +75,8 @@ export function InvestmentDetailScreen() {
   const loanNo = investment?.loan?.referenceCode || (investment?.loanId ? `#${investment.loanId.slice(-4).toUpperCase()}` : '—');
   const borrowerName = investment?.loan?.borrowerName || t('ui.common.unknown');
   const purpose = investment?.loan?.purpose || t('ui.common.unknown');
-  const signedDate = investment?.signedAt || investment?.createdAt
-    ? formatLocaleDate(investment.signedAt || investment.createdAt, locale)
+  const acceptedDate = investment?.acceptedAt || investment?.signedAt || investment?.createdAt
+    ? formatLocaleDate(investment.acceptedAt || investment.signedAt || investment.createdAt, locale)
     : t('ui.investor.newlyCreated');
 
   const viewFinalAgreement = () => {
@@ -313,18 +313,18 @@ export function InvestmentDetailScreen() {
             <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
 
             <View style={styles.cashflowRow}>
-            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.signatureMethod')}</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.acceptanceMethod')}</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>
                 {investment.signatureMethod === 'SMART_OTP'
-                  ? t('ui.investor.signatureSmartOtp')
+                  ? t('ui.investor.acceptanceEvidence')
                   : investment.signatureMethod === 'SMART_CA'
                     ? t('ui.investor.signatureSmartCa')
                     : t('ui.investor.signatureElectronic')}
               </AppText>
             </View>
             <View style={styles.cashflowRow}>
-            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.activationDate')}</AppText>
-              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{signedDate}</AppText>
+            <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.acceptanceTime')}</AppText>
+              <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{acceptedDate}</AppText>
             </View>
             <View style={styles.cashflowRow}>
             <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.legalValidity')}</AppText>

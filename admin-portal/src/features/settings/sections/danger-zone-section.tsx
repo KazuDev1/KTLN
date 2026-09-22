@@ -88,11 +88,17 @@ export function DangerZoneSection() {
       setDatabaseResetConfirmation("");
       window.location.reload();
     } catch (error) {
-      appToast.error({
-        title:
-          error instanceof Error
+      const message =
+        error instanceof Error
+          ? error.message
+          : typeof error === "object" &&
+              error !== null &&
+              "message" in error &&
+              typeof error.message === "string"
             ? error.message
-            : t("dangerZone.databaseResetError"),
+            : t("dangerZone.databaseResetError");
+      appToast.error({
+        title: message,
       });
     } finally {
       setIsResettingDatabase(false);

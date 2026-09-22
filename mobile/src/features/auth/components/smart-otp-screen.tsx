@@ -10,7 +10,6 @@ import {
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Check, Copy, Lock, ShieldCheck, Smartphone, Zap } from 'lucide-react-native';
-import * as OTPAuth from 'otpauth';
 
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppButton } from '@/components/ui/app-button';
@@ -22,6 +21,7 @@ import {
   smartOtpStorage,
   type SmartOtpCredentialLocalData,
 } from '@/features/auth/services/smart-otp-storage';
+import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
@@ -189,13 +189,7 @@ export function SmartOtpScreen() {
 
     const period = localSecret.period || 30;
     const updateTotp = () => {
-      const totp = new OTPAuth.TOTP({
-        algorithm: localSecret.algorithm || 'SHA1',
-        digits: localSecret.digits || 6,
-        period,
-        secret: OTPAuth.Secret.fromBase32(localSecret.secret),
-      });
-      setCurrentOtp(totp.generate());
+      setCurrentOtp(generateSmartOtp(localSecret));
       const epoch = Math.floor(Date.now() / 1000);
       setRemainingTime(period - (epoch % period));
     };

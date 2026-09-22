@@ -268,6 +268,19 @@ export function BorrowerLoanDetailScreen() {
   const loanCode = loan.referenceCode || (loan.id ? `#${loan.id.slice(-4).toUpperCase()}` : '#0000');
 
   const isRejected = loan.status === 'REJECTED';
+  const disbursementFailed = ['FAILED', 'RECONCILIATION_REQUIRED'].includes(
+    loan.disbursementStatus ?? '',
+  );
+  const disbursementProcessing = ['PENDING', 'PROCESSING'].includes(
+    loan.disbursementStatus ?? '',
+  );
+  const waitingManualApproval =
+    loan.status === 'FUNDED' &&
+    loan.disbursementDecisionMode === 'MANUAL' &&
+    loan.disbursementApprovalStatus === 'PENDING';
+  const disbursementCompleted =
+    ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status) ||
+    loan.disbursementStatus === 'COMPLETED';
   const stages = [
     {
       key: 'SUBMIT',
@@ -319,15 +332,23 @@ export function BorrowerLoanDetailScreen() {
       title: 'Ký hợp đồng & Giải ngân',
       desc: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'Chờ đủ vốn và kích hoạt hợp đồng'
-        : loan.status === 'FUNDED'
-          ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
-          : 'Tiền đã giải ngân vào tài khoản',
+        : disbursementFailed
+          ? 'Giải ngân chưa thành công · Hệ thống sẽ đối soát/thử lại'
+          : waitingManualApproval
+            ? 'Đang chờ admin phê duyệt giải ngân'
+            : disbursementProcessing && loan.status === 'FUNDED'
+              ? 'Đang xử lý giải ngân'
+              : loan.status === 'FUNDED'
+                ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
+                : 'Tiền đã giải ngân vào tài khoản',
       date: formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate, locale),
       status: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'PENDING'
-        : loan.status === 'FUNDED'
-          ? 'CURRENT'
-          : 'DONE',
+        : disbursementCompleted
+          ? 'DONE'
+          : loan.status === 'FUNDED'
+            ? 'CURRENT'
+            : 'DONE',
     },
     {
       key: 'REPAY',

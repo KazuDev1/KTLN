@@ -69,6 +69,16 @@ export class LoanController {
     return this.service.listProducts(user.id);
   }
 
+  @Get('application/recover')
+  @Roles(P2pRole.BORROWER)
+  recoverApplication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('previewFingerprint') previewFingerprint?: string,
+  ) {
+    if (!previewFingerprint?.trim()) return null;
+    return this.service.recoverApplication(user.id, previewFingerprint.trim());
+  }
+
   @Get(':id')
   @Roles(P2pRole.BORROWER)
   detail(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {

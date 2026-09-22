@@ -174,6 +174,9 @@ export interface StaffLoanDisbursementSummary {
     finalAgreementFinalized: boolean;
     borrowerSignatureExists: boolean;
     investorAcceptancesComplete: boolean;
+    committedInvestmentAmount: number;
+    custodyAmount: number;
+    custodyBackingValid: boolean;
     settlementBackingValid: boolean;
     borrowerSavingsAccountExists: boolean;
     ready: boolean;

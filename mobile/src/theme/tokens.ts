@@ -190,7 +190,7 @@ export const appThemes: Record<AppColorScheme, AppTheme> = {
     primary: fintechPalette.gold[400],
     primaryLight: '#3D2A10',
     primaryDark: fintechPalette.gold[300],
-    primaryForeground: '#0F172A',
+    primaryForeground: '#FFFFFF',
     secondary: fintechPalette.slate[300],
     secondaryLight: fintechPalette.slate[800],
     secondaryDark: fintechPalette.slate[500],

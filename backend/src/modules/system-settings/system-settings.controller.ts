@@ -39,7 +39,10 @@ export class SystemSettingsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: ResetLocalDatabaseDto,
   ) {
-    return this.databaseMaintenance.resetLocalDatabase(body.confirmation, user.id);
+    return this.databaseMaintenance.resetLocalDatabase(
+      body.confirmation,
+      user.id,
+    );
   }
 
   @Get(':section')

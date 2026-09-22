@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleCheck, FileText, Landmark, LockKeyhole, ShieldCheck } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
@@ -23,6 +24,7 @@ export function InvestContractScreen() {
   const theme = useTheme();
   const { isDark } = useAppTheme();
   const { locale, t } = useI18n();
+  const insets = useSafeAreaInsets();
   const { loanId, investmentId, quantity: quantityParam, amount: amountParam } =
     useLocalSearchParams<{
       loanId?: string;
@@ -114,7 +116,14 @@ export function InvestContractScreen() {
         title={t('ui.investor.confirmationTitle')}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 24, 40) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
           <View style={styles.sectionHeader}>
             <View style={[styles.iconBox, { backgroundColor: `${theme.primary}15` }]}>
@@ -213,17 +222,19 @@ export function InvestContractScreen() {
 
           <View style={styles.buttonsCol}>
             <AppButton
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               onPress={viewFinalAgreement}
-              style={{ ...styles.secondaryButton, borderColor: theme.primary }}
-              textStyle={{ color: theme.primary, fontSize: 12.5 }}
+              style={{ ...styles.secondaryButton, borderColor: theme.primary, height: 50, minHeight: 50, borderRadius: 12 }}
+              textStyle={{ color: theme.primary, fontSize: 14, fontWeight: '700' }}
             >
               {t('ui.investor.finalContract')}
             </AppButton>
             {accepted ? (
               <AppButton
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 onPress={() => router.replace('/portfolio')}
-                style={{ height: 44, minHeight: 44, borderRadius: 10 }}
-                textStyle={{ fontSize: 12.5 }}
+                style={{ height: 50, minHeight: 50, borderRadius: 12 }}
+                textStyle={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}
               >
                 {t('ui.investor.portfolio')}
               </AppButton>

@@ -80,6 +80,7 @@ import { LoanSupportingDocumentService } from './loan-supporting-document.servic
 import { SystemSettingsService } from '@modules/system-settings/system-settings.service';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
+import { FinancialMovement } from '@modules/financial-movement/schemas/financial-movement.schema';
 import {
   AI_INPUT_POLICY_VERSION,
   aiInputDiagnostic,
@@ -283,6 +284,9 @@ export class LoanService {
     @Optional()
     @InjectModel(Investment.name)
     private readonly investmentModel?: Model<Investment>,
+    @Optional()
+    @InjectModel(FinancialMovement.name)
+    private readonly financialMovementModel?: Model<FinancialMovement>,
   ) {}
 
   /**
@@ -2726,27 +2730,28 @@ export class LoanService {
 
     const activeLoan = lockedLoan;
 
-    const fineractClient = await this.fineract.findClient(
-      activeLoan.borrowerId,
-    );
-    if (!fineractClient) {
-      activeLoan.fineractProvisioningStatus = 'FAILED';
-      await activeLoan.save();
-      throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND, {
-        message: 'Borrower does not have a linked Fineract Client',
-      });
-    }
+    try {
+      const fineractClient = await this.fineract.findClient(
+        activeLoan.borrowerId,
+      );
+      if (!fineractClient) {
+        activeLoan.fineractProvisioningStatus = 'FAILED';
+        await activeLoan.save();
+        throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND, {
+          message: 'Borrower does not have a linked Fineract Client',
+        });
+      }
 
-    const externalId = `p2p-loan-${String(activeLoan.id)}`;
+      const externalId = `p2p-loan-${String(activeLoan.id)}`;
 
-    let coreLoanId: string;
-    let coreLoanAccountNo: string;
+      let coreLoanId: string;
+      let coreLoanAccountNo: string;
 
     // Lookup in Fineract for crash recovery idempotency
-    const existingFineractLoan =
-      await this.fineract.findLoanByExternalId(externalId);
+      const existingFineractLoan =
+        await this.fineract.findLoanByExternalId(externalId);
 
-    if (existingFineractLoan) {
+      if (existingFineractLoan) {
       coreLoanId = String(existingFineractLoan.id);
       coreLoanAccountNo = existingFineractLoan.accountNo;
     } else {
@@ -2861,32 +2866,53 @@ export class LoanService {
           message: 'Failed to provision loan in Fineract core',
         });
       }
-    }
+      }
 
-    activeLoan.fineractLoanId = coreLoanId;
-    activeLoan.fineractLoanAccountNo = coreLoanAccountNo;
-    activeLoan.fineractProvisioningStatus = 'PROVISIONED';
-    activeLoan.fineractProvisionedAt = new Date();
-    // Keep status as FUNDED or move to FINERACT_PROVISIONED based on state machine
-    // As per docs: "Possible after successful provisioning: status stays FUNDED + fineractProvisioningStatus = PROVISIONED. Use canonical docs. Do not jump to DISBURSED."
+      activeLoan.fineractLoanId = coreLoanId;
+      activeLoan.fineractLoanAccountNo = coreLoanAccountNo;
+      activeLoan.fineractProvisioningStatus = 'PROVISIONED';
+      activeLoan.fineractProvisionedAt = new Date();
+      await activeLoan.save();
 
-    await activeLoan.save();
-
-    await this.auditLogs.create([
-      {
-        action: 'FINERACT_LOAN_PROVISIONED',
-        actorUserId: 'SYSTEM',
-        result: 'SUCCESS',
-        targetId: activeLoan.id,
-        targetType: 'LOAN',
-        metadata: {
-          fineractLoanId: activeLoan.fineractLoanId,
-          accountNo: activeLoan.fineractLoanAccountNo,
+      await this.auditLogs.create([
+        {
+          action: 'FINERACT_LOAN_PROVISIONED',
+          actorUserId: 'SYSTEM',
+          result: 'SUCCESS',
+          targetId: activeLoan.id,
+          targetType: 'LOAN',
+          metadata: {
+            fineractLoanId: activeLoan.fineractLoanId,
+            accountNo: activeLoan.fineractLoanAccountNo,
+          },
         },
-      },
-    ]);
+      ]);
 
-    return activeLoan;
+      return activeLoan;
+    } catch (error: unknown) {
+      if (activeLoan.fineractProvisioningStatus === 'PROVISIONING') {
+        activeLoan.fineractProvisioningStatus = 'FAILED';
+        await activeLoan.save().catch(() => undefined);
+        await this.auditLogs
+          .create([
+            {
+              action: 'FINERACT_LOAN_PROVISIONING_FAILED',
+              actorUserId: 'SYSTEM',
+              result: 'FAILURE',
+              targetId: activeLoan.id,
+              targetType: 'LOAN',
+              metadata: {
+                errorCode:
+                  error instanceof AppException
+                    ? error.code
+                    : ErrorCode.FINERACT_UNAVAILABLE,
+              },
+            },
+          ])
+          .catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   private async findFinalFundedAgreement(loanId: string) {
@@ -2942,6 +2968,50 @@ export class LoanService {
         Math.abs(acceptedAmount - amount) < 0.005,
     );
 
+    const committedInvestments = this.investmentModel
+      ? await this.investmentModel
+          .find({
+            loanId: String(loan.id),
+            status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
+          })
+          .select('amount')
+          .lean()
+          .exec()
+      : [];
+    const committedInvestmentAmount = this.investmentModel
+      ? committedInvestments.reduce(
+          (total, investment: any) => total + decimalToSafeNumber(investment.amount),
+          0,
+        )
+      : acceptedAmount;
+    const settlementSavingsAccountId = this.fineract.getSettlementSavingsAccountId();
+    const custodyMovements = this.financialMovementModel
+      ? await this.financialMovementModel
+          .find({
+            loanId: String(loan.id),
+            type: 'INVESTMENT_FUNDING',
+            status: 'COMPLETED',
+            toSavingsAccountId: settlementSavingsAccountId,
+          })
+          .select('amount')
+          .lean()
+          .exec()
+      : [];
+    const custodyAmount = this.financialMovementModel
+      ? custodyMovements.reduce(
+          (total, movement: any) => total + decimalToSafeNumber(movement.amount),
+          0,
+        )
+      : amount;
+    // The real LoanModule always registers both models. The fallback keeps
+    // lightweight legacy/unit containers compatible; live production paths
+    // therefore remain fail-closed on the persisted custody ledger.
+    const custodyBackingValid =
+      !this.investmentModel || !this.financialMovementModel
+        ? true
+        : Math.abs(committedInvestmentAmount - amount) < 0.005 &&
+          Math.abs(custodyAmount - amount) < 0.005;
+
     let settlement: any = null;
     let borrowerSavings: any = null;
     try {
@@ -2989,6 +3059,7 @@ export class LoanService {
     const settlementBackingValid = Boolean(
       active(settlement) &&
         currencyMatches &&
+        custodyBackingValid &&
         (settlement.availableBalance ?? 0) >= amount,
     );
     const borrowerSavingsAccountExists = Boolean(
@@ -3009,6 +3080,9 @@ export class LoanService {
       finalAgreementFinalized,
       borrowerSignatureExists,
       investorAcceptancesComplete,
+      committedInvestmentAmount,
+      custodyAmount,
+      custodyBackingValid,
       settlementBackingValid,
       borrowerSavingsAccountExists,
       ready,
@@ -3030,6 +3104,9 @@ export class LoanService {
       finalAgreementFinalized: false,
       borrowerSignatureExists: false,
       investorAcceptancesComplete: false,
+      committedInvestmentAmount: 0,
+      custodyAmount: 0,
+      custodyBackingValid: false,
       settlementBackingValid: false,
       borrowerSavingsAccountExists: false,
       ready: false,
@@ -3098,7 +3175,15 @@ export class LoanService {
     if (loan.status === 'ACTIVE' && loan.disbursementStatus === 'COMPLETED') return loan;
     if (loan.status !== 'FUNDED') throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
     if (loan.disbursementDecisionMode && loan.disbursementApprovalStatus) {
-      return loan;
+      const retryableAutoFailure =
+        loan.disbursementDecisionMode === 'AUTO' &&
+        loan.disbursementApprovalStatus === 'AUTO_APPROVED' &&
+        ['FAILED', 'RECONCILIATION_REQUIRED'].includes(
+          loan.disbursementStatus ?? '',
+        );
+      return retryableAutoFailure
+        ? this.executeDisbursement(String(loan.id), actorUserId)
+        : loan;
     }
 
     const agreement = await this.findFinalFundedAgreement(String(loan.id));
@@ -3769,6 +3854,13 @@ export class LoanService {
         $or: [
           { disbursementDecisionMode: null },
           { disbursementDecisionMode: { $exists: false } },
+          {
+            disbursementDecisionMode: 'AUTO',
+            disbursementApprovalStatus: 'AUTO_APPROVED',
+            disbursementStatus: {
+              $in: ['FAILED', 'RECONCILIATION_REQUIRED'],
+            },
+          },
         ],
       })
       .select('id')
@@ -3868,6 +3960,31 @@ export class LoanService {
         hasNextPage: page < totalPages,
         hasPreviousPage: page > 1 && totalPages > 0,
       },
+    };
+  }
+
+  async recoverApplication(
+    borrowerId: string,
+    previewFingerprint: string,
+  ) {
+    const loan = await this.loans
+      .findOne({
+        borrowerId,
+        draftCreationFingerprint: previewFingerprint,
+        status: { $in: LOAN_ACTIVE_APPLICATION_STATUSES },
+      })
+      .sort({ createdAt: -1, _id: -1 })
+      .select('id status applicationSignatureStatus currentApplicationContractId')
+      .lean()
+      .exec();
+
+    if (!loan) return null;
+
+    return {
+      applicationSignatureStatus: loan.applicationSignatureStatus ?? 'PENDING',
+      currentApplicationContractId: loan.currentApplicationContractId ?? null,
+      id: loan.id,
+      status: loan.status,
     };
   }
 

@@ -22,6 +22,7 @@ import {
 
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
@@ -50,6 +51,7 @@ export function InvestAmountScreen() {
   const theme = useTheme();
   const { isDark } = useAppTheme();
   const { locale, t } = useI18n();
+  const insets = useSafeAreaInsets();
 
   const [amountText, setAmountText] = useState<string>('');
   const initializedLoanId = useRef<string | null>(null);
@@ -245,7 +247,10 @@ export function InvestAmountScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom + 24, 40) },
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -443,7 +448,7 @@ export function InvestAmountScreen() {
           <View style={styles.footerWrap}>
             <AppButton
               disabled={!isValid}
-              hitSlop={8}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               onPress={handleContinue}
               style={styles.continueButton}
               textStyle={styles.continueButtonText}
@@ -680,15 +685,16 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   continueButton: {
-    height: 44,
-    minHeight: 44,
+    height: 50,
+    minHeight: 50,
     width: '100%',
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   continueButtonText: {
-    fontSize: 12,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

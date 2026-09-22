@@ -71,9 +71,9 @@ export class DatabaseMaintenanceService {
     }
 
     const existingCollections = new Set(
-      (
-        await database.listCollections({}, { nameOnly: true }).toArray()
-      ).map((collection) => collection.name),
+      (await database.listCollections({}, { nameOnly: true }).toArray()).map(
+        (collection) => collection.name,
+      ),
     );
     const deletedDocuments: Record<string, number> = {};
     let totalDeleted = 0;
@@ -83,9 +83,7 @@ export class DatabaseMaintenanceService {
         deletedDocuments[collectionName] = 0;
         continue;
       }
-      const result = await database
-        .collection(collectionName)
-        .deleteMany({});
+      const result = await database.collection(collectionName).deleteMany({});
       deletedDocuments[collectionName] = result.deletedCount;
       totalDeleted += result.deletedCount;
     }
@@ -98,7 +96,8 @@ export class DatabaseMaintenanceService {
       targetType: 'DATABASE',
       metadata: {
         deletedDocuments,
-        environment: this.config.get<string>('app.environment') ?? 'development',
+        environment:
+          this.config.get<string>('app.environment') ?? 'development',
         totalDeleted,
       },
     });

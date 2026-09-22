@@ -203,6 +203,15 @@
     "importConfig": "Nhập tệp cấu hình lưu trữ",
     "resetConfig": "Khôi phục cài đặt gốc hệ thống",
     "confirmRestore": "Bạn có chắc chắn muốn khôi phục cấu hình mặc định? Hành động này sẽ ghi đè cấu hình hiện tại.",
-    "confirmReset": "CẢNH BÁO: Hành động này sẽ xóa sạch cấu hình cài đặt hệ thống. Vui lòng hết sức cẩn thận!"
+    "confirmReset": "CẢNH BÁO: Hành động này sẽ xóa sạch cấu hình cài đặt hệ thống. Vui lòng hết sức cẩn thận!",
+    "resetDatabase": "Reset database local",
+    "resetDatabaseDescription": "Xoa du lieu nghiep vu local nhung giu tai khoan staff, vai tro, quyen va cai dat he thong.",
+    "resetDatabaseTitle": "Reset database local?",
+    "resetDatabaseConfirmation": "Thao tac nay khong the hoan tac. Nhap {confirmation} de tiep tuc.",
+    "resetDatabaseConfirmationInput": "O xac nhan reset database",
+    "resetDatabaseAction": "Reset database",
+    "databaseResetSuccess": "Reset database local thanh cong",
+    "databaseResetSuccessDescription": "Da xoa {count} ban ghi nghiep vu. Trang se tai lai.",
+    "databaseResetError": "Khong the reset database local."
   }
 }
