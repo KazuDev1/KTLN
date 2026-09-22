@@ -1,6 +1,6 @@
 import React from 'react';
 import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
-import { InvestmentOrdersScreen } from '@/features/investor/components/investment-orders-screen';
+import { InvestmentOrdersScreen } from '@/features/investor/investment-orders-screen';
 import { TabScreenTransition } from '@/components/ui/tab-screen-transition';
 
 export default function OrdersRoute() {

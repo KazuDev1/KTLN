@@ -1,5 +1,8 @@
 import * as OTPAuth from 'otpauth';
-import type { SmartOtpCredentialLocalData } from './smart-otp-storage';
+import {
+  smartOtpStorage,
+  type SmartOtpCredentialLocalData,
+} from './smart-otp-storage';
 
 /** Generates the current Smart OTP from the device-only credential. */
 export function generateSmartOtp(credential: SmartOtpCredentialLocalData): string {
@@ -11,4 +14,10 @@ export function generateSmartOtp(credential: SmartOtpCredentialLocalData): strin
   });
 
   return totp.generate();
+}
+
+/** Loads the device-only credential and generates its current Smart OTP. */
+export async function generateCurrentSmartOtp(userId: string): Promise<string | null> {
+  const credential = await smartOtpStorage.getSmartOtpSecret(userId);
+  return credential ? generateSmartOtp(credential) : null;
 }

@@ -1,0 +1,52 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { SchemaTypes, Types } from 'mongoose';
+import { configureSchema, PublicDocument } from '@infra/database/schemas/base/base.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
+
+@Schema({ collection: 'auto_invest_executions', timestamps: true })
+export class AutoInvestExecution extends PublicDocument {
+  @Prop({ default: () => generateCanonicalId('autoexec'), index: true, unique: true })
+  id!: string;
+
+  @Prop({ index: true, required: true })
+  configId!: string;
+
+  @Prop({ required: true })
+  configVersion!: number;
+
+  @Prop({ index: true, required: true })
+  investorId!: string;
+
+  @Prop({ index: true, required: true })
+  loanId!: string;
+
+  @Prop({ index: true, required: true })
+  borrowerId!: string;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  amount!: Types.Decimal128;
+
+  @Prop({
+    default: 'RESERVED',
+    enum: ['RESERVED', 'PROCESSING', 'COMPLETED', 'FAILED', 'RECONCILIATION_REQUIRED'],
+    index: true,
+  })
+  status!: string;
+
+  @Prop({ default: null, index: true, type: String })
+  investmentId!: string | null;
+
+  @Prop({ index: true, required: true, unique: true })
+  idempotencyKey!: string;
+
+  @Prop({ default: null, type: String })
+  failureCode!: string | null;
+
+  @Prop({ required: true, type: Object })
+  criteriaSnapshot!: Record<string, unknown>;
+}
+
+export const AutoInvestExecutionSchema = configureSchema(
+  SchemaFactory.createForClass(AutoInvestExecution),
+);
+AutoInvestExecutionSchema.index({ configId: 1, loanId: 1 }, { unique: true });

@@ -18,6 +18,10 @@ import {
 import { BankingModule } from '@modules/banking/banking.module';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
+import {
+  AutoInvestConfig,
+  AutoInvestConfigSchema,
+} from '@modules/auto-invest/schemas/auto-invest-config.schema';
 
 @Module({
   controllers: [PaymentController, PaymentStaffController],
@@ -35,6 +39,7 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
       { name: User.name, schema: UserSchema },
       { name: Investment.name, schema: InvestmentSchema },
       { name: FinancialMovement.name, schema: FinancialMovementSchema },
+      { name: AutoInvestConfig.name, schema: AutoInvestConfigSchema },
     ]),
   ],
   providers: [InvestorRepaymentAllocationService, PaymentService],

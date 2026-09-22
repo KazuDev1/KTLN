@@ -42,8 +42,8 @@ export class InvestorAcceptance extends PublicDocument {
   @Prop({ required: true, type: Date })
   acceptedAt!: Date;
 
-  @Prop({ default: 'SMART_OTP', enum: ['SMART_OTP'], type: String })
-  verificationMethod!: 'SMART_OTP';
+  @Prop({ default: 'SMART_OTP', enum: ['SMART_OTP', 'AUTO_INVEST_MANDATE'], type: String })
+  verificationMethod!: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
 
   /** Opaque Smart OTP audit correlation only; raw OTP/secret values are never persisted. */
   @Prop({ default: null, type: String })

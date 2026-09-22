@@ -39,6 +39,23 @@ const COMMITTED_INVESTMENT_STATUSES = [
   'COMPLETED',
 ] as const;
 
+export type InvestmentFundingInput = Pick<
+  CreateInvestmentDto,
+  'amount' | 'sourceSavingsAccountId' | 'idempotencyKey'
+> &
+  Partial<
+    Pick<
+      CreateInvestmentDto,
+      'signatureData' | 'signatureMethod' | 'smartOtp' | 'transactionPin'
+    >
+  > & {
+  origin?: 'MANUAL' | 'AUTO_INVEST';
+  autoInvestConfigId?: string;
+  autoInvestExecutionId?: string;
+  mandateId?: string;
+  authorizationMethod?: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
+};
+
 @Injectable()
 export class InvestmentService {
   private readonly logger = new Logger(InvestmentService.name);
@@ -420,7 +437,7 @@ export class InvestmentService {
   async create(
     investorId: string,
     loanId: string,
-    input: CreateInvestmentDto,
+    input: InvestmentFundingInput,
     smartOtpVerificationReference?: string,
   ) {
     if (!this.financialMovements || !this.banking) {
@@ -609,7 +626,10 @@ export class InvestmentService {
     }
 
     const signatureRequired = Boolean(
-      signedOffer && this.investorAcceptances && this.contractService,
+      input.authorizationMethod !== 'AUTO_INVEST_MANDATE' &&
+        signedOffer &&
+        this.investorAcceptances &&
+        this.contractService,
     );
     if (signatureRequired && input.signatureMethod !== 'HANDWRITTEN') {
       throw new AppException(ErrorCode.SIGNATURE_METHOD_INVALID);
@@ -685,15 +705,23 @@ export class InvestmentService {
 
       const investment = new this.investments({
         amount,
+        authorizationMethod: input.authorizationMethod ?? 'SMART_OTP',
+        autoInvestConfigId: input.autoInvestConfigId ?? null,
+        autoInvestExecutionId: input.autoInvestExecutionId ?? null,
+        borrowerId: loan.borrowerId,
         contractStatus: 'ACTIVE',
         fundingIdempotencyKey: idempotencyKey,
         id: generateCanonicalId('inv'),
         investorId,
         loanId: loan.id,
+        mandateId: input.mandateId ?? null,
+        origin: input.origin ?? 'MANUAL',
         sourceSavingsAccountId,
-        // Legacy alias: the visible signature is handwritten; Smart OTP only
-        // verifies this transaction and is stored on InvestorAcceptance.
-        signatureMethod: 'HANDWRITTEN',
+        // Legacy alias; canonical verification evidence lives on InvestorAcceptance.
+        signatureMethod:
+          input.authorizationMethod === 'AUTO_INVEST_MANDATE'
+            ? 'AUTO_INVEST_MANDATE'
+            : 'HANDWRITTEN',
         signedAt: null,
         status: 'PENDING',
       });
@@ -1429,10 +1457,12 @@ export class InvestmentService {
           loanOfferHash: offer.documentHash,
           loanOfferId: offer.id,
           loanOfferVersion: offer.version,
-          verificationMethod: 'SMART_OTP',
-          // This is an opaque evidence reference, never the OTP itself.
+          verificationMethod: investment.authorizationMethod ?? 'SMART_OTP',
+              // Opaque evidence reference only; raw credentials are never persisted.
           verificationReference:
-            smartOtpVerificationReference
+            investment.authorizationMethod === 'AUTO_INVEST_MANDATE'
+              ? `auto-invest-mandate:${investment.mandateId}`
+              : smartOtpVerificationReference
               ? `smart-otp:${smartOtpVerificationReference}`
               : `smart-otp:${investment.id}`,
           signatureMethod: 'HANDWRITTEN',
@@ -1451,7 +1481,7 @@ export class InvestmentService {
       acceptance.loanOfferVersion !== offer.version ||
       acceptance.loanOfferHash !== offer.documentHash ||
       acceptance.amount.toString() !== investment.amount.toString() ||
-      acceptance.verificationMethod !== 'SMART_OTP' ||
+      acceptance.verificationMethod !== (investment.authorizationMethod ?? 'SMART_OTP') ||
       acceptance.acceptanceHash !==
         this.investorAcceptanceHash(
           investment,
