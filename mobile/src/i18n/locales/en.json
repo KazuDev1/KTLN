@@ -502,6 +502,8 @@
       "supportingDocumentsPending": "Pending",
       "supportingDocumentsRemove": "Remove",
       "supportingDocumentsRetry": "Retry document upload",
+      "supportingDocumentsNetworkFailed": "Unable to upload the file. Check your connection and try again.",
+      "supportingDocumentsStorageFailed": "Document upload failed. Please try again.",
       "loanOverview": "Loan Overview",
       "basicInfo": "Basic information",
       "loanInfoSection": "LOAN INFORMATION",
@@ -527,7 +529,7 @@
       "repaymentPreviewDisclaimer": "This is an estimated repayment schedule based on current loan information. The official schedule is established upon disbursement.",
       "alreadySubmitted": "This loan application was already submitted. Check your loan list.",
       "notDraft": "This loan application is no longer a draft. Please create a new application.",
-      "notSubmitted": "The loan application could not be submitted. Please try again.",
+      "notSubmitted": "The loan application could not be prepared for signature. Please try again.",
       "reviewApplication": "Review loan application"
     },
     "loanApplicationReview": {
@@ -553,7 +555,7 @@
       "contractPending": "Not signed",
       "contractSigned": "Signed",
       "consent": "I have read and agree to the loan application and contract terms.",
-      "signApplication": "Sign loan application",
+      "signApplication": "Review & sign application",
       "signedSuccess": "Loan application signed",
       "signedAt": "Signed at {{date}}",
       "confirmSignTitle": "Confirm loan application signature",
@@ -564,8 +566,8 @@
       "confirmSubmitTitle": "Submit loan application?",
       "confirmSubmitMessage": "Your signed application will be sent to the assessment workflow.",
       "submit": "Submit application",
-      "submittedTitle": "Application submitted",
-      "submittedMessage": "Your loan application has been submitted for assessment.",
+      "submittedTitle": "Application signed",
+      "submittedMessage": "Your signed application has moved to the assessment workflow.",
       "done": "Done",
       "documentUnavailable": "The contract document is temporarily unavailable. Please try again.",
       "viewingContract": "Opening contract…",
@@ -671,17 +673,17 @@
       "verificationWaitingMessage": "The eKYC result will appear after the verification provider responds.",
       "unverified": "Not verified",
       "goHome": "Go to home",
-      "loginToContinue": "Log in to continue"
-      ,"verifyAgain": "Verify again"
-      ,"needsVerificationAgain": "Verification required again"
-      ,"verificationExpired": "Verification expired"
-      ,"continueVerification": "Continue verification"
-      ,"verificationIncomplete": "Verification incomplete"
-      ,"notVerifiedIdentity": "Identity not verified"
-      ,"hideVerificationReminder": "Hide verification reminder"
-      ,"verificationLimitSubtitle": "Increase transaction limit to VND 500 million/month"
-      ,"startEkyc": "Start eKYC verification"
-      ,"pciSecurity": "Your information is encrypted and protected according to PCI DSS standards.",
+      "loginToContinue": "Log in to continue",
+      "verifyAgain": "Verify again",
+      "needsVerificationAgain": "Verification required again",
+      "verificationExpired": "Verification expired",
+      "continueVerification": "Continue verification",
+      "verificationIncomplete": "Verification incomplete",
+      "notVerifiedIdentity": "Identity not verified",
+      "hideVerificationReminder": "Hide verification reminder",
+      "verificationLimitSubtitle": "Increase transaction limit to VND 500 million/month",
+      "startEkyc": "Start eKYC verification",
+      "pciSecurity": "Your information is encrypted and protected according to PCI DSS standards.",
       "financeAvailableAfterEkyc": "This financial feature will be available after eKYC approval.",
       "invalidCredentials": "Incorrect phone number or password",
       "inactiveUser": "This account is currently locked",
@@ -762,19 +764,19 @@
       "availableAfterApproval": "This financial feature will be available after eKYC approval.",
       "verifyNow": "Verify now",
       "later": "Later",
-      "retry": "Retry"
-      ,"identityEkycDescription": "Electronic identity verification protects your account and increases your transaction limit. It takes about {{minutes}} minutes."
-      ,"startEkycVerification": "Start eKYC verification"
-      ,"pciDssNote": "Your information is encrypted and protected according to PCI DSS standards."
-      ,"preparingFront": "Preparing the front citizen ID capture screen"
-      ,"preparingBack": "Preparing the back citizen ID capture screen"
-      ,"documentStepFront": "Step 1/3: Capture or upload the front of your citizen ID"
-      ,"documentStepBack": "Step 2/3: Capture or upload the back of your citizen ID"
-      ,"documentInfoFront": "Front document information"
-      ,"documentInfoBack": "Back document information"
-      ,"documentProcessError": "Unable to process the document image. Please try again."
-      ,"documentExtractionError": "Unable to extract information from the citizen ID. Please retake a clearer photo."
-      ,"reextractError": "Automatic re-extraction failed. Please retake a clear citizen ID photo.",
+      "retry": "Retry",
+      "identityEkycDescription": "Electronic identity verification protects your account and increases your transaction limit. It takes about {{minutes}} minutes.",
+      "startEkycVerification": "Start eKYC verification",
+      "pciDssNote": "Your information is encrypted and protected according to PCI DSS standards.",
+      "preparingFront": "Preparing the front citizen ID capture screen",
+      "preparingBack": "Preparing the back citizen ID capture screen",
+      "documentStepFront": "Step 1/3: Capture or upload the front of your citizen ID",
+      "documentStepBack": "Step 2/3: Capture or upload the back of your citizen ID",
+      "documentInfoFront": "Front document information",
+      "documentInfoBack": "Back document information",
+      "documentProcessError": "Unable to process the document image. Please try again.",
+      "documentExtractionError": "Unable to extract information from the citizen ID. Please retake a clearer photo.",
+      "reextractError": "Automatic re-extraction failed. Please retake a clear citizen ID photo.",
       "reviewSubtitle": "Review the verified information.",
       "reviewTitle": "Confirm information",
       "extractedInfo": "eKYC extracted information",
@@ -820,11 +822,11 @@
       "startAgain": "Start verification again",
       "verificationFailed": "Verification failed",
       "noResult": "No result yet",
-      "needsVerificationAgain": "Verification required again"
-      ,"gender": "Gender"
-      ,"nationality": "Nationality"
-      ,"vietnam": "Vietnam"
-      ,"citizenIdShort": "Citizen ID",
+      "needsVerificationAgain": "Verification required again",
+      "gender": "Gender",
+      "nationality": "Nationality",
+      "vietnam": "Vietnam",
+      "citizenIdShort": "Citizen ID",
       "issueDate": "Issue date",
       "issuePlace": "Issue place",
       "faceStep": "Step 3/3: Place your face inside the frame for verification.",
@@ -853,47 +855,47 @@
       "retryVerification": "Try verification again",
       "verificationExpiredTitle": "Verification required again",
       "verificationExpiredMessage": "The previous verification is no longer valid.",
-      "startAgain": "Start verification again"
-      ,"invalidCredentials": "Incorrect phone number or password"
-      ,"inactiveUser": "This account is currently locked"
-      ,"serverConnection": "Unable to connect to the server"
-      ,"requestTimeout": "Connection timed out, please try again later"
-      ,"loginFailed": "Login failed, please try again"
-      ,"biometricLoginFailed": "Unable to log in with biometrics."
-      ,"welcomeBack": "Welcome back!"
-      ,"phoneNumber": "Phone number"
-      ,"password": "Password"
-      ,"passwordPlaceholder": "Enter password"
-      ,"rememberLogin": "Remember me"
-      ,"forgotPassword": "Forgot password?"
-      ,"login": "Log in"
-      ,"or": "Or"
-      ,"noAccount": "Don't have an account? "
-      ,"registerNow": "Register now"
-      ,"designedBy": "Designed and developed by"
-      ,"showPassword": "Show password"
-      ,"hidePassword": "Hide password"
-      ,"biometricLogin": "Log in with fingerprint"
-      ,"sessionExpiredMessage": "The verification information is no longer valid or has ended. Please go back to start again."
-      ,"back": "Back"
-      ,"newOtpSent": "A new verification code has been sent."
-      ,"phoneNotRegistered": "This phone number is not registered. Please register first."
-      ,"registrationCompleting": "Completing your account registration…"
-      ,"loginCompleting": "Logging you in…"
-      ,"phoneVerification": "Phone number verification"
-      ,"stepTwoOfTwo": "Step 2/2"
-      ,"otpSentSms": "A 6-digit verification code was sent by SMS to"
-      ,"otpValidity": "Verification code validity"
-      ,"resendPrompt": "Didn't receive the code? "
-      ,"resendOtp": "Resend OTP"
-      ,"editPhone": "Edit phone number"
-      ,"requestFailed": "Unable to process the request. Please try again."
-      ,"unregisteredPhone": "This phone number is not registered."
-      ,"invalidOtp": "Incorrect OTP."
-      ,"invalidInfo": "Invalid information."
-      ,"recoveryAccount": "Account recovery"
-      ,"stepOneOfTwo": "Step 1/2"
-      ,"recoveryDescription": "Enter your registered phone number and verify the OTP to set a new password.",
+      "startAgain": "Start verification again",
+      "invalidCredentials": "Incorrect phone number or password",
+      "inactiveUser": "This account is currently locked",
+      "serverConnection": "Unable to connect to the server",
+      "requestTimeout": "Connection timed out, please try again later",
+      "loginFailed": "Login failed, please try again",
+      "biometricLoginFailed": "Unable to log in with biometrics.",
+      "welcomeBack": "Welcome back!",
+      "phoneNumber": "Phone number",
+      "password": "Password",
+      "passwordPlaceholder": "Enter password",
+      "rememberLogin": "Remember me",
+      "forgotPassword": "Forgot password?",
+      "login": "Log in",
+      "or": "Or",
+      "noAccount": "Don't have an account? ",
+      "registerNow": "Register now",
+      "designedBy": "Designed and developed by",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "biometricLogin": "Log in with fingerprint",
+      "sessionExpiredMessage": "The verification information is no longer valid or has ended. Please go back to start again.",
+      "back": "Back",
+      "newOtpSent": "A new verification code has been sent.",
+      "phoneNotRegistered": "This phone number is not registered. Please register first.",
+      "registrationCompleting": "Completing your account registration…",
+      "loginCompleting": "Logging you in…",
+      "phoneVerification": "Phone number verification",
+      "stepTwoOfTwo": "Step 2/2",
+      "otpSentSms": "A 6-digit verification code was sent by SMS to",
+      "otpValidity": "Verification code validity",
+      "resendPrompt": "Didn't receive the code? ",
+      "resendOtp": "Resend OTP",
+      "editPhone": "Edit phone number",
+      "requestFailed": "Unable to process the request. Please try again.",
+      "unregisteredPhone": "This phone number is not registered.",
+      "invalidOtp": "Incorrect OTP.",
+      "invalidInfo": "Invalid information.",
+      "recoveryAccount": "Account recovery",
+      "stepOneOfTwo": "Step 1/2",
+      "recoveryDescription": "Enter your registered phone number and verify the OTP to set a new password.",
       "registeredPhone": "Registered phone number",
       "sentCountdown": "Sent ({{seconds}}s)",
       "otpSend": "Send OTP",
@@ -912,12 +914,12 @@
       "newPasswordPlaceholder": "Create password (at least 12 characters)",
       "confirmNewPassword": "Confirm new password",
       "confirmPasswordPlaceholder": "Re-enter new password",
-      "confirmPasswordChange": "Confirm password change"
-      ,"verificationFailed": "Verification failed"
-      ,"noResult": "No result yet"
-      ,"needsVerificationAgain": "Verification required again"
-      ,"issueDate": "Issue date"
-      ,"issuePlace": "Issue place"
+      "confirmPasswordChange": "Confirm password change",
+      "verificationFailed": "Verification failed",
+      "noResult": "No result yet",
+      "needsVerificationAgain": "Verification required again",
+      "issueDate": "Issue date",
+      "issuePlace": "Issue place"
     },
     "investor": {
       "amountTitle": "Investment amount",
@@ -1054,6 +1056,18 @@
       "forgotPinMessage": "Please contact support or go to account settings to reset your PIN.",
       "forgotPin": "Forgot PIN?",
       "pinGuide": "Enter your 6-digit PIN to authorize the transaction",
+      "pinVerifying": "Verifying PIN and preparing Smart OTP...",
+      "smartOtpNotActive": "Smart OTP is not active. Please re-activate in Security settings.",
+      "smartOtpCredentialMissing": "Smart OTP credential not found on device. Please re-activate.",
+      "smartOtpGenerationFailed": "Unable to generate Smart OTP on device. Please re-activate.",
+      "smartOtpUnavailableTitle": "Smart OTP not ready",
+      "smartOtpReactivate": "Re-activate",
+      "signatureTitle": "Sign investment participation",
+      "signatureSubtitle": "Please sign before PIN and Smart OTP verification.",
+      "signaturePlaceholder": "Draw signature in this area",
+      "signatureContinue": "Continue to PIN",
+      "signatureRequired": "Please sign before continuing.",
+      "signatureCaptureFailed": "Unable to capture signature. Please try again.",
       "otpHeader": "Smart OTP verification",
       "otpHeaderSubtitle": "Confirm {{amount}} investment in the loan",
       "otpAction": "Confirm investment",
@@ -1237,7 +1251,7 @@
       "settlementDate": "Settlement date:",
       "retry": "Retry",
       "backToList": "Back to list",
-      "continueApplication": "Continue application confirmation",
+      "continueApplication": "Review & sign application",
       "repaymentSchedule": "Repayment schedule",
       "pay": "Pay",
       "settledSuccess": "Loan settled successfully",
@@ -1248,6 +1262,7 @@
       "sortLoans": "Sort loans",
       "statuses": {
         "DRAFT": "Draft",
+        "PENDING_SIGNATURE": "Waiting for signature",
         "SUBMITTED": "Submitted",
         "CREDIT_ASSESSMENT": "Assessing",
         "APPROVED": "Approved",

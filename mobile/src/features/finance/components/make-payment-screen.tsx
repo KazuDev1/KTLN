@@ -1,24 +1,61 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Keyboard,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  AlertCircle,
+  Calendar,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  LockKeyhole,
+  ReceiptText,
+  RefreshCw,
+  ShieldCheck,
+  X,
+} from 'lucide-react-native';
 
-import { AppButton } from '@/components/ui/app-button';
-import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
-import { AppScreen, InfoCard } from '@/components/finance/finance-ui';
+import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
   apiErrorMessage,
   financeApi,
-  financeConstraints,
+  type ApiLoanDetail,
+  type ApiOfficialRepaymentInstallment,
+  type ApiOfficialRepaymentSchedule,
 } from '@/features/finance/api/finance.api';
+import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import { useAppTheme } from '@/theme/theme-provider';
+import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n/i18n-provider';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { accountSecurityApi } from '@/features/auth/api/account-security.api';
+import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
+import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 
 function generateSecureUuid() {
-  const secureCrypto = (globalThis as {
-    crypto?: { getRandomValues?: (values: Uint8Array) => Uint8Array };
-  }).crypto;
+  const secureCrypto = (globalThis as { crypto?: { getRandomValues?: (values: Uint8Array) => Uint8Array } }).crypto;
   if (!secureCrypto?.getRandomValues) {
-    throw new Error('Thiết bị không hỗ trợ bộ sinh số ngẫu nhiên an toàn.');
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
   }
-
   const bytes = secureCrypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -26,109 +63,1307 @@ function generateSecureUuid() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+function getStatusConfig(status?: ApiOfficialRepaymentInstallment['status'], isDark = false) {
+  switch (status) {
+    case 'PAID':
+      return {
+        label: 'Đã thanh toán',
+        color: '#10B981',
+        bg: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
+        border: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+      };
+    case 'OVERDUE':
+      return {
+        label: 'Quá hạn',
+        color: '#EF4444',
+        bg: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
+        border: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECACA',
+      };
+    case 'DUE':
+      return {
+        label: 'Đến hạn',
+        color: '#F59E0B',
+        bg: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
+        border: isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+      };
+    case 'PENDING':
+    default:
+      return {
+        label: 'Trong hạn',
+        color: isDark ? '#94A3B8' : '#64748B',
+        bg: isDark ? 'rgba(148, 163, 184, 0.1)' : '#F1F5F9',
+        border: isDark ? 'rgba(148, 163, 184, 0.25)' : '#E2E8F0',
+      };
+  }
+}
+
 export function MakePaymentScreen() {
   const router = useRouter();
+  const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const { locale, t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const userId = useAuthStore((state) => state.currentUser?.id);
+
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
-  
   const idempotencyKeyRef = useRef<{ intent: string; key: string } | null>(null);
-  
-  const [amount, setAmount] = useState('');
-  const [transactionPin, setTransactionPin] = useState('');
-  const [smartOtp, setSmartOtp] = useState('');
-  const [message, setMessage] = useState<string>();
+
+  // Data states
+  const [schedule, setSchedule] = useState<ApiOfficialRepaymentSchedule | null>(null);
+  const [loanDetail, setLoanDetail] = useState<ApiLoanDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const generationRef = useRef(0);
+
+  // Verification & modal states
+  const [pin, setPin] = useState('');
+  const [pinModalVisible, setPinModalVisible] = useState(false);
+  const [pinVerifying, setPinVerifying] = useState(false);
+  const pinInputRef = useRef<TextInput>(null);
+
+  const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
+  const [modalErrorMessage, setModalErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [successModalVisible, setSuccessModalVisible] = useState(false);
+  const [lastPaymentResult, setLastPaymentResult] = useState<{
+    installmentNumber: number;
+    amountPaid: number;
+  } | null>(null);
 
-  async function submit() {
-    if (!/^\d{6}$/.test(transactionPin)) {
-      setMessage('Nhập mã PIN giao dịch gồm 6 chữ số.');
+  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
+
+  const handleBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else if (loanId) {
+      router.push(`/loans/${loanId}`);
+    } else {
+      router.push('/(app)/(tabs)/loans');
+    }
+  }, [router, loanId]);
+
+  // Keyboard height listener
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      const height = e?.endCoordinates?.height ?? 0;
+      if (height > 0) setKeyboardHeight(height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  // Auto-focus PIN input when PIN modal opens
+  useEffect(() => {
+    if (pinModalVisible) {
+      const t0 = setTimeout(() => pinInputRef.current?.focus(), 80);
+      const t1 = setTimeout(() => pinInputRef.current?.focus(), 250);
+      return () => {
+        clearTimeout(t0);
+        clearTimeout(t1);
+      };
+    }
+  }, [pinModalVisible]);
+
+  // Load schedule and loan metadata
+  const fetchData = useCallback(async () => {
+    if (!loanId) {
+      setError(new Error('LOAN_ID_REQUIRED'));
+      setLoading(false);
       return;
     }
-    if (!/^\d{6}$/.test(smartOtp)) {
-      setMessage('Nhập Smart OTP gồm 6 chữ số.');
-      return;
-    }
+    const gen = ++generationRef.current;
+    setLoading(true);
+    setError(null);
 
-    const numericAmount = Number(amount.replace(/[^0-9.]/g, ''));
-    if (!loanId || !Number.isFinite(numericAmount) || numericAmount < financeConstraints.repaymentMinimum) {
-      setMessage('Vui lòng nhập số tiền thanh toán hợp lệ từ 1 VNĐ.');
-      return;
-    }
-
-    const intent = `${loanId}:${numericAmount}`;
-    let idempotencyKey: string;
     try {
+      const [schedData, detailData] = await Promise.all([
+        financeApi.officialSchedule(loanId),
+        financeApi.borrowerLoanDetail(loanId).catch(() => null),
+      ]);
+      if (gen !== generationRef.current) return;
+      setSchedule(schedData);
+      if (detailData) setLoanDetail(detailData);
+    } catch (err) {
+      if (gen === generationRef.current) {
+        setError(err);
+      }
+    } finally {
+      if (gen === generationRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [loanId]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
+
+  const installment = schedule?.nextInstallment;
+  const loanCode =
+    loanDetail?.referenceCode ||
+    (schedule?.loanId ? `#${schedule.loanId.slice(-4).toUpperCase()}` : '#0000');
+
+  const currentInstallmentIndex = useMemo(() => {
+    if (!schedule?.installments || !installment) return -1;
+    return schedule.installments.findIndex(
+      (item) => item.installmentNumber === installment.installmentNumber,
+    );
+  }, [schedule?.installments, installment]);
+
+  const startDate = useMemo(() => {
+    if (!installment) return null;
+    // Kỳ 2 trở đi: Lấy ngày đến hạn của kỳ liền trước
+    if (currentInstallmentIndex > 0) {
+      const prev = schedule?.installments?.[currentInstallmentIndex - 1];
+      if (prev?.dueDate) return prev.dueDate;
+    }
+    // Kỳ 1: Lấy chính ngày vay (ngày tạo hồ sơ vay) của khoản vay
+    if (loanDetail?.createdAt) return loanDetail.createdAt;
+    if (loanDetail?.actualDisbursementDate) return loanDetail.actualDisbursementDate;
+    if (loanDetail?.expectedDisbursementDate) return loanDetail.expectedDisbursementDate;
+    return null;
+  }, [installment, currentInstallmentIndex, schedule?.installments, loanDetail]);
+
+  // STEP 1: Open PIN Modal when user clicks "Xác nhận thanh toán"
+  const handleOpenPinModal = () => {
+    if (!installment || installment.remainingTotal <= 0) return;
+    setPin('');
+    setModalErrorMessage(null);
+    setPinModalVisible(true);
+  };
+
+  const handleClosePinModal = () => {
+    if (pinVerifying) return;
+    Keyboard.dismiss();
+    setPinModalVisible(false);
+    setPin('');
+    setModalErrorMessage(null);
+    setKeyboardHeight(0);
+  };
+
+  // STEP 2: Verify PIN, generate Smart OTP locally, and submit repayment.
+  const proceedToOtpAfterPin = async (pinValue: string) => {
+    if (pinVerifying || submitting || !loanId || !installment) return;
+
+    setPinVerifying(true);
+    setSubmitting(true);
+    setModalErrorMessage(null);
+    let smartOtpSetupMessage: string | null = null;
+
+    try {
+      await accountSecurityApi.verifyTransactionPin(pinValue);
+
+      if (!userId) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
+        throw new Error(smartOtpSetupMessage);
+      }
+
+      const securityStatus = await accountSecurityApi.getStatus();
+      if (!securityStatus.smartOtpEnabled) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpNotActive');
+        throw new Error(smartOtpSetupMessage);
+      }
+
+      const credential = await smartOtpStorage.getSmartOtpSecret(userId);
+      if (!credential) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
+        throw new Error(smartOtpSetupMessage);
+      }
+
+      let currentOtp: string;
+      try {
+        currentOtp = generateSmartOtp(credential);
+      } catch {
+        smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
+        throw new Error(smartOtpSetupMessage);
+      }
+      if (!/^\d{6}$/.test(currentOtp)) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
+        throw new Error(smartOtpSetupMessage);
+      }
+
+      const intent = `${loanId}:${installment.installmentNumber}`;
       if (idempotencyKeyRef.current?.intent !== intent) {
         idempotencyKeyRef.current = { intent, key: generateSecureUuid() };
       }
-      idempotencyKey = idempotencyKeyRef.current.key;
-    } catch (reason) {
-      setMessage(apiErrorMessage(reason));
-      return;
-    }
-    
-    setSubmitting(true); 
-    setMessage('Đang kiểm tra trạng thái giao dịch...');
-    
-    try { 
+
       await financeApi.requestRepayment(
         loanId,
-        numericAmount,
-        transactionPin,
-        smartOtp,
-        idempotencyKey,
-      ); 
-      setMessage('Thanh toán thành công.');
-      // Refresh after payment success by navigating back which triggers a remount or using router.replace
-      setTimeout(() => {
-        router.back();
-      }, 1500);
-    } catch (reason) { 
-      setMessage(apiErrorMessage(reason)); 
-    } finally { 
-      setSubmitting(false); 
+        installment.installmentNumber,
+        pinValue,
+        currentOtp,
+        idempotencyKeyRef.current.key,
+      );
+
+      Keyboard.dismiss();
+      setPinModalVisible(false);
+      setKeyboardHeight(0);
+      setPin('');
+      setLastPaymentResult({
+        installmentNumber: installment.installmentNumber,
+        amountPaid: installment.remainingTotal,
+      });
+      setSuccessModalVisible(true);
+    } catch (error) {
+      setPin('');
+      setModalErrorMessage(apiErrorMessage(error) || 'Transaction PIN không chính xác.');
+      if (smartOtpSetupMessage) {
+        setModalErrorMessage(smartOtpSetupMessage);
+        Alert.alert(
+          'Smart OTP chưa sẵn sàng',
+          smartOtpSetupMessage,
+          [
+            { text: 'Để sau', style: 'cancel' },
+            {
+              text: 'Kích hoạt lại',
+              onPress: () => {
+                setPinModalVisible(false);
+                setKeyboardHeight(0);
+                router.push('/settings/smart-otp');
+              },
+            },
+          ],
+        );
+      }
+    } finally {
+      setPinVerifying(false);
+      setSubmitting(false);
     }
+  };
+
+  const handlePinChange = (val: string) => {
+    const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
+    setPin(cleaned);
+    if (cleaned.length < 6) setModalErrorMessage(null);
+    if (cleaned.length === 6) {
+      Keyboard.dismiss();
+      void proceedToOtpAfterPin(cleaned);
+    }
+  };
+
+
+  const handleFinishSuccess = () => {
+    setSuccessModalVisible(false);
+    if (loanId) {
+      router.replace(`/loans/${loanId}`);
+    } else {
+      router.back();
+    }
+  };
+
+  // ==================== LOADING STATE ====================
+  if (loading && !schedule) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <GradientHeader
+          onBack={handleBack}
+          subtitle="Đang chuẩn bị dữ liệu kỳ thanh toán..."
+          title="Thanh toán khoản vay"
+        />
+        <View style={styles.centerContainer}>
+          <IosSpokesSpinner color={theme.primary} size={36} />
+          <AppText color="mutedForeground" style={{ marginTop: 12, fontSize: 12 }}>
+            Đang đồng bộ lịch Fineract Core Banking...
+          </AppText>
+        </View>
+      </View>
+    );
   }
 
-  return (
-    <AppScreen backHref={`/loans/${loanId}`} title="Thanh toán khoản vay">
-      <InfoCard>
-        <AppText style={{ marginBottom: 16 }}>Mã khoản vay: {loanId}</AppText>
-        <AppInput 
-          keyboardType="numeric" 
-          label="Số tiền thanh toán" 
-          onChangeText={setAmount} 
-          value={amount} 
+  // ==================== ERROR STATE ====================
+  if (error && !schedule) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <GradientHeader
+          onBack={handleBack}
+          subtitle="Sự cố kết nối Core Banking"
+          title="Thanh toán khoản vay"
         />
-        <AppInput 
-          keyboardType="number-pad" 
-          label="Mã PIN giao dịch" 
-          maxLength={6} 
-          onChangeText={setTransactionPin} 
-          placeholder="Nhập 6 chữ số" 
-          secureTextEntry
-          value={transactionPin} 
-        />
-        <AppInput 
-          keyboardType="number-pad" 
-          label="Smart OTP" 
-          maxLength={6} 
-          onChangeText={setSmartOtp} 
-          placeholder="Nhập 6 chữ số" 
-          value={smartOtp} 
-        />
-        {message ? (
-          <AppText color="mutedForeground" variant="caption" style={{ marginBottom: 16 }}>
-            {message}
+        <View style={styles.centerContainer}>
+          <AlertCircle color={theme.destructive} size={36} />
+          <AppText style={{ fontSize: 13.5, fontWeight: '700', marginTop: 12 }}>
+            Không thể tải thông tin thanh toán
           </AppText>
-        ) : null}
-        <AppButton 
-          disabled={submitting} 
-          loading={submitting} 
-          onPress={() => void submit()}
+          <AppText
+            color="mutedForeground"
+            style={{ marginTop: 4, textAlign: 'center', paddingHorizontal: 32, fontSize: 11 }}
+          >
+            {apiErrorMessage(error)}
+          </AppText>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => void fetchData()}
+            style={[styles.retryBtn, { backgroundColor: theme.primary }]}
+          >
+            <RefreshCw color="#FFFFFF" size={13} />
+            <AppText style={styles.retryBtnText}>Thử lại</AppText>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  // ==================== ALL PAID / COMPLETED STATE ====================
+  if (!schedule || !installment || installment.remainingTotal <= 0) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <GradientHeader
+          onBack={handleBack}
+          subtitle={`Mã ${loanCode} • Lịch Fineract`}
+          title="Thanh toán khoản vay"
+        />
+        <View style={styles.centerContainer}>
+          <View
+            style={[
+              styles.completedCircle,
+              {
+                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
+                borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+              },
+            ]}
+          >
+            <CheckCircle2 color="#10B981" size={42} />
+          </View>
+          <AppText style={{ fontSize: 15, fontWeight: '700', marginTop: 16 }}>
+            Khoản vay đã hoàn tất
+          </AppText>
+          <AppText
+            color="mutedForeground"
+            style={{ marginTop: 6, textAlign: 'center', paddingHorizontal: 36, fontSize: 11.5, lineHeight: 16 }}
+          >
+            Khoản vay hiện không còn kỳ nào cần thanh toán. Cảm ơn bạn đã luôn thực hiện nghĩa vụ đúng hạn!
+          </AppText>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleBack}
+            style={[styles.retryBtn, { backgroundColor: theme.primary, marginTop: 20 }]}
+          >
+            <AppText style={styles.retryBtnText}>Quay lại chi tiết</AppText>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const statusConfig = getStatusConfig(installment.status, isDark);
+  const principalAmount = installment.principalDue - installment.principalPaid;
+  const interestAmount = installment.interestDue - installment.interestPaid;
+  const feePenaltyAmount =
+    installment.feesDue -
+    installment.feesPaid +
+    (installment.penaltyDue - installment.penaltyPaid);
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+
+      {/* Header chuẩn LENDMATE */}
+      <GradientHeader
+        onBack={handleBack}
+        subtitle={`Mã ${loanCode} • Kỳ ${installment.installmentNumber}/${schedule.numberOfRepayments}`}
+        title="Thanh toán khoản vay"
+      />
+
+      <View style={{ flex: 1 }}>
+        <View style={styles.contentWrap}>
+          {/* ==================== PHẦN 1: HERO OVERVIEW BANNER (CARD VÀNG AMBER) ==================== */}
+          <View
+            style={[
+              styles.heroBanner,
+              {
+                backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : '#FEF3C7',
+                borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : '#FDE68A',
+              },
+            ]}
+          >
+            <View style={styles.heroTopRow}>
+              <View style={styles.heroHeaderLeft}>
+                <View
+                  style={[
+                    styles.iconSquare,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(240, 167, 56, 0.22)'
+                        : 'rgba(217, 119, 6, 0.14)',
+                    },
+                  ]}
+                >
+                  <ReceiptText color={theme.primary} size={13} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                    SỐ TIỀN THANH TOÁN KỲ NÀY
+                  </AppText>
+                  <AppText numberOfLines={1} style={[styles.heroSub, { color: theme.foreground }]}>
+                    {loanDetail?.loanProductName || 'Khoản vay trả góp P2P'}
+                  </AppText>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.statusBadge,
+                  {
+                    backgroundColor: statusConfig.bg,
+                    borderColor: statusConfig.border,
+                  },
+                ]}
+              >
+                <AppText style={[styles.statusBadgeText, { color: statusConfig.color }]}>
+                  {statusConfig.label}
+                </AppText>
+              </View>
+            </View>
+
+            {/* Big Amount */}
+            <View style={styles.amountDisplaySection}>
+              <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
+                {formatVnd(installment.remainingTotal, locale)}
+              </AppText>
+              <View style={styles.coreTagRow}>
+                <ShieldCheck color="#10B981" size={11} />
+                <AppText style={styles.coreTagText}>
+                  Xác lập từ hệ thống Core Banking Fineract
+                </AppText>
+              </View>
+            </View>
+
+            {/* Mini KPI metrics strip */}
+            <View
+              style={[
+                styles.metricsStrip,
+                {
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 255, 255, 0.65)',
+                  borderColor: dividerColor,
+                },
+              ]}
+            >
+              <View style={styles.metricCol}>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                  GỐC KỲ NÀY
+                </AppText>
+                <AppText style={[styles.metricVal, { color: theme.foreground }]}>
+                  {formatVnd(principalAmount, locale)}
+                </AppText>
+              </View>
+
+              <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
+
+              <View style={[styles.metricCol, { alignItems: 'center' }]}>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                  LÃI KỲ NÀY
+                </AppText>
+                <AppText style={[styles.metricVal, { color: '#10B981' }]}>
+                  {formatVnd(interestAmount, locale)}
+                </AppText>
+              </View>
+
+              <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
+
+              <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                  PHÍ / PHẠT
+                </AppText>
+                <AppText
+                  style={[
+                    styles.metricVal,
+                    { color: feePenaltyAmount > 0 ? '#EF4444' : theme.foreground },
+                  ]}
+                >
+                  {formatVnd(feePenaltyAmount, locale)}
+                </AppText>
+              </View>
+            </View>
+          </View>
+
+          {/* ==================== PHẦN 2: CHI TIẾT NGHĨA VỤ KỲ NÀY ==================== */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionHeaderLeft}>
+                <View
+                  style={[
+                    styles.iconSquare,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(59, 130, 246, 0.12)'
+                        : 'rgba(37, 99, 235, 0.10)',
+                    },
+                  ]}
+                >
+                  <CalendarClock color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                    Chi tiết kỳ thanh toán #{installment.installmentNumber}
+                  </AppText>
+                  <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
+                    Bảng kê phân bổ gốc, lãi và hạn nộp Fineract
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.cardBox,
+                {
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#FFFFFF',
+                  borderColor: dividerColor,
+                },
+              ]}
+            >
+              <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                  Mã hồ sơ:
+                </AppText>
+                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                  {loanCode}
+                </AppText>
+              </View>
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                  Phương thức:
+                </AppText>
+                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                  {schedule.repaymentType === 'BULLET'
+                    ? 'Thanh toán 1 lần (Bullet)'
+                    : 'Trả góp định kỳ (Amortized)'}
+                </AppText>
+              </View>
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                  Ngày bắt đầu:
+                </AppText>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Calendar color={theme.mutedForeground} size={11} />
+                  <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                    {startDate ? formatLocaleDate(startDate, locale) : '—'}
+                  </AppText>
+                </View>
+              </View>
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                  Ngày đến hạn:
+                </AppText>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Clock color={theme.primary} size={11} />
+                  <AppText style={[styles.detailVal, { color: theme.primary, fontWeight: '700' }]}>
+                    {installment.dueDate ? formatLocaleDate(installment.dueDate, locale) : '—'}
+                  </AppText>
+                </View>
+              </View>
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                  Tiền gốc kỳ này:
+                </AppText>
+                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                  {formatVnd(principalAmount, locale)}
+                </AppText>
+              </View>
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                  Tiền lãi kỳ này:
+                </AppText>
+                <AppText style={[styles.detailVal, { color: '#10B981' }]}>
+                  {formatVnd(interestAmount, locale)}
+                </AppText>
+              </View>
+
+              {feePenaltyAmount > 0 ? (
+                <>
+                  <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                  <View style={styles.detailRow}>
+                    <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                      Phí / phạt phát sinh:
+                    </AppText>
+                    <AppText style={[styles.detailVal, { color: '#EF4444' }]}>
+                      {formatVnd(feePenaltyAmount, locale)}
+                    </AppText>
+                  </View>
+                </>
+              ) : null}
+
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+              <View style={[styles.detailRow, { paddingTop: 4, paddingBottom: 2 }]}>
+                <AppText style={[styles.detailKey, { color: theme.foreground, fontWeight: '700' }]}>
+                  Tổng thanh toán:
+                </AppText>
+                <AppText style={[styles.detailVal, { color: theme.primary, fontSize: 13, fontWeight: '800' }]}>
+                  {formatVnd(installment.remainingTotal, locale)}
+                </AppText>
+              </View>
+            </View>
+          </View>
+
+          {/* Ghi chú an toàn bảo mật */}
+          <View
+            style={[
+              styles.securityNote,
+              {
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#F8FAFC',
+                borderColor: dividerColor,
+              },
+            ]}
+          >
+            <ShieldCheck color={theme.primary} size={13} />
+            <AppText style={[styles.securityNoteText, { color: theme.mutedForeground }]}>
+              Bảo mật 2 lớp qua mã PIN giao dịch & Smart OTP Core Banking Fineract.
+            </AppText>
+          </View>
+
+          {/* Nút Xác nhận thanh toán */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            disabled={submitting}
+            onPress={handleOpenPinModal}
+            style={[
+              styles.submitActionBtn,
+              {
+                backgroundColor: theme.primary,
+                opacity: submitting ? 0.6 : 1,
+              },
+            ]}
+          >
+            <CheckCircle2 color="#FFFFFF" size={18} />
+            <AppText style={styles.submitBtnText}>Xác nhận thanh toán</AppText>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* ==================== MODAL 1: NHẬP MÃ PIN GIAO DỊCH ==================== */}
+      <Modal
+        animationType="slide"
+        navigationBarTranslucent
+        onRequestClose={handleClosePinModal}
+        statusBarTranslucent
+        transparent
+        visible={pinModalVisible}
+      >
+        <View
+          style={[
+            styles.pinModalBackdrop,
+            { paddingBottom: keyboardHeight > 0 ? keyboardHeight : Math.max(insets.bottom, 16) },
+          ]}
         >
-          Xác nhận thanh toán
-        </AppButton>
-      </InfoCard>
-    </AppScreen>
+          <Pressable onPress={handleClosePinModal} style={StyleSheet.absoluteFill} />
+
+          <View
+            style={[
+              styles.pinSheetCard,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: dividerColor,
+              },
+            ]}
+          >
+            {/* Sheet Handle */}
+            <View style={styles.sheetHandleWrap}>
+              <View style={[styles.sheetHandle, { backgroundColor: isDark ? '#475569' : '#CBD5E1' }]} />
+            </View>
+
+            <View style={styles.sheetTitleRow}>
+              <View style={{ width: 28 }} />
+              <AppText style={[styles.sheetTitle, { color: theme.foreground }]}>
+                Mã PIN giao dịch
+              </AppText>
+              <TouchableOpacity hitSlop={10} onPress={handleClosePinModal} style={styles.closeBtn}>
+                <X color={theme.mutedForeground} size={20} />
+              </TouchableOpacity>
+            </View>
+
+            <AppText style={[styles.sheetSubtitle, { color: theme.mutedForeground }]}>
+              Nhập mã PIN 6 chữ số để xác thực thanh toán kỳ {installment.installmentNumber}
+            </AppText>
+
+            <View style={styles.pinShieldWrap}>
+              <View
+                style={[
+                  styles.pinShieldIconBox,
+                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : '#F1F5F9' },
+                ]}
+              >
+                <LockKeyhole color={theme.foreground} size={22} />
+              </View>
+            </View>
+
+            {/* 6-box PIN digit representation */}
+            <View style={styles.pinBoxesContainer}>
+              <View pointerEvents="none" style={styles.pinBoxesRow}>
+                {[0, 1, 2, 3, 4, 5].map((index) => {
+                  const char = pin[index];
+                  const isFocused = pin.length === index;
+                  return (
+                    <View
+                      key={index}
+                      style={[
+                        styles.pinBox,
+                        {
+                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                          borderColor: isFocused
+                            ? theme.primary
+                            : char
+                            ? '#10B981'
+                            : dividerColor,
+                        },
+                      ]}
+                    >
+                      {char ? (
+                        <View style={[styles.pinDot, { backgroundColor: theme.foreground }]} />
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+
+              {/* Native hidden overlay input */}
+              <TextInput
+                autoFocus
+                caretHidden
+                editable={!pinVerifying}
+                inputMode="numeric"
+                keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'numeric'}
+                maxLength={6}
+                onChangeText={handlePinChange}
+                ref={pinInputRef}
+                showSoftInputOnFocus
+                style={styles.realOverlayInput}
+                value={pin}
+              />
+            </View>
+
+            {pinVerifying ? (
+              <View style={styles.verifyingRow}>
+                <IosSpokesSpinner color={theme.primary} size={15} />
+                <AppText style={[styles.verifyingText, { color: theme.primary }]}>
+                  Đang xác thực PIN và Smart OTP...
+                </AppText>
+              </View>
+            ) : null}
+
+            {modalErrorMessage ? (
+              <AppText color="destructive" style={styles.pinErrorText}>
+                {modalErrorMessage}
+              </AppText>
+            ) : (
+              <AppText style={[styles.pinGuideText, { color: theme.mutedForeground }]}>
+                Mã PIN gồm 6 số được thiết lập trong cài đặt bảo mật tài khoản.
+              </AppText>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+
+      {/* ==================== SUCCESS MODAL ==================== */}
+      <Modal
+        animationType="fade"
+        navigationBarTranslucent
+        onRequestClose={handleFinishSuccess}
+        statusBarTranslucent
+        transparent
+        visible={successModalVisible}
+      >
+        <View style={styles.successModalBackdrop}>
+          <View
+            style={[
+              styles.successCard,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: dividerColor,
+              },
+            ]}
+          >
+            <View style={styles.successIconCircle}>
+              <CheckCircle2 color="#10B981" size={48} />
+            </View>
+
+            <AppText style={[styles.successTitle, { color: theme.foreground }]}>
+              Thanh toán thành công!
+            </AppText>
+            <AppText style={[styles.successSub, { color: theme.mutedForeground }]}>
+              Hệ thống Core Banking Fineract đã xác nhận trích nợ thành công cho kỳ trả nợ của bạn.
+            </AppText>
+
+            <View
+              style={[
+                styles.successSummaryBox,
+                {
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                  borderColor: dividerColor,
+                },
+              ]}
+            >
+              <View style={styles.successSummaryRow}>
+                <AppText style={[styles.summaryKey, { color: theme.mutedForeground }]}>
+                  Số tiền thanh toán:
+                </AppText>
+                <AppText style={[styles.summaryVal, { color: theme.primary, fontWeight: '800' }]}>
+                  {lastPaymentResult ? formatVnd(lastPaymentResult.amountPaid, locale) : '—'}
+                </AppText>
+              </View>
+              <View style={styles.successSummaryRow}>
+                <AppText style={[styles.summaryKey, { color: theme.mutedForeground }]}>
+                  Kỳ thanh toán:
+                </AppText>
+                <AppText style={[styles.summaryVal, { color: theme.foreground }]}>
+                  Kỳ {lastPaymentResult?.installmentNumber}
+                </AppText>
+              </View>
+              <View style={styles.successSummaryRow}>
+                <AppText style={[styles.summaryKey, { color: theme.mutedForeground }]}>
+                  Mã khoản vay:
+                </AppText>
+                <AppText style={[styles.summaryVal, { color: theme.foreground }]}>
+                  {loanCode}
+                </AppText>
+              </View>
+              <View style={styles.successSummaryRow}>
+                <AppText style={[styles.summaryKey, { color: theme.mutedForeground }]}>
+                  Trạng thái Core:
+                </AppText>
+                <AppText style={[styles.summaryVal, { color: '#10B981', fontWeight: '700' }]}>
+                  Đã quyết toán ✓
+                </AppText>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleFinishSuccess}
+              style={[styles.finishBtn, { backgroundColor: theme.primary }]}
+            >
+              <AppText style={styles.finishBtnText}>Hoàn tất</AppText>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  contentWrap: {
+    paddingBottom: 20,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  centerContainer: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  completedCircle: {
+    alignItems: 'center',
+    borderRadius: 36,
+    borderWidth: 1.5,
+    height: 72,
+    justifyContent: 'center',
+    width: 72,
+  },
+  retryBtn: {
+    alignItems: 'center',
+    borderRadius: 8,
+    flexDirection: 'row',
+    gap: 6,
+    height: 38,
+    justifyContent: 'center',
+    marginTop: 16,
+    paddingHorizontal: 16,
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+  // Hero Banner
+  heroBanner: {
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+    padding: 12,
+  },
+  heroTopRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  heroHeaderLeft: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  heroSub: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  iconSquare: {
+    alignItems: 'center',
+    borderRadius: 7,
+    height: 26,
+    justifyContent: 'center',
+    width: 26,
+  },
+  microLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  statusBadge: {
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  amountDisplaySection: {
+    marginVertical: 6,
+  },
+  bigAmountText: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  coreTagRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+    marginTop: 3,
+  },
+  coreTagText: {
+    color: '#10B981',
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+
+  // KPI Metrics Strip
+  metricsStrip: {
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  metricCol: {
+    flex: 1,
+  },
+  metricVal: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  metricDivider: {
+    marginHorizontal: 8,
+    width: 1,
+  },
+
+  // Sections
+  sectionBlock: {
+    marginBottom: 10,
+  },
+  sectionHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  sectionHeaderLeft: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sectionTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  sectionSubtitle: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+
+  // Detail Card Box
+  cardBox: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  detailRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 28,
+    paddingVertical: 3.5,
+  },
+  dashedDivider: {
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
+  },
+  detailKey: {
+    fontSize: 11.5,
+  },
+  detailVal: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'right',
+  },
+
+  // Security Note
+  securityNote: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  securityNoteText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 15,
+  },
+
+  // Submit Action Button (under security card)
+  submitActionBtn: {
+    alignItems: 'center',
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 8,
+    height: 48,
+    justifyContent: 'center',
+    marginTop: 12,
+    paddingHorizontal: 18,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    width: '100%',
+  },
+  submitBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+
+  // PIN Sheet Modal
+  pinModalBackdrop: {
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  pinSheetCard: {
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    paddingBottom: 24,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+  },
+  sheetHandleWrap: {
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  sheetHandle: {
+    borderRadius: 2,
+    height: 4,
+    width: 38,
+  },
+  sheetTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  sheetTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  closeBtn: {
+    alignItems: 'center',
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  sheetSubtitle: {
+    fontSize: 12.5,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  pinShieldWrap: {
+    alignItems: 'center',
+    marginBottom: 16,
+    marginTop: 12,
+  },
+  pinShieldIconBox: {
+    alignItems: 'center',
+    borderRadius: 24,
+    height: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
+  pinBoxesContainer: {
+    alignItems: 'center',
+    height: 56,
+    justifyContent: 'center',
+    position: 'relative',
+    width: '100%',
+  },
+  pinBoxesRow: {
+    flexDirection: 'row',
+    gap: 10,
+    justifyContent: 'center',
+    width: '100%',
+  },
+  pinBox: {
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    height: 54,
+    justifyContent: 'center',
+    width: 46,
+  },
+  pinDot: {
+    borderRadius: 6.5,
+    height: 13,
+    width: 13,
+  },
+  realOverlayInput: {
+    backgroundColor: 'transparent',
+    bottom: 0,
+    color: 'transparent',
+    left: 0,
+    opacity: 0.01,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  verifyingRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  verifyingText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  pinGuideText: {
+    fontSize: 11.5,
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  pinErrorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 10,
+    textAlign: 'center',
+  },
+
+  // Success Modal
+  successModalBackdrop: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  successCard: {
+    alignItems: 'center',
+    borderRadius: 16,
+    borderWidth: 1,
+    maxWidth: 380,
+    padding: 20,
+    width: '100%',
+  },
+  successIconCircle: {
+    marginBottom: 12,
+  },
+  successTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  successSub: {
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  successSummaryBox: {
+    borderRadius: 8,
+    borderWidth: 1,
+    marginVertical: 16,
+    padding: 10,
+    width: '100%',
+  },
+  successSummaryRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 3,
+  },
+  summaryKey: {
+    fontSize: 10.5,
+  },
+  summaryVal: {
+    fontSize: 10.5,
+    fontWeight: '600',
+  },
+  finishBtn: {
+    alignItems: 'center',
+    borderRadius: 8,
+    height: 40,
+    justifyContent: 'center',
+    width: '100%',
+  },
+  finishBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+});

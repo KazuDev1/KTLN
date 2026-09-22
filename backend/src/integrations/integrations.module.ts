@@ -14,6 +14,7 @@ import { ObjectStorageService } from './object-storage.service';
 import { CREDIT_SCORING_PORT } from './credit-scoring.port';
 import { DevelopmentCreditScoringAdapter } from './development-credit-scoring.adapter';
 import { HttpCreditScoringAdapter } from './http-credit-scoring.adapter';
+import { DisabledCreditScoringAdapter } from './disabled-credit-scoring.adapter';
 import {
   EKYC_PROVIDER,
   FINERACT_CLIENT,
@@ -46,6 +47,7 @@ export class IntegrationsModule {
         RemoteEkycProviderClient,
         DevelopmentCreditScoringAdapter,
         HttpCreditScoringAdapter,
+        DisabledCreditScoringAdapter,
         MockSmartCaSigningProvider,
         VnptSmartCaSigningProvider,
         ObjectStorageService,
@@ -95,12 +97,14 @@ export class IntegrationsModule {
             ConfigService,
             DevelopmentCreditScoringAdapter,
             HttpCreditScoringAdapter,
+            DisabledCreditScoringAdapter,
           ],
           provide: CREDIT_SCORING_PORT,
           useFactory: (
             config: ConfigService,
             dev: DevelopmentCreditScoringAdapter,
             http: HttpCreditScoringAdapter,
+            disabled: DisabledCreditScoringAdapter,
           ) => {
             const provider = config.get<string>(
               'integrations.creditScoringProvider',
@@ -118,6 +122,12 @@ export class IntegrationsModule {
             if (provider === 'development') {
               logger.warn('Credit scoring provider: DEVELOPMENT MOCK');
               return dev;
+            }
+            if (provider === 'disabled') {
+              logger.warn(
+                'Credit scoring provider: DISABLED (pending recovery)',
+              );
+              return disabled;
             }
             throw new Error(
               `Unsupported credit scoring provider: ${provider ?? '<unset>'}`,

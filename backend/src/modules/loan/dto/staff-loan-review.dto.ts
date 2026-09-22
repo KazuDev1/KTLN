@@ -13,6 +13,7 @@ import {
 import type { AiInputDiagnostic } from '../loan-ai-input';
 
 export const STAFF_LOAN_REVIEW_STATUSES = [
+  'PENDING_SIGNATURE',
   'SUBMITTED',
   'FUNDING',
   'FUNDED',
@@ -120,8 +121,10 @@ export interface StaffLoanReviewListItem {
   termMonths: number;
   purpose: string;
   loanProductId: number;
+  repaymentType: 'BULLET' | 'INSTALLMENT';
   product: { id: number; name: string | null };
   status: string;
+  applicationSignatureStatus: 'PENDING' | 'SIGNED';
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
   aiProbabilityOfDefault: number | null;
@@ -171,6 +174,9 @@ export interface StaffLoanDisbursementSummary {
     finalAgreementFinalized: boolean;
     borrowerSignatureExists: boolean;
     investorAcceptancesComplete: boolean;
+    committedInvestmentAmount: number;
+    custodyAmount: number;
+    custodyBackingValid: boolean;
     settlementBackingValid: boolean;
     borrowerSavingsAccountExists: boolean;
     ready: boolean;
@@ -183,6 +189,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     principal: number;
     currency: string | null;
     termMonths: number;
+    repaymentType: 'BULLET' | 'INSTALLMENT';
     annualInterestRate: number;
     interestRatePerPeriod: number | null;
     repaymentEvery: number | null;
@@ -245,6 +252,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     scoredAt: Date | null;
     scoringStatus: string | null;
     scoringFailureCode: string | null;
+    scoringFailureCategory: string | null;
     missingInputs: AiInputDiagnostic[];
     predictedStatus: 0 | 1 | null;
   };
@@ -265,6 +273,54 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
       total: number;
     }>;
   } | null;
+  repaymentSummary: {
+    source: 'FINERACT' | 'UNAVAILABLE';
+    repaymentType: 'BULLET' | 'INSTALLMENT';
+    totalPrincipal: number;
+    totalInterest: number;
+    totalRepayment: number;
+    totalPaid: number;
+    principalPaid: number;
+    interestPaid: number;
+    remainingPrincipal: number;
+    remainingTotal: number;
+    nextInstallment: {
+      installmentNumber: number;
+      dueDate: string | null;
+      principalDue: number;
+      interestDue: number;
+      totalDue: number;
+    } | null;
+    installments: Array<{
+      installmentNumber: number;
+      dueDate: string | null;
+      principalDue: number;
+      interestDue: number;
+      totalDue: number;
+      totalPaid: number;
+      remainingTotal: number;
+      status: string;
+    }>;
+    history: Array<{
+      id: string;
+      installmentNumber: number | null;
+      amount: number;
+      principalAmount: number;
+      interestAmount: number;
+      status: string;
+      allocationStatus: string | null;
+      completedAt: Date | null;
+    }>;
+    distributions: Array<{
+      id: string;
+      investmentId: string | null;
+      amount: number;
+      principalAmount: number;
+      interestAmount: number;
+      status: string;
+      completedAt: Date | null;
+    }>;
+  };
   decision: {
     approvedBy: string | null;
     approvedByName: string | null;

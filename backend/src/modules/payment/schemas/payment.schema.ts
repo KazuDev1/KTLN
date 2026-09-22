@@ -75,6 +75,10 @@ export class Payment extends PublicDocument {
   @Prop({ default: null, type: String })
   financialMovementId!: string | null;
 
+  /** Official Fineract schedule period paid by a borrower repayment. */
+  @Prop({ default: null, index: true, type: Number })
+  installmentNumber!: number | null;
+
   @Prop({ enum: PAYMENT_TYPES, required: true, type: String })
   type!: PaymentType;
 

@@ -127,7 +127,7 @@ export function InvestorDashboardScreen() {
         router.push('/(app)/(tabs)/marketplace' as Href);
         break;
       case 'PORTFOLIO':
-        router.push('/(app)/(tabs)/portfolio' as Href);
+        router.push('/(app)/(tabs)/orders' as Href);
         break;
       case 'TRANSACTIONS':
         // router.push('/(app)/wallet' as Href);

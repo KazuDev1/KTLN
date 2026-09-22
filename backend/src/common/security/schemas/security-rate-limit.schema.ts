@@ -9,7 +9,7 @@ export class SecurityRateLimitRecord extends PublicDocument {
   @Prop({ default: 0, required: true })
   count!: number;
 
-  @Prop({ index: true, required: true, type: Date })
+  @Prop({ required: true, type: Date })
   expiresAt!: Date;
 }
 

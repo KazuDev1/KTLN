@@ -495,7 +495,9 @@ export function PortfolioScreen() {
               const interestReceived = Number(item.interestReceived) || 0;
               const totalReceived = Number(item.totalReceived) || 0;
               const outstandingPrincipal = Number(item.outstandingPrincipal) || 0;
-              const dateStr = item.signedAt || item.createdAt ? formatLocaleDate(item.signedAt || item.createdAt, locale) : t('ui.investor.newlyCreated');
+              const dateStr = item.acceptedAt || item.signedAt || item.createdAt
+                ? formatLocaleDate(item.acceptedAt || item.signedAt || item.createdAt, locale)
+                : t('ui.investor.newlyCreated');
 
               return (
                 <View
@@ -609,14 +611,14 @@ export function PortfolioScreen() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Calendar color={theme.mutedForeground} size={11} />
                       <AppText color="mutedForeground" style={styles.signDateText}>
-                        {t('ui.investor.signedDate', { date: dateStr })}
+                        {t('ui.investor.acceptedDate', { date: dateStr })}
                       </AppText>
                     </View>
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <ShieldCheck color="#10B981" size={11} />
                       <AppText style={styles.legalNoticeText}>
-                        {t('ui.investor.electronicContractActive')}
+                        {t('ui.investor.acceptanceEvidence')}
                       </AppText>
                     </View>
                   </View>
@@ -799,15 +801,21 @@ export function PortfolioScreen() {
                       {t('ui.investor.signingSection')}
                     </AppText>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.signingMethod')}</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.acceptanceMethod')}</AppText>
                       <AppText style={[styles.detailValue, { color: theme.foreground }]}>
-                        {selectedContract.signatureMethod === 'SMART_CA' ? t('ui.investor.signatureSmartCa') : t('ui.investor.signatureElectronic')}
+                        {selectedContract.signatureMethod === 'SMART_OTP'
+                          ? t('ui.investor.acceptanceEvidence')
+                          : selectedContract.signatureMethod === 'SMART_CA'
+                            ? t('ui.investor.signatureSmartCa')
+                            : t('ui.investor.signatureElectronic')}
                       </AppText>
                     </View>
                     <View style={styles.detailRow}>
-                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.signingTime')}</AppText>
+                      <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.acceptanceTime')}</AppText>
                       <AppText style={[styles.detailValue, { color: theme.foreground }]}>
-                        {selectedContract.signedAt ? formatLocaleDateTime(selectedContract.signedAt, locale) : t('ui.investor.confirmedAt')}
+                        {selectedContract.acceptedAt || selectedContract.signedAt
+                          ? formatLocaleDateTime(selectedContract.acceptedAt || selectedContract.signedAt, locale)
+                          : t('ui.investor.confirmedAt')}
                       </AppText>
                     </View>
                     <View style={styles.detailRow}>

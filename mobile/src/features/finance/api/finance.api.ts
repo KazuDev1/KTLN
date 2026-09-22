@@ -87,6 +87,29 @@ export type ApiLoanApplicationContract = {
 
 export type LoanApplicationSignatureMethod = 'HANDWRITTEN' | 'SMART_CA';
 
+export type ApiLoanStatus =
+  | 'DRAFT'
+  | 'PENDING_SIGNATURE'
+  | 'SUBMITTED'
+  | 'CREDIT_ASSESSMENT'
+  | 'APPROVED'
+  | 'FUNDING'
+  | 'FUNDED'
+  | 'ACTIVE'
+  | 'OVERDUE'
+  | 'REPAID'
+  | 'SETTLED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'CLOSED';
+
+export type ApiLoanApplicationRecovery = {
+  id: string;
+  status: ApiLoanStatus;
+  applicationSignatureStatus?: 'PENDING' | 'SIGNED';
+  currentApplicationContractId?: string | null;
+};
+
 export type ApiSmartCaSigningTransaction = {
   transactionId: string;
   providerTransactionId: string;
@@ -115,7 +138,7 @@ export type ApiLoanApplicationReview = {
     annualInterestRate: number;
     currency: string;
     purpose: string;
-    status: string;
+    status: ApiLoanStatus;
     termMonths: number;
   };
 };
@@ -145,11 +168,38 @@ export type LocalLoanSupportingDocument = {
 };
 
 export type ApiOfficialRepaymentSchedule = {
+  loanId: string;
+  repaymentType: 'BULLET' | 'INSTALLMENT';
+  currency: string;
   principal: number;
+  totalPrincipal: number;
   totalInterest: number;
+  totalFees: number;
+  totalPenalties: number;
   totalRepayment: number;
+  remainingPrincipal: number;
+  remainingInterest: number;
+  remainingFees: number;
+  remainingPenalties: number;
+  remainingTotal: number;
   numberOfRepayments: number;
-  installments: ApiRepaymentPreviewInstallment[];
+  nextInstallment: ApiOfficialRepaymentInstallment | null;
+  installments: ApiOfficialRepaymentInstallment[];
+};
+
+export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallment, 'dueDate'> & {
+  dueDate: string | null;
+  principalDue: number;
+  interestDue: number;
+  feesDue: number;
+  penaltyDue: number;
+  principalPaid: number;
+  interestPaid: number;
+  feesPaid: number;
+  penaltyPaid: number;
+  totalPaid: number;
+  remainingTotal: number;
+  status: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
 };
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
@@ -291,7 +341,8 @@ export type ApiLoan = {
   purpose: string;
   borrowerName?: string | null;
   loanIntent?: string | null;
-  status: string;
+  status: ApiLoanStatus;
+  repaymentType?: 'BULLET' | 'INSTALLMENT';
   createdAt: string;
   updatedAt?: string;
   submittedAt?: string | null;
@@ -302,6 +353,15 @@ export type ApiLoan = {
   currentApplicationContractId?: string | null;
   fundedContractStatus?: 'PENDING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | null;
   fundedContractSignedAt?: string | null;
+  disbursementDecisionMode?: 'AUTO' | 'MANUAL' | null;
+  disbursementApprovalStatus?: 'PENDING' | 'AUTO_APPROVED' | 'MANUALLY_APPROVED' | null;
+  disbursementStatus?: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'RECONCILIATION_REQUIRED' | null;
+  disbursementFailureCode?: string | null;
+  fundedOrchestrationStatus?: string | null;
+  fundedOrchestrationStep?: string | null;
+  fineractProvisioningStatus?: string | null;
+  fineractDisbursementStatus?: string | null;
+  fineractPayoutStatus?: string | null;
   settledAt?: string | null;
   aiRiskScore?: number | null;
   aiRiskLevel?: string | null;
@@ -404,6 +464,7 @@ export type ApiPayment = {
   createdAt: string;
   id: string;
   loanId: string | null;
+  installmentNumber?: number | null;
   status: string;
   type: string;
   completedAt?: string | null;
@@ -523,6 +584,9 @@ export const financeApi = {
     return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
   },
   borrowerLoanDetail: (loanId: string) => request<ApiLoanDetail>(`/api/v1/borrower/loans/${loanId}`),
+  recoverLoanApplication: (previewFingerprint: string) => request<ApiLoanApplicationRecovery | null>(
+    `/api/v1/borrower/loans/application/recover?previewFingerprint=${encodeURIComponent(previewFingerprint)}`,
+  ),
   createInvestment: (
     loanId: string,
     amount: number,
@@ -531,12 +595,14 @@ export const financeApi = {
     signatureMethod?: string,
     sourceSavingsAccountId?: string,
     idempotencyKey?: string,
+    signatureData?: string,
   ) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
     body: JSON.stringify({
       amount,
       idempotencyKey,
       loanId,
       signatureMethod,
+      signatureData,
       smartOtp,
       transactionPin,
       sourceSavingsAccountId,
@@ -676,8 +742,8 @@ export const financeApi = {
     method: 'PATCH',
   }),
   payments: () => request<ApiPayment[]>('/api/v1/payments'),
-  requestRepayment: (loanId: string, amount: number, transactionPin: string, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
-    body: JSON.stringify({ amount, loanId, transactionPin, smartOtp, idempotencyKey }),
+  requestRepayment: (loanId: string, installmentNumber: number, transactionPin: string, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ loanId, installmentNumber, transactionPin, smartOtp, idempotencyKey }),
     method: 'POST',
   }),
 };
@@ -729,6 +795,13 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'LOAN_INTEREST_RATE_OUT_OF_RANGE') return 'Lãi suất yêu cầu không hợp lệ.';
     if (error.code === 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT') return 'Số tiền vay không nằm trong hạn mức cho phép.';
     if (error.code === 'LOAN_TERM_INVALID') return 'Kỳ hạn vay không hợp lệ.';
+    if (error.code === 'LOAN_NOT_ACTIVE') return 'Khoản vay chưa có lịch trả nợ chính thức.';
+    if (error.code === 'LOAN_NOT_FOUND') return 'Không tìm thấy khoản vay.';
+    if (error.code === 'LOAN_NOT_PROVISIONED') return 'Khoản vay chưa được giải ngân.';
+    if (error.code === 'REPAYMENT_SCHEDULE_UNAVAILABLE') return 'Lịch trả nợ chính thức chưa sẵn sàng từ Core Banking.';
+    if (error.code === 'FINERACT_UNAVAILABLE') return 'Không thể kết nối đến hệ thống Core Banking. Vui lòng thử lại sau.';
+    if (error.code === 'REPAYMENT_NOT_DUE') return 'Khoản vay hiện không có kỳ phải thanh toán.';
+    if (error.code === 'REPAYMENT_INSTALLMENT_INVALID') return 'Kỳ thanh toán không hợp lệ.';
     if (error.code === 'LOAN_DOCUMENT_UNAVAILABLE') return 'The contract document is temporarily unavailable. Please try again.';
     if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';

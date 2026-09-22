@@ -25,7 +25,8 @@ import { ContractService } from '@modules/contract/contract.service';
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { InvestorAcceptance } from './schemas/investor-acceptance.schema';
 import { Payment } from '@modules/payment/schemas/payment.schema';
-import { createHash } from 'crypto';
+import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
+import { createHash, randomUUID } from 'crypto';
 import { generateCanonicalId } from '@common/utils/id-generator';
 import { assertValidInvestmentAmount } from './investment.policy';
 
@@ -41,7 +42,13 @@ const COMMITTED_INVESTMENT_STATUSES = [
 export type InvestmentFundingInput = Pick<
   CreateInvestmentDto,
   'amount' | 'sourceSavingsAccountId' | 'idempotencyKey'
-> & Partial<Pick<CreateInvestmentDto, 'smartOtp' | 'transactionPin'>> & {
+> &
+  Partial<
+    Pick<
+      CreateInvestmentDto,
+      'signatureData' | 'signatureMethod' | 'smartOtp' | 'transactionPin'
+    >
+  > & {
   origin?: 'MANUAL' | 'AUTO_INVEST';
   autoInvestConfigId?: string;
   autoInvestExecutionId?: string;
@@ -78,6 +85,9 @@ export class InvestmentService {
     @Optional()
     @Inject(ContractService)
     private readonly contractService?: ContractService,
+    @Optional()
+    @InjectModel(SmartOtpCredential.name)
+    private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
@@ -424,11 +434,35 @@ export class InvestmentService {
     return result.toISOString();
   }
 
-  async create(investorId: string, loanId: string, input: InvestmentFundingInput) {
+  async create(
+    investorId: string,
+    loanId: string,
+    input: InvestmentFundingInput,
+    smartOtpVerificationReference?: string,
+  ) {
     if (!this.financialMovements || !this.banking) {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
     assertValidInvestmentAmount(input.amount);
+
+    // ── Security prerequisites guard ────────────────────────────
+    // Backend is the authority: even if mobile is bypassed, this blocks.
+    const investor = await this.users.findOne({ id: investorId }).select('+transactionPinHash ekycStatus').exec();
+    if (!investor) throw new AppException(ErrorCode.USER_NOT_FOUND);
+    if (investor.ekycStatus !== 'APPROVED') throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
+    if (!investor.transactionPinHash) {
+      throw new AppException(ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING, {
+        message: 'Transaction PIN chưa được thiết lập',
+      });
+    }
+    if (this.smartOtpCredentials) {
+      const smartOtpCred = await this.smartOtpCredentials.findOne({ userId: investorId }).select('status').exec();
+      if (!smartOtpCred || smartOtpCred.status !== 'ACTIVE') {
+        throw new AppException(ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING, {
+          message: 'Smart OTP chưa được kích hoạt',
+        });
+      }
+    }
 
     const initialLoan = await this.loans.findOne({ id: loanId }).exec();
     if (!initialLoan) {
@@ -449,6 +483,7 @@ export class InvestmentService {
     // movement. The controller has already verified Smart OTP; this lookup
     // makes the resulting acceptance evidence refer to the offer actually
     // shown to the investor.
+    let signedOffer: Contract | null = null;
     if (this.contracts && this.investorAcceptances) {
       const offer = await this.contracts
         .findOne({
@@ -468,6 +503,7 @@ export class InvestmentService {
       ) {
         throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
       }
+      signedOffer = offer;
     }
 
     let sourceSavingsAccountId = input.sourceSavingsAccountId;
@@ -505,9 +541,12 @@ export class InvestmentService {
         message: 'Investor savings account is not owned by investor',
       });
     }
+    // An omitted key is a new investment intent. Reusing a deterministic
+    // investor/loan/amount key would incorrectly merge two intentional
+    // participations by the same investor; clients that retry must send the
+    // same explicit key.
     let idempotencyKey =
-      input.idempotencyKey?.trim() ||
-      `investment-funding:${investorId}:${loanId}:${input.amount}`;
+      input.idempotencyKey?.trim() || `investment-funding:${randomUUID()}`;
     let existing = await this.findByFundingIdempotencyKey(idempotencyKey);
     if (!existing && input.idempotencyKey?.trim()) {
       existing = await this.findRecoverableFunding(
@@ -561,6 +600,7 @@ export class InvestmentService {
           investorId,
           idempotencyKey,
           Number(existing.amount.toString()),
+          smartOtpVerificationReference,
         );
         await this.orchestrateIfFullyFunded(finalized);
         return finalized.investment;
@@ -585,7 +625,25 @@ export class InvestmentService {
       throw new AppException(ErrorCode.INSUFFICIENT_FUNDS);
     }
 
-    await this.transactions.runInTransaction(async (session) => {
+    const signatureRequired = Boolean(
+      input.authorizationMethod !== 'AUTO_INVEST_MANDATE' &&
+        signedOffer &&
+        this.investorAcceptances &&
+        this.contractService,
+    );
+    if (signatureRequired && input.signatureMethod !== 'HANDWRITTEN') {
+      throw new AppException(ErrorCode.SIGNATURE_METHOD_INVALID);
+    }
+    if (signatureRequired && !input.signatureData) {
+      throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+    }
+
+    let uploadedSignature: {
+      signatureHash: string;
+      signatureObjectKey: string;
+    } | null = null;
+    try {
+      await this.transactions.runInTransaction(async (session) => {
       const loan = await this.loans
         .findOne({ id: loanId })
         .session(session)
@@ -653,16 +711,49 @@ export class InvestmentService {
         borrowerId: loan.borrowerId,
         contractStatus: 'ACTIVE',
         fundingIdempotencyKey: idempotencyKey,
+        id: generateCanonicalId('inv'),
         investorId,
         loanId: loan.id,
         mandateId: input.mandateId ?? null,
         origin: input.origin ?? 'MANUAL',
         sourceSavingsAccountId,
-        signatureMethod: input.authorizationMethod ?? 'SMART_OTP',
+        // Legacy alias; canonical verification evidence lives on InvestorAcceptance.
+        signatureMethod:
+          input.authorizationMethod === 'AUTO_INVEST_MANDATE'
+            ? 'AUTO_INVEST_MANDATE'
+            : 'HANDWRITTEN',
         signedAt: null,
         status: 'PENDING',
       });
       await investment.save({ session });
+
+      if (signatureRequired) {
+        uploadedSignature = await this.contractService!.storeInvestorSignature(
+          loan.id,
+          investment.id,
+          input.signatureData,
+        );
+      }
+
+      // The investor confirms this exact offer before money movement. The
+      // acceptance is unique per investment and binds the handwritten
+      // signature artifact to the Smart OTP transaction evidence.
+      if (signedOffer && this.investorAcceptances) {
+        const acceptance = await this.ensureInvestorAcceptance(
+          investment,
+          loan,
+          signedOffer,
+          session,
+          smartOtpVerificationReference,
+          uploadedSignature,
+        );
+        investment.investorAcceptanceId = acceptance.id;
+        investment.acceptedAt = acceptance.acceptedAt;
+        investment.loanOfferId = acceptance.loanOfferId;
+        investment.loanOfferVersion = acceptance.loanOfferVersion;
+        investment.loanOfferHash = acceptance.loanOfferHash;
+        await investment.save({ session });
+      }
 
       const movement = await this.financialMovements!.createPending(
         {
@@ -701,13 +792,25 @@ export class InvestmentService {
       );
 
       return { investment, movementId: movement.id };
-    });
+      });
+    } catch (error) {
+      const signatureToCleanup = uploadedSignature as {
+        signatureObjectKey: string;
+      } | null;
+      if (signatureToCleanup) {
+        await this.contractService?.deleteStoredSignature(
+          signatureToCleanup.signatureObjectKey,
+        );
+      }
+      throw error;
+    }
 
     try {
       const finalized = await this.completeFunding(
         investorId,
         idempotencyKey,
         input.amount,
+        smartOtpVerificationReference,
       );
       await this.orchestrateIfFullyFunded(finalized);
       return finalized.investment;
@@ -908,6 +1011,7 @@ export class InvestmentService {
     investorId: string,
     idempotencyKey: string,
     amount: number,
+    smartOtpVerificationReference?: string,
   ) {
     const transfer = await this.financialMovements!.execute(idempotencyKey);
     if (!transfer.completed) {
@@ -916,7 +1020,12 @@ export class InvestmentService {
       );
     }
     try {
-      return await this.finalizeFunding(investorId, idempotencyKey, amount);
+      return await this.finalizeFunding(
+        investorId,
+        idempotencyKey,
+        amount,
+        smartOtpVerificationReference,
+      );
     } catch (error: unknown) {
       // The external transfer is already completed. Do not mark the
       // investment failed or release its reservation; reconciliation/retry
@@ -989,7 +1098,7 @@ export class InvestmentService {
             },
             $inc: { fundedOrchestrationRetryCount: 1 },
           },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
       if (!claimed) return;
@@ -1020,18 +1129,32 @@ export class InvestmentService {
           finalized.loanId,
           actorUserId,
         );
+        const disbursementFailed = [
+          'FAILED',
+          'RECONCILIATION_REQUIRED',
+        ].includes(orchestrated.disbursementStatus ?? '');
         await this.loans
           .updateOne(
             { id: finalized.loanId },
             {
               $set: {
                 fundedOrchestrationStatus:
-                  orchestrated.status === 'ACTIVE' ? 'COMPLETED' : 'PENDING',
+                  orchestrated.status === 'ACTIVE'
+                    ? 'COMPLETED'
+                    : disbursementFailed
+                      ? 'FAILED'
+                      : 'PENDING',
                 fundedOrchestrationStep:
                   orchestrated.status === 'ACTIVE'
                     ? 'ACTIVE'
-                    : 'AWAITING_DISBURSEMENT_APPROVAL',
-                fundedOrchestrationFailureCode: null,
+                    : disbursementFailed
+                      ? 'FAILED'
+                      : orchestrated.disbursementDecisionMode === 'MANUAL'
+                        ? 'AWAITING_DISBURSEMENT_APPROVAL'
+                        : 'DISBURSEMENT_PROCESSING',
+                fundedOrchestrationFailureCode: disbursementFailed
+                  ? orchestrated.disbursementFailureCode ?? null
+                  : null,
               },
             },
           )
@@ -1116,6 +1239,7 @@ export class InvestmentService {
     investorId: string,
     idempotencyKey: string,
     amountValue: number,
+    smartOtpVerificationReference?: string,
   ) {
     return this.transactions.runInTransaction(async (session) => {
       const investment = await this.investments
@@ -1173,6 +1297,7 @@ export class InvestmentService {
           loan,
           offer,
           session,
+          smartOtpVerificationReference,
         );
       }
       const fundedMinor = decimalToScaledInteger(loan.fundedAmount);
@@ -1305,6 +1430,11 @@ export class InvestmentService {
     loan: Loan,
     offer: Contract,
     session: any,
+    smartOtpVerificationReference?: string,
+    signature?: {
+      signatureHash: string;
+      signatureObjectKey: string;
+    } | null,
   ): Promise<InvestorAcceptance> {
     const acceptedAt = new Date();
     const acceptanceId = generateCanonicalId('accept');
@@ -1316,6 +1446,7 @@ export class InvestmentService {
             investment,
             offer,
             acceptedAt,
+            signature?.signatureHash,
           ),
           acceptedAt,
           amount: investment.amount,
@@ -1327,14 +1458,20 @@ export class InvestmentService {
           loanOfferId: offer.id,
           loanOfferVersion: offer.version,
           verificationMethod: investment.authorizationMethod ?? 'SMART_OTP',
-          // Opaque evidence reference only; raw credentials are never persisted.
+              // Opaque evidence reference only; raw credentials are never persisted.
           verificationReference:
             investment.authorizationMethod === 'AUTO_INVEST_MANDATE'
               ? `auto-invest-mandate:${investment.mandateId}`
+              : smartOtpVerificationReference
+              ? `smart-otp:${smartOtpVerificationReference}`
               : `smart-otp:${investment.id}`,
+          signatureMethod: 'HANDWRITTEN',
+          signatureHash: signature?.signatureHash ?? null,
+          signatureObjectKey: signature?.signatureObjectKey ?? null,
+          signedAt: acceptedAt,
         },
       },
-      { new: true, upsert: true, session, setDefaultsOnInsert: true },
+      { returnDocument: 'after', upsert: true, session, setDefaultsOnInsert: true },
     ).exec();
     if (!acceptance) throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     if (
@@ -1346,7 +1483,12 @@ export class InvestmentService {
       acceptance.amount.toString() !== investment.amount.toString() ||
       acceptance.verificationMethod !== (investment.authorizationMethod ?? 'SMART_OTP') ||
       acceptance.acceptanceHash !==
-        this.investorAcceptanceHash(investment, offer, acceptance.acceptedAt)
+        this.investorAcceptanceHash(
+          investment,
+          offer,
+          acceptance.acceptedAt,
+          acceptance.signatureHash ?? undefined,
+        )
     ) {
       throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
@@ -1357,6 +1499,7 @@ export class InvestmentService {
     investment: Investment,
     offer: Contract,
     acceptedAt: Date,
+    signatureHash?: string,
   ): string {
     return createHash('sha256')
       .update(
@@ -1369,6 +1512,7 @@ export class InvestmentService {
           loanOfferVersion: offer.version,
           investmentId: investment.id,
           acceptedAt: acceptedAt.toISOString(),
+          ...(signatureHash ? { signatureHash } : {}),
         }),
       )
       .digest('hex');

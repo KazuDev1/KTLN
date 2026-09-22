@@ -152,7 +152,7 @@ export class ObjectStorageService implements OnModuleInit {
     }
   }
 
-  async deleteLoanSupportingDocument(objectKey: string): Promise<void> {
+  async deleteLoanSupportingDocument(objectKey: string): Promise<boolean> {
     try {
       await this.client.send(
         new DeleteObjectCommand({
@@ -160,10 +160,12 @@ export class ObjectStorageService implements OnModuleInit {
           Key: objectKey,
         }),
       );
+      return true;
     } catch (error) {
       this.logger.warn(
         `[MinIO/S3 Storage] Failed to delete loan supporting document (Bucket: ${this.supportingDocumentBucket}, Key: ${objectKey}): ${error instanceof Error ? error.message : String(error)}`,
       );
+      return false;
     }
   }
 
@@ -286,6 +288,43 @@ export class ObjectStorageService implements OnModuleInit {
       fileSize: input.body.length,
       objectKey: input.objectKey,
     };
+  }
+
+  async readLoanContractSignature(
+    objectKey: string,
+  ): Promise<{ body: Uint8Array; contentType: string }> {
+    try {
+      const result = await this.client.send(
+        new GetObjectCommand({ Bucket: this.contractBucket, Key: objectKey }),
+      );
+      if (!result.Body)
+        throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+      return {
+        body: await result.Body.transformToByteArray(),
+        contentType: result.ContentType ?? 'image/png',
+      };
+    } catch (error) {
+      if (error instanceof AppException) throw error;
+      this.logger.error(
+        `[MinIO/S3 Storage] Failed to read loan signature (Bucket: ${this.contractBucket}, Key: ${objectKey}):`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+  }
+
+  async deleteLoanContractSignature(objectKey: string): Promise<boolean> {
+    try {
+      await this.client.send(
+        new DeleteObjectCommand({ Bucket: this.contractBucket, Key: objectKey }),
+      );
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `[MinIO/S3 Storage] Failed to delete loan signature (Bucket: ${this.contractBucket}, Key: ${objectKey}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
   }
 
   private async ensurePrivateBucket(bucket: string): Promise<void> {

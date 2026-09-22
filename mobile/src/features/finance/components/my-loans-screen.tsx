@@ -57,17 +57,11 @@ function formatFullAmount(amount: number, locale: Locale): string {
   return formatVnd(amount, locale);
 }
 
-function calcMonthlyEstimate(amount: number, termMonths: number, annualRate: number, locale: Locale): string {
-  if (amount <= 0 || termMonths <= 0 || annualRate < 0) return '—';
-  const principalMonthly = amount / termMonths;
-  const interestMonthly = amount * (annualRate / 100 / 12);
-  const total = Math.round(principalMonthly + interestMonthly);
-  return `~${formatVnd(total, locale)}`;
-}
 
 export function getVietnameseStatus(status: string) {
   switch (status) {
     case 'DRAFT': return 'Bản nháp';
+    case 'PENDING_SIGNATURE': return 'Chờ ký hồ sơ';
     case 'SUBMITTED': return 'Đã nộp hồ sơ';
     case 'CREDIT_ASSESSMENT': return 'Đang đánh giá';
     case 'APPROVED': return 'Đã phê duyệt';
@@ -85,6 +79,7 @@ export function getVietnameseStatus(status: string) {
 export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) => string) {
   switch (status) {
     case 'DRAFT': return t('ui.loan.statuses.DRAFT');
+    case 'PENDING_SIGNATURE': return t('ui.loan.statuses.PENDING_SIGNATURE');
     case 'SUBMITTED': return t('ui.loan.statuses.SUBMITTED');
     case 'CREDIT_ASSESSMENT': return t('ui.loan.statuses.CREDIT_ASSESSMENT');
     case 'APPROVED': return t('ui.loan.statuses.APPROVED');
@@ -126,6 +121,7 @@ function getStatusBadge(status: string) {
         icon: AlertCircle,
       };
     case 'DRAFT':
+    case 'PENDING_SIGNATURE':
     case 'SUBMITTED':
     case 'CREDIT_ASSESSMENT':
       return {
@@ -162,6 +158,13 @@ function isLoanInvested(loan: ApiLoan): boolean {
   if (funded > 0) return true;
   if (['FUNDED', 'ACTIVE', 'REPAID', 'SETTLED'].includes(loan.status)) return true;
   return false;
+}
+
+function getDisplayLoanStatus(loan: ApiLoan): string {
+  if (loan.status === 'SUBMITTED' && loan.applicationSignatureStatus !== 'SIGNED') {
+    return 'PENDING_SIGNATURE';
+  }
+  return loan.status;
 }
 
 // Chưa đầu tư: bao gồm đã duyệt nhưng fundedAmount = 0, hoặc chưa được duyệt (DRAFT, SUBMITTED, CREDIT_ASSESSMENT, REJECTED)
@@ -295,7 +298,8 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
 
     const { score, defaultProbability, label: riskLabel, tone } = getAiScoringDetails(loan);
-    const statusBadge = getStatusBadge(loan.status);
+    const displayStatus = getDisplayLoanStatus(loan);
+    const statusBadge = getStatusBadge(displayStatus);
     const StatusIcon = statusBadge.icon;
 
     return (
@@ -323,7 +327,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg, borderColor: statusBadge.border }]}>
             <StatusIcon color={statusBadge.color} size={11} />
             <AppText style={[styles.statusText, { color: statusBadge.color }]}>
-              {getLocalizedLoanStatus(loan.status, t)}
+              {getLocalizedLoanStatus(displayStatus, t)}
             </AppText>
           </View>
         </View>
@@ -351,17 +355,10 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             </AppText>
           </View>
 
-          <View style={[styles.statCol, { alignItems: 'center' }]}>
+          <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.term')}</AppText>
             <AppText style={[styles.statValue, { color: theme.foreground }]}>
               {termMonths} {t('home.months')}
-            </AppText>
-          </View>
-
-          <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.monthlyEstimate')}</AppText>
-            <AppText style={[styles.statValue, { color: theme.foreground }]}>
-              {calcMonthlyEstimate(amount, termMonths, annualRate, locale)}
             </AppText>
           </View>
         </View>

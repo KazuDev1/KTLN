@@ -270,7 +270,7 @@ export function InvestPreviewScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom + 16, 28) },
+          { paddingBottom: Math.max(insets.bottom + 24, 40) },
         ]}
         style={styles.scrollView}
         {...SMOOTH_SCROLL_PROPS}
@@ -460,10 +460,10 @@ export function InvestPreviewScreen() {
           ) : null}
         </View>
 
-        <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
+        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
           <AppButton
             disabled={!currentLoan || investmentAmount <= 0}
-            hitSlop={8}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={handleContinue}
             style={styles.continueButton}
             textStyle={styles.continueButtonText}
@@ -720,15 +720,16 @@ const styles = StyleSheet.create({
   },
 
   continueButton: {
-    height: 44,
-    minHeight: 44,
+    height: 50,
+    minHeight: 50,
     width: '100%',
-    borderRadius: 10,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
   continueButtonText: {
-    fontSize: 12,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

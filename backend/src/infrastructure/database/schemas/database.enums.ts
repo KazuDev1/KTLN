@@ -47,6 +47,7 @@ export type InvestmentTier = (typeof INVESTMENT_TIERS)[number];
 
 export const LOAN_STATUSES = [
   'DRAFT',
+  'PENDING_SIGNATURE',
   'SUBMITTED',
   'CREDIT_ASSESSMENT',
   'APPROVED',

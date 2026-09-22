@@ -53,7 +53,7 @@ describe('LoanSupportingDocumentService', () => {
       createLoanSupportingDocumentReadUrl: jest
         .fn()
         .mockResolvedValue('https://minio.test/signed'),
-      deleteLoanSupportingDocument: jest.fn().mockResolvedValue(undefined),
+      deleteLoanSupportingDocument: jest.fn().mockResolvedValue(true),
     };
     service = new LoanSupportingDocumentService(
       loans,
@@ -93,6 +93,19 @@ describe('LoanSupportingDocumentService', () => {
     );
   });
 
+  it('keeps supporting documents mutable while the application waits for signature', async () => {
+    loans.findOne.mockReturnValueOnce(
+      query({ ...draftLoan, status: 'PENDING_SIGNATURE' }),
+    );
+
+    await expect(
+      service.upload('loan-1', 'borrower-1', pdf),
+    ).resolves.toEqual(expect.objectContaining({ status: 'UPLOADED' }));
+    expect(documents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'UPLOADED' }),
+    );
+  });
+
   it('rejects spoofed MIME/magic bytes before storage', async () => {
     await expect(
       service.upload('loan-1', 'borrower-1', {
@@ -113,7 +126,11 @@ describe('LoanSupportingDocumentService', () => {
     });
 
     loans.findOne.mockReturnValueOnce(
-      query({ ...draftLoan, status: 'SUBMITTED', applicationSignatureStatus: 'SIGNED' }),
+      query({
+        ...draftLoan,
+        status: 'SUBMITTED',
+        applicationSignatureStatus: 'SIGNED',
+      }),
     );
     await expect(
       service.upload('loan-1', 'borrower-1', pdf),
@@ -148,5 +165,16 @@ describe('LoanSupportingDocumentService', () => {
     ).rejects.toMatchObject({
       code: ErrorCode.LOAN_SUPPORTING_DOCUMENT_LIMIT_EXCEEDED,
     });
+  });
+
+  it('compensates MinIO when metadata persistence fails', async () => {
+    documents.create.mockRejectedValueOnce(new Error('database unavailable'));
+
+    await expect(service.upload('loan-1', 'borrower-1', pdf)).rejects.toThrow(
+      'database unavailable',
+    );
+
+    expect(storage.uploadLoanSupportingDocument).toHaveBeenCalledTimes(1);
+    expect(storage.deleteLoanSupportingDocument).toHaveBeenCalledTimes(1);
   });
 });

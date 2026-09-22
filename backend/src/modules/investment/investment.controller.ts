@@ -72,9 +72,18 @@ export class InvestmentController {
     @Param('loanId') loanId: string,
     @Body() input: CreateInvestmentDto,
   ) {
-    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
     await this.authService.verifyTransactionPin(user.id, input.transactionPin);
-    return this.investments.create(user.id, loanId, input);
+    const otpVerification = await this.authService.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
+    return otpVerification.verificationReference
+      ? this.investments.create(
+          user.id,
+          loanId,
+          input,
+          otpVerification.verificationReference,
+        )
+      : this.investments.create(user.id, loanId, input);
   }
 
   @Post('investments')
@@ -89,8 +98,17 @@ export class InvestmentController {
     if (!targetLoanId) {
       throw new BadRequestException('loanId is required');
     }
-    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
     await this.authService.verifyTransactionPin(user.id, input.transactionPin);
-    return this.investments.create(user.id, targetLoanId, input);
+    const otpVerification = await this.authService.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
+    return otpVerification.verificationReference
+      ? this.investments.create(
+          user.id,
+          targetLoanId,
+          input,
+          otpVerification.verificationReference,
+        )
+      : this.investments.create(user.id, targetLoanId, input);
   }
 }

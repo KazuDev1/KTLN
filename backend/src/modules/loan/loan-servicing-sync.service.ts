@@ -23,6 +23,21 @@ export class LoanServicingSyncService implements OnModuleInit, OnModuleDestroy {
       ? configured
       : DEFAULT_SYNC_INTERVAL_MS;
     this.timer = setInterval(() => void this.run(), interval);
+    void this.loans
+      .reconcileLegacyDisbursementDecisions()
+      .then((result) => {
+        if (result.evaluated > 0 || result.failed > 0) {
+          this.logger.log(
+            `Disbursement recovery completed: ${JSON.stringify(result)}`,
+          );
+        }
+      })
+      .catch((error) => {
+        this.logger.error(
+          'Disbursement recovery startup pass failed',
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
   }
 
   onModuleDestroy() {

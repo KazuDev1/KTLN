@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -21,6 +22,7 @@ import {
 
 import { AppText } from '@/components/ui/app-text';
 import { AppButton } from '@/components/ui/app-button';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
@@ -31,6 +33,7 @@ import {
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/types';
+import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 
 function parseVndDigits(text: string): number {
   const digits = text.replace(/\D/g, '');
@@ -48,10 +51,43 @@ export function InvestAmountScreen() {
   const theme = useTheme();
   const { isDark } = useAppTheme();
   const { locale, t } = useI18n();
+  const insets = useSafeAreaInsets();
 
   const [amountText, setAmountText] = useState<string>('');
   const initializedLoanId = useRef<string | null>(null);
   const [isFocused, setIsFocused] = useState<boolean>(false);
+
+  // ── Security prerequisites gate ─────────────────────────────
+  useEffect(() => {
+    let active = true;
+    accountSecurityApi.getStatus().then((status) => {
+      if (!active) return;
+      if (!status.transactionPinConfigured) {
+        Alert.alert(
+          'Thiết lập mã PIN giao dịch',
+          'Bạn cần thiết lập mã PIN giao dịch trước khi đầu tư.',
+          [
+            { text: 'Quay lại', style: 'cancel', onPress: () => router.back() },
+            { text: 'Thiết lập ngay', onPress: () => { router.back(); router.push('/(app)/settings/security' as any); } },
+          ],
+          { cancelable: false },
+        );
+        return;
+      }
+      if (!status.smartOtpEnabled) {
+        Alert.alert(
+          'Kích hoạt Smart OTP',
+          'Bạn cần kích hoạt Smart OTP trước khi đầu tư.',
+          [
+            { text: 'Quay lại', style: 'cancel', onPress: () => router.back() },
+            { text: 'Kích hoạt ngay', onPress: () => { router.back(); router.push('/(app)/settings/smart-otp' as any); } },
+          ],
+          { cancelable: false },
+        );
+      }
+    }).catch(() => { /* silent – let the flow continue; backend will enforce */ });
+    return () => { active = false; };
+  }, [router]);
 
   const resource = useFinanceResource(useCallback(() => financeApi.marketplace(), []));
   const constraintsResource = useFinanceResource(
@@ -211,7 +247,10 @@ export function InvestAmountScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom + 24, 40) },
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -409,7 +448,7 @@ export function InvestAmountScreen() {
           <View style={styles.footerWrap}>
             <AppButton
               disabled={!isValid}
-              hitSlop={8}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               onPress={handleContinue}
               style={styles.continueButton}
               textStyle={styles.continueButtonText}
@@ -646,15 +685,16 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   continueButton: {
-    height: 44,
-    minHeight: 44,
+    height: 50,
+    minHeight: 50,
     width: '100%',
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   continueButtonText: {
-    fontSize: 12,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

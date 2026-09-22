@@ -27,8 +27,9 @@ import {
 } from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -44,7 +45,6 @@ import { AppText } from '@/components/ui/app-text';
 import {
   EmptyState,
   ErrorState,
-  LoadingState,
 } from '@/components/finance/finance-ui';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
@@ -231,6 +231,264 @@ function getProductBadgeInfo(shortName: string, isDark: boolean) {
   }
 }
 
+export function LoanApplySkeleton() {
+  const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const insets = useSafeAreaInsets();
+  const cleanDividerColor = isDark ? 'rgba(255, 255, 255, 0.2)' : '#CBD5E1';
+  const skeletonBaseColor = isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0';
+  const pulseAnim = useState(new Animated.Value(0.35))[0];
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 0.85, duration: 800, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.35, duration: 800, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulseAnim]);
+
+  const renderSkeletonItem = (index: number) => (
+    <View key={index} style={styles.flatItemBlock}>
+      {/* Header hàng 1 */}
+      <View style={styles.flatItemHeader}>
+        <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 10 }}>
+          <Animated.View
+            style={[
+              styles.flatItemIconBox,
+              { backgroundColor: skeletonBaseColor, opacity: pulseAnim },
+            ]}
+          />
+          <View style={{ flex: 1, gap: 5 }}>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 15,
+                opacity: pulseAnim,
+                width: index % 2 === 0 ? '55%' : '65%',
+              }}
+            />
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 10,
+                opacity: pulseAnim,
+                width: '80%',
+              }}
+            />
+          </View>
+        </View>
+
+        <Animated.View
+          style={{
+            backgroundColor: skeletonBaseColor,
+            borderRadius: 10,
+            height: 22,
+            opacity: pulseAnim,
+            width: 62,
+          }}
+        />
+      </View>
+
+      {/* Thông số tài chính */}
+      <View style={styles.flatMetricsGroup}>
+        {/* Hàng 1: Hạn mức */}
+        <View style={styles.flatLimitRow}>
+          <View style={styles.flatLimitLeft}>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 3,
+                height: 14,
+                opacity: pulseAnim,
+                width: 14,
+              }}
+            />
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 3,
+                height: 12,
+                opacity: pulseAnim,
+                width: 50,
+              }}
+            />
+          </View>
+          <Animated.View
+            style={{
+              backgroundColor: skeletonBaseColor,
+              borderRadius: 4,
+              height: 15,
+              opacity: pulseAnim,
+              width: 160,
+            }}
+          />
+        </View>
+
+        {/* Hàng 2: Lãi suất & Kỳ hạn */}
+        <View style={styles.flatSubRow}>
+          <View style={styles.flatSubCol}>
+            <View style={styles.flatSubLabelRow}>
+              <Animated.View
+                style={{
+                  backgroundColor: skeletonBaseColor,
+                  borderRadius: 3,
+                  height: 12,
+                  opacity: pulseAnim,
+                  width: 12,
+                }}
+              />
+              <Animated.View
+                style={{
+                  backgroundColor: skeletonBaseColor,
+                  borderRadius: 3,
+                  height: 11,
+                  opacity: pulseAnim,
+                  width: 45,
+                }}
+              />
+            </View>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 13,
+                marginTop: 2,
+                opacity: pulseAnim,
+                width: 100,
+              }}
+            />
+          </View>
+
+          <View style={styles.flatSubCol}>
+            <View style={styles.flatSubLabelRow}>
+              <Animated.View
+                style={{
+                  backgroundColor: skeletonBaseColor,
+                  borderRadius: 3,
+                  height: 12,
+                  opacity: pulseAnim,
+                  width: 12,
+                }}
+              />
+              <Animated.View
+                style={{
+                  backgroundColor: skeletonBaseColor,
+                  borderRadius: 3,
+                  height: 11,
+                  opacity: pulseAnim,
+                  width: 40,
+                }}
+              />
+            </View>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 13,
+                marginTop: 2,
+                opacity: pulseAnim,
+                width: 80,
+              }}
+            />
+          </View>
+        </View>
+      </View>
+
+      {/* Nút hành động Skeleton */}
+      <Animated.View
+        style={[
+          styles.flatActionBtn,
+          {
+            backgroundColor: skeletonBaseColor,
+            opacity: pulseAnim,
+          },
+        ]}
+      />
+
+      {/* Vạch mảnh phân cách duy nhất giữa các gói */}
+      {index < 2 ? (
+        <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
+      ) : null}
+    </View>
+  );
+
+  return (
+    <ScrollView
+      contentContainerStyle={{
+        paddingHorizontal: 20,
+        paddingTop: 14,
+        paddingBottom: Math.max(insets?.bottom || 0, 12) + 24,
+      }}
+      scrollEnabled={false}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Top Summary Bar Skeleton */}
+      <View
+        style={[
+          styles.readinessBar,
+          {
+            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC',
+            borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0',
+          },
+        ]}
+      >
+        <View style={styles.readinessRow}>
+          <Animated.View
+            style={{
+              backgroundColor: skeletonBaseColor,
+              borderRadius: 4,
+              height: 18,
+              opacity: pulseAnim,
+              width: 18,
+            }}
+          />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 14,
+                opacity: pulseAnim,
+                width: 150,
+              }}
+            />
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 10,
+                opacity: pulseAnim,
+                width: 210,
+              }}
+            />
+          </View>
+          <Animated.View
+            style={{
+              backgroundColor: skeletonBaseColor,
+              borderRadius: 6,
+              height: 20,
+              opacity: pulseAnim,
+              width: 60,
+            }}
+          />
+        </View>
+      </View>
+
+      {/* Vạch mảnh sau Summary */}
+      <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
+
+      {/* 3 gói vay skeleton */}
+      {[0, 1, 2].map((idx) => renderSkeletonItem(idx))}
+    </ScrollView>
+  );
+}
+
 export function LoanApplyScreen() {
   const router = useRouter();
   const theme = useTheme();
@@ -241,6 +499,7 @@ export function LoanApplyScreen() {
 
   const dashedBorderColor = isDark ? '#6B7280' : '#64748B';
   const solidDividerColor = isDark ? '#9CA3AF' : '#475569';
+  const cleanDividerColor = isDark ? 'rgba(255, 255, 255, 0.2)' : '#CBD5E1';
 
   const eligibilityResource = useFinanceResource(
     useCallback(() => financeApi.checkEligibility(), []),
@@ -324,10 +583,10 @@ export function LoanApplyScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-          subtitle="Kiểm tra điều kiện và tạo hồ sơ vay"
-          title="Đăng ký vay vốn"
+          subtitle={t('finance.loanApply.chooseProductSubtitle')}
+          title={t('finance.loanApply.chooseProductHeader')}
         />
-        <LoadingState />
+        <LoanApplySkeleton />
       </View>
     );
   }
@@ -646,10 +905,9 @@ export function LoanApplyScreen() {
 
         <ScrollView
           contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 12,
+            paddingHorizontal: 20,
+            paddingTop: 14,
             paddingBottom: Math.max(insets?.bottom || 0, 12) + 24,
-            gap: 12,
           }}
           decelerationRate="normal"
           keyboardShouldPersistTaps="handled"
@@ -661,14 +919,14 @@ export function LoanApplyScreen() {
             style={[
               styles.readinessBar,
               {
-                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.12)' : '#EFF6FF',
-                borderColor: isDark ? 'rgba(59, 130, 246, 0.3)' : '#BFDBFE',
+                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.1)' : '#EFF6FF',
+                borderColor: isDark ? 'rgba(59, 130, 246, 0.25)' : '#BFDBFE',
               },
             ]}
           >
             <View style={styles.readinessRow}>
-              <Sparkles color={isDark ? '#60A5FA' : '#2563EB'} size={16} strokeWidth={2.2} />
-              <View style={{ flex: 1 }}>
+              <Sparkles color={isDark ? '#60A5FA' : '#2563EB'} size={17} strokeWidth={2.2} />
+              <View style={{ flex: 1, gap: 1 }}>
                 <AppText style={styles.readinessTitleText} variant="bodyStrong">
                   Gói vay khả dụng ({eligibleCount}/{totalCount})
                 </AppText>
@@ -680,7 +938,7 @@ export function LoanApplyScreen() {
                 style={[
                   styles.readinessTag,
                   {
-                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.22)' : '#DBEAFE',
+                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : '#DBEAFE',
                   },
                 ]}
               >
@@ -697,10 +955,10 @@ export function LoanApplyScreen() {
             </View>
           </View>
 
-          {/* Phân vùng: Nét đứt phân cách sau Summary */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+          {/* Vạch mảnh phân cách duy nhất sau Summary */}
+          <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
 
-          {/* Danh sách gói vay dạng Flat không lồng box-in-box */}
+          {/* Danh sách gói vay dạng Flat Minimalist */}
           {products.map((p, index) => {
             const productTranslationKeys = loanProductTranslationKeys[p.shortName];
             const localizedName = productTranslationKeys ? t(productTranslationKeys.name) : p.name;
@@ -714,167 +972,157 @@ export function LoanApplyScreen() {
             const IconComp = badgeInfo.icon;
 
             return (
-              <View key={p.id} style={{ width: '100%' }}>
-                <View style={styles.productBlock}>
-                  {/* Header hàng 1: Icon box + Title & Desc + Status Badge */}
-                  <View style={styles.productHeaderRow}>
-                    <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 9 }}>
-                      <View style={[styles.productIconBox, { backgroundColor: badgeInfo.bgColor }]}>
-                        <IconComp color={badgeInfo.color} size={15} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <AppText style={styles.productTitle} variant="bodyStrong">
-                          {localizedName}
-                        </AppText>
-                        <AppText color="mutedForeground" style={styles.productDesc} variant="caption">
-                          {localizedDesc}
-                        </AppText>
-                      </View>
+              <View key={p.id} style={styles.flatItemBlock}>
+                {/* Header hàng 1: Icon box + Title & Desc + Status Badge */}
+                <View style={styles.flatItemHeader}>
+                  <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 10 }}>
+                    <View style={[styles.flatItemIconBox, { backgroundColor: badgeInfo.bgColor }]}>
+                      <IconComp color={badgeInfo.color} size={17} />
                     </View>
-
-                    <View
-                      style={[
-                        styles.tagBadge,
-                        {
-                          backgroundColor: p.eligibleForProduct
-                            ? isDark
-                              ? 'rgba(16, 185, 129, 0.15)'
-                              : '#ECFDF5'
-                            : isDark
-                              ? 'rgba(156, 163, 175, 0.15)'
-                              : '#F3F4F6',
-                          borderColor: p.eligibleForProduct
-                            ? isDark
-                              ? 'rgba(16, 185, 129, 0.35)'
-                              : '#A7F3D0'
-                            : theme.border,
-                        },
-                      ]}
-                    >
-                      <AppText
-                        style={{
-                          color: p.eligibleForProduct ? '#059669' : '#6B7280',
-                          fontSize: 9.5,
-                          fontWeight: '700',
-                        }}
-                      >
-                        {p.eligibleForProduct ? 'Khả dụng' : 'Chưa đạt'}
+                    <View style={{ flex: 1 }}>
+                      <AppText style={styles.flatItemTitle} variant="bodyStrong">
+                        {localizedName}
+                      </AppText>
+                      <AppText color="mutedForeground" style={styles.flatItemDesc} variant="caption">
+                        {localizedDesc}
                       </AppText>
                     </View>
                   </View>
 
-                  {/* Đường nét đậm phân cách dưới tiêu đề gói vay (đồng bộ hairline) */}
-                  <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
+                  <View
+                    style={[
+                      styles.flatItemBadge,
+                      {
+                        backgroundColor: p.eligibleForProduct
+                          ? isDark
+                            ? 'rgba(16, 185, 129, 0.15)'
+                            : '#ECFDF5'
+                          : isDark
+                            ? 'rgba(156, 163, 175, 0.15)'
+                            : '#F3F4F6',
+                        borderColor: p.eligibleForProduct
+                          ? isDark
+                            ? 'rgba(16, 185, 129, 0.35)'
+                            : '#A7F3D0'
+                          : isDark
+                            ? 'rgba(255, 255, 255, 0.1)'
+                            : '#E5E7EB',
+                      },
+                    ]}
+                  >
+                    <AppText
+                      style={{
+                        color: p.eligibleForProduct ? '#059669' : isDark ? '#9CA3AF' : '#6B7280',
+                        fontSize: 10,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {p.eligibleForProduct ? 'Khả dụng' : 'Chưa đạt'}
+                    </AppText>
+                  </View>
+                </View>
 
-                  {/* Thông số hàng phẳng: Hạn mức */}
-                  <View style={styles.flatMetricRow}>
-                    <View style={styles.flatMetricLeft}>
-                      <Coins color={isDark ? '#9CA3AF' : '#64748B'} size={13} />
-                      <AppText style={styles.metricLabel} variant="bodyStrong">
+                {/* Khối thông số tài chính phẳng - Hoàn toàn không có đường kẻ cắt ngang */}
+                <View style={styles.flatMetricsGroup}>
+                  {/* Hàng 1: Hạn mức */}
+                  <View style={styles.flatLimitRow}>
+                    <View style={styles.flatLimitLeft}>
+                      <Coins color={isDark ? '#9CA3AF' : '#64748B'} size={14} />
+                      <AppText style={{ color: theme.mutedForeground, fontSize: 11.5, fontWeight: '500' }}>
                         {t('finance.loanApply.limit')}
                       </AppText>
                     </View>
-                    <AppText style={[styles.metricValuePrimary, { color: theme.primary }]} variant="bodyStrong">
+                    <AppText style={{ color: theme.primary, fontSize: 14.5, fontWeight: '700' }} variant="bodyStrong">
                       {p.eligibleForProduct
                         ? `${formatVnd(p.effectiveMinPrincipal, locale)} – ${formatVnd(p.effectiveMaxPrincipal, locale)}`
                         : `${formatVnd(p.principal.min ?? p.effectiveMinPrincipal, locale)} – ${formatVnd(p.principal.max ?? p.effectiveMaxPrincipal, locale)}`}
                     </AppText>
                   </View>
 
-                  {/* Nét đứt ngăn cách giữa Hạn mức và Lãi suất/Kỳ hạn */}
-                  <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
-
-                  {/* Thông số hàng phẳng: Lãi suất & Kỳ hạn trên cùng một hàng (2 cột 50/50) */}
-                  <View style={styles.dualMetricRow}>
-                    <View style={styles.metricCol}>
-                      <View style={styles.metricColHeader}>
+                  {/* Hàng 2: Lãi suất & Kỳ hạn (2 cột phân bố tự nhiên) */}
+                  <View style={styles.flatSubRow}>
+                    <View style={styles.flatSubCol}>
+                      <View style={styles.flatSubLabelRow}>
                         <Percent color={isDark ? '#9CA3AF' : '#64748B'} size={12} />
-                        <AppText style={styles.metricLabel} variant="bodyStrong">
+                        <AppText style={[styles.flatSubLabel, { color: theme.mutedForeground }]}>
                           {t('finance.loanApply.interestRate')}
                         </AppText>
                       </View>
-                      <AppText style={styles.metricValue} variant="bodyStrong">
+                      <AppText style={[styles.flatSubValue, { color: theme.foreground }]}>
                         {p.interest.min}% – {p.interest.max}% / {formatFrequency(freq, false)}
                       </AppText>
                     </View>
 
-                    <View style={[styles.metricColDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0' }]} />
-
-                    <View style={styles.metricCol}>
-                      <View style={styles.metricColHeader}>
+                    <View style={styles.flatSubCol}>
+                      <View style={styles.flatSubLabelRow}>
                         <Clock color={isDark ? '#9CA3AF' : '#64748B'} size={12} />
-                        <AppText style={styles.metricLabel} variant="bodyStrong">
+                        <AppText style={[styles.flatSubLabel, { color: theme.mutedForeground }]}>
                           {t('finance.loanApply.term')}
                         </AppText>
                       </View>
-                      <AppText style={styles.metricValue} variant="bodyStrong">
+                      <AppText style={[styles.flatSubValue, { color: theme.foreground }]}>
                         {p.term.min} – {p.term.max} {formatFrequency(termFreq, true)}
                       </AppText>
                     </View>
                   </View>
-
-                  {/* Nút hành động "Chọn vay gói này" */}
-                  <View style={{ marginTop: 4 }}>
-                    <AppButton
-                      accessibilityLabel={localizedName}
-                      disabled={!p.eligibleForProduct}
-                      onPress={() => {
-                        if (!p.eligibleForProduct) return;
-                        setSelectedProductId(p.id);
-                        const initialAmount = alignLoanAmountMin(p.effectiveMinPrincipal);
-                        setAmount(
-                          initialAmount <= p.effectiveMaxPrincipal ? String(initialAmount) : '',
-                        );
-                        setTermMonths(String(p.term.default || p.term.min || ''));
-                        setRequestedInterestRate(String(p.interest.default || p.interest.min || ''));
-                      }}
-                      style={{
-                        ...styles.flatChooseButton,
-                        ...(!p.eligibleForProduct
-                          ? {
-                              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
-                              borderWidth: 1,
-                              borderColor: theme.border,
-                            }
-                          : {}),
-                      }}
-                    >
-                      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6, justifyContent: 'center' }}>
-                        <AppText
-                          style={{
-                            color: p.eligibleForProduct ? '#FFFFFF' : isDark ? '#9CA3AF' : '#64748B',
-                            fontSize: 12.5,
-                            fontWeight: '700',
-                          }}
-                          variant="bodyStrong"
-                        >
-                          {p.eligibleForProduct
-                            ? t('finance.loanApply.chooseThisProduct')
-                            : t('finance.loanApply.unavailableProduct')}
-                        </AppText>
-                        {p.eligibleForProduct ? (
-                          <ArrowRight color="#FFFFFF" size={14} strokeWidth={2.4} />
-                        ) : null}
-                      </View>
-                    </AppButton>
-                  </View>
                 </View>
 
-                {/* Phân vùng: Nét đứt phân cách giữa các gói vay */}
+                {/* Nút hành động "Chọn vay gói này" */}
+                <AppButton
+                  accessibilityLabel={localizedName}
+                  disabled={!p.eligibleForProduct}
+                  onPress={() => {
+                    if (!p.eligibleForProduct) return;
+                    setSelectedProductId(p.id);
+                    const initialAmount = alignLoanAmountMin(p.effectiveMinPrincipal);
+                    setAmount(
+                      initialAmount <= p.effectiveMaxPrincipal ? String(initialAmount) : '',
+                    );
+                    setTermMonths(String(p.term.default || p.term.min || ''));
+                    setRequestedInterestRate(String(p.interest.default || p.interest.min || ''));
+                  }}
+                  style={{
+                    ...styles.flatActionBtn,
+                    ...(!p.eligibleForProduct
+                      ? {
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
+                          borderWidth: 1,
+                          borderColor: isDark ? 'rgba(255,255,255,0.08)' : theme.border,
+                        }
+                      : {}),
+                  }}
+                >
+                  <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'center' }}>
+                    <AppText
+                      style={{
+                        color: p.eligibleForProduct ? '#FFFFFF' : isDark ? '#9CA3AF' : '#64748B',
+                        fontSize: 13,
+                        fontWeight: '700',
+                      }}
+                      variant="bodyStrong"
+                    >
+                      {p.eligibleForProduct
+                        ? t('finance.loanApply.chooseThisProduct')
+                        : t('finance.loanApply.unavailableProduct')}
+                    </AppText>
+                  </View>
+                </AppButton>
+
+                {/* Vạch mảnh phân cách duy nhất giữa các gói */}
                 {index < products.length - 1 ? (
-                  <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+                  <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
                 ) : null}
               </View>
             );
           })}
 
-          {/* Phân vùng: Nét đứt trước ghi chú bảo mật */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+          {/* Vạch mảnh trước ghi chú bảo mật */}
+          <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
 
           {/* Security / Smart contract note */}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingVertical: 2 }}>
-            <TrendingUp color={theme.primary} size={13} style={{ marginTop: 1 }} />
-            <AppText color="mutedForeground" style={{ flex: 1, fontSize: 10, lineHeight: 14 }} variant="caption">
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 4 }}>
+            <TrendingUp color={theme.primary} size={14} style={{ marginTop: 2 }} />
+            <AppText color="mutedForeground" style={{ flex: 1, fontSize: 11, lineHeight: 15 }} variant="caption">
               Khoản vay P2P được giải ngân trực tiếp và minh bạch qua hợp đồng thông minh. Dữ liệu được bảo mật an toàn.
             </AppText>
           </View>
@@ -1502,6 +1750,92 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     minHeight: 40,
+  },
+
+  subtleDivider: {
+    height: 1,
+    marginHorizontal: -20,
+    marginVertical: 18,
+  },
+
+  // Flat Minimalist Styles (View 1)
+  flatItemBlock: {
+    width: '100%',
+  },
+  flatItemHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  flatItemIconBox: {
+    alignItems: 'center',
+    borderRadius: 8,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
+  },
+  flatItemTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  flatItemDesc: {
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  flatItemBadge: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  flatMetricsGroup: {
+    marginTop: 12,
+    gap: 8,
+    width: '100%',
+  },
+  flatLimitRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  flatLimitLeft: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+  },
+  flatSubRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  flatSubCol: {
+    flex: 1,
+    gap: 3,
+  },
+  flatSubLabelRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+  },
+  flatSubLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  flatSubValue: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  flatActionBtn: {
+    alignItems: 'center',
+    borderRadius: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginHorizontal: -10,
+    minHeight: 48,
+    marginTop: 14,
   },
 
   // Flat Form Fields

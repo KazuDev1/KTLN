@@ -7,7 +7,7 @@ import {
 } from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
-/** Immutable evidence that one investor accepted one signed loan offer. */
+/** Immutable electronic acceptance evidence for one investor participation. */
 @Schema({ collection: 'investor_acceptances', timestamps: true })
 export class InvestorAcceptance extends PublicDocument {
   @Prop({
@@ -45,9 +45,22 @@ export class InvestorAcceptance extends PublicDocument {
   @Prop({ default: 'SMART_OTP', enum: ['SMART_OTP', 'AUTO_INVEST_MANDATE'], type: String })
   verificationMethod!: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
 
-  /** Safe reference only; raw OTP/secret values are never persisted. */
+  /** Opaque Smart OTP audit correlation only; raw OTP/secret values are never persisted. */
   @Prop({ default: null, type: String })
   verificationReference!: string | null;
+
+  @Prop({ default: 'HANDWRITTEN', enum: ['HANDWRITTEN'], type: String })
+  signatureMethod!: 'HANDWRITTEN';
+
+  @Prop({ default: null, type: String })
+  signatureHash!: string | null;
+
+  /** Private MinIO reference; never returned as a public URL. */
+  @Prop({ default: null, type: String })
+  signatureObjectKey!: string | null;
+
+  @Prop({ default: null, type: Date })
+  signedAt!: Date | null;
 
   @Prop({ required: true, type: String })
   acceptanceHash!: string;

@@ -78,6 +78,7 @@ describe('LoanService', () => {
         status: 'ACTIVE',
       }),
       getSettlementSavingsAccountId: jest.fn().mockReturnValue('settlement-1'),
+      getLoan: jest.fn().mockResolvedValue(null),
     };
 
     bankingService = {
@@ -122,6 +123,11 @@ describe('LoanService', () => {
     };
 
     paymentModel = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      }),
       findOne: jest
         .fn()
         .mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
@@ -999,7 +1005,13 @@ describe('LoanService', () => {
         .mockResolvedValue({ id: 1001, externalId: 'user-1' });
       jest
         .spyOn(service as any, 'calculateRepaymentPreview')
-        .mockResolvedValue({ previewFingerprint: 'CANONICAL_FINGERPRINT' });
+        .mockResolvedValue({
+          previewFingerprint: 'CANONICAL_FINGERPRINT',
+          platformFee: 0,
+          totalInterest: 0,
+          totalRepayment: 150000,
+          installments: [],
+        });
     };
 
     it('reuses the same DRAFT for a retry with the same fingerprint', async () => {
@@ -1098,6 +1110,60 @@ describe('LoanService', () => {
       expect(result).toBe(created);
       expect(result.id).not.toBe(existing.id);
       expect(result.status).toBe('DRAFT');
+    });
+
+    it('prepares a pending-signature application without submission side effects', async () => {
+      prepareConfirmedPreview();
+      const prepared = {
+        _id: 'storage-prepared',
+        id: 'loan-prepared',
+        amount: toDecimal128(150000),
+        currency: 'VND',
+        loanProductId: 99,
+        status: 'PENDING_SIGNATURE',
+        termMonths: 12,
+      };
+      mockLoanModel.create.mockResolvedValue(prepared);
+
+      const result = await service.submitApplication('user-1', {
+        ...draftInput,
+        previewFingerprint: 'CANONICAL_FINGERPRINT',
+      } as any);
+
+      expect(result).toBe(prepared);
+      expect(mockLoanModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          applicationSignatureStatus: 'PENDING',
+          status: 'PENDING_SIGNATURE',
+          submittedAt: null,
+          termsSnapshottedAt: null,
+        }),
+      );
+      expect(auditLogsModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'LOAN_APPLICATION_PREPARED_FOR_SIGNATURE',
+        }),
+      );
+    });
+
+    it('reuses an existing pending-signature application by preview fingerprint', async () => {
+      prepareConfirmedPreview();
+      const existing = {
+        id: 'loan-prepared-existing',
+        status: 'PENDING_SIGNATURE',
+      };
+      mockLoanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existing),
+      });
+
+      await expect(
+        service.submitApplication('user-1', {
+          ...draftInput,
+          previewFingerprint: 'CANONICAL_FINGERPRINT',
+        } as any),
+      ).resolves.toBe(existing);
+      expect(mockLoanModel.create).not.toHaveBeenCalled();
+      expect(auditLogsModel.create).not.toHaveBeenCalled();
     });
   });
 
@@ -1778,7 +1844,7 @@ describe('LoanService', () => {
             decisionOutcome: 'APPROVED',
           }),
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(auditLogsModel.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1847,7 +1913,7 @@ describe('LoanService', () => {
             requiresHumanDecision: true,
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(notificationService.create).toHaveBeenCalledWith(
         'user-1',
@@ -1941,7 +2007,7 @@ describe('LoanService', () => {
             requiresHumanDecision: true,
           }),
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
     });
 
@@ -1986,7 +2052,7 @@ describe('LoanService', () => {
             requiresHumanDecision: true,
           }),
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
 
       mockRiskInputSources();
@@ -2053,7 +2119,7 @@ describe('LoanService', () => {
             ]),
           }),
         }),
-        { new: true },
+        { returnDocument: 'after' },
       );
     });
 
@@ -2071,6 +2137,7 @@ describe('LoanService', () => {
         _id: 'mongo-loan-legacy',
         id: 'loan-legacy',
         status: 'SUBMITTED',
+        applicationSignatureStatus: 'SIGNED',
         aiScoringStatus: 'COMPLETED',
         aiModelVersion: 'dev-mock-v1',
       };
@@ -2100,7 +2167,7 @@ describe('LoanService', () => {
           ],
         }),
         expect.any(Object),
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(loanModel.findOneAndUpdate.mock.calls[0][1]).toEqual({
         $set: expect.objectContaining({
@@ -2118,6 +2185,7 @@ describe('LoanService', () => {
         _id: 'mongo-loan-real',
         id: 'loan-real',
         status: 'SUBMITTED',
+        applicationSignatureStatus: 'SIGNED',
         aiScoringStatus: 'COMPLETED',
         aiModelVersion: 'xgboost-credit-risk-v1',
       };
@@ -2193,7 +2261,7 @@ describe('LoanService', () => {
           ],
         },
         expect.objectContaining({ $set: expect.objectContaining({ status: 'FUNDING', approvedBy: 'admin-1' }) }),
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(res.status).toBe('FUNDING');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
@@ -2222,7 +2290,7 @@ describe('LoanService', () => {
           ],
         },
         expect.objectContaining({ $set: expect.objectContaining({ status: 'REJECTED', rejectedBy: 'admin-1', rejectionReason: 'Too risky' }) }),
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(res.status).toBe('REJECTED');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
@@ -2261,7 +2329,7 @@ describe('LoanService', () => {
           ],
         },
         expect.any(Object),
-        { new: true },
+        { returnDocument: 'after' },
       );
     });
 
@@ -2293,7 +2361,7 @@ describe('LoanService', () => {
           ],
         },
         expect.any(Object),
-        { new: true },
+        { returnDocument: 'after' },
       );
     });
 
@@ -2322,6 +2390,7 @@ describe('LoanService', () => {
 
     it('6. summarizes application statuses without changing any loan state', async () => {
       const counts: Record<string, number> = {
+        PENDING_SIGNATURE: 0,
         SUBMITTED: 3,
         FUNDING: 4,
         FUNDED: 5,
@@ -2550,7 +2619,7 @@ describe('LoanService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         { id: publicLoanId, status: 'APPROVED' },
         { $set: { status: 'FUNDING', fundedAmount: toDecimal128(0) } },
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(auditLogsModel.create).toHaveBeenCalledWith({
         action: 'LOAN_FUNDING_OPENED',
@@ -2570,7 +2639,7 @@ describe('LoanService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         { id: publicLoanId, status: 'APPROVED' },
         expect.any(Object),
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(auditLogsModel.create).not.toHaveBeenCalled();
     });
@@ -3413,6 +3482,71 @@ describe('LoanService', () => {
       fineractService.repayLoan = jest
         .fn()
         .mockResolvedValue({ success: true });
+    });
+
+    it('normalizes the official Fineract schedule and exposes the next due installment', async () => {
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        accountNo: 'LN-1',
+        status: { code: 'loanStatusType.active' },
+        repaymentSchedule: {
+          periods: [
+            {
+              period: 1,
+              dueDate: [2099, 1, 15],
+              principalDue: 900000,
+              interestDue: 100000,
+              totalDueForPeriod: 1000000,
+            },
+            {
+              period: 2,
+              dueDate: [2099, 2, 15],
+              principalDue: 1000000,
+              interestDue: 80000,
+              totalDueForPeriod: 1080000,
+            },
+          ],
+        },
+      });
+
+      const result = await service.getOfficialRepaymentSchedule(
+        loanId,
+        'borrower-1',
+      );
+
+      expect(result).toMatchObject({
+        repaymentType: 'INSTALLMENT',
+        totalPrincipal: 1900000,
+        totalInterest: 180000,
+        totalRepayment: 2080000,
+        remainingTotal: 2080000,
+        nextInstallment: expect.objectContaining({
+          installmentNumber: 1,
+          remainingTotal: 1000000,
+          status: 'DUE',
+        }),
+      });
+      expect(result.installments[1].status).toBe('PENDING');
+    });
+
+    it('derives the repayment amount from the requested official installment', async () => {
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        accountNo: 'LN-1',
+        repaymentSchedule: {
+          periods: [{
+            period: 1,
+            dueDate: [2099, 1, 15],
+            principalDue: 900000,
+            interestDue: 100000,
+            totalDueForPeriod: 1000000,
+          }],
+        },
+      });
+
+      await expect(
+        service.getRepaymentAmountForInstallment(loanId, 'borrower-1', 1),
+      ).resolves.toMatchObject({ amount: 1000000 });
     });
 
     it('1. Payment Idempotency Test', async () => {

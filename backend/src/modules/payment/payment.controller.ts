@@ -8,7 +8,6 @@ import { P2pRole } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { CreateRepaymentDto } from './dto/create-repayment.dto';
 import { PaymentService } from './payment.service';
-import { AuthService } from '@modules/auth/auth.service';
 import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 
 @ApiBearerAuth()
@@ -17,7 +16,6 @@ import { SecurityRateLimit } from '@common/security/security-rate-limit.decorato
 export class PaymentController {
   constructor(
     private readonly service: PaymentService,
-    private readonly authService: AuthService,
   ) {}
 
   @Get()
@@ -34,8 +32,6 @@ export class PaymentController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: CreateRepaymentDto,
   ) {
-    await this.authService.verifyTransactionPin(user.id, input.transactionPin);
-    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
     return this.service.requestRepayment(user.id, input);
   }
 }

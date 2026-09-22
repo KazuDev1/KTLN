@@ -38,6 +38,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
+import { AppHeader, GradientHeader } from '@/components/navigation/app-header';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { AppScreen, EmptyState, ErrorState, InfoCard, ListRow, LoadingState, StatusBadge } from '@/components/finance/finance-ui';
 import { accountSecurityApi } from '@/features/auth/api/account-security.api';
@@ -71,7 +72,6 @@ export function TransactionsScreen() {
 }
 
 export { NotificationsScreen } from './notifications-screen';
-import { AppHeader, GradientHeader } from '@/components/navigation/app-header';
 export { AppHeader, GradientHeader };
 
 export function ProfileSkeleton() {
@@ -159,7 +159,6 @@ export function ProfileSkeleton() {
           }
         }}
         style={{
-          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(248, 250, 252, 0.82)',
           borderBottomColor: isDark ? '#374151' : '#CBD5E1',
           borderBottomWidth: 1,
           left: 0,
@@ -174,6 +173,17 @@ export function ProfileSkeleton() {
         }}
         tint={isDark ? 'dark' : 'light'}
       >
+        <LinearGradient
+          colors={
+            isDark
+              ? ['rgba(245, 158, 11, 0.14)', 'rgba(15, 23, 42, 0.75)', 'rgba(15, 23, 42, 0.95)']
+              : ['rgba(254, 243, 199, 0.85)', 'rgba(255, 251, 235, 0.60)', 'rgba(255, 255, 255, 0.92)']
+          }
+          end={{ x: 1, y: 1 }}
+          pointerEvents="none"
+          start={{ x: 0, y: 0 }}
+          style={StyleSheet.absoluteFill}
+        />
         <Animated.View
           style={{
             backgroundColor: theme.border,
@@ -476,58 +486,19 @@ export function ProfileScreen() {
     <View style={{ backgroundColor: theme.background, flex: 1 }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Header thương hiệu phẳng (Flat Brand Header) - có hiệu ứng Blur */}
-      <BlurView
-        blurMethod="none"
-        intensity={80}
+      {/* Header thương hiệu dùng chung toàn hệ thống */}
+      <AppHeader
+        isAbsolute
         onLayout={(e) => {
           const h = e.nativeEvent.layout.height;
           if (h > 0 && Math.abs(h - headerHeight) > 1) {
             setHeaderHeight(h);
           }
         }}
-        style={{
-          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(248, 250, 252, 0.82)',
-          borderBottomColor: isDark ? '#374151' : '#CBD5E1',
-          borderBottomWidth: 1,
-          left: 0,
-          overflow: 'hidden',
-          paddingBottom: 8,
-          paddingHorizontal: 16,
-          paddingTop: Math.max(insets.top, 8) + 4,
-          position: 'absolute',
-          right: 0,
-          top: 0,
-          zIndex: 10,
-        }}
-        tint={isDark ? 'dark' : 'light'}
-      >
-        <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-          <View>
-            <View style={{ alignItems: 'center', flexDirection: 'row' }}>
-              <AppText style={{ color: theme.primary, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 }}>
-                LEND<AppText style={{ color: theme.foreground, fontSize: 18, fontWeight: '800' }}>MATE</AppText>
-              </AppText>
-            </View>
-            <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }}>
-              {t('profile.headerTitle')}
-            </AppText>
-          </View>
-          <Pressable
-            accessibilityLabel="Cập nhật hồ sơ"
-            accessibilityRole="button"
-            onPress={() => router.push('/(app)/ekyc')}
-            style={({ pressed }) => ({
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3F4F6',
-              borderRadius: 8,
-              opacity: pressed ? 0.7 : 1,
-              padding: 5,
-            })}
-          >
-            <UserRoundPen color={theme.mutedForeground} size={16} />
-          </Pressable>
-        </View>
-      </BlurView>
+        onRightPress={() => router.push('/(app)/ekyc')}
+        rightIcon={UserRoundPen}
+        subtitle={t('profile.headerTitle')}
+      />
 
       <ScrollView
         bounces={false}
@@ -982,27 +953,31 @@ export function ProfileScreen() {
               }}
             />
 
-            {/* Hàng 6: Hồ sơ tài chính */}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/profile/financial-risk' as never)}
-              style={({ pressed }) => ({
-                alignItems: 'center',
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                minHeight: 32,
-                opacity: pressed ? 0.75 : 1,
-                paddingVertical: 5.5,
-              })}
-            >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                <CircleDollarSign color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  {t('profile.financialRisk')}
-                </AppText>
-              </View>
-              <ChevronRight color="#9CA3AF" size={13} />
-            </Pressable>
+            {currentUser?.role === 'borrower' ? (
+              <>
+                {/* Hàng 6: Hồ sơ tài chính — chỉ dành cho BORROWER */}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/profile/financial-risk' as never)}
+                  style={({ pressed }) => ({
+                    alignItems: 'center',
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    minHeight: 32,
+                    opacity: pressed ? 0.75 : 1,
+                    paddingVertical: 5.5,
+                  })}
+                >
+                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+                    <CircleDollarSign color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
+                    <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
+                      {t('profile.financialRisk')}
+                    </AppText>
+                  </View>
+                  <ChevronRight color="#9CA3AF" size={13} />
+                </Pressable>
+              </>
+            ) : null}
           </View>
 
           {/* Nút Đăng xuất dạng flat pill pastel red giống hệt ảnh tham khảo */}

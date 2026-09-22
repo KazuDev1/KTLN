@@ -42,8 +42,6 @@ import type {
   SetTransactionPinDto,
 } from '@modules/auth/dto/account-security.dto';
 import type {
-  ConfirmSmartOtpDto,
-  DisableSmartOtpDto,
   VerifySmartOtpDto,
 } from '@modules/auth/dto/smart-otp.dto';
 import { PermissionService } from './permission.service';
@@ -567,7 +565,7 @@ export class AuthService {
             },
           },
         ],
-        { new: true },
+        { updatePipeline: true, returnDocument: 'after' },
       )
       .select('+otpHash')
       .exec();
@@ -653,147 +651,96 @@ export class AuthService {
       this.smartOtpCredentials.findOne({ userId }).select('status').exec(),
     ]);
     if (!user) throw this.invalidCredentials();
-    const smartOtpStatus = smartOtp?.status ?? 'NOT_CONFIGURED';
+    const smartOtpEnabled = smartOtp?.status === 'ACTIVE';
     return {
-      transactionPinConfigured: Boolean(user.transactionPinHash),
-      smartOtpConfigured: smartOtpStatus === 'ACTIVE',
-      smartOtpStatus,
+      enabled: smartOtpEnabled,
+      smartOtpEnabled,
+      transactionPinConfigured: !!user.transactionPinHash,
     };
   }
 
   async activateSmartOtp(userId: string) {
     const existing = await this.smartOtpCredentials
       .findOne({ userId })
-      .select('activationId status')
+      .select('+secretEncrypted algorithm digits period status')
       .exec();
-    if (existing?.status === 'ACTIVE') {
-      throw new AppException(ErrorCode.SMART_OTP_ALREADY_ACTIVE, {
-        message:
-          'Smart OTP is already active. Disable it before setting up a new credential.',
-      });
+
+    if (existing) {
+      const secret = decryptAes256Gcm(
+        existing.secretEncrypted,
+        this.smartOtpEncryptionKey(),
+      );
+
+      // Older records may still be PENDING or DISABLED. Promote that one
+      // account-owned credential in place; never generate a second secret.
+      if (String(existing.status) !== 'ACTIVE') {
+        const activated = await this.smartOtpCredentials
+          .findOneAndUpdate(
+            { userId },
+            {
+              $set: {
+                activatedAt: existing.activatedAt ?? new Date(),
+                failedAttempts: 0,
+                lockedUntil: null,
+                status: 'ACTIVE',
+              },
+            },
+            { returnDocument: 'after' },
+          )
+          .exec();
+        if (activated) {
+          await this.users.updateOne(
+            { id: userId },
+            { $inc: { securityVersion: 1 } },
+          );
+          await this.audit(
+            userId,
+            'SMART_OTP_ACTIVATED',
+            'SMART_OTP_CREDENTIAL',
+            userId,
+            'SUCCESS',
+          );
+        }
+      }
+      return this.smartOtpActivationResponse(existing, secret);
     }
 
     const secret = generateTotpSecret();
-    const activationId = randomUUID();
     const encryptedSecret = encryptAes256Gcm(
       secret,
       this.smartOtpEncryptionKey(),
     );
-
-    if (existing) {
-      const updated = await this.smartOtpCredentials
-        .findOneAndUpdate(
-          {
-            activationId: existing.activationId,
-            userId,
-            status: { $ne: 'ACTIVE' },
-          },
-          {
-            $set: {
-              activationId,
-              activatedAt: null,
-              algorithm: 'SHA1',
-              digits: 6,
-              failedAttempts: 0,
-              lastUsedTimeStep: null,
-              lastVerifiedAt: null,
-              lockedUntil: null,
-              period: 30,
-              secretEncrypted: encryptedSecret,
-              status: 'PENDING',
-            },
-          },
-          { new: true },
-        )
-        .exec();
-      if (!updated) {
-        throw new AppException(ErrorCode.SMART_OTP_ALREADY_ACTIVE);
+    try {
+      await this.smartOtpCredentials.create({
+        activatedAt: new Date(),
+        algorithm: 'SHA1',
+        digits: 6,
+        failedAttempts: 0,
+        lastUsedTimeStep: null,
+        lastVerifiedAt: null,
+        lockedUntil: null,
+        period: 30,
+        secretEncrypted: encryptedSecret,
+        status: 'ACTIVE',
+        userId,
+      });
+    } catch (error) {
+      // Another request may have created the unique user-owned credential
+      // between the read and the insert. Return that credential unchanged.
+      if (this.isDuplicateKeyError(error)) {
+        const raced = await this.smartOtpCredentials
+          .findOne({ userId })
+          .select('+secretEncrypted algorithm digits period status')
+          .exec();
+        if (raced) return this.smartOtpActivationResponse(raced);
       }
-    } else {
-      try {
-        await this.smartOtpCredentials.create({
-          activationId,
-          algorithm: 'SHA1',
-          digits: 6,
-          period: 30,
-          secretEncrypted: encryptedSecret,
-          status: 'PENDING',
-          userId,
-        });
-      } catch (error) {
-        if (this.isDuplicateKeyError(error)) {
-          throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_IN_PROGRESS);
-        }
-        throw error;
-      }
+      throw error;
     }
 
-    await this.audit(
-      userId,
-      'SMART_OTP_ACTIVATION_STARTED',
-      'SMART_OTP_CREDENTIAL',
-      userId,
-      'SUCCESS',
-    );
-    return { activationId, algorithm: 'SHA1', digits: 6, period: 30, secret };
-  }
-
-  async confirmSmartOtpActivation(userId: string, input: ConfirmSmartOtpDto) {
-    const credential = await this.smartOtpCredentials
-      .findOne({ activationId: input.activationId, status: 'PENDING', userId })
-      .select('+secretEncrypted')
-      .exec();
-    if (!credential) {
-      throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_INVALID);
-    }
-    this.assertSmartOtpNotLocked(credential.lockedUntil);
-
-    const matchedStep = verifyTotp(
-      input.otp,
-      decryptAes256Gcm(
-        credential.secretEncrypted,
-        this.smartOtpEncryptionKey(),
-      ),
-      {
-        algorithm: credential.algorithm as 'SHA1' | 'SHA256' | 'SHA512',
-        digits: credential.digits,
-        period: credential.period,
-        window: 1,
-      },
-    );
-    if (matchedStep === null) {
-      await this.recordSmartOtpFailure(
-        credential,
-        'SMART_OTP_ACTIVATION_FAILED',
-      );
-      throw new AppException(ErrorCode.SMART_OTP_INVALID);
-    }
-
-    const activated = await this.smartOtpCredentials
-      .findOneAndUpdate(
-        { activationId: input.activationId, status: 'PENDING', userId },
-        {
-          $set: {
-            activatedAt: new Date(),
-            activationId: null,
-            failedAttempts: 0,
-            lastUsedTimeStep: matchedStep,
-            lastVerifiedAt: new Date(),
-            lockedUntil: null,
-            status: 'ACTIVE',
-          },
-        },
-        { new: true },
-      )
-      .exec();
-    if (!activated) {
-      throw new AppException(ErrorCode.SMART_OTP_ACTIVATION_INVALID);
-    }
     await this.users.updateOne(
       { id: userId },
       { $inc: { securityVersion: 1 } },
     );
-
     await this.audit(
       userId,
       'SMART_OTP_ACTIVATED',
@@ -801,7 +748,25 @@ export class AuthService {
       userId,
       'SUCCESS',
     );
-    return { success: true };
+    return this.smartOtpActivationResponse(undefined, secret);
+  }
+
+  private smartOtpActivationResponse(
+    credential: SmartOtpCredential | undefined,
+    secret?: string,
+  ) {
+    return {
+      status: 'ACTIVE' as const,
+      secret:
+        secret ??
+        decryptAes256Gcm(
+          credential!.secretEncrypted,
+          this.smartOtpEncryptionKey(),
+        ),
+      algorithm: credential?.algorithm ?? 'SHA1',
+      digits: credential?.digits ?? 6,
+      period: credential?.period ?? 30,
+    };
   }
 
   async verifySmartOtp(userId: string, input: VerifySmartOtpDto) {
@@ -835,6 +800,8 @@ export class AuthService {
       throw new AppException(ErrorCode.SMART_OTP_INVALID);
     }
 
+    const verificationReference = randomUUID();
+
     const accepted = await this.smartOtpCredentials
       .findOneAndUpdate(
         {
@@ -853,7 +820,7 @@ export class AuthService {
             lockedUntil: null,
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!accepted) {
@@ -863,6 +830,7 @@ export class AuthService {
         'SMART_OTP_CREDENTIAL',
         userId,
         'FAILED',
+        verificationReference,
       );
       throw new AppException(ErrorCode.SMART_OTP_REPLAYED);
     }
@@ -873,38 +841,9 @@ export class AuthService {
       'SMART_OTP_CREDENTIAL',
       userId,
       'SUCCESS',
+      verificationReference,
     );
-    return { valid: true };
-  }
-
-  async disableSmartOtp(userId: string, input: DisableSmartOtpDto) {
-    await this.verifyTransactionPin(userId, input.transactionPin);
-    await this.verifySmartOtp(userId, { otp: input.otp });
-    const disabled = await this.smartOtpCredentials
-      .findOneAndDelete({ status: 'ACTIVE', userId })
-      .exec();
-    if (!disabled) {
-      throw new AppException(ErrorCode.SMART_OTP_NOT_ACTIVE);
-    }
-    await Promise.all([
-      this.refreshTokens.updateMany(
-        { revokedAt: null, userId },
-        { $set: { revokedAt: new Date() } },
-      ),
-      this.userDevices.updateMany(
-        { revokedAt: null, userId },
-        { $set: { biometricEnabled: false, revokedAt: new Date() } },
-      ),
-      this.users.updateOne({ id: userId }, { $inc: { securityVersion: 1 } }),
-    ]);
-    await this.audit(
-      userId,
-      'SMART_OTP_DISABLED',
-      'SMART_OTP_CREDENTIAL',
-      userId,
-      'SUCCESS',
-    );
-    return { success: true };
+    return { valid: true, verificationReference };
   }
 
   private smartOtpEncryptionKey(): string {
@@ -977,7 +916,7 @@ export class AuthService {
             },
           },
         ],
-        { new: true },
+        { updatePipeline: true, returnDocument: 'after' },
       )
       .exec();
     if (!failedCredential) {
@@ -1154,7 +1093,7 @@ export class AuthService {
           },
         },
       ],
-      { new: true },
+      { updatePipeline: true, returnDocument: 'after' },
     );
     const isLocked =
       !failedUser ||

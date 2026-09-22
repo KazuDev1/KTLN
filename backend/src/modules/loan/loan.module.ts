@@ -50,7 +50,12 @@ import { LoanSupportingDocumentService } from './loan-supporting-document.servic
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 import { BankingModule } from '@modules/banking/banking.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
+import {
+  FinancialMovement,
+  FinancialMovementSchema,
+} from '@modules/financial-movement/schemas/financial-movement.schema';
 import { LoanServicingSyncService } from './loan-servicing-sync.service';
+import { CreditScoringRecoveryService } from './credit-scoring-recovery.service';
 
 @Module({
   controllers: [
@@ -78,6 +83,7 @@ import { LoanServicingSyncService } from './loan-servicing-sync.service';
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
       { name: Investment.name, schema: InvestmentSchema },
+      { name: FinancialMovement.name, schema: FinancialMovementSchema },
       { name: EkycProfile.name, schema: EkycProfileSchema },
       { name: StaffUser.name, schema: StaffUserSchema },
       {
@@ -89,6 +95,7 @@ import { LoanServicingSyncService } from './loan-servicing-sync.service';
   providers: [
     LoanService,
     LoanServicingSyncService,
+    CreditScoringRecoveryService,
     ReducingBalanceService,
     BorrowerCreditHistoryDerivationService,
     LoanSupportingDocumentService,

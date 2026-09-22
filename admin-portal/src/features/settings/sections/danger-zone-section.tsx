@@ -2,8 +2,15 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Database, Loader2 } from "lucide-react";
 import { SectionCard } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/features/auth/auth-context";
+import {
+  LOCAL_DATABASE_RESET_CONFIRMATION,
+  resetLocalDatabase,
+} from "../services/settings-api";
 import {
   Dialog,
   DialogClose,
@@ -18,9 +25,11 @@ export function DangerZoneSection() {
   const tCommon = useTranslations("common");
   
   const [showRestoreModal, setShowRestoreModal] = useState(false);
-  const [showResetModal, setShowResetModal] = useState(false);
+  const [showDatabaseResetModal, setShowDatabaseResetModal] = useState(false);
+  const [databaseResetConfirmation, setDatabaseResetConfirmation] = useState("");
   const [isRestoring, setIsRestoring] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
+  const [isResettingDatabase, setIsResettingDatabase] = useState(false);
+  const { accessToken } = useAuth();
 
   const handleExport = async () => {
     appToast.info({
@@ -58,20 +67,41 @@ export function DangerZoneSection() {
     }
   };
 
-  const confirmReset = async () => {
-    setIsResetting(true);
+  const confirmDatabaseReset = async () => {
+    if (!accessToken || databaseResetConfirmation !== LOCAL_DATABASE_RESET_CONFIRMATION) {
+      return;
+    }
+
+    setIsResettingDatabase(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const result = await resetLocalDatabase(
+        accessToken,
+        databaseResetConfirmation,
+      );
       appToast.success({
-        title: "Factory Reset Successful",
-        description: "Application configuration wiped.",
+        title: t("dangerZone.databaseResetSuccess"),
+        description: t("dangerZone.databaseResetSuccessDescription", {
+          count: result.totalDeleted,
+        }),
       });
-      setShowResetModal(false);
+      setShowDatabaseResetModal(false);
+      setDatabaseResetConfirmation("");
       window.location.reload();
-    } catch {
-      appToast.error({ title: "Failed to reset settings." });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : typeof error === "object" &&
+              error !== null &&
+              "message" in error &&
+              typeof error.message === "string"
+            ? error.message
+            : t("dangerZone.databaseResetError");
+      appToast.error({
+        title: message,
+      });
     } finally {
-      setIsResetting(false);
+      setIsResettingDatabase(false);
     }
   };
 
@@ -110,12 +140,23 @@ export function DangerZoneSection() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-destructive/20 bg-destructive/5">
-            <div>
-              <p className="text-sm font-semibold text-destructive">{t("dangerZone.resetConfig")}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Irreversibly wipe all config variables and reinitialize portal.</p>
+            <div className="flex items-start gap-3">
+              <Database className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+              <div>
+                <p className="text-sm font-semibold text-destructive">
+                  {t("dangerZone.resetDatabase")}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t("dangerZone.resetDatabaseDescription")}
+                </p>
+              </div>
             </div>
-            <Button variant="destructive" size="sm" onClick={() => setShowResetModal(true)}>
-              {t("dangerZone.resetConfig")}
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setShowDatabaseResetModal(true)}
+            >
+              {t("dangerZone.resetDatabase")}
             </Button>
           </div>
         </div>
@@ -138,18 +179,55 @@ export function DangerZoneSection() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showResetModal} onOpenChange={setShowResetModal}>
+      <Dialog
+        open={showDatabaseResetModal}
+        onOpenChange={(open) => {
+          setShowDatabaseResetModal(open);
+          if (!open && !isResettingDatabase) {
+            setDatabaseResetConfirmation("");
+          }
+        }}
+      >
         <DialogContent>
-          <DialogTitle className="text-destructive">System Factory Reset Warning</DialogTitle>
+          <DialogTitle className="text-destructive">
+            {t("dangerZone.resetDatabaseTitle")}
+          </DialogTitle>
           <DialogDescription className="mt-2 text-sm text-muted-foreground">
-            {t("dangerZone.confirmReset")}
+            {t("dangerZone.resetDatabaseConfirmation", {
+              confirmation: LOCAL_DATABASE_RESET_CONFIRMATION,
+            })}
           </DialogDescription>
+          <Input
+            autoFocus
+            className="mt-4"
+            value={databaseResetConfirmation}
+            onChange={(event) => setDatabaseResetConfirmation(event.target.value)}
+            placeholder={LOCAL_DATABASE_RESET_CONFIRMATION}
+            disabled={isResettingDatabase}
+            aria-label={t("dangerZone.resetDatabaseConfirmationInput")}
+          />
           <div className="mt-5 flex justify-end gap-2">
             <DialogClose asChild>
-              <Button variant="outline" disabled={isResetting}>{tCommon("actions.cancel")}</Button>
+              <Button variant="outline" disabled={isResettingDatabase}>
+                {tCommon("actions.cancel")}
+              </Button>
             </DialogClose>
-            <Button variant="destructive" onClick={confirmReset} disabled={isResetting}>
-              {isResetting ? t("saving") : t("confirm")}
+            <Button
+              variant="destructive"
+              onClick={() => void confirmDatabaseReset()}
+              disabled={
+                isResettingDatabase ||
+                databaseResetConfirmation !== LOCAL_DATABASE_RESET_CONFIRMATION
+              }
+            >
+              {isResettingDatabase ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {t("saving")}
+                </>
+              ) : (
+                t("dangerZone.resetDatabaseAction")
+              )}
             </Button>
           </div>
         </DialogContent>

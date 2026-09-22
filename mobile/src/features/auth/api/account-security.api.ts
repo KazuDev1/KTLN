@@ -24,13 +24,13 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export type SecurityStatusResponse = {
+  enabled: boolean;
+  smartOtpEnabled: boolean;
   transactionPinConfigured: boolean;
-  smartOtpConfigured: boolean;
-  smartOtpStatus: 'NOT_CONFIGURED' | 'PENDING' | 'ACTIVE' | 'DISABLED';
 };
 
 export type SmartOtpActivationResponse = {
-  activationId: string;
+  status: 'ACTIVE';
   secret: string;
   algorithm: string;
   digits: number;
@@ -41,12 +41,11 @@ export const accountSecurityApi = {
   changePassword: (input: { confirmPassword: string; currentPassword: string; newPassword: string }) => post<{ success: boolean }>('/api/v1/auth/change-password', input),
   getStatus: () => get<SecurityStatusResponse>('/api/v1/auth/security/status'),
   setTransactionPin: (input: { confirmPin: string; currentPassword: string; pin: string }) => post<{ success: boolean }>('/api/v1/auth/transaction-pin', input),
+  verifyTransactionPin: (pin: string) => post<{ valid: boolean }>('/api/v1/auth/transaction-pin/verify', { pin }),
   enrollBiometric: (input: { deviceId: string; deviceName?: string; platform?: string }) => post<{ biometricCredential: string }>('/api/v1/auth/biometric/enroll', input),
   revokeBiometric: (input: { deviceId: string }) => post<{ success: boolean }>('/api/v1/auth/biometric/revoke', input),
   logoutAll: () => post<{ success: boolean }>('/api/v1/auth/logout-all', {}),
 
   activateSmartOtp: () => post<SmartOtpActivationResponse>('/api/v1/auth/smart-otp/activate', {}),
-  confirmSmartOtpActivation: (activationId: string, otp: string) => post<{ success: boolean }>('/api/v1/auth/smart-otp/activate/confirm', { activationId, otp }),
   verifySmartOtp: (otp: string) => post<{ valid: boolean }>('/api/v1/auth/smart-otp/verify', { otp }),
-  disableSmartOtp: () => post<{ success: boolean }>('/api/v1/auth/smart-otp/disable', {}),
 };

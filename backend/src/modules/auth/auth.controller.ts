@@ -18,11 +18,7 @@ import {
   SetTransactionPinDto,
   VerifyTransactionPinDto,
 } from './dto/account-security.dto';
-import {
-  ConfirmSmartOtpDto,
-  DisableSmartOtpDto,
-  VerifySmartOtpDto,
-} from './dto/smart-otp.dto';
+import { VerifySmartOtpDto } from './dto/smart-otp.dto';
 import {
   BiometricEnrollDto,
   BiometricLoginDto,
@@ -135,19 +131,8 @@ export class AuthController {
 
   @Post('smart-otp/activate')
   @ApiBearerAuth()
-  @SecurityRateLimit({ identifiers: ['user'], key: 'smart-otp-activate', limit: 3, ttlSeconds: 900 })
   activateSmartOtp(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.activateSmartOtp(user.id);
-  }
-
-  @Post('smart-otp/activate/confirm')
-  @ApiBearerAuth()
-  @SecurityRateLimit({ identifiers: ['user'], key: 'smart-otp-confirm', limit: 5, ttlSeconds: 300 })
-  confirmSmartOtpActivation(
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() input: ConfirmSmartOtpDto,
-  ) {
-    return this.authService.confirmSmartOtpActivation(user.id, input);
   }
 
   @Post('smart-otp/verify')
@@ -158,16 +143,6 @@ export class AuthController {
     @Body() input: VerifySmartOtpDto,
   ) {
     return this.authService.verifySmartOtp(user.id, input);
-  }
-
-  @Post('smart-otp/disable')
-  @ApiBearerAuth()
-  @SecurityRateLimit({ identifiers: ['user'], key: 'smart-otp-disable', limit: 3, ttlSeconds: 900 })
-  disableSmartOtp(
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() input: DisableSmartOtpDto,
-  ) {
-    return this.authService.disableSmartOtp(user.id, input);
   }
 
   @Post('biometric/enroll')

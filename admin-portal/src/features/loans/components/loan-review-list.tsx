@@ -24,6 +24,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,10 +64,12 @@ import {
 } from "../services/loan-review-api";
 import type { LoanReviewItem, LoanReviewListResponse, LoanReviewSummary } from "../types";
 import { cn } from "@/lib/utils";
+import { financialActionErrorMessage } from "@/lib/financial-action-error";
 
 const money = new Intl.NumberFormat("vi-VN");
 const canonicalRoute = "/loan-applications";
 const LOAN_STATUS_OPTIONS = [
+  "PENDING_SIGNATURE",
   "SUBMITTED",
   "FUNDING",
   "FUNDED",
@@ -114,7 +117,7 @@ function statusClass(status: string) {
     return "border-success/30 bg-success/10 text-success font-semibold";
   if (status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED")
     return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
-  if (status === "CREDIT_ASSESSMENT" || status === "SUBMITTED")
+  if (status === "PENDING_SIGNATURE" || status === "CREDIT_ASSESSMENT" || status === "SUBMITTED")
     return "border-warning/30 bg-warning/10 text-warning font-semibold";
   return "border-border bg-muted text-muted-foreground font-semibold";
 }
@@ -152,6 +155,7 @@ const enumTranslationKeys: Record<string, string> = {
   ASSISTED: "values.assisted",
   MANUAL: "values.manual",
   PENDING: "values.pending",
+  PENDING_SIGNATURE: "values.pendingSignature",
   SUBMITTED: "values.submitted",
   UNDER_REVIEW: "values.underReview",
   NOT_STARTED: "values.notStarted",
@@ -284,6 +288,7 @@ export function LoanReviewList() {
   const [disbursementSettingsOpen, setDisbursementSettingsOpen] = useState(false);
   const [disbursementSettingsSaving, setDisbursementSettingsSaving] = useState(false);
   const [disbursementActionId, setDisbursementActionId] = useState<string | null>(null);
+  const [disbursementReason, setDisbursementReason] = useState("");
   const [disbursementConfirmation, setDisbursementConfirmation] = useState<{
     item: LoanReviewItem;
     action: "approve" | "retry";
@@ -456,18 +461,21 @@ export function LoanReviewList() {
     action: "approve" | "retry",
   ) => {
     if (!accessToken || disbursementActionId) return;
+    setDisbursementReason("");
     setDisbursementConfirmation({ item, action });
   };
 
   const runDisbursementAction = async () => {
     if (!accessToken || !disbursementConfirmation || disbursementActionId) return;
     const { item, action } = disbursementConfirmation;
+    const reason = disbursementReason.trim();
+    if (reason.length < 5) return;
     setDisbursementActionId(item.id);
     try {
       if (action === "approve") {
-        await approveLoanDisbursement(accessToken, item.id);
+        await approveLoanDisbursement(accessToken, item.id, reason);
       } else {
-        await retryLoanDisbursement(accessToken, item.id);
+        await retryLoanDisbursement(accessToken, item.id, reason);
       }
       appToast.success({
         title: t(
@@ -477,11 +485,18 @@ export function LoanReviewList() {
         ),
       });
       await load();
-    } catch {
-      appToast.error({ title: t("actions.disbursementFailure") });
+    } catch (error) {
+      appToast.error({
+        title: t("actions.disbursementFailure"),
+        description: financialActionErrorMessage(
+          error,
+          "Không thể thực hiện thao tác giải ngân. Vui lòng kiểm tra trạng thái khoản vay.",
+        ),
+      });
     } finally {
       setDisbursementActionId(null);
       setDisbursementConfirmation(null);
+      setDisbursementReason("");
     }
   };
 
@@ -1088,6 +1103,23 @@ export function LoanReviewList() {
                   </p>
                 </div>
               </div>
+              <div className="mt-5 space-y-2">
+                <label className="text-sm font-medium" htmlFor="loan-list-disbursement-reason">
+                  {t("actions.financialActionReasonLabel")}
+                </label>
+                <Textarea
+                  id="loan-list-disbursement-reason"
+                  value={disbursementReason}
+                  onChange={(event) => setDisbursementReason(event.target.value)}
+                  placeholder={t("actions.financialActionReasonPlaceholder")}
+                  minLength={5}
+                  maxLength={500}
+                  autoFocus
+                />
+                {disbursementReason.length > 0 && disbursementReason.trim().length < 5 ? (
+                  <p className="text-xs text-destructive">{t("actions.financialActionReasonMinLength")}</p>
+                ) : null}
+              </div>
               <div className="mt-5 flex justify-end gap-2">
                 <Button
                   variant="outline"
@@ -1097,7 +1129,7 @@ export function LoanReviewList() {
                   {t("actions.cancel")}
                 </Button>
                 <Button
-                  disabled={Boolean(disbursementActionId)}
+                  disabled={Boolean(disbursementActionId) || disbursementReason.trim().length < 5}
                   onClick={() => void runDisbursementAction()}
                 >
                   {disbursementActionId

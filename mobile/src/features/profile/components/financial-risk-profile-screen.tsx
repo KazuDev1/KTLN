@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -106,9 +106,9 @@ export function FinancialRiskProfileScreen() {
 
   const currentUser = useAuthStore((state) => state.currentUser);
   const ekycProfile = useEkycStore((state) => state.profile);
+  const isBorrower = currentUser?.role === 'borrower';
 
-  const dashedBorderColor = isDark ? '#6B7280' : '#64748B';
-  const solidDividerColor = isDark ? '#9CA3AF' : '#475569';
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.18)' : '#CBD5E1';
 
   const [profile, setProfile] = useState<BorrowerRiskProfile | null>(null);
   const [monthlyIncome, setMonthlyIncome] = useState('');
@@ -128,6 +128,11 @@ export function FinancialRiskProfileScreen() {
   }, []);
 
   const loadProfile = useCallback(async () => {
+    if (!isBorrower) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setApiError(null);
     try {
@@ -138,7 +143,13 @@ export function FinancialRiskProfileScreen() {
     } finally {
       setLoading(false);
     }
-  }, [applyProfile, t]);
+  }, [applyProfile, isBorrower, t]);
+
+  useEffect(() => {
+    if (currentUser && !isBorrower) {
+      router.replace('/profile');
+    }
+  }, [currentUser, isBorrower, router]);
 
   useFocusEffect(
     useCallback(() => {
@@ -204,6 +215,8 @@ export function FinancialRiskProfileScreen() {
   };
 
   const save = async () => {
+    if (!isBorrower) return;
+
     const income = Number(monthlyIncome);
     const employmentYears = Number(employmentLengthYears);
     const nextErrors: FieldErrors = {};
@@ -448,9 +461,6 @@ export function FinancialRiskProfileScreen() {
                 </View>
               </View>
 
-              {/* Đường nét đậm phân cách dưới tiêu đề */}
-              <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
-
               {/* Row 1: Họ và tên */}
               <View style={styles.flatRow}>
                 <View style={styles.flatRowLeft}>
@@ -464,8 +474,8 @@ export function FinancialRiskProfileScreen() {
                 </AppText>
               </View>
 
-              {/* Dashed line */}
-              <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
+              {/* Row divider */}
+              <View style={[styles.rowDivider, { borderBottomColor: theme.border }]} />
 
               {/* Row 2: Ngày sinh */}
               <View style={styles.flatRow}>
@@ -506,9 +516,6 @@ export function FinancialRiskProfileScreen() {
                   </View>
                 </View>
               </View>
-
-              {/* Đường nét đậm phân cách dưới tiêu đề */}
-              <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
 
               {/* Input container */}
               <View
@@ -616,9 +623,6 @@ export function FinancialRiskProfileScreen() {
                 </View>
               </View>
 
-              {/* Đường nét đậm phân cách dưới tiêu đề */}
-              <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
-
               {/* Flat Pills 2x2, minHeight: 46 */}
               <View style={styles.housingPillGrid}>
                 {homeOwnershipOptions.map((opt) => {
@@ -702,9 +706,6 @@ export function FinancialRiskProfileScreen() {
                   </View>
                 </View>
               </View>
-
-              {/* Đường nét đậm phân cách dưới tiêu đề */}
-              <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
 
               {/* Stepper row */}
               <View
@@ -811,9 +812,6 @@ export function FinancialRiskProfileScreen() {
                 })}
               </View>
             </View>
-
-            {/* Phân vùng: Đường nét đứt phân cách trước Footer */}
-            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
 
             {/* Note row */}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingVertical: 2 }}>
@@ -936,22 +934,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
-  hairline: {
-    borderRadius: 1,
-    height: 2,
-    marginBottom: 4,
-    marginTop: 2,
-    width: '100%',
-  },
-  dashedLine: {
-    borderBottomWidth: 1.5,
-    borderStyle: 'dashed',
-    marginVertical: 2,
-    width: '100%',
-  },
   sectionDivider: {
-    borderBottomWidth: 1.5,
+    borderBottomWidth: 1.2,
     borderStyle: 'dashed',
+    width: '100%',
+  },
+  rowDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
     marginVertical: 2,
     width: '100%',
   },

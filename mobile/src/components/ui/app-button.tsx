@@ -18,7 +18,7 @@ type AppButtonProps = {
   textStyle?: TextStyle;
 };
 
-export function AppButton({ children, onPress, disabled, loading, accessibilityLabel, hitSlop, style, containerStyle, textStyle }: AppButtonProps) {
+export function AppButton({ children, onPress, disabled, loading, accessibilityLabel, hitSlop = 8, style, containerStyle, textStyle }: AppButtonProps) {
   const theme = useTheme();
   const isDisabled = disabled || loading;
 

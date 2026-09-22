@@ -22,6 +22,7 @@ import {
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -40,6 +41,7 @@ export function InvestPaymentSourceScreen() {
   const theme = useTheme();
   const { isDark } = useAppTheme();
   const { locale, t } = useI18n();
+  const insets = useSafeAreaInsets();
   const constraints = useFinanceResource(
     useCallback(() => financeApi.investmentConstraints(), []),
   );
@@ -62,9 +64,7 @@ export function InvestPaymentSourceScreen() {
       null,
     [linkedAccounts, selectedWalletId],
   );
-  // A checkout retry keeps the same key, while changing loan/amount starts a
-  // new investment intent and cannot accidentally reuse another investment's
-  // server-side idempotency binding.
+
   const idempotencyKey = useMemo(
     () => `mobile-investment-${loanId ?? 'unknown'}-${investmentAmount}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     [loanId, investmentAmount],
@@ -105,7 +105,14 @@ export function InvestPaymentSourceScreen() {
         title={t('ui.investor.paymentTitle')}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 24, 40) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={[styles.amountCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
           <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
             {t('ui.investor.paymentAmount')}
@@ -166,9 +173,9 @@ export function InvestPaymentSourceScreen() {
           </View>
         </TouchableOpacity>
 
-        <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
+        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
           <AppButton
-            hitSlop={8}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={handleContinue}
             style={styles.continueButton}
             textStyle={styles.continueButtonText}
@@ -271,16 +278,16 @@ const styles = StyleSheet.create({
   },
 
   continueButton: {
-    height: 44,
-    minHeight: 44,
+    height: 50,
+    minHeight: 50,
     width: '100%',
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   continueButtonText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

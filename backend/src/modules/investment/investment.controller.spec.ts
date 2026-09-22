@@ -44,7 +44,7 @@ describe('InvestmentController Smart OTP enforcement', () => {
       verifySmartOtp: jest
         .fn()
         .mockRejectedValue(new Error('SMART_OTP_INVALID')),
-      verifyTransactionPin: jest.fn(),
+      verifyTransactionPin: jest.fn().mockResolvedValue({ valid: true }),
     };
     const controller = new InvestmentController(
       investments as any,
