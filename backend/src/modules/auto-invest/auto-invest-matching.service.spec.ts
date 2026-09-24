@@ -38,7 +38,10 @@ describe('AutoInvestMatchingService', () => {
     totalBudget: toDecimal128(10_000_000),
   };
 
-  function createSubject(claimed: unknown = config) {
+  function createSubject(
+    claimed: unknown = config,
+    currentVersion: unknown = null,
+  ) {
     const loans = { findOne: jest.fn().mockReturnValue(execQuery(loan)) };
     const configs = {
       find: jest.fn().mockReturnValue({
@@ -52,6 +55,9 @@ describe('AutoInvestMatchingService', () => {
       findOne: jest.fn().mockReturnValue(execQuery(null)),
       updateOne: jest.fn().mockReturnValue(execQuery({ modifiedCount: 1 })),
     };
+    const configVersions = {
+      findOne: jest.fn().mockReturnValue(execQuery(currentVersion)),
+    };
     const investmentModel = {
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
@@ -64,9 +70,11 @@ describe('AutoInvestMatchingService', () => {
     };
     return {
       configs,
+      executions,
       investments,
       service: new AutoInvestMatchingService(
         configs as any,
+        configVersions as any,
         executions as any,
         loans as any,
         investmentModel as any,
@@ -95,5 +103,35 @@ describe('AutoInvestMatchingService', () => {
     const { investments, service } = createSubject(null);
     await service.matchLoan('loan-1');
     expect(investments.create).not.toHaveBeenCalled();
+  });
+
+  it('uses the immutable current version and links it to the execution', async () => {
+    const mandate = { ...config, currentConfigVersionId: 'autocfgv-2' };
+    const version = {
+      ...config,
+      id: 'autocfgv-2',
+      mandateId: config.id,
+      perLoanAmount: toDecimal128(300_000),
+      version: 2,
+    };
+    const subject = createSubject(mandate, version);
+    subject.configs.find.mockReturnValue({
+      sort: jest.fn().mockReturnValue(execQuery([mandate])),
+    });
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.investments.create).toHaveBeenCalledWith(
+      'investor-1',
+      'loan-1',
+      expect.objectContaining({ amount: 300_000 }),
+    );
+    expect(subject.executions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        configVersion: 2,
+        configVersionId: 'autocfgv-2',
+        criteriaSnapshot: null,
+      }),
+    );
   });
 });

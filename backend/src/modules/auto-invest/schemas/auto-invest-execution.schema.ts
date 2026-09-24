@@ -1,11 +1,18 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import { configureSchema, PublicDocument } from '@infra/database/schemas/base/base.schema';
+import {
+  configureSchema,
+  PublicDocument,
+} from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
 @Schema({ collection: 'auto_invest_executions', timestamps: true })
 export class AutoInvestExecution extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('autoexec'), index: true, unique: true })
+  @Prop({
+    default: () => generateCanonicalId('autoexec'),
+    index: true,
+    unique: true,
+  })
   id!: string;
 
   @Prop({ index: true, required: true })
@@ -13,6 +20,9 @@ export class AutoInvestExecution extends PublicDocument {
 
   @Prop({ required: true })
   configVersion!: number;
+
+  @Prop({ default: null, index: true, type: String })
+  configVersionId!: string | null;
 
   @Prop({ index: true, required: true })
   investorId!: string;
@@ -28,7 +38,13 @@ export class AutoInvestExecution extends PublicDocument {
 
   @Prop({
     default: 'RESERVED',
-    enum: ['RESERVED', 'PROCESSING', 'COMPLETED', 'FAILED', 'RECONCILIATION_REQUIRED'],
+    enum: [
+      'RESERVED',
+      'PROCESSING',
+      'COMPLETED',
+      'FAILED',
+      'RECONCILIATION_REQUIRED',
+    ],
     index: true,
   })
   status!: string;
@@ -42,8 +58,8 @@ export class AutoInvestExecution extends PublicDocument {
   @Prop({ default: null, type: String })
   failureCode!: string | null;
 
-  @Prop({ required: true, type: Object })
-  criteriaSnapshot!: Record<string, unknown>;
+  @Prop({ default: null, type: Object })
+  criteriaSnapshot!: Record<string, unknown> | null;
 }
 
 export const AutoInvestExecutionSchema = configureSchema(

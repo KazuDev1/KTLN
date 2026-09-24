@@ -100,7 +100,8 @@ export class InvestorRepaymentAllocationService {
     const repayment = await this.payments
       .findOne({ id: repaymentId, type: 'REPAYMENT' })
       .exec();
-    if (!repayment) throw new AppException(ErrorCode.FINANCIAL_MOVEMENT_NOT_FOUND);
+    if (!repayment)
+      throw new AppException(ErrorCode.FINANCIAL_MOVEMENT_NOT_FOUND);
     return this.allocateForRepayment(repayment);
   }
 
@@ -121,12 +122,18 @@ export class InvestorRepaymentAllocationService {
 
     const breakdown = this.readBreakdown(repayment);
     if (!breakdown || !repayment.fineractRepaymentTransactionId) {
-      return this.updateAllocationStatus(repayment.id, 'RECONCILIATION_REQUIRED');
+      return this.updateAllocationStatus(
+        repayment.id,
+        'RECONCILIATION_REQUIRED',
+      );
     }
 
     const loan = await this.loans.findOne({ id: repayment.loanId }).exec();
     if (!loan) {
-      return this.updateAllocationStatus(repayment.id, 'RECONCILIATION_REQUIRED');
+      return this.updateAllocationStatus(
+        repayment.id,
+        'RECONCILIATION_REQUIRED',
+      );
     }
 
     if (breakdown.principal + breakdown.interest === 0n) {
@@ -149,10 +156,16 @@ export class InvestorRepaymentAllocationService {
       0n,
     );
     if (totalInvestment <= 0n) {
-      return this.updateAllocationStatus(repayment.id, 'RECONCILIATION_REQUIRED');
+      return this.updateAllocationStatus(
+        repayment.id,
+        'RECONCILIATION_REQUIRED',
+      );
     }
     if (breakdown.principal > totalInvestment) {
-      return this.updateAllocationStatus(repayment.id, 'RECONCILIATION_REQUIRED');
+      return this.updateAllocationStatus(
+        repayment.id,
+        'RECONCILIATION_REQUIRED',
+      );
     }
 
     const calculatedPrincipalShares = this.allocateByLargestRemainder(
@@ -166,18 +179,25 @@ export class InvestorRepaymentAllocationService {
       breakdown.principal,
     );
     if (!principalShares) {
-      return this.updateAllocationStatus(repayment.id, 'RECONCILIATION_REQUIRED');
+      return this.updateAllocationStatus(
+        repayment.id,
+        'RECONCILIATION_REQUIRED',
+      );
     }
     const interestShares = this.allocateByLargestRemainder(
       breakdown.interest,
       eligible,
       totalInvestment,
     );
-    const rows: AllocationRow[] = eligible.map((investment) => ({
-      interest: interestShares.get(investment.id) ?? 0n,
-      investment,
-      principal: principalShares.get(investment.id) ?? 0n,
-    })).filter((row) => !onlyInvestmentId || row.investment.id === onlyInvestmentId);
+    const rows: AllocationRow[] = eligible
+      .map((investment) => ({
+        interest: interestShares.get(investment.id) ?? 0n,
+        investment,
+        principal: principalShares.get(investment.id) ?? 0n,
+      }))
+      .filter(
+        (row) => !onlyInvestmentId || row.investment.id === onlyInvestmentId,
+      );
 
     for (const row of rows) {
       if (row.principal + row.interest === 0n) continue;
@@ -200,9 +220,17 @@ export class InvestorRepaymentAllocationService {
           (error instanceof AppException &&
             error.code === ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION)
         ) {
-          await this.markReturnPaymentStatus(repayment, row.investment, 'PROCESSING');
+          await this.markReturnPaymentStatus(
+            repayment,
+            row.investment,
+            'PROCESSING',
+          );
         } else {
-          await this.markReturnPaymentStatus(repayment, row.investment, 'FAILED');
+          await this.markReturnPaymentStatus(
+            repayment,
+            row.investment,
+            'FAILED',
+          );
         }
       }
     }
@@ -280,14 +308,14 @@ export class InvestorRepaymentAllocationService {
       shares.set(investment.id, base);
       return { id: investment.id, remainder: numerator % denominator };
     });
-    let residual = total - [...shares.values()].reduce((sum, value) => sum + value, 0n);
-    remainders.sort(
-      (a, b) =>
-        b.remainder > a.remainder
-          ? 1
-          : b.remainder < a.remainder
-            ? -1
-            : a.id.localeCompare(b.id),
+    let residual =
+      total - [...shares.values()].reduce((sum, value) => sum + value, 0n);
+    remainders.sort((a, b) =>
+      b.remainder > a.remainder
+        ? 1
+        : b.remainder < a.remainder
+          ? -1
+          : a.id.localeCompare(b.id),
     );
     for (const item of remainders) {
       if (residual <= 0n) break;
@@ -307,7 +335,8 @@ export class InvestorRepaymentAllocationService {
     for (const investment of investments) {
       const invested = this.vnd(investment.amount);
       const returned = this.vnd(investment.principalReturned) ?? 0n;
-      if (invested === null || returned < 0n || returned > invested) return null;
+      if (invested === null || returned < 0n || returned > invested)
+        return null;
       const capacity = invested - returned;
       capacities.set(investment.id, capacity);
       totalCapacity += capacity;
@@ -325,9 +354,9 @@ export class InvestorRepaymentAllocationService {
     }
     if (overflow === 0n) return shares;
 
-    for (const investment of investments.slice().sort((a, b) =>
-      a.id.localeCompare(b.id),
-    )) {
+    for (const investment of investments
+      .slice()
+      .sort((a, b) => a.id.localeCompare(b.id))) {
       if (overflow <= 0n) break;
       const current = shares.get(investment.id) ?? 0n;
       const capacity = capacities.get(investment.id)!;
@@ -355,7 +384,8 @@ export class InvestorRepaymentAllocationService {
     const payoutInterest = this.vnd(payment?.interestAmount) ?? interest;
 
     const destination = await this.destinationAccount(investment, payment);
-    if (!destination) throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    if (!destination)
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
     const total = payoutPrincipal + payoutInterest;
     const currentInvestment = await this.investments
       .findOne({ id: investment.id, status: { $in: ['CONFIRMED', 'ACTIVE'] } })
@@ -363,7 +393,8 @@ export class InvestorRepaymentAllocationService {
     if (!currentInvestment) {
       throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
     }
-    const currentPrincipal = this.vnd(currentInvestment.principalReturned) ?? 0n;
+    const currentPrincipal =
+      this.vnd(currentInvestment.principalReturned) ?? 0n;
     const investedPrincipal = this.vnd(currentInvestment.amount);
     if (
       investedPrincipal === null ||
@@ -401,7 +432,8 @@ export class InvestorRepaymentAllocationService {
         penaltyAmount: toDecimal128(0),
         principalAmount: toDecimal128(Number(payoutPrincipal)),
         providerTransactionId: null,
-        sourceSettlementAccountId: this.fineract.getSettlementSavingsAccountId(),
+        sourceSettlementAccountId:
+          this.fineract.getSettlementSavingsAccountId(),
         status: 'PENDING' as const,
         type: 'INVESTOR_RETURN' as const,
         userId: investment.investorId,
@@ -446,20 +478,25 @@ export class InvestorRepaymentAllocationService {
       if (currentPayment.status === 'COMPLETED') return currentPayment;
 
       const currentInvestment = await this.investments
-        .findOne({ id: investment.id, status: { $in: ['CONFIRMED', 'ACTIVE'] } })
+        .findOne({
+          id: investment.id,
+          status: { $in: ['CONFIRMED', 'ACTIVE'] },
+        })
         .session(session)
         .exec();
       if (!currentInvestment) {
         throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
       }
 
-      const previousPrincipal = this.vnd(currentInvestment.principalReturned) ?? 0n;
+      const previousPrincipal =
+        this.vnd(currentInvestment.principalReturned) ?? 0n;
       const investedPrincipal = this.vnd(currentInvestment.amount) ?? 0n;
       const nextPrincipal = previousPrincipal + payoutPrincipal;
       if (nextPrincipal > investedPrincipal) {
         throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
       }
-      const previousInterest = this.vnd(currentInvestment.interestReceived) ?? 0n;
+      const previousInterest =
+        this.vnd(currentInvestment.interestReceived) ?? 0n;
       const previousTotal = this.vnd(currentInvestment.totalReceived) ?? 0n;
       currentInvestment.principalReturned = toDecimal128(Number(nextPrincipal));
       currentInvestment.interestReceived = toDecimal128(
@@ -488,6 +525,8 @@ export class InvestorRepaymentAllocationService {
           const eligibleAmount = this.vnd(config.eligibleAmount) ?? 0n;
           const next = calculateAutoInvestRepaymentCounters({
             activePrincipal,
+            // Repayments follow the investor's current preference. Historical
+            // mandate versions remain audit evidence, not runtime policy.
             autoReinvest: config.autoReinvest,
             eligibleAmount,
             interestReturned: payoutInterest,
@@ -524,7 +563,9 @@ export class InvestorRepaymentAllocationService {
       existing?.destinationInvestorSavingsAccountId ??
       investment.sourceSavingsAccountId;
     if (preferred) {
-      const account = await this.fineract.getSavingsAccount(preferred).catch(() => null);
+      const account = await this.fineract
+        .getSavingsAccount(preferred)
+        .catch(() => null);
       if (account) return account;
     }
     return this.banking.getDefaultBankAccount(investment.investorId);

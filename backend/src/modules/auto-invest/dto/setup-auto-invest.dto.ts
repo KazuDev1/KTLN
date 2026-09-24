@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { OmitType } from '@nestjs/swagger';
 import {
   ArrayMinSize,
   IsArray,
@@ -103,9 +104,22 @@ export class TopUpAutoInvestDto {
   smartOtp!: string;
 }
 
-export class UpdateAutoInvestDto extends SetupAutoInvestDto {
+export class UpdateAutoInvestDto extends OmitType(SetupAutoInvestDto, [
+  'transactionPin',
+  'smartOtp',
+] as const) {
   @Type(() => Number)
   @IsInt()
   @Min(1)
   configVersion!: number;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/)
+  transactionPin?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/)
+  smartOtp?: string;
 }

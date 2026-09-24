@@ -544,7 +544,7 @@ export class LoanService {
 
     let annualRate = input.requestedInterestRate;
     if (isMonthlyInterestFrequency(product)) {
-      annualRate *= 12;
+      annualRate = Number((annualRate * 12).toFixed(4));
     }
 
     return {
@@ -1033,7 +1033,7 @@ export class LoanService {
 
     let annualRate = acceptedRate;
     if (isMonthlyInterestFrequency(product)) {
-      annualRate *= 12;
+      annualRate = Number((annualRate * 12).toFixed(4));
     }
 
     const scheduleInput = this.buildFineractScheduleInput(

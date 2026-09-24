@@ -47,6 +47,10 @@ type ConfirmationParams = {
   maximumRate?: string;
   minimumRate?: string;
   mode?: string;
+  originalBudget?: string;
+  originalConfig?: string;
+  originalPerBorrower?: string;
+  originalPerLoan?: string;
   perBorrower?: string;
   perLoan?: string;
   loanProductIds?: string;
@@ -109,6 +113,32 @@ function parseMoney(value: string | undefined): number {
   return Number((value ?? '').replace(/\D/g, '')) || 0;
 }
 
+function parseOriginalConfig(value: string | undefined): Record<string, unknown> {
+  if (!value) return {};
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === 'object' && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function expandsTermRanges(currentRanges: TermRange[], nextRanges: TermRange[]): boolean {
+  const current = [...currentRanges].sort((left, right) => left.minMonths - right.minMonths);
+  return nextRanges.some((next) => {
+    let firstUncoveredMonth = next.minMonths;
+    for (const existing of current) {
+      if (existing.maxMonths < firstUncoveredMonth) continue;
+      if (existing.minMonths > firstUncoveredMonth) return true;
+      firstUncoveredMonth = existing.maxMonths + 1;
+      if (firstUncoveredMonth > next.maxMonths) return false;
+    }
+    return firstUncoveredMonth <= next.maxMonths;
+  });
+}
+
 export function AutoInvestConfirmationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -117,12 +147,34 @@ export function AutoInvestConfirmationScreen() {
   const { t } = useI18n();
   const isDark = mode === 'dark';
   const params = useLocalSearchParams<ConfirmationParams>();
+  const originalConfig = parseOriginalConfig(params.originalConfig);
+  const isEditMode = params.mode === 'edit';
   const riskLevels = parseStringArray(params.riskLevels).filter(
     (level): level is AutoInvestRiskLevel =>
       AUTO_INVEST_RISK_OPTIONS.some((option) => option === level),
   );
   const loanProductIds = parseNumberArray(params.loanProductIds);
   const termRanges = parseTermRanges(params.termRanges);
+  const originalTermRanges = Array.isArray(originalConfig.termRanges)
+    ? (originalConfig.termRanges as TermRange[])
+    : [];
+  const originalRiskLevels = Array.isArray(originalConfig.riskLevels)
+    ? originalConfig.riskLevels.map(String)
+    : [];
+  const originalProductIds = Array.isArray(originalConfig.loanProductIds)
+    ? originalConfig.loanProductIds.map(Number)
+    : [];
+  const requiresSignature =
+    !isEditMode ||
+    parseMoney(params.budget) > Number(params.originalBudget ?? 0) ||
+    parseMoney(params.perLoan) > Number(params.originalPerLoan ?? 0) ||
+    parseMoney(params.perBorrower) > Number(params.originalPerBorrower ?? 0) ||
+    Number(params.minimumRate ?? 0) < Number(originalConfig.minInterestRate ?? 0) ||
+    Number(params.maximumRate ?? 0) > Number(originalConfig.maxInterestRate ?? 0) ||
+    loanProductIds.some((productId) => !originalProductIds.includes(productId)) ||
+    riskLevels.some((riskLevel) => !originalRiskLevels.includes(riskLevel)) ||
+    expandsTermRanges(originalTermRanges, termRanges) ||
+    (!Boolean(originalConfig.autoReinvest) && params.autoReinvest === 'true');
   const loadProducts = React.useCallback(() => financeApi.investorLoanProducts(), []);
   const { data: products, loading: productsLoading } = useFinanceResource(loadProducts);
   const productNames = products
@@ -131,12 +183,29 @@ export function AutoInvestConfirmationScreen() {
       const nameKey = getLoanProductNameTranslationKey(product.shortName);
       return nameKey ? t(nameKey) : product.name;
     }) ?? [];
+  const originalProductNames = products
+    ?.filter((product) => originalProductIds.includes(product.id))
+    .map((product) => {
+      const nameKey = getLoanProductNameTranslationKey(product.shortName);
+      return nameKey ? t(nameKey) : product.name;
+    }) ?? [];
   const termLabels = termRanges.map(
     ({ minMonths, maxMonths }) => `${minMonths}-${maxMonths} tháng`,
   );
+  const originalTermLabels = originalTermRanges.length
+    ? originalTermRanges.map(
+        ({ minMonths, maxMonths }) => `${minMonths}-${maxMonths} tháng`,
+      )
+    : [];
+  const riskLabel = (levels: string[]) =>
+    levels
+      .map((level) => ({ HIGH: 'Cao', LOW: 'Thấp', MEDIUM: 'Trung bình' })[level as AutoInvestRiskLevel])
+      .filter(Boolean)
+      .join(', ') || '—';
 
   // Mandate Agreement States (default to unselected so user deliberately accepts)
   const [agreed, setAgreed] = useState<boolean>(false);
+  const [riskAcknowledged, setRiskAcknowledged] = useState<boolean>(false);
   const [docModalVisible, setDocModalVisible] = useState<boolean>(false);
 
   // Signing Verification States (PIN & Smart OTP)
@@ -187,7 +256,11 @@ export function AutoInvestConfirmationScreen() {
   };
 
   const handleStartSigning = () => {
-    if (!agreed) {
+    if (!requiresSignature) {
+      void handleExecuteSigning(false);
+      return;
+    }
+    if (!agreed || !riskAcknowledged) {
       Alert.alert(
         'Yêu cầu xác nhận điều khoản',
         'Vui lòng đọc và tích chọn đồng ý với Hợp đồng khung ủy quyền đầu tư tự động để tiếp tục.',
@@ -214,7 +287,7 @@ export function AutoInvestConfirmationScreen() {
     }
   };
 
-  const handleExecuteSigning = async () => {
+  async function handleExecuteSigning(verifySignature = true) {
     const parsedConfigVersion = Number(params.configVersion);
     if (
       params.mode === 'edit' &&
@@ -225,9 +298,9 @@ export function AutoInvestConfirmationScreen() {
       );
       return;
     }
-    const deviceOtp = userId ? await generateCurrentSmartOtp(userId) : null;
+    const deviceOtp = verifySignature && userId ? await generateCurrentSmartOtp(userId) : null;
     const otpToVerify = deviceOtp ?? smartOtp;
-    if (!/^\d{6}$/.test(otpToVerify)) {
+    if (verifySignature && !/^\d{6}$/.test(otpToVerify)) {
       setErrorMessage('Mã Smart OTP không hợp lệ hoặc đã hết hạn.');
       return;
     }
@@ -244,20 +317,44 @@ export function AutoInvestConfirmationScreen() {
         perBorrowerLimit: parseMoney(params.perBorrower),
         perLoanAmount: parseMoney(params.perLoan),
         riskLevels,
-        smartOtp: otpToVerify,
         termRanges,
         totalBudget: parseMoney(params.budget),
-        transactionPin: pin,
+        ...(verifySignature
+          ? { smartOtp: otpToVerify, transactionPin: pin }
+          : {}),
       };
       const config = params.mode === 'edit'
         ? await financeApi.updateAutoInvest({
             ...setupInput,
             configVersion: parsedConfigVersion,
           })
-        : await financeApi.setupAutoInvest(setupInput);
+        : await financeApi.setupAutoInvest({
+            ...setupInput,
+            smartOtp: otpToVerify,
+            transactionPin: pin,
+          });
       setSubmitting(false);
       setPin('');
       setOtpModalVisible(false);
+
+      const isOperationalChange =
+        params.mode === 'edit' &&
+        (config.requiresSignature === false ||
+          (!config.changeType && !verifySignature));
+      if (isOperationalChange) {
+        Alert.alert(
+          'Thay đổi thành công',
+          'Cấu hình Auto Invest của bạn đã được cập nhật.',
+          [
+            {
+              onPress: () => router.replace('/home'),
+              text: 'Về trang chủ',
+            },
+          ],
+          { cancelable: false },
+        );
+        return;
+      }
 
       router.push({
         pathname: '/investments/auto-invest-completed',
@@ -271,7 +368,7 @@ export function AutoInvestConfirmationScreen() {
       setSubmitting(false);
       setErrorMessage(error instanceof Error ? error.message : 'Không thể kích hoạt Auto Invest.');
     }
-  };
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -279,8 +376,14 @@ export function AutoInvestConfirmationScreen() {
 
       <GradientHeader
         onBack={handleBack}
-        subtitle="Bước 2/3: Ký hợp đồng ủy quyền"
-        title="Xác nhận thiết lập"
+        subtitle={requiresSignature ? 'Xác nhận và ký ủy quyền' : 'Kiểm tra thay đổi cấu hình'}
+        title={
+          isEditMode
+            ? requiresSignature
+              ? 'Xác nhận thay đổi phạm vi ủy quyền'
+              : 'Xác nhận cập nhật cấu hình'
+            : 'Xác nhận thiết lập'
+        }
       />
 
       <ScrollView
@@ -290,37 +393,38 @@ export function AutoInvestConfirmationScreen() {
         <View style={styles.notice}>
           <Info color={theme.primary} size={18} />
           <AppText style={styles.noticeText}>
-            Vui lòng kiểm tra lại thông tin cấu hình và ký Hợp đồng ủy quyền đầu tư tự động trước khi kích hoạt.
+            {requiresSignature
+              ? 'Các hạn mức được mở rộng. Vui lòng kiểm tra thay đổi và ký lại Thỏa thuận ủy quyền.'
+              : 'Vui lòng kiểm tra các thay đổi trước khi lưu cấu hình.'}
           </AppText>
         </View>
 
         {/* Configuration Summary Card */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <AppText style={styles.cardTitle}>Thông tin cấu hình</AppText>
+            <AppText style={styles.cardTitle}>{isEditMode ? 'Tóm tắt thay đổi (Cũ → Mới)' : 'Thông tin cấu hình'}</AppText>
             <Pressable accessibilityLabel="Chỉnh sửa thiết lập" onPress={handleBack}>
               <Pencil color={theme.primary} size={18} />
             </Pressable>
           </View>
-          <SummaryRow label="Hạn mức Auto Invest" value={`${params.budget ?? '—'} VND`} />
-          <SummaryRow label="Mức đầu tư mỗi khoản" value={`${params.perLoan ?? '—'} VND`} />
-          <SummaryRow label="Hạn mức mỗi người vay" value={`${params.perBorrower ?? '—'} VND`} />
-          <SummaryRow label="Lãi suất kỳ vọng" value={`${params.minimumRate ?? '—'}% - ${params.maximumRate ?? '—'}%`} />
-          <SummaryRow label="Kỳ hạn cho vay" value={termLabels.join(', ') || '—'} />
+          <SummaryRow label="Hạn mức Auto Invest" value={isEditMode ? `${Number(originalConfig.totalBudget ?? 0).toLocaleString('vi-VN')} → ${params.budget ?? '—'} VND` : `${params.budget ?? '—'} VND`}/>
+          <SummaryRow label="Mức tối đa mỗi khoản" value={isEditMode ? `${Number(originalConfig.perLoanAmount ?? 0).toLocaleString('vi-VN')} → ${params.perLoan ?? '—'} VND` : `${params.perLoan ?? '—'} VND`} />
+          <SummaryRow label="Hạn mức mỗi người vay" value={isEditMode ? `${Number(originalConfig.perBorrowerLimit ?? 0).toLocaleString('vi-VN')} → ${params.perBorrower ?? '—'} VND` : `${params.perBorrower ?? '—'} VND`} />
+          <SummaryRow label="Lãi suất kỳ vọng" value={`${isEditMode ? `${Number(originalConfig.minInterestRate ?? 0)}% - ${Number(originalConfig.maxInterestRate ?? 0)}% → ` : ''}${params.minimumRate ?? '—'}% - ${params.maximumRate ?? '—'}%`} />
+          <SummaryRow label="Kỳ hạn cho vay" value={`${isEditMode ? `${originalTermLabels.join(', ') || '—'} → ` : ''}${termLabels.join(', ') || '—'}`} />
           <SummaryRow
             label="Mức độ rủi ro"
-            value={riskLevels
-              .map((level) => ({ HIGH: 'Cao', LOW: 'Thấp', MEDIUM: 'Trung bình' })[level])
-              .join(', ') || '—'}
+            value={`${isEditMode ? `${riskLabel(originalRiskLevels)} → ` : ''}${riskLabel(riskLevels)}`}
           />
           <SummaryRow
             label="Sản phẩm vay"
-            value={productsLoading ? 'Đang tải...' : productNames.join(', ') || '—'}
+            value={productsLoading ? 'Đang tải...' : `${isEditMode ? `${originalProductNames.join(', ') || '—'} → ` : ''}${productNames.join(', ') || '—'}`}
           />
-          <SummaryRow label="Tái đầu tư" value={params.autoReinvest === 'true' ? 'Cả gốc và lãi' : 'Không'} />
+          <SummaryRow label="Tái đầu tư" value={`${isEditMode ? `${originalConfig.autoReinvest ? 'Cả gốc và lãi' : 'Không'} → ` : ''}${params.autoReinvest === 'true' ? 'Cả gốc và lãi' : 'Không'}`} />
         </View>
 
-        {/* Master Mandate Agreement Card */}
+        {requiresSignature ? (
+        /* Master Mandate Agreement Card */
         <View style={styles.mandateCard}>
           <View style={styles.mandateHeader}>
             <View style={styles.mandateHeaderLeft}>
@@ -366,7 +470,19 @@ export function AutoInvestConfirmationScreen() {
               .
             </AppText>
           </Pressable>
+          <Pressable onPress={() => setRiskAcknowledged(!riskAcknowledged)} style={styles.agreementCheckRow}>
+            <View style={[styles.checkbox, { borderColor: riskAcknowledged ? theme.primary : '#94A3B8' }, riskAcknowledged && { backgroundColor: theme.primary }]}>
+              {riskAcknowledged && <Check color="#FFFFFF" size={12} strokeWidth={3} />}
+            </View>
+            <AppText style={styles.agreementLabel}>Tôi hiểu rủi ro khi mở rộng phạm vi đầu tư.</AppText>
+          </Pressable>
         </View>
+        ) : (
+          <View style={styles.notice}>
+            <Check color={theme.primary} size={18} />
+            <AppText style={styles.noticeText}>Thay đổi này không làm tăng hạn mức nên không cần ký lại thỏa thuận ủy quyền.</AppText>
+          </View>
+        )}
 
         {/* Platform Notes Card */}
         <View style={styles.notesCard}>
@@ -388,17 +504,17 @@ export function AutoInvestConfirmationScreen() {
 
         {/* Actions */}
         <Pressable
-          disabled={!agreed}
+          disabled={submitting || (requiresSignature && (!agreed || !riskAcknowledged))}
           onPress={handleStartSigning}
           style={({ pressed }) => [
             styles.activateButton,
             { backgroundColor: theme.primary },
-            !agreed && styles.activateButtonDisabled,
+            (submitting || (requiresSignature && (!agreed || !riskAcknowledged))) && styles.activateButtonDisabled,
             pressed && styles.pressed,
           ]}
         >
-          <LockKeyhole color="#FFFFFF" size={16} />
-          <AppText style={styles.activateButtonText}>Ký thỏa thuận & Bật đầu tư</AppText>
+          {requiresSignature ? <LockKeyhole color="#FFFFFF" size={16} /> : <Check color="#FFFFFF" size={16} />}
+          <AppText style={styles.activateButtonText}>{submitting ? 'Đang lưu...' : requiresSignature ? 'Ký xác thực & Lưu thay đổi' : 'Lưu thay đổi'}</AppText>
         </Pressable>
 
         <Pressable
@@ -640,7 +756,7 @@ export function AutoInvestConfirmationScreen() {
 
                     <TouchableOpacity
                       disabled={submitting || smartOtp.length !== 6 || otpTimer <= 0}
-                      onPress={handleExecuteSigning}
+                      onPress={() => void handleExecuteSigning(true)}
                       style={[
                         styles.otpConfirmBtn,
                         {

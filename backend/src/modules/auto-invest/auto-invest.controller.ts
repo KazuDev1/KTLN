@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
@@ -47,8 +54,19 @@ export class AutoInvestController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: UpdateAutoInvestDto,
   ) {
-    await this.auth.verifyTransactionPin(user.id, input.transactionPin);
-    await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
+    const requiresSignature = await this.service.requiresUpdateSignature(
+      user.id,
+      input,
+    );
+    if (requiresSignature) {
+      if (!input.transactionPin || !input.smartOtp) {
+        throw new BadRequestException(
+          'PIN and Smart OTP are required when increasing investment limits',
+        );
+      }
+      await this.auth.verifyTransactionPin(user.id, input.transactionPin);
+      await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
+    }
     return this.service.update(user.id, input);
   }
 

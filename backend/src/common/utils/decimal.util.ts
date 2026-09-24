@@ -53,7 +53,22 @@ export function decimalToSafeNumber(value: Types.Decimal128): number {
 }
 
 function normalizeDecimal(value: number | string, scale: number): string {
-  const raw = typeof value === 'number' ? value.toString() : value.trim();
+  let raw: string;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new AppException(ErrorCode.INVALID_DECIMAL_VALUE);
+    }
+    const rounded = Number(value.toFixed(scale));
+    const tolerance = Math.max(1e-9, Number.EPSILON * Math.abs(value) * 100);
+    if (Math.abs(value - rounded) <= tolerance) {
+      raw = rounded.toString();
+    } else {
+      raw = value.toString();
+    }
+  } else {
+    raw = value.trim();
+  }
+
   if (!DECIMAL_PATTERN.test(raw)) {
     throw new AppException(ErrorCode.INVALID_DECIMAL_VALUE);
   }

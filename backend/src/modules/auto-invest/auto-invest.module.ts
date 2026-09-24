@@ -24,6 +24,10 @@ import {
   AutoInvestBudgetTransaction,
   AutoInvestBudgetTransactionSchema,
 } from './schemas/auto-invest-budget-transaction.schema';
+import {
+  AutoInvestConfigVersion,
+  AutoInvestConfigVersionSchema,
+} from './schemas/auto-invest-config-version.schema';
 
 @Module({
   controllers: [AutoInvestController],
@@ -34,6 +38,10 @@ import {
     InvestmentModule,
     MongooseModule.forFeature([
       { name: AutoInvestConfig.name, schema: AutoInvestConfigSchema },
+      {
+        name: AutoInvestConfigVersion.name,
+        schema: AutoInvestConfigVersionSchema,
+      },
       { name: AutoInvestExecution.name, schema: AutoInvestExecutionSchema },
       { name: Loan.name, schema: LoanSchema },
       { name: Investment.name, schema: InvestmentSchema },
