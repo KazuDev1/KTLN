@@ -33,8 +33,18 @@ export class AutoInvestExecution extends PublicDocument {
   @Prop({ index: true, required: true })
   borrowerId!: string;
 
+  /** Null only for executions created before batch accumulation was introduced. */
+  @Prop({ default: null, index: true, type: String })
+  batchId!: string | null;
+
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   amount!: Types.Decimal128;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  unitAmount!: Types.Decimal128 | null;
+
+  @Prop({ default: null, min: 1, type: Number })
+  unitCount!: number | null;
 
   @Prop({
     default: 'RESERVED',
@@ -65,4 +75,5 @@ export class AutoInvestExecution extends PublicDocument {
 export const AutoInvestExecutionSchema = configureSchema(
   SchemaFactory.createForClass(AutoInvestExecution),
 );
-AutoInvestExecutionSchema.index({ configId: 1, loanId: 1 }, { unique: true });
+AutoInvestExecutionSchema.index({ configId: 1, loanId: 1, createdAt: -1 });
+AutoInvestExecutionSchema.index({ batchId: 1, loanId: 1 });

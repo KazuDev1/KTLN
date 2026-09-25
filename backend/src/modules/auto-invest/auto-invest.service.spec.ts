@@ -66,7 +66,12 @@ describe('AutoInvestService', () => {
       }),
     };
     budgetTransactions = {
-      create: jest.fn().mockResolvedValue({}),
+      create: jest.fn().mockImplementation((input) =>
+        Promise.resolve({
+          id: 'autobtx-1',
+          ...input,
+        }),
+      ),
       deleteOne: jest.fn().mockReturnValue(query(undefined)),
       findOne: jest.fn().mockReturnValue(query(null)),
       updateOne: jest.fn().mockReturnValue(query(undefined)),
@@ -175,7 +180,8 @@ describe('AutoInvestService', () => {
       service.topUp('investor-1', 1_500_000, 'topup-key-0002'),
     ).resolves.toBe(config);
     const update = configs.findOneAndUpdate.mock.calls[0][1];
-    expect(update.$set.eligibleAmount.toString()).toBe('2500000.00');
+    expect(update.$inc.eligibleAmount.toString()).toBe('1500000.00');
+    expect(update.$addToSet.appliedTopUpTransactionIds).toBe('autobtx-1');
   });
 
   it('rejects top-up when Auto Invest is not configured', async () => {
@@ -197,6 +203,7 @@ describe('AutoInvestService', () => {
       query({
         amount: toDecimal128(500_000),
         idempotencyKey: 'topup-key-retry',
+        status: 'COMPLETED',
       }),
     );
 
@@ -204,6 +211,45 @@ describe('AutoInvestService', () => {
       service.topUp('investor-1', 500_000, 'topup-key-retry'),
     ).resolves.toBe(config);
     expect(configs.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('resumes a processing top-up without applying it twice', async () => {
+    const config = {
+      activePrincipal: toDecimal128(0),
+      eligibleAmount: toDecimal128(1_500_000),
+      reservedAmount: toDecimal128(0),
+      totalBudget: toDecimal128(10_000_000),
+    };
+    const transaction = {
+      amount: toDecimal128(500_000),
+      configId: 'autocfg-1',
+      id: 'autobtx-processing',
+      idempotencyKey: 'topup-key-processing',
+      investorId: 'investor-1',
+      status: 'PROCESSING',
+    };
+    configs.findOne.mockReturnValue(query(config));
+    configs.findOneAndUpdate.mockReturnValue(query(null));
+    budgetTransactions.findOne.mockReturnValue(query(transaction));
+    configs.findOne
+      .mockReturnValueOnce(query(config))
+      .mockReturnValueOnce(query(config));
+
+    await expect(
+      service.topUp('investor-1', 500_000, 'topup-key-processing'),
+    ).resolves.toBe(config);
+
+    expect(configs.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appliedTopUpTransactionIds: { $ne: 'autobtx-processing' },
+      }),
+      expect.any(Object),
+      { new: true },
+    );
+    expect(budgetTransactions.updateOne).toHaveBeenCalledWith(
+      { id: 'autobtx-processing', status: 'PROCESSING' },
+      { $set: { status: 'COMPLETED' } },
+    );
   });
 
   it('rejects a top-up when unassigned wallet balance is insufficient', async () => {
@@ -409,9 +455,7 @@ describe('AutoInvestService', () => {
         configVersion: 3,
         totalBudget: 8_000_000,
       }),
-    ).resolves.toEqual(
-      expect.objectContaining({ configVersion: 4 }),
-    );
+    ).resolves.toEqual(expect.objectContaining({ configVersion: 4 }));
 
     const [filter, update] = configs.findOneAndUpdate.mock.calls[0];
     expect(filter).toEqual(
@@ -590,9 +634,7 @@ describe('AutoInvestService', () => {
         perBorrowerLimit: 100_000,
         perLoanAmount: 100_000,
       }),
-    ).resolves.toEqual(
-      expect.objectContaining({ configVersion: 4 }),
-    );
+    ).resolves.toEqual(expect.objectContaining({ configVersion: 4 }));
   });
 });
 

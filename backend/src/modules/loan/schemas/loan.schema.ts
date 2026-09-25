@@ -188,6 +188,10 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   approvedAt!: Date | null;
 
+  /** Last time the auto-invest worker evaluated this funding loan. */
+  @Prop({ default: null, index: true, type: Date })
+  autoInvestLastScannedAt!: Date | null;
+
   @Prop({ default: null, type: String })
   approvedBy!: string | null;
 
@@ -239,7 +243,12 @@ export class Loan extends PublicDocument {
   })
   disbursementApprovalStatus!: DisbursementApprovalStatus | null;
 
-  @Prop({ default: null, enum: DISBURSEMENT_STATUSES, index: true, type: String })
+  @Prop({
+    default: null,
+    enum: DISBURSEMENT_STATUSES,
+    index: true,
+    type: String,
+  })
   disbursementStatus!: DisbursementStatus | null;
 
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
@@ -275,7 +284,13 @@ export class Loan extends PublicDocument {
 
   @Prop({
     default: null,
-    enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'RECONCILIATION_REQUIRED'],
+    enum: [
+      'PENDING',
+      'PROCESSING',
+      'COMPLETED',
+      'FAILED',
+      'RECONCILIATION_REQUIRED',
+    ],
     index: true,
     type: String,
   })
@@ -419,6 +434,7 @@ LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
 LoanSchema.index({ borrowerId: 1, createdAt: -1 });
 LoanSchema.index({ borrowerId: 1, actualDisbursementDate: 1 });
 LoanSchema.index({ status: 1, createdAt: -1 });
+LoanSchema.index({ status: 1, autoInvestLastScannedAt: 1, id: 1 });
 LoanSchema.index({
   status: 1,
   aiScoringStatus: 1,

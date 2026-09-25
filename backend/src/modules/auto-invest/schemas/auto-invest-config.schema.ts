@@ -118,9 +118,18 @@ export class AutoInvestConfig extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   cancelledAt!: Date | null;
+
+  /** Successful match time used for least-recently-matched ordering. */
+  @Prop({ default: null, index: true, type: Date })
+  lastMatchedAt!: Date | null;
+
+  /** Durable idempotency markers for top-ups applied to eligibleAmount. */
+  @Prop({ default: [], select: false, type: [String] })
+  appliedTopUpTransactionIds!: string[];
 }
 
 export const AutoInvestConfigSchema = configureSchema(
   SchemaFactory.createForClass(AutoInvestConfig),
 );
 AutoInvestConfigSchema.index({ status: 1, updatedAt: 1 });
+AutoInvestConfigSchema.index({ status: 1, lastMatchedAt: 1, createdAt: 1 });

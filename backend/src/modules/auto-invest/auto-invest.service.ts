@@ -30,8 +30,7 @@ export function calculateEligibleAmountAfterConfigChange(input: {
   nextTotalBudget: number;
   reservedAmount: number;
 }): number {
-  const isBudgetIncrease =
-    input.nextTotalBudget > input.currentTotalBudget;
+  const isBudgetIncrease = input.nextTotalBudget > input.currentTotalBudget;
   const budgetIncrease = Math.max(
     0,
     input.nextTotalBudget - input.currentTotalBudget,
@@ -45,10 +44,7 @@ export function calculateEligibleAmountAfterConfigChange(input: {
   }
   return input.nextAutoReinvest
     ? remainingCapacity
-    : Math.min(
-        input.currentEligibleAmount + budgetIncrease,
-        remainingCapacity,
-      );
+    : Math.min(input.currentEligibleAmount + budgetIncrease, remainingCapacity);
 }
 
 @Injectable()
@@ -323,7 +319,8 @@ export class AutoInvestService {
           'Idempotency key was already used with another amount',
         );
       }
-      return config;
+      if (existing.status === 'COMPLETED') return config;
+      return this.completeTopUp(existing);
     }
 
     const accounts = await this.banking.listAccounts(investorId);
@@ -357,8 +354,9 @@ export class AutoInvestService {
         `Top-up amount exceeds maximum ${maximumTopUp}`,
       );
     }
+    let transaction: AutoInvestBudgetTransaction;
     try {
-      await this.budgetTransactions.create({
+      transaction = await this.budgetTransactions.create({
         amount: toDecimal128(amount),
         configId: config.id,
         idempotencyKey,
@@ -376,47 +374,67 @@ export class AutoInvestService {
             'Idempotency key was already used with another amount',
           );
         }
-        return this.configs.findOne({ investorId }).exec();
+        if (!duplicate) throw error;
+        if (duplicate.status === 'COMPLETED') {
+          return this.configs.findOne({ investorId }).exec();
+        }
+        return this.completeTopUp(duplicate);
       }
       throw error;
     }
 
-    let updated: AutoInvestConfig | null;
-    try {
-      updated = await this.configs
-        .findOneAndUpdate(
-          {
-            id: config.id,
-            activePrincipal: config.activePrincipal,
-            eligibleAmount: config.eligibleAmount,
-            reservedAmount: config.reservedAmount,
-            status: { $ne: 'CANCELLED' },
+    return this.completeTopUp(transaction);
+  }
+
+  private async completeTopUp(transaction: AutoInvestBudgetTransaction) {
+    const amount = Number(transaction.amount.toString());
+    const updated = await this.configs
+      .findOneAndUpdate(
+        {
+          id: transaction.configId,
+          status: { $ne: 'CANCELLED' },
+          appliedTopUpTransactionIds: { $ne: transaction.id },
+          $expr: {
+            $lte: [
+              { $add: ['$eligibleAmount', transaction.amount] },
+              {
+                $subtract: [
+                  '$totalBudget',
+                  { $add: ['$activePrincipal', '$reservedAmount'] },
+                ],
+              },
+            ],
           },
-          { $set: { eligibleAmount: toDecimal128(eligible + amount) } },
-          { new: true },
-        )
-        .exec();
-    } catch (error) {
-      await this.budgetTransactions
-        .deleteOne({ investorId, idempotencyKey })
-        .exec();
-      throw error;
-    }
-    if (!updated) {
-      await this.budgetTransactions
-        .deleteOne({ investorId, idempotencyKey })
-        .exec();
+        },
+        {
+          $addToSet: { appliedTopUpTransactionIds: transaction.id },
+          $inc: { eligibleAmount: toDecimal128(amount) },
+        },
+        { new: true },
+      )
+      .exec();
+
+    const applied =
+      updated ??
+      (await this.configs
+        .findOne({
+          id: transaction.configId,
+          appliedTopUpTransactionIds: transaction.id,
+        })
+        .exec());
+    if (!applied) {
       throw new ConflictException(
         'Auto Invest balance changed; retry the top-up',
       );
     }
+
     await this.budgetTransactions
       .updateOne(
-        { investorId, idempotencyKey },
+        { id: transaction.id, status: 'PROCESSING' },
         { $set: { status: 'COMPLETED' } },
       )
       .exec();
-    return updated;
+    return applied;
   }
 
   private async changeStatus(
@@ -596,8 +614,7 @@ export class AutoInvestService {
     return (
       input.totalBudget > Number(reference.totalBudget.toString()) ||
       input.perLoanAmount > Number(reference.perLoanAmount.toString()) ||
-      input.perBorrowerLimit >
-        Number(reference.perBorrowerLimit.toString()) ||
+      input.perBorrowerLimit > Number(reference.perBorrowerLimit.toString()) ||
       input.minInterestRate < Number(reference.minInterestRate.toString()) ||
       input.maxInterestRate > Number(reference.maxInterestRate.toString()) ||
       input.loanProductIds.some(

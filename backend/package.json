@@ -13,6 +13,7 @@
     "migrate:loan-fingerprint-index": "ts-node -r tsconfig-paths/register scripts/migrate-loan-draft-fingerprint-index.ts",
     "migrate:contract-index": "ts-node -r tsconfig-paths/register scripts/migrate-contract-version-index.ts",
     "migrate:auto-invest-versions": "ts-node -r tsconfig-paths/register scripts/migrate-auto-invest-config-versions.ts",
+    "migrate:auto-invest-repeat-executions": "ts-node -r tsconfig-paths/register scripts/migrate-auto-invest-repeat-executions.ts",
     "migrate:investor-acceptance-index": "ts-node -r tsconfig-paths/register scripts/migrate-investor-acceptance-index.ts",
     "migrate:loan-supporting-document-index": "ts-node -r tsconfig-paths/register scripts/migrate-loan-supporting-document-index.ts",
     "migrate:system-settings-index": "ts-node -r tsconfig-paths/register scripts/migrate-system-settings-index.ts",

@@ -1,6 +1,16 @@
 import { AutoInvestWorkerService } from './auto-invest-worker.service';
+import { toDecimal128 } from '@common/utils/decimal.util';
 
-function loanQuery(loans: Array<{ id: string }>) {
+const baseLoan = {
+  aiRiskLevel: 'LOW',
+  amount: toDecimal128(1_000_000),
+  approvedAt: new Date('2026-01-01T00:00:00.000Z'),
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  fundedAmount: toDecimal128(0),
+  reservedFundingAmount: toDecimal128(0),
+};
+
+function loanQuery(loans: Array<Record<string, unknown>>) {
   return {
     select: jest.fn().mockReturnThis(),
     sort: jest.fn().mockReturnThis(),
@@ -14,11 +24,6 @@ describe('AutoInvestWorkerService', () => {
   type TestableWorker = {
     running: boolean;
     tick(): Promise<void>;
-    withTimeout<T>(
-      operation: Promise<T>,
-      timeout: number,
-      name: string,
-    ): Promise<T>;
   };
 
   afterEach(() => {
@@ -28,9 +33,15 @@ describe('AutoInvestWorkerService', () => {
 
   it('continues with the next loan when one loan fails', async () => {
     const loans = {
-      find: jest
-        .fn()
-        .mockReturnValue(loanQuery([{ id: 'loan-1' }, { id: 'loan-2' }])),
+      find: jest.fn().mockReturnValue(
+        loanQuery([
+          { ...baseLoan, id: 'loan-1' },
+          { ...baseLoan, id: 'loan-2' },
+        ]),
+      ),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+      }),
     };
     const matching = {
       matchLoan: jest
@@ -48,26 +59,117 @@ describe('AutoInvestWorkerService', () => {
     expect(worker.running).toBe(false);
   });
 
-  it('releases the worker after a matching operation times out', async () => {
+  it('does not start another tick while the worker is running', async () => {
     const loans = {
-      find: jest.fn().mockReturnValue(loanQuery([{ id: 'loan-1' }])),
+      find: jest.fn(),
     };
-    const matching = {
-      matchLoan: jest.fn().mockReturnValue(new Promise(() => undefined)),
-    };
+    const matching = { matchLoan: jest.fn() };
     const service = new AutoInvestWorkerService(loans as any, matching as any);
     const worker = service as unknown as TestableWorker;
-    jest
-      .spyOn(worker, 'withTimeout')
-      .mockImplementation(
-        async (operation: Promise<unknown>, _timeout: number, name: string) => {
-          if (name.startsWith('loan ')) throw new Error('matching timed out');
-          return operation;
-        },
-      );
+    worker.running = true;
 
     await worker.tick();
 
+    expect(loans.find).not.toHaveBeenCalled();
+    expect(matching.matchLoan).not.toHaveBeenCalled();
+    expect(worker.running).toBe(true);
+  });
+
+  it('stops accepting new loans after the soft time budget', async () => {
+    const loans = {
+      find: jest.fn().mockReturnValue(
+        loanQuery([
+          { ...baseLoan, id: 'loan-1' },
+          { ...baseLoan, id: 'loan-2' },
+        ]),
+      ),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+      }),
+    };
+    const matching = { matchLoan: jest.fn().mockResolvedValue([]) };
+    const service = new AutoInvestWorkerService(loans as any, matching as any);
+    const worker = service as unknown as TestableWorker;
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValue(90_000);
+
+    await worker.tick();
+
+    expect(matching.matchLoan).toHaveBeenCalledTimes(1);
+    expect(matching.matchLoan).toHaveBeenCalledWith('loan-1');
     expect(worker.running).toBe(false);
+  });
+
+  it('orders a near-full loan before risk and FIFO within the scan pool', async () => {
+    const loans = {
+      find: jest.fn().mockReturnValue(
+        loanQuery([
+          {
+            ...baseLoan,
+            aiRiskLevel: 'LOW',
+            approvedAt: new Date('2025-01-01T00:00:00.000Z'),
+            id: 'loan-low-risk',
+          },
+          {
+            ...baseLoan,
+            aiRiskLevel: 'HIGH',
+            fundedAmount: toDecimal128(900_000),
+            id: 'loan-near-full',
+          },
+        ]),
+      ),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+      }),
+    };
+    const matching = { matchLoan: jest.fn().mockResolvedValue([]) };
+    const service = new AutoInvestWorkerService(loans as any, matching as any);
+    const worker = service as unknown as TestableWorker;
+
+    await worker.tick();
+
+    expect(matching.matchLoan).toHaveBeenNthCalledWith(1, 'loan-near-full');
+    expect(matching.matchLoan).toHaveBeenNthCalledWith(2, 'loan-low-risk');
+    expect(loans.updateOne).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses risk grade and then approval FIFO outside the near-full bucket', async () => {
+    const loans = {
+      find: jest.fn().mockReturnValue(
+        loanQuery([
+          {
+            ...baseLoan,
+            aiRiskLevel: 'MEDIUM',
+            approvedAt: new Date('2024-01-01T00:00:00.000Z'),
+            id: 'loan-medium',
+          },
+          {
+            ...baseLoan,
+            approvedAt: new Date('2026-01-01T00:00:00.000Z'),
+            id: 'loan-low-newer',
+          },
+          {
+            ...baseLoan,
+            approvedAt: new Date('2025-01-01T00:00:00.000Z'),
+            id: 'loan-low-older',
+          },
+        ]),
+      ),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+      }),
+    };
+    const matching = { matchLoan: jest.fn().mockResolvedValue([]) };
+    const service = new AutoInvestWorkerService(loans as any, matching as any);
+    const worker = service as unknown as TestableWorker;
+
+    await worker.tick();
+
+    expect(matching.matchLoan).toHaveBeenNthCalledWith(1, 'loan-low-older');
+    expect(matching.matchLoan).toHaveBeenNthCalledWith(2, 'loan-low-newer');
+    expect(matching.matchLoan).toHaveBeenNthCalledWith(3, 'loan-medium');
   });
 });
