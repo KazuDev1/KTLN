@@ -193,24 +193,38 @@ export class AutoInvestMatchingService {
       ]);
       return execution;
     } catch (error) {
-      await this.configs
-        .updateOne(
-          { id: config.id },
-          {
-            $inc: {
-              eligibleAmount: toDecimal128(amount),
-              reservedAmount: toDecimal128(-amount),
+      let rollbackFailed = false;
+      try {
+        await this.configs
+          .updateOne(
+            { id: config.id },
+            {
+              $inc: {
+                eligibleAmount: toDecimal128(amount),
+                reservedAmount: toDecimal128(-amount),
+              },
             },
-          },
-        )
-        .exec();
+          )
+          .exec();
+      } catch {
+        rollbackFailed = true;
+      }
+
       if (execution) {
         await this.executions
           .updateOne(
             { id: execution.id },
-            { $set: { failureCode: 'INVESTMENT_FAILED', status: 'FAILED' } },
+            {
+              $set: {
+                failureCode: rollbackFailed
+                  ? 'RESERVATION_ROLLBACK_FAILED'
+                  : 'INVESTMENT_FAILED',
+                status: rollbackFailed ? 'RECONCILIATION_REQUIRED' : 'FAILED',
+              },
+            },
           )
-          .exec();
+          .exec()
+          .catch(() => undefined);
       }
       throw error;
     }
