@@ -79,6 +79,12 @@ export class Payment extends PublicDocument {
   @Prop({ default: null, index: true, type: Number })
   installmentNumber!: number | null;
 
+  @Prop({ default: 'INSTALLMENT', enum: ['INSTALLMENT', 'FULL_PAYOFF'], type: String })
+  repaymentMode!: 'INSTALLMENT' | 'FULL_PAYOFF';
+
+  @Prop({ default: null, type: String })
+  payoffTransactionDate!: string | null;
+
   @Prop({ enum: PAYMENT_TYPES, required: true, type: String })
   type!: PaymentType;
 

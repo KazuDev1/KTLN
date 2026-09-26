@@ -70,6 +70,7 @@ describe('LoanService', () => {
       listLoanProducts: jest.fn(),
       approveLoan: jest.fn(),
       disburseLoan: jest.fn(),
+      listLoanTransactions: jest.fn().mockResolvedValue([]),
       getSavingsAccount: jest.fn().mockResolvedValue({
         active: true,
         clientId: '100',
@@ -721,6 +722,9 @@ describe('LoanService', () => {
         findOne: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue(null),
         }),
+        countDocuments: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(0),
+        }),
       };
       (service as any).loans = mockLoanModel;
 
@@ -760,6 +764,21 @@ describe('LoanService', () => {
       await expect(
         service.createDraft('user-1', draftInput as any),
       ).rejects.toThrow('Borrower is not eligible');
+    });
+
+    it('blocks new loan drafts while the borrower has a defaulted loan', async () => {
+      mockLoanModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(1),
+      });
+
+      await expect(
+        service.createDraft('user-1', draftInput as any),
+      ).rejects.toThrow('Borrower is not eligible');
+      expect(mockLoanModel.countDocuments).toHaveBeenCalledWith({
+        borrowerId: 'user-1',
+        repaymentStatus: 'DEFAULTED',
+        status: { $in: ['ACTIVE', 'OVERDUE'] },
+      });
     });
 
     it('3. product does not exist -> rejected', async () => {
@@ -2655,6 +2674,7 @@ describe('LoanService', () => {
     it('exposes the public Loan.id in the investor marketplace without Mongo _id', async () => {
       const marketplaceQuery = {
         select: jest.fn(),
+        sort: jest.fn(),
         lean: jest.fn(),
         exec: jest.fn().mockResolvedValue([
           {
@@ -2666,6 +2686,7 @@ describe('LoanService', () => {
         ]),
       };
       marketplaceQuery.select.mockReturnValue(marketplaceQuery);
+      marketplaceQuery.sort.mockReturnValue(marketplaceQuery);
       marketplaceQuery.lean.mockReturnValue(marketplaceQuery);
       loanModel.find.mockReturnValue(marketplaceQuery);
 
@@ -3375,45 +3396,40 @@ describe('LoanService', () => {
       );
     });
 
-    it('keeps a loan at or above the threshold pending for manual approval', async () => {
+    it('automatically starts disbursement regardless of loan amount', async () => {
+      const automatic = {
+        ...buildLoan(),
+        disbursementDecisionMode: 'AUTO',
+        disbursementApprovalStatus: 'AUTO_APPROVED',
+        disbursementStatus: 'PENDING',
+      };
+      loanModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(automatic),
+      });
+      const execute = jest
+        .spyOn(service as any, 'executeDisbursement')
+        .mockResolvedValue(automatic);
+
       const result = await service.evaluateDisbursementPolicy(loanId);
-      expect(result.disbursementDecisionMode).toBe('MANUAL');
-      expect(result.disbursementApprovalStatus).toBe('PENDING');
+      expect(result.disbursementDecisionMode).toBe('AUTO');
+      expect(result.disbursementApprovalStatus).toBe('AUTO_APPROVED');
+      expect(execute).toHaveBeenCalledWith(loanId, 'SYSTEM');
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         expect.objectContaining({ id: loanId }),
         expect.objectContaining({
           $set: expect.objectContaining({
-            disbursementDecisionMode: 'MANUAL',
-            disbursementApprovalStatus: 'PENDING',
+            disbursementDecisionMode: 'AUTO',
+            disbursementApprovalStatus: 'AUTO_APPROVED',
           }),
         }),
         expect.any(Object),
       );
     });
 
-    it('records a staff approval atomically before starting execution', async () => {
-      const loan = buildLoan({
-        disbursementDecisionMode: 'MANUAL',
-        disbursementApprovalStatus: 'PENDING',
-        disbursementStatus: 'PENDING',
-      });
-      loanModel.findOne.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(loan),
-      });
-      const approved = {
-        ...loan,
-        disbursementApprovalStatus: 'MANUALLY_APPROVED',
-      };
-      loanModel.findOneAndUpdate.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(approved),
-      });
-      const execute = jest
-        .spyOn(service as any, 'executeDisbursement')
-        .mockResolvedValue(approved);
-
-      const result = await service.approveDisbursement(loanId, 'staff-1');
-      expect(result.disbursementApprovalStatus).toBe('MANUALLY_APPROVED');
-      expect(execute).toHaveBeenCalledWith(loanId, 'staff-1');
+    it('rejects the retired manual approval operation', async () => {
+      await expect(
+        service.approveDisbursement(loanId, 'staff-1'),
+      ).rejects.toThrow('Manual disbursement approval has been retired');
     });
 
     it('auto-approves strictly below the default threshold and delegates to one executor', async () => {
@@ -3552,6 +3568,16 @@ describe('LoanService', () => {
     it('1. Payment Idempotency Test', async () => {
       paymentModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue({
+          userId: 'borrower-1',
+          loanId,
+          type: 'REPAYMENT',
+          amount: toDecimal128(1000000),
+          principalAmount: toDecimal128(900000),
+          interestAmount: toDecimal128(100000),
+          feeAmount: toDecimal128(0),
+          penaltyAmount: toDecimal128(0),
+          fineractRepaymentTransactionId: 'core-txn-1',
+          repaymentMode: 'INSTALLMENT',
           externalReference: 'ABC',
           status: 'COMPLETED',
         }),
@@ -3578,12 +3604,32 @@ describe('LoanService', () => {
         'core-loan-1',
         expect.objectContaining({
           transactionAmount: 1000000,
-          externalId: 'XYZ',
+          externalId: expect.stringMatching(/^repay:[a-f0-9]{64}$/),
         }),
       );
 
       expect(mockLoan.amount.toString()).toBe('5000000.00'); // Assuming it was 5000000.00 Decimal128
       expect(mockLoan.outstandingPrincipal.toString()).toBe('3300000.00');
+    });
+
+    it('continues to accept repayments for defaulted loans', async () => {
+      mockLoan.status = 'OVERDUE';
+      mockLoan.repaymentStatus = 'DEFAULTED';
+      paymentModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+
+      await service.repayFineractLoan(
+        loanId,
+        'borrower-1',
+        1_000_000,
+        'defaulted-repayment-1',
+      );
+
+      expect(fineractService.repayLoan).toHaveBeenCalledWith(
+        'core-loan-1',
+        expect.objectContaining({ transactionAmount: 1_000_000 }),
+      );
     });
 
     it('3. Full Repayment Test', async () => {

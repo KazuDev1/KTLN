@@ -8,6 +8,7 @@ export class CreditScoreSummaryDto {
   maxLoanAmount!: number;
   currency!: 'VND';
   debtGroup!: number | null;
+  hasDefaultedLoan!: boolean;
   eligibleForNewLoan!: boolean;
   bands!: Array<{
     minimumScore: number;

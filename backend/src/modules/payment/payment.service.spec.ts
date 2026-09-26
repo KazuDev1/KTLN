@@ -21,6 +21,11 @@ describe('PaymentService repayment orchestration', () => {
         id: 'loan-1',
         borrowerId: 'borrower-1',
       })),
+      findOneAndUpdate: jest.fn().mockReturnValue(query({
+        id: 'loan-1',
+        borrowerId: 'borrower-1',
+      })),
+      updateOne: jest.fn().mockReturnValue(query({ modifiedCount: 1 })),
     };
     const loanService = {
       getRepaymentAmountForInstallment: jest.fn().mockResolvedValue({ amount: 1200000 }),

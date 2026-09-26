@@ -114,9 +114,8 @@ export class AuthService {
 
   async register(input: RegisterDto) {
     assertValidTestRegistrationOtp({
-      enabled: this.config.get<boolean>('auth.testOtpEnabled'),
-      environment: this.config.get<string>('app.environment'),
-      expectedOtp: this.config.get<string>('auth.testOtpValue'),
+      enabled: this.config.get<boolean>('auth.registrationTestOtpEnabled'),
+      expectedOtp: this.config.get<string>('auth.registrationTestOtpValue'),
       providedOtp: input.otpCode,
     });
     this.validateRegistration(input);

@@ -6,6 +6,7 @@ import { Model } from 'mongoose';
 import { FINERACT_CLIENT } from '@integrations/integration.types';
 import type {
   FineractClientApi,
+  FineractLoanCharge,
   FineractLoanTransaction,
 } from '@integrations/integration.types';
 import { FineractClientMapping } from './schemas/fineract-client.schema';
@@ -204,7 +205,37 @@ export class FineractService {
     return this.client.repayLoan(loanId, input);
   }
 
+  getLoanForeclosureTemplate(loanId: string, input: { transactionDate: string }) {
+    return this.client.getLoanForeclosureTemplate(loanId, input);
+  }
+
+  forecloseLoan(
+    loanId: string,
+    input: { transactionDate: string; externalId?: string },
+  ) {
+    return this.client.forecloseLoan(loanId, input);
+  }
+
   listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]> {
     return this.client.listLoanTransactions(loanId);
+  }
+
+  listLoanCharges(loanId: string): Promise<FineractLoanCharge[]> {
+    return this.client.listLoanCharges(loanId);
+  }
+
+  createLoanCharge(
+    loanId: string,
+    input: { chargeId: string; amount: number; dueDate: string; externalId: string },
+  ): Promise<FineractLoanCharge> {
+    return this.client.createLoanCharge(loanId, input);
+  }
+
+  getOverdueChargeId(): string | null {
+    const configured = this.config?.get<string>(
+      'integrations.fineractOverdueChargeId',
+    );
+    if (configured) return configured;
+    return this.isDevelopmentProvider() ? '2' : null;
   }
 }

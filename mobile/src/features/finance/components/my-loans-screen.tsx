@@ -68,8 +68,16 @@ export function getVietnameseStatus(status: string) {
     case 'REJECTED': return 'Bị từ chối';
     case 'FUNDING': return 'Đang gọi vốn';
     case 'FUNDED': return 'Đã đủ vốn';
+    case 'FINALIZING_AGREEMENT': return 'Hoàn thiện hợp đồng';
+    case 'DISBURSING': return 'Đang giải ngân';
+    case 'DISBURSEMENT_FAILED': return 'Giải ngân thất bại';
+    case 'RECONCILIATION_REQUIRED': return 'Cần đối soát giải ngân';
     case 'ACTIVE': return 'Đang trả nợ';
     case 'OVERDUE': return 'Quá hạn';
+    case 'DELINQUENT': return 'Chậm trả';
+    case 'SERIOUS_DELINQUENT': return 'Quá hạn nghiêm trọng';
+    case 'CRITICAL': return 'Quá hạn mức cao';
+    case 'DEFAULTED': return 'Nợ xấu';
     case 'REPAID':
     case 'SETTLED': return 'Đã tất toán';
     default: return status;
@@ -86,8 +94,16 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
     case 'REJECTED': return t('ui.loan.statuses.REJECTED');
     case 'FUNDING': return t('ui.loan.statuses.FUNDING');
     case 'FUNDED': return t('ui.loan.statuses.FUNDED');
+    case 'FINALIZING_AGREEMENT': return t('ui.loan.statuses.FINALIZING_AGREEMENT');
+    case 'DISBURSING': return t('ui.loan.statuses.DISBURSING');
+    case 'DISBURSEMENT_FAILED': return t('ui.loan.statuses.DISBURSEMENT_FAILED');
+    case 'RECONCILIATION_REQUIRED': return t('ui.loan.statuses.RECONCILIATION_REQUIRED');
     case 'ACTIVE': return t('ui.loan.statuses.ACTIVE');
     case 'OVERDUE': return t('ui.loan.statuses.OVERDUE');
+    case 'DELINQUENT': return 'Chậm trả';
+    case 'SERIOUS_DELINQUENT': return 'Quá hạn nghiêm trọng';
+    case 'CRITICAL': return 'Quá hạn mức cao';
+    case 'DEFAULTED': return 'Nợ xấu';
     case 'REPAID': return t('ui.loan.statuses.REPAID');
     case 'SETTLED': return t('ui.loan.statuses.SETTLED');
     default: return status;
@@ -112,7 +128,27 @@ function getStatusBadge(status: string) {
         color: '#0284C7',
         icon: Activity,
       };
+    case 'FINALIZING_AGREEMENT':
+    case 'DISBURSING':
+      return {
+        bg: '#F59E0B18',
+        border: '#F59E0B35',
+        color: '#F59E0B',
+        icon: Clock,
+      };
+    case 'DISBURSEMENT_FAILED':
+    case 'RECONCILIATION_REQUIRED':
+      return {
+        bg: '#EF444418',
+        border: '#EF444435',
+        color: '#EF4444',
+        icon: AlertCircle,
+      };
     case 'OVERDUE':
+    case 'DELINQUENT':
+    case 'SERIOUS_DELINQUENT':
+    case 'CRITICAL':
+    case 'DEFAULTED':
     case 'REJECTED':
       return {
         bg: '#EF444418',
@@ -161,8 +197,28 @@ function isLoanInvested(loan: ApiLoan): boolean {
 }
 
 function getDisplayLoanStatus(loan: ApiLoan): string {
+  if (['ACTIVE', 'OVERDUE'].includes(loan.status) && loan.repaymentStatus && loan.repaymentStatus !== 'CURRENT') {
+    return loan.repaymentStatus;
+  }
   if (loan.status === 'SUBMITTED' && loan.applicationSignatureStatus !== 'SIGNED') {
     return 'PENDING_SIGNATURE';
+  }
+  if (loan.status === 'FUNDED') {
+    if (loan.operationalStatus) return loan.operationalStatus;
+    if (loan.disbursementStatus === 'FAILED') return 'DISBURSEMENT_FAILED';
+    if (loan.disbursementStatus === 'RECONCILIATION_REQUIRED') {
+      return 'RECONCILIATION_REQUIRED';
+    }
+    if (
+      loan.disbursementStatus === 'PROCESSING' ||
+      loan.fineractProvisioningStatus === 'PROVISIONING' ||
+      loan.fineractDisbursementStatus === 'DISBURSING'
+    ) {
+      return 'DISBURSING';
+    }
+    if (loan.fundedOrchestrationStep === 'FINAL_AGREEMENT') {
+      return 'FINALIZING_AGREEMENT';
+    }
   }
   return loan.status;
 }
@@ -403,12 +459,15 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               {t('ui.loan.fundedOf', { funded: formatVnd(funded, locale), amount: formatVnd(amount, locale) })}
             </AppText>
           </View>
-        ) : loan.status === 'ACTIVE' ? (
+        ) : loan.status === 'ACTIVE' || loan.status === 'OVERDUE' ? (
           <View style={styles.progressSection}>
             <View style={styles.progressTextRow}>
               <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>{t('ui.loan.repaymentStatus')}</AppText>
-              <AppText style={[styles.progressPercent, { color: theme.success }]}>{t('ui.loan.onTimeRepayment')}</AppText>
+              <AppText style={[styles.progressPercent, { color: displayStatus === 'ACTIVE' ? theme.success : '#EF4444' }]}>
+                {displayStatus === 'ACTIVE' ? t('ui.loan.onTimeRepayment') : getVietnameseStatus(displayStatus)}
+              </AppText>
             </View>
+            {(loan.overdueDays ?? 0) > 0 ? <AppText style={{ fontSize: 10, color: '#EF4444', marginTop: 2 }}>Quá hạn {loan.overdueDays} ngày · nghĩa vụ trả nợ vẫn còn</AppText> : null}
             {loan.outstandingPrincipal ? (
               <AppText style={{ fontSize: 10, color: theme.mutedForeground, marginTop: 2 }}>
                 {t('ui.loan.remainingPrincipal')} <AppText style={{ fontWeight: '600', color: theme.foreground }}>{formatVnd(Number(loan.outstandingPrincipal), locale)}</AppText>

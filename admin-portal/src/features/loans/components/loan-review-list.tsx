@@ -52,12 +52,9 @@ import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import {
-  approveLoanDisbursement,
   getLoanReviews,
-  getLoanDisbursementSettings,
   getLoanReviewSummary,
   getLoanRiskSettings,
-  saveLoanDisbursementSettings,
   saveLoanRiskSettings,
   retryLoanDisbursement,
   type LoanReviewQuery,
@@ -115,6 +112,10 @@ function statusClass(status: string) {
     return "border-info/30 bg-info/10 text-info font-semibold";
   if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED")
     return "border-success/30 bg-success/10 text-success font-semibold";
+  if (status === "FINALIZING_AGREEMENT" || status === "DISBURSING")
+    return "border-warning/30 bg-warning/10 text-warning font-semibold";
+  if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED")
+    return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
   if (status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED")
     return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
   if (status === "PENDING_SIGNATURE" || status === "CREDIT_ASSESSMENT" || status === "SUBMITTED")
@@ -281,17 +282,11 @@ export function LoanReviewList() {
   const [maxAmountDraft, setMaxAmountDraft] = useState("");
   const [thresholdOpen, setThresholdOpen] = useState(false);
   const [thresholdSaving, setThresholdSaving] = useState(false);
-  const [disbursementEnabled, setDisbursementEnabled] = useState(true);
-  const [disbursementThreshold, setDisbursementThreshold] = useState(30_000_000);
-  const [disbursementEnabledDraft, setDisbursementEnabledDraft] = useState(true);
-  const [disbursementThresholdDraft, setDisbursementThresholdDraft] = useState("30000000");
-  const [disbursementSettingsOpen, setDisbursementSettingsOpen] = useState(false);
-  const [disbursementSettingsSaving, setDisbursementSettingsSaving] = useState(false);
   const [disbursementActionId, setDisbursementActionId] = useState<string | null>(null);
   const [disbursementReason, setDisbursementReason] = useState("");
   const [disbursementConfirmation, setDisbursementConfirmation] = useState<{
     item: LoanReviewItem;
-    action: "approve" | "retry";
+    action: "retry";
   } | null>(null);
   const [visibleColumns, setVisibleColumns] = useState<LoanTableColumn[]>([
     "loan",
@@ -331,30 +326,6 @@ export function LoanReviewList() {
       })
       .catch(() => {
         // Keep the safe default when the setting has not been stored yet.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken, canManageLoanRisk]);
-
-  useEffect(() => {
-    if (!accessToken || !canManageLoanRisk) return;
-    let cancelled = false;
-    void getLoanDisbursementSettings(accessToken)
-      .then((response) => {
-        const threshold = Number(response.value.autoDisbursementThreshold);
-        if (!cancelled && Number.isFinite(threshold) && threshold > 0) {
-          setDisbursementThreshold(threshold);
-          setDisbursementThresholdDraft(String(threshold));
-        }
-        if (!cancelled) {
-          const enabled = response.value.autoDisbursementEnabled !== false;
-          setDisbursementEnabled(enabled);
-          setDisbursementEnabledDraft(enabled);
-        }
-      })
-      .catch(() => {
-        // The backend owns the default when the setting has not been stored.
       });
     return () => {
       cancelled = true;
@@ -426,39 +397,9 @@ export function LoanReviewList() {
     }
   };
 
-  const openDisbursementSettings = () => {
-    setDisbursementThresholdDraft(String(disbursementThreshold));
-    setDisbursementEnabledDraft(disbursementEnabled);
-    setDisbursementSettingsOpen(true);
-  };
-
-  const saveDisbursementPolicy = async () => {
-    const threshold = Number(disbursementThresholdDraft);
-    if (!Number.isSafeInteger(threshold) || threshold <= 0) {
-      appToast.error({ title: t("disbursementSettings.invalid") });
-      return;
-    }
-    setDisbursementSettingsSaving(true);
-    try {
-      await saveLoanDisbursementSettings(accessToken!, {
-        autoDisbursementEnabled: disbursementEnabledDraft,
-        autoDisbursementThreshold: threshold,
-      });
-      setDisbursementThreshold(threshold);
-      setDisbursementEnabled(disbursementEnabledDraft);
-      setDisbursementSettingsOpen(false);
-      appToast.success({ title: t("disbursementSettings.saved") });
-      await load();
-    } catch {
-      appToast.error({ title: t("disbursementSettings.saveError") });
-    } finally {
-      setDisbursementSettingsSaving(false);
-    }
-  };
-
   const requestDisbursementAction = (
     item: LoanReviewItem,
-    action: "approve" | "retry",
+    action: "retry",
   ) => {
     if (!accessToken || disbursementActionId) return;
     setDisbursementReason("");
@@ -467,22 +408,14 @@ export function LoanReviewList() {
 
   const runDisbursementAction = async () => {
     if (!accessToken || !disbursementConfirmation || disbursementActionId) return;
-    const { item, action } = disbursementConfirmation;
+    const { item } = disbursementConfirmation;
     const reason = disbursementReason.trim();
     if (reason.length < 5) return;
     setDisbursementActionId(item.id);
     try {
-      if (action === "approve") {
-        await approveLoanDisbursement(accessToken, item.id, reason);
-      } else {
-        await retryLoanDisbursement(accessToken, item.id, reason);
-      }
+      await retryLoanDisbursement(accessToken, item.id, reason);
       appToast.success({
-        title: t(
-          action === "approve"
-            ? "actions.successApproveDisbursement"
-            : "actions.successRetryDisbursement",
-        ),
+        title: t("actions.successRetryDisbursement"),
       });
       await load();
     } catch (error) {
@@ -493,6 +426,7 @@ export function LoanReviewList() {
           "Không thể thực hiện thao tác giải ngân. Vui lòng kiểm tra trạng thái khoản vay.",
         ),
       });
+      await load();
     } finally {
       setDisbursementActionId(null);
       setDisbursementConfirmation(null);
@@ -565,8 +499,9 @@ export function LoanReviewList() {
         return (
           <td className="min-w-[170px] whitespace-nowrap px-4 py-3.5 text-sm" key={column}>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge className="border-border bg-muted text-muted-foreground" variant="outline">{enumLabel(item.disbursement?.decisionMode, t)}</Badge>
-              <Badge className={cn(statusClass(item.disbursement?.status ?? ""), "text-xs")} variant="outline">{enumLabel(item.disbursement?.approvalStatus ?? item.disbursement?.status, t)}</Badge>
+              <Badge className={cn(statusClass(item.disbursement?.operationalStatus ?? ""), "text-xs")} variant="outline">
+                {enumLabel(item.disbursement?.operationalStatus ?? item.status, t)}
+              </Badge>
             </div>
           </td>
         );
@@ -861,20 +796,6 @@ export function LoanReviewList() {
                     : t("actions.autoApprovalThreshold", { percentage: autoApprovalThreshold })}
                 </Button>
               ) : null}
-              {canManageLoanRisk ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  onClick={openDisbursementSettings}
-                  className="gap-1.5"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  {t("actions.disbursementThreshold", {
-                    amount: money.format(disbursementThreshold),
-                  })}
-                </Button>
-              ) : null}
               <Button
                 size="sm"
                 variant="outline"
@@ -942,23 +863,6 @@ export function LoanReviewList() {
                         .map((column) => renderColumnCell(column, item))}
                       <td className="sticky right-0 whitespace-nowrap border-l border-border bg-card px-4 py-3.5 shadow-[-6px_0_12px_-10px_hsl(var(--foreground)/0.25)] group-hover:bg-primary-soft/25" onClick={(event) => event.stopPropagation()}>
                         <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                          {item.disbursement?.canApprove ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  aria-label={t("actions.approveDisbursement")}
-                                  size="icon"
-                                  variant="default"
-                                  className="h-8 w-8"
-                                  disabled={disbursementActionId === item.id}
-                                  onClick={() => requestDisbursementAction(item, "approve")}
-                                >
-                                  <CheckCircle2 className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>{t("actions.approveDisbursement")}</TooltipContent>
-                            </Tooltip>
-                          ) : null}
                           {item.disbursement?.canRetry ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1074,18 +978,10 @@ export function LoanReviewList() {
                 </div>
                 <div className="min-w-0 space-y-1">
                   <DialogTitle>
-                    {t(
-                      disbursementConfirmation.action === "approve"
-                        ? "actions.confirmApproveDisbursement"
-                        : "actions.confirmRetryDisbursement",
-                    )}
+                    {t("actions.confirmRetryDisbursement")}
                   </DialogTitle>
                   <DialogDescription className="text-sm text-muted-foreground">
-                    {t(
-                      disbursementConfirmation.action === "approve"
-                        ? "actions.disbursementApprovalDescription"
-                        : "actions.disbursementRetryDescription",
-                    )}
+                    {t("actions.disbursementRetryDescription")}
                   </DialogDescription>
                 </div>
               </div>
@@ -1132,13 +1028,7 @@ export function LoanReviewList() {
                   disabled={Boolean(disbursementActionId) || disbursementReason.trim().length < 5}
                   onClick={() => void runDisbursementAction()}
                 >
-                  {disbursementActionId
-                    ? t("processing")
-                    : t(
-                        disbursementConfirmation.action === "approve"
-                          ? "actions.approveDisbursement"
-                          : "actions.retryDisbursement",
-                      )}
+                  {disbursementActionId ? t("values.processing") : t("actions.retryDisbursement")}
                 </Button>
               </div>
             </>
@@ -1228,52 +1118,6 @@ export function LoanReviewList() {
               </Button>
               <Button onClick={() => void saveThreshold()} disabled={thresholdSaving}>
                 {thresholdSaving ? t("autoApproval.saving") : t("autoApproval.save")}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      ) : null}
-      {canManageLoanRisk ? (
-        <Dialog open={disbursementSettingsOpen} onOpenChange={setDisbursementSettingsOpen}>
-          <DialogContent>
-            <div className="space-y-1">
-              <DialogTitle>{t("disbursementSettings.title")}</DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground">
-                {t("disbursementSettings.description")}
-              </DialogDescription>
-            </div>
-            <div className="space-y-4 py-4">
-              <label className="flex items-center justify-between gap-4 rounded-lg border border-border/70 p-3 text-sm font-medium" htmlFor="auto-disbursement-enabled">
-                <span>
-                  {t("disbursementSettings.enabledLabel")}
-                </span>
-                <input
-                  id="auto-disbursement-enabled"
-                  type="checkbox"
-                  checked={disbursementEnabledDraft}
-                  onChange={(event) => setDisbursementEnabledDraft(event.target.checked)}
-                  className="h-4 w-4 accent-primary"
-                />
-              </label>
-              <label className="block space-y-2 text-sm font-medium" htmlFor="auto-disbursement-threshold">
-                {t("disbursementSettings.thresholdLabel")}
-                <Input
-                  id="auto-disbursement-threshold"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={disbursementThresholdDraft}
-                  onChange={(event) => setDisbursementThresholdDraft(event.target.value)}
-                />
-              </label>
-              <p className="text-xs text-muted-foreground">{t("disbursementSettings.helper")}</p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setDisbursementSettingsOpen(false)} disabled={disbursementSettingsSaving}>
-                {t("disbursementSettings.cancel")}
-              </Button>
-              <Button onClick={() => void saveDisbursementPolicy()} disabled={disbursementSettingsSaving}>
-                {disbursementSettingsSaving ? t("disbursementSettings.saving") : t("disbursementSettings.save")}
               </Button>
             </div>
           </DialogContent>

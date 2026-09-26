@@ -100,6 +100,9 @@ export const ErrorCode = {
   REPAYMENT_SCHEDULE_UNAVAILABLE: 'REPAYMENT_SCHEDULE_UNAVAILABLE',
   REPAYMENT_NOT_DUE: 'REPAYMENT_NOT_DUE',
   REPAYMENT_INSTALLMENT_INVALID: 'REPAYMENT_INSTALLMENT_INVALID',
+  REPAYMENT_IN_PROGRESS: 'REPAYMENT_IN_PROGRESS',
+  PAYOFF_QUOTE_STALE: 'PAYOFF_QUOTE_STALE',
+  PAYOFF_NOT_AVAILABLE: 'PAYOFF_NOT_AVAILABLE',
   LOAN_NOT_READY_FOR_DISBURSEMENT: 'LOAN_NOT_READY_FOR_DISBURSEMENT',
   LOAN_RECEIVING_ACCOUNT_INVALID: 'LOAN_RECEIVING_ACCOUNT_INVALID',
   LOAN_SUBMISSION_FAILED: 'LOAN_SUBMISSION_FAILED',
@@ -392,7 +395,7 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   ),
   INSUFFICIENT_BALANCE: definition(
     ErrorCode.INSUFFICIENT_BALANCE,
-    'Số dư khả dụng không đủ để thanh toán kỳ này',
+    'Số dư khả dụng không đủ để thanh toán khoản vay',
     HttpStatus.BAD_REQUEST,
   ),
   INVALID_PAYMENT_SOURCE: definition(
@@ -422,7 +425,7 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   ),
   TEST_OTP_DISABLED: definition(
     ErrorCode.TEST_OTP_DISABLED,
-    'Test registration OTP is disabled in production',
+    'Mã OTP thử nghiệm cho đăng ký chưa được bật',
     HttpStatus.FORBIDDEN,
   ),
   INVALID_OTP: definition(
@@ -658,6 +661,21 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   REPAYMENT_INSTALLMENT_INVALID: definition(
     ErrorCode.REPAYMENT_INSTALLMENT_INVALID,
     'Kỳ thanh toán không hợp lệ hoặc chưa đến lượt thanh toán',
+    HttpStatus.BAD_REQUEST,
+  ),
+  REPAYMENT_IN_PROGRESS: definition(
+    ErrorCode.REPAYMENT_IN_PROGRESS,
+    'Một giao dịch thanh toán khoản vay đang được xử lý. Vui lòng chờ hoàn tất.',
+    HttpStatus.CONFLICT,
+  ),
+  PAYOFF_QUOTE_STALE: definition(
+    ErrorCode.PAYOFF_QUOTE_STALE,
+    'Số tiền tất toán đã thay đổi hoặc báo giá đã hết hạn. Vui lòng tải lại và kiểm tra số tiền mới.',
+    HttpStatus.CONFLICT,
+  ),
+  PAYOFF_NOT_AVAILABLE: definition(
+    ErrorCode.PAYOFF_NOT_AVAILABLE,
+    'Khoản vay hiện không thể tất toán. Vui lòng kiểm tra lại trạng thái khoản vay.',
     HttpStatus.BAD_REQUEST,
   ),
   LOAN_NOT_READY_FOR_DISBURSEMENT: definition(

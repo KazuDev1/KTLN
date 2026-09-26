@@ -24,6 +24,9 @@ export const authConfig = registerAs('auth', () => ({
   passwordResetOtpDeliveryApiKey:
     process.env.PASSWORD_RESET_OTP_DELIVERY_API_KEY,
   passwordResetOtpDeliveryUrl: process.env.PASSWORD_RESET_OTP_DELIVERY_URL,
+  registrationTestOtpEnabled:
+    process.env.ENABLE_TEST_REGISTRATION_OTP === 'true',
+  registrationTestOtpValue: process.env.TEST_REGISTRATION_OTP,
   staffRefreshCookieDomain: process.env.AUTH_STAFF_REFRESH_COOKIE_DOMAIN,
   staffRefreshCookieName:
     process.env.AUTH_STAFF_REFRESH_COOKIE_NAME ?? 'p2p_staff_refresh',
@@ -52,6 +55,8 @@ export const integrationsConfig = registerAs('integrations', () => ({
   ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
   ekycWebhookSecret: process.env.EKYC_WEBHOOK_SECRET,
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
+  fineractAuthMode: process.env.FINERACT_AUTH_MODE ?? 'basic',
+  fineractOverdueChargeId: process.env.FINERACT_OVERDUE_CHARGE_ID,
   fineractSettlementClientId: process.env.FINERACT_SETTLEMENT_CLIENT_ID,
   fineractSettlementSavingsAccountId:
     process.env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,

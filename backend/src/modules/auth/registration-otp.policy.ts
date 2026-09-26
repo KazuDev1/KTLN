@@ -7,15 +7,10 @@ export const DEFAULT_REGISTRATION_TEST_OTP = '';
 
 export function assertValidTestRegistrationOtp(input: {
   enabled?: boolean;
-  environment?: string;
   expectedOtp?: string;
   providedOtp: string;
 }): void {
-  if (
-    input.enabled !== true ||
-    input.environment === 'production' ||
-    input.environment === 'staging'
-  ) {
+  if (input.enabled !== true) {
     throw new AppException(ErrorCode.TEST_OTP_DISABLED);
   }
 

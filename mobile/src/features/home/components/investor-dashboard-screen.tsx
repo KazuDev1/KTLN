@@ -225,16 +225,8 @@ export function InvestorDashboardScreen() {
           </LinearGradient>
         </View>
 
-        {/* 3. Grid 6 nút tiện ích */}
-        <View
-          style={[
-            styles.featuresCard,
-            {
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
-            },
-          ]}
-        >
+        {/* 3. Grid 6 nút tiện ích (Không dạng card, nằm trên nền) */}
+        <View style={styles.featuresWrap}>
           {/* Hàng 1 */}
           <View style={styles.featureRow}>
             {/* 1. Đầu tư */}
@@ -249,7 +241,7 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <CircleDollarSign color={isDark ? '#FBBF24' : '#1F2937'} size={26} strokeWidth={2.2} />
+                <CircleDollarSign color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={1} style={[styles.featureLabel, { color: theme.foreground }]}>
                 Đầu tư
@@ -268,7 +260,7 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <List color={isDark ? '#FBBF24' : '#1F2937'} size={26} strokeWidth={2.4} />
+                <List color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.4} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Danh sách\nđầu tư'}
@@ -287,7 +279,7 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <History color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.2} />
+                <History color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Lịch sử\ngiao dịch'}
@@ -296,7 +288,7 @@ export function InvestorDashboardScreen() {
           </View>
 
           {/* Hàng 2 */}
-          <View style={[styles.featureRow, { marginTop: 18 }]}>
+          <View style={[styles.featureRow, { marginTop: 16 }]}>
             {/* 4. Tự động đầu tư */}
             <TouchableOpacity
               activeOpacity={0.75}
@@ -309,7 +301,7 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <RefreshCw color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.3} />
+                <RefreshCw color={isDark ? '#FBBF24' : '#1F2937'} size={23} strokeWidth={2.3} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Tự động\nđầu tư'}
@@ -328,7 +320,7 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <CalendarDays color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.2} />
+                <CalendarDays color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Lịch\nthu nợ'}
@@ -347,7 +339,7 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <Wallet color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.2} />
+                <Wallet color={isDark ? '#FBBF24' : '#1F2937'} size={23} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 Ví của tôi
@@ -356,20 +348,23 @@ export function InvestorDashboardScreen() {
           </View>
         </View>
 
-        {/* 4. Section: Cơ hội đầu tư nổi bật */}
-        <View
-          style={[
-            styles.opportunitiesSection,
-            {
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
-            },
-          ]}
-        >
-          <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
-            Cơ hội đầu tư nổi bật
-          </AppText>
-          
+        {/* 4. Section: Cơ hội đầu tư nổi bật (Không bọc khung card ngoài, scroll tràn viền) */}
+        <View style={styles.sectionWrap}>
+          <View style={styles.sectionHeaderRow}>
+            <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
+              Cơ hội đầu tư nổi bật
+            </AppText>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => router.push('/(app)/(tabs)/marketplace' as Href)}
+              style={styles.seeAllButton}
+            >
+              <AppText style={[styles.seeAllText, { color: theme.primary }]}>
+                Xem tất cả &gt;
+              </AppText>
+            </TouchableOpacity>
+          </View>
+
           {highlightLoans.length > 0 ? (
             <ScrollView
               contentContainerStyle={styles.horizontalScrollList}
@@ -382,63 +377,106 @@ export function InvestorDashboardScreen() {
                   style={[
                     styles.opportunityCard,
                     {
-                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FEF3C7',
-                      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FDE68A',
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FFFFFF',
+                      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
                     },
                   ]}
                 >
-                  <AppText numberOfLines={1} style={[styles.loanTitle, { color: theme.foreground }]}>
-                    {item.purpose}
-                  </AppText>
-
-                  <View style={styles.loanMetaRow}>
-                    <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
-                      Lãi suất:
+                  {/* Header: Mục đích khoản vay + Badge */}
+                  <View style={styles.cardHeaderRow}>
+                    <AppText numberOfLines={1} style={[styles.loanTitle, { color: theme.foreground }]}>
+                      {item.purpose}
                     </AppText>
-                    <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
-                      {item.annualRate}%/năm
-                    </AppText>
-                  </View>
-
-                  <View style={styles.loanMetaRow}>
-                    <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
-                      Kỳ hạn:
-                    </AppText>
-                    <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
-                      {item.termMonths} tháng
-                    </AppText>
-                  </View>
-
-                  <View style={styles.loanMetaRow}>
-                    <AppText style={[styles.loanMetaLabel, { color: theme.mutedForeground }]}>
-                      Tiền gọi vốn:
-                    </AppText>
-                    <AppText style={[styles.loanMetaVal, { color: theme.foreground }]}>
-                      {formatVnd(item.amount, locale)}
-                    </AppText>
-                  </View>
-
-                  <View style={styles.progressRow}>
-                    <AppText style={[styles.progressText, { color: theme.foreground }]}>
-                      Tiến độ {item.percent}%
-                    </AppText>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.progressBarTrack,
-                      { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E5E7EB' },
-                    ]}
-                  >
                     <View
                       style={[
-                        styles.progressBarFill,
-                        {
-                          width: `${Math.min(100, Math.max(3, item.percent))}%`,
-                          backgroundColor: item.accentColor || '#10B981',
-                        },
+                        styles.badgePill,
+                        { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5' },
+                      ]}
+                    >
+                      <AppText style={[styles.badgeText, { color: '#10B981' }]}>
+                        Đang gọi vốn
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* 3 Cột chỉ số chính */}
+                  <View
+                    style={[
+                      styles.statsBox,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F9FAFB',
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#F3F4F6',
+                      },
+                    ]}
+                  >
+                    <View style={styles.statCol}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        TIỀN GỌI VỐN
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
+                        {formatVnd(item.amount, locale)}
+                      </AppText>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.statDivider,
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' },
                       ]}
                     />
+
+                    <View style={styles.statCol}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        LÃI SUẤT
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.statValue, { color: '#10B981' }]}>
+                        {item.annualRate}%/năm
+                      </AppText>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.statDivider,
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' },
+                      ]}
+                    />
+
+                    <View style={styles.statCol}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        KỲ HẠN
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
+                        {item.termMonths} tháng
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Tiến độ huy động vốn */}
+                  <View style={styles.progressSection}>
+                    <View style={styles.progressRow}>
+                      <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>
+                        Tiến độ huy động
+                      </AppText>
+                      <AppText style={[styles.progressPercent, { color: theme.primary }]}>
+                        {item.percent}%
+                      </AppText>
+                    </View>
+                    <View
+                      style={[
+                        styles.progressBarTrack,
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.progressBarFill,
+                          {
+                            width: `${Math.min(100, Math.max(3, item.percent))}%`,
+                            backgroundColor: item.accentColor || theme.primary,
+                          },
+                        ]}
+                      />
+                    </View>
                   </View>
 
                   <TouchableOpacity

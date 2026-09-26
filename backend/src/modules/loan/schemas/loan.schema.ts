@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 import { LOAN_STATUSES } from '@infra/database/schemas/database.enums';
 import type { LoanStatus } from '@infra/database/schemas/database.enums';
+import type { OverdueConfiguration, OverdueRepaymentStatus } from '@modules/system-settings/overdue-policy.types';
 import {
   PublicDocument,
   configureSchema,
@@ -89,6 +90,13 @@ export class Loan extends PublicDocument {
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   outstandingPrincipal!: Types.Decimal128;
 
+  /** Atomic borrower repayment/payoff operation lease; Fineract remains the financial source of truth. */
+  @Prop({ default: null, index: true, type: String })
+  repaymentOperationKey!: string | null;
+
+  @Prop({ default: null, type: Date })
+  repaymentOperationAt!: Date | null;
+
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   annualInterestRate!: Types.Decimal128;
 
@@ -130,6 +138,31 @@ export class Loan extends PublicDocument {
     type: String,
   })
   status!: LoanStatus;
+
+  /** Collections status is independent of Fineract's canonical loan lifecycle. */
+  @Prop({ default: null, index: true, type: String })
+  repaymentStatus!: OverdueRepaymentStatus | null;
+
+  @Prop({ default: 0, type: Number })
+  overdueDays!: number;
+
+  @Prop({ default: null, type: String })
+  overdueTierId!: string | null;
+
+  @Prop({ default: null, type: String })
+  penaltyRuleVersion!: string | null;
+
+  @Prop({ default: null, type: String })
+  legalPolicyVersion!: string | null;
+
+  @Prop({ default: null, type: String })
+  creditPenaltyRuleVersion!: string | null;
+
+  @Prop({ default: null, type: Date })
+  overdueAccrualEffectiveAt!: Date | null;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  overduePolicySnapshot!: OverdueConfiguration | null;
 
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;
@@ -416,6 +449,7 @@ export class Loan extends PublicDocument {
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
+LoanSchema.index({ borrowerId: 1, repaymentStatus: 1, status: 1 });
 LoanSchema.index({ borrowerId: 1, createdAt: -1 });
 LoanSchema.index({ borrowerId: 1, actualDisbursementDate: 1 });
 LoanSchema.index({ status: 1, createdAt: -1 });

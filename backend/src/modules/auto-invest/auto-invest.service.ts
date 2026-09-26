@@ -123,6 +123,55 @@ export class AutoInvestService {
       .exec();
   }
 
+  /**
+   * Validate all deterministic mandate rules before the controller consumes
+   * the one-time transaction credentials. This keeps a rejected edit/setup
+   * from burning a valid Smart OTP for the current TOTP window.
+   */
+  async validateForSigning(
+    investorId: string,
+    input: SetupAutoInvestDto | UpdateAutoInvestDto,
+  ) {
+    this.validateSetup(input);
+
+    if (!('configVersion' in input)) {
+      const existing = await this.configs.findOne({ investorId }).exec();
+      if (existing && this.isConfigured(existing)) {
+        throw new ConflictException('Auto Invest is already configured');
+      }
+      if (
+        existing &&
+        (Number(existing.activePrincipal?.toString() ?? 0) > 0 ||
+          Number(existing.reservedAmount?.toString() ?? 0) > 0)
+      ) {
+        throw new ConflictException(
+          'Incomplete Auto Invest configuration still has committed investments',
+        );
+      }
+      return;
+    }
+
+    const current = await this.configs.findOne({ investorId }).exec();
+    if (!current) {
+      throw new NotFoundException('Auto Invest configuration not found');
+    }
+    if (current.configVersion !== input.configVersion) {
+      throw new ConflictException(
+        'Auto Invest configuration changed; reload and try again',
+      );
+    }
+
+    const committed =
+      Number(current.activePrincipal.toString()) +
+      Number(current.reservedAmount.toString()) +
+      Number(current.eligibleAmount.toString());
+    if (input.totalBudget < committed) {
+      throw new BadRequestException(
+        `Total budget cannot be below committed and eligible amount ${committed}`,
+      );
+    }
+  }
+
   async pause(investorId: string) {
     return this.changeStatus(investorId, 'ACTIVE', 'PAUSED');
   }

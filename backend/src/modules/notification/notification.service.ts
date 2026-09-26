@@ -24,6 +24,26 @@ export class NotificationService {
     return this.notifications.create({ body, title, userId, type, data });
   }
 
+  async createOnce(
+    deduplicationKey: string,
+    userId: string,
+    title: string,
+    body: string,
+    type = 'SYSTEM',
+    data: Record<string, unknown> | null = null,
+  ) {
+    try {
+      return await this.notifications.findOneAndUpdate(
+        { deduplicationKey },
+        { $setOnInsert: { deduplicationKey, userId, title, body, type, data } },
+        { upsert: true, returnDocument: 'after' },
+      ).exec();
+    } catch (error) {
+      if ((error as { code?: number })?.code !== 11000) throw error;
+      return this.notifications.findOne({ deduplicationKey }).exec();
+    }
+  }
+
   async markRead(userId: string, id: string) {
     const result = await this.notifications.updateOne(
       { id, userId },

@@ -366,7 +366,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         )}
 
         <View style={[styles.itemIconWrap, { backgroundColor: meta.iconBg }]}>
-          <IconComponent color={meta.iconColor} size={19} strokeWidth={2.2} />
+          <IconComponent color={meta.iconColor} size={16} strokeWidth={2.2} />
         </View>
 
         <View style={[styles.itemRight, !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border }]}>
@@ -405,7 +405,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
             </AppText>
           </View>
 
-          <ChevronRight color={theme.mutedForeground} size={15} />
+          <ChevronRight color={theme.mutedForeground} size={13} />
         </View>
       </TouchableOpacity>
     );
@@ -579,20 +579,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 0,
-    minHeight: 80,
+    minHeight: 64,
   },
   unreadStripe: {
     width: 3,
     alignSelf: 'stretch',
   },
   itemIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 14,
-    marginRight: 12,
+    marginRight: 10,
     flexShrink: 0,
   },
   itemRight: {
@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: 14,
-    paddingVertical: 14,
+    paddingVertical: 10,
   },
   itemContent: {
     flex: 1,
@@ -610,7 +610,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 3.5,
+    marginBottom: 2.5,
   },
   titleRow: {
     flex: 1,
@@ -619,30 +619,30 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   typeBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 5,
   },
   typeBadgeText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '700',
   },
   unreadDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   itemTime: {
-    fontSize: 10.5,
+    fontSize: 9.5,
   },
   itemTitle: {
     flexShrink: 1,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  itemBody: {
     fontSize: 11.5,
     lineHeight: 16,
+  },
+  itemBody: {
+    fontSize: 10,
+    lineHeight: 14,
   },
 
   centerBox: {
@@ -652,29 +652,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   loadingText: {
-    fontSize: 13,
-    marginTop: 12,
+    fontSize: 11.5,
+    marginTop: 10,
   },
   errorTitle: {
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '700',
-    marginTop: 14,
+    marginTop: 12,
   },
   errorSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 18,
+    marginTop: 4,
+    lineHeight: 16,
   },
   retryButton: {
-    marginTop: 18,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 12,
+    marginTop: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 10,
   },
   retryButtonText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '700',
   },
 
@@ -686,22 +686,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   emptyTitle: {
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '700',
     textAlign: 'center',
   },
   emptySubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 18,
+    marginTop: 4,
+    lineHeight: 16,
   },
 });

@@ -40,6 +40,7 @@ export interface LoanDisbursementSummary {
   decisionMode: "AUTO" | "MANUAL" | null;
   approvalStatus: "PENDING" | "AUTO_APPROVED" | "MANUALLY_APPROVED" | null;
   status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "RECONCILIATION_REQUIRED" | null;
+  operationalStatus: "FUNDING" | "FUNDED" | "FINALIZING_AGREEMENT" | "DISBURSING" | "DISBURSEMENT_FAILED" | "RECONCILIATION_REQUIRED" | "ACTIVE";
   amount: number;
   thresholdSnapshot: number | null;
   policyVersion: string | null;

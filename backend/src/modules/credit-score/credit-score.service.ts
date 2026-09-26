@@ -33,7 +33,7 @@ export class CreditScoreService {
     return getMaxLoanAmountForCreditScore(score);
   }
   async getCreditProfile(userId: string) {
-    const [profile, currentDebtCount] = await Promise.all([
+    const [profile, currentDebtCount, defaultedDebtCount] = await Promise.all([
       this.profiles
         .findOne({ userId })
         .select('creditScore debtGroup')
@@ -43,6 +43,15 @@ export class CreditScoreService {
         ? this.loans
             .countDocuments({
               borrowerId: userId,
+              status: { $in: ['ACTIVE', 'OVERDUE'] },
+            })
+            .exec()
+        : Promise.resolve(0),
+      this.loans
+        ? this.loans
+            .countDocuments({
+              borrowerId: userId,
+              repaymentStatus: 'DEFAULTED',
               status: { $in: ['ACTIVE', 'OVERDUE'] },
             })
             .exec()
@@ -58,6 +67,7 @@ export class CreditScoreService {
       band,
       maxLoanAmount: band?.maxLoanAmount ?? 0,
       debtGroup,
+      hasDefaultedLoan: Number(defaultedDebtCount) > 0,
       riskDataAvailable: !hasCurrentDebt || profile.debtGroup != null,
     };
   }
@@ -82,8 +92,10 @@ export class CreditScoreService {
       maxLoanAmount: p.band.maxLoanAmount,
       currency: 'VND',
       debtGroup: p.debtGroup,
+      hasDefaultedLoan: p.hasDefaultedLoan,
       eligibleForNewLoan:
         p.riskDataAvailable &&
+        !p.hasDefaultedLoan &&
         p.band.maxLoanAmount > 0 &&
         (p.debtGroup ?? 1) < 3,
       bands: P2P_CREDIT_BANDS.map(

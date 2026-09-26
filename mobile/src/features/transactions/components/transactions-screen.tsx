@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import {
   RefreshControl,
   ScrollView,
@@ -49,8 +50,9 @@ function getTransactionMeta(tx: ApiPayment, theme: any) {
   let iconBg = `${theme.primary}15`;
 
   if (t === 'REPAYMENT') {
-    title = 'Thanh toán khoản vay';
-    category = 'Trả nợ';
+    const isPayoff = tx.repaymentMode === 'FULL_PAYOFF';
+    title = isPayoff ? 'Tất toán khoản vay' : 'Thanh toán khoản vay';
+    category = isPayoff ? 'Tất toán' : 'Trả nợ';
     isPositive = false;
     IconComponent = ReceiptText;
     iconColor = '#F59E0B';
@@ -145,6 +147,10 @@ export function TransactionsScreen() {
 
   const paymentsResource = useFinanceResource(useCallback(() => financeApi.payments(), []));
   const bankAccountsResource = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
+
+  useFocusEffect(useCallback(() => {
+    void Promise.all([paymentsResource.reload(), bankAccountsResource.reload()]);
+  }, [paymentsResource.reload, bankAccountsResource.reload]));
 
   const activeAccount = useMemo(() => {
     const accounts = bankAccountsResource.data?.accounts ?? [];

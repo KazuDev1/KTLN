@@ -410,7 +410,7 @@ export function InvestConfirmationScreen() {
               { backgroundColor: theme.primary, opacity: agreed ? 1 : 0.4 },
             ]}
           >
-            <AppText style={styles.confirmButtonText}>{t('ui.investor.otpConfirmButton')}</AppText>
+            <AppText style={styles.confirmButtonText}>{t('ui.investor.investmentSigningButton')}</AppText>
           </TouchableOpacity>
         </View>
       </ScrollView>

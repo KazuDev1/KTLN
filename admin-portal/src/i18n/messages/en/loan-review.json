@@ -85,6 +85,7 @@
   "notAllowed": "Your account needs the staff loan-review role to access this page.",
   "detail": {
     "disbursement": "Disbursement approval",
+    "operationalStatus": "Operational status",
     "disbursementMode": "Disbursement mode",
     "disbursementApprovalStatus": "Approval status",
     "disbursementStatus": "Execution status",

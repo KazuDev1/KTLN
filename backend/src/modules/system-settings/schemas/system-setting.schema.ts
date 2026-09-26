@@ -18,6 +18,7 @@ export const SETTINGS_SECTIONS = [
   'api-webhooks',
   'loan-risk',
   'disbursement',
+  'overdue',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

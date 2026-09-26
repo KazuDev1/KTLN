@@ -466,6 +466,8 @@ export function MakePaymentScreen() {
     installment.feesDue -
     installment.feesPaid +
     (installment.penaltyDue - installment.penaltyPaid);
+  const overdueDays = Math.max(0, Number(installment.overdueDays) || 0);
+  const remainingOverdueCharges = Math.max(0, Number(installment.remainingOverdueCharges) || 0);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -478,7 +480,11 @@ export function MakePaymentScreen() {
         title="Thanh toán khoản vay"
       />
 
-      <View style={{ flex: 1 }}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) }]}
+        showsVerticalScrollIndicator={false}
+        style={{ flex: 1 }}
+      >
         <View style={styles.contentWrap}>
           {/* ==================== PHẦN 1: HERO OVERVIEW BANNER (CARD VÀNG AMBER) ==================== */}
           <View
@@ -589,6 +595,26 @@ export function MakePaymentScreen() {
               </View>
             </View>
           </View>
+
+          {(overdueDays > 0 || remainingOverdueCharges > 0) ? (
+            <View style={{ marginHorizontal: 16, marginBottom: 12, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: '#FECACA', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#FEF2F2' }}>
+              <AppText style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
+                {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có lãi quá hạn'}
+              </AppText>
+              {remainingOverdueCharges > 0 ? (
+                <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 5 }}>
+                  {installment.overdueChargeCollectionStatus === 'POSTED'
+                    ? `Lãi quá hạn đã ghi nhận trong lịch thanh toán: ${formatVnd(remainingOverdueCharges, locale)}`
+                    : `Lãi quá hạn đang theo dõi riêng: ${formatVnd(remainingOverdueCharges, locale)}`}
+                </AppText>
+              ) : null}
+              <AppText style={{ color: theme.mutedForeground, fontSize: 10, lineHeight: 15, marginTop: 5 }}>
+                {installment.overdueChargeCollectionStatus === 'POSTED'
+                  ? 'Khoản lãi đã được ghi nhận tại Core Banking và nằm trong số tiền kỳ.'
+                  : 'Giao dịch này thanh toán số tiền kỳ theo Core Banking. Khoản lãi chưa ghi nhận tại Core Banking chưa nằm trong số tiền kỳ.'}
+              </AppText>
+            </View>
+          ) : null}
 
           {/* ==================== PHẦN 2: CHI TIẾT NGHĨA VỤ KỲ NÀY ==================== */}
           <View style={styles.sectionBlock}>
@@ -752,7 +778,7 @@ export function MakePaymentScreen() {
             <AppText style={styles.submitBtnText}>Xác nhận thanh toán</AppText>
           </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
 
       {/* ==================== MODAL 1: NHẬP MÃ PIN GIAO DỊCH ==================== */}
       <Modal

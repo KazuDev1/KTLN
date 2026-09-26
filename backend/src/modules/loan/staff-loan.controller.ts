@@ -136,7 +136,10 @@ export class StaffLoanController {
       user.id,
       loanId,
       input.reason,
-      () => this.service.approveDisbursement(loanId, user.id),
+      async () => {
+        await this.service.approveDisbursement(loanId, user.id);
+        return {};
+      },
     );
   }
 

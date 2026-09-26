@@ -32,6 +32,7 @@ export class AutoInvestController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: SetupAutoInvestDto,
   ) {
+    await this.service.validateForSigning(user.id, input);
     await this.auth.verifyTransactionPin(user.id, input.transactionPin);
     await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
     return this.service.setup(user.id, input);
@@ -47,6 +48,7 @@ export class AutoInvestController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: UpdateAutoInvestDto,
   ) {
+    await this.service.validateForSigning(user.id, input);
     await this.auth.verifyTransactionPin(user.id, input.transactionPin);
     await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
     return this.service.update(user.id, input);

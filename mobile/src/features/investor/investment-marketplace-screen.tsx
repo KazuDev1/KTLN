@@ -139,11 +139,13 @@ export function InvestmentMarketplaceScreen() {
     const annualRate = Number(loan.annualInterestRate) || 0;
     const progressPercent = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
     const loanCode = `#${(loan.referenceCode || loan.id).slice(-4).toUpperCase()}`;
-    const purpose =
-      loan.purpose?.trim() ||
-      (loan.borrowerName
-        ? `Khoản vay vốn - ${loan.borrowerName}`
-        : `Khoản vay #${loanCode}`);
+    const rawPurpose = loan.purpose?.trim() || '';
+    const isRedundantPurpose =
+      !rawPurpose ||
+      (loan.borrowerName &&
+        (rawPurpose.toLowerCase().includes(`khoản vay vốn - ${loan.borrowerName.toLowerCase()}`) ||
+         rawPurpose.toLowerCase().includes(`khoản vay - ${loan.borrowerName.toLowerCase()}`)));
+    const purpose = isRedundantPurpose ? '' : rawPurpose;
 
     const { score, defaultProbability, riskLevel, status, tone } = getAiScoringDetails(loan);
     const riskLabel = riskLevel === 'LOW'
@@ -161,12 +163,14 @@ export function InvestmentMarketplaceScreen() {
     return (
       <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
         {/* Header hàng */}
-        <View style={styles.cardTopRow}>
+        <View style={[styles.cardTopRow, !purpose && { alignItems: 'center' }]}>
           <View style={{ flex: 1, marginRight: 10 }}>
-            <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
-              {purpose}
-            </AppText>
-            <View style={styles.metaSubRow}>
+            {purpose ? (
+              <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
+                {purpose}
+              </AppText>
+            ) : null}
+            <View style={[styles.metaSubRow, !purpose && { marginTop: 0 }]}>
               <View style={styles.codeTag}>
                 <Tag color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
                 <AppText style={[styles.codeText, { color: theme.mutedForeground }]}>{loanCode}</AppText>

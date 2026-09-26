@@ -10,13 +10,16 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Href, useRouter } from 'expo-router';
 import {
+  AlertCircle,
   Calculator,
+  Clock,
   Eye,
   EyeOff,
   Folder,
   List,
   ReceiptText,
   ShoppingBag,
+  Tag,
   Wallet,
 } from 'lucide-react-native';
 
@@ -46,6 +49,7 @@ interface DueRepaymentItem {
   dueAmount: number;
   dueDateFormatted: string;
   remainingDaysText: string;
+  isOverdue: boolean;
 }
 
 interface LoanPackageItem {
@@ -101,7 +105,7 @@ export function BorrowerDashboardScreen() {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const active = items.filter((l) =>
-        ['ACTIVE', 'OVERDUE', 'FUNDED', 'APPROVED'].includes(l.status),
+        ['ACTIVE', 'OVERDUE'].includes(l.status),
       );
       if (active.length > 0) {
         return active.reduce(
@@ -118,7 +122,7 @@ export function BorrowerDashboardScreen() {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const filtered = items.filter((l) =>
-        ['ACTIVE', 'OVERDUE', 'FUNDED', 'APPROVED'].includes(l.status),
+        ['ACTIVE', 'OVERDUE'].includes(l.status),
       );
       if (filtered.length > 0) {
         return filtered.map((loan) => {
@@ -133,6 +137,7 @@ export function BorrowerDashboardScreen() {
             ? new Date(loan.expectedDisbursementDate)
             : new Date();
           const dayDiff = Math.ceil((dueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+          const isOverdue = loan.status === 'OVERDUE' || dayDiff < 0;
 
           return {
             id: loan.id,
@@ -140,7 +145,12 @@ export function BorrowerDashboardScreen() {
             code: loan.referenceCode ? `#${loan.referenceCode}` : `#${loan.id.slice(0, 5).toUpperCase()}`,
             dueAmount: installment,
             dueDateFormatted: formatLocaleDate(dueDate, locale),
-            remainingDaysText: dayDiff > 0 ? `Còn ${dayDiff} ngày` : (dayDiff == 0 ? 'Hôm nay' : `Quá hạn ${Math.abs(dayDiff)} ngày`),
+            remainingDaysText: isOverdue
+              ? `Quá hạn ${Math.max(1, Math.abs(dayDiff))} ngày`
+              : dayDiff === 0
+              ? 'Hôm nay'
+              : `Còn ${dayDiff} ngày`,
+            isOverdue,
           };
         });
       }
@@ -282,16 +292,8 @@ export function BorrowerDashboardScreen() {
           </LinearGradient>
         </View>
 
-        {/* 3. Grid 6 nút tiện ích nhanh */}
-        <View
-          style={[
-            styles.featuresCard,
-            {
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
-            },
-          ]}
-        >
+        {/* 3. Grid 6 nút tiện ích nhanh (Không dạng card, nằm trên nền) */}
+        <View style={styles.featuresWrap}>
           {/* Hàng 1 */}
           <View style={styles.featureRow}>
             {/* 1. Đăng ký khoản vay */}
@@ -325,7 +327,7 @@ export function BorrowerDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <List color={isDark ? '#FBBF24' : '#1F2937'} size={26} strokeWidth={2.4} />
+                <List color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.4} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Khoản vay\ncủa tôi'}
@@ -344,7 +346,7 @@ export function BorrowerDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <ReceiptText color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.2} />
+                <ReceiptText color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Lịch sử\ngiao dịch'}
@@ -353,7 +355,7 @@ export function BorrowerDashboardScreen() {
           </View>
 
           {/* Hàng 2 */}
-          <View style={[styles.featureRow, { marginTop: 18 }]}>
+          <View style={[styles.featureRow, { marginTop: 16 }]}>
             {/* 4. Hồ sơ tài chính */}
             <TouchableOpacity
               activeOpacity={0.75}
@@ -385,7 +387,7 @@ export function BorrowerDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <Calculator color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.2} />
+                <Calculator color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Lịch\ntrả nợ'}
@@ -404,7 +406,7 @@ export function BorrowerDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <Wallet color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.2} />
+                <Wallet color={isDark ? '#FBBF24' : '#1F2937'} size={23} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 Ví của tôi
@@ -413,20 +415,29 @@ export function BorrowerDashboardScreen() {
           </View>
         </View>
 
-        {/* 4. Section: Hiển thị có điều kiện */}
-        <View
-          style={[
-            styles.opportunitiesSection,
-            {
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
-            },
-          ]}
-        >
+        {/* 4. Section: Hiển thị có điều kiện (Không bọc khung card ngoài, scroll tràn viền) */}
+        <View style={styles.sectionWrap}>
           {/* Header hàng tiêu đề */}
-          <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
-            {hasActiveLoans ? 'Khoản cần thanh toán sắp tới' : 'Gói vay đề xuất'}
-          </AppText>
+          <View style={styles.sectionHeaderRow}>
+            <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
+              {hasActiveLoans ? 'Khoản cần thanh toán sắp tới' : 'Gói vay đề xuất'}
+            </AppText>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => {
+                if (hasActiveLoans) {
+                  router.push('/(app)/loans/my-loans' as Href);
+                } else {
+                  router.push('/(app)/loans/apply' as Href);
+                }
+              }}
+              style={styles.seeAllButton}
+            >
+              <AppText style={[styles.seeAllText, { color: theme.primary }]}>
+                Xem tất cả &gt;
+              </AppText>
+            </TouchableOpacity>
+          </View>
 
           {/* Trường hợp 1: Người vay đang có khoản vay -> Hiển thị "Khoản cần thanh toán sắp tới" */}
           {hasActiveLoans ? (
@@ -439,56 +450,141 @@ export function BorrowerDashboardScreen() {
                 <View
                   key={item.id}
                   style={[
-                    styles.cardItem,
+                    styles.opportunityCard,
                     {
-                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FEF3C7',
-                      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FDE68A',
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FFFFFF',
+                      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
                     },
                   ]}
                 >
-                  <View>
-                    <AppText
-                      numberOfLines={2}
-                      style={[styles.cardItemTitle, { color: theme.foreground }]}
-                    >
-                      {item.title} {item.code}
-                    </AppText>
-
-                    <View style={styles.metaRow}>
-                      <AppText style={[styles.metaLabel, { color: theme.mutedForeground }]}>
-                        Số tiền đến hạn:
+                  {/* Header: Tên khoản vay & Mã hồ sơ + Badge trạng thái */}
+                  <View style={styles.cardHeaderRow}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <AppText
+                        numberOfLines={1}
+                        style={[styles.loanTitle, { color: theme.foreground }]}
+                      >
+                        {item.title}
                       </AppText>
-                      <AppText style={[styles.metaVal, { color: theme.foreground }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                        <Tag color={theme.mutedForeground} size={11} />
+                        <AppText style={{ fontSize: 11, color: theme.mutedForeground, fontWeight: '500' }}>
+                          {item.code}
+                        </AppText>
+                      </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.badgePill,
+                        {
+                          backgroundColor: item.isOverdue
+                            ? (isDark ? 'rgba(239, 68, 68, 0.16)' : '#FEF2F2')
+                            : (isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7'),
+                          borderColor: item.isOverdue
+                            ? (isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECACA')
+                            : (isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A'),
+                        },
+                      ]}
+                    >
+                      {item.isOverdue ? (
+                        <AlertCircle color="#EF4444" size={11} strokeWidth={2.4} />
+                      ) : (
+                        <Clock color={isDark ? '#FBBF24' : '#D97706'} size={11} strokeWidth={2.4} />
+                      )}
+                      <AppText
+                        style={[
+                          styles.badgeText,
+                          { color: item.isOverdue ? '#EF4444' : (isDark ? '#FBBF24' : '#D97706') },
+                        ]}
+                      >
+                        {item.remainingDaysText}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* 3 Cột chỉ số chuẩn app: Rộng rãi, không bao giờ bị cắt chữ */}
+                  <View
+                    style={[
+                      styles.statsBox,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F9FAFB',
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#F3F4F6',
+                      },
+                    ]}
+                  >
+                    {/* Cột 1: Số tiền cần trả */}
+                    <View style={styles.statColLeft}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        SỐ TIỀN CẦN TRẢ
+                      </AppText>
+                      <AppText
+                        numberOfLines={1}
+                        style={[
+                          styles.statValue,
+                          {
+                            color: item.isOverdue ? '#EF4444' : (isDark ? '#FBBF24' : '#D97706'),
+                            fontSize: 13.5,
+                          },
+                        ]}
+                      >
                         {formatVnd(item.dueAmount, locale)}
                       </AppText>
                     </View>
 
-                    <View style={styles.metaRow}>
-                      <AppText style={[styles.metaLabel, { color: theme.mutedForeground }]}>
-                        Ngày đến hạn:
+                    <View
+                      style={[
+                        styles.statDivider,
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' },
+                      ]}
+                    />
+
+                    {/* Cột 2: Hạn thanh toán */}
+                    <View style={styles.statColCenter}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        HẠN THANH TOÁN
                       </AppText>
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <AppText style={[styles.metaVal, { color: theme.foreground }]}>
-                          {item.dueDateFormatted}
-                        </AppText>
-                        <AppText
-                          style={[
-                            styles.dueDaysText,
-                            { color: isDark ? '#F59E0B' : '#D97706', marginTop: 2 },
-                          ]}
-                        >
-                          ({item.remainingDaysText})
-                        </AppText>
-                      </View>
+                      <AppText
+                        numberOfLines={1}
+                        style={[
+                          styles.statValue,
+                          { color: item.isOverdue ? '#EF4444' : theme.foreground },
+                        ]}
+                      >
+                        {item.dueDateFormatted}
+                      </AppText>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.statDivider,
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' },
+                      ]}
+                    />
+
+                    {/* Cột 3: Kỳ thanh toán */}
+                    <View style={styles.statColRight}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        KỲ THANH TOÁN
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
+                        Định kỳ
+                      </AppText>
                     </View>
                   </View>
 
+                  {/* Nút hành động Thanh toán ngay */}
                   <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => handlePayNow(item.id)}
-                    style={[styles.cardActionButton, { backgroundColor: '#F59E0B' }]}
+                    style={[
+                      styles.investButton,
+                      { backgroundColor: item.isOverdue ? '#DC2626' : theme.primary },
+                    ]}
                   >
-                    <AppText numberOfLines={1} style={styles.cardActionButtonText}>THANH TOÁN NGAY</AppText>
+                    <AppText style={styles.investButtonText}>
+                      THANH TOÁN NGAY
+                    </AppText>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -504,44 +600,80 @@ export function BorrowerDashboardScreen() {
                 <View
                   key={item.id}
                   style={[
-                    styles.cardItem,
+                    styles.opportunityCard,
                     {
-                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FEF3C7',
-                      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FDE68A',
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FFFFFF',
+                      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
                     },
                   ]}
                 >
-                  <View>
+                  {/* Header: Tên gói vay + Badge ưu đãi */}
+                  <View style={styles.cardHeaderRow}>
                     <AppText
                       numberOfLines={1}
-                      style={[styles.cardItemTitle, { color: theme.foreground }]}
+                      style={[styles.loanTitle, { color: theme.foreground }]}
                     >
                       {item.name}
                     </AppText>
-
-                    <View style={styles.metaRow}>
-                      <AppText style={[styles.metaLabel, { color: theme.mutedForeground }]}>
-                        Hạn mức:
+                    <View
+                      style={[
+                        styles.badgePill,
+                        { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5' },
+                      ]}
+                    >
+                      <AppText style={[styles.badgeText, { color: '#10B981' }]}>
+                        Lãi suất tốt
                       </AppText>
-                      <AppText style={[styles.metaVal, { color: theme.foreground }]}>
+                    </View>
+                  </View>
+
+                  {/* 3 Cột chỉ số chính */}
+                  <View
+                    style={[
+                      styles.statsBox,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F9FAFB',
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#F3F4F6',
+                      },
+                    ]}
+                  >
+                    <View style={styles.statColLeft}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        HẠN MỨC TỐI ĐA
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
                         {item.limitText}
                       </AppText>
                     </View>
 
-                    <View style={styles.metaRow}>
-                      <AppText style={[styles.metaLabel, { color: theme.mutedForeground }]}>
-                        Lãi suất:
+                    <View
+                      style={[
+                        styles.statDivider,
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' },
+                      ]}
+                    />
+
+                    <View style={styles.statColCenter}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        LÃI SUẤT TỪ
                       </AppText>
-                      <AppText style={[styles.metaVal, { color: theme.foreground }]}>
+                      <AppText numberOfLines={1} style={[styles.statValue, { color: '#10B981' }]}>
                         {item.interestText}
                       </AppText>
                     </View>
 
-                    <View style={styles.metaRow}>
-                      <AppText style={[styles.metaLabel, { color: theme.mutedForeground }]}>
-                        Thời hạn:
+                    <View
+                      style={[
+                        styles.statDivider,
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB' },
+                      ]}
+                    />
+
+                    <View style={styles.statColRight}>
+                      <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
+                        THỜI HẠN
                       </AppText>
-                      <AppText style={[styles.metaVal, { color: theme.foreground }]}>
+                      <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
                         {item.termText}
                       </AppText>
                     </View>
@@ -550,9 +682,11 @@ export function BorrowerDashboardScreen() {
                   <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => handleViewPackage(item.id)}
-                    style={[styles.cardActionButton, { backgroundColor: '#0bf50bff' }]}
+                    style={[styles.investButton, { backgroundColor: theme.primary }]}
                   >
-                    <AppText numberOfLines={1} style={styles.cardActionButtonText}>XEM CHI TIẾT</AppText>
+                    <AppText style={styles.investButtonText}>
+                      XEM CHI TIẾT
+                    </AppText>
                   </TouchableOpacity>
                 </View>
               ))}

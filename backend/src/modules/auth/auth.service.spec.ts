@@ -44,7 +44,8 @@ function createService(overrides?: {
     get: jest.fn((key: string) => {
       const values: Record<string, unknown> = {
         'app.environment': 'development',
-        'auth.registrationTestOtp': '123456',
+        'auth.registrationTestOtpEnabled': true,
+        'auth.registrationTestOtpValue': '123456',
         ...overrides?.configValues,
       };
       return values[key];
@@ -112,6 +113,27 @@ describe('AuthService registration', () => {
       findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(null) })),
     } as unknown as Model<User>;
     const service = createService({ transactions, users });
+
+    await expect(service.register(validRegistration)).rejects.toThrow(
+      'persistence marker',
+    );
+    expect(transactions.runInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts the explicitly configured test OTP when NODE_ENV is production', async () => {
+    const transactions = {
+      runInTransaction: jest
+        .fn()
+        .mockRejectedValue(new Error('persistence marker')),
+    } as unknown as TransactionManagerService;
+    const users = {
+      findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(null) })),
+    } as unknown as Model<User>;
+    const service = createService({
+      configValues: { 'app.environment': 'production' },
+      transactions,
+      users,
+    });
 
     await expect(service.register(validRegistration)).rejects.toThrow(
       'persistence marker',

@@ -103,6 +103,23 @@ export type ApiLoanStatus =
   | 'CANCELLED'
   | 'CLOSED';
 
+export type ApiRepaymentStatus =
+  | 'CURRENT'
+  | 'OVERDUE'
+  | 'DELINQUENT'
+  | 'SERIOUS_DELINQUENT'
+  | 'CRITICAL'
+  | 'DEFAULTED';
+
+export type ApiLoanOperationalStatus =
+  | 'FUNDING'
+  | 'FUNDED'
+  | 'FINALIZING_AGREEMENT'
+  | 'DISBURSING'
+  | 'DISBURSEMENT_FAILED'
+  | 'RECONCILIATION_REQUIRED'
+  | 'ACTIVE';
+
 export type ApiLoanApplicationRecovery = {
   id: string;
   status: ApiLoanStatus;
@@ -169,6 +186,12 @@ export type LocalLoanSupportingDocument = {
 
 export type ApiOfficialRepaymentSchedule = {
   loanId: string;
+  repaymentStatus?: ApiRepaymentStatus | null;
+  overdueDays?: number;
+  overdueTier?: ApiRepaymentStatus | null;
+  remainingOverdueCharges?: number;
+  unpostedOverdueCharges?: number;
+  overdueChargeCollectionStatus?: 'PROJECTED' | 'POSTED' | 'PAID' | 'NONE';
   repaymentType: 'BULLET' | 'INSTALLMENT';
   currency: string;
   principal: number;
@@ -189,6 +212,12 @@ export type ApiOfficialRepaymentSchedule = {
 
 export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallment, 'dueDate'> & {
   dueDate: string | null;
+  overdueDays?: number;
+  overduePrincipalInterest?: number;
+  lateInterestOnUnpaidInterest?: number;
+  remainingOverdueCharges?: number;
+  overdueChargeCollectionStatus?: 'PROJECTED' | 'POSTED' | 'PAID' | 'NONE';
+  totalDue?: number;
   principalDue: number;
   interestDue: number;
   feesDue: number;
@@ -202,7 +231,7 @@ export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallmen
   status: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
 };
 
-type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
+type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string } | string; message?: string; success?: boolean };
 
 export const financeConstraints = {
   loanMaximum: 2_000_000_000,
@@ -342,6 +371,8 @@ export type ApiLoan = {
   borrowerName?: string | null;
   loanIntent?: string | null;
   status: ApiLoanStatus;
+  repaymentStatus?: ApiRepaymentStatus | null;
+  overdueDays?: number;
   repaymentType?: 'BULLET' | 'INSTALLMENT';
   createdAt: string;
   updatedAt?: string;
@@ -359,6 +390,7 @@ export type ApiLoan = {
   disbursementFailureCode?: string | null;
   fundedOrchestrationStatus?: string | null;
   fundedOrchestrationStep?: string | null;
+  operationalStatus?: ApiLoanOperationalStatus | null;
   fineractProvisioningStatus?: string | null;
   fineractDisbursementStatus?: string | null;
   fineractPayoutStatus?: string | null;
@@ -465,6 +497,7 @@ export type ApiPayment = {
   id: string;
   loanId: string | null;
   installmentNumber?: number | null;
+  repaymentMode?: 'INSTALLMENT' | 'FULL_PAYOFF';
   status: string;
   type: string;
   completedAt?: string | null;
@@ -476,6 +509,30 @@ export type ApiPayment = {
   fineractRepaymentTransactionId?: string | null;
   idempotencyKey?: string | null;
   financialMovementId?: string | null;
+};
+
+export type ApiPayoffQuote = {
+  accruedInterest: number;
+  calculatedAt: string;
+  currency: string;
+  lateFees: number;
+  loanId: string;
+  otherFees: number;
+  outstandingPrincipal: number;
+  overdueInterest: number;
+  quoteToken: string;
+  totalPayoffAmount: number;
+  validUntil: string;
+};
+
+export type ApiPayoffResult = {
+  success: boolean;
+  loanId: string;
+  paymentId: string;
+  paidAmount: number;
+  loanStatus: ApiLoanStatus | null;
+  paidOffAt: string | null;
+  remainingBalance: number;
 };
 
 export type ApiNotification = {
@@ -544,7 +601,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedRequest(path, init);
   const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
   if (!response.ok || payload.success === false) {
-    const error = typeof payload.error === 'string' ? payload.error : payload.error?.code ?? payload.message;
+    const error = typeof payload.error === 'string'
+      ? payload.error
+      : payload.error?.message ?? payload.error?.code ?? payload.message;
     throw new FinanceApiError(response.status, error ?? 'REQUEST_FAILED');
   }
   return (payload.data ?? payload) as T;
@@ -702,6 +761,11 @@ export const financeApi = {
     method: 'GET',
   }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
+  payoffQuote: (loanId: string) => request<ApiPayoffQuote>(`/api/v1/borrower/loans/${loanId}/payoff-quote`),
+  requestFullPayoff: (loanId: string, input: { quoteToken: string; idempotencyKey: string; transactionPin: string; smartOtp: string }) => request<ApiPayoffResult>(`/api/v1/borrower/loans/${loanId}/payoff`, {
+    body: JSON.stringify(input),
+    method: 'POST',
+  }),
   investments: async () => {
     const res = await request<ApiInvestment[] | ApiPaginatedInvestments>('/api/v1/investor/investments');
     if (Array.isArray(res)) return res;
@@ -789,6 +853,7 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'SAVINGS_ACCOUNT_NOT_FOUND') return 'Savings account was not found.';
     if (error.code === 'SAVINGS_ACCOUNT_NOT_ACTIVE') return 'Savings account is not active.';
     if (error.code === 'INSUFFICIENT_FUNDS') return 'Insufficient available funds for this transaction.';
+    if (error.code === 'INSUFFICIENT_BALANCE') return 'Số dư khả dụng không đủ để tất toán khoản vay.';
     if (error.code === 'INVALID_PAYMENT_SOURCE') return 'The payment source is invalid.';
     if (error.code === 'FINANCIAL_TRANSFER_PENDING_RECONCILIATION') return 'The transaction is pending reconciliation. Please retry later.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
@@ -802,6 +867,9 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'FINERACT_UNAVAILABLE') return 'Không thể kết nối đến hệ thống Core Banking. Vui lòng thử lại sau.';
     if (error.code === 'REPAYMENT_NOT_DUE') return 'Khoản vay hiện không có kỳ phải thanh toán.';
     if (error.code === 'REPAYMENT_INSTALLMENT_INVALID') return 'Kỳ thanh toán không hợp lệ.';
+    if (error.code === 'REPAYMENT_IN_PROGRESS') return 'Một giao dịch thanh toán khoản vay đang được xử lý. Vui lòng chờ hoàn tất.';
+    if (error.code === 'PAYOFF_QUOTE_STALE') return 'Số tiền tất toán đã thay đổi hoặc báo giá đã hết hạn. Vui lòng kiểm tra lại số tiền mới.';
+    if (error.code === 'PAYOFF_NOT_AVAILABLE') return 'Khoản vay hiện không thể tất toán. Vui lòng kiểm tra lại trạng thái khoản vay.';
     if (error.code === 'LOAN_DOCUMENT_UNAVAILABLE') return 'The contract document is temporarily unavailable. Please try again.';
     if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';

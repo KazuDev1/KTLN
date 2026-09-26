@@ -249,13 +249,19 @@ export function InvestmentOrdersScreen() {
               const status = statusDisplay(investment.status, t);
               const loanCode =
                 investment.loan?.referenceCode || `#${investment.loanId.slice(-4).toUpperCase()}`;
+              const shortLoanCode = `#${(investment.loan?.referenceCode || investment.loanId).slice(-4).toUpperCase()}`;
               const orderCode =
                 investment.referenceCode || `#${investment.id.slice(-4).toUpperCase()}`;
+              const rawPurpose = investment.loan?.purpose?.trim() || '';
+              const isRedundantPurpose =
+                !rawPurpose ||
+                (investment.loan?.borrowerName &&
+                  (rawPurpose.toLowerCase().includes(`khoản vay - ${investment.loan.borrowerName.toLowerCase()}`) ||
+                   rawPurpose.toLowerCase().includes(`khoản vay vốn - ${investment.loan.borrowerName.toLowerCase()}`)));
               const purpose =
-                investment.loan?.purpose?.trim() ||
-                (investment.loan?.borrowerName
-                  ? `Khoản vay - ${investment.loan.borrowerName}`
-                  : `Khoản vay #${(investment.loan?.referenceCode || investment.loanId).slice(-4).toUpperCase()}`);
+                (!rawPurpose || isRedundantPurpose)
+                  ? (investment.loan?.loanProductName || `Khoản vay ${shortLoanCode}`)
+                  : rawPurpose;
               const annualRate = Number(investment.loan?.annualInterestRate || 18).toFixed(1);
               const termMonths = investment.loan?.termMonths || 12;
 
@@ -277,14 +283,14 @@ export function InvestmentOrdersScreen() {
                       </AppText>
                       <View style={styles.orderMetaRow}>
                         <View style={styles.codeBadge}>
-                          <Tag color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
+                          <Tag color={isDark ? '#9CA3AF' : '#6B7280'} size={9.5} />
                           <AppText style={[styles.codeText, { color: theme.mutedForeground }]}>
                             {orderCode}
                           </AppText>
                         </View>
                         <AppText style={{ color: theme.mutedForeground, fontSize: 10 }}>·</AppText>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                          <Clock3 color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
+                          <Clock3 color={isDark ? '#9CA3AF' : '#6B7280'} size={9.5} />
                           <AppText color="mutedForeground" style={styles.orderDateText}>
                             {orderDate(investment, locale, t)}
                           </AppText>
@@ -351,11 +357,11 @@ export function InvestmentOrdersScreen() {
                   {/* Chân mục: Người vay & Nút chi tiết */}
                   <View style={styles.orderFooterRow}>
                     {investment.loan?.borrowerName ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1, marginRight: 10 }}>
-                        <UserRound color={theme.mutedForeground} size={11} />
-                        <AppText numberOfLines={1} style={{ fontSize: 11, color: theme.mutedForeground }}>
+                      <View style={styles.borrowerRow}>
+                        <UserRound color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
+                        <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
                           {t('ui.investor.borrower')}
-                          <AppText style={{ fontWeight: '600', color: theme.foreground }}>
+                          <AppText style={{ fontSize: 10.5, fontWeight: '600', color: theme.foreground }}>
                             {investment.loan.borrowerName}
                           </AppText>
                         </AppText>
@@ -376,7 +382,7 @@ export function InvestmentOrdersScreen() {
                       <AppText style={[styles.detailPillText, { color: theme.primary }]}>
                         {t('ui.investor.detail')}
                       </AppText>
-                      <ChevronRight color={theme.primary} size={12} strokeWidth={2.4} />
+                      <ChevronRight color={theme.primary} size={10} strokeWidth={2.4} />
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -420,37 +426,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: 9,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   iconSquare: {
     alignItems: 'center',
     borderRadius: 8,
-    height: 32,
+    height: 30,
     justifyContent: 'center',
-    width: 32,
+    width: 30,
   },
   sectionTitle: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   sectionSubtitle: {
-    fontSize: 10.5,
+    fontSize: 10,
     marginTop: 1,
   },
   filterTabsWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingBottom: 10,
+    gap: 6,
+    paddingBottom: 8,
   },
   filterTabPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 5.5,
-    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    borderRadius: 14,
     borderWidth: 1,
   },
   filterTabPillText: {
-    fontSize: 11,
+    fontSize: 10.5,
   },
   headerHairline: {
     height: StyleSheet.hairlineWidth,
@@ -461,7 +467,7 @@ const styles = StyleSheet.create({
   orderItem: {
     borderBottomWidth: 1,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 12,
     width: '100%',
   },
   orderTopRow: {
@@ -470,7 +476,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   orderTitle: {
-    fontSize: 14,
+    fontSize: 12.5,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
@@ -478,7 +484,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: 6,
-    marginTop: 4,
+    marginTop: 3,
   },
   codeBadge: {
     alignItems: 'center',
@@ -486,11 +492,11 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   codeText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
   },
   orderDateText: {
-    fontSize: 10.5,
+    fontSize: 10,
   },
 
   statusBadge: {
@@ -498,14 +504,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 7.5,
+    paddingVertical: 2.5,
     flexShrink: 0,
   },
   statusText: {
-    fontSize: 10.5,
+    fontSize: 9.5,
     fontWeight: '700',
-    lineHeight: 14,
+    lineHeight: 13,
   },
 
   /* Khung thông số 3 cột */
@@ -514,9 +520,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    marginTop: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
   },
   infoCol: {
     flex: 1,
@@ -528,8 +534,8 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   infoValueAmount: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
   },
   infoValue: {
     fontSize: 12,
@@ -540,7 +546,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: 8,
+  },
+  borrowerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 3,
+    flex: 1,
+    marginRight: 8,
+  },
+  borrowerNameText: {
+    fontSize: 10.5,
   },
 
   detailPill: {
@@ -548,12 +564,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
   },
   detailPillText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
   },
 });

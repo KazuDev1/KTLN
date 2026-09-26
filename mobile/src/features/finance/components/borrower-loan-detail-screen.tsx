@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Platform,
   RefreshControl,
@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -47,6 +47,7 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
+import { getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -142,11 +143,10 @@ export function BorrowerLoanDetailScreen() {
     }
   }, [loanId]);
 
-  useEffect(() => {
-    // The initial fetch synchronizes this screen with the authenticated API.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  useFocusEffect(useCallback(() => {
+    // Refresh after a repayment or payoff returns to this screen.
     void fetchLoan();
-  }, [fetchLoan]);
+  }, [fetchLoan]));
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -237,6 +237,10 @@ export function BorrowerLoanDetailScreen() {
   const termMonths = loan.termMonths ?? 0;
   const currency = loan.currency || 'VND';
   const preview = loan.acceptedRepaymentPreview;
+  const repaymentStatus = officialSchedule?.repaymentStatus ?? loan.repaymentStatus;
+  const overdueDays = Math.max(0, Number(officialSchedule?.overdueDays ?? loan.overdueDays) || 0);
+  const remainingOverdueCharges = Math.max(0, Number(officialSchedule?.remainingOverdueCharges) || 0);
+  const isDefaulted = repaymentStatus === 'DEFAULTED';
   const updatedAt = loan.updatedAt || loan.createdAt;
   const hasOutstanding = loan.outstandingPrincipal !== undefined && loan.outstandingPrincipal !== null;
   const outstandingAmount = Number(loan.outstandingPrincipal || 0);
@@ -310,7 +314,7 @@ export function BorrowerLoanDetailScreen() {
     },
     {
       key: 'FUND',
-      title: 'Phê duyệt & Gọi vốn',
+      title: 'Gọi vốn',
       desc: isRejected
         ? 'Không mở huy động vốn'
         : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
@@ -329,7 +333,7 @@ export function BorrowerLoanDetailScreen() {
     },
     {
       key: 'DISBURSE',
-      title: 'Ký hợp đồng & Giải ngân',
+      title: 'Giải ngân',
       desc: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'Chờ đủ vốn và kích hoạt hợp đồng'
         : disbursementFailed
@@ -355,6 +359,8 @@ export function BorrowerLoanDetailScreen() {
       title: 'Trả nợ & Tất toán',
       desc: ['REPAID', 'SETTLED'].includes(loan.status)
         ? 'Đã tất toán toàn bộ khoản vay ✓'
+        : isDefaulted
+          ? 'Khoản vay đã chuyển nợ xấu; nghĩa vụ trả nợ vẫn còn'
         : loan.status === 'ACTIVE'
           ? `Đang trả nợ · Dư nợ: ${formatVnd(outstandingAmount || amount, locale)}`
           : loan.status === 'OVERDUE'
@@ -386,7 +392,7 @@ export function BorrowerLoanDetailScreen() {
         {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: hasBottomActions ? 110 : 36 },
+          { paddingBottom: hasBottomActions ? 170 : 36 },
         ]}
         refreshControl={
           <RefreshControl
@@ -403,6 +409,23 @@ export function BorrowerLoanDetailScreen() {
         <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
+          {(isDefaulted || overdueDays > 0 || remainingOverdueCharges > 0) ? (
+            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#FECACA', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#FEF2F2' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <AlertCircle color="#DC2626" size={16} />
+                <AppText style={{ color: '#DC2626', fontSize: 13, fontWeight: '700' }}>
+                  {isDefaulted ? 'Khoản vay đã chuyển nợ xấu' : getRepaymentStatusLabel(repaymentStatus) ?? 'Khoản vay quá hạn'}
+                </AppText>
+              </View>
+              {overdueDays > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 7 }}>Quá hạn {overdueDays} ngày.</AppText> : null}
+              {remainingOverdueCharges > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Lãi quá hạn và lãi chậm trả chưa thu: {formatVnd(remainingOverdueCharges, locale)}</AppText> : null}
+              <AppText style={{ color: theme.mutedForeground, fontSize: 10.5, lineHeight: 16, marginTop: 6 }}>
+                {isDefaulted
+                  ? 'Nợ xấu không xóa dư nợ. Bạn vẫn có thể thanh toán, tất toán và xem lịch sử khoản vay.'
+                  : 'Xem lịch trả nợ để theo dõi từng kỳ và khoản lãi quá hạn phát sinh.'}
+              </AppText>
+            </View>
+          ) : null}
           {/* Section 1: Tổng quan số tiền & Kỳ hạn */}
           <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
             <View style={styles.heroTopRow}>
@@ -603,7 +626,7 @@ export function BorrowerLoanDetailScreen() {
                 <View style={{ flex: 1 }}>
                   <AppText style={[styles.monthlyBannerLabel, { color: theme.mutedForeground }]}>LỊCH Fineract CHÍNH THỨC · {officialSchedule.repaymentType}</AppText>
                   <AppText style={[styles.monthlyBannerValue, { color: '#10B981' }]}>Còn phải trả: {formatVnd(officialSchedule.remainingTotal, locale)}</AppText>
-                  {officialSchedule.nextInstallment ? <AppText style={{ color: theme.mutedForeground, fontSize: 10, marginTop: 3 }}>Kỳ {officialSchedule.nextInstallment.installmentNumber} · đến hạn {officialSchedule.nextInstallment.dueDate ? formatDate(officialSchedule.nextInstallment.dueDate, locale) : '—'}</AppText> : <AppText style={{ color: '#10B981', fontSize: 10, marginTop: 3 }}>Đã hoàn tất nghĩa vụ</AppText>}
+                  {officialSchedule.nextInstallment ? <AppText style={{ color: theme.mutedForeground, fontSize: 10, marginTop: 3 }}>Kỳ {officialSchedule.nextInstallment.installmentNumber} · đến hạn {officialSchedule.nextInstallment.dueDate ? formatDate(officialSchedule.nextInstallment.dueDate, locale) : '—'}</AppText> : <AppText style={{ color: remainingOverdueCharges > 0 ? '#EF4444' : '#10B981', fontSize: 10, marginTop: 3 }}>{remainingOverdueCharges > 0 ? 'Còn lãi quá hạn được theo dõi riêng' : 'Đã hoàn tất nghĩa vụ'}</AppText>}
                 </View>
                 <ShieldCheck color="#10B981" size={20} />
               </View>
@@ -916,9 +939,17 @@ export function BorrowerLoanDetailScreen() {
                   style={[styles.primaryActionBtn, { flex: 1.2, backgroundColor: theme.primary }]}
                 >
                   <CreditCard color="#FFFFFF" size={14} />
-                  <AppText style={styles.primaryActionBtnText}>Thanh Toán</AppText>
+                  <AppText style={styles.primaryActionBtnText}>Thanh toán kỳ này</AppText>
                 </TouchableOpacity>
               </View>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push(`/loans/payoff?loanId=${loan.id}`)}
+                style={[styles.payoffActionBtn, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5', borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0' }]}
+              >
+                <CheckCircle2 color="#10B981" size={15} />
+                <AppText style={styles.payoffActionBtnText}>Tất toán khoản vay</AppText>
+              </TouchableOpacity>
             </View>
           ) : loan.status === 'REPAID' || loan.status === 'SETTLED' ? (
             <View style={{ gap: 8 }}>
@@ -1329,6 +1360,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  payoffActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  payoffActionBtnText: {
+    color: '#059669',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   secondaryActionBtn: {
     flex: 1,

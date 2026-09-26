@@ -36,11 +36,9 @@ import { useAuth } from "@/features/auth/auth-context";
 import { appToast } from "@/lib/toast";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
 import {
-  approveLoanDisbursement,
   approveLoanReview,
   getLoanReviewDetail,
   openLoanFunding,
-  orchestrateFundedLoan,
   rejectLoanReview,
   requestLoanRiskAssessment,
   retryLoanDisbursement,
@@ -49,7 +47,7 @@ import type { LoanReviewDetail as LoanReviewDetailData } from "../types";
 
 const money = new Intl.NumberFormat("vi-VN");
 type ModalKind = "loan" | "borrower" | "ekyc" | "ai" | "schedule" | "blockchain" | "timeline";
-type DisbursementAction = "approve" | "retry" | "orchestrate";
+type DisbursementAction = "retry";
 type Translate = ReturnType<typeof useTranslations>;
 
 function valueOrDash(value: unknown) {
@@ -80,6 +78,8 @@ function formatProbability(value: number | null) {
 function statusClass(status: string | null) {
   if (status === "FUNDING") return "border-info/30 bg-info/10 text-info";
   if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED") return "border-success/30 bg-success/10 text-success";
+  if (status === "FINALIZING_AGREEMENT" || status === "DISBURSING") return "border-warning/30 bg-warning/10 text-warning";
+  if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED") return "border-destructive/30 bg-destructive/10 text-destructive";
   if (status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED") return "border-destructive/30 bg-destructive/10 text-destructive";
   if (status === "PENDING_SIGNATURE" || status === "CREDIT_ASSESSMENT" || status === "PENDING" || status === "SUBMITTED" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-warning/30 bg-warning/10 text-warning";
   return "border-border bg-muted text-muted-foreground";
@@ -654,30 +654,16 @@ export function LoanReviewDetail() {
     if (reason.length < 5) return;
     setDisbursementPending(true);
     try {
-      if (disbursementAction === "approve") {
-        await approveLoanDisbursement(accessToken, id, reason);
-      } else if (disbursementAction === "retry") {
-        await retryLoanDisbursement(accessToken, id, reason);
-      } else {
-        await orchestrateFundedLoan(accessToken, id, reason);
-      }
+      await retryLoanDisbursement(accessToken, id, reason);
       appToast.success({
-        title: t(
-          disbursementAction === "approve"
-            ? "actions.successApproveDisbursement"
-            : disbursementAction === "retry"
-              ? "actions.successRetryDisbursement"
-              : "actions.successFinancialOrchestration",
-        ),
+        title: t("actions.successRetryDisbursement"),
       });
       setDisbursementAction(null);
       await load();
     } catch (error) {
       appToast.error({
         title: t(
-          disbursementAction === "orchestrate"
-            ? "actions.financialOrchestrationFailure"
-            : "actions.disbursementFailure",
+          "actions.disbursementFailure",
         ),
         description: financialActionErrorMessage(
           error,
@@ -761,8 +747,7 @@ export function LoanReviewDetail() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Metric label={t("detail.disbursementMode")} value={enumLabel(disbursement.decisionMode, t)} />
-                <Metric label={t("detail.disbursementApprovalStatus")} value={<Badge className={statusClass(disbursement.approvalStatus)} variant="outline">{enumLabel(disbursement.approvalStatus, t)}</Badge>} />
+                <Metric label={t("detail.operationalStatus")} value={<Badge className={statusClass(disbursement.operationalStatus)} variant="outline">{enumLabel(disbursement.operationalStatus, t)}</Badge>} />
                 <Metric label={t("detail.disbursementStatus")} value={<Badge className={statusClass(disbursement.status)} variant="outline">{enumLabel(disbursement.status, t)}</Badge>} />
                 <Metric emphasis label={t("detail.principal")} value={formatMoney(disbursement.amount, detail.acceptedTerms.currency ?? "đ")} />
               </div>
@@ -780,11 +765,6 @@ export function LoanReviewDetail() {
                   </p>
                 ) : null}
               </div>
-              {disbursement.thresholdSnapshot !== null ? (
-                <p className="text-xs text-muted-foreground">
-                  {t("detail.thresholdSnapshot")}: {formatMoney(disbursement.thresholdSnapshot, detail.acceptedTerms.currency ?? "đ")}
-                </p>
-              ) : null}
               <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("detail.disbursementGuards")}</p>
                 <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
@@ -808,24 +788,12 @@ export function LoanReviewDetail() {
                   {disbursement.status === "RECONCILIATION_REQUIRED" ? t("detail.reconciliationRequired") : t("detail.disbursementFailed")} ({disbursement.failureCode})
                 </p>
               ) : null}
-              {disbursement.canApprove ? (
-                <Button className="w-full" disabled={disbursementPending} onClick={() => openDisbursementAction("approve")}>
-                  <Check className="h-4 w-4" />{t("actions.approveDisbursement")}
-                </Button>
-              ) : disbursement.canRetry ? (
+              {disbursement.canRetry ? (
                 <Button className="w-full" disabled={disbursementPending} onClick={() => openDisbursementAction("retry")} variant="outline">
                   <RefreshCw className="h-4 w-4" />{t("actions.retryDisbursement")}
                 </Button>
               ) : null}
-              {detail.status === "FUNDED" && disbursement.orchestrationStatus !== "COMPLETED" ? (
-                <Button className="w-full" disabled={disbursementPending} onClick={() => openDisbursementAction("orchestrate")} variant="outline">
-                  <RefreshCw className="h-4 w-4" />
-                  {disbursementPending ? t("values.processing") : t("actions.retryFinancialOrchestration")}
-                </Button>
-              ) : null}
-              {disbursement.approvalStatus === "PENDING" && !disbursement.canApprove ? (
-                <p className="text-xs text-muted-foreground">{t("detail.manualApprovalRequired")}</p>
-              ) : detail.status === "FUNDED" && !disbursement.canApprove && !disbursement.canRetry ? (
+              {detail.status === "FUNDED" && !disbursement.canRetry ? (
                 <p className="text-xs text-muted-foreground">{t("detail.disbursementAwaitingGuards")}</p>
               ) : null}
             </CardContent>
@@ -918,22 +886,10 @@ export function LoanReviewDetail() {
       <Dialog open={Boolean(disbursementAction)} onOpenChange={(open) => { if (!open) { setDisbursementAction(null); setDisbursementReason(""); } }}>
         <DialogContent className="sm:max-w-md">
           <DialogTitle>
-            {t(
-              disbursementAction === "approve"
-                ? "actions.confirmApproveDisbursement"
-                : disbursementAction === "retry"
-                  ? "actions.confirmRetryDisbursement"
-                  : "actions.confirmRetryFinancialOrchestration",
-            )}
+            {t("actions.confirmRetryDisbursement")}
           </DialogTitle>
           <DialogDescription className="mt-2 text-sm text-muted-foreground">
-            {t(
-              disbursementAction === "approve"
-                ? "actions.disbursementApprovalDescription"
-                : disbursementAction === "retry"
-                  ? "actions.disbursementRetryDescription"
-                  : "actions.financialOrchestrationDescription",
-            )}
+            {t("actions.disbursementRetryDescription")}
           </DialogDescription>
           <div className="mt-4 space-y-2">
             <label className="text-sm font-medium" htmlFor="loan-detail-disbursement-reason">
@@ -957,13 +913,7 @@ export function LoanReviewDetail() {
             <Button disabled={disbursementPending || disbursementReason.trim().length < 5} onClick={() => void confirmDisbursement()}>
               {disbursementPending
                 ? t("values.processing")
-                : t(
-                    disbursementAction === "approve"
-                      ? "actions.approveDisbursement"
-                      : disbursementAction === "retry"
-                        ? "actions.retryDisbursement"
-                        : "actions.retryFinancialOrchestration",
-                  )}
+                : t("actions.retryDisbursement")}
             </Button>
           </div>
         </DialogContent>

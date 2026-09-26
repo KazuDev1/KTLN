@@ -158,6 +158,7 @@ export interface FineractCharge {
   currencyCode?: string;
   active?: boolean;
   penalty?: boolean;
+  chargeAppliesTo?: string;
   chargeTimeType?: string;
   chargeCalculationType?: string;
 }
@@ -194,6 +195,17 @@ export interface FineractLoanTransaction {
   penaltyChargesPaid?: number;
   externalId?: string;
   transactionDate?: number[] | string;
+}
+
+export interface FineractLoanCharge {
+  id: string;
+  chargeId: string;
+  externalId?: string;
+  amount: number;
+  amountPaid: number;
+  amountOutstanding: number;
+  dueDate?: number[] | string;
+  penalty: boolean;
 }
 
 export interface FineractLoanSchedule {
@@ -290,7 +302,20 @@ export interface FineractClientApi {
       externalId?: string;
     },
   ): Promise<any>;
+  getLoanForeclosureTemplate(
+    loanId: string,
+    input: { transactionDate: string },
+  ): Promise<any>;
+  forecloseLoan(
+    loanId: string,
+    input: { transactionDate: string; externalId?: string },
+  ): Promise<any>;
   listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]>;
+  listLoanCharges(loanId: string): Promise<FineractLoanCharge[]>;
+  createLoanCharge(
+    loanId: string,
+    input: { chargeId: string; amount: number; dueDate: string; externalId: string },
+  ): Promise<FineractLoanCharge>;
 }
 
 export interface ExtractedEkycData {

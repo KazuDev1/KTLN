@@ -16,6 +16,7 @@
     "migrate:loan-supporting-document-index": "ts-node -r tsconfig-paths/register scripts/migrate-loan-supporting-document-index.ts",
     "migrate:system-settings-index": "ts-node -r tsconfig-paths/register scripts/migrate-system-settings-index.ts",
     "migrate:disbursement-decisions": "ts-node -r tsconfig-paths/register scripts/migrate-disbursement-decisions.ts",
+    "migrate:overdue-indexes": "ts-node -r tsconfig-paths/register scripts/migrate-overdue-indexes.ts",
     "migrate:validate": "npm run migrate:postgres-to-mongo -- --validate-only",
     "seed:dev-users": "ts-node -r tsconfig-paths/register scripts/seed-dev-users.ts",
     "seed:test-investor": "ts-node -r tsconfig-paths/register scripts/seed-test-investor.ts",

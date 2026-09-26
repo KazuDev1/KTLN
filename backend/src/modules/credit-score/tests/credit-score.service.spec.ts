@@ -28,4 +28,27 @@ describe('CreditScoreService', () => {
     const summary = await service.getCreditSummary('new-user');
     expect(summary.eligibleForNewLoan).toBe(true);
   });
+  it('does not offer a new loan while an open loan is DEFAULTED', async () => {
+    const loans = {
+      countDocuments: jest.fn((filter: Record<string, unknown>) => ({
+        exec: async () => ('repaymentStatus' in filter ? 1 : 1),
+      })),
+    } as any;
+    const serviceWithLoans = new CreditScoreService(model, loans);
+    model.findOne.mockReturnValue({
+      select: () => ({
+        lean: () => ({
+          exec: async () => ({ creditScore: 600, debtGroup: 1 }),
+        }),
+      }),
+    });
+
+    const summary = await serviceWithLoans.getCreditSummary('borrower-1');
+
+    expect(summary.hasDefaultedLoan).toBe(true);
+    expect(summary.eligibleForNewLoan).toBe(false);
+    expect(loans.countDocuments).toHaveBeenCalledWith(
+      expect.objectContaining({ repaymentStatus: 'DEFAULTED' }),
+    );
+  });
 });

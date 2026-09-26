@@ -11,10 +11,12 @@ export interface EnvironmentVariables {
   SWAGGER_PATH?: string;
   IDENTITY_PROVIDER?: string;
   FINERACT_PROVIDER?: string;
+  FINERACT_AUTH_MODE?: 'basic' | 'oauth';
   FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID?: string;
   FINERACT_SETTLEMENT_CLIENT_ID?: string;
   DEV_DEFAULT_SAVINGS_BALANCE?: string;
   FINERACT_PLATFORM_FEE_CHARGE_ID?: string;
+  FINERACT_OVERDUE_CHARGE_ID?: string;
   FINERACT_PLATFORM_FEE_RATE?: string;
   FINERACT_PLATFORM_FEE_NAME?: string;
   EKYC_PROVIDER?: string;
@@ -25,6 +27,8 @@ export interface EnvironmentVariables {
   FIREBASE_SERVICE_ACCOUNT_PATH?: string;
   AUTH_TEST_OTP_ENABLED?: string;
   AUTH_TEST_OTP_VALUE?: string;
+  ENABLE_TEST_REGISTRATION_OTP?: string;
+  TEST_REGISTRATION_OTP?: string;
   PASSWORD_RESET_OTP_DELIVERY_URL?: string;
   PASSWORD_RESET_OTP_DELIVERY_API_KEY?: string;
   AUTH_STAFF_REFRESH_COOKIE_NAME?: string;
@@ -77,6 +81,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     readOptionalString(config.IDENTITY_PROVIDER) ?? 'development';
   const fineractProvider =
     readOptionalString(config.FINERACT_PROVIDER) ?? 'development';
+  const fineractAuthMode =
+    readOptionalString(config.FINERACT_AUTH_MODE) ?? 'basic';
+  const overdueChargeId = readOptionalString(config.FINERACT_OVERDUE_CHARGE_ID);
   const settlementSavingsAccountId = readOptionalString(
     config.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
   );
@@ -96,6 +103,10 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   );
   const authTestOtpEnabled = readOptionalString(config.AUTH_TEST_OTP_ENABLED);
   const authTestOtpValue = readOptionalString(config.AUTH_TEST_OTP_VALUE);
+  const testRegistrationOtpEnabled = readOptionalString(
+    config.ENABLE_TEST_REGISTRATION_OTP,
+  );
+  const testRegistrationOtp = readOptionalString(config.TEST_REGISTRATION_OTP);
   const passwordResetOtpDeliveryUrl = readOptionalString(
     config.PASSWORD_RESET_OTP_DELIVERY_URL,
   );
@@ -155,6 +166,10 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push(`NODE_ENV must be one of: ${validNodeEnvironments.join(', ')}`);
   }
 
+  if (fineractAuthMode !== 'basic' && fineractAuthMode !== 'oauth') {
+    errors.push('FINERACT_AUTH_MODE must be either "basic" or "oauth"');
+  }
+
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
     errors.push('PORT must be an integer between 1 and 65535');
   }
@@ -197,6 +212,21 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     }
   } else if (authTestOtpValue !== undefined) {
     errors.push('AUTH_TEST_OTP_VALUE requires AUTH_TEST_OTP_ENABLED=true');
+  }
+
+  if (
+    testRegistrationOtpEnabled !== undefined &&
+    testRegistrationOtpEnabled !== 'true' &&
+    testRegistrationOtpEnabled !== 'false'
+  ) {
+    errors.push('ENABLE_TEST_REGISTRATION_OTP must be either "true" or "false"');
+  }
+  if (testRegistrationOtpEnabled === 'true') {
+    if (!testRegistrationOtp || !/^\d{6}$/.test(testRegistrationOtp)) {
+      errors.push('TEST_REGISTRATION_OTP must contain exactly 6 digits when ENABLE_TEST_REGISTRATION_OTP=true');
+    }
+  } else if (testRegistrationOtp) {
+    errors.push('TEST_REGISTRATION_OTP requires ENABLE_TEST_REGISTRATION_OTP=true');
   }
 
   if (staffRefreshCookieSameSite !== undefined && !['lax', 'strict', 'none'].includes(staffRefreshCookieSameSite)) {
@@ -271,6 +301,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push(
       'CREDIT_SCORING_PROVIDER must be either "development", "http" or "disabled"',
     );
+  }
+  if (overdueChargeId && !/^\d+$/.test(overdueChargeId)) {
+    errors.push('FINERACT_OVERDUE_CHARGE_ID must be a numeric Fineract charge ID');
   }
   if (nodeEnv === 'production' && creditScoringProvider !== 'http') {
     errors.push('CREDIT_SCORING_PROVIDER must be http in production');
@@ -428,12 +461,14 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SWAGGER_PATH: swaggerPath,
     IDENTITY_PROVIDER: identityProvider,
     FINERACT_PROVIDER: fineractProvider,
+    FINERACT_AUTH_MODE: fineractAuthMode as EnvironmentVariables['FINERACT_AUTH_MODE'],
     FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID: settlementSavingsAccountId,
     FINERACT_SETTLEMENT_CLIENT_ID: settlementClientId,
     DEV_DEFAULT_SAVINGS_BALANCE: devDefaultSavingsBalance,
     FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(
       config.FINERACT_PLATFORM_FEE_CHARGE_ID,
     ),
+    FINERACT_OVERDUE_CHARGE_ID: overdueChargeId,
     FINERACT_PLATFORM_FEE_RATE: readOptionalString(
       config.FINERACT_PLATFORM_FEE_RATE,
     ),
@@ -448,6 +483,8 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     FIREBASE_SERVICE_ACCOUNT_PATH: firebaseServiceAccountPath,
     AUTH_TEST_OTP_ENABLED: authTestOtpEnabled,
     AUTH_TEST_OTP_VALUE: authTestOtpValue,
+    ENABLE_TEST_REGISTRATION_OTP: testRegistrationOtpEnabled,
+    TEST_REGISTRATION_OTP: testRegistrationOtp,
     PASSWORD_RESET_OTP_DELIVERY_URL: passwordResetOtpDeliveryUrl,
     PASSWORD_RESET_OTP_DELIVERY_API_KEY: passwordResetOtpDeliveryApiKey,
     AUTH_STAFF_REFRESH_COOKIE_NAME: staffRefreshCookieName,

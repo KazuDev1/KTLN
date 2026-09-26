@@ -39,6 +39,12 @@ const COMMITTED_INVESTMENT_STATUSES = [
   'COMPLETED',
 ] as const;
 
+const DIRECT_SINGLE_INVESTOR = 'DIRECT_SINGLE_INVESTOR' as const;
+
+function directPayoutMovementKey(loanId: string): string {
+  return `loan-direct-payout:${loanId}`;
+}
+
 export type InvestmentFundingInput = Pick<
   CreateInvestmentDto,
   'amount' | 'sourceSavingsAccountId' | 'idempotencyKey'
@@ -434,6 +440,25 @@ export class InvestmentService {
     return result.toISOString();
   }
 
+  private async borrowerSavingsAccountId(loan: Loan): Promise<string | null> {
+    if (loan.receivingAccountId) return String(loan.receivingAccountId);
+    if (!this.banking) return null;
+    return (await this.banking.getDefaultBankAccount(loan.borrowerId))?.id ?? null;
+  }
+
+  private async committedInvestmentCount(loanId: string, session?: any) {
+    const model = this.investments as any;
+    if (typeof model.countDocuments !== 'function') return 0;
+    const query = model.countDocuments({
+      loanId,
+      status: { $in: [...COMMITTED_INVESTMENT_STATUSES, 'PENDING'] },
+    });
+    if (session && typeof query.session === 'function') query.session(session);
+    return Number(
+      typeof query.exec === 'function' ? await query.exec() : await query,
+    );
+  }
+
   async create(
     investorId: string,
     loanId: string,
@@ -541,6 +566,7 @@ export class InvestmentService {
         message: 'Investor savings account is not owned by investor',
       });
     }
+    const borrowerAccountId = await this.borrowerSavingsAccountId(initialLoan);
     // An omitted key is a new investment intent. Reusing a deterministic
     // investor/loan/amount key would incorrectly merge two intentional
     // participations by the same investor; clients that retry must send the
@@ -582,18 +608,28 @@ export class InvestmentService {
       if (existing.status === 'FAILED') {
         await this.requeueFailedFunding(existing, sourceSavingsAccountId);
       }
+      const directFunding = existing.fundingPath === DIRECT_SINGLE_INVESTOR;
+      const fundingMovementKey = directFunding
+        ? directPayoutMovementKey(initialLoan.id)
+        : idempotencyKey;
+      const fundingTargetAccountId = directFunding
+        ? borrowerAccountId
+        : this.fineract.getSettlementSavingsAccountId();
+      if (!fundingTargetAccountId) {
+        throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+      }
       await this.financialMovements.createPending({
         amount: Number(existing.amount.toString()),
         currency: initialLoan.currency ?? sourceAccount.currencyCode ?? 'VND',
         fromSavingsAccountId:
           existing.sourceSavingsAccountId ?? sourceSavingsAccountId,
         fromUserId: investorId,
-        idempotencyKey,
+        idempotencyKey: fundingMovementKey,
         investmentId: existing.id,
         loanId: initialLoan.id,
-        toSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
-        toUserId: null,
-        type: 'INVESTMENT_FUNDING',
+        toSavingsAccountId: fundingTargetAccountId,
+        toUserId: directFunding ? initialLoan.borrowerId : null,
+        type: directFunding ? 'BORROWER_DISBURSEMENT' : 'INVESTMENT_FUNDING',
       });
       try {
         const finalized = await this.completeFunding(
@@ -667,6 +703,10 @@ export class InvestmentService {
       );
       const amountMinor = decimalToScaledInteger(amount);
       const principalMinor = decimalToScaledInteger(loan.amount);
+      const previousCommittedCount = await this.committedInvestmentCount(
+        loan.id,
+        session,
+      );
 
       if (fundedMinor + reservedMinor + amountMinor > principalMinor) {
         throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED, {
@@ -711,6 +751,13 @@ export class InvestmentService {
         borrowerId: loan.borrowerId,
         contractStatus: 'ACTIVE',
         fundingIdempotencyKey: idempotencyKey,
+        fundingPath:
+          fundedMinor === 0n &&
+          previousCommittedCount === 0 &&
+          amountMinor === principalMinor &&
+          Boolean(borrowerAccountId)
+            ? DIRECT_SINGLE_INVESTOR
+            : 'CUSTODY',
         id: generateCanonicalId('inv'),
         investorId,
         loanId: loan.id,
@@ -761,12 +808,24 @@ export class InvestmentService {
           currency: loan.currency ?? sourceAccount.currencyCode ?? 'VND',
           fromSavingsAccountId: sourceSavingsAccountId,
           fromUserId: investorId,
-          idempotencyKey,
+          idempotencyKey:
+            investment.fundingPath === DIRECT_SINGLE_INVESTOR
+              ? directPayoutMovementKey(loan.id)
+              : idempotencyKey,
           investmentId: investment.id,
           loanId: loan.id,
-          toSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
-          toUserId: null,
-          type: 'INVESTMENT_FUNDING',
+          toSavingsAccountId:
+            investment.fundingPath === DIRECT_SINGLE_INVESTOR
+              ? borrowerAccountId!
+              : this.fineract.getSettlementSavingsAccountId(),
+          toUserId:
+            investment.fundingPath === DIRECT_SINGLE_INVESTOR
+              ? loan.borrowerId
+              : null,
+          type:
+            investment.fundingPath === DIRECT_SINGLE_INVESTOR
+              ? 'BORROWER_DISBURSEMENT'
+              : 'INVESTMENT_FUNDING',
         },
         session,
       );
@@ -942,17 +1001,29 @@ export class InvestmentService {
     }
     const loan = await this.loans.findOne({ id: investment.loanId }).exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    const directFunding = investment.fundingPath === DIRECT_SINGLE_INVESTOR;
+    const borrowerAccountId = directFunding
+      ? await this.borrowerSavingsAccountId(loan)
+      : null;
+    if (directFunding && !borrowerAccountId) {
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    }
+    const fundingMovementKey = directFunding
+      ? directPayoutMovementKey(loan.id)
+      : investment.fundingIdempotencyKey;
     await this.financialMovements.createPending({
       amount: decimalToSafeNumber(investment.amount),
       currency: loan.currency ?? 'VND',
       fromSavingsAccountId: investment.sourceSavingsAccountId,
       fromUserId: investment.investorId,
-      idempotencyKey: investment.fundingIdempotencyKey,
+      idempotencyKey: fundingMovementKey,
       investmentId: investment.id,
       loanId: loan.id,
-      toSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
-      toUserId: null,
-      type: 'INVESTMENT_FUNDING',
+      toSavingsAccountId: directFunding
+        ? borrowerAccountId!
+        : this.fineract.getSettlementSavingsAccountId(),
+      toUserId: directFunding ? loan.borrowerId : null,
+      type: directFunding ? 'BORROWER_DISBURSEMENT' : 'INVESTMENT_FUNDING',
     });
     try {
       const finalized = await this.completeFunding(
@@ -1013,11 +1084,15 @@ export class InvestmentService {
     amount: number,
     smartOtpVerificationReference?: string,
   ) {
-    const transfer = await this.financialMovements!.execute(idempotencyKey);
-    if (!transfer.completed) {
-      throw new AppException(
-        ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
-      );
+    const investment = await this.findByFundingIdempotencyKey(idempotencyKey);
+    if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
+    if (investment.fundingPath !== DIRECT_SINGLE_INVESTOR) {
+      const transfer = await this.financialMovements!.execute(idempotencyKey);
+      if (!transfer.completed) {
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
     }
     try {
       return await this.finalizeFunding(
@@ -1149,9 +1224,11 @@ export class InvestmentService {
                     ? 'ACTIVE'
                     : disbursementFailed
                       ? 'FAILED'
-                      : orchestrated.disbursementDecisionMode === 'MANUAL'
-                        ? 'AWAITING_DISBURSEMENT_APPROVAL'
-                        : 'DISBURSEMENT_PROCESSING',
+                      : ['PENDING', 'PROCESSING'].includes(
+                          orchestrated.disbursementStatus ?? '',
+                        )
+                        ? 'DISBURSING'
+                        : 'WAITING_FOR_GUARDS',
                 fundedOrchestrationFailureCode: disbursementFailed
                   ? orchestrated.disbursementFailureCode ?? null
                   : null,

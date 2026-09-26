@@ -1,0 +1,84 @@
+export const OVERDUE_REPAYMENT_STATUSES = [
+  'OVERDUE',
+  'DELINQUENT',
+  'SERIOUS_DELINQUENT',
+  'CRITICAL',
+  'DEFAULTED',
+] as const;
+
+export type OverdueRepaymentStatus =
+  (typeof OVERDUE_REPAYMENT_STATUSES)[number];
+
+export interface OverdueTierRule {
+  id: string;
+  minOverdueDays: number;
+  maxOverdueDays: number | null;
+  creditScorePenalty: number;
+  allowNewLoan: boolean;
+  resultingStatus: OverdueRepaymentStatus;
+}
+
+/** Rates are annual decimal fractions; 0.1 means 10% per year. */
+export interface OverdueConfiguration {
+  tierRuleVersion: string;
+  legalPolicyVersion: string;
+  tiers: OverdueTierRule[];
+  overduePrincipalRateMultiplier: number;
+  lateInterestAnnualRate: number;
+  /** Percentage of the original overdue base; 100 means one full base. */
+  maxOverdueChargePercent: number | null;
+  maxOverdueChargeAmount: number | null;
+  gracePeriodDays: number;
+}
+
+export const DEFAULT_OVERDUE_CONFIGURATION: OverdueConfiguration = {
+  tierRuleVersion: 'overdue-v1',
+  legalPolicyVersion: 'lending-simulation-v1',
+  tiers: [
+    {
+      id: 'tier-1',
+      minOverdueDays: 1,
+      maxOverdueDays: 5,
+      creditScorePenalty: -5,
+      allowNewLoan: true,
+      resultingStatus: 'OVERDUE',
+    },
+    {
+      id: 'tier-2',
+      minOverdueDays: 6,
+      maxOverdueDays: 30,
+      creditScorePenalty: -15,
+      allowNewLoan: true,
+      resultingStatus: 'DELINQUENT',
+    },
+    {
+      id: 'tier-3',
+      minOverdueDays: 31,
+      maxOverdueDays: 60,
+      creditScorePenalty: -30,
+      allowNewLoan: true,
+      resultingStatus: 'SERIOUS_DELINQUENT',
+    },
+    {
+      id: 'tier-4',
+      minOverdueDays: 61,
+      maxOverdueDays: 90,
+      creditScorePenalty: -50,
+      allowNewLoan: true,
+      resultingStatus: 'CRITICAL',
+    },
+    {
+      id: 'tier-5',
+      minOverdueDays: 91,
+      maxOverdueDays: null,
+      creditScorePenalty: -100,
+      allowNewLoan: false,
+      resultingStatus: 'DEFAULTED',
+    },
+  ],
+  overduePrincipalRateMultiplier: 1.5,
+  lateInterestAnnualRate: 0.1,
+  maxOverdueChargePercent: 100,
+  maxOverdueChargeAmount: null,
+  gracePeriodDays: 0,
+};

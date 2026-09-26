@@ -54,6 +54,10 @@ export class Investment extends PublicDocument {
   @Prop({ default: null, type: String })
   fundingMovementId!: string | null;
 
+  /** Whether the full single-investor commitment can pay the borrower directly. */
+  @Prop({ default: 'CUSTODY', enum: ['CUSTODY', 'DIRECT_SINGLE_INVESTOR'], type: String })
+  fundingPath!: 'CUSTODY' | 'DIRECT_SINGLE_INVESTOR';
+
   @Prop({ default: null, type: String })
   refundMovementId!: string | null;
 

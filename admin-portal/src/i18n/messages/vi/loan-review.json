@@ -52,6 +52,7 @@
   },
   "columns": {
     "disbursement": "Duyệt giải ngân",
+    "operationalStatus": "Trạng thái vận hành",
     "loan": "Hồ sơ",
     "product": "Sản phẩm",
     "borrower": "Người vay",

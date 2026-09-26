@@ -20,6 +20,7 @@ import {
   Info,
   AlertTriangle,
   Search,
+  CalendarClock,
 } from "lucide-react";
 
 export type SectionId =
@@ -36,7 +37,8 @@ export type SectionId =
   | "storage"
   | "system"
   | "about"
-  | "dangerZone";
+  | "dangerZone"
+  | "overdue";
 
 interface NavigationItem {
   id: SectionId;
@@ -80,6 +82,12 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
         titleKey: "navigation.notifications",
         icon: Bell,
         keywords: ["notifications", "email", "sms", "push", "webhook", "events", "alert", "error", "thông báo", "loan", "ekyc"],
+      },
+      {
+        id: "overdue",
+        titleKey: "navigation.overdue",
+        icon: CalendarClock,
+        keywords: ["overdue", "penalty", "credit score", "defaulted", "quá hạn", "lãi quá hạn"],
       },
       {
         id: "appearance",

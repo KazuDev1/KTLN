@@ -2,7 +2,7 @@ import { AuthError } from '@/features/auth/types/auth.types';
 
 export function getOtpErrorMessage(error: unknown) {
   if (!(error instanceof AuthError)) {
-    return 'Unable to complete the request. Please try again.';
+    return 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.';
   }
 
   switch (error.code) {
@@ -16,6 +16,14 @@ export function getOtpErrorMessage(error: unknown) {
       return 'This code has expired. Request a new code.';
     case 'OTP_TOO_MANY_ATTEMPTS':
       return 'Too many incorrect attempts. Request a new code.';
+    case 'INVALID_OTP':
+      return 'Mã xác thực không đúng hoặc đã hết hạn. Vui lòng kiểm tra lại.';
+    case 'TEST_OTP_DISABLED':
+      return 'Mã OTP thử nghiệm cho đăng ký chưa được bật. Vui lòng yêu cầu mã xác thực hợp lệ.';
+    case 'PHONE_ALREADY_REGISTERED':
+      return 'Số điện thoại này đã được đăng ký.';
+    case 'REGISTRATION_ALREADY_IN_PROGRESS':
+      return 'Yêu cầu đăng ký đang được xử lý. Vui lòng thử lại sau.';
     case 'FIREBASE_UNAVAILABLE':
     case 'SERVER_ERROR':
       return 'The verification service is temporarily unavailable.';
@@ -37,6 +45,6 @@ export function getOtpErrorMessage(error: unknown) {
     case 'NETWORK_ERROR':
       return 'Check your internet connection and try again.';
     default:
-      return 'Unable to verify the code. Please try again.';
+      return 'Không thể xác minh mã. Vui lòng thử lại.';
   }
 }

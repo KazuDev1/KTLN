@@ -8,6 +8,7 @@ import { AuthModule } from '@modules/auth/auth.module';
 import { LoanModule } from '@modules/loan/loan.module';
 import { PaymentController } from './payment.controller';
 import { PaymentStaffController } from './payment-staff.controller';
+import { BorrowerPayoffController } from './borrower-payoff.controller';
 import { PaymentService } from './payment.service';
 import { InvestorRepaymentAllocationService } from './investor-repayment-allocation.service';
 import { Investment, InvestmentSchema } from '@modules/investment/schemas/investment.schema';
@@ -24,7 +25,7 @@ import {
 } from '@modules/auto-invest/schemas/auto-invest-config.schema';
 
 @Module({
-  controllers: [PaymentController, PaymentStaffController],
+  controllers: [PaymentController, PaymentStaffController, BorrowerPayoffController],
   exports: [PaymentService],
   imports: [
     AuthModule,

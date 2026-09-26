@@ -56,6 +56,8 @@ import {
 } from '@modules/financial-movement/schemas/financial-movement.schema';
 import { LoanServicingSyncService } from './loan-servicing-sync.service';
 import { CreditScoringRecoveryService } from './credit-scoring-recovery.service';
+import { OverdueLedger, OverdueLedgerSchema } from './schemas/overdue-ledger.schema';
+import { OverdueServicingService } from './overdue-servicing.service';
 
 @Module({
   controllers: [
@@ -79,6 +81,7 @@ import { CreditScoringRecoveryService } from './credit-scoring-recovery.service'
     EkycModule,
     MongooseModule.forFeature([
       { name: Loan.name, schema: LoanSchema },
+      { name: OverdueLedger.name, schema: OverdueLedgerSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
@@ -95,6 +98,7 @@ import { CreditScoringRecoveryService } from './credit-scoring-recovery.service'
   providers: [
     LoanService,
     LoanServicingSyncService,
+    OverdueServicingService,
     CreditScoringRecoveryService,
     ReducingBalanceService,
     BorrowerCreditHistoryDerivationService,

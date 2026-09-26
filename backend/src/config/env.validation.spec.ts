@@ -40,6 +40,52 @@ describe('environment validation', () => {
     ).toHaveLength(32);
   });
 
+  it('accepts the separately gated registration test OTP configuration', () => {
+    const environment = validateEnv({
+      ...baseEnvironment(),
+      ENABLE_TEST_REGISTRATION_OTP: 'true',
+      TEST_REGISTRATION_OTP: '123456',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
+
+    expect(environment.ENABLE_TEST_REGISTRATION_OTP).toBe('true');
+    expect(environment.TEST_REGISTRATION_OTP).toBe('123456');
+  });
+
+  it('defaults Fineract authentication to Basic and validates explicit modes', () => {
+    const basic = validateEnv({
+      ...baseEnvironment(),
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
+    expect(basic.FINERACT_AUTH_MODE).toBe('basic');
+
+    const oauth = validateEnv({
+      ...baseEnvironment(),
+      FINERACT_AUTH_MODE: 'oauth',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
+    expect(oauth.FINERACT_AUTH_MODE).toBe('oauth');
+
+    expect(() =>
+      validateEnv({
+        ...baseEnvironment(),
+        FINERACT_AUTH_MODE: 'bearer',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }),
+    ).toThrow('FINERACT_AUTH_MODE must be either "basic" or "oauth"');
+  });
+
+  it('rejects a test registration OTP configured while its feature flag is off', () => {
+    expect(() =>
+      validateEnv({
+        ...baseEnvironment(),
+        ENABLE_TEST_REGISTRATION_OTP: 'false',
+        TEST_REGISTRATION_OTP: '123456',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }),
+    ).toThrow('TEST_REGISTRATION_OTP requires ENABLE_TEST_REGISTRATION_OTP=true');
+  });
+
   it('requires a real HTTP AI service configuration when the HTTP provider is selected', () => {
     const secureEnvironment = {
       ...baseEnvironment(),
