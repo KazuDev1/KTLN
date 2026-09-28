@@ -125,22 +125,33 @@ export function BorrowerDashboardScreen() {
           const amt = Number(loan.amount) || 0;
           const term = loan.termMonths || 12;
           const rate = Number(loan.annualInterestRate) || 0;
+          const firstInstallment = loan.acceptedRepaymentPreview?.installments?.[0];
           const installment =
-            loan.acceptedRepaymentPreview?.installments?.[0]?.total ??
+            firstInstallment?.total ??
             Math.round(amt / term + (amt * (rate / 100)) / 12);
 
-          const dueDate = loan.expectedDisbursementDate
-            ? new Date(loan.expectedDisbursementDate)
-            : new Date();
-          const dayDiff = Math.ceil((dueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+          const firstDueDateRaw = firstInstallment?.dueDate;
+          const parsedDueDate = firstDueDateRaw ? new Date(firstDueDateRaw) : null;
+          const isValidDueDate = Boolean(parsedDueDate && !Number.isNaN(parsedDueDate.getTime()));
+
+          const dayDiff = isValidDueDate && parsedDueDate
+            ? Math.ceil((parsedDueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+            : null;
 
           return {
             id: loan.id,
             title: loan.purpose?.trim() || loan.loanProductName || 'Khoản vay',
             code: loan.referenceCode ? `#${loan.referenceCode}` : `#${loan.id.slice(0, 5).toUpperCase()}`,
             dueAmount: installment,
-            dueDateFormatted: formatLocaleDate(dueDate, locale),
-            remainingDaysText: dayDiff > 0 ? `Còn ${dayDiff} ngày` : (dayDiff == 0 ? 'Hôm nay' : `Quá hạn ${Math.abs(dayDiff)} ngày`),
+            dueDateFormatted: isValidDueDate && parsedDueDate ? formatLocaleDate(parsedDueDate, locale) : 'Chờ cập nhật',
+            remainingDaysText:
+              dayDiff === null
+                ? 'Chờ cập nhật'
+                : dayDiff > 0
+                  ? `Còn ${dayDiff} ngày`
+                  : dayDiff === 0
+                    ? 'Hôm nay'
+                    : `Quá hạn ${Math.abs(dayDiff)} ngày`,
           };
         });
       }

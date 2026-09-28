@@ -1928,7 +1928,7 @@ export function TransactionPinScreen() {
 
   const submit = async () => {
     if (!currentPassword) return setError(t('settings.security.changePassword.currentPasswordPlaceholder'));
-    if (!/^d{6}$/.test(pin)) return setError(t('settings.security.transactionPin.errorLength'));
+    if (!/^\d{6}$/.test(pin)) return setError(t('settings.security.transactionPin.errorLength'));
     if (pin !== confirmPin) return setError(t('settings.security.transactionPin.errorMismatch'));
     setSaving(true);
     setError(undefined);

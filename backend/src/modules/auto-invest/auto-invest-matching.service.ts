@@ -10,16 +10,12 @@ import { Investment } from '@modules/investment/schemas/investment.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
 import { AutoInvestConfig } from './schemas/auto-invest-config.schema';
 import { AutoInvestExecution } from './schemas/auto-invest-execution.schema';
-import { AutoInvestConfigVersion } from './schemas/auto-invest-config-version.schema';
 
 export const AUTO_INVEST_UNIT_AMOUNT = 100_000;
-
-type AutoInvestCriteria = AutoInvestConfig | AutoInvestConfigVersion;
 
 type EligibleConfig = {
   capacity: number;
   config: AutoInvestConfig;
-  criteria: AutoInvestCriteria;
 };
 
 type PlannedAllocation = EligibleConfig & {
@@ -31,8 +27,6 @@ export class AutoInvestMatchingService {
   constructor(
     @InjectModel(AutoInvestConfig.name)
     private readonly configs: Model<AutoInvestConfig>,
-    @InjectModel(AutoInvestConfigVersion.name)
-    private readonly configVersions: Model<AutoInvestConfigVersion>,
     @InjectModel(AutoInvestExecution.name)
     private readonly executions: Model<AutoInvestExecution>,
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
@@ -56,12 +50,11 @@ export class AutoInvestMatchingService {
     const eligible: EligibleConfig[] = [];
     for (const config of configs) {
       if (config.investorId === loan.borrowerId) continue;
-      const criteria = await this.criteriaFor(config);
-      if (!this.matchesCriteria(criteria, loan, riskLevel)) continue;
+      if (!this.matchesCriteria(config, loan, riskLevel)) continue;
       if (await this.hasUnresolvedExecution(config.id, loan.id)) continue;
-      const capacity = await this.availableCapacity(config, criteria, loan);
+      const capacity = await this.availableCapacity(config, loan);
       if (capacity >= AUTO_INVEST_UNIT_AMOUNT) {
-        eligible.push({ capacity, config, criteria });
+        eligible.push({ capacity, config });
       }
     }
 
@@ -81,34 +74,25 @@ export class AutoInvestMatchingService {
     return results;
   }
 
-  private async criteriaFor(config: AutoInvestConfig) {
-    if (!config.currentConfigVersionId) return config;
-    return (
-      (await this.configVersions
-        .findOne({ id: config.currentConfigVersionId })
-        .exec()) ?? config
-    );
-  }
-
   private matchesCriteria(
-    criteria: AutoInvestCriteria,
+    config: AutoInvestConfig,
     loan: Loan,
     riskLevel: string,
   ) {
-    if (!criteria.loanProductIds.includes(loan.loanProductId)) return false;
-    if (!criteria.riskLevels.includes(riskLevel as 'LOW' | 'MEDIUM' | 'HIGH'))
+    if (!config.loanProductIds.includes(loan.loanProductId)) return false;
+    if (!config.riskLevels.includes(riskLevel as 'LOW' | 'MEDIUM' | 'HIGH'))
       return false;
     if (
-      decimalToSafeNumber(criteria.minInterestRate) >
+      decimalToSafeNumber(config.minInterestRate) >
       decimalToSafeNumber(loan.annualInterestRate)
     )
       return false;
     if (
-      decimalToSafeNumber(criteria.maxInterestRate) <
+      decimalToSafeNumber(config.maxInterestRate) <
       decimalToSafeNumber(loan.annualInterestRate)
     )
       return false;
-    return criteria.termRanges.some(
+    return config.termRanges.some(
       (range) =>
         range.minMonths <= loan.termMonths &&
         range.maxMonths >= loan.termMonths,
@@ -128,7 +112,6 @@ export class AutoInvestMatchingService {
 
   private async availableCapacity(
     config: AutoInvestConfig,
-    criteria: AutoInvestCriteria,
     loan: Loan,
   ) {
     const borrowerInvestments = await this.investmentModel
@@ -161,10 +144,10 @@ export class AutoInvestMatchingService {
     return Math.max(
       0,
       Math.min(
-        decimalToSafeNumber(criteria.perLoanAmount) - loanExposure,
-        decimalToSafeNumber(criteria.perBorrowerLimit) - borrowerExposure,
+        decimalToSafeNumber(config.perLoanAmount) - loanExposure,
+        decimalToSafeNumber(config.perBorrowerLimit) - borrowerExposure,
         decimalToSafeNumber(config.eligibleAmount),
-        decimalToSafeNumber(criteria.totalBudget) -
+        decimalToSafeNumber(config.totalBudget) -
           decimalToSafeNumber(config.activePrincipal) -
           decimalToSafeNumber(config.reservedAmount),
       ),
@@ -213,7 +196,7 @@ export class AutoInvestMatchingService {
     loan: Loan,
     batchId: string,
   ) {
-    const { amount, config, criteria } = allocation;
+    const { amount, config } = allocation;
     const eligible = decimalToSafeNumber(config.eligibleAmount);
     const reserved = decimalToSafeNumber(config.reservedAmount);
     const claimed = await this.configs
@@ -246,9 +229,8 @@ export class AutoInvestMatchingService {
         batchId,
         borrowerId: loan.borrowerId,
         configId: config.id,
-        configVersion:
-          'version' in criteria ? criteria.version : config.configVersion,
-        configVersionId: 'version' in criteria ? criteria.id : null,
+        configVersion: config.configVersion,
+        configVersionId: config.currentConfigVersionId ?? null,
         criteriaSnapshot: {
           allocationMethod: 'FIXED_ORDER_ROUND_ROBIN',
           unitAmount: AUTO_INVEST_UNIT_AMOUNT,

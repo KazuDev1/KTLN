@@ -40,7 +40,6 @@ describe('AutoInvestMatchingService', () => {
 
   function createSubject(
     claimed: unknown = config,
-    currentVersion: unknown = null,
   ) {
     const createdExecutionInputs: Record<string, unknown>[] = [];
     const loans = { findOne: jest.fn().mockReturnValue(execQuery(loan)) };
@@ -61,9 +60,6 @@ describe('AutoInvestMatchingService', () => {
       findOne: jest.fn().mockReturnValue(execQuery(null)),
       updateOne: jest.fn().mockReturnValue(execQuery({ modifiedCount: 1 })),
     };
-    const configVersions = {
-      findOne: jest.fn().mockReturnValue(execQuery(currentVersion)),
-    };
     const investmentModel = {
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
@@ -83,7 +79,6 @@ describe('AutoInvestMatchingService', () => {
       loans,
       service: new AutoInvestMatchingService(
         configs as any,
-        configVersions as any,
         executions as any,
         loans as any,
         investmentModel as any,
@@ -119,16 +114,14 @@ describe('AutoInvestMatchingService', () => {
     expect(investments.create).not.toHaveBeenCalled();
   });
 
-  it('uses the immutable current version and links it to the execution', async () => {
-    const mandate = { ...config, currentConfigVersionId: 'autocfgv-2' };
-    const version = {
+  it('uses the config criteria and links the version to the execution', async () => {
+    const mandate = {
       ...config,
-      id: 'autocfgv-2',
-      mandateId: config.id,
+      configVersion: 2,
+      currentConfigVersionId: 'autocfgv-2',
       perLoanAmount: toDecimal128(300_000),
-      version: 2,
     };
-    const subject = createSubject(mandate, version);
+    const subject = createSubject(mandate);
     subject.configs.find.mockReturnValue({
       sort: jest.fn().mockReturnValue(execQuery([mandate])),
     });
