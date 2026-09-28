@@ -68,8 +68,8 @@ export class AuthController {
   @Public()
   @Post('login')
   @SecurityRateLimit(
-    { identifiers: ['ip'], key: 'app-login-ip', limit: 20, ttlSeconds: 900 },
-    { identifiers: ['body.phoneNumber'], key: 'app-login-phone', limit: 5, ttlSeconds: 900 },
+    { identifiers: ['ip'], key: 'app-login-ip', limit: 1000, ttlSeconds: 900 },
+    { identifiers: ['body.phoneNumber'], key: 'app-login-phone', limit: 1000, ttlSeconds: 900 },
   )
   @ApiOkResponse({ type: AuthTokenResponseDto })
   login(@Body() input: LoginDto) {

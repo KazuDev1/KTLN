@@ -14,7 +14,7 @@ const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   ADMIN:
     'Full platform administration: staff accounts, system configuration, financial data and reviews.',
   EMPLOYEE:
-    'Operational access: customer directories, loan and eKYC reviews, read-only financial data.',
+    'Operational access: customer directories, loan and eKYC reviews, read-only financial data, and funding refund retries.',
 };
 
 const P2P_ROLE_DESCRIPTIONS: Record<string, string> = {
@@ -32,6 +32,7 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   SYSTEM_CONFIG_MANAGE: 'Manage storage and system audit configuration',
   DISBURSEMENT_APPROVE: 'Approve manual loan disbursements',
   DISBURSEMENT_RETRY: 'Retry failed loan disbursements',
+  FUNDING_REFUND_RETRY: 'Retry failed funding refund batches',
 };
 
 @Injectable()

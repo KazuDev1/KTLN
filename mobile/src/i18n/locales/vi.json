@@ -992,6 +992,8 @@
       "settled": "Đã tất toán",
       "confirmed": "Đã xác nhận",
       "refunded": "Đã hoàn tiền",
+      "refundPending": "Đang hoàn tiền",
+      "refundReconciliation": "Đang xử lý đối soát",
       "failed": "Thất bại",
       "processing": "Đang xử lý",
       "initialPrincipal": "Vốn gốc ban đầu:",

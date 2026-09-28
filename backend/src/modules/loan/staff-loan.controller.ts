@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
 import { Model } from 'mongoose';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsObject } from 'class-validator';
+import { IsInt, IsObject, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { Permission } from '@common/constants/permission.constant';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
@@ -20,6 +20,20 @@ import {
   RejectLoanDto,
   StaffLoanReviewQueryDto,
 } from './dto/staff-loan-review.dto';
+import { FundingLifecycleService } from './funding-lifecycle.service';
+
+class ExtendFundingDto {
+  @IsInt() @Min(1) @Max(365)
+  additionalDays!: number;
+
+  @IsString() @MinLength(1) @MaxLength(1000)
+  reason!: string;
+}
+
+class CancelFundingDto {
+  @IsString() @MinLength(1) @MaxLength(1000)
+  reason!: string;
+}
 
 class SaveAutoApprovalSettingsDto {
   @IsObject()
@@ -35,6 +49,7 @@ export class StaffLoanController {
 
   constructor(
     private readonly service: LoanService,
+    private readonly fundingLifecycle: FundingLifecycleService,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
   ) {}
 
@@ -102,6 +117,26 @@ export class StaffLoanController {
     @Param('id') loanId: string,
   ) {
     return this.service.openFunding(loanId, user.id);
+  }
+
+  @Post(':id/extend-funding')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  extendFunding(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+    @Body() input: ExtendFundingDto,
+  ) {
+    return this.fundingLifecycle.extendFunding(loanId, input.additionalDays, input.reason, user.id);
+  }
+
+  @Post(':id/cancel-funding')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  cancelFunding(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+    @Body() input: CancelFundingDto,
+  ) {
+    return this.fundingLifecycle.cancelFunding(loanId, user.id, input.reason);
   }
 
   @Post(':id/financial-orchestration')

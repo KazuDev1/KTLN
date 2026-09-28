@@ -21,6 +21,9 @@ import {
   AlertTriangle,
   Search,
   CalendarClock,
+  SlidersHorizontal,
+  Percent,
+  Timer,
 } from "lucide-react";
 
 export type SectionId =
@@ -38,7 +41,10 @@ export type SectionId =
   | "system"
   | "about"
   | "dangerZone"
-  | "overdue";
+  | "overdue"
+  | "creditScoreLimits"
+  | "platformFee"
+  | "funding";
 
 interface NavigationItem {
   id: SectionId;
@@ -88,6 +94,24 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
         titleKey: "navigation.overdue",
         icon: CalendarClock,
         keywords: ["overdue", "penalty", "credit score", "defaulted", "quá hạn", "lãi quá hạn"],
+      },
+      {
+        id: "creditScoreLimits",
+        titleKey: "navigation.creditScoreLimits",
+        icon: SlidersHorizontal,
+        keywords: ["credit score", "loan limit", "total exposure", "max concurrent loans", "hạn mức vay", "điểm tín dụng"],
+      },
+      {
+        id: "platformFee",
+        titleKey: "navigation.platformFee",
+        icon: Percent,
+        keywords: ["platform fee", "service fee", "loan fee tiers", "phí nền tảng", "biểu phí"],
+      },
+      {
+        id: "funding",
+        titleKey: "navigation.funding",
+        icon: Timer,
+        keywords: ["funding deadline", "funding duration", "loan expiry", "gọi vốn", "thời hạn gọi vốn"],
       },
       {
         id: "appearance",

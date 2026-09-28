@@ -221,6 +221,50 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   approvedAt!: Date | null;
 
+  /** Deadline snapshot captured when this loan first enters FUNDING. */
+  @Prop({ default: null, type: Date, index: true })
+  fundingStartedAt!: Date | null;
+
+  @Prop({ default: null, type: Date, index: true })
+  fundingExpiresAt!: Date | null;
+
+  @Prop({ default: 30, min: 1, max: 365, type: Number })
+  fundingDurationDays!: number;
+
+  @Prop({ default: null, enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'], type: String })
+  cancellationReason!: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+
+  @Prop({ default: null, type: Date })
+  cancelledAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  cancelledBy!: string | null;
+
+  @Prop({ default: null, type: String })
+  cancellationNote!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  refundBatchId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  refundStartedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  fundingThreeDayNoticeSentAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  fundingOneDayNoticeSentAt!: Date | null;
+
+  @Prop({ default: [], type: [SchemaTypes.Mixed] })
+  fundingExtensionHistory!: Array<{
+    oldExpiresAt: Date;
+    additionalDays: number;
+    newExpiresAt: Date;
+    staffId: string;
+    reason: string;
+    createdAt: Date;
+  }>;
+
   @Prop({ default: null, type: String })
   approvedBy!: string | null;
 
@@ -337,6 +381,30 @@ export class Loan extends PublicDocument {
     type: SchemaTypes.Decimal128,
   })
   acceptedPlatformFee!: Types.Decimal128;
+
+  @Prop({ default: null, type: Number })
+  platformFeePolicyVersion!: number | null;
+
+  @Prop({ default: null, type: String })
+  platformFeeTierId!: string | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  platformFeePercentage!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  platformFeeFixedAmount!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  platformFeeMin!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  platformFeeMax!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  grossPrincipal!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  netDisbursementAmount!: Types.Decimal128 | null;
 
   @Prop({ default: null, type: String })
   productInterestRateFrequencyType!: string;

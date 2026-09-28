@@ -36,6 +36,8 @@ export type LoanApplicationDocumentData = {
   };
   repaymentSummary: {
     principal: number;
+    grossPrincipal?: number;
+    netDisbursementAmount?: number;
     totalInterest: number;
     platformFee: number;
     totalFees: number;

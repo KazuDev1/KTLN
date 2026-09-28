@@ -12,6 +12,7 @@ export const FINANCIAL_MOVEMENT_TYPES = [
   'INVESTMENT_REFUND',
   'BORROWER_REPAYMENT',
   'INVESTOR_RETURN',
+  'PLATFORM_FEE_COLLECTION',
 ] as const;
 export type FinancialMovementType = (typeof FINANCIAL_MOVEMENT_TYPES)[number];
 

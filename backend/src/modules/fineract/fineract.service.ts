@@ -173,6 +173,30 @@ export class FineractService {
     throw new AppException(ErrorCode.SETTLEMENT_ACCOUNT_NOT_CONFIGURED);
   }
 
+  getPlatformRevenueSavingsAccountId(): string {
+    const configured = this.config?.get<string>(
+      'integrations.fineractPlatformRevenueSavingsAccountId',
+    );
+    if (configured) return configured;
+    if (this.config?.get<string>('integrations.fineractProvider') === 'development') {
+      return 'dev-platform-revenue-savings';
+    }
+    throw new AppException(ErrorCode.SETTLEMENT_ACCOUNT_NOT_CONFIGURED, {
+      message: 'Platform revenue savings account is not configured',
+    });
+  }
+
+  getPlatformFeeChargeId(): string | null {
+    const configured = this.config?.get<string>(
+      'integrations.fineractPlatformFeeChargeId',
+    );
+    if (configured) return String(configured);
+    if (this.config?.get<string>('integrations.fineractProvider') === 'development') {
+      return '1';
+    }
+    return null;
+  }
+
   getSavingsAccount(accountId: string) {
     return this.client.getSavingsAccount(accountId);
   }

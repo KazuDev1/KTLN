@@ -19,6 +19,9 @@ import { SystemSection } from "../sections/system-section";
 import { AboutSection } from "../sections/about-section";
 import { DangerZoneSection } from "../sections/danger-zone-section";
 import { OverdueSection } from "../sections/overdue-section";
+import { CreditScoreLimitsSection } from "../sections/credit-score-limits-section";
+import { PlatformFeeSection } from "../sections/platform-fee-section";
+import { FundingSection } from "../sections/funding-section";
 import {
   Dialog,
   DialogClose,
@@ -71,6 +74,9 @@ export function SettingsLayout() {
   const handleAppearanceDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("appearance", isDirty), [handleDirtyChange]);
   const handleLocalizationDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("localization", isDirty), [handleDirtyChange]);
   const handleOverdueDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("overdue", isDirty), [handleDirtyChange]);
+  const handleCreditScoreLimitsDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("creditScoreLimits", isDirty), [handleDirtyChange]);
+  const handlePlatformFeeDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("platformFee", isDirty), [handleDirtyChange]);
+  const handleFundingDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("funding", isDirty), [handleDirtyChange]);
 
   const handleSectionClick = (id: SectionId) => {
     // If the active section is dirty, warn the user before switching
@@ -106,6 +112,12 @@ export function SettingsLayout() {
         return <NotificationsSection onDirtyChange={handleNotificationsDirtyChange} />;
       case "overdue":
         return <OverdueSection onDirtyChange={handleOverdueDirtyChange} />;
+      case "creditScoreLimits":
+        return <CreditScoreLimitsSection onDirtyChange={handleCreditScoreLimitsDirtyChange} />;
+      case "platformFee":
+        return <PlatformFeeSection onDirtyChange={handlePlatformFeeDirtyChange} />;
+      case "funding":
+        return <FundingSection onDirtyChange={handleFundingDirtyChange} />;
       case "appearance":
         return <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />;
       case "localization":

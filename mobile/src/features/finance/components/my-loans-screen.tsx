@@ -27,6 +27,7 @@ import {
   Tag,
   TrendingUp,
   X,
+  Zap,
 } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -351,7 +352,9 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     const annualRate = Number(loan.annualInterestRate);
     const monthlyRate = (annualRate / 12).toFixed(2);
     const progressPercent = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
-    const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
+    const shortCode = `#${loan.id.slice(-4).toUpperCase()}`;
+    const hasOutstanding = Boolean(loan.outstandingPrincipal && Number(loan.outstandingPrincipal) > 0);
+    const outstandingAmount = Number(loan.outstandingPrincipal) || 0;
 
     const { score, defaultProbability, label: riskLabel, tone } = getAiScoringDetails(loan);
     const displayStatus = getDisplayLoanStatus(loan);
@@ -364,20 +367,15 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
         onPress={() => router.push(`/loans/${loan.id}`)}
         style={[styles.card, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}
       >
-        <View style={styles.cardTopRow}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-              {loan.loanProductName ? loan.loanProductName.toUpperCase() : t('ui.loan.purpose')}
+        {/* Header: Tiêu đề to rõ + Mã/Ngày tạo + Status Badge */}
+        <View style={styles.heroTopRow}>
+          <View style={{ flex: 1, marginRight: 10 }}>
+            <AppText numberOfLines={1} style={[styles.heroTitle, { color: theme.foreground }]}>
+              {loan.purpose || loan.loanProductName || t('ui.loan.loanPurposeDefault')}
             </AppText>
-            <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
-              {loan.purpose || t('ui.loan.loanPurposeDefault')}
+            <AppText numberOfLines={1} style={[styles.heroSubTitle, { color: theme.mutedForeground }]}>
+              {shortCode}{loan.createdAt ? ` · ${formatLocaleDate(loan.createdAt, locale)}` : ''}
             </AppText>
-            <View style={styles.borrowerRow}>
-              <Tag color={theme.mutedForeground} size={11} />
-              <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
-                {t('ui.loan.code')}: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 11 }}>{loanCode}</AppText>
-              </AppText>
-            </View>
           </View>
 
           <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg, borderColor: statusBadge.border }]}>
@@ -388,66 +386,81 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           </View>
         </View>
 
+        {/* Khối hiển thị Số tiền vay / Dư nợ lớn chuẩn màn hình chi tiết */}
+        <View style={styles.amountDisplaySection}>
+          <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+            {hasOutstanding && displayStatus === 'ACTIVE' ? 'DƯ NỢ GỐC HIỆN TẠI' : 'SỐ TIỀN VAY GỐC'}
+          </AppText>
+          <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
+            {formatFullAmount(hasOutstanding && displayStatus === 'ACTIVE' ? outstandingAmount : amount, locale)}
+          </AppText>
+          {hasOutstanding && displayStatus === 'ACTIVE' && outstandingAmount !== amount ? (
+            <AppText style={[styles.originalAmountText, { color: theme.mutedForeground }]}>
+              Số tiền giải ngân ban đầu: {formatFullAmount(amount, locale)}
+            </AppText>
+          ) : null}
+        </View>
+
+        {/* metricsStrip: 3 Cột bo góc mờ chuẩn màn hình chi tiết */}
         <View
           style={[
-            styles.statsRow,
+            styles.metricsStrip,
             {
-              backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F8FAFC',
-              borderColor: isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0',
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
+              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
             },
           ]}
         >
-          <View style={[styles.statCol, { alignItems: 'flex-start' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.amount')}</AppText>
-            <AppText style={[styles.statValue, { color: theme.foreground }]}>
-              {formatFullAmount(amount, locale)}
+          <View style={styles.metricCol}>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground, textAlign: 'center' }]}>{t('ui.loan.interestRate')}</AppText>
+            <AppText style={[styles.metricVal, { color: '#10B981', textAlign: 'center' }]}>
+              {monthlyRate}%<AppText style={{ fontSize: 9.5, fontWeight: '500', color: theme.mutedForeground }}>{t('ui.loan.perMonth')}</AppText>
             </AppText>
           </View>
 
-          <View style={[styles.statCol, { alignItems: 'center' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.interestRate')}</AppText>
-            <AppText style={[styles.statValue, { color: theme.primary }]}>
-              {monthlyRate}%<AppText style={[styles.rateSub, { color: theme.mutedForeground }]}>{t('ui.loan.perMonth')}</AppText>
-            </AppText>
-          </View>
+          <View style={[styles.metricDivider, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border }]} />
 
-          <View style={[styles.statCol, { alignItems: 'flex-end' }]}>
-            <AppText style={[styles.microLabel, { color: theme.mutedForeground, marginBottom: 2 }]}>{t('ui.loan.term')}</AppText>
-            <AppText style={[styles.statValue, { color: theme.foreground }]}>
+          <View style={styles.metricCol}>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground, textAlign: 'center' }]}>{t('ui.loan.term')}</AppText>
+            <AppText style={[styles.metricVal, { color: theme.foreground, textAlign: 'center' }]}>
               {termMonths} {t('home.months')}
             </AppText>
           </View>
-        </View>
 
-        <View
-          style={[
-            styles.aiScoreBox,
-            {
-              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : `${theme.primary}0a`,
-              borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : `${theme.primary}25`,
-            },
-          ]}
-        >
-          <View style={{ flex: 1 }}>
-            <AppText style={[styles.aiPdText, { color: theme.foreground }]}>
-              {t('ui.loan.aiScoreLabel')}: {score !== null ? `${score} điểm` : t('ui.loan.noAiData')}
+          <View style={[styles.metricDivider, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border }]} />
+
+          <View style={styles.metricCol}>
+            <AppText style={[styles.microLabel, { color: theme.mutedForeground, textAlign: 'center' }]}>{t('ui.loan.aiScoreLabel')}</AppText>
+            <AppText style={[styles.metricVal, { color: tone, textAlign: 'center' }]}>
+              {score !== null ? `${score} điểm` : t('ui.loan.noAiData')}
             </AppText>
-            <AppText style={[styles.aiGradeText, { color: theme.mutedForeground }]}>
-              {t('ui.loan.defaultProbLabel')}: {defaultProbability !== null ? `${(defaultProbability * 100).toFixed(1)}%` : t('ui.loan.noAiData')} · {riskLabel}
-            </AppText>
-          </View>
-          <View style={[styles.shieldBadge, { backgroundColor: `${tone}15` }]}>
-            <ShieldCheck color={tone} size={11} />
           </View>
         </View>
 
+        {/* Tiến độ huy động vốn (nếu đang gọi vốn) */}
         {loan.status === 'FUNDING' ? (
-          <View style={styles.progressSection}>
-            <View style={styles.progressTextRow}>
-              <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>{t('ui.loan.fundingProgress')}</AppText>
-              <AppText style={[styles.progressPercent, { color: theme.foreground }]}>{progressPercent}%</AppText>
+          <View
+            style={[
+              styles.fundingSection,
+              {
+                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : `${theme.primary}08`,
+                borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : `${theme.primary}20`,
+              },
+            ]}
+          >
+            <View style={styles.fundingHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Zap color={theme.primary} fill={theme.primary} size={11} />
+                <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
+                  {t('ui.loan.fundingProgress')}
+                </AppText>
+              </View>
+              <AppText style={[styles.fundingPercentText, { color: theme.primary }]}>
+                {progressPercent}%
+              </AppText>
             </View>
-            <View style={[styles.progressBarTrack, { backgroundColor: theme.border }]}>
+
+            <View style={[styles.progressBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : theme.border }]}>
               <View
                 style={[
                   styles.progressBarFill,
@@ -455,48 +468,39 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                 ]}
               />
             </View>
-            <AppText style={{ fontSize: 9.5, color: theme.mutedForeground, marginTop: 3, textAlign: 'right' }}>
-              {t('ui.loan.fundedOf', { funded: formatVnd(funded, locale), amount: formatVnd(amount, locale) })}
-            </AppText>
-          </View>
-        ) : loan.status === 'ACTIVE' || loan.status === 'OVERDUE' ? (
-          <View style={styles.progressSection}>
-            <View style={styles.progressTextRow}>
-              <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>{t('ui.loan.repaymentStatus')}</AppText>
-              <AppText style={[styles.progressPercent, { color: displayStatus === 'ACTIVE' ? theme.success : '#EF4444' }]}>
-                {displayStatus === 'ACTIVE' ? t('ui.loan.onTimeRepayment') : getVietnameseStatus(displayStatus)}
+
+            <View style={styles.fundingSubRow}>
+              <AppText style={[styles.fundingSubText, { color: theme.mutedForeground }]}>
+                {t('ui.loan.fundedOf', { funded: formatVnd(funded, locale), amount: formatVnd(amount, locale) })}
               </AppText>
             </View>
-            {(loan.overdueDays ?? 0) > 0 ? <AppText style={{ fontSize: 10, color: '#EF4444', marginTop: 2 }}>Quá hạn {loan.overdueDays} ngày · nghĩa vụ trả nợ vẫn còn</AppText> : null}
-            {loan.outstandingPrincipal ? (
-              <AppText style={{ fontSize: 10, color: theme.mutedForeground, marginTop: 2 }}>
-                {t('ui.loan.remainingPrincipal')} <AppText style={{ fontWeight: '600', color: theme.foreground }}>{formatVnd(Number(loan.outstandingPrincipal), locale)}</AppText>
-              </AppText>
-            ) : null}
           </View>
         ) : null}
 
+        {/* Footer: Đánh giá rủi ro AI + Nút Chi tiết */}
         <View style={[styles.cardFooter, { borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : `${theme.border}70` }]}>
-          <AppText numberOfLines={1} style={[styles.verifiedCodeText, { color: theme.mutedForeground }]}>
-            {loan.createdAt ? `${t('ui.loan.createdOn')} ${formatLocaleDate(loan.createdAt, locale)}` : `${t('ui.loan.code')} ${loanCode}`}
-          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <ShieldCheck color={tone} size={12} strokeWidth={2.2} />
+            <AppText style={{ fontSize: 10, fontWeight: '600', color: tone }}>
+              {riskLabel}
+              {defaultProbability !== null ? ` · ${(defaultProbability * 100).toFixed(1)}% rủi ro` : ''}
+            </AppText>
+          </View>
 
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={() => router.push(`/loans/${loan.id}`)}
+          <View
             style={[
               styles.detailButton,
               {
-                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}12`,
-                borderColor: isDark ? 'rgba(245, 158, 11, 0.32)' : `${theme.primary}32`,
+                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.22)' : `${theme.primary}18`,
+                borderColor: isDark ? '#F59E0B' : `${theme.primary}50`,
               },
             ]}
           >
-            <AppText numberOfLines={1} style={[styles.detailButtonText, { color: theme.primary }]}>
+            <AppText numberOfLines={1} style={[styles.detailButtonText, { color: isDark ? '#FDE68A' : theme.primary }]}>
               {t('ui.loan.detail')}
             </AppText>
-            <ChevronRight color={theme.primary} size={13} strokeWidth={2.4} />
-          </TouchableOpacity>
+            <ChevronRight color={isDark ? '#FDE68A' : theme.primary} size={13} strokeWidth={2.6} />
+          </View>
         </View>
       </TouchableOpacity>
     );
@@ -635,20 +639,22 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           keyExtractor={(item) => item.id}
           ListHeaderComponent={<SmoothRefreshHeader refreshing={refreshing} />}
           ListFooterComponent={
-            <AppPagination
-              currentPage={currentPage}
-              itemName={
-                investmentFilter === 'INVESTED'
-                  ? 'khoản đã đầu tư'
-                  : investmentFilter === 'NOT_INVESTED'
-                    ? 'khoản chưa đầu tư'
-                    : 'khoản vay'
-              }
-              onPageChange={setCurrentPage}
-              pageSize={PAGE_SIZE}
-              totalItems={displayLoans.length}
-              totalPages={totalPages}
-            />
+            totalPages > 1 ? (
+              <AppPagination
+                currentPage={currentPage}
+                itemName={
+                  investmentFilter === 'INVESTED'
+                    ? 'khoản đã đầu tư'
+                    : investmentFilter === 'NOT_INVESTED'
+                      ? 'khoản chưa đầu tư'
+                      : 'khoản vay'
+                }
+                onPageChange={setCurrentPage}
+                pageSize={PAGE_SIZE}
+                totalItems={displayLoans.length}
+                totalPages={totalPages}
+              />
+            ) : null
           }
           refreshControl={
             <RefreshControl
@@ -822,7 +828,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingTop: 0,
     paddingHorizontal: 0,
-    paddingBottom: 10,
+    paddingBottom: 0,
     gap: 0,
   },
   centerContainer: {
@@ -835,41 +841,31 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  cardTopRow: {
+  heroTopRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 6,
   },
-  microLabel: {
-    fontSize: 9,
-    fontWeight: '600',
-    letterSpacing: 0.3,
-    marginBottom: 2,
-  },
-  purposeTitle: {
-    fontSize: 14,
+  heroTitle: {
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: -0.1,
+    letterSpacing: -0.2,
   },
-  borrowerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  borrowerNameText: {
-    fontSize: 10.5,
+  heroSubTitle: {
+    fontSize: 11,
     fontWeight: '500',
+    marginTop: 2,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
     borderRadius: 12,
     borderWidth: 1,
   },
@@ -877,80 +873,89 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  rateSub: {
-    fontSize: 9.5,
-    fontWeight: '500',
-  },
 
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    marginTop: 8,
+  amountDisplaySection: {
+    paddingVertical: 2,
+    marginTop: 4,
   },
-  statCol: {
-    flex: 1,
-  },
-  statValue: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-
-  aiScoreBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    marginTop: 8,
-  },
-  aiPdText: {
-    fontSize: 10.5,
+  microLabel: {
+    fontSize: 8.5,
     fontWeight: '600',
+    letterSpacing: 0.25,
+    marginBottom: 1,
   },
-  aiGradeText: {
+  bigAmountText: {
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    marginVertical: 1,
+  },
+  originalAmountText: {
     fontSize: 9.5,
     marginTop: 1,
   },
-  shieldBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+
+  metricsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 6,
+  },
+  metricCol: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  progressSection: {
-    marginTop: 8,
+  metricDivider: {
+    width: 1,
+    height: 18,
+    marginHorizontal: 4,
+    opacity: 0.6,
   },
-  progressTextRow: {
+  metricVal: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+
+  fundingSection: {
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 6,
+  },
+  fundingHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 3,
+    marginBottom: 4,
   },
-  progressLabel: {
+  fundingLabel: {
     fontSize: 10,
-    fontWeight: '500',
+    fontWeight: '600',
   },
-  progressPercent: {
-    fontSize: 10,
+  fundingPercentText: {
+    fontSize: 10.5,
     fontWeight: '700',
   },
   progressBarTrack: {
-    height: 4,
+    height: 3.5,
     borderRadius: 2,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
     borderRadius: 2,
+  },
+  fundingSubRow: {
+    marginTop: 3,
+  },
+  fundingSubText: {
+    fontSize: 9.5,
   },
 
   cardFooter: {
@@ -961,23 +966,18 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  verifiedCodeText: {
-    fontSize: 10,
-    fontWeight: '500',
-  },
   detailButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 14,
     borderWidth: 1,
   },
   detailButtonText: {
     fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.1,
+    fontWeight: '700',
   },
   actionButton: {
     flexDirection: 'row',

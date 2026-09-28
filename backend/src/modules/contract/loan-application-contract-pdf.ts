@@ -1449,7 +1449,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   layout.subClause(
     '3.5',
-    `Ph\u00ed d\u1ecbch v\u1ee5 n\u1ec1n t\u1ea3ng: ${money(data.repaymentSummary.platformFee, currency)} \u0111\u01b0\u1ee3c ghi nh\u1eadn m\u1ed9t l\u1ea7n tr\u00ean kho\u1ea3n vay.`,
+    `Ph\u00ed n\u1ec1n t\u1ea3ng: ${money(data.repaymentSummary.platformFee, currency)}; thu m\u1ed9t l\u1ea7n t\u1ea1i th\u1eddi \u0111i\u1ec3m gi\u1ea3i ng\u00e2n. S\u1ed1 ti\u1ec1n B\u00ean B th\u1ef1c nh\u1eadn sau khi kh\u1ea5u tr\u1eeb ph\u00ed l\u00e0 ${money(data.repaymentSummary.netDisbursementAmount ?? (data.repaymentSummary.principal - data.repaymentSummary.platformFee), currency)}.`,
   );
 
   layout.clause(4, 'TH\u1eceA THU\u1eacN C\u1ee6A C\u00c1C B\u00caN');
@@ -1514,7 +1514,15 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   layout.table(
     ['H\u1ea1ng m\u1ee5c', 'Gi\u00e1 tr\u1ecb'],
     [
+      [
+        'S\u1ed1 ti\u1ec1n vay g\u1ed9p',
+        money(data.repaymentSummary.grossPrincipal ?? data.repaymentSummary.principal, currency),
+      ],
       ['Ti\u1ec1n g\u1ed1c', money(data.repaymentSummary.principal, currency)],
+      [
+        'S\u1ed1 ti\u1ec1n th\u1ef1c nh\u1eadn sau ph\u00ed',
+        money(data.repaymentSummary.netDisbursementAmount ?? (data.repaymentSummary.principal - data.repaymentSummary.platformFee), currency),
+      ],
       [
         'T\u1ed5ng ti\u1ec1n l\u00e3i d\u1ef1 ki\u1ebfn',
         money(data.repaymentSummary.totalInterest, currency),

@@ -88,6 +88,30 @@ function getStatusDisplay(status: string, t: Translate) {
         color: '#F59E0B',
         icon: Clock,
       };
+    case 'REFUND_PENDING':
+      return {
+        label: t('ui.investor.refundPending'),
+        bg: '#F59E0B18',
+        border: '#F59E0B35',
+        color: '#F59E0B',
+        icon: Clock,
+      };
+    case 'REFUND_RECONCILIATION':
+      return {
+        label: t('ui.investor.refundReconciliation'),
+        bg: '#F59E0B18',
+        border: '#F59E0B35',
+        color: '#F59E0B',
+        icon: Clock,
+      };
+    case 'REFUNDED':
+      return {
+        label: t('ui.investor.refunded'),
+        bg: '#10B98118',
+        border: '#10B98135',
+        color: '#10B981',
+        icon: CheckCircle2,
+      };
     case 'COMPLETED':
     case 'REPAID':
     case 'SETTLED':
@@ -169,9 +193,9 @@ export function PortfolioScreen() {
       if (activeTab === 'ACTIVE') {
         if (normStatus !== 'ACTIVE' && normStatus !== 'CONFIRMED') return false;
       } else if (activeTab === 'FUNDING') {
-        if (normStatus !== 'COMMITTED' && normStatus !== 'PENDING' && normStatus !== 'FUNDING') return false;
+        if (!['COMMITTED', 'PENDING', 'FUNDING', 'REFUND_PENDING', 'REFUND_RECONCILIATION'].includes(normStatus)) return false;
       } else if (activeTab === 'COMPLETED') {
-        if (normStatus !== 'COMPLETED' && normStatus !== 'REPAID' && normStatus !== 'SETTLED') return false;
+        if (normStatus !== 'COMPLETED' && normStatus !== 'REPAID' && normStatus !== 'SETTLED' && normStatus !== 'REFUNDED') return false;
       }
 
       if (searchQuery.trim()) {

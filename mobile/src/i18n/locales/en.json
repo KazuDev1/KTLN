@@ -991,6 +991,8 @@
       "settled": "Settled",
       "confirmed": "Confirmed",
       "refunded": "Refunded",
+      "refundPending": "Refund in progress",
+      "refundReconciliation": "Refund under review",
       "failed": "Failed",
       "processing": "Processing",
       "initialPrincipal": "Initial invested principal:",

@@ -254,6 +254,17 @@ export class DevelopmentFineractClient implements FineractClientApi {
       productId: 'dev-hdbp-vnd',
       status: 'ACTIVE',
     });
+    this.savingsAccounts.set('platform-revenue:dev-hdbp-vnd', {
+      accountNo: 'DEV-PLATFORM-REVENUE',
+      active: true,
+      availableBalance: 0,
+      balance: 0,
+      clientId: 'dev-settlement-client',
+      currencyCode: 'VND',
+      id: 'dev-platform-revenue-savings',
+      productId: 'dev-hdbp-vnd',
+      status: 'ACTIVE',
+    });
   }
   private readonly loanProducts: FineractLoanProduct[] =
     DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS.map(createDevelopmentLoanProduct);
@@ -610,6 +621,12 @@ export class DevelopmentFineractClient implements FineractClientApi {
         principalOutstanding: principal,
       },
       repaymentSchedule,
+      loanCharges: (input.charges ?? []).map((charge: any) => ({
+        ...charge,
+        amount: Number(charge.amount ?? 0),
+        amountPaid: 0,
+        amountOutstanding: Number(charge.amount ?? 0),
+      })),
       transactions: [] as FineractLoanTransaction[],
       status: {
         id: 100,

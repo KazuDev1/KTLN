@@ -61,9 +61,9 @@ export const styles = StyleSheet.create({
     color: '#f9f1d4ff',
   },
 
-  /* 3. Grid 6 nút tiện ích (Không dạng card, hiển thị tự nhiên trên nền) */
+  /* 3. Grid 8 nút tiện ích (4 icon/hàng, hiển thị tự nhiên trên nền) */
   featuresWrap: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 8,
     marginTop: 4,
     marginBottom: 20,
   },
@@ -75,20 +75,21 @@ export const styles = StyleSheet.create({
   featureItem: {
     flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 2,
   },
   featureIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    marginBottom: 5,
   },
   featureLabel: {
-    fontSize: 11.5,
+    fontSize: 10.5,
     fontWeight: '600',
     textAlign: 'center',
-    lineHeight: 15,
+    lineHeight: 14,
   },
 
   /* 4. Section: Cơ hội đầu tư nổi bật / Khoản cần thanh toán / Gói vay đề xuất (Không bọc card ngoài) */
@@ -103,25 +104,25 @@ export const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionHeading: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '600',
   },
   seeAllButton: {
-    paddingVertical: 4,
+    paddingVertical: 2,
     paddingHorizontal: 4,
   },
   seeAllText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '600',
   },
   horizontalScrollList: {
     paddingHorizontal: 16,
     gap: 12,
   },
 
-  /* Card con bên trong scroll ngang - Chiều ngang rộng rãi (84% SCREEN_WIDTH) */
+  /* Card con bên trong scroll ngang - Full chiều ngang (SCREEN_WIDTH - 32) */
   opportunityCard: {
-    width: SCREEN_WIDTH * 0.84,
+    width: SCREEN_WIDTH - 32,
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
@@ -132,7 +133,7 @@ export const styles = StyleSheet.create({
     elevation: 1,
   },
   cardItem: {
-    width: SCREEN_WIDTH * 0.84,
+    width: SCREEN_WIDTH - 32,
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
@@ -162,9 +163,14 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   badgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 3.5,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   badgeText: {
     fontSize: 10,
@@ -191,11 +197,11 @@ export const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   statColCenter: {
-    flex: 1,
+    flex: 1.15,
     alignItems: 'center',
   },
   statColRight: {
-    flex: 0.95,
+    flex: 1,
     alignItems: 'flex-end',
   },
   statDivider: {
@@ -203,7 +209,7 @@ export const styles = StyleSheet.create({
     height: 22,
   },
   statMicroLabel: {
-    fontSize: 8.5,
+    fontSize: 9,
     fontWeight: '600',
     letterSpacing: 0.3,
     marginBottom: 3,
@@ -243,7 +249,7 @@ export const styles = StyleSheet.create({
 
   /* Nút hành động trong card */
   investButton: {
-    height: 38,
+    height: 42,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -255,7 +261,7 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   cardActionButton: {
-    height: 38,
+    height: 42,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',

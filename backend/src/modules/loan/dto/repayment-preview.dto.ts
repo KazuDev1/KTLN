@@ -43,6 +43,43 @@ export class RepaymentPreviewResponse {
   @ApiProperty({ description: 'Platform service fee calculated by Fineract' })
   platformFee!: number;
 
+  @ApiProperty()
+  grossPrincipal!: number;
+
+  @ApiProperty()
+  netDisbursementAmount!: number;
+
+  @ApiProperty({ description: 'Backend policy snapshot used for this preview' })
+  platformFeeBreakdown!: {
+    policyVersion: number;
+    tierId: string;
+    percentageRate: number;
+    percentageAmount: number;
+    fixedAmount: number;
+    minFee: number | null;
+    maxFee: number | null;
+  };
+
+  @ApiProperty({ description: 'Immutable policy values used to determine the fee' })
+  platformFeeSnapshot!: {
+    policyVersion: number;
+    tierId: string;
+    percentageRate: number;
+    percentageAmount: number;
+    fixedAmount: number;
+    minFee: number | null;
+    maxFee: number | null;
+    platformFee: number;
+    grossPrincipal: number;
+    netDisbursementAmount: number;
+  };
+
+  @ApiProperty({ description: 'Expected repayments exclude the upfront platform fee' })
+  expectedTotalRepayment!: number;
+
+  @ApiProperty()
+  expectedInterest!: number;
+
   @ApiProperty({ description: 'All schedule fees calculated by Fineract' })
   totalFees!: number;
 
@@ -73,4 +110,7 @@ export class RepaymentPreviewResponse {
     description: 'Cryptographic hash representing the canonical schedule',
   })
   previewFingerprint!: string;
+
+  @ApiProperty({ required: false, description: 'Stateless variant accepted for application submission' })
+  statelessPreviewFingerprint?: string;
 }

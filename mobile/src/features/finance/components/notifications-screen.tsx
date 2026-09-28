@@ -232,6 +232,19 @@ function formatRelativeTime(dateString: string, locale: Locale, t: Translate): s
   return formatLocaleDate(date, locale);
 }
 
+function formatNotificationTitle(title?: string): string {
+  if (!title) return '';
+  const trimmed = title.trim();
+  if (
+    trimmed === 'Khoản vay đã được tự động phê duyệt' ||
+    trimmed === 'Khoản vay của bạn đã tự động được phê duyệt' ||
+    trimmed === 'Khoản vay đã tự động được phê duyệt'
+  ) {
+    return 'Khoản vay tự động duyệt';
+  }
+  return trimmed;
+}
+
 export function NotificationsScreen({ showBack = true }: { showBack?: boolean } = {}) {
   const theme = useTheme();
   const router = useRouter();
@@ -380,7 +393,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
                     { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
                   ]}
                 >
-                  {item.title}
+                  {formatNotificationTitle(item.title)}
                 </AppText>
                 {isUnread && (
                   <View

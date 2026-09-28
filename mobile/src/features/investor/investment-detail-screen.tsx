@@ -61,6 +61,11 @@ export function InvestmentDetailScreen() {
   const principalReturned = Number(investment?.principalReturned) || 0;
   const interestReceived = Number(investment?.interestReceived) || 0;
   const totalReceived = Number(investment?.totalReceived) || 0;
+  const refundedAmount = Number(investment?.refundedAmount) || 0;
+  const isRefundPending = investment?.status === 'REFUND_PENDING';
+  const isRefundReconciliation = investment?.status === 'REFUND_RECONCILIATION';
+  const isRefunded = investment?.status === 'REFUNDED';
+  const fundingExpired = investment?.loan?.cancellationReason === 'FUNDING_EXPIRED';
   const outstandingPrincipal = Number(investment?.outstandingPrincipal) || 0;
   const expectedInterest = Number(investment?.expectedInterest) || 0;
   const repayments = investment?.repayments ?? [];
@@ -165,7 +170,7 @@ export function InvestmentDetailScreen() {
               <View style={styles.activeStatusTag}>
                 <CheckCircle2 color="#10B981" size={11} />
                 <AppText style={styles.activeStatusText}>
-                  {investment.status}
+                  {isRefunded ? 'Đã hoàn tiền' : isRefundReconciliation ? 'Đang xử lý đối soát' : isRefundPending ? 'Đang hoàn tiền' : investment.status}
                 </AppText>
               </View>
             </View>
@@ -198,6 +203,43 @@ export function InvestmentDetailScreen() {
               </View>
             </View>
           </View>
+
+          {fundingExpired || isRefundPending || isRefundReconciliation || isRefunded ? (
+            <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+              <View style={styles.cardHeader}>
+                <View style={[styles.iconWrap, { backgroundColor: isRefundReconciliation ? '#F59E0B18' : '#10B98118' }]}>
+                  {isRefunded ? <CheckCircle2 color="#10B981" size={15} /> : <RefreshCw color={isRefundReconciliation ? '#F59E0B' : theme.primary} size={15} />}
+                </View>
+                <AppText style={[styles.cardTitle, { color: theme.foreground }]}>
+                  {fundingExpired ? 'Khoản vay không gọi đủ vốn' : isRefunded ? 'Đã hoàn tiền đầu tư' : isRefundReconciliation ? 'Đang xử lý đối soát' : 'Đang hoàn tiền'}
+                </AppText>
+              </View>
+              <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
+              {fundingExpired ? (
+                <AppText color="mutedForeground" style={styles.cashflowLabel}>
+                  Khoản vay hết thời hạn gọi vốn; tiền đầu tư được hoàn về tài khoản tiết kiệm của bạn.
+                </AppText>
+              ) : null}
+              <View style={styles.cashflowRow}>
+                <AppText color="mutedForeground" style={styles.cashflowLabel}>Số tiền hoàn</AppText>
+                <AppText style={[styles.cashflowVal, { color: isRefunded ? '#10B981' : theme.foreground, fontWeight: '700' }]}>
+                  {formatVnd(refundedAmount || (isRefundPending || isRefundReconciliation ? amount ?? 0 : 0), locale)}
+                </AppText>
+              </View>
+              {isRefunded && investment.refundedAt ? (
+                <View style={styles.cashflowRow}>
+                  <AppText color="mutedForeground" style={styles.cashflowLabel}>Ngày hoàn</AppText>
+                  <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{formatLocaleDate(investment.refundedAt, locale)}</AppText>
+                </View>
+              ) : null}
+              {investment.refundMovementId ? (
+                <View style={styles.cashflowRow}>
+                  <AppText color="mutedForeground" style={styles.cashflowLabel}>Mã giao dịch hoàn</AppText>
+                  <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>{investment.refundMovementId}</AppText>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
 
           <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>

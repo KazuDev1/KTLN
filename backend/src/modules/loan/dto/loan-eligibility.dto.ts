@@ -18,4 +18,40 @@ export class LoanEligibilityResponse {
     type: [String],
   })
   reasons!: string[];
+
+  @ApiProperty({ required: false })
+  creditScore?: number;
+
+  @ApiProperty({ required: false, nullable: true })
+  scoreBand?: string | null;
+
+  @ApiProperty({ required: false })
+  maxLoanAmount?: number;
+
+  @ApiProperty({ required: false })
+  totalBorrowingLimit?: number;
+
+  @ApiProperty({ required: false })
+  outstandingExposure?: number;
+
+  @ApiProperty({ required: false })
+  reservedExposure?: number;
+
+  @ApiProperty({ required: false })
+  usedExposure?: number;
+
+  @ApiProperty({ required: false })
+  availableBorrowingLimit?: number;
+
+  @ApiProperty({ required: false })
+  activeLoanCount?: number;
+
+  @ApiProperty({ required: false })
+  maxConcurrentLoans?: number;
+
+  @ApiProperty({ required: false })
+  canBorrow?: boolean;
+
+  @ApiProperty({ required: false, nullable: true })
+  blockedReason?: string | null;
 }

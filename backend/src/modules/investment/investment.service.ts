@@ -29,6 +29,7 @@ import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.s
 import { createHash, randomUUID } from 'crypto';
 import { generateCanonicalId } from '@common/utils/id-generator';
 import { assertValidInvestmentAmount } from './investment.policy';
+import { FundingLifecycleService } from '@modules/loan/funding-lifecycle.service';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -94,6 +95,7 @@ export class InvestmentService {
     @Optional()
     @InjectModel(SmartOtpCredential.name)
     private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
+    @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
@@ -255,7 +257,7 @@ export class InvestmentService {
     const loans = await this.loans
       .find({ id: { $in: investments.map((item) => item.loanId) } })
       .select(
-        'id referenceCode borrowerId amount fundedAmount outstandingPrincipal termMonths loanProductId annualInterestRate currency purpose status createdAt updatedAt acceptedInterestRatePerPeriod acceptedPlatformFee productInterestRateFrequencyType productAmortizationType productInterestType productRepaymentEvery productRepaymentFrequencyType expectedNumberOfRepayments actualDisbursementDate aiRiskScore aiRiskLevel aiProbabilityOfDefault aiRecommendation acceptedRepaymentPreview -_id',
+        'id referenceCode borrowerId amount fundedAmount fundingStartedAt fundingExpiresAt fundingDurationDays cancellationReason refundBatchId outstandingPrincipal termMonths loanProductId annualInterestRate currency purpose status createdAt updatedAt acceptedInterestRatePerPeriod acceptedPlatformFee productInterestRateFrequencyType productAmortizationType productInterestType productRepaymentEvery productRepaymentFrequencyType expectedNumberOfRepayments actualDisbursementDate aiRiskScore aiRiskLevel aiProbabilityOfDefault aiRecommendation acceptedRepaymentPreview -_id',
       )
       .exec();
     const borrowerIds = [...new Set(loans.map((loan) => loan.borrowerId))];
@@ -314,6 +316,7 @@ export class InvestmentService {
         (total, item) => total + this.money(item.amount),
         0,
       );
+      const refundedAmount = this.money(investment.refundedAmount);
       const loanAmount = this.money(loan?.amount);
       const expectedInterestTotal = this.money(
         loan?.acceptedRepaymentPreview?.totalInterest,
@@ -333,6 +336,11 @@ export class InvestmentService {
       return {
         acceptedAt: investment.acceptedAt,
         amount: investment.amount.toString(),
+        refundedAmount: this.money(investment.refundedAmount),
+        refundedAt: investment.refundedAt ?? null,
+        refundMovementId: investment.refundMovementId ?? null,
+        refundBatchId: investment.refundBatchId ?? null,
+        refundReason: investment.refundReason ?? null,
         contractStatus: investment.contractStatus ?? null,
         createdAt: investment.createdAt,
         disbursementDate,
@@ -348,10 +356,7 @@ export class InvestmentService {
         loanOfferVersion: investment.loanOfferVersion,
         loan,
         maturityDate,
-        outstandingPrincipal: Math.max(
-          0,
-          investedPrincipal - principalReturned,
-        ),
+        outstandingPrincipal: Math.max(0, investedPrincipal - principalReturned - refundedAmount),
         principalReturned,
         repayments: repaymentItems.map((item) => ({
           borrowerRepaymentId: item.borrowerRepaymentId,
@@ -370,7 +375,7 @@ export class InvestmentService {
         signatureMethod: investment.signatureMethod ?? null,
         signedAt: investment.signedAt,
         status: investment.status,
-        totalReceived,
+        totalReceived: totalReceived + refundedAmount,
         updatedAt: investment.updatedAt,
       };
     });
@@ -503,6 +508,11 @@ export class InvestmentService {
         message: 'Loan is not open for funding (must be FUNDING)',
       });
     }
+    if (!initialLoan.fundingExpiresAt || initialLoan.fundingExpiresAt <= new Date()) {
+      throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+        message: 'Loan funding deadline has passed or is not configured',
+      });
+    }
 
     // Bind the payment attempt to the exact borrower offer before any money
     // movement. The controller has already verified Smart OTP; this lookup
@@ -599,7 +609,7 @@ export class InvestmentService {
         });
       }
       if (
-        ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUNDED'].includes(
+        ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUND_PENDING', 'REFUND_RECONCILIATION', 'REFUNDED'].includes(
           existing.status,
         )
       ) {
@@ -693,6 +703,12 @@ export class InvestmentService {
           message: 'Loan is not open for funding (must be FUNDING)',
         });
       }
+      const reserveAt = new Date();
+      if (!loan.fundingExpiresAt || loan.fundingExpiresAt <= reserveAt) {
+        throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+          message: 'Loan funding deadline has passed',
+        });
+      }
 
       const amount = toDecimal128(input.amount);
       const fundedMinor = decimalToScaledInteger(
@@ -726,7 +742,7 @@ export class InvestmentService {
       }
 
       const updatedLoan = await this.loans.findOneAndUpdate(
-        this.buildFundingConcurrencyFilter(loan),
+        this.buildFundingConcurrencyFilter(loan, reserveAt),
         {
           $set: {
             reservedFundingAmount: scaledIntegerToDecimal(
@@ -752,6 +768,7 @@ export class InvestmentService {
         contractStatus: 'ACTIVE',
         fundingIdempotencyKey: idempotencyKey,
         fundingPath:
+          loan.platformFeePolicyVersion == null &&
           fundedMinor === 0n &&
           previousCommittedCount === 0 &&
           amountMinor === principalMinor &&
@@ -892,6 +909,9 @@ export class InvestmentService {
   }
 
   async refund(investmentId: string, actorUserId: string) {
+    if (this.fundingLifecycle) {
+      return this.fundingLifecycle.refundInvestment(investmentId, actorUserId);
+    }
     if (!this.financialMovements || !this.banking) {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
@@ -981,7 +1001,7 @@ export class InvestmentService {
       .exec();
     if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
     if (
-      ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUNDED'].includes(
+      ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUND_PENDING', 'REFUND_RECONCILIATION', 'REFUNDED'].includes(
         investment.status,
       )
     ) {
@@ -1293,7 +1313,7 @@ export class InvestmentService {
         throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED);
       }
       const updatedLoan = await this.loans.findOneAndUpdate(
-        this.buildFundingConcurrencyFilter(loan),
+        this.buildFundingConcurrencyFilter(loan, new Date()),
         {
           $set: {
             reservedFundingAmount: scaledIntegerToDecimal(
@@ -1595,13 +1615,18 @@ export class InvestmentService {
       .digest('hex');
   }
 
-  private buildFundingConcurrencyFilter(loan: Loan): Record<string, unknown> {
+  private buildFundingConcurrencyFilter(loan: Loan, reserveBefore?: Date): Record<string, unknown> {
     const reservedFundingAmount = loan.reservedFundingAmount || toDecimal128(0);
     const filter: Record<string, unknown> = {
       id: loan.id,
       fundedAmount: loan.fundedAmount,
       status: 'FUNDING',
     };
+
+    if (reserveBefore) {
+      if (!loan.fundingExpiresAt) return { ...filter, fundingExpiresAt: { $gt: reserveBefore } };
+      filter.fundingExpiresAt = { $gt: reserveBefore };
+    }
 
     if (decimalToScaledInteger(reservedFundingAmount) === 0n) {
       filter.$or = [

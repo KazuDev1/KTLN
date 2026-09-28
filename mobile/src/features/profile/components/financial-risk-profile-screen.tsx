@@ -265,8 +265,8 @@ export function FinancialRiskProfileScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
-        subtitle={t('riskProfile.subtitle')}
+        rightIcon={X}
+        onRightPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
         title={t('riskProfile.title')}
       />
 

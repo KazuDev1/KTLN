@@ -5,6 +5,18 @@ import { authenticatedRequest } from '@/services/api/authenticated-request';
 export type ApiLoanEligibility = {
   eligible: boolean;
   reasons: string[];
+  creditScore?: number;
+  scoreBand?: string | null;
+  maxLoanAmount?: number;
+  totalBorrowingLimit?: number;
+  outstandingExposure?: number;
+  reservedExposure?: number;
+  usedExposure?: number;
+  availableBorrowingLimit?: number;
+  activeLoanCount?: number;
+  maxConcurrentLoans?: number;
+  canBorrow?: boolean;
+  blockedReason?: string | null;
 };
 
 export type ApiBankAccount = {
@@ -318,6 +330,31 @@ export type ApiRepaymentPreview = {
   interestCalculationMethod?: string;
   totalInterest: number;
   platformFee: number;
+  grossPrincipal?: number;
+  netDisbursementAmount?: number;
+  expectedInterest?: number;
+  expectedTotalRepayment?: number;
+  platformFeeSnapshot?: {
+    policyVersion: number;
+    tierId: string;
+    percentageRate: number;
+    percentageAmount: number;
+    fixedAmount: number;
+    minFee: number | null;
+    maxFee: number | null;
+    platformFee: number;
+    grossPrincipal: number;
+    netDisbursementAmount: number;
+  };
+  platformFeeBreakdown?: {
+    policyVersion: number;
+    tierId: string;
+    percentageRate: number;
+    percentageAmount: number;
+    fixedAmount: number;
+    minFee: number | null;
+    maxFee: number | null;
+  };
   totalFees: number;
   totalCost: number;
   totalRepayment: number;
@@ -359,6 +396,10 @@ export type ApiLoan = {
   annualInterestRate: string;
   acceptedInterestRatePerPeriod?: number;
   acceptedPlatformFee?: string;
+  platformFeePolicyVersion?: number | null;
+  platformFeeTierId?: string | null;
+  grossPrincipal?: string | null;
+  netDisbursementAmount?: string | null;
   productInterestRateFrequencyType?: string | null;
   productAmortizationType?: string | null;
   productInterestType?: string | null;
@@ -378,6 +419,11 @@ export type ApiLoan = {
   updatedAt?: string;
   submittedAt?: string | null;
   approvedAt?: string;
+  fundingStartedAt?: string | null;
+  fundingExpiresAt?: string | null;
+  fundingDurationDays?: number;
+  cancellationReason?: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+  refundBatchId?: string | null;
   rejectedAt?: string | null;
   rejectionReason?: string | null;
   applicationSignatureStatus?: 'PENDING' | 'SIGNED';
@@ -404,6 +450,11 @@ export type ApiLoan = {
     totalPrincipal?: number;
     totalInterest?: number;
     platformFee?: number;
+    grossPrincipal?: number;
+    netDisbursementAmount?: number;
+    platformFeeSnapshot?: ApiRepaymentPreview['platformFeeSnapshot'];
+    platformFeeBreakdown?: ApiRepaymentPreview['platformFeeBreakdown'];
+    expectedTotalRepayment?: number;
     totalFees?: number;
     totalCost?: number;
     totalRepayment?: number;
@@ -460,6 +511,11 @@ export type ApiInvestment = {
   loanOfferHash?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  refundedAmount?: number;
+  refundedAt?: string | null;
+  refundMovementId?: string | null;
+  refundBatchId?: string | null;
+  refundReason?: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
 };
 
 export type ApiInvestorRepayment = {

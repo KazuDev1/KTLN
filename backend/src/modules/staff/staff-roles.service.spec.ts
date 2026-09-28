@@ -27,6 +27,8 @@ describe('StaffRolesService', () => {
     expect(admin?.permissions).toContain('SYSTEM_CONFIG_MANAGE');
     const employee = catalog.roles.find((role) => role.code === 'EMPLOYEE');
     expect(employee?.permissions).not.toContain('SYSTEM_CONFIG_MANAGE');
+    expect(employee?.permissions).toContain('FUNDING_REFUND_RETRY');
+    expect(employee?.permissions).not.toContain('INVESTMENT_REFUND');
     expect(catalog.permissions.length).toBeGreaterThan(0);
     expect(catalog.p2pRoles.map((role) => role.code)).toEqual([
       'BORROWER',

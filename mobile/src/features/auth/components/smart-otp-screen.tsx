@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Check, Copy, Lock, ShieldCheck, Smartphone, Zap } from 'lucide-react-native';
+import { Check, Copy, Lock, ShieldCheck, Smartphone, X, Zap } from 'lucide-react-native';
 
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppButton } from '@/components/ui/app-button';
@@ -236,8 +236,8 @@ export function SmartOtpScreen() {
       <View style={[styles.screen, { backgroundColor: theme.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
-          onBack={goBack}
-          subtitle="Bảo vệ giao dịch an toàn tuyệt đối"
+          rightIcon={X}
+          onRightPress={goBack}
           title="Smart OTP"
         />
         <SmartOtpSkeleton />
@@ -253,8 +253,8 @@ export function SmartOtpScreen() {
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
-        onBack={goBack}
-        subtitle="Xác thực giao dịch trực tiếp trên thiết bị"
+        rightIcon={X}
+        onRightPress={goBack}
         title="Smart OTP"
       />
 

@@ -13,6 +13,7 @@ export interface EnvironmentVariables {
   FINERACT_PROVIDER?: string;
   FINERACT_AUTH_MODE?: 'basic' | 'oauth';
   FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID?: string;
+  FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID?: string;
   FINERACT_SETTLEMENT_CLIENT_ID?: string;
   DEV_DEFAULT_SAVINGS_BALANCE?: string;
   FINERACT_PLATFORM_FEE_CHARGE_ID?: string;
@@ -86,6 +87,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const overdueChargeId = readOptionalString(config.FINERACT_OVERDUE_CHARGE_ID);
   const settlementSavingsAccountId = readOptionalString(
     config.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
+  );
+  const platformRevenueSavingsAccountId = readOptionalString(
+    config.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID,
+  );
+  const platformFeeChargeId = readOptionalString(
+    config.FINERACT_PLATFORM_FEE_CHARGE_ID,
   );
   const settlementClientId = readOptionalString(
     config.FINERACT_SETTLEMENT_CLIENT_ID,
@@ -281,11 +288,39 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
       'FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID is required when FINERACT_PROVIDER=fineract',
     );
   }
+  if (fineractProvider === 'fineract' && !platformRevenueSavingsAccountId) {
+    errors.push(
+      'FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID is required when FINERACT_PROVIDER=fineract',
+    );
+  }
+  if (fineractProvider === 'fineract' && !platformFeeChargeId) {
+    errors.push(
+      'FINERACT_PLATFORM_FEE_CHARGE_ID is required when FINERACT_PROVIDER=fineract',
+    );
+  }
   if (
     settlementSavingsAccountId !== undefined &&
     !/^\d+$/.test(settlementSavingsAccountId)
   ) {
     errors.push('FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID must be numeric');
+  }
+  if (
+    platformRevenueSavingsAccountId !== undefined &&
+    !/^\d+$/.test(platformRevenueSavingsAccountId)
+  ) {
+    errors.push('FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID must be numeric');
+  }
+  if (
+    settlementSavingsAccountId &&
+    platformRevenueSavingsAccountId &&
+    settlementSavingsAccountId === platformRevenueSavingsAccountId
+  ) {
+    errors.push(
+      'FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID must differ from FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID',
+    );
+  }
+  if (platformFeeChargeId !== undefined && !/^\d+$/.test(platformFeeChargeId)) {
+    errors.push('FINERACT_PLATFORM_FEE_CHARGE_ID must be numeric');
   }
   if (settlementClientId !== undefined && !/^\d+$/.test(settlementClientId)) {
     errors.push('FINERACT_SETTLEMENT_CLIENT_ID must be numeric');
@@ -463,10 +498,12 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     FINERACT_PROVIDER: fineractProvider,
     FINERACT_AUTH_MODE: fineractAuthMode as EnvironmentVariables['FINERACT_AUTH_MODE'],
     FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID: settlementSavingsAccountId,
+    FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID:
+      platformRevenueSavingsAccountId,
     FINERACT_SETTLEMENT_CLIENT_ID: settlementClientId,
     DEV_DEFAULT_SAVINGS_BALANCE: devDefaultSavingsBalance,
     FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(
-      config.FINERACT_PLATFORM_FEE_CHARGE_ID,
+      platformFeeChargeId,
     ),
     FINERACT_OVERDUE_CHARGE_ID: overdueChargeId,
     FINERACT_PLATFORM_FEE_RATE: readOptionalString(

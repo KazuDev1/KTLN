@@ -19,6 +19,9 @@ export const SETTINGS_SECTIONS = [
   'loan-risk',
   'disbursement',
   'overdue',
+  'credit-score-limits',
+  'platform-fee-policy',
+  'funding',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -30,6 +33,8 @@ export const DEFAULT_ASSISTED_REVIEW_THRESHOLD: number | null = null;
 export const DEFAULT_MAX_AUTO_APPROVAL_AMOUNT: number | null = null;
 /** Operational default; this is not the AI credit-approval threshold. */
 export const DEFAULT_AUTO_DISBURSEMENT_ENABLED = true;
+export const DEFAULT_FUNDING_DURATION_DAYS = 30;
+export const DEFAULT_ALLOW_FUNDING_EXTENSION = true;
 export { DEFAULT_AUTO_DISBURSEMENT_THRESHOLD } from '@modules/loan/loan-disbursement.policy';
 
 @Schema({

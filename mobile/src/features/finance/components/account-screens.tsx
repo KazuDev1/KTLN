@@ -26,6 +26,7 @@ import {
   UserRoundPen,
   Users,
   WalletCards,
+  X,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -1495,8 +1496,8 @@ export function SecurityScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-        subtitle={t('settings.security.subtitle')}
+        rightIcon={X}
+        onRightPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
         title={t('settings.security.title')}
       />
 
@@ -1805,8 +1806,8 @@ export function ChangePasswordScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
-        subtitle={t('settings.security.changePassword.headerSubtitle')}
+        rightIcon={X}
+        onRightPress={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
         title={t('settings.security.changePassword.title')}
       />
 
@@ -1947,8 +1948,8 @@ export function TransactionPinScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
-        subtitle={t('settings.security.transactionPin.headerSubtitle')}
+        rightIcon={X}
+        onRightPress={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
         title={t('settings.security.transactionPin.title')}
       />
 

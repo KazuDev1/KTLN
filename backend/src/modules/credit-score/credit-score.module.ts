@@ -12,12 +12,17 @@ import {
   CreditScoreHistory,
   CreditScoreHistorySchema,
 } from './schemas/credit-score-history.schema';
+import {
+  SystemSetting,
+  SystemSettingSchema,
+} from '@modules/system-settings/schemas/system-setting.schema';
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Loan.name, schema: LoanSchema },
       { name: CreditScoreHistory.name, schema: CreditScoreHistorySchema },
+      { name: SystemSetting.name, schema: SystemSettingSchema },
     ]),
   ],
   controllers: [CreditScoreController],

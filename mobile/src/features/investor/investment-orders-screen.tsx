@@ -78,6 +78,20 @@ function statusDisplay(status: string, t: Translate) {
         bg: '#6B728015',
         border: '#6B728035',
       };
+    case 'REFUND_PENDING':
+      return {
+        color: '#F59E0B',
+        label: t('ui.investor.refundPending'),
+        bg: '#F59E0B15',
+        border: '#F59E0B35',
+      };
+    case 'REFUND_RECONCILIATION':
+      return {
+        color: '#F59E0B',
+        label: t('ui.investor.refundReconciliation'),
+        bg: '#F59E0B15',
+        border: '#F59E0B35',
+      };
     case 'FAILED':
       return {
         color: '#EF4444',

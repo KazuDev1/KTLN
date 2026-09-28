@@ -22,6 +22,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Wallet,
+  X,
   Zap,
 } from 'lucide-react-native';
 
@@ -194,7 +195,8 @@ export function RepaymentScheduleScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Đang tải dữ liệu từ Core Banking..."
           title="Lịch trả nợ"
         />
@@ -214,7 +216,8 @@ export function RepaymentScheduleScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Gặp sự cố kết nối"
           title="Lịch trả nợ"
         />
@@ -263,10 +266,8 @@ export function RepaymentScheduleScreen() {
       <StatusBar style="light" />
 
       <GradientHeader
-        onBack={handleBack}
-        onRightPress={onRefresh}
-        rightIcon={RefreshCw}
-        subtitle={`Mã ${loanCode} • Lịch Fineract chính thức`}
+        rightIcon={X}
+        onRightPress={handleBack}
         title="Lịch trả nợ"
       />
 

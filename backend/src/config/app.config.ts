@@ -57,6 +57,9 @@ export const integrationsConfig = registerAs('integrations', () => ({
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
   fineractAuthMode: process.env.FINERACT_AUTH_MODE ?? 'basic',
   fineractOverdueChargeId: process.env.FINERACT_OVERDUE_CHARGE_ID,
+  fineractPlatformFeeChargeId: process.env.FINERACT_PLATFORM_FEE_CHARGE_ID,
+  fineractPlatformRevenueSavingsAccountId:
+    process.env.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID,
   fineractSettlementClientId: process.env.FINERACT_SETTLEMENT_CLIENT_ID,
   fineractSettlementSavingsAccountId:
     process.env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,

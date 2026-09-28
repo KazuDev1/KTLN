@@ -10,7 +10,6 @@ import {
   FineractClientApi,
   FineractCharge,
   FineractLoanProduct,
-  FineractLoanProductCharge,
   FineractLoanCharge,
   FineractLoanSchedule,
   FineractLoanTransaction,
@@ -1071,60 +1070,7 @@ export class FineractHttpClient implements FineractClientApi {
     if (!response.ok)
       throw this.unavailable('Không thể tải Fineract loan products');
     const products = (await response.json()) as FineractLoanProduct[];
-    const configuredChargeId = Number(
-      this.config.get<string>('FINERACT_PLATFORM_FEE_CHARGE_ID'),
-    );
-    const configuredChargeRateValue = this.config.get<string>(
-      'FINERACT_PLATFORM_FEE_RATE',
-    );
-    const configuredChargeRate = configuredChargeRateValue?.trim()
-      ? Number(configuredChargeRateValue)
-      : 1;
-    const fallbackCharge = (
-      product: FineractLoanProduct,
-    ): FineractLoanProductCharge => ({
-      id: configuredChargeId,
-      name:
-        this.config.get<string>('FINERACT_PLATFORM_FEE_NAME') ??
-        'P2P Platform Service Fee',
-      amount: configuredChargeRate,
-      currency: { code: product.currency?.code },
-      penalty: false,
-      chargeTimeType: {
-        id: 1,
-        code: 'chargeTimeType.disbursement',
-        value: 'Disbursement',
-      },
-      chargeCalculationType: {
-        id: 2,
-        code: 'chargeCalculationType.percent.of.amount',
-        value: 'Percentage of amount',
-      },
-      chargePaymentMode: {
-        id: 0,
-        code: 'chargepaymentmode.regular',
-        value: 'Regular',
-      },
-    });
-    return products
-      .filter((product) => product.status === 'loanProduct.active')
-      .map((product) => {
-        const hasPlatformFee = (product.charges ?? []).some((charge) =>
-          charge.name?.toLowerCase().includes('platform service fee'),
-        );
-        if (
-          !hasPlatformFee &&
-          Number.isInteger(configuredChargeId) &&
-          configuredChargeId > 0 &&
-          /^P2P[A-Z]+$/.test(product.shortName)
-        ) {
-          return {
-            ...product,
-            charges: [...(product.charges ?? []), fallbackCharge(product)],
-          };
-        }
-        return product;
-      });
+    return products.filter((product) => product.status === 'loanProduct.active');
   }
 
   async listCharges(): Promise<FineractCharge[]> {

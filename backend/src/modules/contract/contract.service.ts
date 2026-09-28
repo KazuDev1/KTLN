@@ -63,10 +63,16 @@ type ApplicationContractResponse = {
 
 type ContractTerms = {
   amount: number;
+  grossPrincipal: number;
+  netDisbursementAmount: number;
   annualInterestRate: number;
   currency: string;
   expectedDisbursementDate: string | null;
   platformFee: number;
+  platformFeeSnapshot: Record<string, unknown>;
+  platformFeeBreakdown: Record<string, unknown>;
+  totalFees: number;
+  totalCost: number;
   previewFingerprint: string;
   purpose: string;
   repaymentSchedule: Array<{
@@ -1734,10 +1740,14 @@ export class ContractService {
       },
       repaymentSummary: {
         principal: amount,
+        grossPrincipal: Number(terms.grossPrincipal ?? amount),
+        netDisbursementAmount: Number(
+          terms.netDisbursementAmount ?? amount - platformFee,
+        ),
         totalInterest,
         platformFee,
-        totalFees: platformFee,
-        totalCost: totalInterest + platformFee,
+        totalFees: Number(terms.totalFees ?? platformFee),
+        totalCost: Number(terms.totalCost ?? totalInterest + platformFee),
         totalRepayment,
       },
       repaymentSchedule: schedule.map(
@@ -1864,10 +1874,14 @@ export class ContractService {
       },
       repaymentSummary: {
         principal: amount,
+        grossPrincipal: Number(terms.grossPrincipal ?? amount),
+        netDisbursementAmount: Number(
+          terms.netDisbursementAmount ?? amount - platformFee,
+        ),
         totalInterest,
         platformFee,
-        totalFees: platformFee,
-        totalCost: totalInterest + platformFee,
+        totalFees: Number(terms.totalFees ?? platformFee),
+        totalCost: Number(terms.totalCost ?? totalInterest + platformFee),
         totalRepayment: Number(
           terms.totalRepayment ?? amount + totalInterest + platformFee,
         ),
@@ -1989,9 +2003,17 @@ export class ContractService {
     const terms: ContractTerms = {
       amount: decimalToSafeNumber(loan.amount),
       annualInterestRate: decimalToSafeNumber(loan.annualInterestRate),
+      grossPrincipal: Number(data.grossPrincipal ?? loan.amount.toString()),
+      netDisbursementAmount: Number(
+        data.netDisbursementAmount ?? decimalToSafeNumber(loan.amount) - Number(data.platformFee ?? 0),
+      ),
       currency: String(data.currency ?? loan.currency ?? 'VND'),
       expectedDisbursementDate: iso(loan.expectedDisbursementDate),
       platformFee: Number(data.platformFee ?? 0),
+      platformFeeSnapshot: (data.platformFeeSnapshot ?? {}) as Record<string, unknown>,
+      platformFeeBreakdown: (data.platformFeeBreakdown ?? {}) as Record<string, unknown>,
+      totalFees: Number(data.totalFees ?? data.platformFee ?? 0),
+      totalCost: Number(data.totalCost ?? Number(data.totalInterest ?? 0) + Number(data.platformFee ?? 0)),
       previewFingerprint: String(data.previewFingerprint ?? ''),
       purpose: loan.purpose ?? '',
       repaymentSchedule: installments.map((item, index) => {
@@ -2041,12 +2063,12 @@ export class ContractService {
       },
       repaymentSummary: {
         principal: terms.amount,
+        grossPrincipal: terms.grossPrincipal,
+        netDisbursementAmount: terms.netDisbursementAmount,
         totalInterest: terms.totalInterest,
         platformFee: terms.platformFee,
-        totalFees: Number(data.totalFees ?? terms.platformFee),
-        totalCost: Number(
-          data.totalCost ?? terms.totalInterest + terms.platformFee,
-        ),
+        totalFees: terms.totalFees,
+        totalCost: terms.totalCost,
         totalRepayment: terms.totalRepayment,
       },
       repaymentSchedule: terms.repaymentSchedule.map((row) => ({

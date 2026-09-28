@@ -25,6 +25,7 @@ import { BorrowerCreditHistoryDerivationService } from './borrower-credit-histor
 import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
+import { PlatformFeeSettlementService } from './platform-fee-settlement.service';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -42,6 +43,7 @@ describe('LoanService', () => {
   let staffUserModel: any;
   let bankingService: any;
   let financialMovementsService: any;
+  let platformFeeSettlementService: any;
 
   beforeEach(async () => {
     userModel = {
@@ -91,6 +93,9 @@ describe('LoanService', () => {
     financialMovementsService = {
       createPending: jest.fn().mockResolvedValue({ id: 'movement-1' }),
       execute: jest.fn().mockResolvedValue({ completed: true }),
+    };
+    platformFeeSettlementService = {
+      settle: jest.fn().mockResolvedValue(undefined),
     };
 
     loanModel = {
@@ -211,6 +216,10 @@ describe('LoanService', () => {
         {
           provide: FinancialMovementService,
           useValue: financialMovementsService,
+        },
+        {
+          provide: PlatformFeeSettlementService,
+          useValue: platformFeeSettlementService,
         },
       ],
     }).compile();
@@ -1027,6 +1036,20 @@ describe('LoanService', () => {
         .mockResolvedValue({
           previewFingerprint: 'CANONICAL_FINGERPRINT',
           platformFee: 0,
+          grossPrincipal: 150000,
+          netDisbursementAmount: 150000,
+          platformFeeSnapshot: {
+            policyVersion: 1,
+            tierId: 'test-tier',
+            percentageRate: 0,
+            percentageAmount: 0,
+            fixedAmount: 0,
+            minFee: null,
+            maxFee: null,
+            platformFee: 0,
+            grossPrincipal: 150000,
+            netDisbursementAmount: 150000,
+          },
           totalInterest: 0,
           totalRepayment: 150000,
           installments: [],
@@ -1376,6 +1399,18 @@ describe('LoanService', () => {
             amount: 10000000,
             annualInterestRate: 1.5,
             termMonths: 6,
+            platformFeeSnapshot: {
+              policyVersion: 5,
+              tierId: 'signed-tier-v5',
+              percentageRate: 0.02,
+              percentageAmount: 200_000,
+              fixedAmount: 50_000,
+              minFee: null,
+              maxFee: null,
+              platformFee: 250_000,
+              grossPrincipal: 10_000_000,
+              netDisbursementAmount: 9_750_000,
+            },
           },
           version: 1,
         }),
@@ -1431,11 +1466,17 @@ describe('LoanService', () => {
     });
 
     it('should submit a valid draft successfully', async () => {
+      const currentPolicy = { quote: jest.fn().mockResolvedValue({ platformFee: 500_000 }) };
+      (service as any).platformFeePolicy = currentPolicy;
       const result = await service.submitLoan('user-1', 'draft-1', {
         previewFingerprint: 'MOCK_FINGERPRINT',
       });
       expect(result.status).toBe('SUBMITTED');
       expect(loanModel.findOneAndUpdate).toHaveBeenCalled();
+      expect(currentPolicy.quote).not.toHaveBeenCalled();
+      const submissionUpdate = loanModel.findOneAndUpdate.mock.calls[0][1].$set;
+      expect(submissionUpdate.acceptedPlatformFee.toString()).toBe('250000.0000');
+      expect(submissionUpdate.netDisbursementAmount.toString()).toBe('9750000.0000');
     });
 
     it('rejects an unsigned draft before schedule recalculation or AI scoring', async () => {
@@ -2250,6 +2291,21 @@ describe('LoanService', () => {
       expect(res).toHaveLength(1);
     });
 
+    it('keeps old funding snapshots after a policy change and applies the new policy to new loans', async () => {
+      const policyLookup = jest.fn()
+        .mockResolvedValueOnce({ fundingDurationDays: 30 })
+        .mockResolvedValueOnce({ fundingDurationDays: 45 });
+      (service as any).systemSettings = { getFundingPolicy: policyLookup };
+      const originalStart = new Date('2026-01-01T00:00:00.000Z');
+      const existingLoanSnapshot = await (service as any).fundingSnapshotFields(originalStart);
+      const existingDeadline = existingLoanSnapshot.fundingExpiresAt.getTime();
+      const newLoanSnapshot = await (service as any).fundingSnapshotFields(new Date('2026-02-01T00:00:00.000Z'));
+      expect(existingLoanSnapshot.fundingDurationDays).toBe(30);
+      expect(existingLoanSnapshot.fundingExpiresAt.getTime()).toBe(existingDeadline);
+      expect(newLoanSnapshot.fundingDurationDays).toBe(45);
+      expect(newLoanSnapshot.fundingExpiresAt.getTime() - newLoanSnapshot.fundingStartedAt.getTime()).toBe(45 * 24 * 60 * 60 * 1000);
+    });
+
     it('2. approveLoan successfully transitions status directly to FUNDING', async () => {
       loanModel.findOne.mockReturnValueOnce({
         exec: jest.fn().mockResolvedValue({
@@ -2283,6 +2339,10 @@ describe('LoanService', () => {
         { returnDocument: 'after' },
       );
       expect(res.status).toBe('FUNDING');
+      const fundingSnapshot = loanModel.findOneAndUpdate.mock.calls[0][1].$set;
+      expect(fundingSnapshot.fundingDurationDays).toBe(30);
+      expect(fundingSnapshot.fundingStartedAt).toBeInstanceOf(Date);
+      expect(fundingSnapshot.fundingExpiresAt.getTime() - fundingSnapshot.fundingStartedAt.getTime()).toBe(30 * 24 * 60 * 60 * 1000);
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
       expect(fineractService.disburseLoan).not.toHaveBeenCalled();
     });
@@ -2637,7 +2697,13 @@ describe('LoanService', () => {
       expect(result.status).toBe('FUNDING');
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         { id: publicLoanId, status: 'APPROVED' },
-        { $set: { status: 'FUNDING', fundedAmount: toDecimal128(0) } },
+        { $set: expect.objectContaining({
+          status: 'FUNDING',
+          fundedAmount: toDecimal128(0),
+          fundingDurationDays: 30,
+          fundingStartedAt: expect.any(Date),
+          fundingExpiresAt: expect.any(Date),
+        }) },
         { returnDocument: 'after' },
       );
       expect(auditLogsModel.create).toHaveBeenCalledWith({
@@ -2775,7 +2841,7 @@ describe('LoanService', () => {
       ).toBe(42);
     });
 
-    it('uses Fineract fee fields once in preview totals and fingerprint', async () => {
+    it('calculates platform fee from policy and keeps it outside scheduled repayments', async () => {
       loanModel.findOne.mockResolvedValue({
         id: 'fee-preview',
         borrowerId: 'user-1',
@@ -2821,14 +2887,13 @@ describe('LoanService', () => {
       const preview = await service.previewRepayment('user-1', 'fee-preview');
       const request = fineractService.calculateLoanSchedule.mock.calls[0][0];
 
-      expect(request.charges).toEqual([
-        expect.objectContaining({ chargeId: 7, amount: 1 }),
-      ]);
-      expect(preview.platformFee).toBe(100_000);
-      expect(preview.totalFees).toBe(100_000);
-      expect(preview.totalCost).toBe(1_100_000);
+      expect(request.charges ?? []).toEqual([]);
+      expect(preview.platformFee).toBe(120_000);
+      expect(preview.netDisbursementAmount).toBe(9_880_000);
+      expect(preview.totalFees).toBe(220_000);
+      expect(preview.totalCost).toBe(1_220_000);
       expect(preview.totalRepayment).toBe(11_100_000);
-      expect(preview.totalRepayment).not.toBe(11_200_000);
+      expect(preview.totalRepayment).not.toBe(11_220_000);
 
       fineractService.calculateLoanSchedule.mockResolvedValue({
         totalPrincipalExpected: 10_000_000,
@@ -2885,6 +2950,7 @@ describe('LoanService', () => {
         'user-1',
         'canonical-schedule',
       );
+      loan.acceptedRepaymentPreview = preview;
 
       loan.applicationSignatureStatus = 'SIGNED';
       loan.currentApplicationContractId = 'application-contract-v1';
@@ -2898,6 +2964,7 @@ describe('LoanService', () => {
             amount: 10_000_000,
             annualInterestRate: 18,
             termMonths: 12,
+            platformFeeSnapshot: preview.platformFeeSnapshot,
           },
           version: 1,
         }),
@@ -3055,6 +3122,29 @@ describe('LoanService', () => {
       await service.provisionFineractLoan(loanId);
       const createPayload = fineractService.createLoan.mock.calls[0][0];
       expect(createPayload.principal).toBe(5000000);
+    });
+
+    it('attaches the signed backend fee to Fineract as an exact flat disbursement charge', async () => {
+      mockLoan.acceptedPlatformFee = toDecimal128(1_500_000);
+      mockLoan.platformFeePolicyVersion = 4;
+      mockProduct.charges = [{
+        id: 1,
+        name: 'P2P Platform Service Fee',
+        amount: 1,
+        chargeTimeType: { id: 1 },
+        chargeCalculationType: { id: 2 },
+        chargePaymentMode: { id: 0 },
+        penalty: false,
+      }];
+      await service.provisionFineractLoan(loanId);
+      expect(fineractService.createLoan.mock.calls[0][0].charges).toContainEqual({
+        chargeId: 1,
+        amount: 1_500_000,
+        chargeTimeType: 1,
+        chargeCalculationType: 1,
+        chargePaymentMode: 0,
+        externalId: 'PLATFORM_FEE:loan-1:CHARGE',
+      });
     });
 
     it('11. current Product change does not silently change payload (rejects instead)', async () => {

@@ -736,10 +736,30 @@ export function LoanPreviewScreen() {
               <View style={styles.detailRowsWrapper}>
                 <View style={styles.flatRow}>
                   <AppText color="mutedForeground" style={styles.rowLabelText}>
-                    Tiền gốc giải ngân
+                    Khoản vay (gốc)
                   </AppText>
                   <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
                     {formatVnd(preview.principal, locale)}
+                  </AppText>
+                </View>
+                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                <View style={styles.flatRow}>
+                  <AppText color="mutedForeground" style={styles.rowLabelText}>
+                    Phí nền tảng (thu một lần khi giải ngân)
+                  </AppText>
+                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
+                    {formatVnd(preview.platformFee ?? 0, locale)}
+                  </AppText>
+                </View>
+                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                <View style={styles.flatRow}>
+                  <AppText color="mutedForeground" style={styles.rowLabelText}>
+                    Bạn thực nhận
+                  </AppText>
+                  <AppText style={[styles.rowValueText, { color: '#059669', fontWeight: '700' }]}>
+                    {formatVnd(preview.netDisbursementAmount ?? (preview.principal - preview.platformFee), locale)}
                   </AppText>
                 </View>
                 <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
@@ -750,16 +770,6 @@ export function LoanPreviewScreen() {
                   </AppText>
                   <AppText style={[styles.rowValueText, { color: '#D97706', fontWeight: '700' }]}>
                     {formatVnd(preview.totalInterest, locale)}
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.flatRow}>
-                  <AppText color="mutedForeground" style={styles.rowLabelText}>
-                    {t('finance.loanPreview.platformServiceFee')}
-                  </AppText>
-                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
-                    {formatVnd(preview.platformFee ?? 0, locale)}
                   </AppText>
                 </View>
                 <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
@@ -781,11 +791,11 @@ export function LoanPreviewScreen() {
                       {t('finance.loanPreview.estimatedTotalRepayment')}
                     </AppText>
                     <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
-                      Gồm cả gốc, lãi và phí dịch vụ
+                      Gồm gốc, lãi và phí theo kỳ; không gồm phí nền tảng đã thu lúc giải ngân
                     </AppText>
                   </View>
                   <AppText style={[styles.rowValueHighlight, { color: theme.primary }]}>
-                    {formatVnd(preview.totalRepayment, locale)}
+                    {formatVnd(preview.expectedTotalRepayment ?? preview.totalRepayment, locale)}
                   </AppText>
                 </View>
               </View>

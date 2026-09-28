@@ -16,6 +16,7 @@ import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { createLogger } from '@common/logger';
 import { StaffFinancialActionDto } from '@common/dto/staff-financial-action.dto';
 import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
+import { FundingLifecycleService } from '@modules/loan/funding-lifecycle.service';
 
 @ApiBearerAuth()
 @ApiTags('Staff Investments')
@@ -27,6 +28,7 @@ export class InvestmentStaffController {
 
   constructor(
     private readonly service: InvestmentService,
+    private readonly fundingLifecycle: FundingLifecycleService,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
   ) {}
 
@@ -73,6 +75,16 @@ export class InvestmentStaffController {
       input.reason,
       () => this.service.refund(investmentId, user.id),
     );
+  }
+
+  @Post('refund-batches/:batchId/retry')
+  @Permissions(Permission.FUNDING_REFUND_RETRY)
+  @SecurityRateLimit({ identifiers: ['user', 'param.batchId'], key: 'staff-refund-batch-retry', limit: 6, ttlSeconds: 300 })
+  retryRefundBatch(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('batchId') batchId: string,
+  ) {
+    return this.fundingLifecycle.retryRefundBatch(batchId, user.id);
   }
 
   @Post(':investmentId/retry-funding')

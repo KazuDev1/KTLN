@@ -3,6 +3,7 @@ import { AppException } from '@common/exceptions/app.exception';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { SystemSetting } from './schemas/system-setting.schema';
 import { SystemSettingsService } from './system-settings.service';
+import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
 
 function query<T>(value: T) {
   return { exec: jest.fn().mockResolvedValue(value) };
@@ -38,6 +39,37 @@ describe('SystemSettingsService', () => {
     const { service } = buildService();
     const result = await service.getSection('general');
     expect(result).toMatchObject({ section: 'general', value: {} });
+  });
+
+  it('defaults funding duration to 30 days and permits configured extension policy', async () => {
+    const { service, findOneAndUpdate } = buildService();
+    await expect(service.getFundingPolicy()).resolves.toEqual({
+      fundingDurationDays: 30,
+      allowFundingExtension: true,
+    });
+    await service.saveSection(
+      'funding',
+      { fundingDurationDays: 45, allowFundingExtension: false },
+      'admin-1',
+    );
+    expect(findOneAndUpdate).toHaveBeenLastCalledWith(
+      { section: 'funding' },
+      { $set: { value: { fundingDurationDays: 45, allowFundingExtension: false }, updatedBy: 'admin-1' } },
+      expect.objectContaining({ returnDocument: 'after', upsert: true }),
+    );
+  });
+
+  it.each([0, -1, 1.5, 366, 'bad'])('rejects invalid funding duration %p', async (days) => {
+    const { service } = buildService();
+    await expect(
+      service.saveSection('funding', { fundingDurationDays: days }, 'admin-1'),
+    ).rejects.toBeInstanceOf(AppException);
+  });
+
+  it('returns default borrower credit limits for all current score bands', async () => {
+    const { service } = buildService();
+    const result = await service.getSection('credit-score-limits');
+    expect((result.value as any).bands).toEqual(P2P_CREDIT_BANDS);
   });
 
   it('returns the default auto-approval threshold for a new loan-risk section', async () => {
@@ -157,6 +189,29 @@ describe('SystemSettingsService', () => {
         { autoDisbursementThreshold: 0 },
         'staff-1',
       ),
+    ).rejects.toBeInstanceOf(AppException);
+  });
+
+  it('rejects overlapping credit score bands', async () => {
+    const { service } = buildService();
+    const bands = P2P_CREDIT_BANDS.map((band) => ({ ...band }));
+    bands[1].minimumScore = bands[0].maximumScore;
+    await expect(
+      service.saveSection('credit-score-limits', { bands }, 'staff-1'),
+    ).rejects.toBeInstanceOf(AppException);
+  });
+
+  it('rejects negative total exposure or concurrent loan count', async () => {
+    const { service } = buildService();
+    const bands = P2P_CREDIT_BANDS.map((band) => ({ ...band }));
+    bands[1].totalBorrowingLimit = -1;
+    await expect(
+      service.saveSection('credit-score-limits', { bands }, 'staff-1'),
+    ).rejects.toBeInstanceOf(AppException);
+    bands[1].totalBorrowingLimit = 10_000_000;
+    bands[1].maxConcurrentLoans = -1;
+    await expect(
+      service.saveSection('credit-score-limits', { bands }, 'staff-1'),
     ).rejects.toBeInstanceOf(AppException);
   });
 });

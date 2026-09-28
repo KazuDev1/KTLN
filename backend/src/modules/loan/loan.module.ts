@@ -58,6 +58,17 @@ import { LoanServicingSyncService } from './loan-servicing-sync.service';
 import { CreditScoringRecoveryService } from './credit-scoring-recovery.service';
 import { OverdueLedger, OverdueLedgerSchema } from './schemas/overdue-ledger.schema';
 import { OverdueServicingService } from './overdue-servicing.service';
+import {
+  BorrowerCreditExposure,
+  BorrowerCreditExposureSchema,
+} from './schemas/borrower-credit-exposure.schema';
+import { BorrowingCapacityService } from './borrowing-capacity.service';
+import { PlatformFeeTransaction, PlatformFeeTransactionSchema } from './schemas/platform-fee-transaction.schema';
+import { PlatformFeePolicyService } from './platform-fee-policy.service';
+import { PlatformFeeSettlementService } from './platform-fee-settlement.service';
+import { FundingLifecycleService } from './funding-lifecycle.service';
+import { RefundBatch, RefundBatchSchema } from '@modules/investment/schemas/refund-batch.schema';
+import { RefundItem, RefundItemSchema } from '@modules/investment/schemas/refund-item.schema';
 
 @Module({
   controllers: [
@@ -66,7 +77,7 @@ import { OverdueServicingService } from './overdue-servicing.service';
     LoanSupportingDocumentController,
     StaffLoanSupportingDocumentController,
   ],
-  exports: [LoanService, ReducingBalanceService],
+  exports: [LoanService, ReducingBalanceService, BorrowingCapacityService, FundingLifecycleService],
   imports: [
     AuthModule,
     BankingModule,
@@ -81,7 +92,14 @@ import { OverdueServicingService } from './overdue-servicing.service';
     EkycModule,
     MongooseModule.forFeature([
       { name: Loan.name, schema: LoanSchema },
+      {
+        name: BorrowerCreditExposure.name,
+        schema: BorrowerCreditExposureSchema,
+      },
       { name: OverdueLedger.name, schema: OverdueLedgerSchema },
+      { name: PlatformFeeTransaction.name, schema: PlatformFeeTransactionSchema },
+      { name: RefundBatch.name, schema: RefundBatchSchema },
+      { name: RefundItem.name, schema: RefundItemSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
@@ -97,6 +115,10 @@ import { OverdueServicingService } from './overdue-servicing.service';
   ],
   providers: [
     LoanService,
+    BorrowingCapacityService,
+    PlatformFeePolicyService,
+    PlatformFeeSettlementService,
+    FundingLifecycleService,
     LoanServicingSyncService,
     OverdueServicingService,
     CreditScoringRecoveryService,

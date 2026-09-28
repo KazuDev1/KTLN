@@ -25,6 +25,10 @@ export interface AppHeaderProps {
   onBack?: () => void;
   /** Optional icon component to display on the right */
   rightIcon?: any;
+  /** Optional icon color to display on the right */
+  rightIconColor?: string;
+  /** Optional icon size to display on the right */
+  rightIconSize?: number;
   /** Callback when right icon is pressed */
   onRightPress?: () => void;
   /** Optional custom right-hand action node */
@@ -42,6 +46,8 @@ export function AppHeader({
   subtitle,
   onBack,
   rightIcon: RightIcon,
+  rightIconColor,
+  rightIconSize,
   onRightPress,
   rightAction,
   isAbsolute = false,
@@ -136,7 +142,7 @@ export function AppHeader({
               },
             ]}
           >
-            <RightIcon color={isDark ? '#9CA3AF' : '#4B5563'} size={16} />
+            <RightIcon color={rightIconColor || theme.foreground} size={rightIconSize ?? 18} />
           </Pressable>
         ) : null}
       </View>

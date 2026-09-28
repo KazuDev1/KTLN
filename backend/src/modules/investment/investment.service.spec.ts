@@ -184,6 +184,7 @@ describe('InvestmentService', () => {
         _id: loanId,
         borrowerId: borrowerId,
         status: 'FUNDING',
+        fundingExpiresAt: new Date(Date.now() + 86_400_000),
         amount: toDecimal128(1000000),
         fundedAmount: toDecimal128(0),
       });
@@ -202,6 +203,40 @@ describe('InvestmentService', () => {
       ).rejects.toThrow(AppException);
     });
 
+    it('rejects an investment at an expired funding deadline before reserving or moving money', async () => {
+      loanModel.exec.mockResolvedValueOnce({
+        id: loanId,
+        borrowerId,
+        status: 'FUNDING',
+        fundingExpiresAt: new Date(Date.now() - 1),
+        amount: toDecimal128(1_000_000),
+        fundedAmount: toDecimal128(0),
+      });
+      await expect(service.create(investorId, loanId, {
+        amount: 100_000,
+        smartOtp: '123456',
+        transactionPin: '123456',
+      })).rejects.toThrow('Loan funding deadline has passed or is not configured');
+      expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(financialMovementsService.createPending).not.toHaveBeenCalled();
+      expect(transactionsService.runInTransaction).not.toHaveBeenCalled();
+    });
+
+    it('does not create a final agreement or start disbursement for a cancelled loan', async () => {
+      const createFinalAgreement = jest.fn();
+      const orchestrateFundedLoan = jest.fn();
+      (service as any).contractService = { createForLoan: createFinalAgreement };
+      (service as any).loanService = { orchestrateFundedLoan };
+      await (service as any).orchestrateIfFullyFunded({
+        investment: { id: 'investment-1' },
+        loanId,
+        loanStatus: 'CANCELLED',
+      });
+      expect(createFinalAgreement).not.toHaveBeenCalled();
+      expect(orchestrateFundedLoan).not.toHaveBeenCalled();
+      expect(financialMovementsService.createPending).not.toHaveBeenCalled();
+    });
+
     it('uses the public Loan.id throughout investment lookup and update', async () => {
       const publicLoanId = 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269';
       const mongoLoanId = new Types.ObjectId();
@@ -211,6 +246,7 @@ describe('InvestmentService', () => {
           id: publicLoanId,
           borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(0),
         })
@@ -219,6 +255,7 @@ describe('InvestmentService', () => {
           id: publicLoanId,
           borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(0),
         })
@@ -227,6 +264,7 @@ describe('InvestmentService', () => {
           id: publicLoanId,
           borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(0),
           reservedFundingAmount: toDecimal128(100000),
@@ -262,7 +300,11 @@ describe('InvestmentService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledTimes(2);
       expect(loanModel.findOneAndUpdate).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ id: publicLoanId, status: 'FUNDING' }),
+        expect.objectContaining({
+          id: publicLoanId,
+          status: 'FUNDING',
+          fundingExpiresAt: { $gt: expect.any(Date) },
+        }),
         expect.objectContaining({
           $set: expect.objectContaining({
             reservedFundingAmount: expect.any(Object),
@@ -287,6 +329,7 @@ describe('InvestmentService', () => {
           id: loanId,
           borrowerId: borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(0),
         })
@@ -295,6 +338,7 @@ describe('InvestmentService', () => {
           id: loanId,
           borrowerId: borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(0),
         })
@@ -303,6 +347,7 @@ describe('InvestmentService', () => {
           id: loanId,
           borrowerId: borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(0),
           reservedFundingAmount: toDecimal128(200000),
@@ -352,6 +397,7 @@ describe('InvestmentService', () => {
           id: loanId,
           borrowerId: borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(800000),
         })
@@ -360,6 +406,7 @@ describe('InvestmentService', () => {
           id: loanId,
           borrowerId: borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(800000),
         })
@@ -368,6 +415,7 @@ describe('InvestmentService', () => {
           id: loanId,
           borrowerId: borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(800000),
           reservedFundingAmount: toDecimal128(200000),
@@ -410,6 +458,52 @@ describe('InvestmentService', () => {
       );
     });
 
+    it('commits a pre-deadline reserved final investment after expiry as one FUNDED transition', async () => {
+      const reservedInvestment = {
+        id: 'investment-final',
+        loanId,
+        fundingIdempotencyKey: 'funding-final-key',
+        amount: toDecimal128(200_000),
+        status: 'PENDING',
+        save: jest.fn().mockResolvedValue(true),
+      };
+      investmentModel.findOne.mockReturnValueOnce({
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(reservedInvestment),
+      });
+      const expiredLoanWithReservation = {
+        id: loanId,
+        borrowerId,
+        status: 'FUNDING',
+        fundingExpiresAt: new Date(Date.now() - 1),
+        amount: toDecimal128(1_000_000),
+        fundedAmount: toDecimal128(800_000),
+        reservedFundingAmount: toDecimal128(200_000),
+      };
+      loanModel.exec.mockResolvedValueOnce(expiredLoanWithReservation);
+      loanModel.findOneAndUpdate.mockResolvedValueOnce({
+        ...expiredLoanWithReservation,
+        fundedAmount: toDecimal128(1_000_000),
+        reservedFundingAmount: toDecimal128(0),
+        status: 'FUNDED',
+      });
+
+      const result = await (service as any).finalizeFunding(
+        investorId,
+        'funding-final-key',
+        200_000,
+      );
+
+      expect(result.loanStatus).toBe('FUNDED');
+      expect(reservedInvestment.status).toBe('CONFIRMED');
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ id: loanId, status: 'FUNDING' }),
+        { $set: expect.objectContaining({ status: 'FUNDED', reservedFundingAmount: toDecimal128(0) }) },
+        expect.any(Object),
+      );
+      expect(auditLogModel.create).toHaveBeenCalled();
+    });
+
     it('7. amount > remaining rejected', async () => {
       loanModel.exec
         .mockResolvedValueOnce({
@@ -417,6 +511,7 @@ describe('InvestmentService', () => {
           id: loanId,
           borrowerId: borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(900000),
         })
@@ -425,6 +520,7 @@ describe('InvestmentService', () => {
           id: loanId,
           borrowerId: borrowerId,
           status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
           amount: toDecimal128(1000000),
           fundedAmount: toDecimal128(900000),
         });

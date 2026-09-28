@@ -9,7 +9,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Bell } from 'lucide-react-native';
+import { ArrowLeft, Bell, X } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
@@ -105,8 +105,8 @@ export function NotificationDetailScreen() {
       <View style={[styles.screenContainer, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={() => router.back()}
-          subtitle={t('notifications.details')}
+          onRightPress={() => router.back()}
+          rightIcon={X}
           title={t('notifications.details')}
         />
         <View style={styles.centerBox}>
@@ -124,8 +124,8 @@ export function NotificationDetailScreen() {
       <View style={[styles.screenContainer, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={() => router.back()}
-          subtitle={t('notifications.details')}
+          onRightPress={() => router.back()}
+          rightIcon={X}
           title={t('notifications.details')}
         />
         <View style={styles.centerBox}>
@@ -153,8 +153,8 @@ export function NotificationDetailScreen() {
       <StatusBar style="light" />
 
       <GradientHeader
-        onBack={() => router.back()}
-        subtitle={t('notifications.details')}
+        onRightPress={() => router.back()}
+        rightIcon={X}
         title={t('notifications.details')}
       />
 

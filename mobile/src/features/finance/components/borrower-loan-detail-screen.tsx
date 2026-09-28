@@ -56,6 +56,15 @@ function formatDate(value: string | null | undefined, locale: 'en' | 'vi') {
   return formatLocaleDate(value, locale);
 }
 
+function fundingTimeRemaining(value: string | null | undefined) {
+  if (!value) return null;
+  const remaining = new Date(value).getTime() - Date.now();
+  if (!Number.isFinite(remaining) || remaining <= 0) return 'Đã hết hạn';
+  const days = Math.floor(remaining / 86_400_000);
+  const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
+  return days > 0 ? `Còn ${days} ngày ${hours} giờ` : `Còn ${Math.max(1, hours)} giờ`;
+}
+
 function formatProbability(value?: number | null) {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return 'Chưa có dữ liệu';
   return `${(Number(value) * 100).toFixed(1)}%`;
@@ -158,7 +167,8 @@ export function BorrowerLoanDetailScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Đang tải dữ liệu hồ sơ..."
           title="Chi tiết khoản vay"
         />
@@ -177,7 +187,8 @@ export function BorrowerLoanDetailScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Gặp sự cố kết nối"
           title="Chi tiết khoản vay"
         />
@@ -207,7 +218,8 @@ export function BorrowerLoanDetailScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Không tìm thấy hồ sơ"
           title="Chi tiết khoản vay"
         />
@@ -267,11 +279,25 @@ export function BorrowerLoanDetailScreen() {
   const totalRepaymentEstimate = officialSchedule?.remainingTotal ?? (preview?.totalRepayment !== undefined
     ? Number(preview.totalRepayment)
     : amount + totalInterestEstimate);
+  const platformFeeAmount = Number(
+    loan.acceptedPlatformFee || preview?.platformFee || 0,
+  );
+  const netDisbursementEstimate = Number(
+    loan.netDisbursementAmount ||
+      preview?.netDisbursementAmount ||
+      amount - platformFeeAmount,
+  );
+  const totalLoanCostEstimate = Number(
+    preview?.totalCost ?? totalInterestEstimate + platformFeeAmount,
+  );
 
   const aiInfo = getAiScoringDetails(loan);
   const loanCode = loan.referenceCode || (loan.id ? `#${loan.id.slice(-4).toUpperCase()}` : '#0000');
 
   const isRejected = loan.status === 'REJECTED';
+  const isCancelled = loan.status === 'CANCELLED';
+  const isFundingExpired = isCancelled && loan.cancellationReason === 'FUNDING_EXPIRED';
+  const timeRemaining = fundingTimeRemaining(loan.fundingExpiresAt);
   const disbursementFailed = ['FAILED', 'RECONCILIATION_REQUIRED'].includes(
     loan.disbursementStatus ?? '',
   );
@@ -317,13 +343,17 @@ export function BorrowerLoanDetailScreen() {
       title: 'Gọi vốn',
       desc: isRejected
         ? 'Không mở huy động vốn'
+        : isFundingExpired
+          ? `Gọi vốn không thành công · không đạt đủ vốn trong ${loan.fundingDurationDays || 30} ngày`
+          : isCancelled
+            ? 'Khoản vay đã bị hủy'
         : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'Chờ phê duyệt hồ sơ'
           : loan.status === 'FUNDING'
             ? `Đang huy động (${fundingProgress}%)`
             : 'Đã hoàn tất huy động vốn 100%',
-      date: formatDate(loan.approvedAt, locale),
-      status: isRejected
+      date: formatDate(loan.fundingStartedAt || loan.approvedAt, locale),
+      status: isRejected || isCancelled
         ? 'CANCELLED'
         : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'PENDING'
@@ -334,7 +364,9 @@ export function BorrowerLoanDetailScreen() {
     {
       key: 'DISBURSE',
       title: 'Giải ngân',
-      desc: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
+      desc: isCancelled
+        ? 'Khoản vay đã bị hủy · không tạo hợp đồng cuối và không giải ngân'
+        : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'Chờ đủ vốn và kích hoạt hợp đồng'
         : disbursementFailed
           ? 'Giải ngân chưa thành công · Hệ thống sẽ đối soát/thử lại'
@@ -346,7 +378,9 @@ export function BorrowerLoanDetailScreen() {
                 ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
                 : 'Tiền đã giải ngân vào tài khoản',
       date: formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate, locale),
-      status: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
+      status: isCancelled
+        ? 'CANCELLED'
+        : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'PENDING'
         : disbursementCompleted
           ? 'DONE'
@@ -383,8 +417,8 @@ export function BorrowerLoanDetailScreen() {
       <StatusBar style="light" />
 
       <GradientHeader
-        onBack={handleBack}
-        subtitle={`Mã ${loanCode} • Cập nhật ${formatDate(updatedAt, locale)}`}
+        rightIcon={X}
+        onRightPress={handleBack}
         title="Chi tiết khoản vay"
       />
 
@@ -485,7 +519,7 @@ export function BorrowerLoanDetailScreen() {
               </View>
             </View>
 
-            {['FUNDING', 'APPROVED', 'FUNDED'].includes(loan.status) ? (
+            {['FUNDING', 'APPROVED', 'FUNDED'].includes(loan.status) || isCancelled ? (
               <View style={[styles.fundingSection, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : `${theme.primary}08`, borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : `${theme.primary}20` }]}>
                 <View style={styles.fundingHeaderRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -516,6 +550,15 @@ export function BorrowerLoanDetailScreen() {
                     Mục tiêu: {formatVnd(amount, locale)}
                   </AppText>
                 </View>
+                {loan.status === 'FUNDING' && loan.fundingExpiresAt ? (
+                  <AppText style={[styles.fundingSubText, { color: theme.mutedForeground, marginTop: 7 }]}>
+                    Hạn gọi vốn: {formatDate(loan.fundingExpiresAt, locale)} · {timeRemaining}
+                  </AppText>
+                ) : isCancelled ? (
+                  <AppText style={[styles.fundingSubText, { color: '#EF4444', marginTop: 7 }]}>
+                    Gọi vốn không thành công · tiền nhà đầu tư đang được hoàn trả.
+                  </AppText>
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -648,7 +691,7 @@ export function BorrowerLoanDetailScreen() {
               </View>
 
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÍ NỀN TẢNG</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÍ NỀN TẢNG ĐÃ THU TRƯỚC</AppText>
                 <AppText style={[styles.costVal, { color: theme.mutedForeground }]}>
                   {formatVnd(Number(loan.acceptedPlatformFee || preview?.totalFees || preview?.platformFee || 0), locale)}
                 </AppText>
@@ -657,7 +700,23 @@ export function BorrowerLoanDetailScreen() {
 
             <View style={styles.detailList}>
               <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng số tiền phải trả:</AppText>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Bạn thực nhận sau phí:</AppText>
+                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                  {formatVnd(netDisbursementEstimate, locale)}
+                </AppText>
+              </View>
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng chi phí vay (lãi + phí):</AppText>
+                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                  {formatVnd(totalLoanCostEstimate, locale)}
+                </AppText>
+              </View>
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Còn phải trả (phí nền tảng đã loại trừ):</AppText>
                 <AppText style={[styles.detailValHighlight, { color: theme.primary }]}>
                   {formatVnd(totalRepaymentEstimate, locale)}
                 </AppText>

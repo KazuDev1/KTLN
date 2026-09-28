@@ -34,6 +34,14 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
   const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
   const borrowerName = loan.borrowerName || 'Người vay đã thẩm định';
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
+  const remainingMs = loan.fundingExpiresAt ? new Date(loan.fundingExpiresAt).getTime() - Date.now() : null;
+  const remainingLabel = remainingMs == null
+    ? null
+    : remainingMs <= 0
+      ? 'Đã hết hạn'
+      : remainingMs >= 86_400_000
+        ? `Còn ${Math.floor(remainingMs / 86_400_000)} ngày`
+        : `Còn ${Math.max(1, Math.floor(remainingMs / 3_600_000))} giờ`;
 
   return (
     <View style={styles.contentWrap}>
@@ -137,6 +145,11 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
               Mục tiêu: {formatVnd(amount, locale)}
             </AppText>
           </View>
+          {loan.status === 'FUNDING' && loan.fundingExpiresAt ? (
+            <AppText style={[styles.fundingSubText, { color: theme.mutedForeground, marginTop: 7 }]}>
+              Hạn gọi vốn: {new Date(loan.fundingExpiresAt).toLocaleDateString('vi-VN')} · {remainingLabel}
+            </AppText>
+          ) : null}
         </View>
 
         {onInvest ? (

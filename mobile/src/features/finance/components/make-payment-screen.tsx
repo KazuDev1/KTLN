@@ -368,7 +368,8 @@ export function MakePaymentScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Đang chuẩn bị dữ liệu kỳ thanh toán..."
           title="Thanh toán khoản vay"
         />
@@ -388,7 +389,8 @@ export function MakePaymentScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Sự cố kết nối Core Banking"
           title="Thanh toán khoản vay"
         />
@@ -422,8 +424,8 @@ export function MakePaymentScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
-          onBack={handleBack}
-          subtitle={`Mã ${loanCode} • Lịch Fineract`}
+          rightIcon={X}
+          onRightPress={handleBack}
           title="Thanh toán khoản vay"
         />
         <View style={styles.centerContainer}>
@@ -475,27 +477,22 @@ export function MakePaymentScreen() {
 
       {/* Header chuẩn LENDMATE */}
       <GradientHeader
-        onBack={handleBack}
-        subtitle={`Mã ${loanCode} • Kỳ ${installment.installmentNumber}/${schedule.numberOfRepayments}`}
+        rightIcon={X}
+        onRightPress={handleBack}
         title="Thanh toán khoản vay"
       />
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 16) + 72 },
+        ]}
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
       >
         <View style={styles.contentWrap}>
-          {/* ==================== PHẦN 1: HERO OVERVIEW BANNER (CARD VÀNG AMBER) ==================== */}
-          <View
-            style={[
-              styles.heroBanner,
-              {
-                backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : '#FEF3C7',
-                borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : '#FDE68A',
-              },
-            ]}
-          >
+          {/* ==================== PHẦN 1: TỔNG QUAN KỲ THANH TOÁN (HERO SECTION KHÔNG DẠNG CARD) ==================== */}
+          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
             <View style={styles.heroTopRow}>
               <View style={styles.heroHeaderLeft}>
                 <View
@@ -503,19 +500,19 @@ export function MakePaymentScreen() {
                     styles.iconSquare,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(240, 167, 56, 0.22)'
-                        : 'rgba(217, 119, 6, 0.14)',
+                        ? 'rgba(245, 158, 11, 0.12)'
+                        : `${theme.primary}15`,
                     },
                   ]}
                 >
-                  <ReceiptText color={theme.primary} size={13} />
+                  <ReceiptText color={theme.primary} size={15} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                    SỐ TIỀN THANH TOÁN KỲ NÀY
+                  <AppText numberOfLines={1} style={[styles.sectionTitle, { color: theme.foreground }]}>
+                    {loanDetail?.loanProductName || 'Khoản vay trả góp'}
                   </AppText>
-                  <AppText numberOfLines={1} style={[styles.heroSub, { color: theme.foreground }]}>
-                    {loanDetail?.loanProductName || 'Khoản vay trả góp P2P'}
+                  <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
+                    Kỳ {installment.installmentNumber}/{schedule.numberOfRepayments} · Hạn {installment.dueDate ? formatLocaleDate(installment.dueDate, locale) : '—'}
                   </AppText>
                 </View>
               </View>
@@ -537,6 +534,9 @@ export function MakePaymentScreen() {
 
             {/* Big Amount */}
             <View style={styles.amountDisplaySection}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                SỐ TIỀN CẦN THANH TOÁN KỲ NÀY
+              </AppText>
               <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
                 {formatVnd(installment.remainingTotal, locale)}
               </AppText>
@@ -548,12 +548,12 @@ export function MakePaymentScreen() {
               </View>
             </View>
 
-            {/* Mini KPI metrics strip */}
+            {/* 3 Cột chỉ số: GỐC, LÃI, PHÍ/PHẠT */}
             <View
               style={[
                 styles.metricsStrip,
                 {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 255, 255, 0.65)',
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
                   borderColor: dividerColor,
                 },
               ]}
@@ -596,11 +596,15 @@ export function MakePaymentScreen() {
             </View>
           </View>
 
+          {/* Cảnh báo quá hạn (nếu có) */}
           {(overdueDays > 0 || remainingOverdueCharges > 0) ? (
-            <View style={{ marginHorizontal: 16, marginBottom: 12, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: '#FECACA', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#FEF2F2' }}>
-              <AppText style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
-                {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có lãi quá hạn'}
-              </AppText>
+            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: '#FECACA', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#FEF2F2' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <AlertCircle color="#DC2626" size={14} />
+                <AppText style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
+                  {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có khoản lãi quá hạn'}
+                </AppText>
+              </View>
               {remainingOverdueCharges > 0 ? (
                 <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 5 }}>
                   {installment.overdueChargeCollectionStatus === 'POSTED'
@@ -616,8 +620,8 @@ export function MakePaymentScreen() {
             </View>
           ) : null}
 
-          {/* ==================== PHẦN 2: CHI TIẾT NGHĨA VỤ KỲ NÀY ==================== */}
-          <View style={styles.sectionBlock}>
+          {/* ==================== PHẦN 2: CHI TIẾT KỲ THANH TOÁN (KHÔNG DÙNG CARD) ==================== */}
+          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLeft}>
                 <View
@@ -630,7 +634,7 @@ export function MakePaymentScreen() {
                     },
                   ]}
                 >
-                  <CalendarClock color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                  <CalendarClock color={isDark ? '#60A5FA' : '#2563EB'} size={15} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -643,20 +647,12 @@ export function MakePaymentScreen() {
               </View>
             </View>
 
-            <View
-              style={[
-                styles.cardBox,
-                {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#FFFFFF',
-                  borderColor: dividerColor,
-                },
-              ]}
-            >
+            <View style={styles.detailList}>
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                   Mã hồ sơ:
                 </AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                <AppText style={[styles.detailVal, { color: theme.foreground, fontWeight: '700' }]}>
                   {loanCode}
                 </AppText>
               </View>
@@ -714,7 +710,7 @@ export function MakePaymentScreen() {
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                   Tiền lãi kỳ này:
                 </AppText>
-                <AppText style={[styles.detailVal, { color: '#10B981' }]}>
+                <AppText style={[styles.detailVal, { color: '#10B981', fontWeight: '600' }]}>
                   {formatVnd(interestAmount, locale)}
                 </AppText>
               </View>
@@ -726,7 +722,7 @@ export function MakePaymentScreen() {
                     <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                       Phí / phạt phát sinh:
                     </AppText>
-                    <AppText style={[styles.detailVal, { color: '#EF4444' }]}>
+                    <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '600' }]}>
                       {formatVnd(feePenaltyAmount, locale)}
                     </AppText>
                   </View>
@@ -734,51 +730,98 @@ export function MakePaymentScreen() {
               ) : null}
 
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-              <View style={[styles.detailRow, { paddingTop: 4, paddingBottom: 2 }]}>
-                <AppText style={[styles.detailKey, { color: theme.foreground, fontWeight: '700' }]}>
+              <View style={[styles.detailRow, { paddingTop: 6, paddingBottom: 2 }]}>
+                <AppText style={[styles.detailKeyTotal, { color: theme.foreground }]}>
                   Tổng thanh toán:
                 </AppText>
-                <AppText style={[styles.detailVal, { color: theme.primary, fontSize: 13, fontWeight: '800' }]}>
+                <AppText style={[styles.detailValTotal, { color: theme.primary }]}>
                   {formatVnd(installment.remainingTotal, locale)}
                 </AppText>
               </View>
             </View>
           </View>
 
-          {/* Ghi chú an toàn bảo mật */}
-          <View
-            style={[
-              styles.securityNote,
-              {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#F8FAFC',
-                borderColor: dividerColor,
-              },
-            ]}
-          >
-            <ShieldCheck color={theme.primary} size={13} />
-            <AppText style={[styles.securityNoteText, { color: theme.mutedForeground }]}>
-              Bảo mật 2 lớp qua mã PIN giao dịch & Smart OTP Core Banking Fineract.
-            </AppText>
+          {/* ==================== PHẦN 3: GHI CHÚ BẢO MẬT & HƯỚNG DẪN ==================== */}
+          <View style={[styles.sectionBlock, { borderBottomWidth: 0, paddingBottom: 8 }]}>
+            <View
+              style={[
+                styles.aiNoteBox,
+                {
+                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFBEB',
+                  borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : '#FDE68A',
+                },
+              ]}
+            >
+              <ShieldCheck color={theme.primary} size={15} style={{ marginTop: 1 }} />
+              <View style={{ flex: 1 }}>
+                <AppText
+                  style={[
+                    styles.aiNoteTitle,
+                    { color: isDark ? '#FDE68A' : '#92400E' },
+                  ]}
+                >
+                  Bảo mật giao dịch đa tầng
+                </AppText>
+                <AppText
+                  style={[
+                    styles.aiNoteText,
+                    { color: isDark ? '#E2E8F0' : '#78350F' },
+                  ]}
+                >
+                  Bảo mật 2 lớp qua mã PIN giao dịch & Smart OTP Core Banking Fineract. Tiền thanh toán sẽ được trừ trực tiếp từ ví và ghi nhận tức thì trên lịch trả nợ.
+                </AppText>
+              </View>
+            </View>
           </View>
-
-          {/* Nút Xác nhận thanh toán */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            disabled={submitting}
-            onPress={handleOpenPinModal}
-            style={[
-              styles.submitActionBtn,
-              {
-                backgroundColor: theme.primary,
-                opacity: submitting ? 0.6 : 1,
-              },
-            ]}
-          >
-            <CheckCircle2 color="#FFFFFF" size={18} />
-            <AppText style={styles.submitBtnText}>Xác nhận thanh toán</AppText>
-          </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* ==================== STICKY BOTTOM ACTION BAR ==================== */}
+      <View
+        style={[
+          styles.bottomActionBar,
+          {
+            backgroundColor: isDark
+              ? 'rgba(15, 23, 42, 0.96)'
+              : 'rgba(255, 255, 255, 0.96)',
+            borderTopColor: dividerColor,
+            paddingBottom: Math.max(insets.bottom, 12),
+          },
+        ]}
+      >
+        <View style={styles.bottomInfoCol}>
+          <AppText style={[styles.bottomInfoSub, { color: theme.mutedForeground }]}>
+            Kỳ {installment.installmentNumber} • Hạn{' '}
+            {installment.dueDate ? formatLocaleDate(installment.dueDate, locale) : '—'}
+          </AppText>
+          <AppText
+            style={[
+              styles.bottomInfoAmount,
+              { color: installment.status === 'OVERDUE' ? '#EF4444' : theme.primary },
+            ]}
+          >
+            {formatVnd(installment.remainingTotal, locale)}
+          </AppText>
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          disabled={submitting}
+          onPress={handleOpenPinModal}
+          style={[
+            styles.primaryActionBtn,
+            {
+              backgroundColor: installment.status === 'OVERDUE' ? '#EF4444' : theme.primary,
+              opacity: submitting ? 0.6 : 1,
+            },
+          ]}
+        >
+          <CheckCircle2 color="#FFFFFF" size={15} />
+          <AppText style={styles.primaryActionBtnText}>
+            {submitting ? 'Đang xử lý...' : 'Xác nhận thanh toán'}
+          </AppText>
+        </TouchableOpacity>
+      </View>
 
       {/* ==================== MODAL 1: NHẬP MÃ PIN GIAO DỊCH ==================== */}
       <Modal
@@ -996,12 +1039,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    flexGrow: 1,
+    paddingBottom: 36,
   },
   contentWrap: {
-    paddingBottom: 20,
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    width: '100%',
   },
   centerContainer: {
     alignItems: 'center',
@@ -1033,97 +1074,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Hero Banner
-  heroBanner: {
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 10,
-    padding: 12,
-  },
-  heroTopRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  heroHeaderLeft: {
-    alignItems: 'center',
-    flex: 1,
-    flexDirection: 'row',
-    gap: 8,
-  },
-  heroSub: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 1,
-  },
-  iconSquare: {
-    alignItems: 'center',
-    borderRadius: 7,
-    height: 26,
-    justifyContent: 'center',
-    width: 26,
-  },
-  microLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  statusBadge: {
-    borderRadius: 6,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  amountDisplaySection: {
-    marginVertical: 6,
-  },
-  bigAmountText: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  coreTagRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 5,
-    marginTop: 3,
-  },
-  coreTagText: {
-    color: '#10B981',
-    fontSize: 11.5,
-    fontWeight: '600',
-  },
-
-  // KPI Metrics Strip
-  metricsStrip: {
-    borderRadius: 8,
-    borderWidth: 1,
-    flexDirection: 'row',
-    marginTop: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  metricCol: {
-    flex: 1,
-  },
-  metricVal: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  metricDivider: {
-    marginHorizontal: 8,
-    width: 1,
-  },
-
   // Sections
   sectionBlock: {
-    marginBottom: 10,
+    borderBottomWidth: 1,
+    paddingBottom: 14,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    width: '100%',
   },
   sectionHeader: {
     alignItems: 'center',
@@ -1138,76 +1095,195 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   sectionSubtitle: {
-    fontSize: 11,
-    marginTop: 1,
+    fontSize: 10,
+    marginTop: 0.5,
   },
 
-  // Detail Card Box
-  cardBox: {
-    borderRadius: 10,
+  // Hero Section
+  heroTopRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  heroHeaderLeft: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  iconSquare: {
+    alignItems: 'center',
+    borderRadius: 7,
+    height: 28,
+    justifyContent: 'center',
+    width: 28,
+  },
+  statusBadge: {
+    borderRadius: 6,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+  },
+  statusBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  amountDisplaySection: {
+    marginTop: 4,
+    paddingVertical: 2,
+  },
+  microLabel: {
+    fontSize: 8.5,
+    fontWeight: '600',
+    letterSpacing: 0.25,
+    marginBottom: 1,
+  },
+  bigAmountText: {
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    marginVertical: 2,
+  },
+  coreTagRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+    marginTop: 2,
+  },
+  coreTagText: {
+    color: '#10B981',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+
+  // KPI Metrics Strip
+  metricsStrip: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  metricCol: {
+    flex: 1,
+  },
+  metricVal: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  metricDivider: {
+    height: 18,
+    marginHorizontal: 4,
+    opacity: 0.6,
+    width: 1,
+  },
+
+  // Detail List
+  detailList: {
+    paddingTop: 1,
   },
   detailRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
     minHeight: 28,
-    paddingVertical: 3.5,
+    paddingVertical: 4.5,
   },
   dashedDivider: {
     borderBottomWidth: 1,
     borderStyle: 'dashed',
   },
   detailKey: {
-    fontSize: 11.5,
+    fontSize: 11,
   },
   detailVal: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    textAlign: 'right',
+  },
+  detailKeyTotal: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  detailValTotal: {
+    fontSize: 15,
+    fontWeight: '800',
   },
 
-  // Security Note
-  securityNote: {
-    alignItems: 'center',
-    borderRadius: 8,
+  // Security / AI Note Box
+  aiNoteBox: {
+    alignItems: 'flex-start',
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 8,
     paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
-  securityNoteText: {
-    flex: 1,
-    fontSize: 11,
+  aiNoteTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  aiNoteText: {
+    fontSize: 10.5,
     lineHeight: 15,
   },
 
-  // Submit Action Button (under security card)
-  submitActionBtn: {
+  // Sticky Bottom Action Bar
+  bottomActionBar: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderTopWidth: 1,
+    bottom: 0,
+    elevation: 6,
     flexDirection: 'row',
-    gap: 8,
-    height: 48,
-    justifyContent: 'center',
-    marginTop: 12,
-    paddingHorizontal: 18,
+    gap: 12,
+    left: 0,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    position: 'absolute',
+    right: 0,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    width: '100%',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
   },
-  submitBtnText: {
-    color: '#FFFFFF',
+  bottomInfoCol: {
+    flex: 1,
+  },
+  bottomInfoSub: {
+    fontSize: 9.5,
+  },
+  bottomInfoAmount: {
     fontSize: 15,
+    fontWeight: '800',
+    marginTop: 1,
+  },
+  primaryActionBtn: {
+    alignItems: 'center',
+    borderRadius: 8,
+    elevation: 2,
+    flexDirection: 'row',
+    gap: 6,
+    height: 42,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+  },
+  primaryActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

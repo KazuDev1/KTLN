@@ -61,6 +61,18 @@ export class Investment extends PublicDocument {
   @Prop({ default: null, type: String })
   refundMovementId!: string | null;
 
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  refundedAmount!: Types.Decimal128;
+
+  @Prop({ default: null, type: Date })
+  refundedAt!: Date | null;
+
+  @Prop({ default: null, index: true, type: String })
+  refundBatchId!: string | null;
+
+  @Prop({ default: null, enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'], type: String })
+  refundReason!: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+
   @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AUTO_INVEST'], index: true })
   origin!: 'MANUAL' | 'AUTO_INVEST';
 
