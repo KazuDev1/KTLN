@@ -101,7 +101,7 @@ export function BorrowerDashboardScreen() {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const active = items.filter((l) =>
-        ['ACTIVE', 'OVERDUE', 'FUNDED', 'APPROVED'].includes(l.status),
+        ['ACTIVE', 'OVERDUE'].includes(l.status),
       );
       if (active.length > 0) {
         return active.reduce(
@@ -113,12 +113,12 @@ export function BorrowerDashboardScreen() {
     return 0;
   }, [loansResource.data]);
 
-  // Danh sách khoản vay đang hoạt động / cần thanh toán
+  // Danh sách khoản vay đang hoạt động / cần thanh toán (chỉ hiển thị khi đã giải ngân)
   const activeLoans: DueRepaymentItem[] = useMemo(() => {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const filtered = items.filter((l) =>
-        ['ACTIVE', 'OVERDUE', 'FUNDED', 'APPROVED'].includes(l.status),
+        ['ACTIVE', 'OVERDUE'].includes(l.status),
       );
       if (filtered.length > 0) {
         return filtered.map((loan) => {
@@ -196,7 +196,14 @@ export function BorrowerDashboardScreen() {
         router.push('/(app)/profile/financial-risk' as Href);
         break;
       case 'REPAYMENT_SCHEDULE':
-        router.push('/(app)/loans/repayment-schedule' as Href);
+        if (activeLoans.length > 0) {
+          router.push({
+            pathname: '/(app)/loans/repayment-schedule',
+            params: { loanId: activeLoans[0].id },
+          } as Href);
+        } else {
+          router.push('/(app)/(tabs)/loans' as Href);
+        }
         break;
       case 'WALLET':
         router.push('/(app)/wallet' as Href);
