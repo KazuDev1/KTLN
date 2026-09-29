@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
-import { LoanService } from './loan.service';
+import { LoanService, calculateActualOutstandingPrincipal } from './loan.service';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { Loan } from './schemas/loan.schema';
@@ -26,6 +26,7 @@ import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 import { PlatformFeeSettlementService } from './platform-fee-settlement.service';
+import { DEFAULT_OVERDUE_CONFIGURATION } from '@modules/system-settings/overdue-policy.types';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -240,6 +241,44 @@ describe('LoanService', () => {
     debtGroup: 1,
     creditScore: 500, // default FAIR score
   };
+
+  it('keeps actual principal unchanged when no principal was paid', () => {
+    expect(calculateActualOutstandingPrincipal(10_000_000, 0)).toBe(10_000_000);
+    expect(calculateActualOutstandingPrincipal(10_000_000, 2_500_000)).toBe(7_500_000);
+  });
+
+  it('builds a one-time default debt snapshot from provider balances', () => {
+    const snapshot = (service as any).buildDefaultDebtSnapshot(
+      {
+        summary: { principalOutstanding: 10_000_000 },
+        repaymentSchedule: {
+          periods: [{
+            interestDue: 120_000,
+            interestPaid: 0,
+            feeChargesDue: 5_000,
+            feeChargesPaid: 1_000,
+            penaltyChargesDue: 1_482,
+            penaltyChargesPaid: 0,
+          }],
+        },
+      },
+      {
+        config: { revision: 7 },
+        remainingOverdueCharges: 1_482,
+        installments: [{ lateInterestOnUnpaidInterest: 98 }],
+      },
+      new Date('2026-05-01T00:00:00.000Z'),
+    );
+    expect(snapshot).toMatchObject({
+      principalOutstanding: 10_000_000,
+      normalInterestOutstanding: 120_000,
+      overdueInterestOutstanding: 98,
+      penaltyOutstanding: 1_384,
+      unpaidFees: 4_000,
+      totalDebtAtDefault: 10_125_482,
+      policyRevision: 7,
+    });
+  });
 
   const sampleFineractProduct = {
     id: 99,
@@ -3776,6 +3815,178 @@ describe('LoanService', () => {
       expect(mockLoan.status).toBe('ACTIVE');
       expect(mockProfile.debtGroup).toBe(1); // Since daysInArrears = 0 => group 1
       expect(mockProfile.save).toHaveBeenCalled();
+    });
+
+    it('blocks payoff while an overdue penalty is still NOT_READY', async () => {
+      (service as any).syncLoanServicing = jest.fn().mockResolvedValue(undefined);
+      (service as any).overdueServicing = {
+        project: jest.fn().mockResolvedValue({ unpostedOverdueCharges: 1_482 }),
+      };
+      loanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...mockLoan,
+          status: 'OVERDUE',
+          fineractLoanId: 'core-loan-1',
+        }),
+      });
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        repaymentSchedule: { periods: [] },
+      });
+      fineractService.getLoanForeclosureTemplate = jest.fn();
+
+      await expect(
+        service.getPayoffQuote(loanId, 'borrower-1'),
+      ).rejects.toMatchObject({
+        code: 'PAYOFF_NOT_AVAILABLE',
+        response: expect.objectContaining({
+          message: expect.stringContaining('NOT READY'),
+        }),
+      });
+      expect(fineractService.getLoanForeclosureTemplate).not.toHaveBeenCalled();
+    });
+
+    it('uses the provider penalty portion in the payoff quote after reconciliation', async () => {
+      (service as any).syncLoanServicing = jest.fn().mockResolvedValue(undefined);
+      (service as any).overdueServicing = {
+        project: jest.fn().mockResolvedValue({ unpostedOverdueCharges: 0, installments: [] }),
+      };
+      loanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...mockLoan,
+          status: 'OVERDUE',
+          fineractLoanId: 'core-loan-1',
+          currency: 'VND',
+        }),
+      });
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        status: { code: 'loanStatusType.active' },
+        summary: { principalOutstanding: 1_000_000 },
+        repaymentSchedule: {
+          periods: [{
+            period: 1,
+            dueDate: [2026, 1, 1],
+            principalDue: 1_000_000,
+            interestDue: 0,
+            feeChargesDue: 0,
+            penaltyChargesDue: 1_482,
+            principalPaid: 0,
+            interestPaid: 0,
+            feeChargesPaid: 0,
+            penaltyChargesPaid: 0,
+            totalDueForPeriod: 1_001_482,
+          }],
+        },
+      });
+      fineractService.getLoanForeclosureTemplate = jest.fn();
+      fineractService.getLoanForeclosureTemplate.mockResolvedValue({
+        amount: 1_001_482,
+        principalPortion: 1_000_000,
+        interestPortion: 0,
+        feeChargesPortion: 0,
+        penaltyChargesPortion: 1_482,
+      });
+
+      const quote = await service.getPayoffQuote(loanId, 'borrower-1');
+
+      expect(quote.lateFees).toBe(1_482);
+      expect(quote.totalPayoffAmount).toBe(1_001_482);
+      expect(fineractService.getLoanForeclosureTemplate).toHaveBeenCalledWith(
+        'core-loan-1',
+        expect.objectContaining({ transactionDate: expect.any(String) }),
+      );
+    });
+
+    it('uses the provider payoff after a default snapshot is frozen', async () => {
+      (service as any).syncLoanServicing = jest.fn().mockResolvedValue(undefined);
+      (service as any).overdueServicing = {
+        project: jest.fn().mockResolvedValue({
+          unpostedOverdueCharges: 0,
+          overdueType: 'DEFAULTED',
+          installments: [],
+        }),
+      };
+      loanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...mockLoan,
+          status: 'OVERDUE',
+          repaymentStatus: 'DEFAULTED',
+          defaultedAt: new Date('2026-05-01T00:00:00.000Z'),
+          fineractLoanId: 'core-loan-1',
+          currency: 'VND',
+        }),
+      });
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        status: { code: 'loanStatusType.active' },
+        summary: { principalOutstanding: 1_000_000 },
+        repaymentSchedule: { periods: [] },
+      });
+      fineractService.getLoanForeclosureTemplate = jest.fn().mockResolvedValue({
+        amount: 1_001_482,
+        principalPortion: 1_000_000,
+        interestPortion: 0,
+        feeChargesPortion: 0,
+        penaltyChargesPortion: 1_482,
+      });
+
+      const quote = await service.getPayoffQuote(loanId, 'borrower-1');
+
+      expect(quote.lateFees).toBe(1_482);
+      expect(quote.totalPayoffAmount).toBe(1_001_482);
+    });
+
+    it('captures default debt once from the provider schedule during servicing sync', async () => {
+      mockLoan.status = 'ACTIVE';
+      mockLoan.overduePolicySnapshot = DEFAULT_OVERDUE_CONFIGURATION;
+      mockLoan.overdueAccrualEffectiveAt = new Date('2026-01-01T00:00:00.000Z');
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        status: { code: 'loanStatusType.overdue' },
+        summary: { principalOutstanding: 10_000_000 },
+        repaymentSchedule: {
+          periods: [{
+            period: 1,
+            dueDate: [2025, 12, 1],
+            principalDue: 10_000_000,
+            interestDue: 120_000,
+            principalPaid: 0,
+            interestPaid: 0,
+            feeChargesDue: 5_000,
+            feeChargesPaid: 1_000,
+            penaltyChargesDue: 1_482,
+            penaltyChargesPaid: 0,
+          }],
+        },
+      });
+      (service as any).overdueServicing = {
+        configurationForLoan: jest.fn().mockResolvedValue(DEFAULT_OVERDUE_CONFIGURATION),
+        reconcile: jest.fn().mockResolvedValue({
+          repaymentStatus: 'DEFAULTED',
+          overdueType: 'DEFAULTED',
+          overdueDays: 302,
+          overdueTier: { id: 'tier-5' },
+          config: DEFAULT_OVERDUE_CONFIGURATION,
+          remainingOverdueCharges: 1_482,
+          installments: [{ lateInterestOnUnpaidInterest: 98 }],
+        }),
+      };
+
+      await service.syncLoanServicing(loanId);
+
+      expect(mockLoan.defaultedAt).toBeInstanceOf(Date);
+      expect(mockLoan.defaultDebtSnapshot).toMatchObject({
+        principalOutstanding: 10_000_000,
+        normalInterestOutstanding: 120_000,
+        penaltyOutstanding: 1_384,
+        unpaidFees: 4_000,
+      });
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ id: loanId }),
+        expect.objectContaining({ $set: expect.objectContaining({ defaultDebtSnapshot: expect.any(Object) }) }),
+        expect.any(Object),
+      );
     });
 
     it('6. MULTIPLE LOAN MAX DEBT GROUP', async () => {

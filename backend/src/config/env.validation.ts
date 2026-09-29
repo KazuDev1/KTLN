@@ -298,6 +298,11 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
       'FINERACT_PLATFORM_FEE_CHARGE_ID is required when FINERACT_PROVIDER=fineract',
     );
   }
+  if (fineractProvider === 'fineract' && !overdueChargeId) {
+    errors.push(
+      'FINERACT_OVERDUE_CHARGE_ID is required when FINERACT_PROVIDER=fineract; configure an active VND Loan penalty charge from Fineract GET /charges',
+    );
+  }
   if (
     settlementSavingsAccountId !== undefined &&
     !/^\d+$/.test(settlementSavingsAccountId)

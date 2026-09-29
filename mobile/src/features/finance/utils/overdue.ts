@@ -1,4 +1,4 @@
-import type { ApiRepaymentStatus } from '@/features/finance/api/finance.api';
+import type { ApiOverdueType, ApiRepaymentStatus } from '@/features/finance/api/finance.api';
 
 const repaymentStatusLabels: Record<ApiRepaymentStatus, string> = {
   CURRENT: 'Đúng hạn',
@@ -11,4 +11,14 @@ const repaymentStatusLabels: Record<ApiRepaymentStatus, string> = {
 
 export function getRepaymentStatusLabel(status?: ApiRepaymentStatus | null): string | null {
   return status ? repaymentStatusLabels[status] ?? null : null;
+}
+
+const overdueTypeLabels: Record<ApiOverdueType, string> = {
+  INSTALLMENT_OVERDUE: 'Quá hạn kỳ trả nợ',
+  LOAN_MATURITY_OVERDUE: 'Quá hạn toàn bộ khoản vay',
+  DEFAULTED: 'Nợ xấu',
+};
+
+export function getOverdueTypeLabel(type?: ApiOverdueType | null): string | null {
+  return type ? overdueTypeLabels[type] ?? null : null;
 }

@@ -47,7 +47,7 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
-import { getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
+import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -250,6 +250,7 @@ export function BorrowerLoanDetailScreen() {
   const currency = loan.currency || 'VND';
   const preview = loan.acceptedRepaymentPreview;
   const repaymentStatus = officialSchedule?.repaymentStatus ?? loan.repaymentStatus;
+  const overdueType = officialSchedule?.overdueType ?? loan.overdueType;
   const overdueDays = Math.max(0, Number(officialSchedule?.overdueDays ?? loan.overdueDays) || 0);
   const remainingOverdueCharges = Math.max(0, Number(officialSchedule?.remainingOverdueCharges) || 0);
   const isDefaulted = repaymentStatus === 'DEFAULTED';
@@ -452,7 +453,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <AlertCircle color="#DC2626" size={16} />
                 <AppText style={{ color: '#DC2626', fontSize: 13, fontWeight: '700' }}>
-                  {isDefaulted ? 'Khoản vay đã chuyển nợ xấu' : getRepaymentStatusLabel(repaymentStatus) ?? 'Khoản vay quá hạn'}
+                  {isDefaulted ? 'Khoản vay đã chuyển nợ xấu' : getOverdueTypeLabel(overdueType) ?? getRepaymentStatusLabel(repaymentStatus) ?? 'Khoản vay quá hạn'}
                 </AppText>
               </View>
               {overdueDays > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 7 }}>Quá hạn {overdueDays} ngày.</AppText> : null}

@@ -165,6 +165,20 @@ export class OverduePolicyService {
       'maxOverdueChargeAmount',
     );
     const gracePeriodDays = this.number(source.gracePeriodDays, 'gracePeriodDays');
+    const penaltyStartAfterDays = this.number(
+      source.penaltyStartAfterDays ?? DEFAULT_OVERDUE_CONFIGURATION.penaltyStartAfterDays,
+      'penaltyStartAfterDays',
+    );
+    const defaultTier = tiers.find((tier) => tier.resultingStatus === 'DEFAULTED') ?? tiers.at(-1);
+    const defaultAfterDays = this.number(
+      source.defaultAfterDays ?? defaultTier?.minOverdueDays ?? DEFAULT_OVERDUE_CONFIGURATION.defaultAfterDays,
+      'defaultAfterDays',
+    );
+    const penaltyBase = source.penaltyBase ?? DEFAULT_OVERDUE_CONFIGURATION.penaltyBase;
+    const stopNormalInterestAtDefault =
+      source.stopNormalInterestAtDefault ?? DEFAULT_OVERDUE_CONFIGURATION.stopNormalInterestAtDefault;
+    const stopPenaltyAtDefault =
+      source.stopPenaltyAtDefault ?? DEFAULT_OVERDUE_CONFIGURATION.stopPenaltyAtDefault;
     this.legalPolicy.assertOverduePrincipalMultiplier(
       overduePrincipalRateMultiplier,
     );
@@ -176,6 +190,24 @@ export class OverduePolicyService {
     if (!Number.isSafeInteger(gracePeriodDays) || gracePeriodDays < 0 || gracePeriodDays > 365) {
       this.fail('gracePeriodDays phải từ 0 đến 365.');
     }
+    if (!Number.isSafeInteger(penaltyStartAfterDays) || penaltyStartAfterDays < 1 || penaltyStartAfterDays > 3650) {
+      this.fail('penaltyStartAfterDays must be between 1 and 3650.');
+    }
+    if (!Number.isSafeInteger(defaultAfterDays) || defaultAfterDays < 2 || defaultAfterDays > 3650) {
+      this.fail('defaultAfterDays must be between 2 and 3650.');
+    }
+    if (defaultAfterDays <= penaltyStartAfterDays) {
+      this.fail('defaultAfterDays must be greater than penaltyStartAfterDays.');
+    }
+    if (penaltyBase !== 'INSTALLMENT_REMAINING' && penaltyBase !== 'LOAN_PRINCIPAL_OUTSTANDING') {
+      this.fail('penaltyBase is invalid.');
+    }
+    if (typeof stopNormalInterestAtDefault !== 'boolean') {
+      this.fail('stopNormalInterestAtDefault must be true or false.');
+    }
+    if (typeof stopPenaltyAtDefault !== 'boolean') {
+      this.fail('stopPenaltyAtDefault must be true or false.');
+    }
     return {
       enabled,
       penaltyEnabled,
@@ -185,6 +217,11 @@ export class OverduePolicyService {
       maxOverdueChargePercent,
       maxOverdueChargeAmount,
       gracePeriodDays,
+      penaltyStartAfterDays,
+      defaultAfterDays,
+      penaltyBase: penaltyBase as OverdueConfiguration['penaltyBase'],
+      stopNormalInterestAtDefault,
+      stopPenaltyAtDefault,
     };
   }
 

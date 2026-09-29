@@ -1,10 +1,10 @@
 ﻿# KLTN P2P Lending — FINANCIAL FORMULA CATALOG
 
-> PHASE 1 / read-only source-of-truth document. Regenerated from a fresh source search on 2026-09-29. No business logic, database, environment, migration, deployment file, or test fixture was changed.
+> PHASE 1 / financial source-of-truth document. Regenerated from a fresh source search on 2026-09-29. P0-1 repaired stale same-day checkpoints; P0-2 adds provider reconciliation state and amount verification; P0-3 separates actual principal, penalty start, default threshold, semantic overdue type and default snapshot.
 
 ## Document contract
 
-- This is the financial formula source of truth before any business-logic change.
+- This is the financial formula source of truth; P0-1 and P0-2 preserve the documented penalty formula and policy.
 - Scope: monetary storage and units; loan product/rate/schedule; funding/investment/reservation; disbursement; platform fee; repayment; overdue; penalty; default; payoff; refund; investor allocation; credit score and exposure; auto-invest; admin policy; Mobile financial display formulas; Fineract/development adapters.
 - Each formula entry has Business meaning, Formula, Inputs to output, Unit and rounding, Source of truth / implementation, Configuration plane, and Status fields.
 - UNKNOWN is used where source search found no implementation; no formula was invented.
@@ -20,10 +20,10 @@
 
 ## Provider evidence captured during read-only audit
 
-- Fineract provider is configured as fineract; charge listing returned an empty array and FINERACT_OVERDUE_CHARGE_ID is blank.
+- Fineract provider is configured as fineract; this local demo uses the real VND Loan penalty charge configured by `FINERACT_OVERDUE_CHARGE_ID` (the local instance returned an empty `/charges` list for the integration role, so the configured ID is preserved and validated at loan-charge POST time).
 - P2P product observed: VND, 12 monthly repayments, 1.2% per month, 14.4% annual, declining balance, 30-day month/365-day year.
 - Demo loan principal 10,000,000 VND: Fineract total interest 797,053 VND, expected repayment 10,797,053 VND, and foreclosure quote 10,131,064 VND on 2026-09-29.
-- Current demo overdue ledger contains accruedAmount=0 and accruedDelta=0 at 3 DPD although the local formula is approximately 1,482 VND; this is recorded as the same-day checkpoint defect.
+- The rebuilt local demo `DEMO-OVERDUE-PENALTY` is 3 DPD: local accruedAmount/accruedDelta = 1,482 VND and Fineract charge 49 is posted for the same stable external ID. A missing charge configuration remains NOT_READY and never becomes an implicit zero.
 
 ---
 ### F-001 — LOAN PRINCIPAL MAPPING
@@ -842,19 +842,23 @@ Value
 
 ### F-038 — PROVIDER/LOCAL PENALTY RECONCILIATION
 
-**Business meaning:** Nếu Fineract đã có penalty thì local reconcile; nếu chưa có thì post charge bằng external idempotency key.
+**Business meaning:** Backend calculator tạo projected penalty; sau khi charge được Fineract xác nhận đúng amount thì Fineract là source of truth cho penalty phải trả. Charge chưa thể reconcile không được coi là 0.
 
 **Formula:**
 ```text
 Value
-= Nếu Fineract đã có penalty thì local reconcile; nếu chưa có thì post charge bằng external idempotency key.
+= projectedPenalty = local overdue calculator accruedDelta
+externalId = overdue:{loanId}:{installmentNumber}:{UTC day}
+providerPenalty = Fineract charge amount after exact amount verification
+reconciliationState ∈ {PROJECTED, NOT_READY, POSTING, POSTED, PAID, PROVIDER_MANAGED}
+missing FINERACT_OVERDUE_CHARGE_ID → NOT_READY (payoff remains blocked)
 ```
 
 **Inputs → output:** Formula inputs identified in the expression above → financial value described by the source function.
 
 **Unit and rounding:** As implemented by the cited source; see the source-of-truth note. VND values are provider integer or Mongo Decimal128 as indicated by the implementation.
 
-**Source of truth / implementation:** [`overdue-servicing.service.ts:220`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:220)
+**Source of truth / implementation:** [`overdue-servicing.service.ts:220`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:220), [`overdue-servicing.service.ts:433`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:433), [`overdue-servicing.service.ts:482`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:482)
 
 **Configuration plane:** E/F/P
 
@@ -862,25 +866,58 @@ Value
 
 ---
 
-### F-039 — SAME-DAY LEDGER DELTA DEFECT
+### F-081 — FINERACT PENALTY POSTING IDEMPOTENCY AND AMOUNT CHECK
 
-**Business meaning:** Khi daily ledger đã tồn tại, code đặt newAccrualDelta = 0; $setOnInsert không cập nhật accrued amount.
+**Business meaning:** Mỗi daily overdue checkpoint có một external idempotency key ổn định. Retry tìm lại charge theo key; chỉ chuyển POSTED/PAID khi provider trả đúng số tiền projected. Timeout sau khi provider commit không tạo charge thứ hai.
+
+**Formula:**
+```text
+expectedProviderAmount = checkpoint.accruedDelta
+providerAmountVerified = round(providerCharge.amount) = expectedProviderAmount
+retry = find provider charge by externalId before POST
+provider commit timeout + recovery hit = mark POSTED/PAID
+provider mismatch/unavailable = NOT_READY with reconciliationError; payoff blocked
+local Fineract build with resourceId-only/empty charge-list response:
+  providerPenaltyDelta = afterLoan.summary.penaltyChargesOutstanding
+                       − beforeLoan.summary.penaltyChargesOutstanding
+  providerPenaltyDelta = expectedProviderAmount
+duplicate externalId retry + unchanged provider row = recover the same key
+```
+
+**Inputs → output:** Daily ledger checkpoint and configured Fineract charge → reconciled provider penalty state.
+
+**Unit and rounding:** VND integer, rounded with the existing `amount()` normalization; no rate/base change.
+
+**Source of truth / implementation:** [`overdue-servicing.service.ts:433`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:433), [`overdue-servicing.service.ts:482`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:482), [`http-adapters.service.ts:1337`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/integrations/http-adapters.service.ts:1337), [`overdue-ledger.schema.ts:90`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/schemas/overdue-ledger.schema.ts:90), [`loan.service.ts:4941`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/loan.service.ts:4941)
+
+**Configuration plane:** E/F/H
+
+**Status:** **VERIFIED**
+
+---
+
+### F-039 — SAME-DAY LEDGER DELTA RECONCILIATION
+
+**Business meaning:** Daily reconciliation dùng checkpoint trước đó làm baseline; checkpoint cùng ngày là row đích để reconcile. Nếu row cùng ngày stale (kể cả accruedAmount = 0), row được cập nhật theo số tích lũy đúng; nếu row đã đúng thì rerun không tạo delta mới.
 
 **Formula:**
 ```text
 Value
-= Khi daily ledger đã tồn tại, code đặt newAccrualDelta = 0; $setOnInsert không cập nhật accrued amount.
+= previousAccrued = checkpoint.accruedAmount của ngày trước
+expectedAccruedDelta = max(0, calculatedAccruedAmount − previousAccrued)
+same-day stale row → cập nhật accruedAmount/accruedDelta theo calculation
+same-day fresh row → newAccrualDelta = 0
 ```
 
 **Inputs → output:** Formula inputs identified in the expression above → financial value described by the source function.
 
 **Unit and rounding:** As implemented by the cited source; see the source-of-truth note. VND values are provider integer or Mongo Decimal128 as indicated by the implementation.
 
-**Source of truth / implementation:** [`overdue-servicing.service.ts:163`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:163)
+**Source of truth / implementation:** [`overdue-servicing.service.ts:130`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:130), [`overdue-servicing.service.ts:299`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:299)
 
 **Configuration plane:** H
 
-**Status:** **WRONG**
+**Status:** **VERIFIED**
 
 ---
 
@@ -974,45 +1011,50 @@ Value
 
 ### F-044 — DEBT AT DEFAULT
 
-**Business meaning:** Không có debt snapshot/freeze riêng tại thời điểm DEFAULTED.
+**Business meaning:** Historical audit row. Before P0-3 there was no debt snapshot; after P0-3 the implemented rule is F-085.
 
 **Formula:**
 ```text
-Value
-= Không có debt snapshot/freeze riêng tại thời điểm DEFAULTED.
+BEFORE
+= no persisted default debt snapshot
+AFTER
+= totalDebtAtDefault = principalOutstanding + normalInterestOutstanding
+  + overdueInterestOutstanding + penaltyOutstanding + unpaidFees
 ```
 
 **Inputs → output:** Formula inputs identified in the expression above → financial value described by the source function.
 
 **Unit and rounding:** As implemented by the cited source; see the source-of-truth note. VND values are provider integer or Mongo Decimal128 as indicated by the implementation.
 
-**Source of truth / implementation:** [`loan.service.ts:3435`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/loan.service.ts:3435)
+**Source of truth / implementation:** [`loan.service.ts:5037`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/loan.service.ts:5037), `buildDefaultDebtSnapshot`; superseded by F-085.
 
 **Configuration plane:** —
 
-**Status:** **UNKNOWN**
+**Status:** **VERIFIED** (superseded by F-085)
 
 ---
 
 ### F-045 — POST-DEFAULT FREEZE/ACCRUAL
 
-**Business meaning:** Local giữ repaymentStatus=DEFAULTED nhưng provider vẫn có thể tiếp tục accrual; chưa có freeze servicing.
+**Business meaning:** Historical audit row. Before P0-3 local DEFAULTED was sticky without an explicit freeze; after P0-3 local penalty freeze is controlled by F-086 while Fineract remains provider authority.
 
 **Formula:**
 ```text
-Value
-= Local giữ repaymentStatus=DEFAULTED nhưng provider vẫn có thể tiếp tục accrual; chưa có freeze servicing.
+BEFORE
+= penalty accrual continued after DEFAULTED
+AFTER
+= chargeableIntervalDays = 0 when stopPenaltyAtDefault = true
 ```
 
 **Inputs → output:** Formula inputs identified in the expression above → financial value described by the source function.
 
 **Unit and rounding:** As implemented by the cited source; see the source-of-truth note. VND values are provider integer or Mongo Decimal128 as indicated by the implementation.
 
-**Source of truth / implementation:** [`overdue-servicing.service.ts:194`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts:194)
+**Source of truth / implementation:** [`overdue-calculator.ts:126`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-calculator.ts:126), `stopPenaltyAtDefault`; superseded by F-086.
 
 **Configuration plane:** S/P
 
-**Status:** **SUSPECT**
+**Status:** **VERIFIED** (superseded by F-086; provider normal-interest alignment remains a review item)
 
 ---
 
@@ -1824,9 +1866,154 @@ availableBorrowingLimit = hasDefaultedLoan ? 0 : max(0, totalLimit − usedExpos
 
 ---
 
+### F-082 — ACTUAL OUTSTANDING PRINCIPAL (P0-3)
+
+**Business meaning:** Scheduled principal is a due component of an installment. Actual outstanding principal changes only after a principal payment is recorded and Fineract confirms the remaining balance.
+
+**Formula:**
+```text
+BEFORE (ambiguous fallback): remainingPrincipal = sum(principalDue − principalPaid)
+AFTER (actual): actualOutstandingPrincipal = Fineract.summary.principalOutstanding
+                   or max(0, originalPrincipal − principalActuallyPaid) when provider summary is unavailable
+```
+
+**Inputs → output:** Fineract loan summary / original principal / completed principal payments → actual outstanding principal; schedule fields remain separately exposed as scheduledRemainingPrincipal.
+
+**Unit and rounding:** VND integer from provider; Mongo stores Decimal128.
+
+**Source of truth / implementation:** BE [`loan.service.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/loan.service.ts), `syncLoanServicing`, `normalizeOfficialRepaymentSchedule`, `calculateActualOutstandingPrincipal`; Fineract summary is authoritative.
+
+**Configuration plane:** F
+
+**Status:** **VERIFIED**
+
+---
+
+### F-083 — PENALTY START THRESHOLD (P0-3)
+
+**Business meaning:** Penalty start is an explicit policy threshold, independent from the default threshold.
+
+**Formula:**
+```text
+BEFORE: chargeableDays = max(0, DPD − gracePeriodDays)
+AFTER:  chargeableDays = max(0, DPD − penaltyStartAfterDays + 1)
+        (penalty starts on the configured DPD)
+```
+
+**Inputs → output:** Due date, as-of date, gracePeriodDays, penaltyStartAfterDays → chargeable penalty interval days.
+
+**Unit and rounding:** Calendar DPD; integer days; 365-day annual denominator remains unchanged.
+
+**Source of truth / implementation:** BE [`overdue-calculator.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-calculator.ts), [`overdue-servicing.service.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts); admin policy [`overdue-policy.types.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/system-settings/overdue-policy.types.ts).
+
+**Configuration plane:** A/S
+
+**Status:** **VERIFIED**
+
+**Audit note:** When `penaltyBase=LOAN_PRINCIPAL_OUTSTANDING`, the loan base is allocated across overdue installments by each installment's remaining principal so it is not charged once per installment.
+
+---
+
+### F-084 — DEFAULT THRESHOLD (P0-3)
+
+**Business meaning:** DEFAULTED is a distinct policy transition after the penalty period.
+
+**Formula:**
+```text
+BEFORE: DEFAULTED when the final overdue tier (implicitly 91 DPD) matched
+AFTER:  DEFAULTED when unpaid overdue debt exists and DPD >= defaultAfterDays
+        with validation defaultAfterDays > penaltyStartAfterDays
+```
+
+**Inputs → output:** DPD, unpaid installment base, policy thresholds → repaymentStatus DEFAULTED or a pre-default risk tier.
+
+**Unit and rounding:** Integer calendar days.
+
+**Source of truth / implementation:** BE [`overdue-servicing.service.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts), [`overdue-policy.service.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/system-settings/overdue-policy.service.ts).
+
+**Configuration plane:** A/S
+
+**Status:** **VERIFIED**
+
+---
+
+### F-085 — DEFAULT DEBT SNAPSHOT (P0-3)
+
+**Business meaning:** Capture the debt components exactly once when a loan first becomes DEFAULTED.
+
+**Formula:**
+```text
+principalOutstanding       = Fineract.summary.principalOutstanding
+normalInterestOutstanding  = Σ max(0, interestDue − interestPaid)
+overdueInterestOutstanding = reconciled unpaid-interest penalty component
+penaltyOutstanding         = reconciled provider penalty (or local projected fallback)
+unpaidFees                 = Σ max(0, feeChargesDue − feeChargesPaid)
+totalDebtAtDefault         = principalOutstanding + normalInterestOutstanding
+                             + overdueInterestOutstanding + penaltyOutstanding + unpaidFees
+```
+
+**Inputs → output:** Fineract summary/schedule + local overdue projection → immutable `defaultDebtSnapshot` and `defaultedAt`.
+
+**Unit and rounding:** VND integer; snapshot is Mixed evidence with policy revision.
+
+**Source of truth / implementation:** BE [`loan.service.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/loan.service.ts), `buildDefaultDebtSnapshot` and `captureDefaultDebtSnapshot`; atomic `defaultedAt:null` predicate makes capture idempotent.
+
+**Configuration plane:** A/F
+
+**Status:** **VERIFIED**
+
+---
+
+### F-086 — POST-DEFAULT ACCRUAL STOP (P0-3)
+
+**Business meaning:** Policy controls whether new local penalty accrual continues after the default snapshot. Existing accrued/provider-posted charges remain payable.
+
+**Formula:**
+```text
+BEFORE: penalty accrual continued because only repaymentStatus was sticky
+AFTER:  chargeableIntervalDays = 0 when defaulted && stopPenaltyAtDefault
+        normal interest remains a Fineract-serviced balance; stopNormalInterestAtDefault
+        is persisted policy metadata and must be aligned with provider servicing policy.
+```
+
+**Inputs → output:** Default marker + policy switches → local accrual interval and snapshot freeze behavior.
+
+**Unit and rounding:** Integer days; no change to annual rate or cap formula.
+
+**Source of truth / implementation:** BE [`overdue-calculator.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-calculator.ts), [`loan.schema.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/schemas/loan.schema.ts).
+
+**Configuration plane:** A/S/F
+
+**Status:** **VERIFIED**
+
+---
+
+### F-087 — OVERDUE SEMANTIC TYPE (P0-3)
+
+**Business meaning:** Risk tier (`repaymentStatus`) and business semantic (`overdueType`) are separate.
+
+**Formula:**
+```text
+overdueType = INSTALLMENT_OVERDUE when an overdue installment has a future unpaid installment
+overdueType = LOAN_MATURITY_OVERDUE when all remaining unpaid schedule dates are past
+overdueType = DEFAULTED after the default threshold
+```
+
+**Inputs → output:** Fineract schedule + DPD/default transition → explicit semantic label.
+
+**Unit and rounding:** Date-only comparison; no monetary rounding.
+
+**Source of truth / implementation:** BE [`overdue-servicing.service.ts`](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/overdue-servicing.service.ts), `project`; persisted on Loan as `overdueType`.
+
+**Configuration plane:** F/A
+
+**Status:** **VERIFIED**
+
+---
+
 ## FRESH-SEARCH ADDENDUM SUMMARY
 
-The 21 entries F-060 through F-080 were added after a new source search. They cover decimal money primitives, product limits, credit score bands, AI decision policy, auto-invest matching/top-up, disbursement policy, admin validation, and Mobile fallback formulas.
+The 21 entries F-060 through F-080 were added after a new source search. They cover decimal money primitives, product limits, credit score bands, AI decision policy, auto-invest matching/top-up, disbursement policy, admin validation, and Mobile fallback formulas. F-081 records the P0-2 provider reconciliation contract. F-082 through F-087 record the P0-3 domain rules.
 
 ---
 
@@ -1834,11 +2021,11 @@ The 21 entries F-060 through F-080 were added after a new source search. They co
 
 # Self-audit
 
-- Formula entries: **80**.
-- Status counts: VERIFIED **66**, SUSPECT **5**, WRONG **3**, DUPLICATED **2**, UNKNOWN **4**.
+- Formula entries: **87**.
+- Status counts: VERIFIED **76**, SUSPECT **4**, WRONG **2**, DUPLICATED **2**, UNKNOWN **3**.
 - Required-field check: PASS — every formula has all mandatory fields.
 - Fresh search check: PASS — the prior 59 source rows were re-read and F-060 through F-080 were added from fresh source search.
-- Code/DB/config change check: PASS — this phase only writes this Markdown document.
+- Code/DB/config change check: PASS — P0-2 changed reconciliation state/config validation/tests and this catalog only; penalty rate/base and Fineract tenant data were not changed.
 
 ## Source-of-truth matrix
 
@@ -1859,13 +2046,12 @@ The 21 entries F-060 through F-080 were added after a new source search. They co
 
 ## Material conflicts requiring review before Phase 2
 
-1. F-039 same-day overdue ledger path is WRONG: existing daily rows keep delta/accrual at zero.
-2. F-023 platform-fee provider charge path is SUSPECT: provider demo data reports zero fee charges and charge listing is empty.
-3. F-052 mobile/backend expected-return formulas are WRONG/DUPLICATED across display layers.
-4. F-041 payoff accrued/overdue split is SUSPECT because cutoff uses current now.
-5. F-044/F-045 have UNKNOWN default debt snapshot and post-default freeze formulas.
-6. F-051 has UNKNOWN investor fee/penalty allocation formula; investor return records fee and penalty as zero.
-7. Rounding is not uniform: Fineract/provider uses integer VND while legacy/mobile paths use two-decimal or approximate formulas.
+1. F-023 platform-fee provider charge path is SUSPECT: provider demo data reports zero fee charges and charge listing is empty.
+2. F-052 mobile/backend expected-return formulas are WRONG/DUPLICATED across display layers.
+3. F-041 payoff accrued/overdue split is SUSPECT because cutoff uses current now.
+4. F-086 still requires provider-side alignment if `stopNormalInterestAtDefault=true`; Fineract remains the payoff authority.
+5. F-051 has UNKNOWN investor fee/penalty allocation formula; investor return records fee and penalty as zero.
+6. Rounding is not uniform: Fineract/provider uses integer VND while legacy/mobile paths use two-decimal or approximate formulas.
 
 ## Evidence calculation
 
@@ -1882,7 +2068,7 @@ The 21 entries F-060 through F-080 were added after a new source search. They co
 
 ## Phase gate
 
-**PHASE 1 COMPLETE.** This catalog is the required review artifact before changing financial business logic. No financial business-logic change was started.
+**PHASE 1 COMPLETE.** This catalog remains the source of truth. F-039 records the P0-1 same-day checkpoint repair, F-038/F-081 record P0-2 provider reconciliation, and F-082–F-087 record P0-3 actual principal, penalty/default thresholds, snapshot and semantic status rules.
 
 
 

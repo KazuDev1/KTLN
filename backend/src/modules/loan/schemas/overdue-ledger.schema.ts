@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
-/** One immutable daily reconciliation checkpoint per loan installment. */
+/** One idempotent daily reconciliation checkpoint per loan installment. */
 @Schema({ collection: 'overdue_ledger', timestamps: true })
 export class OverdueLedger extends PublicDocument {
   @Prop({ default: () => generateCanonicalId('odl'), unique: true, required: true })
@@ -87,8 +87,12 @@ export class OverdueLedger extends PublicDocument {
   @Prop({ default: null, type: String })
   tierId!: string | null;
 
-  @Prop({ default: 'PROJECTED', enum: ['PROJECTED', 'POSTING', 'POSTED', 'PAID', 'PROVIDER_MANAGED'], type: String })
-  collectionStatus!: 'PROJECTED' | 'POSTING' | 'POSTED' | 'PAID' | 'PROVIDER_MANAGED';
+  /** Provider reconciliation is not ready (for example, no configured Fineract charge). */
+  @Prop({ default: 'PROJECTED', enum: ['PROJECTED', 'NOT_READY', 'POSTING', 'POSTED', 'PAID', 'PROVIDER_MANAGED'], type: String })
+  collectionStatus!: 'PROJECTED' | 'NOT_READY' | 'POSTING' | 'POSTED' | 'PAID' | 'PROVIDER_MANAGED';
+
+  @Prop({ default: null, type: String })
+  reconciliationError!: string | null;
 
   @Prop({ default: null, type: Date })
   postingAt!: Date | null;

@@ -49,6 +49,24 @@ export const LOAN_ACTIVE_APPLICATION_STATUSES = [
 export const LOAN_REPAYMENT_TYPES = ['BULLET', 'INSTALLMENT'] as const;
 export type LoanRepaymentType = (typeof LOAN_REPAYMENT_TYPES)[number];
 
+export const LOAN_OVERDUE_TYPES = [
+  'INSTALLMENT_OVERDUE',
+  'LOAN_MATURITY_OVERDUE',
+  'DEFAULTED',
+] as const;
+export type LoanOverdueType = (typeof LOAN_OVERDUE_TYPES)[number];
+
+export interface DefaultDebtSnapshot {
+  defaultedAt: Date;
+  principalOutstanding: number;
+  normalInterestOutstanding: number;
+  overdueInterestOutstanding: number;
+  penaltyOutstanding: number;
+  unpaidFees: number;
+  totalDebtAtDefault: number;
+  policyRevision?: number;
+}
+
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
   @Prop({
@@ -146,6 +164,18 @@ export class Loan extends PublicDocument {
   /** Collections status is independent of Fineract's canonical loan lifecycle. */
   @Prop({ default: null, index: true, type: String })
   repaymentStatus!: OverdueRepaymentStatus | null;
+
+  /** Collections semantic, kept separate from the risk tier status above. */
+  @Prop({ default: null, enum: [...LOAN_OVERDUE_TYPES, null], index: true, type: String })
+  overdueType!: LoanOverdueType | null;
+
+  /** Immutable transition marker for the first DEFAULTED observation. */
+  @Prop({ default: null, index: true, type: Date })
+  defaultedAt!: Date | null;
+
+  /** Debt frozen at default; Fineract remains authoritative for live payoff. */
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  defaultDebtSnapshot!: DefaultDebtSnapshot | null;
 
   @Prop({ default: 0, type: Number })
   overdueDays!: number;

@@ -123,6 +123,11 @@ export type ApiRepaymentStatus =
   | 'CRITICAL'
   | 'DEFAULTED';
 
+export type ApiOverdueType =
+  | 'INSTALLMENT_OVERDUE'
+  | 'LOAN_MATURITY_OVERDUE'
+  | 'DEFAULTED';
+
 export type ApiLoanOperationalStatus =
   | 'FUNDING'
   | 'FUNDED'
@@ -199,6 +204,8 @@ export type LocalLoanSupportingDocument = {
 export type ApiOfficialRepaymentSchedule = {
   loanId: string;
   repaymentStatus?: ApiRepaymentStatus | null;
+  overdueType?: ApiOverdueType | null;
+  actualOutstandingPrincipal?: number;
   overdueDays?: number;
   overdueTier?: ApiRepaymentStatus | null;
   remainingOverdueCharges?: number;
@@ -415,6 +422,7 @@ export type ApiLoan = {
   loanIntent?: string | null;
   status: ApiLoanStatus;
   repaymentStatus?: ApiRepaymentStatus | null;
+  overdueType?: ApiOverdueType | null;
   overdueDays?: number;
   repaymentType?: 'BULLET' | 'INSTALLMENT';
   createdAt: string;

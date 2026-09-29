@@ -32,6 +32,10 @@ import { PlatformFeeSettlementService } from '../../src/modules/loan/platform-fe
 import { PlatformFeeTransaction } from '../../src/modules/loan/schemas/platform-fee-transaction.schema';
 import { BorrowerCreditExposure } from '../../src/modules/loan/schemas/borrower-credit-exposure.schema';
 import type { OverdueConfiguration } from '../../src/modules/system-settings/overdue-policy.types';
+import { DEFAULT_OVERDUE_CONFIGURATION } from '../../src/modules/system-settings/overdue-policy.types';
+import { OverduePolicyService } from '../../src/modules/system-settings/overdue-policy.service';
+import { SystemSettingsService } from '../../src/modules/system-settings/system-settings.service';
+import { DEFAULT_PLATFORM_FEE_POLICY } from '../../src/modules/loan/platform-fee-policy';
 import { toDecimal128 } from '../../src/common/utils/decimal.util';
 import { encodeCrockfordBase32, isEntityIdentifier } from '../../src/common/utils/id-generator';
 
@@ -59,20 +63,29 @@ type DemoCase =
   | 'REPAYMENT'
   | 'PAYOFF'
   | 'OVERDUE'
+  | 'PRE_DEFAULT'
   | 'DEFAULTED'
   | 'FUNDING_EXPIRED'
   | 'PLATFORM_FEE';
 
 const CASES: Record<DemoCase, string> = {
   FUNDING: 'DEMO-FUNDING',
-  ACTIVE: 'DEMO-ACTIVE',
-  REPAYMENT: 'DEMO-REPAYMENT',
-  PAYOFF: 'DEMO-PAYOFF',
-  OVERDUE: 'DEMO-OVERDUE',
+  ACTIVE: 'DEMO-NORMAL',
+  REPAYMENT: 'DEMO-MULTI-MISSED',
+  PAYOFF: 'DEMO-EARLY-PAYOFF-3D',
+  OVERDUE: 'DEMO-OVERDUE-PENALTY',
+  PRE_DEFAULT: 'DEMO-PRE-DEFAULT',
   DEFAULTED: 'DEMO-DEFAULTED',
   FUNDING_EXPIRED: 'DEMO-FUNDING-EXPIRED',
   PLATFORM_FEE: 'DEMO-PLATFORM-FEE',
 };
+
+const LEGACY_DEMO_LABELS = [
+  'DEMO-ACTIVE',
+  'DEMO-REPAYMENT',
+  'DEMO-PAYOFF',
+  'DEMO-OVERDUE',
+] as const;
 
 const DEMO_CASE_KEYS: readonly DemoCase[] = [
   'FUNDING',
@@ -80,6 +93,7 @@ const DEMO_CASE_KEYS: readonly DemoCase[] = [
   'REPAYMENT',
   'PAYOFF',
   'OVERDUE',
+  'PRE_DEFAULT',
   'DEFAULTED',
   'FUNDING_EXPIRED',
   'PLATFORM_FEE',
@@ -111,9 +125,16 @@ const LEGACY_LOAN_IDS: Record<DemoCase, string> = {
   REPAYMENT: 'loan_demo_repayment',
   PAYOFF: 'loan_demo_payoff',
   OVERDUE: 'loan_demo_overdue',
+  PRE_DEFAULT: '',
   DEFAULTED: 'loan_demo_defaulted',
   FUNDING_EXPIRED: 'loan_demo_funding_expired',
   PLATFORM_FEE: 'loan_demo_platform_fee',
+};
+
+/** A prior local probe already created a real daily Fineract loan. Reusing it
+ * keeps the multi-missed case rerunnable instead of creating an orphan loan. */
+const LEGACY_PROVIDER_EXTERNAL_IDS: Partial<Record<DemoCase, string>> = {
+  REPAYMENT: 'p2p-demo-probe-multi',
 };
 
 const DEMO_REFERENCE_SUFFIXES: Record<DemoCase, string> = {
@@ -122,6 +143,7 @@ const DEMO_REFERENCE_SUFFIXES: Record<DemoCase, string> = {
   REPAYMENT: 'REPAYM',
   PAYOFF: 'PAYOFF',
   OVERDUE: 'OVRDUE',
+  PRE_DEFAULT: 'PREDEF',
   DEFAULTED: 'DEFAUL',
   FUNDING_EXPIRED: 'EXPRFD',
   PLATFORM_FEE: 'PLTFEE',
@@ -158,6 +180,8 @@ type Context = {
   loanService: LoanService;
   feePolicy: PlatformFeePolicyService;
   feeSettlement: PlatformFeeSettlementService;
+  overduePolicy: OverduePolicyService;
+  settings: SystemSettingsService;
 };
 
 type Baseline = {
@@ -330,6 +354,8 @@ async function createContext(): Promise<Context> {
     loanService: app.get(LoanService),
     feePolicy: app.get(PlatformFeePolicyService),
     feeSettlement: app.get(PlatformFeeSettlementService),
+    overduePolicy: app.get(OverduePolicyService),
+    settings: app.get(SystemSettingsService),
   };
 }
 
@@ -382,20 +408,57 @@ async function assertBaseline(ctx: Context): Promise<Baseline> {
   return { borrower, investor, borrowerAccount, investorAccount, settlementAccount, revenueAccount };
 }
 
+async function ensureDemoPolicies(ctx: Context): Promise<OverdueConfiguration> {
+  const staffId = process.env.DEMO_SETTINGS_ACTOR_ID ?? 'DEMO-SEED';
+  const overdueSection = await ctx.overduePolicy.getOverdueSettingsSection();
+  let policy = overdueSection.value;
+  // The local demo needs a reachable DEFAULTED case. Keep this value in the
+  // persisted Admin policy (rather than changing the calculator or faking a
+  // Mongo status); production/default environments can opt into another value
+  // with DEMO_DEFAULT_AFTER_DAYS.
+  if (!overdueSection.updatedAt) {
+    const defaultAfterDays = Number(process.env.DEMO_DEFAULT_AFTER_DAYS ?? 30);
+    const penaltyStartAfterDays = Number(process.env.DEMO_PENALTY_START_AFTER_DAYS ?? 1);
+    if (!Number.isSafeInteger(defaultAfterDays) || !Number.isSafeInteger(penaltyStartAfterDays)) {
+      throw new Error('DEMO_DEFAULT_AFTER_DAYS and DEMO_PENALTY_START_AFTER_DAYS must be integers');
+    }
+    const desired = {
+      ...DEFAULT_OVERDUE_CONFIGURATION,
+      defaultAfterDays,
+      penaltyStartAfterDays,
+      tiers: DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier })),
+    };
+    const saved = await ctx.overduePolicy.saveOverdueSettingsSection(desired, staffId);
+    policy = saved.value;
+  }
+
+  const feeSection = await ctx.settings.getSection('platform-fee-policy');
+  if (!feeSection.updatedAt) {
+    await ctx.settings.saveSection('platform-fee-policy', DEFAULT_PLATFORM_FEE_POLICY as any, staffId);
+  }
+  const fee = await ctx.feePolicy.quote(10_000_000);
+  if (fee.platformFee <= 0 || fee.netDisbursementAmount !== 10_000_000 - fee.platformFee) {
+    throw new Error('Persisted platform-fee policy did not produce a positive fee/net disbursement');
+  }
+  console.log(`[PASS] Admin overdue policy revision=${policy.revision} penaltyStartAfterDays=${policy.penaltyStartAfterDays} defaultAfterDays=${policy.defaultAfterDays}`);
+  console.log(`[PASS] Admin platform fee policy quote(10M)=${fee.platformFee} VND net=${fee.netDisbursementAmount} VND`);
+  return policy;
+}
+
 function isDemoLoan(item: any): boolean {
   return (
-    (typeof item?.demoCase === 'string' && Object.values(CASES).includes(item.demoCase)) ||
-    (typeof item?.referenceCode === 'string' && item.referenceCode.startsWith('DEMO-'))
+    (typeof item?.demoCase === 'string' && (Object.values(CASES).includes(item.demoCase) || LEGACY_DEMO_LABELS.includes(item.demoCase as any))) ||
+    (typeof item?.referenceCode === 'string' && (item.referenceCode.startsWith('DEMO-') || /^LN-\d{6}-(ACTVEX|REPAYM|PAYOFF|OVRDUE|DEFAUL|EXPRFD|PLTFEE|FUNDNG)$/.test(item.referenceCode)))
   );
 }
 
 function demoLoanFilter(): Record<string, unknown> {
   return {
     $or: [
-      { demoCase: { $in: Object.values(CASES) } },
+      { demoCase: { $in: [...Object.values(CASES), ...LEGACY_DEMO_LABELS] } },
       // Keep the legacy branch for the first seed version so the next rerun
       // cleans those records instead of leaving them beside the fixed set.
-      { referenceCode: { $regex: '^DEMO-' } },
+      { referenceCode: { $regex: '^(DEMO-|LN-\\d{6}-(ACTVEX|REPAYM|PAYOFF|OVRDUE|DEFAUL|EXPRFD|PLTFEE|FUNDNG)$)' } },
     ],
   };
 }
@@ -535,11 +598,19 @@ async function ensureCharge(ctx: Context, input: { name: string; penalty: boolea
 }
 
 async function ensureDemoCharges(ctx: Context): Promise<{ overdueChargeId: string | null; platformChargeId: string | null }> {
-  const platformChargeId = await ensureCharge(ctx, {
+  // A Fineract role may be able to apply a configured charge but receive an
+  // empty /charges list due to office scoping. Never replace a valid env ID
+  // with null in that situation; the reconciliation service validates the
+  // actual loan-charge response when it posts.
+  const configuredPlatform = String(process.env.FINERACT_PLATFORM_FEE_CHARGE_ID ?? '').trim();
+  const configuredOverdue = String(process.env.FINERACT_OVERDUE_CHARGE_ID ?? '').trim();
+  const platformChargeId = configuredPlatform || await ensureCharge(ctx, {
     name: 'P2P Platform Service Fee', penalty: false, amount: 1, chargeTimeType: 1, chargeCalculationType: 2,
   });
-  const overdueChargeId = await ensureCharge(ctx, {
-    name: 'P2P Demo Overdue Penalty', penalty: true, amount: 1, chargeTimeType: 9, chargeCalculationType: 1,
+  const overdueChargeId = configuredOverdue || await ensureCharge(ctx, {
+    // Manually posted reconciliation charges must use a specified due date.
+    // Fineract rejects chargeTimeType=overdueInstallment for POST /loans/:id/charges.
+    name: 'P2P Demo Overdue Penalty Manual', penalty: true, amount: 1, chargeTimeType: 2, chargeCalculationType: 1,
   });
   ctx.config.set('integrations.fineractOverdueChargeId', overdueChargeId);
   ctx.config.set('integrations.fineractPlatformFeeChargeId', platformChargeId);
@@ -580,8 +651,21 @@ function schedulePreview(core: any, platformFee: any, loanId: string): any {
   };
 }
 
-async function ensureProviderLoan(ctx: Context, input: { loanId: string; legacyLoanId?: string; amount: number; disbursementDate: Date; clientId: number; product: any }): Promise<any> {
-  const externalId = `p2p-loan-${input.loanId}`;
+async function ensureProviderLoan(ctx: Context, input: {
+  loanId: string;
+  legacyLoanId?: string;
+  providerExternalId?: string;
+  amount: number;
+  disbursementDate: Date;
+  clientId: number;
+  product: any;
+  loanTermFrequency?: number;
+  loanTermFrequencyType?: number;
+  numberOfRepayments?: number;
+  repaymentEvery?: number;
+  repaymentFrequencyType?: number;
+}): Promise<any> {
+  const externalId = input.providerExternalId ?? `p2p-loan-${input.loanId}`;
   let core = await ctx.fineract.findLoanByExternalId(externalId);
   if (!core && input.legacyLoanId) {
     core = await ctx.fineract.findLoanByExternalId(`p2p-loan-${input.legacyLoanId}`);
@@ -595,12 +679,12 @@ async function ensureProviderLoan(ctx: Context, input: { loanId: string; legacyL
       clientId: input.clientId,
       productId: product.id,
       principal: input.amount,
-      loanTermFrequency: PRODUCT_TERM_MONTHS,
-      loanTermFrequencyType: 2,
+      loanTermFrequency: input.loanTermFrequency ?? PRODUCT_TERM_MONTHS,
+      loanTermFrequencyType: input.loanTermFrequencyType ?? 2,
       loanType: 'individual',
-      numberOfRepayments: PRODUCT_REPAYMENTS,
-      repaymentEvery: product.repaymentEvery ?? 1,
-      repaymentFrequencyType: product.repaymentFrequencyType.id,
+      numberOfRepayments: input.numberOfRepayments ?? PRODUCT_REPAYMENTS,
+      repaymentEvery: input.repaymentEvery ?? product.repaymentEvery ?? 1,
+      repaymentFrequencyType: input.repaymentFrequencyType ?? product.repaymentFrequencyType.id,
       interestRatePerPeriod: PRODUCT_RATE,
       interestRateFrequencyType: product.interestRateFrequencyType.id,
       amortizationType: product.amortizationType.id,
@@ -731,12 +815,12 @@ async function makeLoanDocument(ctx: Context, input: { caseKey: DemoCase; borrow
     { id },
     { $set: {
       id, referenceCode, demoCase, borrowerId: input.borrower.id, amount: decimal(input.amount), fundedAmount: decimal(input.fundedAmount), reservedFundingAmount: decimal(0), outstandingPrincipal: decimal(input.amount),
-      annualInterestRate: decimal(PRODUCT_RATE * 12, 4), termMonths: PRODUCT_TERM_MONTHS, repaymentType: 'INSTALLMENT', loanProductId: PRODUCT_ID,
+      annualInterestRate: decimal(PRODUCT_RATE * 12, 4), termMonths: Number(input.core?.termFrequency ?? PRODUCT_TERM_MONTHS), repaymentType: 'INSTALLMENT', loanProductId: PRODUCT_ID,
       expectedDisbursementDate: input.disbursementDate, actualDisbursementDate: actual, receivingAccountId: String(input.borrowerAccount.id), purpose: demoCase, loanIntent: 'PERSONAL', status: input.status,
       submittedAt: input.journey.submittedAt, termsSnapshottedAt: offerAt, applicationSignatureStatus: 'SIGNED', signedApplicationContractHash: null, applicationContractSignedAt: offerAt,
       approvedAt: input.journey.approvedAt, approvedBy: 'DEMO-SEED', decisionMode: 'AUTO', decisionOutcome: 'APPROVED', decisionSource: 'SYSTEM_POLICY', decisionReasons: ['DEMO_SEED'], decisionPolicyVersion: 'demo-seed', decisionEvaluatedAt: input.journey.assessedAt, decisionDecidedAt: input.journey.approvedAt, requiresHumanDecision: false,
       acceptedInterestRatePerPeriod: decimal(PRODUCT_RATE), acceptedPlatformFee: decimal(input.platformFee.platformFee), platformFeePolicyVersion: input.platformFee.policyVersion, platformFeeTierId: input.platformFee.tierId, platformFeePercentage: decimal(input.platformFee.percentageRate, 8), platformFeeFixedAmount: decimal(input.platformFee.fixedAmount), platformFeeMin: input.platformFee.minFee == null ? null : decimal(input.platformFee.minFee), platformFeeMax: input.platformFee.maxFee == null ? null : decimal(input.platformFee.maxFee), grossPrincipal: decimal(input.amount), netDisbursementAmount: decimal(input.amount - input.platformFee.platformFee),
-      productInterestRateFrequencyType: 'interestRateFrequency.periodFrequencyType.months', productAmortizationType: 'amortizationType.equal.installments', productInterestType: 'interestType.declining.balance', productRepaymentEvery: 1, productRepaymentFrequencyType: 'repaymentFrequency.periodFrequencyType.months', expectedNumberOfRepayments: PRODUCT_REPAYMENTS, currency: CURRENCY,
+      productInterestRateFrequencyType: input.core?.interestRateFrequencyType?.code ?? 'interestRateFrequency.periodFrequencyType.months', productAmortizationType: 'amortizationType.equal.installments', productInterestType: 'interestType.declining.balance', productRepaymentEvery: Number(input.core?.repaymentEvery ?? 1), productRepaymentFrequencyType: input.core?.repaymentFrequencyType?.code ?? 'repaymentFrequency.periodFrequencyType.months', expectedNumberOfRepayments: Number(input.preview?.numberOfRepayments ?? PRODUCT_REPAYMENTS), currency: CURRENCY,
       aiRiskScore: 0.05, aiProbabilityOfDefault: 0.05, aiRiskLevel: 'LOW', aiRecommendation: 'APPROVE', aiModelVersion: 'demo-seed', aiScoredAt: input.journey.assessedAt, aiScoringStatus: 'COMPLETED',
       acceptedRepaymentPreview: input.preview, fineractLoanId: input.core ? String(input.core.id) : null, fineractLoanAccountNo: input.core?.accountNo ?? null, fineractProvisioningStatus: input.core ? 'PROVISIONED' : null, fineractProvisionedAt: input.core ? input.disbursementDate : null,
       fineractDisbursementStatus: input.core ? 'DISBURSED' : null, fineractPayoutStatus: input.core && input.status !== 'FUNDING' ? 'COMPLETED' : null, disbursementDecisionMode: input.core ? 'AUTO' : null, disbursementApprovalStatus: input.core ? 'AUTO_APPROVED' : null, disbursementStatus: input.core && input.status !== 'FUNDING' ? 'COMPLETED' : null, disbursementApprovedBy: input.core ? 'DEMO-SEED' : null, disbursementApprovedAt: input.core ? input.journey.approvedAt : null, disbursedAt: actual,
@@ -765,11 +849,34 @@ async function payoutAndActivate(ctx: Context, loan: any, borrower: any, borrowe
   return ctx.loans.findOne({ id: loan.id }).exec();
 }
 
-async function createActiveCase(ctx: Context, baseline: Baseline, product: any, policy: OverdueConfiguration, caseKey: Exclude<DemoCase, 'FUNDING' | 'FUNDING_EXPIRED'>, options: { disbursementDate: string; fee: boolean; providerPenaltyAvailable?: boolean }): Promise<any> {
+async function createActiveCase(ctx: Context, baseline: Baseline, product: any, policy: OverdueConfiguration, caseKey: Exclude<DemoCase, 'FUNDING' | 'FUNDING_EXPIRED'>, options: {
+  disbursementDate: string;
+  fee: boolean;
+  providerPenaltyAvailable?: boolean;
+  providerExternalId?: string;
+  loanTermFrequency?: number;
+  loanTermFrequencyType?: number;
+  numberOfRepayments?: number;
+  repaymentEvery?: number;
+  repaymentFrequencyType?: number;
+}): Promise<any> {
   const amount = 10_000_000;
   const disbursementDate = dateOnly(options.disbursementDate);
   const journey = demoJourney(caseKey, disbursementDate);
-  const core = await ensureProviderLoan(ctx, { loanId: LOAN_IDS[caseKey], legacyLoanId: LEGACY_LOAN_IDS[caseKey], amount, disbursementDate, clientId: Number((await ctx.fineract.findClient(baseline.borrower.id))?.id), product });
+  const core = await ensureProviderLoan(ctx, {
+    loanId: LOAN_IDS[caseKey],
+    legacyLoanId: LEGACY_LOAN_IDS[caseKey],
+    providerExternalId: options.providerExternalId,
+    amount,
+    disbursementDate,
+    clientId: Number((await ctx.fineract.findClient(baseline.borrower.id))?.id),
+    product,
+    loanTermFrequency: options.loanTermFrequency,
+    loanTermFrequencyType: options.loanTermFrequencyType,
+    numberOfRepayments: options.numberOfRepayments,
+    repaymentEvery: options.repaymentEvery,
+    repaymentFrequencyType: options.repaymentFrequencyType,
+  });
   const feeQuote = options.fee ? await ctx.feePolicy.quote(amount) : { policyVersion: null, tierId: null, percentageRate: 0, fixedAmount: 0, minFee: null, maxFee: null, platformFee: 0, grossPrincipal: amount, netDisbursementAmount: amount };
   const preview = schedulePreview(core, feeQuote, LOAN_IDS[caseKey]);
   const loan = await makeLoanDocument(ctx, { caseKey, borrower: baseline.borrower, borrowerAccount: baseline.borrowerAccount, core, preview, amount, disbursementDate, journey, platformFee: feeQuote, status: 'FUNDED', fundedAmount: amount, policy });
@@ -781,13 +888,39 @@ async function createActiveCase(ctx: Context, baseline: Baseline, product: any, 
   await upsertFundedContract(ctx, loan, investment, acceptance, offer, baseline.borrower, preview, journey.fundedAt ?? journey.fundingStartedAt);
   const activated = await payoutAndActivate(ctx, await ctx.loans.findOne({ id: loan.id }).exec(), baseline.borrower, baseline.borrowerAccount, options.fee);
   await ctx.investments.updateOne({ id: investment.id }, { $set: { status: 'ACTIVE' } }).exec();
-  if (caseKey === 'OVERDUE' || caseKey === 'DEFAULTED') {
+  if (caseKey === 'OVERDUE' || caseKey === 'REPAYMENT' || caseKey === 'PRE_DEFAULT' || caseKey === 'DEFAULTED') {
     const current = await ctx.loans.findOne({ id: loan.id }).exec();
-    const reconcileLoan = options.providerPenaltyAvailable === false
-      ? Object.assign({}, (current as any).toObject?.() ?? current, { overduePolicySnapshot: { ...policy, penaltyEnabled: false } })
-      : current;
-    const projection = await ctx.overdue.reconcile(reconcileLoan as any, core, dateOnly(DEMO_REFERENCE_DATE));
-    await ctx.loans.updateOne({ id: loan.id }, { $set: { status: projection.repaymentStatus ? 'OVERDUE' : 'ACTIVE', repaymentStatus: projection.repaymentStatus, overdueDays: projection.overdueDays, overdueTierId: projection.overdueTier?.id ?? null } }).exec();
+    // Provider charge availability controls only posting. Keep the loan's
+    // penalty policy active so the local ledger still projects the correct
+    // overdue amount when Fineract charge writes are unavailable.
+    const projection = await ctx.overdue.reconcile(current as any, core, dateOnly(DEMO_REFERENCE_DATE));
+    const defaulted = projection.repaymentStatus === 'DEFAULTED';
+    const snapshot = defaulted
+      ? {
+        defaultedAt: dateOnly(DEMO_REFERENCE_DATE),
+        principalOutstanding: number(projection.actualPrincipalOutstanding ?? core.summary?.principalOutstanding),
+        normalInterestOutstanding: number(core.summary?.interestOutstanding),
+        overdueInterestOutstanding: number((projection.installments ?? []).reduce((sum, item) => sum + Number(item.lateInterestOnUnpaidInterest ?? 0), 0)),
+        penaltyOutstanding: number(projection.remainingOverdueCharges),
+        unpaidFees: number(core.summary?.feeChargesOutstanding),
+        totalDebtAtDefault: number(core.summary?.principalOutstanding) + number(core.summary?.interestOutstanding) + number(core.summary?.feeChargesOutstanding) + number(projection.remainingOverdueCharges),
+        policyRevision: Number(policy.revision),
+      }
+      : undefined;
+    await ctx.loans.updateOne({ id: loan.id }, { $set: {
+      status: projection.repaymentStatus ? 'OVERDUE' : 'ACTIVE',
+      repaymentStatus: projection.repaymentStatus,
+      overdueType: projection.overdueType ?? null,
+      overdueDays: projection.overdueDays,
+      overdueTierId: projection.overdueTier?.id ?? null,
+      ...(defaulted ? { defaultedAt: dateOnly(DEMO_REFERENCE_DATE), defaultDebtSnapshot: snapshot } : {}),
+    } }).exec();
+    if (defaulted) {
+      const frozen = await ctx.overdue.reconcile(await ctx.loans.findOne({ id: loan.id }).exec() as any, core, dateOnly(DEMO_REFERENCE_DATE));
+      if (number(frozen.remainingOverdueCharges) !== number(projection.remainingOverdueCharges)) {
+        throw new Error(`${CASES[caseKey]} penalty changed on same-day post-default rerun`);
+      }
+    }
   }
   return ctx.loans.findOne({ id: activated.id }).exec();
 }
@@ -827,20 +960,18 @@ async function verifyDates(ctx: Context, caseKeys: DemoCase[]): Promise<void> {
     if (!providerDue || !mongoDue || new Date(providerDue).getTime() !== new Date(mongoDue).getTime()) {
       throw new Error(`${CASES[caseKey]} due-date mismatch Mongo=${mongoDue ?? 'null'} Fineract=${providerDue ?? 'null'}`);
     }
-    if (caseKey === 'REPAYMENT' || caseKey === 'PAYOFF') {
-      const backendSchedule = await ctx.loanService.getOfficialRepaymentSchedule(loan.id, loan.borrowerId);
-      const backendDue = (backendSchedule as any).installments?.[0]?.dueDate;
-      if (!backendDue || new Date(backendDue).getTime() !== new Date(providerDue).getTime()) {
-        throw new Error(`${CASES[caseKey]} backend repayment API due-date mismatch`);
-      }
-      // The mobile Home projection reads the first normalized preview
-      // installment after the corresponding UI fix; expectedDisbursementDate
-      // remains the payout date and must not be used as a due date.
-      const homeProjection = (loan.acceptedRepaymentPreview as any)?.installments?.[0]?.dueDate;
-      if (homeProjection !== providerDue) {
-        console.error(`[FAIL] ${CASES[caseKey]} Home projection dueDate=${homeProjection}; official dueDate=${providerDue}`);
-        throw new Error(`${CASES[caseKey]} Home due-date guard failed`);
-      }
+    const backendSchedule = await ctx.loanService.getOfficialRepaymentSchedule(loan.id, loan.borrowerId);
+    const backendDue = (backendSchedule as any).installments?.[0]?.dueDate;
+    if (!backendDue || new Date(backendDue).getTime() !== new Date(providerDue).getTime()) {
+      throw new Error(`${CASES[caseKey]} backend repayment API due-date mismatch`);
+    }
+    // The mobile Home projection reads the first normalized preview
+    // installment after the corresponding UI fix; expectedDisbursementDate
+    // remains the payout date and must not be used as a due date.
+    const homeProjection = (loan.acceptedRepaymentPreview as any)?.installments?.[0]?.dueDate;
+    if (homeProjection !== providerDue) {
+      console.error(`[FAIL] ${CASES[caseKey]} Home projection dueDate=${homeProjection}; official dueDate=${providerDue}`);
+      throw new Error(`${CASES[caseKey]} Home due-date guard failed`);
     }
   }
 }
@@ -932,6 +1063,8 @@ async function verifyFinal(ctx: Context, baseline: Baseline): Promise<void> {
     'REPAYMENT',
     'PAYOFF',
     'OVERDUE',
+    'PRE_DEFAULT',
+    'DEFAULTED',
     'FUNDING_EXPIRED',
     'PLATFORM_FEE',
   ];
@@ -955,13 +1088,95 @@ async function verifyFinal(ctx: Context, baseline: Baseline): Promise<void> {
   if (!batch || batch.status !== 'COMPLETED' || itemCount !== 1) throw new Error('Funding refund batch is not completed');
   const overdueLoan = demoLoans.find((loan) => matchesDemoCase(loan, 'OVERDUE'));
   const overdueLedger = overdueLoan ? await ctx.ledger.findOne({ loanId: overdueLoan.id }).lean().exec() : null;
-  if (!overdueLedger || !['PROJECTED', 'PROVIDER_MANAGED', 'POSTED', 'PAID'].includes(overdueLedger.collectionStatus)) {
-    throw new Error('DEMO-OVERDUE ledger is missing or has an invalid collection status');
+  if (!overdueLedger || !['POSTED', 'PAID', 'PROVIDER_MANAGED'].includes(overdueLedger.collectionStatus)) {
+    throw new Error('DEMO-OVERDUE-PENALTY ledger is not reconciled with Fineract');
+  }
+  const overdueCore = overdueLoan?.fineractLoanId
+    ? await ctx.fineract.getLoan(String(overdueLoan.fineractLoanId))
+    : null;
+  const overdueProjection = overdueLoan && overdueCore
+    ? await ctx.overdue.project(overdueLoan as any, overdueCore, dateOnly(DEMO_REFERENCE_DATE))
+    : null;
+  const expectedOverdueAccrued = overdueProjection?.installments.find(
+    (item) => item.installmentNumber === overdueLedger?.installmentNumber,
+  )?.accruedAmount;
+  if (
+    expectedOverdueAccrued === undefined ||
+    number(overdueLedger.accruedAmount) !== number(expectedOverdueAccrued)
+  ) {
+    throw new Error(
+      `DEMO-OVERDUE accrued amount mismatch: ledger=${overdueLedger?.accruedAmount ?? 'null'} expected=${expectedOverdueAccrued ?? 'null'}`,
+    );
+  }
+  if (!overdueLoan?.fineractLoanId || !ctx.fineract.getOverdueChargeId()) {
+    throw new Error('FINERACT_OVERDUE_CHARGE_ID is not visible to the backend seed context');
+  }
+  const providerCharges = await ctx.fineract.listLoanCharges(String(overdueLoan.fineractLoanId));
+  const providerPenalty = providerCharges.find((charge) => charge.externalId === overdueLedger.fineractExternalId);
+  const providerSummaryPenalty = number((await ctx.fineract.getLoan(String(overdueLoan.fineractLoanId)) as any)?.summary?.penaltyChargesOutstanding);
+  if (
+    (providerPenalty && number(providerPenalty.amountOutstanding ?? providerPenalty.amount) !== number(overdueLedger.accruedDelta)) ||
+    (!providerPenalty && providerSummaryPenalty < number(overdueLedger.accruedDelta))
+  ) {
+    throw new Error(`Fineract overdue charge mismatch for ${CASES.OVERDUE}`);
+  }
+  const providerOverdueCore: any = await ctx.fineract.getLoan(String(overdueLoan.fineractLoanId));
+  if (number(providerOverdueCore?.summary?.penaltyChargesOutstanding) < number(overdueLedger.accruedDelta)) {
+    throw new Error('Fineract payoff source does not include the posted overdue penalty');
+  }
+  const earlyPayoff = demoLoans.find((loan) => matchesDemoCase(loan, 'PAYOFF'));
+  if (earlyPayoff) {
+    const quote = await ctx.loanService.getPayoffQuote(earlyPayoff.id, baseline.borrower.id, '29 September 2026');
+    const scheduledInterest = number((earlyPayoff.acceptedRepaymentPreview as any)?.totalInterest);
+    if (number(quote.accruedInterest) >= scheduledInterest || number(quote.outstandingPrincipal) !== 10_000_000) {
+      throw new Error('DEMO-EARLY-PAYOFF-3D quote includes the full scheduled-term interest or wrong principal');
+    }
+  }
+  const overduePayoff = await ctx.loanService.getPayoffQuote(overdueLoan.id, baseline.borrower.id, '29 September 2026');
+  if (number(overduePayoff.lateFees) !== providerSummaryPenalty) {
+    throw new Error(`DEMO-OVERDUE-PENALTY payoff penalty ${overduePayoff.lateFees} != Fineract ${providerSummaryPenalty}`);
+  }
+  const overduePolicy = await ctx.overduePolicy.getOverdueConfiguration();
+  if (!overduePolicy.enabled || !overduePolicy.penaltyEnabled || overduePolicy.defaultAfterDays <= overduePolicy.penaltyStartAfterDays) {
+    throw new Error('Admin overdue policy is missing or invalid');
+  }
+  const preDefault = demoLoans.find((loan) => matchesDemoCase(loan, 'PRE_DEFAULT'));
+  if (!preDefault || preDefault.repaymentStatus === 'DEFAULTED' || Number(preDefault.overdueDays) >= overduePolicy.defaultAfterDays) {
+    throw new Error('DEMO-PRE-DEFAULT crossed the default threshold unexpectedly');
+  }
+  const defaulted = demoLoans.find((loan) => matchesDemoCase(loan, 'DEFAULTED'));
+  if (!defaulted || defaulted.repaymentStatus !== 'DEFAULTED' || !defaulted.defaultDebtSnapshot) {
+    throw new Error('DEMO-DEFAULTED has no DEFAULTED status/snapshot');
+  }
+  for (const field of ['defaultedAt', 'principalOutstanding', 'normalInterestOutstanding', 'overdueInterestOutstanding', 'penaltyOutstanding', 'unpaidFees', 'totalDebtAtDefault']) {
+    if ((defaulted.defaultDebtSnapshot as any)[field] == null) throw new Error(`DEMO-DEFAULTED snapshot missing ${field}`);
+  }
+  const defaultLedgers = await ctx.ledger.find({ loanId: defaulted.id }).lean().exec();
+  if (!defaultLedgers.length) throw new Error('DEMO-DEFAULTED overdue ledger is missing');
+  const frozenBefore = defaultLedgers.reduce(
+    (sum, ledger) => sum + Math.max(number(ledger.outstandingAmount), number(ledger.accruedAmount)),
+    0,
+  );
+  const defaultCore: any = await ctx.fineract.getLoan(String(defaulted.fineractLoanId));
+  const frozenProjection = await ctx.overdue.project(defaulted as any, defaultCore as any, dateOnly(DEMO_REFERENCE_DATE));
+  if (overduePolicy.stopPenaltyAtDefault && number(frozenProjection.remainingOverdueCharges) !== frozenBefore) {
+    throw new Error('DEMO-DEFAULTED penalty increased after default freeze');
+  }
+  const multiMissed = demoLoans.find((loan) => matchesDemoCase(loan, 'REPAYMENT'));
+  if (!multiMissed || Number((multiMissed.acceptedRepaymentPreview as any)?.installments?.filter((item: any) => new Date(item.dueDate).getTime() < dateOnly(DEMO_REFERENCE_DATE).getTime()).length ?? 0) < 3) {
+    throw new Error('DEMO-MULTI-MISSED does not contain three missed installments');
+  }
+  if (number((multiMissed as any).actualOutstandingPrincipal ?? multiMissed.outstandingPrincipal) !== 10_000_000) {
+    throw new Error('DEMO-MULTI-MISSED actual principal changed without a repayment');
   }
   const platformLoan = demoLoans.find((loan) => matchesDemoCase(loan, 'PLATFORM_FEE'));
   const platformFeeTransaction = platformLoan ? await ctx.feeTransactions.findOne({ loanId: platformLoan.id }).lean().exec() : null;
   if (!platformLoan || number(platformLoan.acceptedPlatformFee) <= 0 || platformFeeTransaction?.status !== 'POSTED') {
     throw new Error('DEMO-PLATFORM-FEE was not posted through PlatformFeeSettlementService');
+  }
+  const platformPolicy = await ctx.settings.getSection('platform-fee-policy');
+  if (!platformPolicy.updatedAt || number(platformLoan.acceptedPlatformFee) !== number((await ctx.feePolicy.quote(10_000_000)).platformFee)) {
+    throw new Error('DEMO-PLATFORM-FEE is missing a persisted policy snapshot');
   }
   const exposure = await ctx.exposures.findOne({ borrowerId: baseline.borrower.id }).lean().exec();
   const fundingReservations = exposure?.reservations?.filter((reservation) => reservation.loanId === LOAN_IDS.FUNDING) ?? [];
@@ -973,7 +1188,7 @@ async function verifyFinal(ctx: Context, baseline: Baseline): Promise<void> {
   if (investments.length < 6) throw new Error(`Expected demo investments, found ${investments.length}`);
   console.log(`[PASS] baseline users=2, demo loans=${demoLoans.length}, investments=${investments.length}`);
   console.log(`[PASS] investor final balance=${investorAccount.availableBalance} VND (expected ${expectedInvestorBalance}); borrower=${borrowerAccount.availableBalance} VND (expected ${expectedBorrowerBalance})`);
-  console.log(`[PASS] overdue ledger=${overdueLedger.collectionStatus}; platform fee=${platformFeeTransaction.status}; funding reservation=${fundingReservations[0].principal} VND`);
+  console.log(`[PASS] overdue ledger=${overdueLedger.collectionStatus}; accrued=${overdueLedger.accruedAmount} VND (calculator=${expectedOverdueAccrued}); platform fee=${platformFeeTransaction.status}; funding reservation=${fundingReservations[0].principal} VND`);
 }
 
 export async function verifyDemo(): Promise<void> {
@@ -983,7 +1198,7 @@ export async function verifyDemo(): Promise<void> {
     const baseline = await assertBaseline(ctx);
     await verifyFinal(ctx, baseline);
     await verifyBorrowerLoanDetails(ctx, baseline.borrower.id);
-    await verifyDates(ctx, ['REPAYMENT', 'PAYOFF']);
+    await verifyDates(ctx, ['ACTIVE', 'REPAYMENT', 'PAYOFF', 'OVERDUE', 'PRE_DEFAULT', 'DEFAULTED', 'PLATFORM_FEE']);
     await verifyJourneyDates(ctx);
     console.log('DEMO VERIFY: PASS');
   } finally {
@@ -1011,35 +1226,55 @@ export async function seedDemo(): Promise<void> {
     if (!product) throw new Error(`Active VND Fineract loan product ${PRODUCT_ID} is unavailable`);
     const borrowerClient = await ctx.fineract.findClient(baseline.borrower.id);
     if (!borrowerClient) throw new Error('Borrower Fineract client is unavailable');
-    const policy = await ctx.overdue.configurationForLoan({ overduePolicySnapshot: null, penaltyRuleVersion: null, legalPolicyVersion: null } as any);
-    const defaultTier = policy.tiers.find((tier) => tier.resultingStatus === 'DEFAULTED');
+    const policy = await ensureDemoPolicies(ctx);
     const charges = await ensureDemoCharges(ctx);
+    if (!charges.overdueChargeId) throw new Error('FINERACT_OVERDUE_CHARGE_ID is not configured or usable in local Fineract');
     console.log(`[PASS] Fineract charges overdue=${charges.overdueChargeId} platform=${charges.platformChargeId}`);
     const funding = await createFundingCase(ctx, baseline, product, policy, false);
     console.log(`[PASS] ${CASES.FUNDING} loan=${funding.id} status=${funding.status}`);
     await createActiveCase(ctx, baseline, product, policy, 'ACTIVE', { disbursementDate: '2026-09-26', fee: false });
     console.log(`[PASS] ${CASES.ACTIVE}`);
-    await createActiveCase(ctx, baseline, product, policy, 'REPAYMENT', { disbursementDate: '2026-09-26', fee: false });
+    await createActiveCase(ctx, baseline, product, policy, 'REPAYMENT', {
+      disbursementDate: '2026-09-01',
+      fee: false,
+      providerExternalId: LEGACY_PROVIDER_EXTERNAL_IDS.REPAYMENT,
+      loanTermFrequency: 3,
+      loanTermFrequencyType: 0,
+      numberOfRepayments: 3,
+      repaymentEvery: 1,
+      repaymentFrequencyType: 0,
+    });
     console.log(`[PASS] ${CASES.REPAYMENT}`);
     await createActiveCase(ctx, baseline, product, policy, 'PAYOFF', { disbursementDate: '2026-09-20', fee: false });
     console.log(`[PASS] ${CASES.PAYOFF}`);
-    await createActiveCase(ctx, baseline, product, policy, 'OVERDUE', { disbursementDate: '2026-08-26', fee: false, providerPenaltyAvailable: Boolean(charges.overdueChargeId) });
-    console.log(`[PASS] ${CASES.OVERDUE}${charges.overdueChargeId ? '' : ' (penalty projected; Fineract charge not writable)'}`);
-    if (defaultTier && policy.enabled) {
-      try {
-        await createActiveCase(ctx, baseline, product, policy, 'DEFAULTED', { disbursementDate: '2026-05-25', fee: false, providerPenaltyAvailable: Boolean(charges.overdueChargeId) });
-        console.log(`[PASS] ${CASES.DEFAULTED} threshold=${defaultTier.minOverdueDays}d${charges.overdueChargeId ? '' : ' (penalty projected; Fineract charge not writable)'}`);
-      } catch (error) {
-        console.warn(`[SKIP] ${CASES.DEFAULTED}: Fineract cannot create a deterministic historical loan for the current client (${error instanceof Error ? error.message : String(error)})`);
-      }
-    } else {
-      console.log('[SKIP] DEMO-DEFAULTED: current policy has no enabled DEFAULTED tier');
-    }
+    await createActiveCase(ctx, baseline, product, policy, 'OVERDUE', { disbursementDate: '2026-08-26', fee: false, providerPenaltyAvailable: true });
+    console.log(`[PASS] ${CASES.OVERDUE}`);
+    await createActiveCase(ctx, baseline, product, policy, 'PRE_DEFAULT', {
+      disbursementDate: '2026-08-31',
+      fee: false,
+      loanTermFrequency: 30,
+      loanTermFrequencyType: 0,
+      numberOfRepayments: 30,
+      repaymentEvery: 1,
+      repaymentFrequencyType: 0,
+    });
+    console.log(`[PASS] ${CASES.PRE_DEFAULT} threshold=${policy.defaultAfterDays}d`);
+    await createActiveCase(ctx, baseline, product, policy, 'DEFAULTED', {
+      disbursementDate: '2026-08-26',
+      fee: false,
+      loanTermFrequency: 40,
+      loanTermFrequencyType: 0,
+      numberOfRepayments: 40,
+      repaymentEvery: 1,
+      repaymentFrequencyType: 0,
+      providerPenaltyAvailable: true,
+    });
+    console.log(`[PASS] ${CASES.DEFAULTED} threshold=${policy.defaultAfterDays}d`);
     await createActiveCase(ctx, baseline, product, policy, 'PLATFORM_FEE', { disbursementDate: '2026-09-26', fee: true });
     console.log(`[PASS] ${CASES.PLATFORM_FEE}`);
     await createFundingCase(ctx, baseline, product, policy, true);
     console.log(`[PASS] ${CASES.FUNDING_EXPIRED} cancellation + refund batch`);
-    await verifyDates(ctx, ['REPAYMENT', 'PAYOFF']);
+    await verifyDates(ctx, ['ACTIVE', 'REPAYMENT', 'PAYOFF', 'OVERDUE', 'PRE_DEFAULT', 'DEFAULTED', 'PLATFORM_FEE']);
     await verifyFinal(ctx, baseline);
     await verifyBorrowerLoanDetails(ctx, baseline.borrower.id);
     await verifyJourneyDates(ctx);

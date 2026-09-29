@@ -95,6 +95,13 @@ describe('OverduePolicyService', () => {
       creditScorePenalty: -100,
     });
     expect(result).toMatchObject({ revision: 1, enabled: true, penaltyEnabled: true });
+    expect(result).toMatchObject({
+      penaltyStartAfterDays: 1,
+      defaultAfterDays: 91,
+      penaltyBase: 'INSTALLMENT_REMAINING',
+      stopNormalInterestAtDefault: true,
+      stopPenaltyAtDefault: true,
+    });
   });
 
   it('validates overdue and penalty switches as booleans', async () => {
@@ -102,6 +109,22 @@ describe('OverduePolicyService', () => {
     await expect(service.saveOverdueSettingsSection({ ...draft(), enabled: 'false' }, 'staff-1'))
       .rejects.toBeInstanceOf(AppException);
     await expect(service.saveOverdueSettingsSection({ ...draft(), penaltyEnabled: 0 }, 'staff-1'))
+      .rejects.toBeInstanceOf(AppException);
+  });
+
+  it('requires a distinct default threshold after penalty start', async () => {
+    const { service } = buildService();
+    await expect(service.saveOverdueSettingsSection({ ...draft(), defaultAfterDays: 1 }, 'staff-1'))
+      .rejects.toBeInstanceOf(AppException);
+    await expect(service.saveOverdueSettingsSection({ ...draft(), penaltyStartAfterDays: 91 }, 'staff-1'))
+      .rejects.toBeInstanceOf(AppException);
+  });
+
+  it('validates the explicit penalty base and post-default switches', async () => {
+    const { service } = buildService();
+    await expect(service.saveOverdueSettingsSection({ ...draft(), penaltyBase: 'OTHER' }, 'staff-1'))
+      .rejects.toBeInstanceOf(AppException);
+    await expect(service.saveOverdueSettingsSection({ ...draft(), stopPenaltyAtDefault: 'yes' }, 'staff-1'))
       .rejects.toBeInstanceOf(AppException);
   });
 

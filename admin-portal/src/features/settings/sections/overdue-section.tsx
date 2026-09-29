@@ -37,6 +37,11 @@ type OverdueSettings = {
   maxOverdueChargePercent: number | null;
   maxOverdueChargeAmount: number | null;
   gracePeriodDays: number;
+  penaltyStartAfterDays: number;
+  defaultAfterDays: number;
+  penaltyBase: "INSTALLMENT_REMAINING" | "LOAN_PRINCIPAL_OUTSTANDING";
+  stopNormalInterestAtDefault: boolean;
+  stopPenaltyAtDefault: boolean;
 };
 
 const statusOptions: RepaymentStatus[] = [
@@ -210,6 +215,14 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
           <span>{t("overdue.gracePeriodDays")}</span>
           <Input aria-label={t("overdue.gracePeriodDays")} type="number" min={0} max={365} step={1} value={value.gracePeriodDays} onChange={(event) => updatePolicy("gracePeriodDays", Number(event.target.value))} />
         </label>
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="space-y-1 text-sm font-medium"><span>{t("overdue.penaltyStartAfterDays")}</span>
+            <Input aria-label={t("overdue.penaltyStartAfterDays")} type="number" min={1} max={3650} step={1} value={value.penaltyStartAfterDays} onChange={(event) => updatePolicy("penaltyStartAfterDays", Number(event.target.value))} />
+          </label>
+          <label className="space-y-1 text-sm font-medium"><span>{t("overdue.defaultAfterDays")}</span>
+            <Input aria-label={t("overdue.defaultAfterDays")} type="number" min={2} max={3650} step={1} value={value.defaultAfterDays} onChange={(event) => updatePolicy("defaultAfterDays", Number(event.target.value))} />
+          </label>
+        </div>
       </div>
     </SectionCard>
 
@@ -240,6 +253,16 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
           <label className="space-y-1 text-sm"><span>{t("overdue.capAmount")}</span>
             <Input aria-label={t("overdue.capAmount")} type="number" min={0} step={1} disabled={!value.penaltyEnabled} placeholder={t("overdue.noCap")} value={value.maxOverdueChargeAmount ?? ""} onChange={(event) => updatePolicy("maxOverdueChargeAmount", numericInput(event.target.value, true))} />
           </label>
+          <label className="space-y-1 text-sm"><span>{t("overdue.penaltyBase")}</span>
+            <select aria-label={t("overdue.penaltyBase")} className="h-10 w-full rounded-md border border-input bg-card px-2" value={value.penaltyBase} onChange={(event) => updatePolicy("penaltyBase", event.target.value as OverdueSettings["penaltyBase"])}>
+              <option value="INSTALLMENT_REMAINING">{t("overdue.penaltyBaseInstallment")}</option>
+              <option value="LOAN_PRINCIPAL_OUTSTANDING">{t("overdue.penaltyBaseLoan")}</option>
+            </select>
+          </label>
+        </div>
+        <div className="space-y-3 text-sm">
+          <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-4 w-4" checked={value.stopNormalInterestAtDefault} onChange={(event) => updatePolicy("stopNormalInterestAtDefault", event.target.checked)} /><span>{t("overdue.stopNormalInterestAtDefault")}</span></label>
+          <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-4 w-4" checked={value.stopPenaltyAtDefault} onChange={(event) => updatePolicy("stopPenaltyAtDefault", event.target.checked)} /><span>{t("overdue.stopPenaltyAtDefault")}</span></label>
         </div>
       </div>
     </SectionCard>

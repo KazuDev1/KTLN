@@ -40,7 +40,7 @@ import {
   type ApiOfficialRepaymentSchedule,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
-import { getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
+import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -256,7 +256,8 @@ export function RepaymentScheduleScreen() {
   const isAllPaid = (schedule.remainingTotal <= 0 || !next) && remainingOverdueCharges <= 0;
   const hasPendingOrDuePayment = next && next.remainingTotal > 0;
   const isDefaulted = schedule.repaymentStatus === 'DEFAULTED';
-  const overdueLabel = getRepaymentStatusLabel(schedule.overdueTier ?? schedule.repaymentStatus);
+  const overdueLabel = getOverdueTypeLabel(schedule.overdueType) ??
+    getRepaymentStatusLabel(schedule.overdueTier ?? schedule.repaymentStatus);
 
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
   const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';

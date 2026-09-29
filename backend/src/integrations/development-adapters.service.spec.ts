@@ -100,13 +100,21 @@ describe('development integration adapters', () => {
       ]);
     }
 
-    await expect(fineract.listCharges()).resolves.toEqual([
-      expect.objectContaining({
-        amount: 1,
-        name: 'P2P Platform Service Fee',
-        currencyCode: 'VND',
-      }),
-    ]);
+    await expect(fineract.listCharges()).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          amount: 1,
+          name: 'P2P Platform Service Fee',
+          currencyCode: 'VND',
+        }),
+        expect.objectContaining({
+          id: '2',
+          name: 'P2P Overdue Interest',
+          currencyCode: 'VND',
+          penalty: true,
+        }),
+      ]),
+    );
 
     const schedule = await fineract.calculateLoanSchedule({
       charges: [{ amount: 1, chargeCalculationType: 2 }],
@@ -124,5 +132,32 @@ describe('development integration adapters', () => {
     expect(schedule.totalRepaymentExpected).toBe(
       10_000_000 + schedule.totalInterestCharged + 100_000,
     );
+  });
+
+  it('includes a confirmed overdue provider charge in the foreclosure penalty portion', async () => {
+    const fineract = new DevelopmentFineractClient();
+    const created = await fineract.createLoan({
+      externalId: 'loan-with-overdue-penalty',
+      principal: 1_000_000,
+      numberOfRepayments: 1,
+      repaymentEvery: 1,
+      interestRatePerPeriod: 0,
+      expectedDisbursementDate: '2025-12-01',
+    });
+
+    await fineract.createLoanCharge(String(created.loanId), {
+      chargeId: '2',
+      amount: 1_482,
+      dueDate: '1 January 2026',
+      externalId: 'overdue:loan-with-overdue-penalty:1:2026-01-04',
+    });
+
+    const quote = await fineract.getLoanForeclosureTemplate(
+      String(created.loanId),
+      { transactionDate: '1 March 2026' },
+    );
+
+    expect(quote.penaltyChargesPortion).toBe(1_482);
+    expect(quote.amount).toBe(1_000_000 + 1_482);
   });
 });

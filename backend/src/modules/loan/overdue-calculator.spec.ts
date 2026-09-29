@@ -243,4 +243,135 @@ describe('calculateOverdueInstallment', () => {
     expect(result.tier?.resultingStatus).toBe('DEFAULTED');
     expect(result.accruedAmount).toBeLessThanOrEqual(result.configuredCap ?? 0);
   });
+
+  it('calculates the DEMO-OVERDUE first projection without changing the policy', () => {
+    const result = calculateOverdueInstallment(
+      basic({
+        principalDue: 779_754,
+        interestDue: 120_000,
+      }),
+      14.4,
+      config(),
+      new Date('2026-01-04T00:00:00.000Z'),
+    );
+
+    expect(result.overdueDays).toBe(3);
+    expect(result.overduePrincipalInterest).toBe(1_384);
+    expect(result.lateInterestOnUnpaidInterest).toBe(98);
+    expect(result.accruedAmount).toBe(1_482);
+  });
+
+  it('does not double accrue when the same day is projected again', () => {
+    const first = calculateOverdueInstallment(
+      basic({ principalDue: 779_754, interestDue: 120_000 }),
+      14.4,
+      config(),
+      new Date('2026-01-04T00:00:00.000Z'),
+    );
+    const sameDay = calculateOverdueInstallment(
+      basic({
+        principalDue: 779_754,
+        interestDue: 120_000,
+        previouslyAccrued: first.accruedAmount,
+        previouslyAccruedPrincipalInterest: first.overduePrincipalInterest,
+        previouslyAccruedLateInterest: first.lateInterestOnUnpaidInterest,
+        previouslyAccruedPrincipalInterestExact: first.overduePrincipalInterestExact,
+        previouslyAccruedLateInterestExact: first.lateInterestOnUnpaidInterestExact,
+        previouslyAccrualDays: 3,
+        accrualDays: 3,
+      }),
+      14.4,
+      config(),
+      new Date('2026-01-04T12:00:00.000Z'),
+    );
+
+    expect(sameDay.accruedAmount).toBe(first.accruedAmount);
+    expect(sameDay.overduePrincipalInterestExact).toBe(first.overduePrincipalInterestExact);
+    expect(sameDay.lateInterestOnUnpaidInterestExact).toBe(first.lateInterestOnUnpaidInterestExact);
+  });
+
+  it('accrues only the next interval on the following day', () => {
+    const first = calculateOverdueInstallment(
+      basic({ principalDue: 779_754, interestDue: 120_000 }),
+      14.4,
+      config(),
+      new Date('2026-01-04T00:00:00.000Z'),
+    );
+    const nextDay = calculateOverdueInstallment(
+      basic({
+        principalDue: 779_754,
+        interestDue: 120_000,
+        previouslyAccrued: first.accruedAmount,
+        previouslyAccruedPrincipalInterest: first.overduePrincipalInterest,
+        previouslyAccruedLateInterest: first.lateInterestOnUnpaidInterest,
+        previouslyAccruedPrincipalInterestExact: first.overduePrincipalInterestExact,
+        previouslyAccruedLateInterestExact: first.lateInterestOnUnpaidInterestExact,
+        previouslyAccrualDays: 3,
+        accrualDays: 4,
+      }),
+      14.4,
+      config(),
+      new Date('2026-01-05T00:00:00.000Z'),
+    );
+
+    expect(nextDay.accruedAmount).toBe(1_977);
+    expect(nextDay.accruedAmount - first.accruedAmount).toBe(495);
+  });
+
+  it('starts penalty on penaltyStartAfterDays independently of the default threshold', () => {
+    const policy = {
+      ...config(),
+      penaltyStartAfterDays: 90,
+      defaultAfterDays: 120,
+    };
+    const beforeStart = calculateOverdueInstallment(
+      basic(),
+      14.4,
+      policy,
+      new Date('2026-03-31T00:00:00.000Z'),
+    );
+    const starts = calculateOverdueInstallment(
+      basic(),
+      14.4,
+      policy,
+      new Date('2026-04-01T00:00:00.000Z'),
+    );
+    expect(beforeStart.overdueDays).toBe(89);
+    expect(beforeStart.accruedAmount).toBe(0);
+    expect(starts.overdueDays).toBe(90);
+    expect(starts.accruedAmount).toBeGreaterThan(0);
+  });
+
+  it('uses actual loan principal when the policy explicitly selects that base', () => {
+    const policy = { ...config(), penaltyBase: 'LOAN_PRINCIPAL_OUTSTANDING' as const };
+    const result = calculateOverdueInstallment(
+      basic({ principalDue: 1_000_000, interestDue: 0, loanPrincipalOutstanding: 10_000_000 }),
+      14.4,
+      policy,
+      new Date('2026-01-02T00:00:00.000Z'),
+    );
+    expect(result.principalRemaining).toBe(1_000_000);
+    expect(result.penaltyBaseAmount).toBe(10_000_000);
+    expect(result.overduePrincipalInterest).toBe(Math.floor(10_000_000 * 0.216 / 365));
+  });
+
+  it('freezes penalty accrual after default when stopPenaltyAtDefault is enabled', () => {
+    const policy = { ...config(), stopPenaltyAtDefault: true };
+    const result = calculateOverdueInstallment(
+      basic({
+        previouslyAccrued: 1_482,
+        previouslyAccruedPrincipalInterest: 1_384,
+        previouslyAccruedLateInterest: 98,
+        previouslyAccrualDays: 3,
+        accrualDays: 120,
+        defaulted: true,
+      }),
+      14.4,
+      policy,
+      new Date('2026-05-01T00:00:00.000Z'),
+    );
+    expect(result.accruedAmount).toBe(1_482);
+    expect(result.overduePrincipalInterestExact).toBe(1_384);
+    expect(result.lateInterestOnUnpaidInterestExact).toBe(98);
+  });
 });

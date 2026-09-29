@@ -35,6 +35,15 @@ export interface OverdueConfiguration {
   maxOverdueChargePercent: number | null;
   maxOverdueChargeAmount: number | null;
   gracePeriodDays: number;
+  /** DPD (after grace) at which a penalty interval becomes chargeable. */
+  penaltyStartAfterDays: number;
+  /** DPD (after grace) at which the loan becomes DEFAULTED. */
+  defaultAfterDays: number;
+  /** Principal component used by the overdue penalty formula. */
+  penaltyBase: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';
+  /** Policy switches applied after the one-time default snapshot. */
+  stopNormalInterestAtDefault: boolean;
+  stopPenaltyAtDefault: boolean;
 }
 
 export const DEFAULT_OVERDUE_CONFIGURATION: OverdueConfiguration = {
@@ -90,4 +99,9 @@ export const DEFAULT_OVERDUE_CONFIGURATION: OverdueConfiguration = {
   maxOverdueChargePercent: 100,
   maxOverdueChargeAmount: null,
   gracePeriodDays: 0,
+  penaltyStartAfterDays: 1,
+  defaultAfterDays: 91,
+  penaltyBase: 'INSTALLMENT_REMAINING',
+  stopNormalInterestAtDefault: true,
+  stopPenaltyAtDefault: true,
 };

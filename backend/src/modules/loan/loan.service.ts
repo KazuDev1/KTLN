@@ -14,6 +14,7 @@ import {
   toDecimal128,
 } from '@common/utils/decimal.util';
 import { Loan } from './schemas/loan.schema';
+import type { DefaultDebtSnapshot } from './schemas/loan.schema';
 import { LOAN_ACTIVE_APPLICATION_STATUSES } from './schemas/loan.schema';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { ReducingBalanceService } from './reducing-balance.service';
@@ -164,6 +165,19 @@ function calculateDaysPastDue(coreLoan: any): number {
   }
 
   return 0;
+}
+
+function safeMoney(value: unknown): number {
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : 0;
+}
+
+/** Actual principal changes only when a principal payment is recorded. */
+export function calculateActualOutstandingPrincipal(
+  originalPrincipal: number,
+  principalActuallyPaid: number,
+): number {
+  return Math.max(0, safeMoney(originalPrincipal) - safeMoney(principalActuallyPaid));
 }
 
 const MONTHLY_REPAYMENT_CODES = new Set([
@@ -4747,7 +4761,9 @@ export class LoanService {
           ? installments.find((item) => item.installmentNumber === schedule.nextInstallment?.installmentNumber) ?? null
           : null,
         repaymentStatus: overdue.repaymentStatus,
+        overdueType: overdue.overdueType,
         overdueDays: overdue.overdueDays,
+        actualOutstandingPrincipal: overdue.actualPrincipalOutstanding,
         overdueTier: overdue.overdueTier?.resultingStatus ?? null,
         remainingOverdueCharges: overdue.remainingOverdueCharges,
         unpostedOverdueCharges: overdue.unpostedOverdueCharges,
@@ -4891,6 +4907,12 @@ export class LoanService {
       remainingFees,
       remainingPenalties,
       remainingTotal,
+      // The schedule's remainingPrincipal is a scheduled component sum. The
+      // provider summary is the actual principal authority after repayments.
+      scheduledRemainingPrincipal: remainingPrincipal,
+      actualOutstandingPrincipal: safeMoney(
+        coreLoan.summary?.principalOutstanding ?? remainingPrincipal,
+      ),
       numberOfRepayments: installments.length,
       nextInstallment: nextIndex >= 0 ? installments[nextIndex] : null,
       installments,
@@ -4941,7 +4963,7 @@ export class LoanService {
         const overdue = await this.overdueServicing.project(loan, coreLoan, now);
         if (overdue.unpostedOverdueCharges > 0) {
           throw new AppException(ErrorCode.PAYOFF_NOT_AVAILABLE, {
-            message: 'Không thể báo giá tất toán vì lãi quá hạn chưa được ghi nhận vào hệ thống thanh toán.',
+            message: 'Payoff is NOT READY: overdue penalty reconciliation is still pending in Fineract.',
           });
         }
       }
@@ -5010,6 +5032,107 @@ export class LoanService {
       'July', 'August', 'September', 'October', 'November', 'December',
     ];
     return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+  }
+
+  private buildDefaultDebtSnapshot(
+    coreLoan: any,
+    overdue: any,
+    defaultedAt: Date,
+  ): DefaultDebtSnapshot {
+    const periods = (coreLoan.repaymentSchedule?.periods ?? []) as any[];
+    const principalOutstanding = safeMoney(coreLoan.summary?.principalOutstanding);
+    const normalInterestOutstanding = periods.reduce(
+      (total, period) => total + Math.max(
+        0,
+        safeMoney(period.interestDue) - safeMoney(period.interestPaid),
+      ),
+      0,
+    );
+    const unpaidFees = periods.reduce(
+      (total, period) => total + Math.max(
+        0,
+        safeMoney(period.feeChargesDue) - safeMoney(period.feeChargesPaid),
+      ),
+      0,
+    );
+    const localOverdueInterest = (overdue.installments ?? []).reduce(
+      (total: number, installment: any) => total + safeMoney(installment.lateInterestOnUnpaidInterest),
+      0,
+    );
+    const providerPenalty = periods.reduce(
+      (total, period) => total + Math.max(
+        0,
+        safeMoney(period.penaltyChargesDue) - safeMoney(period.penaltyChargesPaid),
+      ),
+      0,
+    );
+    const projectedPenalty = safeMoney(overdue.remainingOverdueCharges);
+    // Fineract's penalty charge is authoritative whenever it is present. The
+    // local component is retained only as the reconciliation fallback.
+    const overdueInterestOutstanding = providerPenalty > 0
+      ? Math.min(localOverdueInterest, providerPenalty)
+      : localOverdueInterest;
+    const penaltyOutstanding = providerPenalty > 0
+      ? Math.max(0, providerPenalty - overdueInterestOutstanding)
+      : Math.max(0, projectedPenalty - overdueInterestOutstanding);
+    return {
+      defaultedAt,
+      principalOutstanding,
+      normalInterestOutstanding,
+      overdueInterestOutstanding,
+      penaltyOutstanding,
+      unpaidFees,
+      totalDebtAtDefault:
+        principalOutstanding +
+        normalInterestOutstanding +
+        overdueInterestOutstanding +
+        penaltyOutstanding +
+        unpaidFees,
+      policyRevision: Number.isSafeInteger(overdue.config?.revision)
+        ? overdue.config.revision
+        : undefined,
+    };
+  }
+
+  private async captureDefaultDebtSnapshot(
+    loan: any,
+    coreLoan: any,
+    overdue: any,
+    asOf: Date,
+  ) {
+    if (loan.defaultedAt && loan.defaultDebtSnapshot) return;
+    const snapshot = this.buildDefaultDebtSnapshot(coreLoan, overdue, asOf);
+    const model = this.loans as any;
+    let captured: any = null;
+    if (typeof model.findOneAndUpdate === 'function') {
+      const query = model.findOneAndUpdate(
+        {
+          id: loan.id,
+          $or: [
+            { defaultedAt: null },
+            { defaultedAt: { $exists: false } },
+          ],
+        },
+        { $set: { defaultedAt: asOf, defaultDebtSnapshot: snapshot } },
+        { returnDocument: 'after' },
+      );
+      captured = typeof query?.exec === 'function' ? await query.exec() : await query;
+    }
+    if (!captured && typeof model.findOne === 'function') {
+      const query = model.findOne({ id: loan.id });
+      const current = typeof query?.exec === 'function' ? await query.exec() : await query;
+      if (current?.defaultedAt && current?.defaultDebtSnapshot) captured = current;
+    }
+    // Unit containers and old records may not return the updated document;
+    // assigning the immutable fields locally keeps the current sync response
+    // correct while the database predicate above remains the concurrency guard.
+    if (captured) {
+      loan.defaultedAt = captured.defaultedAt ?? asOf;
+      loan.defaultDebtSnapshot = captured.defaultDebtSnapshot ?? snapshot;
+    } else {
+      loan.defaultedAt = loan.defaultedAt ?? asOf;
+      loan.defaultDebtSnapshot = loan.defaultDebtSnapshot ?? snapshot;
+    }
   }
 
   async syncLoanServicing(
@@ -5093,10 +5216,14 @@ export class LoanService {
     if (this.overdueServicing && coreLoan.repaymentSchedule?.periods?.length) {
       const overdue = await this.overdueServicing.reconcile(loan, coreLoan);
       loan.repaymentStatus = overdue.repaymentStatus;
+      loan.overdueType = overdue.overdueType ?? null;
       loan.overdueDays = overdue.overdueDays;
       loan.overdueTierId = overdue.overdueTier?.id ?? null;
       if (overdue.repaymentStatus && loan.status === 'ACTIVE') {
         loan.status = 'OVERDUE';
+      }
+      if (overdue.repaymentStatus === 'DEFAULTED') {
+        await this.captureDefaultDebtSnapshot(loan, coreLoan, overdue, new Date());
       }
       await loan.save();
     }
@@ -6254,7 +6381,14 @@ export class LoanService {
       principalPaid,
       interestPaid,
       remainingPrincipal:
-        official?.remainingPrincipal ?? Math.max(0, fallbackPrincipal - principalPaid),
+        official?.actualOutstandingPrincipal ??
+        calculateActualOutstandingPrincipal(fallbackPrincipal, principalPaid),
+      scheduledRemainingPrincipal:
+        official?.scheduledRemainingPrincipal ?? official?.remainingPrincipal ??
+        calculateActualOutstandingPrincipal(fallbackPrincipal, principalPaid),
+      actualOutstandingPrincipal:
+        official?.actualOutstandingPrincipal ??
+        calculateActualOutstandingPrincipal(fallbackPrincipal, principalPaid),
       remainingTotal:
         official?.remainingTotal ??
         Math.max(

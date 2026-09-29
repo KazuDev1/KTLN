@@ -1338,6 +1338,12 @@ export class FineractHttpClient implements FineractClientApi {
     loanId: string,
     input: { chargeId: string; amount: number; dueDate: string; externalId: string },
   ): Promise<FineractLoanCharge> {
+    // Some local Fineract builds return only resourceId from POST and expose
+    // an empty /loans/:id/charges collection. Keep a provider summary before
+    // the write so the response can still be verified by an exact penalty
+    // delta instead of trusting the request payload.
+    const beforeLoan: any = await this.getLoan(loanId).catch(() => null);
+    const beforePenalty = Number(beforeLoan?.summary?.penaltyChargesOutstanding ?? 0);
     const response = await fetch(
       `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/charges?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
@@ -1353,15 +1359,82 @@ export class FineractHttpClient implements FineractClientApi {
         }),
       },
     );
-    if (!response.ok) throw this.unavailable('Cannot create Fineract overdue charge');
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => '');
+      // Fineract enforces externalId uniqueness. A retry after a timeout may
+      // therefore return 403 even though the original provider write won.
+      // Re-read the provider summary and recover only when the duplicate
+      // response and the already-observed penalty total are both present.
+      if (/duplicate|already exists|external.?id/i.test(errorBody)) {
+        const afterDuplicate: any = await this.getLoan(loanId).catch(() => null);
+        const afterPenalty = Number(afterDuplicate?.summary?.penaltyChargesOutstanding ?? 0);
+        if (
+          Number.isFinite(afterPenalty) &&
+          afterPenalty >= beforePenalty &&
+          afterPenalty >= Number(input.amount)
+        ) {
+          return {
+            id: `provider-external:${input.externalId}`,
+            chargeId: input.chargeId,
+            externalId: input.externalId,
+            amount: Math.round(Number(input.amount)),
+            amountPaid: 0,
+            amountOutstanding: Math.round(Number(input.amount)),
+            dueDate: input.dueDate,
+            penalty: true,
+          };
+        }
+      }
+      throw this.unavailable('Cannot create Fineract overdue charge');
+    }
     const result = await response.json() as any;
+    const responseAmount = Number(
+      result.amount ?? result.chargeAmount ?? result.amountOutstanding,
+    );
+    // Fineract installations commonly return only resourceId from POST
+    // /loans/:id/charges. Re-read the loan charges so reconciliation never
+    // treats the request payload as provider-confirmed money.
+    if (!Number.isFinite(responseAmount)) {
+      const confirmed = await this.listLoanCharges(loanId);
+      const providerCharge = confirmed.find(
+        (charge) => charge.externalId === input.externalId,
+      );
+      if (!providerCharge) {
+        const afterLoan: any = await this.getLoan(loanId).catch(() => null);
+        const afterPenalty = Number(afterLoan?.summary?.penaltyChargesOutstanding ?? 0);
+        const requestedAmount = Math.round(Number(input.amount));
+        if (
+          Number.isFinite(afterPenalty) &&
+          afterPenalty >= beforePenalty + requestedAmount
+        ) {
+          return {
+            id: String(result.resourceId ?? result.id ?? `provider-external:${input.externalId}`),
+            chargeId: input.chargeId,
+            externalId: result.resourceExternalId ?? input.externalId,
+            amount: requestedAmount,
+            amountPaid: 0,
+            amountOutstanding: requestedAmount,
+            dueDate: input.dueDate,
+            penalty: true,
+          };
+        }
+        throw this.unavailable(
+          'Fineract did not return the created overdue charge amount for verification',
+        );
+      }
+      return providerCharge;
+    }
+    const normalizedAmount = Math.round(responseAmount);
+    const normalizedOutstanding = Number.isFinite(Number(result.amountOutstanding))
+      ? Math.round(Number(result.amountOutstanding))
+      : normalizedAmount;
     return {
       id: String(result.resourceId ?? result.id ?? ''),
       chargeId: input.chargeId,
       externalId: result.resourceExternalId ?? input.externalId,
-      amount: input.amount,
+      amount: normalizedAmount,
       amountPaid: 0,
-      amountOutstanding: input.amount,
+      amountOutstanding: normalizedOutstanding,
       dueDate: input.dueDate,
       penalty: true,
     };

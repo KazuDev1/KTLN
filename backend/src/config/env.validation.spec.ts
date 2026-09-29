@@ -75,6 +75,28 @@ describe('environment validation', () => {
     ).toThrow('FINERACT_AUTH_MODE must be either "basic" or "oauth"');
   });
 
+  it('requires an explicit overdue penalty charge when the Fineract provider is enabled', () => {
+    const fineractEnvironment = {
+      ...baseEnvironment(),
+      FINERACT_PROVIDER: 'fineract',
+      FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID: '100',
+      FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID: '101',
+      FINERACT_PLATFORM_FEE_CHARGE_ID: '1',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    };
+
+    expect(() => validateEnv(fineractEnvironment)).toThrow(
+      'FINERACT_OVERDUE_CHARGE_ID is required when FINERACT_PROVIDER=fineract',
+    );
+
+    expect(
+      validateEnv({
+        ...fineractEnvironment,
+        FINERACT_OVERDUE_CHARGE_ID: '2',
+      }).FINERACT_OVERDUE_CHARGE_ID,
+    ).toBe('2');
+  });
+
   it('rejects a test registration OTP configured while its feature flag is off', () => {
     expect(() =>
       validateEnv({
