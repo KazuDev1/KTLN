@@ -197,10 +197,7 @@ export function BorrowerDashboardScreen() {
         break;
       case 'REPAYMENT_SCHEDULE':
         if (activeLoans.length > 0) {
-          router.push({
-            pathname: '/(app)/loans/repayment-schedule',
-            params: { loanId: activeLoans[0].id },
-          } as Href);
+          router.push('/(app)/loans/repayment-schedule' as Href);
         } else {
           router.push('/(app)/(tabs)/loans' as Href);
         }
