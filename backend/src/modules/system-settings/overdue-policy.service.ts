@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -41,7 +40,11 @@ export class OverduePolicyService {
     return value == null ? null : this.number(value, field);
   }
 
-  private normalizeTier(value: unknown, index: number): OverdueTierRule {
+  private normalizeTier(
+    value: unknown,
+    index: number,
+    preservedTierRules?: readonly OverdueTierRule[],
+  ): OverdueTierRule {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       this.fail(`Tier ${index + 1} không hợp lệ.`);
     }
@@ -55,10 +58,14 @@ export class OverduePolicyService {
       tier.maxOverdueDays,
       'maxOverdueDays',
     );
-    const creditScorePenalty = this.number(
-      tier.creditScorePenalty,
-      'creditScorePenalty',
-    );
+    const preservedTierRule = preservedTierRules?.find((item) => item.id === id)
+      ?? preservedTierRules?.[index]
+      ?? DEFAULT_OVERDUE_CONFIGURATION.tiers[
+        Math.min(index, DEFAULT_OVERDUE_CONFIGURATION.tiers.length - 1)
+      ];
+    const creditScorePenalty = preservedTierRules
+      ? preservedTierRule.creditScorePenalty
+      : this.number(tier.creditScorePenalty, 'creditScorePenalty');
     if (
       !Number.isSafeInteger(minOverdueDays) ||
       minOverdueDays < 1 ||
@@ -71,7 +78,7 @@ export class OverduePolicyService {
     if (!Number.isSafeInteger(creditScorePenalty) || creditScorePenalty > 0) {
       this.fail('Điểm trừ tín dụng phải là số nguyên không dương.');
     }
-    if (typeof tier.allowNewLoan !== 'boolean') {
+    if (!preservedTierRules && typeof tier.allowNewLoan !== 'boolean') {
       this.fail('allowNewLoan phải là true hoặc false.');
     }
     if (
@@ -87,12 +94,17 @@ export class OverduePolicyService {
       minOverdueDays,
       maxOverdueDays,
       creditScorePenalty,
-      allowNewLoan: tier.allowNewLoan,
+      allowNewLoan: preservedTierRules
+        ? preservedTierRule.allowNewLoan
+        : tier.allowNewLoan as boolean,
       resultingStatus: tier.resultingStatus as OverdueTierRule['resultingStatus'],
     };
   }
 
-  private normalize(value: unknown): Omit<OverdueConfiguration, 'tierRuleVersion' | 'legalPolicyVersion'> {
+  private normalize(
+    value: unknown,
+    preservedTierRules?: readonly OverdueTierRule[],
+  ): Omit<OverdueConfiguration, 'revision' | 'tierRuleVersion' | 'legalPolicyVersion'> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       this.fail('Cấu hình quá hạn phải là một JSON object.');
     }
@@ -101,8 +113,16 @@ export class OverduePolicyService {
       this.fail('Cần cấu hình từ 1 đến 20 tier quá hạn.');
     }
     const tiers = source.tiers.map((tier, index) =>
-      this.normalizeTier(tier, index),
+      this.normalizeTier(tier, index, preservedTierRules),
     );
+    const enabled = source.enabled ?? true;
+    const penaltyEnabled = source.penaltyEnabled ?? true;
+    if (typeof enabled !== 'boolean') {
+      this.fail('enabled phải là true hoặc false.');
+    }
+    if (typeof penaltyEnabled !== 'boolean') {
+      this.fail('penaltyEnabled phải là true hoặc false.');
+    }
     const ids = new Set<string>();
     let nextMin = 1;
     for (let index = 0; index < tiers.length; index += 1) {
@@ -157,6 +177,8 @@ export class OverduePolicyService {
       this.fail('gracePeriodDays phải từ 0 đến 365.');
     }
     return {
+      enabled,
+      penaltyEnabled,
       tiers,
       overduePrincipalRateMultiplier,
       lateInterestAnnualRate,
@@ -185,6 +207,9 @@ export class OverduePolicyService {
     }
     return {
       ...normalized,
+      revision: Number.isSafeInteger(source.revision) && Number(source.revision) > 0
+        ? Number(source.revision)
+        : 1,
       tierRuleVersion: source.tierRuleVersion,
       legalPolicyVersion: source.legalPolicyVersion,
     };
@@ -211,9 +236,13 @@ export class OverduePolicyService {
     }
     // The snapshot was validated when written. Do not revalidate old loans
     // against a newer policy, which could change their historical terms.
+    const historical = snapshot.configuration;
     return {
-      ...snapshot.configuration,
-      tiers: snapshot.configuration.tiers.map((tier) => ({ ...tier })),
+      ...this.normalize(historical),
+      revision: snapshot.revision ?? historical.revision ?? 1,
+      tierRuleVersion: historical.tierRuleVersion,
+      legalPolicyVersion: snapshot.legalPolicyVersion,
+      tiers: historical.tiers.map((tier) => ({ ...tier })),
     };
   }
 
@@ -228,23 +257,67 @@ export class OverduePolicyService {
   }
 
   async saveOverdueSettingsSection(value: unknown, staffId: string) {
-    const normalized = this.normalize(value);
-    const configuration: OverdueConfiguration = {
-      ...normalized,
-      tierRuleVersion: `overdue-${randomUUID()}`,
-      legalPolicyVersion: this.legalPolicy.getCurrentPolicy().version,
-    };
-    await this.versions.create({
-      version: configuration.tierRuleVersion,
-      legalPolicyVersion: configuration.legalPolicyVersion,
-      configuration,
-      createdBy: staffId,
-    });
-    const record = await this.settings.findOneAndUpdate(
-      { section: 'overdue' },
-      { $set: { value: configuration, updatedBy: staffId } },
-      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true },
-    ).exec();
+    let previousValue: OverdueConfiguration = this.defaults();
+    let configuration: OverdueConfiguration | null = null;
+    let record: any = null;
+
+    // The unique version key also prevents two concurrent admin writes from
+    // claiming the same revision. Retry a collision after observing the winner.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const current = await this.settings.findOne({ section: 'overdue' }).exec();
+      previousValue = current ? this.fromStored(current.value) : this.defaults();
+      const latest = await this.versions
+        .findOne({ revision: { $gt: 0 } })
+        .sort({ revision: -1 })
+        .exec();
+      const revision = Math.max(
+        current?.revision ?? previousValue.revision,
+        latest?.revision ?? 1,
+      ) + 1;
+      const normalized = this.normalize(value, previousValue.tiers);
+      configuration = {
+        ...normalized,
+        revision,
+        tierRuleVersion: `overdue-v${revision}`,
+        legalPolicyVersion: this.legalPolicy.getCurrentPolicy().version,
+      };
+
+      try {
+        await this.versions.create({
+          version: configuration.tierRuleVersion,
+          revision,
+          legalPolicyVersion: configuration.legalPolicyVersion,
+          configuration,
+          createdBy: staffId,
+        });
+      } catch (error) {
+        if ((error as { code?: number })?.code === 11000 && attempt < 3) continue;
+        throw error;
+      }
+
+      try {
+        record = await this.settings.findOneAndUpdate(
+          {
+            section: 'overdue',
+            $or: [
+              { revision: { $lt: revision } },
+              { revision: { $exists: false } },
+              { revision: null },
+            ],
+          },
+          { $set: { value: configuration, updatedBy: staffId, revision } },
+          { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true },
+        ).exec();
+        break;
+      } catch (error) {
+        if ((error as { code?: number })?.code === 11000 && attempt < 3) continue;
+        throw error;
+      }
+    }
+    if (!configuration || !record) {
+      this.fail('Cấu hình đã được cập nhật đồng thời. Vui lòng tải lại và thử lại.');
+    }
+
     await this.auditLogs.create({
       action: 'SYSTEM_SETTINGS_UPDATED',
       actorUserId: staffId,
@@ -253,8 +326,13 @@ export class OverduePolicyService {
       targetType: 'SETTINGS',
       metadata: {
         section: 'overdue',
+        oldVersion: previousValue.revision,
+        newVersion: configuration.revision,
+        oldTierRuleVersion: previousValue.tierRuleVersion,
         tierRuleVersion: configuration.tierRuleVersion,
         legalPolicyVersion: configuration.legalPolicyVersion,
+        oldValue: previousValue,
+        newValue: configuration,
       },
     });
     return {

@@ -18,7 +18,11 @@ export class PlatformFeeSettlementService {
     private readonly movements: FinancialMovementService,
   ) {}
 
-  async settle(loan: Loan, borrowerSavingsAccountId: string): Promise<void> {
+  async settle(
+    loan: Loan,
+    borrowerSavingsAccountId: string,
+    providerReferencePrefix?: string,
+  ): Promise<void> {
     if (loan.status !== 'FUNDED') throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
     const gross = decimalToSafeNumber(loan.amount);
     const fee = decimalToSafeNumber(loan.acceptedPlatformFee);
@@ -69,6 +73,9 @@ export class PlatformFeeSettlementService {
         fromSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
         idempotencyKey: borrowerKey,
         loanId: String(loan.id),
+        providerExternalReference: providerReferencePrefix
+          ? `${providerReferencePrefix}:BORROWER`
+          : undefined,
         toSavingsAccountId: borrowerSavingsAccountId,
         toUserId: loan.borrowerId,
         type: 'BORROWER_DISBURSEMENT',
@@ -83,6 +90,9 @@ export class PlatformFeeSettlementService {
           fromSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
           idempotencyKey: platformKey,
           loanId: String(loan.id),
+          providerExternalReference: providerReferencePrefix
+            ? `${providerReferencePrefix}:FEE`
+            : undefined,
           toSavingsAccountId: platformAccountId,
           type: 'PLATFORM_FEE_COLLECTION',
         });

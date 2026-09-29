@@ -9,7 +9,9 @@ export const PLATFORM_FEE_TRANSACTION_STATUSES = [
 
 @Schema({ collection: 'platform_fee_transactions', timestamps: true })
 export class PlatformFeeTransaction extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('platformfee'), required: true, unique: true, index: true })
+  // Canonical id prefixes are limited to eight characters. The old
+  // "platformfee" prefix made every new settlement document fail validation.
+  @Prop({ default: () => generateCanonicalId('plfee'), required: true, unique: true, index: true })
   id!: string;
 
   @Prop({ required: true, unique: true, index: true, type: String })

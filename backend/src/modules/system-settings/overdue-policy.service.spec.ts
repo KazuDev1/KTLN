@@ -11,18 +11,23 @@ import { OverduePolicyVersion } from './schemas/overdue-policy-version.schema';
 import { SystemSetting } from './schemas/system-setting.schema';
 
 function query<T>(value: T) {
-  return { exec: jest.fn().mockResolvedValue(value) };
+  const chain: any = {
+    sort: jest.fn(() => chain),
+    exec: jest.fn().mockResolvedValue(value),
+  };
+  return chain;
 }
 
 describe('OverduePolicyService', () => {
   function buildService() {
     let current: Record<string, unknown> | null = null;
-    const snapshots = new Map<string, OverdueConfiguration>();
+    const snapshots = new Map<string, { revision: number; configuration: OverdueConfiguration }>();
     const settings = {
       findOne: jest.fn(() => query(current)),
       findOneAndUpdate: jest.fn((_, update) => {
         current = {
           value: update.$set.value,
+          revision: update.$set.revision,
           updatedAt: new Date('2026-09-26T00:00:00.000Z'),
           updatedBy: update.$set.updatedBy,
         };
@@ -31,20 +36,28 @@ describe('OverduePolicyService', () => {
     } as unknown as Model<SystemSetting>;
     const versions = {
       create: jest.fn((entry) => {
-        snapshots.set(entry.version, entry.configuration);
+        snapshots.set(entry.version, {
+          revision: entry.revision,
+          configuration: entry.configuration,
+        });
         return Promise.resolve(entry);
       }),
-      findOne: jest.fn(({ version }) => {
-        const configuration = snapshots.get(version);
-        return query(
-          configuration
-            ? {
-                version,
-                legalPolicyVersion: configuration.legalPolicyVersion,
-                configuration,
-              }
-            : null,
-        );
+      findOne: jest.fn((filter) => {
+        if (filter.revision) {
+          const latest = [...snapshots.entries()]
+            .map(([version, snapshot]) => ({ version, ...snapshot }))
+            .sort((left, right) => right.revision - left.revision)[0] ?? null;
+          return query(latest);
+        }
+        const snapshot = snapshots.get(filter.version);
+        return query(snapshot
+          ? {
+              version: filter.version,
+              revision: snapshot.revision,
+              legalPolicyVersion: snapshot.configuration.legalPolicyVersion,
+              configuration: snapshot.configuration,
+            }
+          : null);
       }),
     } as unknown as Model<OverduePolicyVersion>;
     const auditLogs = {
@@ -81,6 +94,15 @@ describe('OverduePolicyService', () => {
       allowNewLoan: false,
       creditScorePenalty: -100,
     });
+    expect(result).toMatchObject({ revision: 1, enabled: true, penaltyEnabled: true });
+  });
+
+  it('validates overdue and penalty switches as booleans', async () => {
+    const { service } = buildService();
+    await expect(service.saveOverdueSettingsSection({ ...draft(), enabled: 'false' }, 'staff-1'))
+      .rejects.toBeInstanceOf(AppException);
+    await expect(service.saveOverdueSettingsSection({ ...draft(), penaltyEnabled: 0 }, 'staff-1'))
+      .rejects.toBeInstanceOf(AppException);
   });
 
   it('rejects overdue principal multiplier above 150 percent with Vietnamese error', async () => {
@@ -126,27 +148,40 @@ describe('OverduePolicyService', () => {
   it('persists a versioned snapshot and retrieves historical rules', async () => {
     const { service, versions, settings, auditLogs } = buildService();
     const value = draft();
+    value.enabled = false;
+    value.penaltyEnabled = false;
+    // Legacy score policy fields are not admin-editable from this screen/API.
     value.tiers[0].creditScorePenalty = -3;
     const saved = await service.saveOverdueSettingsSection(value, 'staff-1');
-    expect(saved.value.tierRuleVersion).toMatch(/^overdue-/);
+    expect(saved.value).toMatchObject({
+      revision: 2,
+      tierRuleVersion: 'overdue-v2',
+      enabled: false,
+      penaltyEnabled: false,
+    });
     expect(versions.create).toHaveBeenCalledTimes(1);
     expect(settings.findOneAndUpdate).toHaveBeenCalledTimes(1);
     expect(auditLogs.create).toHaveBeenCalledTimes(1);
     const current = await service.getOverdueConfiguration();
     expect(current.tierRuleVersion).toBe(saved.value.tierRuleVersion);
-    expect(current.tiers[0].creditScorePenalty).toBe(-3);
+    expect(current.tiers[0].creditScorePenalty).toBe(-5);
     const historical = await service.getOverdueConfigurationByVersion(
       saved.value.tierRuleVersion,
       saved.value.legalPolicyVersion,
     );
-    expect(historical.tiers[0].creditScorePenalty).toBe(-3);
+    expect(historical.tiers[0].creditScorePenalty).toBe(-5);
     value.tiers[0].creditScorePenalty = -9;
     const next = await service.saveOverdueSettingsSection(value, 'staff-1');
-    expect(next.value.tierRuleVersion).not.toBe(saved.value.tierRuleVersion);
+    expect(next.value.revision).toBe(3);
+    expect(next.value.tierRuleVersion).toBe('overdue-v3');
     const unchanged = await service.getOverdueConfigurationByVersion(
       saved.value.tierRuleVersion,
       saved.value.legalPolicyVersion,
     );
-    expect(unchanged.tiers[0].creditScorePenalty).toBe(-3);
+    expect(unchanged.tiers[0].creditScorePenalty).toBe(-5);
+    const auditMetadata = (auditLogs.create as jest.Mock).mock.calls[1][0].metadata;
+    expect(auditMetadata).toMatchObject({ oldVersion: 2, newVersion: 3 });
+    expect(auditMetadata.oldValue.revision).toBe(2);
+    expect(auditMetadata.newValue.revision).toBe(3);
   });
 });

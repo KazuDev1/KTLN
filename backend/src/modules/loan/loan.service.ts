@@ -3677,7 +3677,13 @@ export class LoanService {
     if (this.overdueServicing && !loan.overduePolicySnapshot) {
       const config = await this.overdueServicing.configurationForLoan(loan);
       await this.loans.updateOne(
-        { id: loan.id, overduePolicySnapshot: null },
+        {
+          id: loan.id,
+          $or: [
+            { overduePolicySnapshot: null },
+            { overduePolicySnapshot: { $exists: false } },
+          ],
+        },
         { $set: {
           overduePolicySnapshot: config,
           penaltyRuleVersion: config.tierRuleVersion,
@@ -4024,6 +4030,8 @@ export class LoanService {
 
     activeLoan.fineractPayoutStatus = 'COMPLETED';
     activeLoan.status = 'ACTIVE';
+    activeLoan.activatedAt =
+      activeLoan.actualDisbursementDate ?? new Date();
     await activeLoan.save();
     await this.borrowingCapacity?.releaseApplication(String(activeLoan.id));
     await this.activateLoanInvestments(activeLoan.id);
@@ -4061,6 +4069,13 @@ export class LoanService {
     const contract = await this.findFinalFundedAgreement(String(loan.id));
     if (!contract || contract.status !== 'ACTIVE') {
       return loan;
+    }
+
+    // Persist the funding-complete milestone once the final agreement exists;
+    // retries keep the original timestamp instead of resetting the journey.
+    if (!loan.fundedAt) {
+      loan.fundedAt = new Date();
+      await loan.save();
     }
 
     // Final funding is the only business trigger. Once the agreement and
@@ -4642,12 +4657,34 @@ export class LoanService {
               : scoringStatus === 'RETRY_REQUIRED' || scoringStatus === 'FAILED'
                 ? 'Không thể đánh giá tự động cho khoản vay này.'
                 : null;
+    const firstRepaymentDate =
+      (publicLoan.acceptedRepaymentPreview as any)?.installments?.[0]?.dueDate ??
+      null;
+    const journey = {
+      submittedAt: publicLoan.submittedAt ?? publicLoan.createdAt ?? null,
+      assessedAt: publicLoan.aiScoredAt ?? publicLoan.decisionEvaluatedAt ?? null,
+      fundingStartedAt: publicLoan.fundingStartedAt ?? publicLoan.approvedAt ?? null,
+      fundedAt: publicLoan.fundedAt ?? fundedContract?.signedAt ?? null,
+      disbursedAt:
+        publicLoan.disbursedAt ??
+        publicLoan.actualDisbursementDate ??
+        publicLoan.expectedDisbursementDate ??
+        null,
+      activatedAt:
+        publicLoan.activatedAt ??
+        publicLoan.actualDisbursementDate ??
+        publicLoan.disbursedAt ??
+        null,
+      repaymentDate: firstRepaymentDate,
+      settledAt: publicLoan.settledAt ?? null,
+    };
     return {
       ...borrowerLoan,
       fundedContractId: fundedContract?.id ?? null,
       fundedContractStatus: fundedContract?.status ?? null,
       fundedContractSignedAt: fundedContract?.signedAt ?? null,
       loanProductName,
+      journey,
       aiAssessment: {
         status: scoringStatus,
         probabilityOfDefault: this.toReviewNumber(
@@ -5010,15 +5047,47 @@ export class LoanService {
 
     if (this.overdueServicing && !loan.overduePolicySnapshot) {
       const config = await this.overdueServicing.configurationForLoan(loan);
-      loan.overduePolicySnapshot = config;
-      loan.penaltyRuleVersion = config.tierRuleVersion;
-      loan.legalPolicyVersion = config.legalPolicyVersion;
-      loan.creditPenaltyRuleVersion = config.tierRuleVersion;
-      // Existing loans start accruing under the new rule from activation of
-      // this rule snapshot, while DPD still reflects the original due date.
-      loan.overdueAccrualEffectiveAt = new Date();
+      const snapshotAt = new Date();
+      const snapshot = await this.loans.findOneAndUpdate(
+        {
+          id: loan.id,
+          $or: [
+            { overduePolicySnapshot: null },
+            { overduePolicySnapshot: { $exists: false } },
+          ],
+        },
+        {
+          $set: {
+            overduePolicySnapshot: config,
+            penaltyRuleVersion: config.tierRuleVersion,
+            legalPolicyVersion: config.legalPolicyVersion,
+            creditPenaltyRuleVersion: config.tierRuleVersion,
+            // Legacy loans begin new accrual at this one-time activation;
+            // their DPD still reflects the original due date.
+            overdueAccrualEffectiveAt: snapshotAt,
+          },
+        },
+        { returnDocument: 'after' },
+      ).exec();
+      const persisted = snapshot ?? await this.loans.findOne({ id: loan.id }).exec();
+      if (persisted?.overduePolicySnapshot) {
+        loan.overduePolicySnapshot = persisted.overduePolicySnapshot;
+        loan.penaltyRuleVersion = persisted.penaltyRuleVersion;
+        loan.legalPolicyVersion = persisted.legalPolicyVersion;
+        loan.creditPenaltyRuleVersion = persisted.creditPenaltyRuleVersion;
+        loan.overdueAccrualEffectiveAt = persisted.overdueAccrualEffectiveAt;
+      }
     } else if (this.overdueServicing && !loan.overdueAccrualEffectiveAt) {
-      loan.overdueAccrualEffectiveAt = new Date();
+      const effectiveAt = new Date();
+      const persisted = await this.loans.findOneAndUpdate(
+        { id: loan.id, overdueAccrualEffectiveAt: null },
+        { $set: { overdueAccrualEffectiveAt: effectiveAt } },
+        { returnDocument: 'after' },
+      ).exec();
+      const effectiveSnapshot =
+        persisted ?? await this.loans.findOne({ id: loan.id }).exec();
+      loan.overdueAccrualEffectiveAt =
+        effectiveSnapshot?.overdueAccrualEffectiveAt ?? effectiveAt;
     }
     await loan.save();
     if (this.overdueServicing && coreLoan.repaymentSchedule?.periods?.length) {

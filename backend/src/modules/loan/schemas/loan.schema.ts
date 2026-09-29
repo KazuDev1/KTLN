@@ -68,6 +68,10 @@ export class Loan extends PublicDocument {
   })
   referenceCode!: string | null;
 
+  /** Optional seed/demo classification kept separate from the public loan number. */
+  @Prop({ default: null, index: true, type: String })
+  demoCase!: string | null;
+
   @Prop({ index: true, required: true })
   borrowerId!: string;
 
@@ -225,6 +229,10 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date, index: true })
   fundingStartedAt!: Date | null;
 
+  /** Timestamp at which the loan reached 100% funding. */
+  @Prop({ default: null, type: Date, index: true })
+  fundedAt!: Date | null;
+
   @Prop({ default: null, type: Date, index: true })
   fundingExpiresAt!: Date | null;
 
@@ -342,6 +350,10 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   disbursedAt!: Date | null;
+
+  /** Timestamp at which the funded loan became active after payout. */
+  @Prop({ default: null, type: Date })
+  activatedAt!: Date | null;
 
   /** Safe category/code only; provider error details never enter this field. */
   @Prop({ default: null, type: String })

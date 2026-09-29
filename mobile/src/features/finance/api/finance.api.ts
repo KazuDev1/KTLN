@@ -385,6 +385,8 @@ export type ApiLoanAiAssessment = {
 
 export type ApiLoan = {
   id: string;
+  /** Optional local/demo classification; never used as the route identifier. */
+  demoCase?: string | null;
   referenceCode?: string | null;
   loanProductId: number;
   loanProductName?: string | null;
@@ -420,6 +422,7 @@ export type ApiLoan = {
   submittedAt?: string | null;
   approvedAt?: string;
   fundingStartedAt?: string | null;
+  fundedAt?: string | null;
   fundingExpiresAt?: string | null;
   fundingDurationDays?: number;
   cancellationReason?: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
@@ -436,11 +439,22 @@ export type ApiLoan = {
   disbursementFailureCode?: string | null;
   fundedOrchestrationStatus?: string | null;
   fundedOrchestrationStep?: string | null;
+  activatedAt?: string | null;
   operationalStatus?: ApiLoanOperationalStatus | null;
   fineractProvisioningStatus?: string | null;
   fineractDisbursementStatus?: string | null;
   fineractPayoutStatus?: string | null;
   settledAt?: string | null;
+  journey?: {
+    submittedAt?: string | null;
+    assessedAt?: string | null;
+    fundingStartedAt?: string | null;
+    fundedAt?: string | null;
+    disbursedAt?: string | null;
+    activatedAt?: string | null;
+    repaymentDate?: string | null;
+    settledAt?: string | null;
+  } | null;
   aiRiskScore?: number | null;
   aiRiskLevel?: string | null;
   aiProbabilityOfDefault?: number | null;

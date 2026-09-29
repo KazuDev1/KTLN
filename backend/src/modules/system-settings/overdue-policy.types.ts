@@ -20,8 +20,14 @@ export interface OverdueTierRule {
 
 /** Rates are annual decimal fractions; 0.1 means 10% per year. */
 export interface OverdueConfiguration {
+  /** Monotonically increasing admin policy revision. */
+  revision: number;
   tierRuleVersion: string;
   legalPolicyVersion: string;
+  /** Controls overdue tier/status transitions; DPD remains observable. */
+  enabled: boolean;
+  /** Controls new penalty accruals. Existing posted charges are preserved. */
+  penaltyEnabled: boolean;
   tiers: OverdueTierRule[];
   overduePrincipalRateMultiplier: number;
   lateInterestAnnualRate: number;
@@ -32,8 +38,11 @@ export interface OverdueConfiguration {
 }
 
 export const DEFAULT_OVERDUE_CONFIGURATION: OverdueConfiguration = {
+  revision: 1,
   tierRuleVersion: 'overdue-v1',
   legalPolicyVersion: 'lending-simulation-v1',
+  enabled: true,
+  penaltyEnabled: true,
   tiers: [
     {
       id: 'tier-1',

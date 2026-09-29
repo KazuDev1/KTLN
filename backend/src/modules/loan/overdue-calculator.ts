@@ -2,6 +2,7 @@ import type {
   OverdueConfiguration,
   OverdueTierRule,
 } from '@modules/system-settings/overdue-policy.types';
+import { DEFAULT_LEGAL_LENDING_POLICY } from '@modules/system-settings/legal-lending-policy.service';
 
 const DAY_MS = 86_400_000;
 
@@ -73,7 +74,7 @@ export function calculateOverdueInstallment(
     0,
     accrualDays - (input.previouslyAccrualDays ?? 0),
   );
-  const tier = remainingBase > 0
+  const tier = config.enabled && remainingBase > 0
     ? config.tiers.find(
         (candidate) =>
           overdueDays >= candidate.minOverdueDays &&
@@ -84,9 +85,12 @@ export function calculateOverdueInstallment(
   const inTermAnnualRate = Math.max(0, annualInterestRatePercent) / 100;
   const annualOverduePrincipalRate = Math.min(
     inTermAnnualRate * config.overduePrincipalRateMultiplier,
-    inTermAnnualRate * 1.5,
+    inTermAnnualRate * DEFAULT_LEGAL_LENDING_POLICY.overduePrincipalRateMultiplierMax,
   );
-  const annualLateInterestRate = Math.min(config.lateInterestAnnualRate, 0.1);
+  const annualLateInterestRate = Math.min(
+    config.lateInterestAnnualRate,
+    DEFAULT_LEGAL_LENDING_POLICY.lateInterestOnInterestMaxRate,
+  );
   const previousPrincipalInterest = Math.max(
     0,
     input.previouslyAccruedPrincipalInterestExact ??
@@ -97,18 +101,24 @@ export function calculateOverdueInstallment(
     input.previouslyAccruedLateInterestExact ??
       input.previouslyAccruedLateInterest ?? 0,
   );
+  const chargeableIntervalDays = config.penaltyEnabled ? intervalDays : 0;
   // Keep fractional VND precision in the ledger inputs and round only the
   // cumulative amount. Daily reconciliation then does not lose small balances
   // to repeated per-day rounding.
   const legalPrincipalExact = previousPrincipalInterest +
-    (principalRemaining * inTermAnnualRate * 1.5 * intervalDays) / 365;
+    (principalRemaining *
+      inTermAnnualRate *
+      DEFAULT_LEGAL_LENDING_POLICY.overduePrincipalRateMultiplierMax *
+      chargeableIntervalDays) / 365;
   const legalLateExact = previousLateInterest +
-    (interestRemaining * 0.1 * intervalDays) / 365;
+    (interestRemaining *
+      DEFAULT_LEGAL_LENDING_POLICY.lateInterestOnInterestMaxRate *
+      chargeableIntervalDays) / 365;
   const legalCap = Math.floor(legalPrincipalExact + legalLateExact);
   const rawPrincipalExact = previousPrincipalInterest +
-    (principalRemaining * annualOverduePrincipalRate * intervalDays) / 365;
+    (principalRemaining * annualOverduePrincipalRate * chargeableIntervalDays) / 365;
   const rawLateExact = previousLateInterest +
-    (interestRemaining * annualLateInterestRate * intervalDays) / 365;
+    (interestRemaining * annualLateInterestRate * chargeableIntervalDays) / 365;
   const percentCap = config.maxOverdueChargePercent === null
     ? null
     : Math.floor(
@@ -121,9 +131,10 @@ export function calculateOverdueInstallment(
       null,
     );
   const previous = Math.max(0, input.previouslyAccrued ?? 0);
-  const calculation = remainingBase > 0 && overdueDays > 0
-    ? Math.max(previous, Math.floor(rawPrincipalExact + rawLateExact))
-    : previous;
+  const calculation =
+    config.penaltyEnabled && remainingBase > 0 && overdueDays > 0
+      ? Math.max(previous, Math.floor(rawPrincipalExact + rawLateExact))
+      : previous;
   const accruedAmount = Math.min(
     calculation,
     configuredCap ?? Number.MAX_SAFE_INTEGER,

@@ -54,7 +54,24 @@ export class OverdueServicingService {
 
   async configurationForLoan(loan: Loan): Promise<OverdueConfiguration> {
     const snapshot = loan.overduePolicySnapshot as OverdueConfiguration | null;
-    if (snapshot?.tiers?.length) return snapshot;
+    if (snapshot?.tiers?.length) {
+      // Older loan snapshots predate these switches and monotonic revisions.
+      // Treat absent switches as enabled to preserve their existing behavior.
+      const revisionFromVersion = /^overdue-v(\d+)$/.exec(
+        snapshot.tierRuleVersion,
+      )?.[1];
+      return {
+        ...snapshot,
+        revision: Number.isSafeInteger(snapshot.revision) && snapshot.revision > 0
+          ? snapshot.revision
+          : Number(revisionFromVersion) || 1,
+        enabled: typeof snapshot.enabled === 'boolean' ? snapshot.enabled : true,
+        penaltyEnabled: typeof snapshot.penaltyEnabled === 'boolean'
+          ? snapshot.penaltyEnabled
+          : true,
+        tiers: snapshot.tiers.map((tier) => ({ ...tier })),
+      };
+    }
     if (loan.penaltyRuleVersion && loan.legalPolicyVersion) {
       return this.policies.getOverdueConfigurationByVersion(
         loan.penaltyRuleVersion,
@@ -167,16 +184,20 @@ export class OverdueServicingService {
       (item) => item.remainingBase > 0 && item.overdueDays > 0,
     );
     const overdueDays = Math.max(0, ...active.map((item) => item.overdueDays));
-    const tier = config.tiers.find(
-      (item) =>
-        overdueDays >= item.minOverdueDays &&
-        (item.maxOverdueDays === null || overdueDays <= item.maxOverdueDays),
-    ) ?? null;
+    const tier = config.enabled
+      ? config.tiers.find(
+          (item) =>
+            overdueDays >= item.minOverdueDays &&
+            (item.maxOverdueDays === null || overdueDays <= item.maxOverdueDays),
+        ) ?? null
+      : null;
     const priorStatus = loan.repaymentStatus;
     const closed = ['REPAID', 'SETTLED'].includes(loan.status);
     const repaymentStatus: OverdueRepaymentStatus | null = closed
       ? null
-      : priorStatus === 'DEFAULTED'
+      : !config.enabled
+        ? priorStatus ?? null
+        : priorStatus === 'DEFAULTED'
         ? 'DEFAULTED'
         : tier?.resultingStatus ?? null;
     return {
@@ -283,7 +304,7 @@ export class OverdueServicingService {
     const installmentByNumber = new Map(
       projection.installments.map((item) => [item.installmentNumber, item]),
     );
-    for (const checkpoint of pendingCharges) {
+    for (const checkpoint of config.penaltyEnabled ? pendingCharges : []) {
       const installment = installmentByNumber.get(checkpoint.installmentNumber);
       if (!installment) continue;
       await this.refreshPostedCharge(checkpoint, fineractCharges);
@@ -306,7 +327,7 @@ export class OverdueServicingService {
         );
       }
     }
-    if (projection.overdueDays > 0) {
+    if (config.enabled && projection.overdueDays > 0) {
       for (const tier of config.tiers) {
         if (tier.minOverdueDays > projection.overdueDays) break;
         await this.scores.applyTierTransition({

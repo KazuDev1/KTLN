@@ -29,6 +29,74 @@ describe('calculateOverdueInstallment', () => {
     expect(result.accruedAmount).toBe(0);
   });
 
+  it('applies the configured grace period before starting penalty accrual', () => {
+    const policy = { ...config(), gracePeriodDays: 3 };
+    const withinGrace = calculateOverdueInstallment(
+      basic(),
+      12,
+      policy,
+      new Date('2026-01-04T00:00:00.000Z'),
+    );
+    const afterGrace = calculateOverdueInstallment(
+      basic(),
+      12,
+      policy,
+      new Date('2026-01-05T00:00:00.000Z'),
+    );
+    expect(withinGrace.overdueDays).toBe(0);
+    expect(withinGrace.accruedAmount).toBe(0);
+    expect(afterGrace.overdueDays).toBe(1);
+    expect(afterGrace.tier?.id).toBe('tier-1');
+    expect(afterGrace.accruedAmount).toBeGreaterThan(0);
+  });
+
+  it('uses configured tier boundaries instead of default day ranges', () => {
+    const policy = config();
+    policy.tiers = [
+      { ...policy.tiers[0], minOverdueDays: 1, maxOverdueDays: 2 },
+      { ...policy.tiers[1], minOverdueDays: 3, maxOverdueDays: 8 },
+      { ...policy.tiers[2], minOverdueDays: 9, maxOverdueDays: 12 },
+      { ...policy.tiers[3], minOverdueDays: 13, maxOverdueDays: 16 },
+      { ...policy.tiers[4], minOverdueDays: 17, maxOverdueDays: null },
+    ];
+    const result = calculateOverdueInstallment(
+      basic(),
+      12,
+      policy,
+      new Date('2026-01-04T00:00:00.000Z'),
+    );
+    expect(result.overdueDays).toBe(3);
+    expect(result.tier?.id).toBe('tier-2');
+  });
+
+  it('does not apply overdue statuses when overdue processing is disabled', () => {
+    const policy = { ...config(), enabled: false };
+    const result = calculateOverdueInstallment(
+      basic(),
+      12,
+      policy,
+      new Date('2026-04-02T00:00:00.000Z'),
+    );
+    expect(result.overdueDays).toBe(91);
+    expect(result.tier).toBeNull();
+  });
+
+  it('does not accrue or post new penalty when penalty policy is disabled', () => {
+    const policy = { ...config(), penaltyEnabled: false };
+    const result = calculateOverdueInstallment(
+      basic(),
+      12,
+      policy,
+      new Date('2026-01-31T00:00:00.000Z'),
+    );
+    expect(result.tier?.id).toBe('tier-2');
+    expect(result.accruedAmount).toBe(0);
+    expect(result.overduePrincipalInterest).toBe(0);
+    expect(result.lateInterestOnUnpaidInterest).toBe(0);
+    expect(result.overduePrincipalInterestExact).toBe(0);
+    expect(result.lateInterestOnUnpaidInterestExact).toBe(0);
+  });
+
   it('enters tier 1 on the first overdue day and caps the annual rate at 18%', () => {
     const result = calculateOverdueInstallment(
       basic(),

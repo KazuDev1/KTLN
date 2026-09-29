@@ -143,7 +143,13 @@ export function BorrowerDashboardScreen() {
             loan.acceptedRepaymentPreview?.installments?.[0]?.total ??
             Math.round(amt / term + (amt * (rate / 100)) / 12);
 
-          const dueDate = loan.expectedDisbursementDate
+          // The expected disbursement date is the payout date, not the first
+          // repayment due date shown on the Home card. Use the normalized
+          // repayment preview that is also used by the repayment detail.
+          const projectedDueDate = loan.acceptedRepaymentPreview?.installments?.[0]?.dueDate;
+          const dueDate = projectedDueDate
+            ? new Date(projectedDueDate)
+            : loan.expectedDisbursementDate
             ? new Date(loan.expectedDisbursementDate)
             : new Date();
           const dayDiff = Math.ceil((dueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));

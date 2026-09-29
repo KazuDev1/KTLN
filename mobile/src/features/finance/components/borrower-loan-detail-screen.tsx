@@ -292,6 +292,10 @@ export function BorrowerLoanDetailScreen() {
   );
 
   const aiInfo = getAiScoringDetails(loan);
+  const journey = loan.journey;
+  const repaymentJourneyDate = ['REPAID', 'SETTLED'].includes(loan.status)
+    ? journey?.settledAt ?? loan.settledAt
+    : journey?.repaymentDate;
   const loanCode = loan.referenceCode || (loan.id ? `#${loan.id.slice(-4).toUpperCase()}` : '#0000');
 
   const isRejected = loan.status === 'REJECTED';
@@ -316,7 +320,7 @@ export function BorrowerLoanDetailScreen() {
       key: 'SUBMIT',
       title: 'Đăng ký & Nộp hồ sơ',
       desc: isPendingSignature ? 'Chờ người vay ký hồ sơ' : 'Hồ sơ đã được gửi thành công',
-      date: formatDate(loan.createdAt || loan.submittedAt, locale),
+      date: formatDate(journey?.submittedAt || loan.submittedAt, locale),
       status: isPendingSignature ? 'CURRENT' : 'DONE',
     },
     {
@@ -329,7 +333,7 @@ export function BorrowerLoanDetailScreen() {
           : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'Đang chấm điểm rủi ro và xác thực'
           : `Đã thẩm định · ${aiInfo.label}`,
-      date: formatDate(loan.submittedAt || loan.createdAt, locale),
+      date: formatDate(journey?.assessedAt || aiInfo.assessedAt, locale),
       status: isRejected
         ? 'REJECTED'
         : isPendingSignature
@@ -352,7 +356,7 @@ export function BorrowerLoanDetailScreen() {
           : loan.status === 'FUNDING'
             ? `Đang huy động (${fundingProgress}%)`
             : 'Đã hoàn tất huy động vốn 100%',
-      date: formatDate(loan.fundingStartedAt || loan.approvedAt, locale),
+      date: formatDate(journey?.fundingStartedAt || loan.fundingStartedAt, locale),
       status: isRejected || isCancelled
         ? 'CANCELLED'
         : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
@@ -377,7 +381,7 @@ export function BorrowerLoanDetailScreen() {
               : loan.status === 'FUNDED'
                 ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
                 : 'Tiền đã giải ngân vào tài khoản',
-      date: formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate, locale),
+      date: formatDate(journey?.disbursedAt || loan.actualDisbursementDate || loan.expectedDisbursementDate, locale),
       status: isCancelled
         ? 'CANCELLED'
         : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
@@ -400,7 +404,7 @@ export function BorrowerLoanDetailScreen() {
           : loan.status === 'OVERDUE'
             ? 'Khoản vay đang có kỳ hạn quá hạn'
             : 'Theo lịch trình sau giải ngân',
-      date: formatDate(loan.settledAt, locale),
+      date: formatDate(repaymentJourneyDate, locale),
       status: ['REPAID', 'SETTLED'].includes(loan.status)
         ? 'DONE'
         : ['ACTIVE', 'OVERDUE'].includes(loan.status)
@@ -899,7 +903,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Ngày nộp hồ sơ:</AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatDate(loan.createdAt || loan.submittedAt, locale)}
+                  {formatDate(journey?.submittedAt || loan.submittedAt, locale)}
                 </AppText>
               </View>
 

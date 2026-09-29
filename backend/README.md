@@ -61,6 +61,35 @@ npm run build
 mongosh "mongodb://127.0.0.1:27017/p2p_lending"
 ```
 
+## Rebuild the deterministic demo database
+
+After the local/dev reset, rebuild the reusable demo cases with:
+
+```powershell
+npm run seed:demo
+npm run seed:demo:verify
+```
+
+The seed refuses production or non-local Mongo/Fineract endpoints, reuses the
+two baseline users and their existing savings accounts, and cleans only records
+marked with the `DEMO-*` `demoCase` metadata (the legacy `DEMO-*` loan numbers
+are also cleaned once during migration). Each demo loan keeps a valid canonical
+`loan_*` ID and `LN-*` public loan number so the normal detail endpoint accepts
+it; the case label is stored separately in `demoCase`. Completed non-expired
+demo transfers are reversed through `FinancialMovementService` with a run-scoped
+provider reference; the funding-expired funding/refund pair keeps its
+deterministic provider references so a rerun cannot refund it twice. Fineract
+loans use deterministic external IDs derived from those canonical IDs and the
+first rerun reuses the old `p2p-loan-loan_demo_*` records when present rather
+than creating duplicates. Set `DEMO_REFERENCE_DATE=YYYY-MM-DD` to override the
+reference date (the default is `2026-09-29`).
+
+The script verifies the normalized first repayment date across Mongo, Fineract,
+the backend repayment schedule and the mobile Home projection. If the current
+Fineract instance rejects charge creation (`POST /charges` returns 403), the
+overdue case remains `PROJECTED` and the script reports that provider limitation;
+the rest of the demo still uses the real movement/settlement services.
+
 ## Loan auto-approval threshold
 
 On the admin portal's **Hồ sơ vay** screen, an ADMIN with

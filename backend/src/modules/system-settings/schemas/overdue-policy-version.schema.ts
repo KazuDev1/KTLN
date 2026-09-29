@@ -15,6 +15,10 @@ export class OverduePolicyVersion extends PublicDocument {
   @Prop({ type: String, required: true, unique: true, index: true })
   version!: string;
 
+  /** Optional for compatibility with historical snapshots written before revisions. */
+  @Prop({ type: Number, index: true })
+  revision?: number;
+
   @Prop({ type: String, required: true })
   legalPolicyVersion!: string;
 

@@ -1,0 +1,121 @@
+Mình đã xác minh được một lỗi chặn luồng cụ thể ở nhánh auto-invest: khoản đầu tư có thể được ghi nhận, nhưng điều kiện tạo final agreement hiện chỉ chấp nhận bằng chứng ký kiểu Smart OTP + chữ ký tay. Mình đang chốt các mức độ ưu tiên và kiểm tra các endpoint hồi phục để phân biệt “chưa có tự động” với “không thể khôi phục”.
+
+
+
+
+  Ran commands
+
+
+
+
+
+Audit chỉ đọc: không sửa code, không chạy test.
+1. CURRENT END-TO-END FLOW
+Borrower xem preview → tạo hồ sơ và ký application contract → submit, giữ chỗ borrowing capacity → AI/risk assessment và duyệt → FUNDING.
+Investor qua eKYC/PIN/Smart OTP, chọn khoản vay và nguồn tiền → backend giữ chỗ funding nguyên tử, chuyển tiền vào settlement (hoặc dùng luồng direct single-investor), ghi investment và acceptance. Khi đủ vốn, loan thành FUNDED → tạo final agreement từ chữ ký borrower và acceptances → provision/disburse qua Fineract → borrower nhận tiền.
+Borrower trả kỳ theo lịch Fineract hoặc dùng quote tất toán có hạn 2 phút → tiền chuyển vào settlement, repayment được ghi vào Fineract và Mongo → backend chia gốc + lãi theo từng investment rồi chuyển vào savings investor. Loan servicing sync xử lý trạng thái active/overdue/default.
+2. ALREADY COMPLETE
+- Borrower: kiểm tra giới hạn product, credit score, total exposure, khoản đồng thời, bước tiền, lãi, kỳ hạn; preview được fingerprint và kiểm tra lại khi submit. Chữ ký application gắn với version/hash và terms.
+- Funding: kiểm tra investor, eKYC, quyền sở hữu savings account, tự đầu tư bị chặn; giữ chỗ reservedFundingAmount và so sánh nguyên tử để chặn overfund. Movement dùng idempotency key.
+- Finalization: final agreement yêu cầu các khoản đầu tư đã xác nhận khớp fundedAmount; lưu snapshot và PDF hash. Disbursement yêu cầu đủ vốn, agreement active, Fineract provisioned và borrower không có khoản default.
+- Repayment: Fineract là nguồn số dư/lịch; có khóa chống repayment đồng thời, idempotency, compensation khi Fineract fail, payoff quote có calculatedAt/validUntil.
+- Investor returns: có Payment riêng theo investment, chia gốc/lãi bằng largest remainder và idempotency theo Fineract transaction + investment. Có endpoint retry/reconcile cho staff.
+- Borrower có thông báo duyệt/từ chối, giải ngân, nhắc đến hạn và các tier overdue/default.
+3. PARTIALLY COMPLETE
+- Retry/reconciliation tồn tại nhưng nhiều bước tài chính cần staff gọi thủ công; chưa thấy job quét và tự xử lý mọi movement hoặc investor distribution còn pending.
+- Giảm credit score/hạn mức khi hồ sơ đã ký hoặc đang funding không hủy hồ sơ đó. Capacity cho khoản vay mới được tính lại; chính sách hiện hành có vẻ giữ nguyên hồ sơ đã cam kết.
+- API investor trả actual received, principal còn lại và repayment history. Mobile chưa hiện lịch kỳ tới hoặc trạng thái overdue/default của loan.
+- Refund có movement idempotent theo investment, nhưng chỉ staff gọi từng khoản và chỉ khi loan đã CANCELLED/REJECTED.
+4. MISSING CORE CASES
+1. [P0] Auto-invest làm loan đủ vốn nhưng không tạo được final agreement.
+   CURRENT: Auto-invest tạo acceptance dạng AUTO_INVEST_MANDATE, không có chữ ký tay; final-agreement validator chỉ chấp nhận SMART_OTP cùng chữ ký tay và signature artifact. Loan có thể ở FUNDED, vốn đã chuyển nhưng orchestration lỗi; retry chạy lại cùng điều kiện. EXPECTED: final agreement chấp nhận bằng chứng mandate hợp lệ hoặc chặn path này trước khi nhận/giữ tiền. RISK: auto-invest có thể làm khoản vay mắc ở FUNDED, không giải ngân. [InvestmentService (line 664)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/investment/investment.service.ts:664), [ContractService (line 1205)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/contract/contract.service.ts:1205)
+2. [P1] Funding hết hạn và hủy/refund loan chưa khép kín.
+   CURRENT: Không thấy funding deadline hoặc job hết hạn. rejectLoan chỉ áp dụng khi loan còn CREDIT_ASSESSMENT; refund đòi loan CANCELLED/REJECTED, nhưng không thấy luồng chuyển loan đang FUNDING sang CANCELLED. EXPECTED: chính sách extend/cancel rõ ràng, refund batch đủ tiền, cập nhật investment và giải phóng custody. RISK: vốn của các loan funding dở có thể bị giữ vô thời hạn; refund route hiện khó dùng cho khoản đã nhận vốn. [Loan schema (line 37)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/schemas/loan.schema.ts:37), [loan review policy (line 1)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/loan-review.policy.ts:1), [refund service (line 894)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/investment/investment.service.ts:894)
+3. [P1] Không có API trả tùy ý một phần của kỳ đến hạn.
+   CURRENT: Borrower gửi số kỳ; backend lấy số tiền còn phải trả của kỳ từ Fineract và yêu cầu đúng số đó. EXPECTED: nếu sản phẩm cho phép partial payment, nhận amount và áp dụng quy tắc phân bổ Fineract. RISK: borrower không thể trả một phần nhỏ hơn số dư kỳ đang đến hạn qua flow này. [PaymentService (line 225)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/payment/payment.service.ts:225), [LoanService (line 4821)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/loan/loan.service.ts:4821)
+4. [P1] Chưa có business rule/ledger cho penalty, phí và overdue interest trả cho investor.
+   CURRENT: Borrower Payment ghi feeAmount/penaltyAmount; allocation investor chỉ đọc gốc/lãi và tạo investor-return Payment với fee/penalty bằng 0. EXPECTED: xác định phần nào thuộc investor/platform và ghi sổ phần còn lại; tách overdue interest nếu cần. RISK: không chứng minh được tổng tiền settlement đã được phân bổ theo rule nào. [Allocation service (line 107)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/payment/investor-repayment-allocation.service.ts:107)
+5. [P1] Tài khoản nhận tiền đóng/không active có thể làm payout hoặc refund mắc.
+   CURRENT: Payout ưu tiên account đã lưu nếu Fineract vẫn trả account đó; movement từ chối tài khoản không active. Retry dùng lại destination đã lưu, không thấy fallback sang account active hoặc thao tác staff đổi destination. EXPECTED: chọn account active hoặc có repair flow an toàn. RISK: repayment/refund có thể không hoàn tất dù investor có savings account khác. [destinationAccount (line 519)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/payment/investor-repayment-allocation.service.ts:519), [FinancialMovementService (line 1)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/financial-movement/financial-movement.service.ts:1)
+6. [P2] Direct single-investor funding không hiện thành debit trong lịch sử payments của investor.
+   CURRENT: Direct path ghi movement BORROWER_DISBURSEMENT từ investor sang borrower; /payments chỉ lấy outbound INVESTMENT_FUNDING cho user gửi tiền. EXPECTED: hiển thị debit direct funding trong lịch sử investor. RISK: portfolio có investment nhưng transaction history thiếu giao dịch tiền tương ứng. [PaymentService (line 60)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/payment/payment.service.ts:60), [InvestmentService (line 462)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/investment/investment.service.ts:462)
+7. [P2] Investor không thấy rõ loan overdue/default hoặc kỳ thanh toán tiếp theo trong mobile.
+   CURRENT: API loan selection không lấy repaymentStatus; portfolio badge dùng investment.status. Detail screen không render lịch kỳ kế tiếp. EXPECTED: hiển thị loan lifecycle, trạng thái default, next due amount/date và payout đang reconciliation. RISK: investor có thể thấy investment ACTIVE dù loan đã default. [InvestmentService (line 258)](G:/Workspace/Study/HK1_2026_2027/KLTN/backend/src/modules/investment/investment.service.ts:258), [portfolio screen (line 485)](G:/Workspace/Study/HK1_2026_2027/KLTN/mobile/src/features/investor/portfolio-screen.tsx:485)
+5. BORROWER GAPS
+- Signature và terms được kiểm tra chặt khi submit; không thấy borrower cancel/withdraw flow sau khi funding mở.
+- Hồ sơ PENDING_SIGNATURE không giữ capacity, nhưng không thấy expiry/cleanup.
+- Funding đang dở không có expiry/cancel/refund.
+- Trả đúng kỳ và tất toán được hỗ trợ; trả amount tùy ý một phần chưa có.
+- Credit-limit giảm khi khoản đã signed/funding không tự hủy khoản đó; nên xác nhận đây là chính sách cố ý.
+6. INVESTOR GAPS
+- Kiểm soát đầu tư manual có eKYC, PIN, Smart OTP, sở hữu account và chặn tự đầu tư.
+- Không có investor cancel/withdraw endpoint; hiệu lực hiện tại là không cho tự rút sau khi đã commit. Nên công khai rule này tại acceptance.
+- Auto-invest có mismatch với điều kiện final agreement nêu ở mục 4.
+- Investor chưa có notifications cho investment success, fully funded/disbursed, nhận repayment, refund hoặc overdue/default.
+- API có actual return; mobile chưa hiện loan status/lịch đến hạn đầy đủ.
+7. MONEY FLOW GAPS
+- Investment → settlement và repayment → settlement được ghi FinancialMovement; Fineract movement tra cứu bằng external reference hỗ trợ retry.
+- Refund chỉ thực hiện từng investment sau trạng thái canceled/rejected; chưa có refund batch với trạng thái tổng và tự tiếp tục khi một khoản thất bại.
+- Không thấy reconciliation định kỳ so khớp custody/settlement balance với investments, refunds, disbursement và investor payouts.
+- Direct funding bị thiếu trong lịch sử giao dịch investor; account đích không active có thể cản payout/refund.
+8. CONTRACT GAPS
+- Application contract phiên bản/hash và chữ ký borrower được kiểm tra lại khi submit; InvestorAcceptance riêng cho từng investment.
+- Final agreement snapshot gồm borrower, investor acceptances, terms và lịch; PDF hash lưu cố định, borrower/investor dùng cùng contract.
+- Auto-invest không qua được validator final agreement.
+- acceptanceHash không bind verificationMethod/verificationReference; PDF final có snapshot các field này, nhưng hash riêng của acceptance không phát hiện sửa các metadata đó trước khi final hóa. Đây là gap về khả năng kiểm toán bằng hash.
+9. REPAYMENT GAPS
+- Installment lấy số tiền kỳ còn lại từ Fineract; không cho borrower tự nhập amount partial.
+- Full payoff lấy foreclosure quote từ Fineract, có phân tách principal/interest/fees/penalty và hết hạn sau 2 phút.
+- DEFAULTED vẫn có thể trả; source servicing được đồng bộ định kỳ.
+- Phân loại overdue interest dựa trên interest portion từ Fineract và lịch kỳ đã đến hạn; chưa thấy rule payout overdue interest riêng cho investor.
+10. INVESTOR RETURN GAPS
+- Gốc/lãi được chia theo tỷ lệ investment và largest-remainder rounding; mỗi payout có Payment/loan/investment/borrower repayment link và idempotency key.
+- Không chia penalty/fee cho investor hiện tại; chưa có rule ownership rõ ràng.
+- Investor API chỉ lấy payouts COMPLETED, nên investor không thấy payout lỗi/pending; staff có retry/reconcile.
+- Loan outstanding toàn cục chưa được đối chiếu định kỳ với tổng principal outstanding theo investment.
+11. FAILURE / RECOVERY GAPS
+- Movement idempotency và Fineract transaction lookup hỗ trợ xử lý timeout; borrower repayment có bù tiền nếu posting thất bại mà chưa commit.
+- Funding retry, funded orchestration retry, investor return retry/reconcile đều có endpoint staff.
+- LoanServicingSyncService chạy sync servicing định kỳ; không thấy worker tự quét và retry các payout/movement đang reconciliation.
+- Funding expiry/cancel/refund không có quy trình tự phục hồi.
+12. CONCURRENCY / IDEMPOTENCY GAPS
+- Có: atomically reserve funding và chặn overfund; funding key bind investor/loan/amount; repayment lock theo loan; payout key theo Fineract repayment transaction + investment; duplicate acceptance theo investment.
+- Thiếu test xác nhận: hai investor tranh khoản tiền còn lại cuối cùng; final-agreement concurrent creation; partial investor payout rồi retry.
+- Investment API xác thực OTP ở controller trước khi service xử lý idempotency; retry sau khi OTP đã dùng có thể cần OTP mới dù cùng idempotency key.
+13. ACCOUNTING INVARIANTS
+Invariant	Kết quả
+A. Tổng investment = fundedAmount	PASS tại bước final agreement
+B. fundedAmount ≤ requestedAmount	PASS qua funding CAS/guard
+C. Custody theo loan = đầu tư − refund	PARTIAL; movement gắn loan, nhưng không thấy reconciliation định kỳ; direct path không qua custody
+D. Borrower nhận đúng funded principal	PARTIAL; movement/Fineract có idempotency và guard, chưa thấy đối chiếu tổng xuyên hệ thống
+E. Repayment = gốc + lãi + phí/phạt được hạch toán	PARTIAL; Fineract breakdown lưu, nhưng phí/phạt chưa có đích phân bổ rõ
+F. Investor payout không vượt khoản phân phối	PASS theo code cho gốc/lãi; chưa có integration test
+G. Tổng investor principal còn lại = Fineract outstanding	NOT ENFORCED bằng reconciliation/assertion toàn khoản
+
+
+14. TEST COVERAGE GAPS
+- Có unit/service tests cho loan preview/terms, đầu tư partial/exact/overfund, movement idempotency, repayment và disbursement.
+- investor-repayment-allocation.service.spec.ts hiện test auto-invest counters, không test engine chia tiền.
+- Chưa thấy test final agreement tổng hợp acceptances, auto-invest đến giải ngân, funding deadline/refund batch, account nhận inactive, hay payout partial-failure/retry.
+- Không tìm thấy backend E2E/integration suite kết hợp Mongo + Fineract. Audit này không chạy test.
+15. RECOMMENDED NEXT FEATURES
+1. Sửa tương thích mandate acceptance với final agreement.
+2. Funding deadline, hủy loan và refund batch idempotent.
+3. Durable reconciliation worker cho funding, repayment distribution, refunds và custody.
+4. Chốt kế toán phí/phạt/overdue interest.
+5. Investor portfolio thể hiện overdue/default, kỳ tới và payout pending.
+6. Thêm integration/concurrency tests cho các ranh giới tiền và finalization.
+16. TOP 10 THỨ NÊN LÀM TIẾP
+1. [P0] Sửa auto-invest acceptance để loan đủ vốn tạo được final agreement; thêm test đến ACTIVE.
+2. [P1] Funding expiry và trạng thái cancel hợp lệ sau khi có investor money.
+3. [P1] Refund batch có progress/retry, kiểm tra tiền về đủ.
+4. [P1] Worker tự reconciliation movement/Fineract/investor returns.
+5. [P1] Quy định và hạch toán fee, penalty, overdue-interest distribution.
+6. [P1] Cho phép partial installment nếu business cần trả amount nhỏ hơn kỳ.
+7. [P1] Fallback/repair cho savings account đích inactive.
+8. [P1] Test hai investor tranh khoản cuối và payout bị lỗi một phần.
+9. [P2] Hiển thị loan overdue/default, next due và payout reconciliation trong investor mobile.
+10. [P2] Bổ sung direct-funding debit vào investor transaction history và thông báo repayment/refund.
+
+
+10:55 AM

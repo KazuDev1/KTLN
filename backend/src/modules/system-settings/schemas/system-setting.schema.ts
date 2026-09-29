@@ -57,6 +57,10 @@ export class SystemSetting extends PublicDocument {
 
   @Prop({ default: null, type: String })
   updatedBy!: string | null;
+
+  /** Monotonic revision used by versioned policy sections such as overdue. */
+  @Prop({ default: null, type: Number })
+  revision?: number | null;
 }
 export const SystemSettingSchema = configureSchema(
   SchemaFactory.createForClass(SystemSetting),
