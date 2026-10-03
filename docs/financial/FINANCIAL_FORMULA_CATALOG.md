@@ -1891,16 +1891,17 @@ AFTER (actual): actualOutstandingPrincipal = Fineract.summary.principalOutstandi
 
 ### F-083 — PENALTY START THRESHOLD (P0-3)
 
-**Business meaning:** Penalty start is an explicit policy threshold, independent from the default threshold.
+**Business meaning:** Penalty starts on the first overdue day after the configured grace period. The displayed absolute start day is derived from the grace period; Admin cannot configure a second threshold.
 
 **Formula:**
 ```text
-BEFORE: chargeableDays = max(0, DPD − gracePeriodDays)
-AFTER:  chargeableDays = max(0, DPD − penaltyStartAfterDays + 1)
-        (penalty starts on the configured DPD)
+BEFORE: penaltyStartAfterDays could be edited independently from gracePeriodDays
+AFTER:  penaltyStartDay = gracePeriodDays + 1
+        chargeableDays = max(0, totalDPD − penaltyStartDay + 1)
+                      = max(0, totalDPD − gracePeriodDays)
 ```
 
-**Inputs → output:** Due date, as-of date, gracePeriodDays, penaltyStartAfterDays → chargeable penalty interval days.
+**Inputs → output:** Due date, as-of date, gracePeriodDays → derived penalty start day and chargeable penalty interval days.
 
 **Unit and rounding:** Calendar DPD; integer days; 365-day annual denominator remains unchanged.
 
@@ -1916,13 +1917,14 @@ AFTER:  chargeableDays = max(0, DPD − penaltyStartAfterDays + 1)
 
 ### F-084 — DEFAULT THRESHOLD (P0-3)
 
-**Business meaning:** DEFAULTED is a distinct policy transition after the penalty period.
+**Business meaning:** DEFAULTED is a distinct policy transition whose start day is controlled by the DEFAULTED tier. The API's `defaultAfterDays` is a derived compatibility value, never an independent input.
 
 **Formula:**
 ```text
 BEFORE: DEFAULTED when the final overdue tier (implicitly 91 DPD) matched
-AFTER:  DEFAULTED when unpaid overdue debt exists and DPD >= defaultAfterDays
-        with validation defaultAfterDays > penaltyStartAfterDays
+AFTER:  defaultAfterDays = DEFAULTED tier.minOverdueDays
+        DEFAULTED when unpaid overdue debt exists and DPD >= defaultAfterDays
+        with validation defaultAfterDays >= penaltyStartAfterDays
 ```
 
 **Inputs → output:** DPD, unpaid installment base, policy thresholds → repaymentStatus DEFAULTED or a pre-default risk tier.

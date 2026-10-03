@@ -132,13 +132,13 @@
       "REPAYMENT": "Trả nợ",
       "INVESTMENT_FUNDING": "Góp vốn đầu tư",
       "INVESTOR_RETURN": "Lợi nhuận nhà đầu tư",
-      "PENALTY": "Phạt",
+      "PENALTY": "Phí phạt",
       "SETTLEMENT": "Tất toán"
     },
     "breakdown": {
       "principal": "Gốc",
       "interest": "Lãi",
-      "penalty": "Phạt"
+      "penalty": "Phí phạt"
     }
   },
   "roles": {

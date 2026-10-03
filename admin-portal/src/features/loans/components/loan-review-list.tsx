@@ -24,6 +24,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ViDecimalInput, VndInput } from "@/components/ui/localized-number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -1065,14 +1066,10 @@ export function LoanReviewList() {
                 {t("autoApproval.fieldLabel")}
               </label>
               <div className="relative">
-                <Input
+                <ViDecimalInput
                   id="auto-approval-threshold"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.1"
-                  value={thresholdDraft}
-                  onChange={(event) => setThresholdDraft(event.target.value)}
+                  value={thresholdDraft.trim() === "" ? null : Number(thresholdDraft)}
+                  onValueChange={(next) => setThresholdDraft(next == null ? "" : String(next))}
                   className="pr-10"
                   autoFocus
                 />
@@ -1083,14 +1080,10 @@ export function LoanReviewList() {
               <label className="block space-y-2 text-sm font-medium" htmlFor="assisted-review-threshold">
                 {t("autoApproval.assistedFieldLabel")}
                 <div className="relative">
-                  <Input
+                  <ViDecimalInput
                     id="assisted-review-threshold"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.1"
-                    value={assistedThresholdDraft}
-                    onChange={(event) => setAssistedThresholdDraft(event.target.value)}
+                    value={assistedThresholdDraft.trim() === "" ? null : Number(assistedThresholdDraft)}
+                    onValueChange={(next) => setAssistedThresholdDraft(next == null ? "" : String(next))}
                     placeholder={t("autoApproval.optional")}
                     className="pr-10"
                   />
@@ -1099,13 +1092,10 @@ export function LoanReviewList() {
               </label>
               <label className="block space-y-2 text-sm font-medium" htmlFor="max-auto-approval-amount">
                 {t("autoApproval.maxAmountFieldLabel")}
-                <Input
+                <VndInput
                   id="max-auto-approval-amount"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={maxAmountDraft}
-                  onChange={(event) => setMaxAmountDraft(event.target.value)}
+                  value={maxAmountDraft.trim() === "" ? null : Number(maxAmountDraft)}
+                  onValueChange={(next) => setMaxAmountDraft(next == null ? "" : String(next))}
                   placeholder={t("autoApproval.optional")}
                 />
               </label>

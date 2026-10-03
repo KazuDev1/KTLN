@@ -78,7 +78,7 @@ function createLedgerHarness(initialRows: any[]) {
 
 function createDemoOverdueFixture() {
   const asOf = new Date('2026-01-04T12:00:00.000Z');
-  const externalId = 'overdue:loan-demo-overdue:1:2026-01-04';
+  const externalId = 'overdue:loan-demo-overdue:core-demo-overdue:1:2026-01-04';
   const staleRow = {
     id: 'ledger-demo-overdue',
     loanId: 'loan-demo-overdue',
@@ -195,7 +195,7 @@ describe('OverdueServicingService', () => {
   });
 
   it('retries projected Fineract charges after the installment has been paid', async () => {
-    const externalId = 'overdue:loan-1:1:2026-01-02';
+    const externalId = 'overdue:loan-1:core-loan-1:1:2026-01-02';
     const pendingCharge = {
       id: 'ledger-1',
       loanId: 'loan-1',
@@ -282,6 +282,7 @@ describe('OverdueServicingService', () => {
       amount: 10,
       dueDate: '1 January 2026',
       externalId,
+      expectedInstallmentNumber: 1,
     });
     expect(ledger.updateOne).toHaveBeenCalledWith(
       { id: 'ledger-1', collectionStatus: 'POSTING' },
@@ -296,7 +297,7 @@ describe('OverdueServicingService', () => {
   });
 
   it('uses an explicitly configured charge when Fineract hides its definition from list reads', async () => {
-    const externalId = 'overdue:loan-1:1:2026-01-02';
+    const externalId = 'overdue:loan-1:core-loan-1:1:2026-01-02';
     const pendingCharge = {
       id: 'ledger-1',
       loanId: 'loan-1',
@@ -368,11 +369,12 @@ describe('OverdueServicingService', () => {
       amount: 10,
       dueDate: '1 January 2026',
       externalId,
+      expectedInstallmentNumber: 1,
     });
   });
 
   it('recognizes an already-confirmed Fineract penalty on retry and does not create a duplicate', async () => {
-    const externalId = 'overdue:loan-1:1:2026-01-02';
+    const externalId = 'overdue:loan-1:core-loan-1:1:2026-01-02';
     const postedCharge = {
       id: 200,
       externalId,
@@ -471,7 +473,7 @@ describe('OverdueServicingService', () => {
       accrualDays: 1,
       originalOverdueBase: 1_100_000,
       collectionStatus: 'PROJECTED',
-      fineractExternalId: 'overdue:loan-1:1:2026-01-02',
+      fineractExternalId: 'overdue:loan-1:core-loan-1:1:2026-01-02',
     };
     const ledger = {
       find: jest.fn()
@@ -652,7 +654,7 @@ describe('OverdueServicingService', () => {
     const fixture = createDemoOverdueFixture();
     fixture.fineract.createLoanCharge = jest.fn().mockResolvedValue({
       id: 201,
-      externalId: 'overdue:loan-demo-overdue:1:2026-01-04',
+      externalId: 'overdue:loan-demo-overdue:core-demo-overdue:1:2026-01-04',
       amount: 1_481,
       amountOutstanding: 1_481,
       penalty: true,
@@ -665,6 +667,26 @@ describe('OverdueServicingService', () => {
       reconciliationError: expect.stringContaining('amount mismatch'),
     });
     expect(fixture.harness.rows[0].fineractChargeId).toBeNull();
+  });
+
+  it('marks the ledger NOT_READY when Fineract attaches the charge to another period', async () => {
+    const fixture = createDemoOverdueFixture();
+    (fixture.fineract as any).getLoan = jest.fn().mockResolvedValue({
+      repaymentSchedule: {
+        periods: [
+          { period: 1, penaltyChargesDue: 0 },
+          { period: 2, penaltyChargesDue: 1_482 },
+        ],
+      },
+    });
+
+    await fixture.service.reconcile(fixture.loan, fixture.coreLoan, fixture.asOf);
+
+    expect(fixture.harness.rows[0]).toMatchObject({
+      collectionStatus: 'NOT_READY',
+      reconciliationError: expect.stringContaining('installment mismatch'),
+      fineractChargeId: null,
+    });
   });
 
   it('continues with an explicit charge ID when the global charge list is forbidden', async () => {
@@ -685,7 +707,7 @@ describe('OverdueServicingService', () => {
     const fixture = createDemoOverdueFixture();
     fixture.fineract.listLoanCharges.mockResolvedValue([{
       id: 200,
-      externalId: 'overdue:loan-demo-overdue:1:2026-01-04',
+      externalId: 'overdue:loan-demo-overdue:core-demo-overdue:1:2026-01-04',
       amount: 1_482,
       amountOutstanding: 1_482,
       penalty: true,
@@ -731,10 +753,12 @@ describe('OverdueServicingService', () => {
     const maturity = await fixture.service.project(fixture.loan as any, fixture.coreLoan, fixture.asOf);
     expect(maturity.overdueType).toBe('LOAN_MATURITY_OVERDUE');
 
+    const defaultedTiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier }));
+    defaultedTiers[defaultedTiers.length - 1].minOverdueDays = 2;
     fixture.loan.overduePolicySnapshot = {
       ...DEFAULT_OVERDUE_CONFIGURATION,
-      tiers: DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier })),
-      defaultAfterDays: 2,
+      tiers: defaultedTiers,
+      defaultAfterDays: 91,
       penaltyStartAfterDays: 1,
     };
     fixture.coreLoan.repaymentSchedule.periods[0].dueDate = [2025, 12, 30];
@@ -762,13 +786,16 @@ describe('OverdueServicingService', () => {
     expect(projection.overdueType).toBeNull();
   });
 
-  it('does not default at the legacy tier boundary when defaultAfterDays is later', async () => {
+  it('uses the DEFAULTED tier start instead of a conflicting snapshot defaultAfterDays', async () => {
     const fixture = createDemoOverdueFixture();
+    const tiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier }));
+    tiers[3].maxOverdueDays = 119;
+    tiers[4].minOverdueDays = 120;
     fixture.loan.overduePolicySnapshot = {
       ...DEFAULT_OVERDUE_CONFIGURATION,
-      tiers: DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier })),
+      tiers,
       penaltyStartAfterDays: 90,
-      defaultAfterDays: 120,
+      defaultAfterDays: 91,
     };
     fixture.coreLoan.summary = { principalOutstanding: 10_000_000 };
     const projection = await fixture.service.project(
@@ -777,8 +804,112 @@ describe('OverdueServicingService', () => {
       new Date('2026-04-11T00:00:00.000Z'),
     );
     expect(projection.overdueDays).toBe(100);
+    expect(projection.config.penaltyStartAfterDays).toBe(1);
+    expect(projection.config.defaultAfterDays).toBe(120);
     expect(projection.repaymentStatus).toBe('CRITICAL');
     expect(projection.overdueType).toBe('LOAN_MATURITY_OVERDUE');
+
+    const atDefaultThreshold = await fixture.service.project(
+      fixture.loan as any,
+      fixture.coreLoan,
+      new Date('2026-05-01T00:00:00.000Z'),
+    );
+    expect(atDefaultThreshold.overdueDays).toBe(120);
+    expect(atDefaultThreshold.repaymentStatus).toBe('DEFAULTED');
+    expect(atDefaultThreshold.overdueType).toBe('DEFAULTED');
+  });
+
+  it('preserves accrued penalty and stops new penalty on the first DEFAULTED day', async () => {
+    const fixture = createDemoOverdueFixture();
+    const tiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier }));
+    tiers[0].maxOverdueDays = 2;
+    tiers[4].minOverdueDays = 3;
+    fixture.loan.overduePolicySnapshot = {
+      ...DEFAULT_OVERDUE_CONFIGURATION,
+      tiers,
+      defaultAfterDays: 91,
+      penaltyStartAfterDays: 999,
+      stopPenaltyAtDefault: true,
+    };
+    fixture.harness.rows.splice(0, fixture.harness.rows.length, {
+      id: 'ledger-prior-day',
+      loanId: fixture.loan.id,
+      borrowerId: fixture.loan.borrowerId,
+      installmentNumber: 1,
+      asOfDate: new Date('2026-01-03T00:00:00.000Z'),
+      startDate: new Date('2026-01-01T00:00:00.000Z'),
+      endDate: new Date('2026-01-03T00:00:00.000Z'),
+      overdueDays: 2,
+      accrualDays: 2,
+      calculationBase: 899_754,
+      originalOverdueBase: 899_754,
+      applicableRate: 0.216,
+      lateInterestRate: 0.1,
+      overduePrincipalInterest: 100,
+      lateInterestOnUnpaidInterest: 23,
+      overduePrincipalInterestExact: 100,
+      lateInterestOnUnpaidInterestExact: 23,
+      accruedAmount: 123,
+      accruedDelta: 123,
+      legalCap: 899_754,
+      configuredCap: 899_754,
+      capped: false,
+      paidAmount: 0,
+      outstandingAmount: 123,
+      ruleVersion: DEFAULT_OVERDUE_CONFIGURATION.tierRuleVersion,
+      legalPolicyVersion: DEFAULT_OVERDUE_CONFIGURATION.legalPolicyVersion,
+      tierId: 'tier-1',
+      collectionStatus: 'POSTED',
+      fineractExternalId: 'overdue:loan-demo-overdue:core-demo-overdue:1:2026-01-03',
+    });
+
+    const projection = await fixture.service.project(
+      fixture.loan as any,
+      fixture.coreLoan,
+      new Date('2026-01-04T00:00:00.000Z'),
+    );
+
+    expect(projection.repaymentStatus).toBe('DEFAULTED');
+    expect(projection.installments[0].accruedAmount).toBe(123);
+    expect(projection.installments[0].unpostedOverdueCharges).toBe(0);
+  });
+
+  it('freezes the DPD90 penalty when the first observation arrives at DPD91', async () => {
+    const fixture = createDemoOverdueFixture();
+    fixture.loan.overduePolicySnapshot = {
+      ...DEFAULT_OVERDUE_CONFIGURATION,
+      gracePeriodDays: 0,
+      penaltyStartAfterDays: 1,
+      defaultAfterDays: 91,
+      stopPenaltyAtDefault: true,
+      tiers: DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier })),
+    };
+    fixture.loan.overdueAccrualEffectiveAt = new Date('2026-01-01T00:00:00.000Z');
+
+    const dpd90 = await fixture.service.project(
+      fixture.loan as any,
+      fixture.coreLoan,
+      new Date('2026-04-01T00:00:00.000Z'),
+    );
+    const dpd91 = await fixture.service.project(
+      fixture.loan as any,
+      fixture.coreLoan,
+      new Date('2026-04-02T00:00:00.000Z'),
+    );
+    const dpd92 = await fixture.service.project(
+      fixture.loan as any,
+      fixture.coreLoan,
+      new Date('2026-04-03T00:00:00.000Z'),
+    );
+
+    expect(dpd90.overdueDays).toBe(90);
+    expect(dpd90.repaymentStatus).not.toBe('DEFAULTED');
+    expect(dpd90.remainingOverdueCharges).toBeGreaterThan(0);
+    expect(dpd91.overdueDays).toBe(91);
+    expect(dpd91.repaymentStatus).toBe('DEFAULTED');
+    expect(dpd91.remainingOverdueCharges).toBe(dpd90.remainingOverdueCharges);
+    expect(dpd92.overdueDays).toBe(92);
+    expect(dpd92.remainingOverdueCharges).toBe(dpd90.remainingOverdueCharges);
   });
 
   it('allocates a loan-level penalty base across overdue installments once', async () => {

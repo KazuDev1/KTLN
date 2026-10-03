@@ -318,11 +318,17 @@ describe('calculateOverdueInstallment', () => {
     expect(nextDay.accruedAmount - first.accruedAmount).toBe(495);
   });
 
-  it('starts penalty on penaltyStartAfterDays independently of the default threshold', () => {
+  it('derives the penalty start day from grace and keeps it independent of the default tier', () => {
+    const tiers = config().tiers.map((tier) => ({ ...tier }));
+    tiers[3].maxOverdueDays = 119;
+    tiers[4].minOverdueDays = 120;
     const policy = {
       ...config(),
-      penaltyStartAfterDays: 90,
+      gracePeriodDays: 89,
+      // Deliberately stale/conflicting derived fields must not control start.
+      penaltyStartAfterDays: 1,
       defaultAfterDays: 120,
+      tiers,
     };
     const beforeStart = calculateOverdueInstallment(
       basic(),
@@ -336,9 +342,9 @@ describe('calculateOverdueInstallment', () => {
       policy,
       new Date('2026-04-01T00:00:00.000Z'),
     );
-    expect(beforeStart.overdueDays).toBe(89);
+    expect(beforeStart.overdueDays).toBe(0);
     expect(beforeStart.accruedAmount).toBe(0);
-    expect(starts.overdueDays).toBe(90);
+    expect(starts.overdueDays).toBe(1);
     expect(starts.accruedAmount).toBeGreaterThan(0);
   });
 

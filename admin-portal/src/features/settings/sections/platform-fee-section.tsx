@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
 import { SectionCard } from "@/components/cards/section-card";
 import { Input } from "@/components/ui/input";
+import { ViDecimalInput, VndInput } from "@/components/ui/localized-number-input";
 import { Button } from "@/components/ui/button";
 import { appToast } from "@/lib/toast";
 import type { ApiError } from "@/services/api-client";
@@ -129,12 +130,12 @@ export function PlatformFeeSection({ onDirtyChange }: { onDirtyChange: (dirty: b
             <th className="pb-2">{t("platformFee.actions")}</th>
           </tr></thead>
           <tbody>{value.tiers.map((tier, index) => <tr key={tier.id} className="border-b border-border last:border-0">
-            <td className="py-3 pr-2"><Input aria-label={t("platformFee.minimum")} type="number" min={0} step={1} value={tier.minLoanAmount} onChange={(event) => updateTier(index, "minLoanAmount", Number(event.target.value))} /></td>
-            <td className="py-3 pr-2"><Input aria-label={t("platformFee.maximum")} type="number" min={0} step={1} placeholder={t("platformFee.unlimited")} value={tier.maxLoanAmount ?? ""} onChange={(event) => updateTier(index, "maxLoanAmount", event.target.value === "" ? null : Number(event.target.value))} /></td>
-            <td className="py-3 pr-2"><Input aria-label={t("platformFee.percentage")} type="number" min={0} step={0.01} value={tier.percentageRate * 100} onChange={(event) => updateTier(index, "percentageRate", Number(event.target.value) / 100)} /></td>
-            <td className="py-3 pr-2"><Input aria-label={t("platformFee.fixed")} type="number" min={0} step={1000} value={tier.fixedAmount} onChange={(event) => updateTier(index, "fixedAmount", Number(event.target.value))} /></td>
-            <td className="py-3 pr-2"><Input aria-label={t("platformFee.minFee")} type="number" min={0} step={1000} placeholder={t("platformFee.none")} value={tier.minFee ?? ""} onChange={(event) => updateTier(index, "minFee", event.target.value === "" ? null : Number(event.target.value))} /></td>
-            <td className="py-3 pr-2"><Input aria-label={t("platformFee.maxFee")} type="number" min={0} step={1000} placeholder={t("platformFee.none")} value={tier.maxFee ?? ""} onChange={(event) => updateTier(index, "maxFee", event.target.value === "" ? null : Number(event.target.value))} /></td>
+            <td className="py-3 pr-2"><VndInput aria-label={t("platformFee.minimum")} value={tier.minLoanAmount} onValueChange={(amount) => updateTier(index, "minLoanAmount", amount ?? 0)} /></td>
+            <td className="py-3 pr-2"><VndInput aria-label={t("platformFee.maximum")} placeholder={t("platformFee.unlimited")} value={tier.maxLoanAmount} onValueChange={(amount) => updateTier(index, "maxLoanAmount", amount)} /></td>
+            <td className="py-3 pr-2"><ViDecimalInput aria-label={t("platformFee.percentage")} value={tier.percentageRate * 100} onValueChange={(percentage) => updateTier(index, "percentageRate", Number(((percentage ?? 0) / 100).toFixed(10)))} /></td>
+            <td className="py-3 pr-2"><VndInput aria-label={t("platformFee.fixed")} value={tier.fixedAmount} onValueChange={(amount) => updateTier(index, "fixedAmount", amount ?? 0)} /></td>
+            <td className="py-3 pr-2"><VndInput aria-label={t("platformFee.minFee")} placeholder={t("platformFee.none")} value={tier.minFee} onValueChange={(amount) => updateTier(index, "minFee", amount)} /></td>
+            <td className="py-3 pr-2"><VndInput aria-label={t("platformFee.maxFee")} placeholder={t("platformFee.none")} value={tier.maxFee} onValueChange={(amount) => updateTier(index, "maxFee", amount)} /></td>
             <td className="py-3 pr-2"><Input aria-label={t("platformFee.priority")} type="number" min={0} step={1} value={tier.priority} onChange={(event) => updateTier(index, "priority", Number(event.target.value))} /></td>
             <td className="py-3 pr-2"><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={tier.enabled} onChange={(event) => updateTier(index, "enabled", event.target.checked)} />{tier.enabled ? t("platformFee.enabled") : t("platformFee.disabled")}</label></td>
             <td className="py-3"><Button type="button" variant="ghost" size="icon" aria-label={t("platformFee.removeTier")} onClick={() => setValue((current) => current ? { ...current, tiers: current.tiers.filter((_, tierIndex) => tierIndex !== index) } : current)}><Trash2 className="h-4 w-4" /></Button></td>

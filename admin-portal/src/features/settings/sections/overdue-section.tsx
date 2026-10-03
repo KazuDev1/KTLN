@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useAuth } from "@/features/auth/auth-context";
 import { SectionCard } from "@/components/cards/section-card";
 import { Input } from "@/components/ui/input";
+import { ViDecimalInput, VndInput } from "@/components/ui/localized-number-input";
 import { Button } from "@/components/ui/button";
 import { appToast } from "@/lib/toast";
 import type { ApiError } from "@/services/api-client";
@@ -37,8 +38,6 @@ type OverdueSettings = {
   maxOverdueChargePercent: number | null;
   maxOverdueChargeAmount: number | null;
   gracePeriodDays: number;
-  penaltyStartAfterDays: number;
-  defaultAfterDays: number;
   penaltyBase: "INSTALLMENT_REMAINING" | "LOAN_PRINCIPAL_OUTSTANDING";
   stopNormalInterestAtDefault: boolean;
   stopPenaltyAtDefault: boolean;
@@ -54,6 +53,20 @@ const statusOptions: RepaymentStatus[] = [
 
 function numericInput(value: string, nullable = false) {
   return nullable && value.trim() === "" ? null : Number(value);
+}
+
+const LATE_INTEREST_FACTOR_MAX = 0.1;
+
+function normalizeLateInterestFactor(value: number | null) {
+  if (value == null || !Number.isFinite(value)) return 0;
+  return Number(Math.min(LATE_INTEREST_FACTOR_MAX, Math.max(0, value)).toFixed(10));
+}
+
+function withoutDerivedThresholds<T extends object>(value: T): Omit<T, "penaltyStartAfterDays" | "defaultAfterDays"> {
+  const editable = { ...value } as Record<string, unknown>;
+  delete editable.penaltyStartAfterDays;
+  delete editable.defaultAfterDays;
+  return editable as Omit<T, "penaltyStartAfterDays" | "defaultAfterDays">;
 }
 
 export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
@@ -76,9 +89,13 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
     getSettingsSection(accessToken, "overdue")
       .then((response) => {
         if (cancelled) return;
-        const loaded = response.value as unknown as OverdueSettings;
-        setValue(loaded);
-        setSaved(loaded);
+        const loaded = response.value as unknown as OverdueSettings & {
+          penaltyStartAfterDays?: number;
+          defaultAfterDays?: number;
+        };
+        const normalized = withoutDerivedThresholds(loaded);
+        setValue(normalized);
+        setSaved(normalized);
         setError(null);
       })
       .catch((caught: ApiError) => {
@@ -88,7 +105,10 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
   }, [accessToken, t]);
 
   const updatePolicy = <K extends keyof OverdueSettings>(field: K, next: OverdueSettings[K]) => {
-    setValue((current) => current ? { ...current, [field]: next } : current);
+    setValue((current) => {
+      if (!current) return current;
+      return { ...current, [field]: next };
+    });
     setError(null);
   };
 
@@ -149,12 +169,18 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
     setIsSaving(true);
     setError(null);
     try {
+      const policyPayload = withoutDerivedThresholds(
+        value as OverdueSettings & { penaltyStartAfterDays?: number; defaultAfterDays?: number },
+      );
       const response = await saveSettingsSection(
         accessToken,
         "overdue",
-        value as unknown as Record<string, unknown>,
+        policyPayload as unknown as Record<string, unknown>,
       );
-      const updated = response.value as unknown as OverdueSettings;
+      const updated = withoutDerivedThresholds(response.value as unknown as OverdueSettings & {
+        penaltyStartAfterDays?: number;
+        defaultAfterDays?: number;
+      });
       setValue(updated);
       setSaved(updated);
       appToast.success({ title: t("overdue.saved") });
@@ -172,6 +198,9 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
       <p className="text-sm text-muted-foreground">{error ?? t("overdue.loading")}</p>
     </SectionCard>;
   }
+
+  const penaltyStartDay = value.gracePeriodDays + 1;
+  const defaultStartDay = value.tiers.find((tier) => tier.resultingStatus === "DEFAULTED")?.minOverdueDays ?? null;
 
   return <div className="space-y-5">
     <SectionCard title={t("overdue.title")} description={t("overdue.description")}>
@@ -198,15 +227,18 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
               <th className="pb-2 pr-2">{t("overdue.status")}</th>
               <th className="pb-2">{t("overdue.actions")}</th>
             </tr></thead>
-            <tbody>{value.tiers.map((tier, index) => <tr key={tier.id} className="border-b border-border last:border-0">
-              <td className="py-3 pr-2 font-medium">{tier.id}</td>
-              <td className="py-3 pr-2"><Input aria-label={t("overdue.fromDayAria", { tier: tier.id })} type="number" min={1} step={1} disabled={!value.enabled} value={tier.minOverdueDays} onChange={(event) => updateTier(index, "minOverdueDays", Number(event.target.value))} /></td>
-              <td className="py-3 pr-2"><Input aria-label={t("overdue.toDayAria", { tier: tier.id })} type="number" min={1} step={1} disabled={!value.enabled} placeholder={t("overdue.unlimited")} value={tier.maxOverdueDays ?? ""} onChange={(event) => updateTier(index, "maxOverdueDays", numericInput(event.target.value, true))} /></td>
-              <td className="py-3 pr-2"><select aria-label={t("overdue.statusAria", { tier: tier.id })} disabled={!value.enabled} className="h-10 w-full rounded-md border border-input bg-card px-2 disabled:opacity-50" value={tier.resultingStatus} onChange={(event) => updateTier(index, "resultingStatus", event.target.value as RepaymentStatus)}>
-                {statusOptions.map((status) => <option key={status} value={status}>{status}</option>)}
-              </select></td>
-              <td className="py-3"><Button type="button" variant="outline" size="sm" disabled={!value.enabled || value.tiers.length <= 1} onClick={() => removeTier(index)}>{t("overdue.removeTier")}</Button></td>
-            </tr>)}</tbody>
+            <tbody>{value.tiers.map((tier, index) => {
+              const tierLabel = t("overdue.tierLabel", { number: index + 1 });
+              return <tr key={tier.id} className="border-b border-border last:border-0">
+                <td className="py-3 pr-2 font-medium">{tierLabel}</td>
+                <td className="py-3 pr-2"><Input aria-label={t("overdue.fromDayAria", { tier: tierLabel })} type="number" min={1} step={1} disabled={!value.enabled} value={tier.minOverdueDays} onChange={(event) => updateTier(index, "minOverdueDays", Number(event.target.value))} /></td>
+                <td className="py-3 pr-2"><Input aria-label={t("overdue.toDayAria", { tier: tierLabel })} type="number" min={1} step={1} disabled={!value.enabled} placeholder={t("overdue.unlimited")} value={tier.maxOverdueDays ?? ""} onChange={(event) => updateTier(index, "maxOverdueDays", numericInput(event.target.value, true))} /></td>
+                <td className="py-3 pr-2"><select aria-label={t("overdue.statusAria", { tier: tierLabel })} disabled={!value.enabled} className="h-10 w-full rounded-md border border-input bg-card px-2 disabled:opacity-50" value={tier.resultingStatus} onChange={(event) => updateTier(index, "resultingStatus", event.target.value as RepaymentStatus)}>
+                  {statusOptions.map((status) => <option key={status} value={status}>{t(`overdue.statusLabels.${status}`)}</option>)}
+                </select></td>
+                <td className="py-3"><Button type="button" variant="outline" size="sm" disabled={!value.enabled || value.tiers.length <= 1} onClick={() => removeTier(index)}>{t("overdue.removeTier")}</Button></td>
+              </tr>;
+            })}</tbody>
           </table>
         </div>
         <Button type="button" variant="outline" disabled={!value.enabled || value.tiers.length >= 20} onClick={addTier}>{t("overdue.addTier")}</Button>
@@ -217,10 +249,12 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
         </label>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-1 text-sm font-medium"><span>{t("overdue.penaltyStartAfterDays")}</span>
-            <Input aria-label={t("overdue.penaltyStartAfterDays")} type="number" min={1} max={3650} step={1} value={value.penaltyStartAfterDays} onChange={(event) => updatePolicy("penaltyStartAfterDays", Number(event.target.value))} />
+            <Input aria-label={t("overdue.penaltyStartAfterDays")} type="number" min={1} max={3650} step={1} disabled value={penaltyStartDay} />
+            <span className="block text-xs font-normal text-muted-foreground">{t("overdue.penaltyStartHelp")}</span>
           </label>
           <label className="space-y-1 text-sm font-medium"><span>{t("overdue.defaultAfterDays")}</span>
-            <Input aria-label={t("overdue.defaultAfterDays")} type="number" min={2} max={3650} step={1} value={value.defaultAfterDays} onChange={(event) => updatePolicy("defaultAfterDays", Number(event.target.value))} />
+            <Input aria-label={t("overdue.defaultAfterDays")} type="number" min={Math.max(2, penaltyStartDay)} max={3650} step={1} disabled value={defaultStartDay ?? ""} />
+            <span className="block text-xs font-normal text-muted-foreground">{t("overdue.defaultAfterHelp")}</span>
           </label>
         </div>
       </div>
@@ -242,22 +276,32 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
         </label>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-1 text-sm"><span>{t("overdue.principalRateMultiplier")}</span>
-            <Input aria-label={t("overdue.principalRateMultiplier")} type="number" min={0} max={1.5} step={0.01} disabled={!value.penaltyEnabled} value={value.overduePrincipalRateMultiplier} onChange={(event) => updatePolicy("overduePrincipalRateMultiplier", Number(event.target.value))} />
+            <ViDecimalInput aria-label={t("overdue.principalRateMultiplier")} disabled={!value.penaltyEnabled} value={value.overduePrincipalRateMultiplier} onValueChange={(next) => updatePolicy("overduePrincipalRateMultiplier", next ?? 0)} />
           </label>
           <label className="space-y-1 text-sm"><span>{t("overdue.lateInterestRate")}</span>
-            <Input aria-label={t("overdue.lateInterestRate")} type="number" min={0} max={10} step={0.01} disabled={!value.penaltyEnabled} value={value.lateInterestAnnualRate * 100} onChange={(event) => updatePolicy("lateInterestAnnualRate", Number(event.target.value) / 100)} />
+            <ViDecimalInput
+              aria-label={t("overdue.lateInterestRate")}
+              disabled={!value.penaltyEnabled}
+              min={0}
+              max={LATE_INTEREST_FACTOR_MAX}
+              step={0.01}
+              value={value.lateInterestAnnualRate}
+              onValueChange={(next) => updatePolicy("lateInterestAnnualRate", normalizeLateInterestFactor(next))}
+            />
+            <span className="block text-xs text-muted-foreground">{t("overdue.lateInterestRateHelp")}</span>
           </label>
           <label className="space-y-1 text-sm"><span>{t("overdue.capPercent")}</span>
-            <Input aria-label={t("overdue.capPercent")} type="number" min={0} max={100} step={0.01} disabled={!value.penaltyEnabled} placeholder={t("overdue.noCap")} value={value.maxOverdueChargePercent ?? ""} onChange={(event) => updatePolicy("maxOverdueChargePercent", numericInput(event.target.value, true))} />
+            <ViDecimalInput aria-label={t("overdue.capPercent")} disabled={!value.penaltyEnabled} placeholder={t("overdue.noCap")} value={value.maxOverdueChargePercent} onValueChange={(next) => updatePolicy("maxOverdueChargePercent", next)} />
           </label>
           <label className="space-y-1 text-sm"><span>{t("overdue.capAmount")}</span>
-            <Input aria-label={t("overdue.capAmount")} type="number" min={0} step={1} disabled={!value.penaltyEnabled} placeholder={t("overdue.noCap")} value={value.maxOverdueChargeAmount ?? ""} onChange={(event) => updatePolicy("maxOverdueChargeAmount", numericInput(event.target.value, true))} />
+            <VndInput aria-label={t("overdue.capAmount")} disabled={!value.penaltyEnabled} placeholder={t("overdue.noCap")} value={value.maxOverdueChargeAmount} onValueChange={(next) => updatePolicy("maxOverdueChargeAmount", next)} />
           </label>
           <label className="space-y-1 text-sm"><span>{t("overdue.penaltyBase")}</span>
             <select aria-label={t("overdue.penaltyBase")} className="h-10 w-full rounded-md border border-input bg-card px-2" value={value.penaltyBase} onChange={(event) => updatePolicy("penaltyBase", event.target.value as OverdueSettings["penaltyBase"])}>
               <option value="INSTALLMENT_REMAINING">{t("overdue.penaltyBaseInstallment")}</option>
               <option value="LOAN_PRINCIPAL_OUTSTANDING">{t("overdue.penaltyBaseLoan")}</option>
             </select>
+            <span className="block text-xs text-muted-foreground">{t("overdue.penaltyBaseHelp")}</span>
           </label>
         </div>
         <div className="space-y-3 text-sm">

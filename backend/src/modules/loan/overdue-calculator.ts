@@ -62,13 +62,16 @@ export function calculateOverdueInstallment(
   config: OverdueConfiguration,
   asOf = new Date(),
 ): OverdueInstallmentCalculation {
-  const penaltyStartAfterDays = Number.isSafeInteger(config.penaltyStartAfterDays) &&
-    config.penaltyStartAfterDays >= 1
-    ? config.penaltyStartAfterDays
-    : 1;
+  const gracePeriodDays = Number.isSafeInteger(config.gracePeriodDays) && config.gracePeriodDays >= 0
+    ? config.gracePeriodDays
+    : 0;
+  // The configured value is an absolute overdue day including grace. This
+  // calculator's overdueDays already excludes grace, so translate it back to
+  // the post-grace interval (the first day after grace).
+  const absolutePenaltyStartDay = gracePeriodDays + 1;
+  const penaltyStartAfterDays = absolutePenaltyStartDay - gracePeriodDays;
   const penaltyBase = config.penaltyBase ?? 'INSTALLMENT_REMAINING';
   const stopPenaltyAtDefault = config.stopPenaltyAtDefault ?? true;
-  const gracePeriodDays = config.gracePeriodDays ?? 0;
   const overdueDays = Math.max(
     0,
     Math.floor((utcDay(asOf) - utcDay(input.dueDate)) / DAY_MS) -

@@ -84,7 +84,12 @@ export class RepaymentPreviewResponse {
   totalFees!: number;
 
   @ApiProperty({
-    description: 'Total cost including principal, interest and fees',
+    description: 'Fineract schedule fees excluding the upfront platform fee',
+  })
+  otherScheduleFees!: number;
+
+  @ApiProperty({
+    description: 'Total cost excluding principal: interest plus all fees',
   })
   totalCost!: number;
 

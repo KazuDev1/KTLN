@@ -602,14 +602,14 @@ export function MakePaymentScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <AlertCircle color="#DC2626" size={14} />
                 <AppText style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
-                  {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có khoản lãi quá hạn'}
+                  {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có phí phạt'}
                 </AppText>
               </View>
               {remainingOverdueCharges > 0 ? (
                 <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 5 }}>
                   {installment.overdueChargeCollectionStatus === 'POSTED'
-                    ? `Lãi quá hạn đã ghi nhận trong lịch thanh toán: ${formatVnd(remainingOverdueCharges, locale)}`
-                    : `Lãi quá hạn đang theo dõi riêng: ${formatVnd(remainingOverdueCharges, locale)}`}
+                    ? `Phí phạt đã ghi nhận trong lịch thanh toán: ${formatVnd(remainingOverdueCharges, locale)}`
+                    : `Phí phạt đang theo dõi riêng: ${formatVnd(remainingOverdueCharges, locale)}`}
                 </AppText>
               ) : null}
               <AppText style={{ color: theme.mutedForeground, fontSize: 10, lineHeight: 15, marginTop: 5 }}>

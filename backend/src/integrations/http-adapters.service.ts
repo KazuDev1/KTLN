@@ -99,6 +99,48 @@ interface FineractChargeSummary {
   name?: string;
   penalty?: boolean;
 }
+
+function parseFineractDateText(value: string): Date | null {
+  const match = /^\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*$/.exec(value);
+  if (!match) return null;
+  const month = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ].findIndex((item) => item.toLowerCase() === match[2].toLowerCase());
+  if (month < 0) return null;
+  const result = new Date(Date.UTC(Number(match[3]), month, Number(match[1])));
+  return Number.isNaN(result.getTime()) ? null : result;
+}
+
+function formatFineractDateText(value: Date): string {
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  return `${value.getUTCDate()} ${months[value.getUTCMonth()]} ${value.getUTCFullYear()}`;
+}
+
+function providerPeriodWithPenaltyDelta(
+  beforeLoan: any,
+  afterLoan: any,
+  amount: number,
+): number | undefined {
+  const before = new Map<number, number>(
+    (beforeLoan?.repaymentSchedule?.periods ?? [])
+      .filter((period: any) => Number(period.period) > 0)
+      .map((period: any) => [Number(period.period), Number(period.penaltyChargesDue ?? 0)]),
+  );
+  const candidates = (afterLoan?.repaymentSchedule?.periods ?? [])
+    .filter((period: any) => Number(period.period) > 0)
+    .map((period: any) => ({
+      installmentNumber: Number(period.period),
+      delta: Math.max(0, Number(period.penaltyChargesDue ?? 0) - (before.get(Number(period.period)) ?? 0)),
+    }))
+    .filter((item: any) => item.delta >= Math.round(Number(amount)));
+  if (!candidates.length) return undefined;
+  candidates.sort((a: any, b: any) => b.delta - a.delta || a.installmentNumber - b.installmentNumber);
+  return candidates[0].installmentNumber;
+}
 interface PythonOcrPayload {
   result?: Record<string, unknown> & {
     data?: Record<string, unknown>;
@@ -524,12 +566,12 @@ export class FineractHttpClient implements FineractClientApi {
     return (await response.json()) as FineractLoanSchedule;
   }
 
-  async activateClient(clientId: string): Promise<FineractClient> {
+  async activateClient(clientId: string, activationDate?: string): Promise<FineractClient> {
     const response = await fetch(
       `${this.baseUrl()}/clients/${encodeURIComponent(clientId)}?command=activate&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
         body: JSON.stringify({
-          activationDate: this.today(),
+          activationDate: activationDate ?? this.today(),
           dateFormat: 'yyyy-MM-dd',
           locale: 'en',
         }),
@@ -808,6 +850,9 @@ export class FineractHttpClient implements FineractClientApi {
           locale: 'en',
           mobileNo: input.phoneNumber,
           officeId: Number(this.required('FINERACT_DEFAULT_OFFICE_ID')),
+          ...(input.submittedOnDate
+            ? { submittedOnDate: input.submittedOnDate }
+            : {}),
           ...(input.dateOfBirth
             ? { dateOfBirth: input.dateOfBirth.toISOString().slice(0, 10) }
             : {}),
@@ -1336,7 +1381,13 @@ export class FineractHttpClient implements FineractClientApi {
 
   async createLoanCharge(
     loanId: string,
-    input: { chargeId: string; amount: number; dueDate: string; externalId: string },
+    input: {
+      chargeId: string;
+      amount: number;
+      dueDate: string;
+      externalId: string;
+      expectedInstallmentNumber?: number;
+    },
   ): Promise<FineractLoanCharge> {
     // Some local Fineract builds return only resourceId from POST and expose
     // an empty /loans/:id/charges collection. Keep a provider summary before
@@ -1344,6 +1395,14 @@ export class FineractHttpClient implements FineractClientApi {
     // delta instead of trusting the request payload.
     const beforeLoan: any = await this.getLoan(loanId).catch(() => null);
     const beforePenalty = Number(beforeLoan?.summary?.penaltyChargesOutstanding ?? 0);
+    const canonicalDueDate = parseFineractDateText(input.dueDate);
+    // Fineract treats a charge due exactly on an installment boundary as
+    // belonging to the following period. Keep the domain dueDate canonical,
+    // but submit the provider boundary date one day earlier and verify the
+    // resulting repayment period below.
+    const providerDueDate = input.expectedInstallmentNumber && canonicalDueDate
+      ? formatFineractDateText(new Date(canonicalDueDate.getTime() - 86_400_000))
+      : input.dueDate;
     const response = await fetch(
       `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/charges?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
@@ -1352,7 +1411,7 @@ export class FineractHttpClient implements FineractClientApi {
         body: JSON.stringify({
           chargeId: Number(input.chargeId),
           amount: String(input.amount),
-          dueDate: input.dueDate,
+          dueDate: providerDueDate,
           externalId: input.externalId,
           dateFormat: 'dd MMMM yyyy',
           locale: 'en',
@@ -1382,12 +1441,23 @@ export class FineractHttpClient implements FineractClientApi {
             amountOutstanding: Math.round(Number(input.amount)),
             dueDate: input.dueDate,
             penalty: true,
+            installmentNumber: providerPeriodWithPenaltyDelta(
+              beforeLoan,
+              afterDuplicate,
+              input.amount,
+            ),
           };
         }
       }
       throw this.unavailable('Cannot create Fineract overdue charge');
     }
     const result = await response.json() as any;
+    const afterLoan: any = await this.getLoan(loanId).catch(() => null);
+    const providerInstallmentNumber = providerPeriodWithPenaltyDelta(
+      beforeLoan,
+      afterLoan,
+      input.amount,
+    );
     const responseAmount = Number(
       result.amount ?? result.chargeAmount ?? result.amountOutstanding,
     );
@@ -1416,6 +1486,7 @@ export class FineractHttpClient implements FineractClientApi {
             amountOutstanding: requestedAmount,
             dueDate: input.dueDate,
             penalty: true,
+            installmentNumber: providerInstallmentNumber,
           };
         }
         throw this.unavailable(
@@ -1437,6 +1508,7 @@ export class FineractHttpClient implements FineractClientApi {
       amountOutstanding: normalizedOutstanding,
       dueDate: input.dueDate,
       penalty: true,
+      installmentNumber: providerInstallmentNumber,
     };
   }
 

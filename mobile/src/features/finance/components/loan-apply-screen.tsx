@@ -70,19 +70,121 @@ import {
   LoanSupportingDocumentGrid,
 } from '@/components/finance/forms';
 
-const ELIGIBILITY_REASON_MAP: Record<string, string> = {
-  TRANSACTION_PIN_NOT_CONFIGURED: 'Chưa thiết lập mã PIN giao dịch (Smart OTP)',
-  RISK_DATA_UNAVAILABLE: 'Dữ liệu đánh giá rủi ro tín dụng chưa khả dụng',
-  CREDIT_SCORE_UNAVAILABLE: 'Chưa có điểm đánh giá tín dụng AI',
-  CREDIT_SCORE_TOO_LOW: 'Điểm tín dụng AI chưa đạt mức yêu cầu tối thiểu',
-  EKYC_NOT_VERIFIED: 'Chưa hoàn tất xác minh danh tính eKYC',
-  EKYC_REQUIRED: 'Yêu cầu thực hiện xác minh danh tính eKYC chính chủ',
-  EKYC_NOT_APPROVED: 'Hồ sơ eKYC chưa được phê duyệt',
-  ACCOUNT_NOT_ACTIVE: 'Tài khoản cá nhân chưa được kích hoạt',
-  OVERDUE_LOAN_EXISTS: 'Đang có khoản vay quá hạn chưa hoàn tất',
-  ACTIVE_LOAN_EXISTS: 'Đang có khoản vay hiện hữu chưa thanh toán hết',
-  BORROWER_PROFILE_INCOMPLETE: 'Thông tin hồ sơ người vay chưa cập nhật đầy đủ',
+type EligibilityReasonCopy = { title: string; description: string };
+
+const DEFAULT_ELIGIBILITY_REASON: EligibilityReasonCopy = {
+  title: 'Chưa đáp ứng điều kiện vay vốn',
+  description: 'Vui lòng kiểm tra lại thông tin và xử lý các nghĩa vụ cần thiết trước khi đăng ký.',
 };
+
+const ELIGIBILITY_REASON_MAP: Record<string, EligibilityReasonCopy> = {
+  DEFAULTED_LOAN: {
+    title: 'Có khoản vay đang ở trạng thái nợ xấu',
+    description: 'Bạn chưa thể đăng ký khoản vay mới khi còn khoản vay bị phân loại nợ xấu. Vui lòng xử lý đầy đủ nghĩa vụ còn lại của khoản vay trước khi đăng ký khoản vay mới.',
+  },
+  'DEFAULTED LOAN': {
+    title: 'Có khoản vay đang ở trạng thái nợ xấu',
+    description: 'Bạn chưa thể đăng ký khoản vay mới khi còn khoản vay bị phân loại nợ xấu. Vui lòng xử lý đầy đủ nghĩa vụ còn lại của khoản vay trước khi đăng ký khoản vay mới.',
+  },
+  E_KYC_REQUIRED: {
+    title: 'Chưa hoàn tất xác minh danh tính eKYC',
+    description: 'Vui lòng hoàn tất xác minh danh tính để tiếp tục đăng ký khoản vay.',
+  },
+  EKYC_REQUIRED: {
+    title: 'Chưa hoàn tất xác minh danh tính eKYC',
+    description: 'Vui lòng hoàn tất xác minh danh tính để tiếp tục đăng ký khoản vay.',
+  },
+  EKYC_NOT_VERIFIED: {
+    title: 'Chưa hoàn tất xác minh danh tính eKYC',
+    description: 'Vui lòng hoàn tất xác minh danh tính để tiếp tục đăng ký khoản vay.',
+  },
+  EKYC_NOT_APPROVED: {
+    title: 'Hồ sơ eKYC chưa được duyệt',
+    description: 'Vui lòng kiểm tra và bổ sung hồ sơ xác minh danh tính theo hướng dẫn.',
+  },
+  NOT_BORROWER: {
+    title: 'Tài khoản chưa được đăng ký vai trò người vay',
+    description: 'Vui lòng liên hệ bộ phận hỗ trợ để được kiểm tra thông tin tài khoản.',
+  },
+  ACCOUNT_NOT_ACTIVE: {
+    title: 'Tài khoản chưa được kích hoạt',
+    description: 'Vui lòng hoàn tất các bước kích hoạt tài khoản hoặc liên hệ bộ phận hỗ trợ.',
+  },
+  TRANSACTION_PIN_NOT_CONFIGURED: {
+    title: 'Chưa thiết lập mã PIN giao dịch (Smart OTP)',
+    description: 'Hãy thiết lập mã PIN giao dịch để xác nhận các thao tác tài chính an toàn.',
+  },
+  RISK_DATA_UNAVAILABLE: {
+    title: 'Chưa thể đánh giá hồ sơ tín dụng',
+    description: 'Thông tin đánh giá tín dụng hiện chưa đầy đủ. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.',
+  },
+  CREDIT_SCORE_INVALID: {
+    title: 'Chưa có kết quả đánh giá tín dụng',
+    description: 'Hệ thống chưa thể xác định điểm tín dụng của bạn. Vui lòng thử lại sau.',
+  },
+  CREDIT_SCORE_UNAVAILABLE: {
+    title: 'Chưa có kết quả đánh giá tín dụng',
+    description: 'Hệ thống chưa thể xác định điểm tín dụng của bạn. Vui lòng thử lại sau.',
+  },
+  CREDIT_SCORE_TOO_LOW: {
+    title: 'Điểm tín dụng chưa đạt yêu cầu',
+    description: 'Bạn chưa đáp ứng mức điểm tín dụng tối thiểu để đăng ký khoản vay.',
+  },
+  CREDIT_SCORE_INSUFFICIENT: {
+    title: 'Hạn mức tín dụng hiện chưa đủ',
+    description: 'Hạn mức vay được cấp hiện chưa đáp ứng điều kiện đăng ký khoản vay.',
+  },
+  INSUFFICIENT_CREDIT_LIMIT: {
+    title: 'Hạn mức tín dụng hiện chưa đủ',
+    description: 'Hạn mức vay còn lại hiện chưa đáp ứng điều kiện đăng ký khoản vay.',
+  },
+  BORROWING_LIMIT_EXHAUSTED: {
+    title: 'Đã sử dụng hết hạn mức vay',
+    description: 'Bạn cần thanh toán các khoản vay hiện có để khôi phục hạn mức trước khi đăng ký khoản vay mới.',
+  },
+  ACTIVE_LOAN_LIMIT: {
+    title: 'Đã đạt số lượng khoản vay tối đa',
+    description: 'Vui lòng hoàn tất khoản vay hiện có trước khi đăng ký khoản vay mới.',
+  },
+  ACTIVE_LOAN_EXISTS: {
+    title: 'Đang có khoản vay chưa tất toán',
+    description: 'Vui lòng hoàn tất nghĩa vụ của khoản vay hiện có trước khi đăng ký khoản vay mới.',
+  },
+  MAX_CONCURRENT_LOANS_REACHED: {
+    title: 'Đã đạt số lượng khoản vay tối đa',
+    description: 'Vui lòng hoàn tất khoản vay hiện có trước khi đăng ký khoản vay mới.',
+  },
+  OVERDUE_LOAN: {
+    title: 'Đang có khoản vay quá hạn',
+    description: 'Vui lòng thanh toán hoặc xử lý đầy đủ nghĩa vụ quá hạn trước khi đăng ký khoản vay mới.',
+  },
+  OVERDUE_LOAN_EXISTS: {
+    title: 'Đang có khoản vay quá hạn',
+    description: 'Vui lòng thanh toán hoặc xử lý đầy đủ nghĩa vụ quá hạn trước khi đăng ký khoản vay mới.',
+  },
+  SEVERE_DELINQUENCY: {
+    title: 'Lịch sử trả nợ cần được cải thiện',
+    description: 'Hồ sơ hiện có nghĩa vụ trả nợ quá hạn nghiêm trọng. Vui lòng xử lý các khoản quá hạn và liên hệ hỗ trợ nếu cần.',
+  },
+  SERIOUS_DELINQUENT: {
+    title: 'Khoản vay đang quá hạn nghiêm trọng',
+    description: 'Vui lòng thanh toán hoặc xử lý nghĩa vụ quá hạn và liên hệ hỗ trợ nếu cần.',
+  },
+  CRITICAL: {
+    title: 'Khoản vay đang quá hạn ở mức nghiêm trọng',
+    description: 'Vui lòng sớm thanh toán hoặc xử lý nghĩa vụ còn lại của khoản vay.',
+  },
+  BORROWER_PROFILE_INCOMPLETE: {
+    title: 'Thông tin hồ sơ người vay chưa đầy đủ',
+    description: 'Vui lòng cập nhật đầy đủ hồ sơ cá nhân trước khi đăng ký khoản vay.',
+  },
+};
+
+const DEFAULTED_LOAN_STEPS = [
+  'Hoàn tất xác minh danh tính eKYC nếu chưa hoàn tất.',
+  'Thanh toán/xử lý khoản vay đang ở trạng thái nợ xấu.',
+  'Đảm bảo không còn nghĩa vụ quá hạn chưa xử lý.',
+];
 
 const MAX_SUPPORTING_DOCUMENTS = 5;
 const MAX_SUPPORTING_DOCUMENT_SIZE = 10 * 1024 * 1024;
@@ -169,14 +271,8 @@ const loanProductTranslationKeys: Partial<Record<string, {
   },
 };
 
-function formatEligibilityReason(reason: string): string {
-  if (ELIGIBILITY_REASON_MAP[reason]) {
-    return ELIGIBILITY_REASON_MAP[reason];
-  }
-  return reason
-    .split('_')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ');
+function formatEligibilityReason(reason: string): EligibilityReasonCopy {
+  return ELIGIBILITY_REASON_MAP[reason.trim().toUpperCase()] ?? DEFAULT_ELIGIBILITY_REASON;
 }
 
 function normalizeDecimalInput(value: string) {
@@ -609,7 +705,31 @@ export function LoanApplyScreen() {
   }
 
   if (eligibilityResource.data && !eligibilityResource.data.eligible) {
-    const reasons = eligibilityResource.data.reasons || ['Chưa đáp ứng đủ tiêu chí vay vốn'];
+    const reasons = Array.from(new Set([
+      ...(eligibilityResource.data.reasons ?? []),
+      ...(eligibilityResource.data.blockedReason ? [eligibilityResource.data.blockedReason] : []),
+    ]));
+    const normalizedReasons = reasons.map((reason) => reason.trim().toUpperCase());
+    const hasDefaultedLoan = normalizedReasons.includes('DEFAULTED_LOAN');
+    const hasEkycReason = normalizedReasons.some((reason) =>
+      ['E_KYC_REQUIRED', 'EKYC_REQUIRED', 'EKYC_NOT_VERIFIED', 'EKYC_NOT_APPROVED'].includes(reason),
+    );
+    const hasOverdueReason = normalizedReasons.some((reason) =>
+      ['OVERDUE_LOAN', 'OVERDUE_LOAN_EXISTS', 'SEVERE_DELINQUENCY', 'DEFAULTED_LOAN'].includes(reason),
+    );
+    const nextSteps = hasDefaultedLoan
+      ? DEFAULTED_LOAN_STEPS
+      : [
+          ...(hasEkycReason ? ['Hoàn tất xác minh danh tính eKYC nếu chưa hoàn tất.'] : []),
+          ...(hasOverdueReason ? ['Thanh toán hoặc xử lý khoản vay đang quá hạn.'] : []),
+          ...(hasOverdueReason ? ['Đảm bảo không còn nghĩa vụ quá hạn chưa xử lý.'] : []),
+          ...(normalizedReasons.some((reason) => ['ACTIVE_LOAN_EXISTS', 'ACTIVE_LOAN_LIMIT', 'MAX_CONCURRENT_LOANS_REACHED'].includes(reason))
+            ? ['Hoàn tất khoản vay hiện có để có thể đăng ký khoản vay mới.']
+            : []),
+          ...(normalizedReasons.some((reason) => ['BORROWING_LIMIT_EXHAUSTED', 'INSUFFICIENT_CREDIT_LIMIT', 'CREDIT_SCORE_INSUFFICIENT'].includes(reason))
+            ? ['Kiểm tra hạn mức vay còn lại và các khoản vay đang sử dụng.']
+            : []),
+        ];
 
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -648,22 +768,24 @@ export function LoanApplyScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontSize: typography.fontSize.base + 2, fontWeight: '800' }} variant="bodyStrong">
-                    Chi tiết tiêu chí chưa đạt
+                    {hasDefaultedLoan ? 'Có khoản vay đang ở trạng thái nợ xấu' : 'Chi tiết điều kiện chưa đạt'}
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
-                    Vui lòng bổ sung để tiếp tục tạo khoản vay
+                    {hasDefaultedLoan
+                      ? 'Bạn chưa thể đăng ký khoản vay mới khi còn khoản vay bị phân loại nợ xấu. Vui lòng xử lý đầy đủ nghĩa vụ còn lại của khoản vay trước khi đăng ký khoản vay mới.'
+                      : 'Vui lòng xử lý các nội dung dưới đây để tiếp tục đăng ký khoản vay.'}
                   </AppText>
                 </View>
               </View>
 
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
 
-              {reasons.map((reason, index) => {
-                const isPinMissing = reason === 'TRANSACTION_PIN_NOT_CONFIGURED';
+              {reasons.filter((reason) => !(hasDefaultedLoan && reason.trim().toUpperCase() === 'DEFAULTED_LOAN')).map((reason, index) => {
+                const normalizedReason = reason.trim().toUpperCase();
+                const reasonCopy = formatEligibilityReason(reason);
+                const isPinMissing = normalizedReason === 'TRANSACTION_PIN_NOT_CONFIGURED';
                 const isEkycMissing =
-                  reason === 'EKYC_NOT_VERIFIED' ||
-                  reason === 'EKYC_REQUIRED' ||
-                  reason === 'EKYC_NOT_APPROVED';
+                  ['E_KYC_REQUIRED', 'EKYC_NOT_VERIFIED', 'EKYC_REQUIRED', 'EKYC_NOT_APPROVED'].includes(normalizedReason);
 
                 return (
                   <View key={index}>
@@ -672,7 +794,10 @@ export function LoanApplyScreen() {
                         <XCircle color={theme.destructive} size={18} style={{ marginTop: 2 }} />
                         <View style={{ flex: 1 }}>
                           <AppText style={{ fontSize: 13, fontWeight: '600', color: theme.foreground }} variant="body">
-                            {formatEligibilityReason(reason)}
+                            {reasonCopy.title}
+                          </AppText>
+                          <AppText color="mutedForeground" style={{ fontSize: 12, lineHeight: 18, marginTop: 3 }} variant="caption">
+                            {reasonCopy.description}
                           </AppText>
 
                           {isPinMissing ? (
@@ -765,18 +890,21 @@ export function LoanApplyScreen() {
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
 
               <View style={{ gap: 10, marginTop: 4 }}>
-                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                  <ShieldCheck color="#2563EB" size={18} />
-                  <AppText style={{ fontSize: 12.5, flex: 1 }} variant="body">
-                    Hoàn tất xác minh danh tính eKYC (CCCD & khuôn mặt).
+                {nextSteps.map((step, index) => (
+                  <View key={`${index}-${step}`} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                    {index === 0 && hasEkycReason && !hasDefaultedLoan
+                      ? <ShieldCheck color="#2563EB" size={18} />
+                      : <CheckCircle2 color="#10B981" size={18} />}
+                    <AppText style={{ fontSize: 12.5, flex: 1 }} variant="body">
+                      {step}
+                    </AppText>
+                  </View>
+                ))}
+                {nextSteps.length === 0 ? (
+                  <AppText color="mutedForeground" style={{ fontSize: 12.5 }} variant="body">
+                    Vui lòng làm theo hướng dẫn ở từng điều kiện hoặc liên hệ bộ phận hỗ trợ.
                   </AppText>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                  <CheckCircle2 color="#10B981" size={18} />
-                  <AppText style={{ fontSize: 12.5, flex: 1 }} variant="body">
-                    Đảm bảo không có khoản nợ quá hạn trên nền tảng.
-                  </AppText>
-                </View>
+                ) : null}
               </View>
             </View>
           </View>

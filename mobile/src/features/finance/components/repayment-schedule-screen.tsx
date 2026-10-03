@@ -41,6 +41,7 @@ import {
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
+import { FinancialExplanationSheet, type FinancialExplanationLine } from '@/features/finance/components/financial-explanation-sheet';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -177,14 +178,11 @@ export function RepaymentScheduleScreen() {
   }, [schedule, activeTab]);
 
   const progressPercent = useMemo(() => {
-    if (!schedule || schedule.totalRepayment <= 0) return 0;
-    const paid = schedule.totalRepayment - schedule.remainingTotal;
-    return Math.min(100, Math.max(0, Math.round((paid / schedule.totalRepayment) * 100)));
+    return schedule?.paymentProgressPercent ?? 0;
   }, [schedule]);
 
   const paidAmount = useMemo(() => {
-    if (!schedule) return 0;
-    return Math.max(0, schedule.totalRepayment - schedule.remainingTotal);
+    return schedule?.totalPaid ?? 0;
   }, [schedule]);
 
   const loanCode = loanId ? `#${loanId.slice(-6).toUpperCase()}` : '#0000';
@@ -197,13 +195,13 @@ export function RepaymentScheduleScreen() {
         <GradientHeader
           rightIcon={X}
           onRightPress={handleBack}
-          subtitle="Đang tải dữ liệu từ Core Banking..."
+          subtitle="Đang tải lịch trả nợ..."
           title="Lịch trả nợ"
         />
         <View style={styles.centerContainer}>
           <IosSpokesSpinner color={theme.primary} size={36} />
           <AppText color="mutedForeground" style={{ marginTop: 12, fontSize: 12 }}>
-            Đang đồng bộ lịch trả nợ chính thức...
+            Đang cập nhật lịch trả nợ...
           </AppText>
         </View>
       </View>
@@ -258,6 +256,36 @@ export function RepaymentScheduleScreen() {
   const isDefaulted = schedule.repaymentStatus === 'DEFAULTED';
   const overdueLabel = getOverdueTypeLabel(schedule.overdueType) ??
     getRepaymentStatusLabel(schedule.overdueTier ?? schedule.repaymentStatus);
+  const outstandingPrincipal = schedule.fineractOutstanding?.principal ?? schedule.actualOutstandingPrincipal ?? schedule.remainingPrincipal;
+  const outstandingInterest = schedule.fineractOutstanding?.interest ?? schedule.remainingInterest;
+  const outstandingFees = schedule.fineractOutstanding?.fees ?? schedule.remainingFees;
+  const outstandingPenalties = schedule.fineractOutstanding?.penalties ?? schedule.remainingPenalties;
+  const currentBalanceTotal = schedule.fineractOutstanding?.total ?? schedule.remainingTotal;
+  const currentBalanceLines: FinancialExplanationLine[] = [
+    ...(outstandingPrincipal > 0 ? [{ label: 'Gốc còn lại', amount: outstandingPrincipal }] : []),
+    ...(outstandingInterest !== null && outstandingInterest > 0 ? [{ label: 'Lãi còn lại', amount: outstandingInterest }] : []),
+    ...(outstandingFees !== null && outstandingFees > 0 ? [{ label: 'Phí còn nợ', amount: outstandingFees }] : []),
+    ...(outstandingPenalties !== null && outstandingPenalties > 0 ? [{ label: 'Phí phạt còn nợ', amount: outstandingPenalties }] : []),
+    { label: 'Tổng nghĩa vụ còn lại', amount: currentBalanceTotal },
+  ];
+  const overduePenaltyLines: FinancialExplanationLine[] = [
+    ...((schedule.overdueBreakdown?.penaltyBaseAmount ?? 0) > 0
+      ? [{ label: 'Cơ sở tính phí phạt', amount: schedule.overdueBreakdown?.penaltyBaseAmount ?? 0 }]
+      : []),
+    ...((schedule.overdueBreakdown?.annualOverduePrincipalRate ?? 0) > 0
+      ? [{ label: 'Mức phí phạt theo năm', detail: `${(((schedule.overdueBreakdown?.annualOverduePrincipalRate ?? 0) * 100)).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 })}%` }]
+      : []),
+    ...(overdueDays > 0 ? [{ label: 'Số ngày tính phí phạt', detail: String(overdueDays) }] : []),
+    ...((schedule.overdueBreakdown?.overduePrincipalInterest ?? 0) > 0
+      ? [{ label: 'Phí phạt trên gốc', amount: schedule.overdueBreakdown?.overduePrincipalInterest ?? 0 }]
+      : []),
+    ...((schedule.overdueBreakdown?.lateInterestOnUnpaidInterest ?? 0) > 0
+      ? [{ label: 'Phí chậm trả trên lãi', amount: schedule.overdueBreakdown?.lateInterestOnUnpaidInterest ?? 0 }]
+      : []),
+    ...((schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0) > 0
+      ? [{ label: 'Phí phạt đã ghi nhận', amount: schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0 }]
+      : []),
+  ];
 
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
   const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
@@ -302,14 +330,27 @@ export function RepaymentScheduleScreen() {
                 </AppText>
               </View>
               {overdueDays > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 7 }}>Quá hạn {overdueDays} ngày.</AppText> : null}
-              {remainingOverdueCharges > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Lãi quá hạn còn lại: {formatVnd(remainingOverdueCharges, locale)}</AppText> : null}
+              {(schedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Lãi kỳ đến hạn chưa trả: {formatVnd(schedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0, locale)}</AppText> : null}
+              {(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Phí phạt đã ghi nhận: {formatVnd(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0, locale)}</AppText> : null}
+              {unpostedOverdueCharges > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Phí phạt đang được xác nhận: {formatVnd(unpostedOverdueCharges, locale)}</AppText> : null}
               <AppText style={{ color: theme.mutedForeground, fontSize: 10.5, lineHeight: 16, marginTop: 6 }}>
                 {isDefaulted
-                  ? 'Nợ xấu không làm mất nghĩa vụ trả nợ. Bạn vẫn có thể xem lịch, thanh toán và tất toán khoản vay.'
+                  ? schedule.overduePolicy
+                    ? `Nợ xấu không làm mất nghĩa vụ trả nợ. Lãi thông thường ${schedule.overduePolicy.stopNormalInterestAtDefault ? 'đã dừng' : 'vẫn phát sinh'}; phí phạt ${schedule.overduePolicy.stopPenaltyAtDefault ? 'đã dừng' : 'vẫn phát sinh'}.`
+                    : 'Nợ xấu không làm mất nghĩa vụ trả nợ. Nghĩa vụ thanh toán vẫn còn.'
                   : unpostedOverdueCharges > 0
-                    ? 'Một phần lãi quá hạn chưa được ghi nhận tại Core Banking nên chưa nằm trong số tiền trả kỳ.'
-                    : 'Lãi quá hạn đã được ghi nhận sẽ nằm trong số tiền do Core Banking báo.'}
+                    ? 'Phí phạt đang được xác nhận và có thể chưa nằm trong số tiền kỳ này.'
+                    : 'Phí phạt đã ghi nhận được tính vào nghĩa vụ thanh toán.'}
               </AppText>
+              {schedule.overdueBreakdown ? (
+                <FinancialExplanationSheet
+                  locale={locale}
+                  title="Phí phạt quá hạn"
+                  formulaLines={['Phí phạt = Cơ sở tính phí phạt × Mức phí phạt × Số ngày tính phí phạt']}
+                  lines={overduePenaltyLines}
+                  buttonLabel="Xem cách tính phí phạt"
+                />
+              ) : null}
             </View>
           ) : null}
           {/* ==================== PHẦN 1: TỔNG QUAN NGHĨA VỤ TRẢ NỢ ==================== */}
@@ -334,8 +375,8 @@ export function RepaymentScheduleScreen() {
                   </AppText>
                   <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
                     {schedule.repaymentType === 'BULLET'
-                      ? 'Thanh toán 1 lần (Bullet)'
-                      : 'Trả góp định kỳ (Amortized)'}
+                      ? 'Thanh toán một lần'
+                      : 'Trả góp định kỳ'}
                   </AppText>
                 </View>
               </View>
@@ -351,7 +392,7 @@ export function RepaymentScheduleScreen() {
               >
                 <ShieldCheck color="#10B981" size={10} />
                 <AppText style={[styles.statusBadgeText, { color: '#10B981' }]}>
-                  Fineract Core
+                  Lịch đã cập nhật
                 </AppText>
               </View>
             </View>
@@ -437,13 +478,13 @@ export function RepaymentScheduleScreen() {
             >
               <View style={styles.metricCol}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                  GỐC CÒN LẠI
+                  GỐC THỰC TẾ CÒN LẠI
                 </AppText>
                 <AppText style={[styles.metricVal, { color: theme.foreground }]}>
-                  {formatVnd(schedule.remainingPrincipal, locale)}
+                  {formatVnd(outstandingPrincipal, locale)}
                 </AppText>
                 <AppText style={[styles.metricSub, { color: theme.mutedForeground }]}>
-                  Tổng {formatVnd(schedule.totalPrincipal, locale)}
+                  Theo lịch: {formatVnd(schedule.remainingPrincipal, locale)}
                 </AppText>
               </View>
 
@@ -451,13 +492,13 @@ export function RepaymentScheduleScreen() {
 
               <View style={[styles.metricCol, { alignItems: 'center' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                  LÃI CÒN LẠI
+                  LÃI CÒN LẠI THEO LỊCH
                 </AppText>
                 <AppText style={[styles.metricVal, { color: '#10B981' }]}>
                   {formatVnd(schedule.remainingInterest, locale)}
                 </AppText>
                 <AppText style={[styles.metricSub, { color: theme.mutedForeground }]}>
-                  Tổng {formatVnd(schedule.totalInterest, locale)}
+                  Tổng lãi dự kiến: {formatVnd(schedule.totalInterest, locale)}
                 </AppText>
               </View>
 
@@ -465,28 +506,38 @@ export function RepaymentScheduleScreen() {
 
               <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                  PHÍ & PHẠT
+                  PHÍ CÒN LẠI
                 </AppText>
                 <AppText
                   style={[
                     styles.metricVal,
                     {
                       color:
-                        schedule.remainingFees + schedule.remainingPenalties > 0
+                        schedule.remainingFees > 0
                           ? '#EF4444'
                           : theme.mutedForeground,
                     },
                   ]}
                 >
-                  {formatVnd(schedule.remainingFees + schedule.remainingPenalties, locale)}
+                  {formatVnd(schedule.fineractOutstanding?.fees ?? schedule.remainingFees, locale)}
                 </AppText>
                 <AppText style={[styles.metricSub, { color: theme.mutedForeground }]}>
-                  {schedule.remainingPenalties > 0
-                    ? `Phạt: ${formatVnd(schedule.remainingPenalties, locale)}`
-                    : 'Không phí phạt'}
+                  {outstandingPenalties > 0
+                    ? `Phí phạt còn lại: ${formatVnd(outstandingPenalties, locale)}`
+                    : 'Không có phí phạt'}
                 </AppText>
               </View>
             </View>
+            <FinancialExplanationSheet
+              locale={locale}
+              title="Các khoản còn lại"
+              formulaLines={[
+                'Tổng nghĩa vụ còn lại = Gốc + Lãi + Phí + Phí phạt',
+                `Tổng nghĩa vụ còn lại = ${formatVnd(currentBalanceTotal, locale)}`,
+              ]}
+              lines={currentBalanceLines}
+              buttonLabel="Cách hiểu các khoản còn lại"
+            />
           </View>
 
           {/* ==================== PHẦN 2: CARD NỔI BẬT - KỲ THANH TOÁN TIẾP THEO ==================== */}
@@ -604,24 +655,24 @@ export function RepaymentScheduleScreen() {
                 <View style={styles.detailList}>
                   <View style={styles.detailRow}>
                     <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                      Tiền gốc kỳ này:
+                      Gốc kỳ còn lại:
                     </AppText>
                     <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                      {formatVnd(next.principalDue, locale)}
+                      {formatVnd(next.principalRemaining ?? next.principalDue, locale)}
                     </AppText>
                   </View>
                   <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
                   <View style={styles.detailRow}>
                     <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                      Tiền lãi kỳ này:
+                      Lãi kỳ còn lại:
                     </AppText>
                     <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                      {formatVnd(next.interestDue, locale)}
+                      {formatVnd(next.interestRemaining ?? next.interestDue, locale)}
                     </AppText>
                   </View>
 
-                  {next.feesDue > 0 ? (
+                  {(next.feesRemaining ?? next.feesDue) > 0 ? (
                     <>
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       <View style={styles.detailRow}>
@@ -629,21 +680,21 @@ export function RepaymentScheduleScreen() {
                           Phí dịch vụ:
                         </AppText>
                         <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                          {formatVnd(next.feesDue, locale)}
+                          {formatVnd(next.feesRemaining ?? next.feesDue, locale)}
                         </AppText>
                       </View>
                     </>
                   ) : null}
 
-                  {next.penaltyDue > 0 ? (
+                  {(next.penaltyRemaining ?? next.penaltyDue) > 0 ? (
                     <>
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       <View style={styles.detailRow}>
                         <AppText style={[styles.detailKey, { color: '#EF4444' }]}>
-                          Phạt quá hạn:
+                          Phí phạt:
                         </AppText>
                         <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '700' }]}>
-                          +{formatVnd(next.penaltyDue, locale)}
+                          +{formatVnd(next.penaltyRemaining ?? next.penaltyDue, locale)}
                         </AppText>
                       </View>
                     </>
@@ -659,24 +710,24 @@ export function RepaymentScheduleScreen() {
                     </>
                   ) : null}
 
-                  {(next.remainingOverdueCharges ?? 0) > 0 ? (
+                  {(next.unpostedOverdueCharges ?? 0) > 0 ? (
                     <>
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       {(next.overduePrincipalInterest ?? 0) > 0 ? (
                         <View style={styles.detailRow}>
-                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Lãi trên gốc quá hạn:</AppText>
+                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Phí phạt trên gốc:</AppText>
                           <AppText style={[styles.detailVal, { color: '#EF4444' }]}>{formatVnd(next.overduePrincipalInterest ?? 0, locale)}</AppText>
                         </View>
                       ) : null}
                       {(next.lateInterestOnUnpaidInterest ?? 0) > 0 ? (
                         <View style={styles.detailRow}>
-                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Lãi chậm trả trên lãi:</AppText>
+                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Phí chậm trả trên lãi:</AppText>
                           <AppText style={[styles.detailVal, { color: '#EF4444' }]}>{formatVnd(next.lateInterestOnUnpaidInterest ?? 0, locale)}</AppText>
                         </View>
                       ) : null}
                       <View style={styles.detailRow}>
-                        <AppText style={[styles.detailKey, { color: '#EF4444', fontWeight: '700' }]}>Lãi quá hạn chưa thu (riêng):</AppText>
-                        <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '700' }]}>{formatVnd(next.remainingOverdueCharges ?? 0, locale)}</AppText>
+                        <AppText style={[styles.detailKey, { color: '#EF4444', fontWeight: '700' }]}>Phí phạt chờ ghi nhận:</AppText>
+                        <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '700' }]}>{formatVnd(next.unpostedOverdueCharges ?? 0, locale)}</AppText>
                       </View>
                     </>
                   ) : null}
@@ -1032,7 +1083,7 @@ export function RepaymentScheduleScreen() {
 
                       {installment.penaltyDue > 0 ? (
                         <AppText style={{ fontSize: 9.5, color: '#EF4444', fontWeight: '600' }}>
-                          Phạt: +{formatVnd(installment.penaltyDue, locale)}
+                          Phí phạt: +{formatVnd(installment.penaltyDue, locale)}
                         </AppText>
                       ) : installment.feesDue > 0 ? (
                         <AppText style={{ fontSize: 9.5, color: theme.mutedForeground }}>
@@ -1040,16 +1091,16 @@ export function RepaymentScheduleScreen() {
                         </AppText>
                       ) : null}
                     </View>
-                    {((installment.overdueDays ?? 0) > 0 || (installment.remainingOverdueCharges ?? 0) > 0) ? (
+                    {((installment.overdueDays ?? 0) > 0 || (installment.unpostedOverdueCharges ?? 0) > 0) ? (
                       <View style={{ marginTop: 8, gap: 3 }}>
                         {(installment.overdueDays ?? 0) > 0 ? (
                           <AppText style={{ fontSize: 10, color: '#EF4444' }}>Quá hạn {installment.overdueDays} ngày</AppText>
                         ) : null}
-                        {(installment.remainingOverdueCharges ?? 0) > 0 ? (
+                        {(installment.unpostedOverdueCharges ?? 0) > 0 ? (
                           <AppText style={{ fontSize: 10, color: '#EF4444' }}>
                             {installment.overdueChargeCollectionStatus === 'POSTED'
-                              ? `Lãi quá hạn đã ghi nhận trong lịch: ${formatVnd(installment.remainingOverdueCharges ?? 0, locale)}`
-                              : `Lãi quá hạn đang theo dõi riêng: ${formatVnd(installment.remainingOverdueCharges ?? 0, locale)}`}
+                              ? `Quá hạn ${installment.overdueDays ?? 0} ngày · phí đã ghi nhận`
+                              : `Phí phạt đang được xác nhận: ${formatVnd(installment.unpostedOverdueCharges ?? 0, locale)}`}
                           </AppText>
                         ) : null}
                       </View>

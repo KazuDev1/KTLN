@@ -98,6 +98,7 @@ import {
 import { evaluateLoanDecision } from './loan-decision.policy';
 import type { TransactionClient } from '@infra/database/transaction/transaction-manager.service';
 import { OverdueServicingService } from './overdue-servicing.service';
+import { DEFAULT_OVERDUE_CONFIGURATION } from '@modules/system-settings/overdue-policy.types';
 import {
   DEFAULT_PLATFORM_FEE_POLICY,
   quotePlatformFee,
@@ -2600,6 +2601,7 @@ export class LoanService {
         maxFee: platformFeeSnapshot.maxFee,
       },
       expectedInterest: totalInterest,
+      otherScheduleFees,
       expectedTotalRepayment: totalRepayment,
       totalFees,
       totalCost,
@@ -4623,6 +4625,30 @@ export class LoanService {
 
     const publicLoan = typeof loan.toJSON === 'function' ? loan.toJSON() : loan;
     const borrowerLoan = { ...publicLoan };
+    const storedDefaultSnapshot = publicLoan.defaultDebtSnapshot as
+      | (DefaultDebtSnapshot & Record<string, unknown>)
+      | null
+      | undefined;
+    const defaultSnapshot = storedDefaultSnapshot
+      ? {
+        defaultedAt: storedDefaultSnapshot.defaultedAt ?? publicLoan.defaultedAt ?? null,
+        dpdAtDefault: Number(storedDefaultSnapshot.dpdAtDefault ?? 0) || null,
+        principalOutstanding: safeMoney(storedDefaultSnapshot.principalOutstanding),
+        interestOutstanding: safeMoney(
+          storedDefaultSnapshot.interestOutstanding ?? storedDefaultSnapshot.normalInterestOutstanding,
+        ),
+        penaltyOutstanding: safeMoney(
+          storedDefaultSnapshot.accumulatedPenaltyUntilDefault ??
+          safeMoney(storedDefaultSnapshot.overdueInterestOutstanding) + safeMoney(storedDefaultSnapshot.penaltyOutstanding),
+        ),
+        feeOutstanding: safeMoney(
+          storedDefaultSnapshot.feeOutstanding ?? storedDefaultSnapshot.unpaidFees,
+        ),
+        totalOutstanding: safeMoney(
+          storedDefaultSnapshot.totalOutstanding ?? storedDefaultSnapshot.totalDebtAtDefault,
+        ),
+      }
+      : null;
     // Keep internal policy/debug fields out of the borrower contract. The
     // normalized objects below contain only borrower-safe explanations.
     delete borrowerLoan.decisionReasons;
@@ -4694,6 +4720,7 @@ export class LoanService {
     };
     return {
       ...borrowerLoan,
+      defaultSnapshot,
       fundedContractId: fundedContract?.id ?? null,
       fundedContractStatus: fundedContract?.status ?? null,
       fundedContractSignedAt: fundedContract?.signedAt ?? null,
@@ -4744,18 +4771,70 @@ export class LoanService {
       );
       const installments = schedule.installments.map((installment) => {
         const item = byInstallment.get(installment.installmentNumber);
+        const providerManaged = item?.overdueChargeCollectionStatus === 'PROVIDER_MANAGED';
+        // The overdue ledger is keyed by installmentNumber and is the
+        // canonical identity for locally accrued charges. A provider can
+        // expose a boundary charge on the following period; never copy that
+        // provider component into a future installment unless the provider
+        // explicitly manages the charge for that period.
+        const canonicalPenalty = providerManaged
+          ? installment.penaltyDue
+          : Math.max(0, Number(item?.remainingOverdueCharges ?? 0));
+        const baseTotal = installment.principalDue + installment.interestDue + installment.feesDue;
+        const canonicalTotal = baseTotal + canonicalPenalty;
+        const totalPaid = installment.principalPaid + installment.interestPaid + installment.feesPaid;
+        const remainingTotal = Math.max(0, canonicalTotal - totalPaid);
         return {
           ...installment,
+          penaltyDue: canonicalPenalty,
+          penaltyPaid: providerManaged ? installment.penaltyPaid : 0,
+          penaltyRemaining: providerManaged
+            ? Math.max(0, canonicalPenalty - installment.penaltyPaid)
+            : canonicalPenalty,
+          total: canonicalTotal,
+          totalPaid,
+          remainingTotal,
+          status: remainingTotal === 0
+            ? 'PAID'
+            : installment.dueDate && new Date(installment.dueDate) < new Date()
+              ? 'OVERDUE'
+              : 'PENDING',
           overdueDays: item?.overdueDays ?? 0,
           overduePrincipalInterest: item?.overduePrincipalInterest ?? 0,
           lateInterestOnUnpaidInterest: item?.lateInterestOnUnpaidInterest ?? 0,
           remainingOverdueCharges: item?.remainingOverdueCharges ?? 0,
+          unpostedOverdueCharges: item?.unpostedOverdueCharges ?? 0,
           overdueTier: item?.tier?.resultingStatus ?? null,
           overdueChargeCollectionStatus: item?.overdueChargeCollectionStatus ?? 'NONE',
         };
       });
+      const totalPrincipal = installments.reduce((sum, item) => sum + item.principalDue, 0);
+      const totalInterest = installments.reduce((sum, item) => sum + item.interestDue, 0);
+      const totalFees = installments.reduce((sum, item) => sum + item.feesDue, 0);
+      const totalPenalties = installments.reduce((sum, item) => sum + item.penaltyDue, 0);
+      const totalRepayment = installments.reduce((sum, item) => sum + item.total, 0);
+      const totalPaid = installments.reduce((sum, item) => sum + item.totalPaid, 0);
+      const remainingPrincipal = installments.reduce((sum, item) => sum + item.principalRemaining, 0);
+      const remainingInterest = installments.reduce((sum, item) => sum + item.interestRemaining, 0);
+      const remainingFees = installments.reduce((sum, item) => sum + item.feesRemaining, 0);
+      const remainingPenalties = installments.reduce((sum, item) => sum + item.penaltyRemaining, 0);
+      const remainingTotal = installments.reduce((sum, item) => sum + item.remainingTotal, 0);
       return {
         ...schedule,
+        totalPrincipal,
+        totalInterest,
+        totalFees,
+        totalPenalties,
+        totalRepayment,
+        totalPaid,
+        paymentProgressPercent: totalRepayment > 0
+          ? Math.min(100, Math.max(0, Math.round((totalPaid / totalRepayment) * 100)))
+          : 0,
+        remainingPrincipal,
+        remainingInterest,
+        remainingFees,
+        remainingPenalties,
+        remainingTotal,
         installments,
         nextInstallment: schedule.nextInstallment
           ? installments.find((item) => item.installmentNumber === schedule.nextInstallment?.installmentNumber) ?? null
@@ -4764,6 +4843,43 @@ export class LoanService {
         overdueType: overdue.overdueType,
         overdueDays: overdue.overdueDays,
         actualOutstandingPrincipal: overdue.actualPrincipalOutstanding,
+        overdueBreakdown: {
+          overduePrincipalOutstanding: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((total, item) => total + item.principalRemaining, 0),
+          overdueInstallmentInterestOutstanding: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((total, item) => total + item.interestRemaining, 0),
+          overduePrincipalInterest: overdue.installments
+            .reduce((total, item) => total + item.overduePrincipalInterest, 0),
+          lateInterestOnUnpaidInterest: overdue.installments
+            .reduce((total, item) => total + item.lateInterestOnUnpaidInterest, 0),
+          penaltyBaseAmount: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((total, item) => total + item.penaltyBaseAmount, 0),
+          annualOverduePrincipalRate: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((rate, item) => Math.max(rate, item.annualOverduePrincipalRate), 0),
+          annualLateInterestRate: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((rate, item) => Math.max(rate, item.annualLateInterestRate), 0),
+          providerPenaltyOutstanding: overdue.installments
+            .reduce((total, item) => total + item.providerPenaltyOutstanding, 0),
+          projectedChargeAmount: overdue.remainingOverdueCharges,
+          unpostedChargeAmount: overdue.unpostedOverdueCharges,
+        },
+        overduePolicy: {
+          gracePeriodDays: overdue.config.gracePeriodDays,
+          penaltyStartAfterDays: overdue.config.penaltyStartAfterDays,
+          defaultAfterDays: overdue.config.defaultAfterDays,
+          overduePrincipalRateMultiplier: overdue.config.overduePrincipalRateMultiplier,
+          lateInterestAnnualRate: overdue.config.lateInterestAnnualRate,
+          penaltyBase: overdue.config.penaltyBase,
+          maxOverdueChargePercent: overdue.config.maxOverdueChargePercent,
+          maxOverdueChargeAmount: overdue.config.maxOverdueChargeAmount,
+          stopNormalInterestAtDefault: overdue.config.stopNormalInterestAtDefault,
+          stopPenaltyAtDefault: overdue.config.stopPenaltyAtDefault,
+        },
         overdueTier: overdue.overdueTier?.resultingStatus ?? null,
         remainingOverdueCharges: overdue.remainingOverdueCharges,
         unpostedOverdueCharges: overdue.unpostedOverdueCharges,
@@ -4807,6 +4923,7 @@ export class LoanService {
     let totalFees = 0;
     let totalPenalties = 0;
     let totalRepayment = 0;
+    let paidTotal = 0;
     let remainingPrincipal = 0;
     let remainingInterest = 0;
     let remainingFees = 0;
@@ -4836,6 +4953,7 @@ export class LoanService {
       totalFees += feesDue;
       totalPenalties += penaltyDue;
       totalRepayment += totalDue;
+      paidTotal += totalPaid;
       remainingPrincipal += principalDue - principalPaid;
       remainingInterest += interestDue - interestPaid;
       remainingFees += feesDue - feesPaid;
@@ -4856,6 +4974,10 @@ export class LoanService {
         interestPaid,
         feesPaid,
         penaltyPaid,
+        principalRemaining: principalDue - principalPaid,
+        interestRemaining: interestDue - interestPaid,
+        feesRemaining: feesDue - feesPaid,
+        penaltyRemaining: penaltyDue - penaltyPaid,
         totalPaid,
         remainingTotal: periodRemaining,
         status: periodRemaining === 0
@@ -4875,6 +4997,10 @@ export class LoanService {
       // A closed account has no borrower-payable schedule balance.
       for (const installment of installments) {
         installment.totalPaid = installment.total;
+        installment.principalRemaining = 0;
+        installment.interestRemaining = 0;
+        installment.feesRemaining = 0;
+        installment.penaltyRemaining = 0;
         installment.remainingTotal = 0;
         installment.status = 'PAID';
       }
@@ -4883,6 +5009,7 @@ export class LoanService {
       remainingFees = 0;
       remainingPenalties = 0;
       remainingTotal = 0;
+      paidTotal = totalRepayment;
     }
     const nextIndex = isClosed
       ? -1
@@ -4902,6 +5029,10 @@ export class LoanService {
       totalFees,
       totalPenalties,
       totalRepayment,
+      totalPaid: paidTotal,
+      paymentProgressPercent: totalRepayment > 0
+        ? Math.min(100, Math.max(0, Math.round((paidTotal / totalRepayment) * 100)))
+        : 0,
       remainingPrincipal,
       remainingInterest,
       remainingFees,
@@ -4913,6 +5044,21 @@ export class LoanService {
       actualOutstandingPrincipal: safeMoney(
         coreLoan.summary?.principalOutstanding ?? remainingPrincipal,
       ),
+      fineractOutstanding: {
+        principal: safeMoney(coreLoan.summary?.principalOutstanding ?? remainingPrincipal),
+        interest: coreLoan.summary?.interestOutstanding == null
+          ? null
+          : safeMoney(coreLoan.summary.interestOutstanding),
+        fees: coreLoan.summary?.feeChargesOutstanding == null
+          ? null
+          : safeMoney(coreLoan.summary.feeChargesOutstanding),
+        penalties: coreLoan.summary?.penaltyChargesOutstanding == null
+          ? null
+          : safeMoney(coreLoan.summary.penaltyChargesOutstanding),
+        total: coreLoan.summary?.totalOutstanding == null
+          ? null
+          : safeMoney(coreLoan.summary.totalOutstanding),
+      },
       numberOfRepayments: installments.length,
       nextInstallment: nextIndex >= 0 ? installments[nextIndex] : null,
       installments,
@@ -5004,7 +5150,13 @@ export class LoanService {
     }
 
     const schedule = this.normalizeOfficialRepaymentSchedule(loan, coreLoan);
-    const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    const cutoff = this.parsePayoffDate(effectiveDate);
+    if (!cutoff) {
+      throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE, {
+        message: 'Payoff transaction date is invalid',
+      });
+    }
+    cutoff.setUTCHours(23, 59, 59, 999);
     const overdueInterestFromSchedule = (schedule.installments as any[])
       .filter((period) => period.dueDate && new Date(period.dueDate) <= cutoff)
       .reduce(
@@ -5034,25 +5186,61 @@ export class LoanService {
     return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
   }
 
+  private parsePayoffDate(value: string): Date | null {
+    const isoMatch = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(value);
+    if (isoMatch) {
+      const parsed = new Date(
+        Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])),
+      );
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+
+    const match = /^\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*$/.exec(value);
+    if (!match) return null;
+    const month = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ].findIndex((item) => item.toLowerCase() === match[2].toLowerCase());
+    if (month < 0) return null;
+    const parsed = new Date(Date.UTC(Number(match[3]), month, Number(match[1])));
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
   private buildDefaultDebtSnapshot(
     coreLoan: any,
     overdue: any,
     defaultedAt: Date,
+    cutoffAt = defaultedAt,
   ): DefaultDebtSnapshot {
     const periods = (coreLoan.repaymentSchedule?.periods ?? []) as any[];
+    const cutoffDay = Date.UTC(
+      cutoffAt.getUTCFullYear(),
+      cutoffAt.getUTCMonth(),
+      cutoffAt.getUTCDate(),
+    );
+    const dueOnOrBeforeCutoff = (period: any) => {
+      if (!Array.isArray(period.dueDate) || period.dueDate.length < 3) return true;
+      const [year, month, day] = period.dueDate.map(Number);
+      if (![year, month, day].every(Number.isInteger)) return false;
+      return Date.UTC(year, month - 1, day) <= cutoffDay;
+    };
     const principalOutstanding = safeMoney(coreLoan.summary?.principalOutstanding);
     const normalInterestOutstanding = periods.reduce(
-      (total, period) => total + Math.max(
-        0,
-        safeMoney(period.interestDue) - safeMoney(period.interestPaid),
-      ),
+      (total, period) => dueOnOrBeforeCutoff(period)
+        ? total + Math.max(
+          0,
+          safeMoney(period.interestDue) - safeMoney(period.interestPaid),
+        )
+        : total,
       0,
     );
     const unpaidFees = periods.reduce(
-      (total, period) => total + Math.max(
-        0,
-        safeMoney(period.feeChargesDue) - safeMoney(period.feeChargesPaid),
-      ),
+      (total, period) => dueOnOrBeforeCutoff(period)
+        ? total + Math.max(
+          0,
+          safeMoney(period.feeChargesDue) - safeMoney(period.feeChargesPaid),
+        )
+        : total,
       0,
     );
     const localOverdueInterest = (overdue.installments ?? []).reduce(
@@ -5060,10 +5248,12 @@ export class LoanService {
       0,
     );
     const providerPenalty = periods.reduce(
-      (total, period) => total + Math.max(
-        0,
-        safeMoney(period.penaltyChargesDue) - safeMoney(period.penaltyChargesPaid),
-      ),
+      (total, period) => dueOnOrBeforeCutoff(period)
+        ? total + Math.max(
+          0,
+          safeMoney(period.penaltyChargesDue) - safeMoney(period.penaltyChargesPaid),
+        )
+        : total,
       0,
     );
     const projectedPenalty = safeMoney(overdue.remainingOverdueCharges);
@@ -5075,6 +5265,12 @@ export class LoanService {
     const penaltyOutstanding = providerPenalty > 0
       ? Math.max(0, providerPenalty - overdueInterestOutstanding)
       : Math.max(0, projectedPenalty - overdueInterestOutstanding);
+    const accumulatedPenaltyUntilDefault = overdueInterestOutstanding + penaltyOutstanding;
+    const totalOutstanding =
+      principalOutstanding +
+      normalInterestOutstanding +
+      accumulatedPenaltyUntilDefault +
+      unpaidFees;
     return {
       defaultedAt,
       principalOutstanding,
@@ -5082,12 +5278,14 @@ export class LoanService {
       overdueInterestOutstanding,
       penaltyOutstanding,
       unpaidFees,
-      totalDebtAtDefault:
-        principalOutstanding +
-        normalInterestOutstanding +
-        overdueInterestOutstanding +
-        penaltyOutstanding +
-        unpaidFees,
+      // Canonical names for the borrower/API contract. The legacy component
+      // fields above remain persisted for compatibility with existing records.
+      dpdAtDefault: Number(overdue.config?.defaultAfterDays ?? DEFAULT_OVERDUE_CONFIGURATION.defaultAfterDays),
+      interestOutstanding: normalInterestOutstanding,
+      accumulatedPenaltyUntilDefault,
+      feeOutstanding: unpaidFees,
+      totalOutstanding,
+      totalDebtAtDefault: totalOutstanding,
       policyRevision: Number.isSafeInteger(overdue.config?.revision)
         ? overdue.config.revision
         : undefined,
@@ -5099,9 +5297,10 @@ export class LoanService {
     coreLoan: any,
     overdue: any,
     asOf: Date,
+    cutoffAt = asOf,
   ) {
     if (loan.defaultedAt && loan.defaultDebtSnapshot) return;
-    const snapshot = this.buildDefaultDebtSnapshot(coreLoan, overdue, asOf);
+    const snapshot = this.buildDefaultDebtSnapshot(coreLoan, overdue, asOf, cutoffAt);
     const model = this.loans as any;
     let captured: any = null;
     if (typeof model.findOneAndUpdate === 'function') {
@@ -5214,6 +5413,28 @@ export class LoanService {
     }
     await loan.save();
     if (this.overdueServicing && coreLoan.repaymentSchedule?.periods?.length) {
+      let defaultTransitionDate: Date | null = null;
+      let defaultCutoffProjection: any = null;
+      if (
+        !loan.defaultDebtSnapshot &&
+        typeof (this.overdueServicing as any).defaultTransitionDate === 'function'
+      ) {
+        defaultTransitionDate = await this.overdueServicing.defaultTransitionDate(
+          loan,
+          coreLoan,
+        );
+        if (defaultTransitionDate) {
+          // Freeze all accruals through the last day before DEFAULTED. This
+          // reconciliation deliberately happens before the live DPD 91+
+          // projection can apply the post-default stop flags.
+          const cutoffAt = new Date(defaultTransitionDate.getTime() - 86_400_000);
+          defaultCutoffProjection = await this.overdueServicing.reconcile(
+            loan,
+            coreLoan,
+            cutoffAt,
+          );
+        }
+      }
       const overdue = await this.overdueServicing.reconcile(loan, coreLoan);
       loan.repaymentStatus = overdue.repaymentStatus;
       loan.overdueType = overdue.overdueType ?? null;
@@ -5223,7 +5444,15 @@ export class LoanService {
         loan.status = 'OVERDUE';
       }
       if (overdue.repaymentStatus === 'DEFAULTED') {
-        await this.captureDefaultDebtSnapshot(loan, coreLoan, overdue, new Date());
+        const capturedAt = defaultTransitionDate ?? loan.defaultedAt ?? new Date();
+        const cutoffAt = new Date(capturedAt.getTime() - 86_400_000);
+        await this.captureDefaultDebtSnapshot(
+          loan,
+          coreLoan,
+          defaultCutoffProjection ?? overdue,
+          capturedAt,
+          defaultCutoffProjection ? cutoffAt : capturedAt,
+        );
       }
       await loan.save();
     }
@@ -6327,6 +6556,9 @@ export class LoanService {
             this.toReviewNumber(loan.acceptedPlatformFee) ??
             0,
           totalFees: this.toReviewNumber(acceptedPreview.totalFees),
+          otherScheduleFees: this.toReviewNumber(
+            acceptedPreview.otherScheduleFees,
+          ),
           totalCost: this.toReviewNumber(acceptedPreview.totalCost),
           totalRepayment: this.toReviewNumber(acceptedPreview.totalRepayment),
           installments: Array.isArray(acceptedPreview.installments)

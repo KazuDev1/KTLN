@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useAuth } from "@/features/auth/auth-context";
 import { SectionCard } from "@/components/cards/section-card";
 import { Input } from "@/components/ui/input";
+import { VndInput } from "@/components/ui/localized-number-input";
 import { appToast } from "@/lib/toast";
 import type { ApiError } from "@/services/api-client";
 import { SettingsSaveBar } from "../components/settings-save-bar";
@@ -116,8 +117,8 @@ export function CreditScoreLimitsSection({
             <td className="py-3 pr-2 font-medium">{band.ratingLabel} <span className="text-muted-foreground">({band.rating})</span></td>
             <td className="py-3 pr-2"><Input aria-label={`${band.rating} ${t("creditLimits.minimumScore")}`} type="number" min={0} max={1000} step={1} value={band.minimumScore} onChange={(event) => updateBand(index, "minimumScore", Number(event.target.value))} /></td>
             <td className="py-3 pr-2"><Input aria-label={`${band.rating} ${t("creditLimits.maximumScore")}`} type="number" min={0} max={1000} step={1} value={band.maximumScore} onChange={(event) => updateBand(index, "maximumScore", Number(event.target.value))} /></td>
-            <td className="py-3 pr-2"><Input aria-label={`${band.rating} ${t("creditLimits.perLoan")}`} type="number" min={0} step={1000000} value={band.maxLoanAmount} onChange={(event) => updateBand(index, "maxLoanAmount", Number(event.target.value))} /></td>
-            <td className="py-3 pr-2"><Input aria-label={`${band.rating} ${t("creditLimits.total")}`} type="number" min={0} step={1000000} value={band.totalBorrowingLimit} onChange={(event) => updateBand(index, "totalBorrowingLimit", Number(event.target.value))} /></td>
+            <td className="py-3 pr-2"><VndInput aria-label={`${band.rating} ${t("creditLimits.perLoan")}`} value={band.maxLoanAmount} onValueChange={(amount) => updateBand(index, "maxLoanAmount", amount ?? 0)} /></td>
+            <td className="py-3 pr-2"><VndInput aria-label={`${band.rating} ${t("creditLimits.total")}`} value={band.totalBorrowingLimit} onValueChange={(amount) => updateBand(index, "totalBorrowingLimit", amount ?? 0)} /></td>
             <td className="py-3"><Input aria-label={`${band.rating} ${t("creditLimits.concurrent")}`} type="number" min={0} step={1} value={band.maxConcurrentLoans} onChange={(event) => updateBand(index, "maxConcurrentLoans", Number(event.target.value))} /></td>
           </tr>)}</tbody>
         </table>

@@ -219,11 +219,44 @@ export type ApiOfficialRepaymentSchedule = {
   totalFees: number;
   totalPenalties: number;
   totalRepayment: number;
+  totalPaid: number;
+  paymentProgressPercent: number;
   remainingPrincipal: number;
   remainingInterest: number;
   remainingFees: number;
   remainingPenalties: number;
   remainingTotal: number;
+  fineractOutstanding?: {
+    principal: number;
+    interest: number | null;
+    fees: number | null;
+    penalties: number | null;
+    total: number | null;
+  };
+  overdueBreakdown?: {
+    overduePrincipalOutstanding: number;
+    overdueInstallmentInterestOutstanding: number;
+    overduePrincipalInterest: number;
+    lateInterestOnUnpaidInterest: number;
+    penaltyBaseAmount: number;
+    annualOverduePrincipalRate: number;
+    annualLateInterestRate: number;
+    providerPenaltyOutstanding: number;
+    projectedChargeAmount: number;
+    unpostedChargeAmount: number;
+  };
+  overduePolicy?: {
+    gracePeriodDays: number;
+    penaltyStartAfterDays: number;
+    defaultAfterDays: number;
+    overduePrincipalRateMultiplier: number;
+    lateInterestAnnualRate: number;
+    penaltyBase: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';
+    maxOverdueChargePercent: number | null;
+    maxOverdueChargeAmount: number | null;
+    stopNormalInterestAtDefault: boolean;
+    stopPenaltyAtDefault: boolean;
+  };
   numberOfRepayments: number;
   nextInstallment: ApiOfficialRepaymentInstallment | null;
   installments: ApiOfficialRepaymentInstallment[];
@@ -235,6 +268,7 @@ export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallmen
   overduePrincipalInterest?: number;
   lateInterestOnUnpaidInterest?: number;
   remainingOverdueCharges?: number;
+  unpostedOverdueCharges?: number;
   overdueChargeCollectionStatus?: 'PROJECTED' | 'POSTED' | 'PAID' | 'NONE';
   totalDue?: number;
   principalDue: number;
@@ -245,6 +279,10 @@ export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallmen
   interestPaid: number;
   feesPaid: number;
   penaltyPaid: number;
+  principalRemaining?: number;
+  interestRemaining?: number;
+  feesRemaining?: number;
+  penaltyRemaining?: number;
   totalPaid: number;
   remainingTotal: number;
   status: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
@@ -341,6 +379,7 @@ export type ApiRepaymentPreview = {
   netDisbursementAmount?: number;
   expectedInterest?: number;
   expectedTotalRepayment?: number;
+  otherScheduleFees?: number;
   platformFeeSnapshot?: {
     policyVersion: number;
     tierId: string;
@@ -404,9 +443,13 @@ export type ApiLoan = {
   termMonths: number;
   annualInterestRate: string;
   acceptedInterestRatePerPeriod?: number;
-  acceptedPlatformFee?: string;
+  acceptedPlatformFee?: string | number;
   platformFeePolicyVersion?: number | null;
   platformFeeTierId?: string | null;
+  platformFeePercentage?: string | number | null;
+  platformFeeFixedAmount?: string | number | null;
+  platformFeeMin?: string | number | null;
+  platformFeeMax?: string | number | null;
   grossPrincipal?: string | null;
   netDisbursementAmount?: string | null;
   productInterestRateFrequencyType?: string | null;
@@ -453,6 +496,26 @@ export type ApiLoan = {
   fineractDisbursementStatus?: string | null;
   fineractPayoutStatus?: string | null;
   settledAt?: string | null;
+  defaultedAt?: string | null;
+  defaultDebtSnapshot?: {
+    defaultedAt?: string | null;
+    principalOutstanding?: number;
+    normalInterestOutstanding?: number;
+    overdueInterestOutstanding?: number;
+    penaltyOutstanding?: number;
+    unpaidFees?: number;
+    totalDebtAtDefault?: number;
+    policyRevision?: number;
+  } | null;
+  defaultSnapshot?: {
+    defaultedAt?: string | null;
+    dpdAtDefault?: number | null;
+    principalOutstanding?: number;
+    interestOutstanding?: number;
+    penaltyOutstanding?: number;
+    feeOutstanding?: number;
+    totalOutstanding?: number;
+  } | null;
   journey?: {
     submittedAt?: string | null;
     assessedAt?: string | null;
@@ -478,6 +541,7 @@ export type ApiLoan = {
     platformFeeBreakdown?: ApiRepaymentPreview['platformFeeBreakdown'];
     expectedTotalRepayment?: number;
     totalFees?: number;
+    otherScheduleFees?: number;
     totalCost?: number;
     totalRepayment?: number;
     installments?: ApiRepaymentPreviewInstallment[];

@@ -112,12 +112,43 @@ describe('OverduePolicyService', () => {
       .rejects.toBeInstanceOf(AppException);
   });
 
-  it('requires a distinct default threshold after penalty start', async () => {
+  it.each([
+    [0, 1],
+    [3, 4],
+    [7, 8],
+  ])('derives penalty start from grace period (%i -> %i) and ignores the client threshold', async (gracePeriodDays, expectedPenaltyStart) => {
     const { service } = buildService();
-    await expect(service.saveOverdueSettingsSection({ ...draft(), defaultAfterDays: 1 }, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
-    await expect(service.saveOverdueSettingsSection({ ...draft(), penaltyStartAfterDays: 91 }, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
+    const saved = await service.saveOverdueSettingsSection({
+      ...draft(),
+      gracePeriodDays,
+      penaltyStartAfterDays: 999,
+      defaultAfterDays: 91,
+    }, 'staff-1');
+    expect(saved.value.penaltyStartAfterDays).toBe(expectedPenaltyStart);
+    expect(saved.value.defaultAfterDays).toBe(91);
+  });
+
+  it('derives defaultAfterDays from the DEFAULTED tier and ignores the client threshold', async () => {
+    const { service } = buildService();
+    const value = draft();
+    value.tiers[3].maxOverdueDays = 119;
+    value.tiers[value.tiers.length - 1].minOverdueDays = 120;
+    value.defaultAfterDays = 91;
+    const saved = await service.saveOverdueSettingsSection(value, 'staff-1');
+    expect(saved.value.defaultAfterDays).toBe(120);
+
+    const unchangedTier = draft();
+    unchangedTier.defaultAfterDays = 120;
+    const savedWithStaleClientValue = await service.saveOverdueSettingsSection(unchangedTier, 'staff-1');
+    expect(savedWithStaleClientValue.value.defaultAfterDays).toBe(91);
+  });
+
+  it('requires the default threshold to be on or after penalty start', async () => {
+    const { service } = buildService();
+    await expect(service.saveOverdueSettingsSection({
+      ...draft(),
+      gracePeriodDays: 91,
+    }, 'staff-1')).rejects.toBeInstanceOf(AppException);
   });
 
   it('validates the explicit penalty base and post-default switches', async () => {

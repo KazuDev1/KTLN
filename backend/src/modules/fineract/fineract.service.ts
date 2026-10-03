@@ -74,6 +74,28 @@ export class FineractService {
     return externalClient;
   }
 
+  async ensureDemoClient(input: {
+    externalId: string;
+    fullName: string;
+    phoneNumber: string;
+    activationDate: string;
+  }) {
+    const existing = await this.client.findClientByExternalId(input.externalId);
+    if (existing?.id) {
+      if (existing.status?.toUpperCase() !== 'ACTIVE') {
+        return this.client.activateClient(existing.id, input.activationDate);
+      }
+      return existing;
+    }
+    const created = await this.client.createClient({
+      externalId: input.externalId,
+      fullName: input.fullName,
+      phoneNumber: input.phoneNumber,
+      submittedOnDate: input.activationDate,
+    });
+    return this.client.activateClient(created.id, input.activationDate);
+  }
+
   private persistMapping(userId: string, externalClient: any) {
     return this.mappings
       .updateOne(
@@ -250,7 +272,13 @@ export class FineractService {
 
   createLoanCharge(
     loanId: string,
-    input: { chargeId: string; amount: number; dueDate: string; externalId: string },
+    input: {
+      chargeId: string;
+      amount: number;
+      dueDate: string;
+      externalId: string;
+      expectedInstallmentNumber?: number;
+    },
   ): Promise<FineractLoanCharge> {
     return this.client.createLoanCharge(loanId, input);
   }

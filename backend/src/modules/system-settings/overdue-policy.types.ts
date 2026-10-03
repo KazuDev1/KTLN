@@ -35,9 +35,9 @@ export interface OverdueConfiguration {
   maxOverdueChargePercent: number | null;
   maxOverdueChargeAmount: number | null;
   gracePeriodDays: number;
-  /** DPD (after grace) at which a penalty interval becomes chargeable. */
+  /** Absolute overdue day (including grace) derived as gracePeriodDays + 1. */
   penaltyStartAfterDays: number;
-  /** DPD (after grace) at which the loan becomes DEFAULTED. */
+  /** Derived from the minOverdueDays of the DEFAULTED tier. */
   defaultAfterDays: number;
   /** Principal component used by the overdue penalty formula. */
   penaltyBase: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';

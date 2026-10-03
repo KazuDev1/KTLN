@@ -38,6 +38,7 @@ export interface CreateFineractClientInput {
   externalId: string;
   fullName: string;
   phoneNumber: string;
+  submittedOnDate?: string;
 }
 
 export interface FineractClient {
@@ -206,6 +207,8 @@ export interface FineractLoanCharge {
   amountOutstanding: number;
   dueDate?: number[] | string;
   penalty: boolean;
+  /** Repayment period reported/verified by the provider after posting. */
+  installmentNumber?: number;
 }
 
 export interface FineractLoanSchedule {
@@ -219,7 +222,7 @@ export interface FineractLoanSchedule {
 
 export interface FineractClientApi {
   calculateLoanSchedule(input: any): Promise<FineractLoanSchedule>;
-  activateClient(clientId: string): Promise<FineractClient>;
+  activateClient(clientId: string, activationDate?: string): Promise<FineractClient>;
   createSavingsAccount(input: {
     clientId: string;
     productId: string;
@@ -266,7 +269,14 @@ export interface FineractClientApi {
     status: any;
     principal?: number;
     timeline?: any;
-    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    summary?: {
+      principalOutstanding?: number;
+      interestOutstanding?: number;
+      feeChargesOutstanding?: number;
+      penaltyChargesOutstanding?: number;
+      totalOutstanding?: number;
+      daysInArrears?: number;
+    };
     repaymentSchedule?: FineractLoanSchedule;
   } | null>;
   getLoan(loanId: string): Promise<{
@@ -275,7 +285,14 @@ export interface FineractClientApi {
     status: any;
     principal?: number;
     timeline?: any;
-    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    summary?: {
+      principalOutstanding?: number;
+      interestOutstanding?: number;
+      feeChargesOutstanding?: number;
+      penaltyChargesOutstanding?: number;
+      totalOutstanding?: number;
+      daysInArrears?: number;
+    };
     repaymentSchedule?: FineractLoanSchedule;
   } | null>;
   approveLoan(
@@ -314,7 +331,13 @@ export interface FineractClientApi {
   listLoanCharges(loanId: string): Promise<FineractLoanCharge[]>;
   createLoanCharge(
     loanId: string,
-    input: { chargeId: string; amount: number; dueDate: string; externalId: string },
+    input: {
+      chargeId: string;
+      amount: number;
+      dueDate: string;
+      externalId: string;
+      expectedInstallmentNumber?: number;
+    },
   ): Promise<FineractLoanCharge>;
 }
 

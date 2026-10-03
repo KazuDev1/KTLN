@@ -93,7 +93,7 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
         id: "overdue",
         titleKey: "navigation.overdue",
         icon: CalendarClock,
-        keywords: ["overdue", "penalty", "credit score", "defaulted", "quá hạn", "lãi quá hạn"],
+        keywords: ["overdue", "penalty", "credit score", "defaulted", "quá hạn", "phí phạt"],
       },
       {
         id: "creditScoreLimits",

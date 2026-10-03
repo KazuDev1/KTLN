@@ -160,4 +160,25 @@ describe('development integration adapters', () => {
     expect(quote.penaltyChargesPortion).toBe(1_482);
     expect(quote.amount).toBe(1_000_000 + 1_482);
   });
+
+  it('bases partial-period interest on actual outstanding principal', async () => {
+    const fineract = new DevelopmentFineractClient();
+    const created = await fineract.createLoan({
+      externalId: 'loan-with-actual-balance-accrual',
+      principal: 10_000_000,
+      numberOfRepayments: 12,
+      repaymentEvery: 1,
+      interestRatePerPeriod: 1.2,
+      expectedDisbursementDate: '2026-08-23',
+    });
+
+    const quote = await fineract.getLoanForeclosureTemplate(
+      String(created.loanId),
+      { transactionDate: '30 September 2026' },
+    );
+
+    expect(quote.principalPortion).toBe(10_000_000);
+    expect(quote.interestPortion).toBe(148_000);
+    expect(quote.amount).toBe(10_148_000);
+  });
 });

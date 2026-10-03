@@ -58,11 +58,17 @@ export type LoanOverdueType = (typeof LOAN_OVERDUE_TYPES)[number];
 
 export interface DefaultDebtSnapshot {
   defaultedAt: Date;
+  dpdAtDefault?: number;
   principalOutstanding: number;
   normalInterestOutstanding: number;
   overdueInterestOutstanding: number;
   penaltyOutstanding: number;
   unpaidFees: number;
+  /** Canonical borrower-facing components; legacy fields remain for compatibility. */
+  interestOutstanding?: number;
+  accumulatedPenaltyUntilDefault?: number;
+  feeOutstanding?: number;
+  totalOutstanding?: number;
   totalDebtAtDefault: number;
   policyRevision?: number;
 }

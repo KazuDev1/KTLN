@@ -85,7 +85,11 @@
     "REPAID": "Đã trả",
     "SETTLED": "Đã tất toán",
     "REJECTED": "Từ chối",
-    "CANCELLED": "Đã hủy"
+    "CANCELLED": "Đã hủy",
+    "DEFAULTED": "Nợ xấu",
+    "DELINQUENT": "Quá hạn cần theo dõi",
+    "SERIOUS_DELINQUENT": "Quá hạn nghiêm trọng",
+    "CRITICAL": "Quá hạn rất nghiêm trọng"
   },
   "investmentStatus": {
     "PENDING": "Đang chờ",
@@ -215,5 +219,25 @@
     "noData": "Chưa có dữ liệu",
     "back": "Quay lại",
     "refresh": "Làm mới"
+  },
+  "fineractStatus": {
+    "PENDING": "Đang chờ duyệt",
+    "SUBMITTED_AND_PENDING_APPROVAL": "Đã gửi, chờ duyệt",
+    "APPROVED": "Đã duyệt",
+    "ACTIVE": "Đang hoạt động",
+    "CLOSED": "Đã đóng",
+    "REJECTED": "Bị từ chối",
+    "WITHDRAWN_BY_CLIENT": "Khách hàng đã rút yêu cầu",
+    "TRANSFER_IN_PROGRESS": "Đang chuyển tài khoản",
+    "TRANSFER_ON_HOLD": "Tạm giữ chuyển tài khoản",
+    "TRANSFER_REJECTED": "Chuyển tài khoản bị từ chối",
+    "PREMATURE_CLOSURE": "Đóng trước hạn"
+  },
+  "syncStatus": {
+    "PENDING": "Đang chờ đồng bộ",
+    "SYNCED": "Đã đồng bộ",
+    "SUCCESS": "Đồng bộ thành công",
+    "FAILED": "Đồng bộ thất bại",
+    "NOT_REQUIRED": "Không cần đồng bộ"
   }
 }

@@ -259,6 +259,14 @@ describe('LoanService', () => {
             feeChargesPaid: 1_000,
             penaltyChargesDue: 1_482,
             penaltyChargesPaid: 0,
+          }, {
+            dueDate: [2026, 6, 1],
+            interestDue: 700_000,
+            interestPaid: 0,
+            feeChargesDue: 9_000,
+            feeChargesPaid: 0,
+            penaltyChargesDue: 0,
+            penaltyChargesPaid: 0,
           }],
         },
       },
@@ -275,7 +283,12 @@ describe('LoanService', () => {
       overdueInterestOutstanding: 98,
       penaltyOutstanding: 1_384,
       unpaidFees: 4_000,
+      interestOutstanding: 120_000,
+      accumulatedPenaltyUntilDefault: 1_482,
+      feeOutstanding: 4_000,
+      totalOutstanding: 10_125_482,
       totalDebtAtDefault: 10_125_482,
+      dpdAtDefault: 91,
       policyRevision: 7,
     });
   });
@@ -3895,6 +3908,61 @@ describe('LoanService', () => {
       expect(fineractService.getLoanForeclosureTemplate).toHaveBeenCalledWith(
         'core-loan-1',
         expect.objectContaining({ transactionDate: expect.any(String) }),
+      );
+    });
+
+    it('uses the effective payoff date as the interest split cutoff', async () => {
+      (service as any).syncLoanServicing = jest.fn().mockResolvedValue(undefined);
+      (service as any).overdueServicing = {
+        project: jest.fn().mockResolvedValue({ unpostedOverdueCharges: 0, installments: [] }),
+      };
+      loanModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...mockLoan,
+          status: 'OVERDUE',
+          fineractLoanId: 'core-loan-1',
+          currency: 'VND',
+        }),
+      });
+      fineractService.getLoan.mockResolvedValue({
+        id: 1,
+        status: { code: 'loanStatusType.active' },
+        summary: { principalOutstanding: 1_000_000 },
+        repaymentSchedule: {
+          periods: [{
+            period: 1,
+            dueDate: [2026, 1, 15],
+            principalDue: 1_000_000,
+            interestDue: 120_000,
+            feeChargesDue: 0,
+            penaltyChargesDue: 0,
+            principalPaid: 0,
+            interestPaid: 0,
+            feeChargesPaid: 0,
+            penaltyChargesPaid: 0,
+            totalDueForPeriod: 1_120_000,
+          }],
+        },
+      });
+      fineractService.getLoanForeclosureTemplate = jest.fn().mockResolvedValue({
+        amount: 1_015_000,
+        principalPortion: 1_000_000,
+        interestPortion: 15_000,
+        feeChargesPortion: 0,
+        penaltyChargesPortion: 0,
+      });
+
+      const quote = await service.getPayoffQuote(
+        loanId,
+        'borrower-1',
+        '1 January 2026',
+      );
+
+      expect(quote.overdueInterest).toBe(0);
+      expect(quote.accruedInterest).toBe(15_000);
+      expect(fineractService.getLoanForeclosureTemplate).toHaveBeenCalledWith(
+        'core-loan-1',
+        { transactionDate: '1 January 2026' },
       );
     });
 

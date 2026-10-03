@@ -269,12 +269,12 @@ export class DevelopmentFineractClient implements FineractClientApi {
   private readonly loanProducts: FineractLoanProduct[] =
     DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS.map(createDevelopmentLoanProduct);
 
-  activateClient(clientId: string): Promise<FineractClient> {
+  activateClient(clientId: string, activationDate?: string): Promise<FineractClient> {
     for (const [externalId, client] of this.clients) {
       if (client.id === clientId) {
         const activated = {
           ...client,
-          activatedAt: client.activatedAt ?? new Date(),
+          activatedAt: client.activatedAt ?? (activationDate ? new Date(`${activationDate}T00:00:00.000Z`) : new Date()),
           status: 'ACTIVE',
         };
         this.clients.set(externalId, activated);
@@ -616,6 +616,8 @@ export class DevelopmentFineractClient implements FineractClientApi {
       id,
       accountNo: `LN-${id}`,
       externalId: input.externalId,
+      interestRatePerPeriod: Number(input.interestRatePerPeriod ?? 0),
+      disbursementDate: input.expectedDisbursementDate ?? null,
       summary: {
         daysInArrears: 0,
         principalOutstanding: principal,
@@ -869,7 +871,13 @@ export class DevelopmentFineractClient implements FineractClientApi {
 
   async createLoanCharge(
     loanId: string,
-    input: { chargeId: string; amount: number; dueDate: string; externalId: string },
+    input: {
+      chargeId: string;
+      amount: number;
+      dueDate: string;
+      externalId: string;
+      expectedInstallmentNumber?: number;
+    },
   ): Promise<FineractLoanCharge> {
     const target = [...this.loans.values()].find((loan: any) => String(loan.id) === loanId) as any;
     if (!target) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
@@ -924,9 +932,18 @@ export class DevelopmentFineractClient implements FineractClientApi {
     let interest = 0;
     let fees = 0;
     let penalties = 0;
+    let periodStart = target.disbursementDate
+      ? this.parseFineractDate(String(target.disbursementDate))
+      : null;
+    const actualOutstandingPrincipal = Math.max(
+      0,
+      Math.trunc(Number(target.summary?.principalOutstanding ?? 0)),
+    );
+    const monthlyRate = Number(target.interestRatePerPeriod ?? 0) / 100;
     for (const period of target.repaymentSchedule?.periods ?? []) {
       const dueDate = this.dateArrayToDate(period.dueDate);
-      if (dueDate && dueDate <= cutoff) {
+      if (!dueDate) continue;
+      if (dueDate <= cutoff) {
         interest += Math.max(
           0,
           Math.trunc(Number(period.interestDue ?? 0)) -
@@ -942,7 +959,23 @@ export class DevelopmentFineractClient implements FineractClientApi {
           Math.trunc(Number(period.penaltyChargesDue ?? 0)) -
             Math.trunc(Number(period.penaltyChargesPaid ?? 0)),
         );
+      } else if (periodStart && periodStart < cutoff && monthlyRate > 0) {
+        const totalPeriodDays = Math.max(
+          1,
+          Math.round((dueDate.getTime() - periodStart.getTime()) / 86_400_000),
+        );
+        const elapsedDays = Math.max(
+          0,
+          Math.min(
+            totalPeriodDays,
+            Math.round((cutoff.getTime() - periodStart.getTime()) / 86_400_000),
+          ),
+        );
+        interest += Math.round(
+          actualOutstandingPrincipal * monthlyRate * elapsedDays / totalPeriodDays,
+        );
       }
+      periodStart = dueDate;
     }
     return {
       amount: principal + interest + fees + penalties,

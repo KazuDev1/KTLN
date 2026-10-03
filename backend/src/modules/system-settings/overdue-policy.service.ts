@@ -165,15 +165,17 @@ export class OverduePolicyService {
       'maxOverdueChargeAmount',
     );
     const gracePeriodDays = this.number(source.gracePeriodDays, 'gracePeriodDays');
-    const penaltyStartAfterDays = this.number(
-      source.penaltyStartAfterDays ?? DEFAULT_OVERDUE_CONFIGURATION.penaltyStartAfterDays,
-      'penaltyStartAfterDays',
-    );
-    const defaultTier = tiers.find((tier) => tier.resultingStatus === 'DEFAULTED') ?? tiers.at(-1);
-    const defaultAfterDays = this.number(
-      source.defaultAfterDays ?? defaultTier?.minOverdueDays ?? DEFAULT_OVERDUE_CONFIGURATION.defaultAfterDays,
-      'defaultAfterDays',
-    );
+    if (!Number.isSafeInteger(gracePeriodDays) || gracePeriodDays < 0 || gracePeriodDays > 365) {
+      this.fail('gracePeriodDays phải từ 0 đến 365.');
+    }
+    // The penalty start is derived from grace period. Ignore any client value
+    // so the two policy inputs cannot drift apart.
+    const penaltyStartAfterDays = gracePeriodDays + 1;
+    // DEFAULTED tier start is the single source of truth. Ignore any legacy or
+    // client-supplied defaultAfterDays field so the two values cannot diverge.
+    const defaultTier = tiers.find((tier) => tier.resultingStatus === 'DEFAULTED');
+    if (!defaultTier) this.fail('Cần có một tier DEFAULTED để xác định ngày chuyển sang nợ xấu.');
+    const defaultAfterDays = defaultTier.minOverdueDays;
     const penaltyBase = source.penaltyBase ?? DEFAULT_OVERDUE_CONFIGURATION.penaltyBase;
     const stopNormalInterestAtDefault =
       source.stopNormalInterestAtDefault ?? DEFAULT_OVERDUE_CONFIGURATION.stopNormalInterestAtDefault;
@@ -187,17 +189,11 @@ export class OverduePolicyService {
       maxOverdueChargePercent,
       maxOverdueChargeAmount,
     );
-    if (!Number.isSafeInteger(gracePeriodDays) || gracePeriodDays < 0 || gracePeriodDays > 365) {
-      this.fail('gracePeriodDays phải từ 0 đến 365.');
-    }
-    if (!Number.isSafeInteger(penaltyStartAfterDays) || penaltyStartAfterDays < 1 || penaltyStartAfterDays > 3650) {
-      this.fail('penaltyStartAfterDays must be between 1 and 3650.');
-    }
     if (!Number.isSafeInteger(defaultAfterDays) || defaultAfterDays < 2 || defaultAfterDays > 3650) {
       this.fail('defaultAfterDays must be between 2 and 3650.');
     }
-    if (defaultAfterDays <= penaltyStartAfterDays) {
-      this.fail('defaultAfterDays must be greater than penaltyStartAfterDays.');
+    if (defaultAfterDays < penaltyStartAfterDays) {
+      this.fail('defaultAfterDays must be greater than or equal to penaltyStartAfterDays.');
     }
     if (penaltyBase !== 'INSTALLMENT_REMAINING' && penaltyBase !== 'LOAN_PRINCIPAL_OUTSTANDING') {
       this.fail('penaltyBase is invalid.');

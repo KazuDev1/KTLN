@@ -48,6 +48,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
 import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
+import { FinancialExplanationSheet } from '@/features/finance/components/financial-explanation-sheet';
 
 function secureUuid() {
   const secureCrypto = globalThis.crypto as Crypto | undefined;
@@ -312,6 +313,19 @@ export function PayoffScreen() {
     : effectiveLoanId
     ? `#${effectiveLoanId.slice(0, 8).toUpperCase()}`
     : '';
+  const payoffComponents = [
+    { label: 'Gốc còn lại', amount: quote.outstandingPrincipal },
+    { label: 'Lãi đã phát sinh', amount: quote.accruedInterest },
+    { label: 'Lãi đến hạn chưa trả', amount: quote.overdueInterest },
+    { label: 'Phí phạt', amount: quote.lateFees },
+    { label: 'Phí chưa thanh toán', amount: quote.otherFees },
+  ].filter((item) => item.amount > 0);
+  const payoffFormulaLines = payoffComponents.length > 0
+    ? [
+        `Tổng tất toán = ${payoffComponents.map((item) => item.label).join(' + ')}`,
+        `${payoffComponents.map((item) => formatVnd(item.amount, locale)).join(' + ')} = ${formatVnd(quote.totalPayoffAmount, locale)}`,
+      ]
+    : [`Tổng tất toán = ${formatVnd(quote.totalPayoffAmount, locale)}`];
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -428,23 +442,23 @@ export function PayoffScreen() {
               <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
 
               <View style={[styles.metricCol, { alignItems: 'center' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI PHÁT SINH</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI TRONG HẠN PHÁT SINH</AppText>
                 <AppText style={[styles.metricVal, { color: '#10B981' }]}>
-                  {formatVnd(quote.accruedInterest + quote.overdueInterest, locale)}
+                  {formatVnd(quote.accruedInterest, locale)}
                 </AppText>
               </View>
 
               <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
 
               <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÍ PHẠT & KHÁC</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÍ PHẠT</AppText>
                 <AppText
                   style={[
                     styles.metricVal,
-                    { color: (quote.lateFees + quote.otherFees) > 0 ? '#EF4444' : theme.foreground },
+                    { color: quote.lateFees > 0 ? '#EF4444' : theme.foreground },
                   ]}
                 >
-                  {formatVnd(quote.lateFees + quote.otherFees, locale)}
+                  {formatVnd(quote.lateFees, locale)}
                 </AppText>
               </View>
             </View>
@@ -493,7 +507,7 @@ export function PayoffScreen() {
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
               <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Lãi quá hạn chưa trả:</AppText>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Lãi đến hạn chưa trả:</AppText>
                 <AppText
                   style={[
                     styles.detailVal,
@@ -507,7 +521,7 @@ export function PayoffScreen() {
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
               <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Phí phạt chậm trả:</AppText>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Phí phạt:</AppText>
                 <AppText
                   style={[
                     styles.detailVal,
@@ -539,6 +553,16 @@ export function PayoffScreen() {
                 </AppText>
               </View>
             </View>
+            <FinancialExplanationSheet
+              locale={locale}
+              title="Cách tính số tiền tất toán"
+              formulaLines={payoffFormulaLines}
+              lines={[
+                ...payoffComponents,
+                { label: 'Tổng tất toán', amount: quote.totalPayoffAmount },
+              ]}
+              buttonLabel="Xem cách tính số tiền tất toán"
+            />
           </View>
 
           {/* Section 3: Phương thức & Nguồn thanh toán */}
