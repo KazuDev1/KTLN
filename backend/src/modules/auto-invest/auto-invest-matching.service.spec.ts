@@ -1,4 +1,6 @@
 import { toDecimal128 } from '@common/utils/decimal.util';
+import { ErrorCode } from '@common/constants/error-code.constant';
+import { AppException } from '@common/exceptions/app.exception';
 import { AutoInvestMatchingService } from './auto-invest-matching.service';
 
 function execQuery<T>(value: T) {
@@ -38,7 +40,10 @@ describe('AutoInvestMatchingService', () => {
     totalBudget: toDecimal128(10_000_000),
   };
 
-  function createSubject(claimed: unknown = config) {
+  function createSubject(
+    claimed: unknown = config,
+  ) {
+    const createdExecutionInputs: Record<string, unknown>[] = [];
     const loans = { findOne: jest.fn().mockReturnValue(execQuery(loan)) };
     const configs = {
       find: jest.fn().mockReturnValue({
@@ -48,7 +53,12 @@ describe('AutoInvestMatchingService', () => {
       updateOne: jest.fn().mockReturnValue(execQuery({ modifiedCount: 1 })),
     };
     const executions = {
-      create: jest.fn().mockResolvedValue({ id: 'autoexec-1' }),
+      create: jest.fn().mockImplementation((input: Record<string, unknown>) => {
+        createdExecutionInputs.push(input);
+        return Promise.resolve({
+          id: `autoexec-${createdExecutionInputs.length}`,
+        });
+      }),
       findOne: jest.fn().mockReturnValue(execQuery(null)),
       updateOne: jest.fn().mockReturnValue(execQuery({ modifiedCount: 1 })),
     };
@@ -64,7 +74,11 @@ describe('AutoInvestMatchingService', () => {
     };
     return {
       configs,
+      createdExecutionInputs,
+      executions,
+      investmentModel,
       investments,
+      loans,
       service: new AutoInvestMatchingService(
         configs as any,
         executions as any,
@@ -76,9 +90,15 @@ describe('AutoInvestMatchingService', () => {
   }
 
   it('creates an investment authorized by the standing mandate', async () => {
-    const { investments, service } = createSubject();
+    const { configs, investments, service } = createSubject();
     await service.matchLoan('loan-1');
 
+    expect(configs.find().sort).toHaveBeenCalledWith({
+      createdAt: 1,
+      id: 1,
+      lastMatchedAt: 1,
+    });
+    expect(configs.find).toHaveBeenCalledWith({ status: 'ACTIVE' });
     expect(investments.create).toHaveBeenCalledWith(
       'investor-1',
       'loan-1',
@@ -95,5 +115,237 @@ describe('AutoInvestMatchingService', () => {
     const { investments, service } = createSubject(null);
     await service.matchLoan('loan-1');
     expect(investments.create).not.toHaveBeenCalled();
+  });
+
+  it('restores the reserved mandate budget when the investor balance is insufficient', async () => {
+    const subject = createSubject();
+    subject.investments.create.mockRejectedValueOnce(
+      new AppException(ErrorCode.INSUFFICIENT_FUNDS),
+    );
+
+    await expect(subject.service.matchLoan('loan-1')).resolves.toEqual([]);
+
+    expect(subject.configs.updateOne).toHaveBeenCalledWith(
+      { id: 'autocfg-1' },
+      {
+        $inc: {
+          eligibleAmount: toDecimal128(500_000),
+          reservedAmount: toDecimal128(-500_000),
+        },
+      },
+    );
+    expect(subject.executions.updateOne).toHaveBeenCalledWith(
+      { id: 'autoexec-1' },
+      {
+        $set: {
+          failureCode: 'INVESTMENT_FAILED',
+          status: 'FAILED',
+        },
+      },
+    );
+  });
+
+  it('uses the config criteria and links the version to the execution', async () => {
+    const mandate = {
+      ...config,
+      configVersion: 2,
+      currentConfigVersionId: 'autocfgv-2',
+      perLoanAmount: toDecimal128(300_000),
+    };
+    const subject = createSubject(mandate);
+    subject.configs.find.mockReturnValue({
+      sort: jest.fn().mockReturnValue(execQuery([mandate])),
+    });
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.investments.create).toHaveBeenCalledWith(
+      'investor-1',
+      'loan-1',
+      expect.objectContaining({ amount: 300_000 }),
+    );
+    expect(subject.executions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        configVersion: 2,
+        configVersionId: 'autocfgv-2',
+      }),
+    );
+    expect(subject.createdExecutionInputs[0]?.criteriaSnapshot).toEqual({
+      allocationMethod: 'FIXED_ORDER_ROUND_ROBIN',
+      unitAmount: 100_000,
+      unitCount: 3,
+    });
+  });
+
+  it('counts manual and auto investments toward the per-loan exposure limit', async () => {
+    const subject = createSubject();
+    subject.investmentModel.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue(
+          execQuery([
+            {
+              amount: toDecimal128(300_000),
+              loanId: 'loan-1',
+              principalReturned: toDecimal128(0),
+            },
+          ]),
+        ),
+      }),
+    });
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.investmentModel.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        borrowerId: 'borrower-1',
+        investorId: 'investor-1',
+      }),
+    );
+    expect(subject.investments.create).toHaveBeenCalledWith(
+      'investor-1',
+      'loan-1',
+      expect.objectContaining({ amount: 200_000 }),
+    );
+  });
+
+  it('does not auto invest when manual exposure already exhausts the loan limit', async () => {
+    const subject = createSubject();
+    subject.investmentModel.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue(
+          execQuery([
+            {
+              amount: toDecimal128(600_000),
+              loanId: 'loan-1',
+              principalReturned: toDecimal128(0),
+            },
+          ]),
+        ),
+      }),
+    });
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.investments.create).not.toHaveBeenCalled();
+  });
+
+  it('subtracts returned principal when checking borrower exposure', async () => {
+    const subject = createSubject();
+    subject.investmentModel.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue(
+          execQuery([
+            {
+              amount: toDecimal128(800_000),
+              loanId: 'older-loan',
+              principalReturned: toDecimal128(200_000),
+            },
+          ]),
+        ),
+      }),
+    });
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.investments.create).toHaveBeenCalledWith(
+      'investor-1',
+      'loan-1',
+      expect.objectContaining({ amount: 400_000 }),
+    );
+  });
+
+  it('allows another execution after a previous execution completed', async () => {
+    const subject = createSubject();
+    subject.executions.findOne.mockReturnValue(execQuery(null));
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.executions.findOne).toHaveBeenCalledWith({
+      configId: 'autocfg-1',
+      loanId: 'loan-1',
+      status: { $in: ['PROCESSING', 'RECONCILIATION_REQUIRED'] },
+    });
+    const createInput = subject.createdExecutionInputs[0];
+    expect(String(createInput?.idempotencyKey)).toMatch(
+      /^autoexec:autobatch:loan-1:[0-9a-f-]+:autocfg-1$/,
+    );
+  });
+
+  it('uses fixed LRM order for repeated 100k rounds and batches per investor', async () => {
+    const subject = createSubject();
+    const secondConfig = {
+      ...config,
+      id: 'autocfg-2',
+      investorId: 'investor-2',
+      mandateCode: 'AUT-2',
+    };
+    subject.loans.findOne.mockReturnValue(
+      execQuery({ ...loan, amount: toDecimal128(700_000) }),
+    );
+    subject.configs.find.mockReturnValue({
+      sort: jest.fn().mockReturnValue(execQuery([config, secondConfig])),
+    });
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.investments.create).toHaveBeenCalledTimes(2);
+    expect(subject.investments.create).toHaveBeenNthCalledWith(
+      1,
+      'investor-1',
+      'loan-1',
+      expect.objectContaining({ amount: 400_000 }),
+    );
+    expect(subject.investments.create).toHaveBeenNthCalledWith(
+      2,
+      'investor-2',
+      'loan-1',
+      expect.objectContaining({ amount: 300_000 }),
+    );
+    expect(subject.executions.create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        unitAmount: toDecimal128(100_000),
+        unitCount: 4,
+      }),
+    );
+    expect(subject.executions.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        unitAmount: toDecimal128(100_000),
+        unitCount: 3,
+      }),
+    );
+  });
+
+  it('blocks a new execution while an earlier one needs resolution', async () => {
+    const subject = createSubject();
+    subject.executions.findOne.mockReturnValue(
+      execQuery({ id: 'autoexec-processing', status: 'PROCESSING' }),
+    );
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.configs.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(subject.investments.create).not.toHaveBeenCalled();
+  });
+
+  it('requires reconciliation instead of releasing budget after investment succeeds', async () => {
+    const subject = createSubject();
+    subject.configs.updateOne.mockReturnValue({
+      exec: jest.fn().mockRejectedValue(new Error('counter update failed')),
+    });
+
+    await subject.service.matchLoan('loan-1');
+
+    expect(subject.configs.updateOne).toHaveBeenCalledTimes(1);
+    expect(subject.executions.updateOne).toHaveBeenLastCalledWith(
+      { id: 'autoexec-1' },
+      {
+        $set: {
+          failureCode: 'INVESTMENT_RECONCILIATION_REQUIRED',
+          status: 'RECONCILIATION_REQUIRED',
+        },
+      },
+    );
   });
 });

@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Href, useRouter } from 'expo-router';
+import { Href, useFocusEffect, useRouter } from 'expo-router';
 import {
   CalendarDays,
   CircleDollarSign,
@@ -67,6 +67,16 @@ export function InvestorDashboardScreen() {
   );
   const marketplaceResource = useFinanceResource(
     useCallback(() => financeApi.marketplace(), []),
+  );
+  const reloadBankAccounts = bankAccountsResource.reload;
+
+  // Tab screens remain mounted while navigating. Reload the linked Fineract
+  // savings account whenever this screen becomes active so the displayed
+  // balance is the account's current available balance, not stale UI state.
+  useFocusEffect(
+    useCallback(() => {
+      reloadBankAccounts();
+    }, [reloadBankAccounts]),
   );
 
   const isRefreshing =

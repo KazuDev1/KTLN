@@ -42,4 +42,32 @@ describe('calculateAutoInvestRepaymentCounters', () => {
       }),
     ).toEqual({ activePrincipal: 7_500_000n, eligibleAmount: 1_500_000n });
   });
+
+  it('does not recycle repayments while the reduced budget is still exceeded', () => {
+    expect(
+      calculateAutoInvestRepaymentCounters({
+        activePrincipal: 10_000_000n,
+        autoReinvest: true,
+        eligibleAmount: 0n,
+        interestReturned: 100_000n,
+        principalReturned: 1_000_000n,
+        reservedAmount: 0n,
+        totalBudget: 8_000_000n,
+      }),
+    ).toEqual({ activePrincipal: 9_000_000n, eligibleAmount: 0n });
+  });
+
+  it('only recycles the capacity available under a reduced budget', () => {
+    expect(
+      calculateAutoInvestRepaymentCounters({
+        activePrincipal: 9_000_000n,
+        autoReinvest: true,
+        eligibleAmount: 0n,
+        interestReturned: 100_000n,
+        principalReturned: 2_000_000n,
+        reservedAmount: 0n,
+        totalBudget: 8_000_000n,
+      }),
+    ).toEqual({ activePrincipal: 7_000_000n, eligibleAmount: 1_000_000n });
+  });
 });

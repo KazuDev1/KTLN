@@ -139,33 +139,45 @@ export function BorrowerDashboardScreen() {
           const amt = Number(loan.amount) || 0;
           const term = loan.termMonths || 12;
           const rate = Number(loan.annualInterestRate) || 0;
+          const firstInstallment = loan.acceptedRepaymentPreview?.installments?.[0];
           const installment =
-            loan.acceptedRepaymentPreview?.installments?.[0]?.total ??
+            firstInstallment?.total ??
             Math.round(amt / term + (amt * (rate / 100)) / 12);
 
-          // The expected disbursement date is the payout date, not the first
-          // repayment due date shown on the Home card. Use the normalized
-          // repayment preview that is also used by the repayment detail.
-          const projectedDueDate = loan.acceptedRepaymentPreview?.installments?.[0]?.dueDate;
-          const dueDate = projectedDueDate
-            ? new Date(projectedDueDate)
-            : loan.expectedDisbursementDate
-            ? new Date(loan.expectedDisbursementDate)
-            : new Date();
-          const dayDiff = Math.ceil((dueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-          const isOverdue = loan.status === 'OVERDUE' || dayDiff < 0;
-
+          const firstDueDateRaw =
+            firstInstallment?.dueDate ?? loan.expectedDisbursementDate;
+          const dueDate = firstDueDateRaw ? new Date(firstDueDateRaw) : null;
+          const isValidDueDate = Boolean(
+            dueDate && !Number.isNaN(dueDate.getTime()),
+          );
+          const dayDiff =
+            isValidDueDate && dueDate
+              ? Math.ceil(
+                  (dueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+                )
+              : null;
+          const isOverdue =
+            loan.status === 'OVERDUE' || (dayDiff !== null && dayDiff < 0);
+          const remainingDaysText =
+            loan.status === 'OVERDUE'
+              ? 'Quá hạn'
+              : dayDiff === null
+                ? 'Chờ cập nhật'
+                : dayDiff > 0
+                  ? 'Còn ' + dayDiff + ' ngày'
+                  : dayDiff === 0
+                    ? 'Hôm nay'
+                    : 'Quá hạn ' + Math.abs(dayDiff) + ' ngày';
           return {
             id: loan.id,
             title: loan.purpose?.trim() || loan.loanProductName || 'Khoản vay',
             code: loan.referenceCode ? `#${loan.referenceCode}` : `#${loan.id.slice(0, 5).toUpperCase()}`,
             dueAmount: installment,
-            dueDateFormatted: formatLocaleDate(dueDate, locale),
-            remainingDaysText: isOverdue
-              ? `Quá hạn ${Math.max(1, Math.abs(dayDiff))} ngày`
-              : dayDiff === 0
-              ? 'Hôm nay'
-              : `Còn ${dayDiff} ngày`,
+            dueDateFormatted:
+              isValidDueDate && dueDate
+                ? formatLocaleDate(dueDate, locale)
+                : 'Chờ cập nhật',
+            remainingDaysText,
             isOverdue,
           };
         });

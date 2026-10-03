@@ -11,7 +11,10 @@ import { PaymentStaffController } from './payment-staff.controller';
 import { BorrowerPayoffController } from './borrower-payoff.controller';
 import { PaymentService } from './payment.service';
 import { InvestorRepaymentAllocationService } from './investor-repayment-allocation.service';
-import { Investment, InvestmentSchema } from '@modules/investment/schemas/investment.schema';
+import {
+  Investment,
+  InvestmentSchema,
+} from '@modules/investment/schemas/investment.schema';
 import {
   FinancialMovement,
   FinancialMovementSchema,

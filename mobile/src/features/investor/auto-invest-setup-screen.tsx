@@ -166,6 +166,12 @@ export function AutoInvestSetupScreen() {
   const [selectedProducts, setSelectedProducts] = useState<number[]>([]);
   const [autoReinvest, setAutoReinvest] = useState(false);
   const [configVersion, setConfigVersion] = useState<number | null>(null);
+  const [originalLimits, setOriginalLimits] = useState<{
+    budget: number;
+    perBorrower: number;
+    perLoan: number;
+  } | null>(null);
+  const [originalConfig, setOriginalConfig] = useState<string | null>(null);
 
   const loadProducts = useCallback(() => financeApi.investorLoanProducts(), []);
   const { data: products, error, loading, reload } = useFinanceResource(loadProducts);
@@ -178,6 +184,12 @@ export function AutoInvestSetupScreen() {
       setBudget(formatNumberWithDots(String(Number(config.totalBudget))));
       setPerLoan(formatNumberWithDots(String(Number(config.perLoanAmount))));
       setPerBorrower(formatNumberWithDots(String(Number(config.perBorrowerLimit))));
+      setOriginalLimits({
+        budget: Number(config.totalBudget),
+        perBorrower: Number(config.perBorrowerLimit),
+        perLoan: Number(config.perLoanAmount),
+      });
+      setOriginalConfig(JSON.stringify(config));
       setMinimumRate(Number(config.minInterestRate));
       setMaximumRate(Number(config.maxInterestRate));
       setMinRateText(String(Number(config.minInterestRate)));
@@ -336,6 +348,14 @@ export function AutoInvestSetupScreen() {
         autoReinvest: String(autoReinvest),
         budget,
         ...(configVersion === null ? {} : { configVersion: String(configVersion) }),
+        ...(originalLimits
+          ? {
+              originalBudget: String(originalLimits.budget),
+              originalPerBorrower: String(originalLimits.perBorrower),
+              originalPerLoan: String(originalLimits.perLoan),
+            }
+          : {}),
+        ...(originalConfig ? { originalConfig } : {}),
         mode: isEditMode ? 'edit' : 'setup',
         maximumRate: String(maximumRate),
         minimumRate: String(minimumRate),
@@ -377,7 +397,7 @@ export function AutoInvestSetupScreen() {
         />
         <MoneyField
           errorText={perLoanError}
-          label="Mức đầu tư mỗi khoản"
+          label="Mức đầu tư tối đa cho mỗi khoản vay"
           onChangeText={setPerLoan}
           placeholder="Ví dụ: 500.000"
           value={perLoan}

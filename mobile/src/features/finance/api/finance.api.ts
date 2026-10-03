@@ -689,6 +689,11 @@ export type ApiNotification = {
 export type ApiAutoInvestConfig = {
   activePrincipal: string;
   autoReinvest: boolean;
+  changeType?:
+    | 'INITIAL_MANDATE'
+    | 'MANDATE_EXPANSION'
+    | 'RESTRICTION'
+    | 'RESTORE_WITHIN_MANDATE';
   configVersion: number;
   eligibleAmount: string;
   id: string;
@@ -701,6 +706,7 @@ export type ApiAutoInvestConfig = {
   perBorrowerLimit: string;
   perLoanAmount: string;
   reservedAmount: string;
+  requiresSignature?: boolean;
   riskLevels: ('LOW' | 'MEDIUM' | 'HIGH')[];
   signedAt: string;
   status: 'ACTIVE' | 'PAUSED' | 'CANCELLED';
@@ -722,8 +728,13 @@ export type SetupAutoInvestRequest = {
   transactionPin: string;
 };
 
-export type UpdateAutoInvestRequest = SetupAutoInvestRequest & {
+export type UpdateAutoInvestRequest = Omit<
+  SetupAutoInvestRequest,
+  'smartOtp' | 'transactionPin'
+> & {
   configVersion: number;
+  smartOtp?: string;
+  transactionPin?: string;
 };
 
 export type TopUpAutoInvestRequest = {

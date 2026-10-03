@@ -11,6 +11,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 import { Payment } from '@modules/payment/schemas/payment.schema';
@@ -222,6 +223,37 @@ describe('InvestmentService', () => {
       expect(transactionsService.runInTransaction).not.toHaveBeenCalled();
     });
 
+    it('rejects auto investment when the selected savings account has insufficient balance', async () => {
+      loanModel.exec.mockResolvedValueOnce({
+        id: loanId,
+        borrowerId,
+        status: 'FUNDING',
+        fundingExpiresAt: new Date(Date.now() + 86_400_000),
+        amount: toDecimal128(1_000_000),
+        fundedAmount: toDecimal128(0),
+      });
+      fineractService.getSavingsAccount.mockResolvedValueOnce({
+        active: true,
+        clientId: 'fineract-client-1',
+        currencyCode: 'VND',
+        id: 'default-savings',
+        status: 'ACTIVE',
+        availableBalance: 99_999,
+      });
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100_000,
+          authorizationMethod: 'AUTO_INVEST_MANDATE',
+          smartOtp: '123456',
+          transactionPin: '123456',
+        }),
+      ).rejects.toMatchObject({ code: ErrorCode.INSUFFICIENT_FUNDS });
+
+      expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(financialMovementsService.createPending).not.toHaveBeenCalled();
+    });
+
     it('does not create a final agreement or start disbursement for a cancelled loan', async () => {
       const createFinalAgreement = jest.fn();
       const orchestrateFundedLoan = jest.fn();
@@ -320,6 +352,55 @@ describe('InvestmentService', () => {
         }),
         expect.any(Object),
       );
+    });
+
+    it('rejects a concurrent investor when another request wins the atomic funding reservation', async () => {
+      loanModel.exec
+        .mockResolvedValueOnce({
+          id: loanId,
+          borrowerId,
+          status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
+          amount: toDecimal128(1_000_000),
+          fundedAmount: toDecimal128(900_000),
+          reservedFundingAmount: toDecimal128(0),
+        })
+        .mockResolvedValueOnce({
+          id: loanId,
+          borrowerId,
+          status: 'FUNDING',
+          fundingExpiresAt: new Date(Date.now() + 86_400_000),
+          amount: toDecimal128(1_000_000),
+          fundedAmount: toDecimal128(900_000),
+          reservedFundingAmount: toDecimal128(0),
+        });
+      loanModel.findOneAndUpdate.mockResolvedValueOnce(null);
+
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100_000,
+          authorizationMethod: 'AUTO_INVEST_MANDATE',
+          smartOtp: '123456',
+          transactionPin: '123456',
+        }),
+      ).rejects.toThrow('Loan funding changed; retry the investment');
+
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
+      expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: loanId,
+          fundedAmount: toDecimal128(900_000),
+          status: 'FUNDING',
+          fundingExpiresAt: { $gt: expect.any(Date) },
+        }),
+        expect.objectContaining({
+          $set: expect.objectContaining({
+            reservedFundingAmount: expect.any(Object),
+          }),
+        }),
+        expect.any(Object),
+      );
+      expect(financialMovementsService.createPending).not.toHaveBeenCalled();
     });
 
     it('8. partial funding succeeds and 9. fundedAmount increments correctly', async () => {
