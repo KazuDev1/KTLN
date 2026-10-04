@@ -26,7 +26,7 @@ export interface OverdueConfiguration {
   legalPolicyVersion: string;
   /** Controls overdue tier/status transitions; DPD remains observable. */
   enabled: boolean;
-  /** Controls new penalty accruals. Existing posted charges are preserved. */
+  /** Legacy switch: controls new overdue interest accruals. Existing posted charges are preserved. */
   penaltyEnabled: boolean;
   tiers: OverdueTierRule[];
   overduePrincipalRateMultiplier: number;
@@ -39,10 +39,11 @@ export interface OverdueConfiguration {
   penaltyStartAfterDays: number;
   /** Derived from the minOverdueDays of the DEFAULTED tier. */
   defaultAfterDays: number;
-  /** Principal component used by the overdue penalty formula. */
+  /** Legacy key: principal base used by the overdue interest formula. */
   penaltyBase: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';
   /** Policy switches applied after the one-time default snapshot. */
   stopNormalInterestAtDefault: boolean;
+  /** Legacy key: stop new overdue interest at internal default. */
   stopPenaltyAtDefault: boolean;
 }
 

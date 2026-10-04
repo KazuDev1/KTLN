@@ -98,13 +98,13 @@ export class RepaymentPreviewResponse {
   @ApiProperty()
   totalRepayment!: number;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Number of repayment installments, not the loan term.' })
   numberOfRepayments!: number;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, description: 'Loan term in months, determining maturity.' })
   termMonths?: number;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, description: 'Repayment installment interval unit; distinct from the loan term/maturity.' })
   repaymentFrequencyType?: string;
 
   @ApiProperty({ required: false })

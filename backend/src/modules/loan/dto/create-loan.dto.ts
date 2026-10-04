@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsInt,
@@ -22,6 +23,7 @@ export class CreateLoanDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @ApiProperty({ description: 'Loan term in months, determining maturity; not the repayment installment frequency.' })
   termMonths!: number;
 
   @Type(() => Number)

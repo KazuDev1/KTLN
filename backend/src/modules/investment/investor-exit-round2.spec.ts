@@ -275,6 +275,6 @@ describe('Investor Exit Round 2 actual orchestration with persistence/provider f
     await s.investments.create({ id: 'buyer-new', investorId: 'B', loanId: 'loan-1', sourceSavingsAccountId: 'B', status: 'ACTIVE',
       amount: d(22_000_000), principalReturned: d(0), transferredPrincipal: d(0), refundedAmount: d(0) });
     const quote = await s.service.getPayoffQuote('borrower', 'loan-1'); await s.confirm(quote);
-    expect(s.balances.A).toBe(0); expect(s.balances.B).toBe(22_792_877); expect(s.balances.custody).toBe(0);
+    expect(s.balances.A).toBe(0); expect(s.balances.B).toBe(23_232_877); expect(s.balances.custody).toBe(0);
   });
 });

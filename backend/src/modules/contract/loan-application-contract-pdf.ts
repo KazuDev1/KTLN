@@ -1445,7 +1445,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   layout.subClause(
     '3.4',
-    'N\u1ebfu qu\u00e1 th\u1eddi h\u1ea1n vay n\u00eau tr\u00ean m\u00e0 B\u00ean B kh\u00f4ng thanh to\u00e1n s\u1ed1 ti\u1ec1n g\u1ed1c v\u00e0 ti\u1ec1n l\u00e3i th\u00ec b\u00ean B ph\u1ea3i ch\u1ecbu l\u00e3i su\u1ea5t qu\u00e1 h\u1ea1n b\u1eb1ng 150% l\u00e3i su\u1ea5t vay t\u01b0\u01a1ng \u1ee9ng v\u1edbi th\u1eddi gian ch\u1eadm tr\u1ea3.',
+    'Khi gốc đến hạn chưa được thanh toán và chuyển nợ quá hạn, lãi trên dư nợ gốc quá hạn bằng 150% lãi suất trong hạn, tính trên phần gốc áp dụng và thời gian chậm trả. Lãi đến hạn chưa thanh toán được theo dõi riêng; lãi chậm trả trên tiền lãi áp dụng theo chính sách của khoản vay đã thỏa thuận. Hai thành phần này không được gọi chung là phạt vi phạm.',
   );
   layout.subClause(
     '3.5',
@@ -1455,9 +1455,11 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   const earlyPolicy = data.repaymentSummary.earlySettlementPolicy;
   if (earlyPolicy) {
     const tiers = earlyPolicy.tiers.map((tier) =>
-      `${tier.minRatio === 0 ? '0' : '>' + (tier.minRatio * 100)}–${tier.maxRatio * 100}%: ${tier.rate * 100}%`).join('; ');
-    layout.subClause('3.6', `Bên B có quyền tất toán trước hạn. Phí tất toán sớm bằng dư nợ gốc thực tế nhân tỷ lệ phí theo thời hạn còn lại / tổng thời hạn (tính theo ngày). Chính sách phiên bản ${earlyPolicy.policyVersion}: ${earlyPolicy.enabled ? tiers : 'không thu phí'}. Ngày tất toán từ ngày đáo hạn trở đi không thu phí tất toán sớm. Phí được phân bổ ${earlyPolicy.investorSharePercent}% cho nhà đầu tư và ${earlyPolicy.platformSharePercent}% cho nền tảng. Lãi đến hạn chưa thanh toán và lãi phát sinh chưa đến hạn được thanh toán theo số liệu Core Banking, không cộng lặp; phí phạt nếu có là khoản riêng. Chính sách đã ký không thay đổi khi cấu hình quản trị thay đổi.`);
+      `${'>' + (tier.minRatio * 100)}–${tier.maxRatio * 100}%: ${tier.rate * 100}%`).join('; ');
+    layout.subClause('3.6', `Bên B có quyền tất toán trước hạn. Phí trả nợ trước hạn bằng dư nợ gốc còn lại tại ngày tất toán nhân tỷ lệ phí theo thời hạn còn lại / tổng thời hạn (tính theo ngày). Đây là chính sách/thỏa thuận của sản phẩm. Chính sách phiên bản ${earlyPolicy.policyVersion}: ${earlyPolicy.enabled ? tiers : 'không thu phí'}. Ngày tất toán từ ngày đáo hạn trở đi không thu phí trả nợ trước hạn. Phí được phân bổ ${earlyPolicy.investorSharePercent}% cho nhà đầu tư và ${earlyPolicy.platformSharePercent}% cho nền tảng. Lãi đến hạn chưa thanh toán và lãi phát sinh chưa đến hạn được thanh toán theo số liệu Core Banking, không cộng lặp; lãi trên dư nợ gốc quá hạn và lãi chậm trả trên tiền lãi được theo dõi riêng; phạt vi phạm khác chỉ áp dụng khi có thỏa thuận riêng xác định hành vi vi phạm. Chính sách đã ký không thay đổi khi cấu hình quản trị thay đổi.`);
   }
+  layout.subClause('3.7', 'Điều chỉnh kỳ hạn trả nợ (Repayment Schedule Adjustment / Reschedule) là thay đổi kỳ trả nợ nhưng không làm thay đổi ngày đáo hạn. Gia hạn nợ (Loan Extension) là kéo dài thời hạn cho vay, với ngày đáo hạn mới sau ngày đáo hạn ban đầu; phải có thỏa thuận riêng của các bên. Gia hạn thời hạn gọi vốn không phải gia hạn nợ.');
+  layout.subClause('3.8', 'Việc chuyển nợ quá hạn được theo dõi theo từng nghĩa vụ đến hạn chưa thanh toán. DEFAULTED từ ngưỡng mặc định 91 ngày thuộc chính sách nợ xấu/default nội bộ của hệ thống, không được mô tả là ngưỡng bắt buộc theo pháp luật. Phân loại rủi ro không tự làm tăng lãi hoặc phí và không làm mất nghĩa vụ trả nợ.');
   layout.clause(4, 'TH\u1eceA THU\u1eacN C\u1ee6A C\u00c1C B\u00caN');
   layout.subClause(
     '4.1',

@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
   CheckCircle2,
+  Info,
   LockKeyhole,
   ReceiptText,
   RefreshCw,
@@ -334,6 +335,18 @@ export function PayoffScreen() {
     : effectiveLoanId
     ? `#${effectiveLoanId.slice(0, 8).toUpperCase()}`
     : '';
+  const hasDistinctPurpose = Boolean(
+    loanDetail?.purpose &&
+    loanDetail.purpose.trim() !== '' &&
+    loanDetail.purpose !== loanDetail.loanProductName,
+  );
+  const displayPurpose = hasDistinctPurpose
+    ? loanDetail!.purpose
+    : (loanDetail?.loanProductName || 'Tất toán khoản vay');
+  const displaySubtitle = hasDistinctPurpose
+    ? `${loanCode}${loanDetail?.loanProductName ? ` · ${loanDetail.loanProductName}` : ''}`
+    : `${loanCode} · Hợp đồng vay P2P`;
+
   const payoffComponents = earlySettlementDisplayRows(quote);
   const payoffFormulaLines = payoffComponents.length > 0
     ? [
@@ -369,11 +382,37 @@ export function PayoffScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-
-        <AppText color="mutedForeground" style={{ marginBottom: 12 }}>Phí tất toán sớm được áp dụng khi khoản vay được thanh toán trước ngày đáo hạn. Khoản phí này được dùng để bù đắp một phần lợi ích của nhà đầu tư khi khoản vay kết thúc trước thời hạn.</AppText>
         <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
+          {/* Policy Notice Card (Thông báo quy định phí tất toán trước hạn) */}
+          <View
+            style={[
+              styles.policyNoticeCard,
+              {
+                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : '#EFF6FF',
+                borderColor: isDark ? 'rgba(59, 130, 246, 0.22)' : '#BFDBFE',
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.policyIconBox,
+                { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : '#DBEAFE' },
+              ]}
+            >
+              <Info color={isDark ? '#60A5FA' : '#2563EB'} size={14} strokeWidth={2.4} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={[styles.policyNoticeTitle, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>
+                Quy định phí tất toán trước hạn
+              </AppText>
+              <AppText style={[styles.policyNoticeText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+                Phí trả nợ trước hạn được áp dụng nhằm bù đắp một phần lợi ích của nhà đầu tư khi khoản vay kết thúc trước ngày đáo hạn.
+              </AppText>
+            </View>
+          </View>
+
           {/* Section 1: Tổng quan số tiền tất toán (Hero) */}
           <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
             <View style={styles.heroTopRow}>
@@ -381,17 +420,25 @@ export function PayoffScreen() {
                 <View
                   style={[
                     styles.iconSquare,
-                    { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}15` },
+                    {
+                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}15`,
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : `${theme.primary}30`,
+                      borderWidth: 1,
+                    },
                   ]}
                 >
                   <ShieldCheck color={theme.primary} size={15} />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
                   <AppText numberOfLines={1} style={[styles.heroTitle, { color: theme.foreground }]}>
-                    {loanDetail?.purpose || loanDetail?.loanProductName || 'Khoản vay tiêu dùng'}
+                    {displayPurpose}
                   </AppText>
-                  <AppText style={[styles.heroSubTitle, { color: theme.mutedForeground }]}>
-                    {loanCode}{loanDetail?.loanProductName ? ` · ${loanDetail.loanProductName}` : ''}
+                  <AppText
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    style={[styles.heroSubTitle, { color: theme.mutedForeground }]}
+                  >
+                    {displaySubtitle}
                   </AppText>
                 </View>
               </View>
@@ -410,9 +457,9 @@ export function PayoffScreen() {
                 ]}
               >
                 {expired ? (
-                  <AlertCircle color="#EF4444" size={10} />
+                  <AlertCircle color="#EF4444" size={11} strokeWidth={2.4} />
                 ) : (
-                  <CheckCircle2 color="#10B981" size={10} />
+                  <CheckCircle2 color="#10B981" size={11} strokeWidth={2.4} />
                 )}
                 <AppText
                   style={[
@@ -468,7 +515,7 @@ export function PayoffScreen() {
               <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
 
               <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÍ PHẠT</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN QUÁ HẠN</AppText>
                 <AppText
                   style={[
                     styles.metricVal,
@@ -857,6 +904,36 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
+  policyNoticeCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  policyIconBox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  policyNoticeTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  policyNoticeText: {
+    fontSize: 10.5,
+    lineHeight: 15,
+  },
+
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -877,25 +954,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
+    letterSpacing: -0.1,
   },
   heroSubTitle: {
-    fontSize: 10,
-    marginTop: 0.5,
+    fontSize: 10.5,
+    marginTop: 1,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 8,
     borderWidth: 1,
+    flexShrink: 0,
   },
   statusBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
   },
 
   amountDisplaySection: {

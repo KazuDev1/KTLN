@@ -66,7 +66,7 @@ export function ContractScreen() {
           value={isFinalized ? 'Đã xác lập (ACTIVE)' : 'Đang xử lý'}
         />
         <ListRow icon={CircleDollarSign} title="Số tiền vay" value={formatVnd(Number(contract.amount), locale)} />
-        <ListRow icon={CircleDollarSign} title="Kỳ hạn" value={`${contract.termMonths} tháng`} />
+        <ListRow icon={CircleDollarSign} title="Thời hạn cho vay" value={`${contract.termMonths} tháng`} />
         {contract.signedAt ? (
           <ListRow
             icon={FileText}

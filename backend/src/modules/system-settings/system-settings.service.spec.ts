@@ -40,6 +40,7 @@ describe('SystemSettingsService', () => {
   it('provides the seeded early settlement policy without applying it to legacy loans', async () => {
     const { service } = buildService();
     expect((await service.getSection('early-settlement-policy')).value).toEqual(DEFAULT_EARLY_SETTLEMENT_POLICY);
+    expect(DEFAULT_EARLY_SETTLEMENT_POLICY.tiers.map(tier => tier.rate)).toEqual([.01, .02, .03, .05]);
   });
 
   it('creates a new early settlement policy revision and audits the administrator', async () => {

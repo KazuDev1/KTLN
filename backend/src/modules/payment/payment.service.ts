@@ -1,3 +1,4 @@
+import { paymentSemanticFields } from './payment-obligation-semantics';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -86,7 +87,11 @@ export class PaymentService {
       type: movement.type,
       userId,
     }));
-    return [...payments, ...movementRows].sort(
+    const borrowerRows = payments.map(payment => payment.type !== 'REPAYMENT' ? payment : {
+      ...(typeof (payment as any).toJSON === 'function' ? (payment as any).toJSON() : payment),
+      ...paymentSemanticFields(payment),
+    });
+    return [...borrowerRows, ...movementRows].sort(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
@@ -172,6 +177,7 @@ export class PaymentService {
           penaltyAmount: {
             $convert: { input: '$penaltyAmount', to: 'double', onError: null },
           },
+          earlySettlementFeeAmount: { $convert: { input: '$earlySettlementFeeAmount', to: 'double', onError: null, onNull: null } },
           externalReference: 1,
           allocationStatus: 1,
           blockchainTxId: 1,
@@ -211,7 +217,7 @@ export class PaymentService {
 
     const total = totalDocuments ?? 0;
     return {
-      items,
+      items: items.map(item => ({ ...item, ...paymentSemanticFields(item) })),
       total,
       page,
       limit,

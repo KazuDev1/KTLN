@@ -132,13 +132,17 @@
       "REPAYMENT": "Trả nợ",
       "INVESTMENT_FUNDING": "Góp vốn đầu tư",
       "INVESTOR_RETURN": "Lợi nhuận nhà đầu tư",
-      "PENALTY": "Phí phạt",
+      "PENALTY": "Khoản thu quá hạn (loại cũ)",
       "SETTLEMENT": "Tất toán"
     },
     "breakdown": {
       "principal": "Gốc",
       "interest": "Lãi",
-      "penalty": "Phí phạt"
+      "penalty": "Khoản quá hạn chưa phân loại",
+      "overduePrincipalInterest": "Lãi trên dư nợ gốc quá hạn",
+      "lateInterestOnUnpaidInterest": "Lãi chậm trả trên tiền lãi",
+      "violationPenalty": "Phạt vi phạm khác",
+      "earlySettlementFee": "Phí trả nợ trước hạn"
     }
   },
   "roles": {

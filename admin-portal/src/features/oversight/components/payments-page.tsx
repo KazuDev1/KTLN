@@ -324,7 +324,13 @@ export function PaymentsPage() {
                           <>
                             <p>{t("breakdown.principal")}: {formatMoney(item.principalAmount)}</p>
                             <p>{t("breakdown.interest")}: {formatMoney(item.interestAmount)}</p>
-                            {item.penaltyAmount ? <p>{t("breakdown.penalty")}: {formatMoney(item.penaltyAmount)}</p> : null}
+                            {item.chargeBreakdown ? <>
+                              {item.chargeBreakdown.overduePrincipalInterest != null && item.chargeBreakdown.overduePrincipalInterest > 0 ? <p>{t("breakdown.overduePrincipalInterest")}: {formatMoney(item.chargeBreakdown.overduePrincipalInterest)}</p> : null}
+                              {item.chargeBreakdown.lateInterestOnUnpaidInterest != null && item.chargeBreakdown.lateInterestOnUnpaidInterest > 0 ? <p>{t("breakdown.lateInterestOnUnpaidInterest")}: {formatMoney(item.chargeBreakdown.lateInterestOnUnpaidInterest)}</p> : null}
+                              {item.chargeBreakdown.violationPenalty != null && item.chargeBreakdown.violationPenalty > 0 ? <p>{t("breakdown.violationPenalty")}: {formatMoney(item.chargeBreakdown.violationPenalty)}</p> : null}
+                              {item.chargeBreakdown.unclassifiedOverdueCharges > 0 ? <p>{t("breakdown.penalty")}: {formatMoney(item.chargeBreakdown.unclassifiedOverdueCharges)}</p> : null}
+                            </> : item.penaltyAmount ? <p>{t("breakdown.penalty")}: {formatMoney(item.penaltyAmount)}</p> : null}
+                            {item.earlySettlementFee != null && item.earlySettlementFee > 0 ? <p>{t("breakdown.earlySettlementFee")}: {formatMoney(item.earlySettlementFee)}</p> : null}
                           </>
                         ) : "—"}
                       </td>

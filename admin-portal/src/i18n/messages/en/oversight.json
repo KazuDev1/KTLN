@@ -132,13 +132,17 @@
       "REPAYMENT": "Repayment",
       "INVESTMENT_FUNDING": "Investment funding",
       "INVESTOR_RETURN": "Investor return",
-      "PENALTY": "Penalty",
+      "PENALTY": "Overdue collection (legacy type)",
       "SETTLEMENT": "Settlement"
     },
     "breakdown": {
       "principal": "Principal",
       "interest": "Interest",
-      "penalty": "Penalty"
+      "penalty": "Unclassified overdue charges",
+      "overduePrincipalInterest": "Interest on overdue principal",
+      "lateInterestOnUnpaidInterest": "Late interest on unpaid interest",
+      "violationPenalty": "Other contract violation penalty",
+      "earlySettlementFee": "Early Settlement Fee"
     }
   },
   "roles": {

@@ -6,7 +6,7 @@ const repaymentStatusLabels: Record<ApiRepaymentStatus, string> = {
   DELINQUENT: 'Chậm trả',
   SERIOUS_DELINQUENT: 'Quá hạn nghiêm trọng',
   CRITICAL: 'Quá hạn mức cao',
-  DEFAULTED: 'Nợ xấu',
+  DEFAULTED: 'Nợ xấu theo chính sách hệ thống',
 };
 
 export function getRepaymentStatusLabel(status?: ApiRepaymentStatus | null): string | null {
@@ -16,7 +16,7 @@ export function getRepaymentStatusLabel(status?: ApiRepaymentStatus | null): str
 const overdueTypeLabels: Record<ApiOverdueType, string> = {
   INSTALLMENT_OVERDUE: 'Quá hạn kỳ trả nợ',
   LOAN_MATURITY_OVERDUE: 'Quá hạn toàn bộ khoản vay',
-  DEFAULTED: 'Nợ xấu',
+  DEFAULTED: 'Nợ xấu theo chính sách hệ thống',
 };
 
 export function getOverdueTypeLabel(type?: ApiOverdueType | null): string | null {

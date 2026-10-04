@@ -1,3 +1,4 @@
+import { deriveLoanCompletionType } from './loan-completion';
 import {
   Injectable,
   Logger,
@@ -99,6 +100,7 @@ import {
 import { evaluateLoanDecision } from './loan-decision.policy';
 import type { TransactionClient } from '@infra/database/transaction/transaction-manager.service';
 import { OverdueServicingService } from './overdue-servicing.service';
+import { overdueChargeSemantics, overdueObligationSemantics } from './borrower-obligation-semantics';
 import { DEFAULT_OVERDUE_CONFIGURATION } from '@modules/system-settings/overdue-policy.types';
 import {
   DEFAULT_PLATFORM_FEE_POLICY,
@@ -4637,6 +4639,23 @@ export class LoanService {
       // temporary Fineract product-list outage must not hide loan details.
     }
 
+    let repaymentEvidence = deriveLoanCompletionType(null);
+    // Re-read the private provider ID; never expose it in the borrower response.
+    const evidenceLoan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
+    if (evidenceLoan?.fineractLoanId) {
+      try {
+        const [core, payments, transactions] = await Promise.all([
+          this.fineract.getLoan(evidenceLoan.fineractLoanId),
+          this.payments.find({ loanId, type: 'REPAYMENT', status: 'COMPLETED' }).lean().exec(),
+          this.fineract.listLoanTransactions(evidenceLoan.fineractLoanId),
+        ]);
+        const projection = this.overdueServicing && core
+          ? await this.overdueServicing.project(evidenceLoan, core).catch(() => null) : null;
+        repaymentEvidence = deriveLoanCompletionType(core ? { ...core, transactions } : null, payments, projection?.installments);
+      } catch (error) {
+        this.logger.warn(`Repayment history unavailable for ${loanId}`);
+      }
+    }
     const publicLoan = typeof loan.toJSON === 'function' ? loan.toJSON() : loan;
     const borrowerLoan = { ...publicLoan };
     const storedDefaultSnapshot = publicLoan.defaultDebtSnapshot as
@@ -4645,6 +4664,14 @@ export class LoanService {
       | undefined;
     const defaultSnapshot = storedDefaultSnapshot
       ? {
+        obligation: overdueObligationSemantics({
+          normalInterest: safeMoney(storedDefaultSnapshot.interestOutstanding ?? storedDefaultSnapshot.normalInterestOutstanding),
+          // Historical default snapshots do not identify the overdue principal subset.
+          overduePrincipal: null,
+          unpaidDueInterest: safeMoney(storedDefaultSnapshot.interestOutstanding ?? storedDefaultSnapshot.normalInterestOutstanding),
+          overdueChargeTotal: safeMoney(storedDefaultSnapshot.accumulatedPenaltyUntilDefault ??
+            safeMoney(storedDefaultSnapshot.overdueInterestOutstanding) + safeMoney(storedDefaultSnapshot.penaltyOutstanding)),
+        }),
         defaultedAt: storedDefaultSnapshot.defaultedAt ?? publicLoan.defaultedAt ?? null,
         dpdAtDefault: Number(storedDefaultSnapshot.dpdAtDefault ?? 0) || null,
         principalOutstanding: safeMoney(storedDefaultSnapshot.principalOutstanding),
@@ -4734,6 +4761,7 @@ export class LoanService {
     };
     return {
       ...borrowerLoan,
+      ...repaymentEvidence,
       defaultSnapshot,
       fundedContractId: fundedContract?.id ?? null,
       fundedContractStatus: fundedContract?.status ?? null,
@@ -4800,6 +4828,13 @@ export class LoanService {
         const remainingTotal = Math.max(0, canonicalTotal - totalPaid);
         return {
           ...installment,
+          obligation: overdueObligationSemantics({
+            normalInterest: installment.interestRemaining,
+            overduePrincipal: item?.overdueDays ? installment.principalRemaining : 0,
+            unpaidDueInterest: item?.overdueDays ? installment.interestRemaining : 0,
+            overdueChargeTotal: providerManaged ? Math.max(0, canonicalPenalty - installment.penaltyPaid) : canonicalPenalty,
+            evidence: item,
+          }),
           penaltyDue: canonicalPenalty,
           penaltyPaid: providerManaged ? installment.penaltyPaid : 0,
           penaltyRemaining: providerManaged
@@ -4833,8 +4868,19 @@ export class LoanService {
       const remainingFees = installments.reduce((sum, item) => sum + item.feesRemaining, 0);
       const remainingPenalties = installments.reduce((sum, item) => sum + item.penaltyRemaining, 0);
       const remainingTotal = installments.reduce((sum, item) => sum + item.remainingTotal, 0);
+      const obligation = overdueObligationSemantics({
+        normalInterest: remainingInterest,
+        overduePrincipal: installments.reduce((sum, item) => sum + (item.obligation.overduePrincipal ?? 0), 0),
+        unpaidDueInterest: installments.reduce((sum, item) => sum + item.obligation.unpaidDueInterest, 0),
+        overdueChargeTotal: remainingPenalties,
+        evidence: installments.every(item => item.obligation.overdueComponentStatus === 'CLASSIFIED') ? {
+          overduePrincipalInterest: installments.reduce((sum, item) => sum + (item.obligation.overduePrincipalInterest ?? 0), 0),
+          lateInterestOnUnpaidInterest: installments.reduce((sum, item) => sum + (item.obligation.lateInterestOnUnpaidInterest ?? 0), 0),
+        } : undefined,
+      });
       return {
         ...schedule,
+        obligation,
         totalPrincipal,
         totalInterest,
         totalFees,
@@ -4858,6 +4904,7 @@ export class LoanService {
         overdueDays: overdue.overdueDays,
         actualOutstandingPrincipal: overdue.actualPrincipalOutstanding,
         overdueBreakdown: {
+          obligation,
           overduePrincipalOutstanding: overdue.installments
             .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
             .reduce((total, item) => total + item.principalRemaining, 0),
@@ -5031,6 +5078,12 @@ export class LoanService {
     if (nextIndex >= 0) installments[nextIndex].status =
       installments[nextIndex].status === 'OVERDUE' ? 'OVERDUE' : 'DUE';
 
+    const semanticInstallments = installments.map(item => ({ ...item, obligation: overdueObligationSemantics({
+      normalInterest: item.interestRemaining,
+      overduePrincipal: item.dueDate && new Date(item.dueDate) < today ? item.principalRemaining : 0,
+      unpaidDueInterest: item.dueDate && new Date(item.dueDate) < today ? item.interestRemaining : 0,
+      overdueChargeTotal: item.penaltyRemaining,
+    }) }));
     const repaymentType = loan.repaymentType ??
       (installments.length === 1 ? 'BULLET' : 'INSTALLMENT');
     return {
@@ -5073,9 +5126,13 @@ export class LoanService {
           ? null
           : safeMoney(coreLoan.summary.totalOutstanding),
       },
+      obligation: overdueObligationSemantics({ normalInterest: remainingInterest,
+        overduePrincipal: semanticInstallments.reduce((sum, item) => sum + (item.obligation.overduePrincipal ?? 0), 0),
+        unpaidDueInterest: semanticInstallments.reduce((sum, item) => sum + item.obligation.unpaidDueInterest, 0),
+        overdueChargeTotal: remainingPenalties }),
       numberOfRepayments: installments.length,
-      nextInstallment: nextIndex >= 0 ? installments[nextIndex] : null,
-      installments,
+      nextInstallment: nextIndex >= 0 ? semanticInstallments[nextIndex] : null,
+      installments: semanticInstallments,
     };
   }
 
@@ -5119,14 +5176,19 @@ export class LoanService {
     const effectiveDate = transactionDate ?? this.formatFineractDate(now);
     let coreLoan: any;
     let template: any;
+    let overdueEvidence: { overduePrincipalInterest: number; lateInterestOnUnpaidInterest: number } | undefined;
     try {
       coreLoan = await this.fineract.getLoan(loan.fineractLoanId);
       if (!coreLoan) throw new AppException(ErrorCode.LOAN_NOT_PROVISIONED);
       if (this.overdueServicing) {
         const overdue = await this.overdueServicing.project(loan, coreLoan, now);
+        overdueEvidence = overdue.installments ? {
+          overduePrincipalInterest: overdue.installments.reduce((sum, item) => sum + item.overduePrincipalInterest, 0),
+          lateInterestOnUnpaidInterest: overdue.installments.reduce((sum, item) => sum + item.lateInterestOnUnpaidInterest, 0),
+        } : undefined;
         if (overdue.unpostedOverdueCharges > 0) {
           throw new AppException(ErrorCode.PAYOFF_NOT_AVAILABLE, {
-            message: 'Payoff is NOT READY: overdue penalty reconciliation is still pending in Fineract.',
+            message: 'Payoff is NOT READY: overdue obligation reconciliation is still pending in Fineract.',
           });
         }
       }
@@ -5201,6 +5263,9 @@ export class LoanService {
     if (!Number.isSafeInteger(totalPayoffAmount + fee.earlySettlementFee)) throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE);
     return {
       ...fee,
+      ...overdueChargeSemantics(lateFees, overdueEvidence),
+      normalInterest: interestPortion,
+      unpaidDueInterest: overdueInterest,
       borrowerId,
       cutoffAt: cutoff.toISOString(),
       dueUnpaidInterest: overdueInterest,

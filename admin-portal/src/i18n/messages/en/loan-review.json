@@ -43,7 +43,7 @@
     "DELINQUENT": "Delinquent",
     "SERIOUS_DELINQUENT": "Serious delinquent",
     "CRITICAL": "Critical",
-    "DEFAULTED": "Defaulted",
+    "DEFAULTED": "Internal default",
     "SUBMITTED": "Submitted / awaiting processing",
     "REPAID": "Completed",
     "REJECTED": "Rejected",

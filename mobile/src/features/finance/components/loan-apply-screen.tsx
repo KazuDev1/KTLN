@@ -975,7 +975,7 @@ export function LoanApplyScreen() {
       return;
     }
     if (!Number.isInteger(numericTerm) || numericTerm < termMin || numericTerm > termMax) {
-      setError(`Kỳ hạn phải từ ${termMin} đến ${termMax} tháng.`);
+      setError(`Thời hạn cho vay phải từ ${termMin} đến ${termMax} tháng.`);
       return;
     }
     const ratePattern = new RegExp(`^\\d+(?:[.,]\\d{1,${rateDecimalPlaces}})?$`);
@@ -1592,7 +1592,7 @@ export function LoanApplyScreen() {
           </View>
 
           <AppText color="mutedForeground" style={{ fontSize: 9.5, marginTop: -2 }} variant="caption">
-            Kỳ hạn cho phép: {termMin} – {termMax} {termUnit}
+            Thời hạn cho vay cho phép: {termMin} – {termMax} {termUnit}
           </AppText>
 
           <RangeSlider

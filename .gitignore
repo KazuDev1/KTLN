@@ -121,3 +121,9 @@ desktop.ini
 # ==========================================
 .git-backups/
 Mobivi_app/
+
+# Local overdue fixture recovery checkpoints and execution locks
+backend/scripts/.overdue-scenario-state.json
+backend/scripts/.overdue-scenario.lock
+backend/overdue-seed-run-*.log
+backend/overdue-regression.log

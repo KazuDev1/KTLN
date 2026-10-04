@@ -6,7 +6,7 @@
   "CANCELLED": "Cancelled",
   "Completed": "Completed",
   "CRITICAL": "Critical",
-  "DEFAULTED": "Defaulted",
+  "DEFAULTED": "Internal default",
   "DELINQUENT": "Delinquent",
   "Draft": "Draft",
   "Failed": "Failed",

@@ -3,17 +3,17 @@ import { toDecimal128 } from '@common/utils/decimal.util';
 describe('early settlement financial integration with persistence/provider adapters', () => {
   beforeEach(() => { jest.useFakeTimers(); jest.setSystemTime(new Date('2026-01-02T00:00:00Z')); });
   afterEach(() => jest.useRealTimers());
-  it('collects 103032877 once, forecloses provider for 100032877 and pays three investors', async () => {
+  it('collects 105032877 once, forecloses provider for 100032877 and pays three investors', async () => {
     const state = await setup(); const quote = await state.service.getPayoffQuote('borrower', 'loan-1');
     expect(quote).toMatchObject({ dueUnpaidInterest: 0, accruedNotDueInterest: 32_877, totalInterest: 32_877,
-      earlySettlementFee: 3_000_000, totalPayoffAmount: 103_032_877 });
+      earlySettlementFee: 5_000_000, totalPayoffAmount: 105_032_877 });
     const result = await state.confirm(quote);
     expect(result.allocationStatus).toBe('COMPLETED');
-    expect(state.balances.borrower).toBe(96_967_123);
+    expect(state.balances.borrower).toBe(94_967_123);
     // 32877 × 50% = 16438.5; A has the largest remainder and receives the residual VND.
-    expect(state.balances.A).toBe(51_516_439);
-    expect(state.balances.B).toBe(30_909_863);
-    expect(state.balances.C).toBe(20_606_575);
+    expect(state.balances.A).toBe(52_516_439);
+    expect(state.balances.B).toBe(31_509_863);
+    expect(state.balances.C).toBe(21_006_575);
     expect(state.balances.custody).toBe(0);
     expect(state.loan.status).toBe('REPAID');
     expect(state.payments.rows.filter((p: any) => p.type === 'REPAYMENT')).toHaveLength(1);
@@ -34,7 +34,7 @@ describe('early settlement financial integration with persistence/provider adapt
       firstDueDate: [2026, 10, 1], secondDueDate: [2026, 11, 1] });
     const quote = await state.service.getPayoffQuote('borrower', 'loan-1');
     expect(quote).toMatchObject({ dueUnpaidInterest: 1_000_000, accruedNotDueInterest: 300_000,
-      totalInterest: 1_300_000, totalPayoffAmount: 101_300_000 });
+      totalInterest: 1_300_000, earlySettlementFee: 1_000_000, totalPayoffAmount: 102_300_000 });
     expect(quote.dueUnpaidInterest + quote.accruedNotDueInterest).toBe(quote.totalInterest);
   });
   it('rejects schedule interest due above the provider foreclosure interest', async () => {
@@ -45,7 +45,7 @@ describe('early settlement financial integration with persistence/provider adapt
   it('keeps overdue penalty separate from investor compensation', async () => {
     const state = await setup({ dueInterest: 500_000, interest: 600_000, penalty: 50_000 }); state.loan.status = 'OVERDUE';
     const quote = await state.service.getPayoffQuote('borrower', 'loan-1'); await state.confirm(quote);
-    expect(quote).toMatchObject({ dueUnpaidInterest: 500_000, accruedNotDueInterest: 100_000, lateFees: 50_000, earlySettlementFee: 3_000_000 });
+    expect(quote).toMatchObject({ dueUnpaidInterest: 500_000, accruedNotDueInterest: 100_000, lateFees: 50_000, earlySettlementFee: 5_000_000 });
     expect(state.balances.custody).toBe(50_000); // existing penalty beneficiary remains unchanged
   });
   it('rejects DEFAULTED before requesting provider foreclosure', async () => {
@@ -72,8 +72,8 @@ describe('early settlement financial integration with persistence/provider adapt
       interestPortion: 32_877, penaltyChargesPortion: 0, feeChargesPortion: 0 });
     await expect(state.confirm(original)).rejects.toMatchObject({ code: 'PAYOFF_QUOTE_STALE' });
     const refreshed = await state.service.getPayoffQuote('borrower', 'loan-1');
-    expect(refreshed).toMatchObject({ outstandingPrincipal: 90_000_000, earlySettlementFee: 2_700_000,
-      totalPayoffAmount: 92_732_877 });
+    expect(refreshed).toMatchObject({ outstandingPrincipal: 90_000_000, earlySettlementFee: 4_500_000,
+      totalPayoffAmount: 94_532_877 });
     expect(state.fineract.transferSavingsFunds).not.toHaveBeenCalled();
   });
   it('rejects insufficient balance and never closes provider', async () => {
@@ -126,14 +126,14 @@ describe('early settlement financial integration with persistence/provider adapt
     expect(state.fineract.forecloseLoan).toHaveBeenCalledTimes(1);
     expect(state.providerTransfers.filter((tx) => tx.fromSavingsAccountId === 'borrower')).toHaveLength(1);
     expect(state.providerTransfers.filter((tx) => tx.toSavingsAccountId === 'A')).toHaveLength(1);
-    expect(state.balances.A + state.balances.B + state.balances.C).toBe(103_032_877);
+    expect(state.balances.A + state.balances.B + state.balances.C).toBe(105_032_877);
   });
   it('configured platform share is paid separately and included in recovery completion', async () => {
     const state = await setup({ platform: 20 }); const quote = await state.service.getPayoffQuote('borrower', 'loan-1');
     const result = await state.confirm(quote);
-    expect(result.allocationStatus).toBe('COMPLETED'); expect(state.balances.platform).toBe(600_000);
-    expect(state.balances.A + state.balances.B + state.balances.C + state.balances.platform).toBe(103_032_877);
-    expect(Number(state.movements.rows.find((row: any) => row.type === 'EARLY_SETTLEMENT_FEE').amount.toString())).toBe(600_000);
+    expect(result.allocationStatus).toBe('COMPLETED'); expect(state.balances.platform).toBe(1_000_000);
+    expect(state.balances.A + state.balances.B + state.balances.C + state.balances.platform).toBe(105_032_877);
+    expect(Number(state.movements.rows.find((row: any) => row.type === 'EARLY_SETTLEMENT_FEE').amount.toString())).toBe(1_000_000);
   });
   it('uses outstanding ownership after unequal partial repayments', async () => {
     const state = await setup({ principal: 40_000_000 });
@@ -142,9 +142,9 @@ describe('early settlement financial integration with persistence/provider adapt
       investment.amount = toDecimal128(original); investment.principalReturned = toDecimal128(returned);
     }
     const quote = await state.service.getPayoffQuote('borrower', 'loan-1'); await state.confirm(quote);
-    expect(quote.earlySettlementFee).toBe(1_200_000);
+    expect(quote.earlySettlementFee).toBe(2_000_000);
     expect(state.payments.rows.filter((row: any) => row.type === 'INVESTOR_RETURN').map((row: any) => Number(row.earlySettlementFeeAmount.toString())))
-      .toEqual([600_000, 450_000, 150_000]);
+      .toEqual([1_000_000, 750_000, 250_000]);
   });
   it.each(['CANCELLED', 'REFUNDED', 'FAILED'])('does not allocate compensation to a fully refunded %s investment', async (status) => {
     const state = await setup({ principal: 50_000_000 });
@@ -155,7 +155,7 @@ describe('early settlement financial integration with persistence/provider adapt
     await state.confirm(quote);
     const receipts = state.payments.rows.filter((row: any) => row.type === 'INVESTOR_RETURN');
     expect(receipts.map((row: any) => row.investmentId)).toEqual(['B', 'C']);
-    expect(receipts.map((row: any) => Number(row.earlySettlementFeeAmount.toString()))).toEqual([900_000, 600_000]);
+    expect(receipts.map((row: any) => Number(row.earlySettlementFeeAmount.toString()))).toEqual([1_500_000, 1_000_000]);
   });
   it('fails closed when an investment principal ownership would be negative', async () => {
     const state = await setup({ principal: 40_000_000 });
@@ -194,7 +194,7 @@ describe('early settlement financial integration with persistence/provider adapt
     expect(state.providerTransfers.filter((tx) => tx.fromSavingsAccountId === 'borrower')).toHaveLength(1);
     expect(state.providerTransfers.filter((tx) => tx.toSavingsAccountId === 'A')).toHaveLength(1);
     expect(state.payments.rows.filter((row: any) => row.type === 'INVESTOR_RETURN')).toHaveLength(3);
-    expect(state.balances.A + state.balances.B + state.balances.C).toBe(103_032_877);
+    expect(state.balances.A + state.balances.B + state.balances.C).toBe(105_032_877);
   });
   it('recovers provider closure when local repayment persistence was interrupted', async () => {
     const state = await setup(); const quote = await state.service.getPayoffQuote('borrower', 'loan-1'); await state.confirm(quote);

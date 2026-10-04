@@ -1,3 +1,4 @@
+import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -582,7 +583,7 @@ export function MakePaymentScreen() {
 
               <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                  PHÍ / PHẠT
+                  PHÍ / KHOẢN QUÁ HẠN
                 </AppText>
                 <AppText
                   style={[
@@ -602,14 +603,15 @@ export function MakePaymentScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <AlertCircle color="#DC2626" size={14} />
                 <AppText style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
-                  {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có phí phạt'}
+                  {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có lãi và nghĩa vụ quá hạn'}
                 </AppText>
               </View>
+              {overdueObligationDisplayRows(installment.obligation).map(row => <AppText key={row.label} style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>{row.label}: {formatVnd(row.amount, locale)}</AppText>)}
               {remainingOverdueCharges > 0 ? (
                 <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 5 }}>
                   {installment.overdueChargeCollectionStatus === 'POSTED'
-                    ? `Phí phạt đã ghi nhận trong lịch thanh toán: ${formatVnd(remainingOverdueCharges, locale)}`
-                    : `Phí phạt đang theo dõi riêng: ${formatVnd(remainingOverdueCharges, locale)}`}
+                    ? `Khoản quá hạn đã ghi nhận trong lịch thanh toán: ${formatVnd(remainingOverdueCharges, locale)}`
+                    : `Khoản quá hạn đang theo dõi riêng: ${formatVnd(remainingOverdueCharges, locale)}`}
                 </AppText>
               ) : null}
               <AppText style={{ color: theme.mutedForeground, fontSize: 10, lineHeight: 15, marginTop: 5 }}>
@@ -715,12 +717,16 @@ export function MakePaymentScreen() {
                 </AppText>
               </View>
 
+              {installment.feesRemaining != null && installment.feesRemaining > 0 ? <View style={styles.detailRow}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Các phí khoản vay khác:</AppText>
+                <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(installment.feesRemaining, locale)}</AppText>
+              </View> : null}
               {feePenaltyAmount > 0 ? (
                 <>
                   <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                   <View style={styles.detailRow}>
                     <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                      Phí / phạt phát sinh:
+                      Phí và khoản quá hạn phát sinh:
                     </AppText>
                     <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '600' }]}>
                       {formatVnd(feePenaltyAmount, locale)}

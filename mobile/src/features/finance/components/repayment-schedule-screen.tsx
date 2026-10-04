@@ -1,3 +1,4 @@
+import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
@@ -265,25 +266,25 @@ export function RepaymentScheduleScreen() {
     ...(outstandingPrincipal > 0 ? [{ label: 'Gốc còn lại', amount: outstandingPrincipal }] : []),
     ...(outstandingInterest !== null && outstandingInterest > 0 ? [{ label: 'Lãi còn lại', amount: outstandingInterest }] : []),
     ...(outstandingFees !== null && outstandingFees > 0 ? [{ label: 'Phí còn nợ', amount: outstandingFees }] : []),
-    ...(outstandingPenalties !== null && outstandingPenalties > 0 ? [{ label: 'Phí phạt còn nợ', amount: outstandingPenalties }] : []),
+    ...(outstandingPenalties !== null && outstandingPenalties > 0 ? [{ label: 'Khoản quá hạn còn nợ', amount: outstandingPenalties }] : []),
     { label: 'Tổng nghĩa vụ còn lại', amount: currentBalanceTotal },
   ];
   const overduePenaltyLines: FinancialExplanationLine[] = [
     ...((schedule.overdueBreakdown?.penaltyBaseAmount ?? 0) > 0
-      ? [{ label: 'Cơ sở tính phí phạt', amount: schedule.overdueBreakdown?.penaltyBaseAmount ?? 0 }]
+      ? [{ label: 'Tổng cơ sở gốc và lãi áp dụng', amount: schedule.overdueBreakdown?.penaltyBaseAmount ?? 0 }]
       : []),
     ...((schedule.overdueBreakdown?.annualOverduePrincipalRate ?? 0) > 0
-      ? [{ label: 'Mức phí phạt theo năm', detail: `${(((schedule.overdueBreakdown?.annualOverduePrincipalRate ?? 0) * 100)).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 })}%` }]
+      ? [{ label: 'Lãi suất quá hạn theo năm', detail: `${(((schedule.overdueBreakdown?.annualOverduePrincipalRate ?? 0) * 100)).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 })}%` }]
       : []),
-    ...(overdueDays > 0 ? [{ label: 'Số ngày tính phí phạt', detail: String(overdueDays) }] : []),
+    ...(overdueDays > 0 ? [{ label: 'Số ngày quá hạn sau ân hạn nội bộ', detail: String(overdueDays) }] : []),
     ...((schedule.overdueBreakdown?.overduePrincipalInterest ?? 0) > 0
-      ? [{ label: 'Phí phạt trên gốc', amount: schedule.overdueBreakdown?.overduePrincipalInterest ?? 0 }]
+      ? [{ label: 'Lãi trên dư nợ gốc quá hạn (lũy kế)', amount: schedule.overdueBreakdown?.overduePrincipalInterest ?? 0 }]
       : []),
     ...((schedule.overdueBreakdown?.lateInterestOnUnpaidInterest ?? 0) > 0
-      ? [{ label: 'Phí chậm trả trên lãi', amount: schedule.overdueBreakdown?.lateInterestOnUnpaidInterest ?? 0 }]
+      ? [{ label: 'Lãi chậm trả trên tiền lãi (lũy kế)', amount: schedule.overdueBreakdown?.lateInterestOnUnpaidInterest ?? 0 }]
       : []),
     ...((schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0) > 0
-      ? [{ label: 'Phí phạt đã ghi nhận', amount: schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0 }]
+      ? [{ label: 'Khoản quá hạn đã ghi nhận', amount: schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0 }]
       : []),
   ];
 
@@ -326,29 +327,30 @@ export function RepaymentScheduleScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <AlertCircle color="#DC2626" size={16} />
                 <AppText style={{ color: '#DC2626', fontSize: 13, fontWeight: '700' }}>
-                  {isDefaulted ? 'Khoản vay đã chuyển nợ xấu' : overdueLabel ?? 'Khoản vay quá hạn'}
+                  {isDefaulted ? 'Khoản vay đã chuyển nợ xấu theo chính sách hệ thống' : overdueLabel ?? 'Khoản vay quá hạn'}
                 </AppText>
               </View>
               {overdueDays > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 7 }}>Quá hạn {overdueDays} ngày.</AppText> : null}
               {(schedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Lãi kỳ đến hạn chưa trả: {formatVnd(schedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0, locale)}</AppText> : null}
-              {(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Phí phạt đã ghi nhận: {formatVnd(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0, locale)}</AppText> : null}
-              {unpostedOverdueCharges > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Phí phạt đang được xác nhận: {formatVnd(unpostedOverdueCharges, locale)}</AppText> : null}
+              {overdueObligationDisplayRows(schedule.obligation).map(row => <AppText key={row.label} style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>{row.label}: {formatVnd(row.amount, locale)}</AppText>)}
+              {(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Khoản quá hạn đã ghi nhận: {formatVnd(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0, locale)}</AppText> : null}
+              {unpostedOverdueCharges > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Khoản quá hạn đang được xác nhận: {formatVnd(unpostedOverdueCharges, locale)}</AppText> : null}
               <AppText style={{ color: theme.mutedForeground, fontSize: 10.5, lineHeight: 16, marginTop: 6 }}>
                 {isDefaulted
                   ? schedule.overduePolicy
-                    ? `Nợ xấu không làm mất nghĩa vụ trả nợ. Lãi thông thường ${schedule.overduePolicy.stopNormalInterestAtDefault ? 'đã dừng' : 'vẫn phát sinh'}; phí phạt ${schedule.overduePolicy.stopPenaltyAtDefault ? 'đã dừng' : 'vẫn phát sinh'}.`
-                    : 'Nợ xấu không làm mất nghĩa vụ trả nợ. Nghĩa vụ thanh toán vẫn còn.'
+                    ? `Nợ xấu theo chính sách hệ thống không làm mất nghĩa vụ trả nợ. Lãi trong hạn ${schedule.overduePolicy.stopNormalInterestAtDefault ? 'đã dừng' : 'vẫn phát sinh'}; lãi và nghĩa vụ quá hạn ${schedule.overduePolicy.stopPenaltyAtDefault ? 'đã dừng' : 'vẫn phát sinh'}.`
+                    : 'Nợ xấu theo chính sách hệ thống không làm mất nghĩa vụ trả nợ. Nghĩa vụ thanh toán vẫn còn.'
                   : unpostedOverdueCharges > 0
-                    ? 'Phí phạt đang được xác nhận và có thể chưa nằm trong số tiền kỳ này.'
-                    : 'Phí phạt đã ghi nhận được tính vào nghĩa vụ thanh toán.'}
+                    ? 'Khoản quá hạn đang được xác nhận và có thể chưa nằm trong số tiền kỳ này.'
+                    : 'Khoản quá hạn đã ghi nhận được tính vào nghĩa vụ thanh toán.'}
               </AppText>
               {schedule.overdueBreakdown ? (
                 <FinancialExplanationSheet
                   locale={locale}
-                  title="Phí phạt quá hạn"
-                  formulaLines={['Phí phạt = Cơ sở tính phí phạt × Mức phí phạt × Số ngày tính phí phạt']}
+                  title="Lãi và nghĩa vụ quá hạn"
+                  formulaLines={['Lãi trên gốc quá hạn = Dư nợ gốc áp dụng × Lãi suất trên gốc quá hạn × Số ngày áp dụng / 365', 'Lãi chậm trả trên tiền lãi = Lãi đến hạn chưa trả × Tỷ lệ lãi chậm trả × Số ngày áp dụng / 365']}
                   lines={overduePenaltyLines}
-                  buttonLabel="Xem cách tính phí phạt"
+                  buttonLabel="Xem cách tính lãi và nghĩa vụ quá hạn"
                 />
               ) : null}
             </View>
@@ -523,8 +525,8 @@ export function RepaymentScheduleScreen() {
                 </AppText>
                 <AppText style={[styles.metricSub, { color: theme.mutedForeground }]}>
                   {outstandingPenalties > 0
-                    ? `Phí phạt còn lại: ${formatVnd(outstandingPenalties, locale)}`
-                    : 'Không có phí phạt'}
+                    ? `Khoản quá hạn còn lại: ${formatVnd(outstandingPenalties, locale)}`
+                    : 'Không có lãi và nghĩa vụ quá hạn'}
                 </AppText>
               </View>
             </View>
@@ -532,7 +534,7 @@ export function RepaymentScheduleScreen() {
               locale={locale}
               title="Các khoản còn lại"
               formulaLines={[
-                'Tổng nghĩa vụ còn lại = Gốc + Lãi + Phí + Phí phạt',
+                'Tổng nghĩa vụ còn lại = Gốc + Lãi + Phí + Khoản quá hạn',
                 `Tổng nghĩa vụ còn lại = ${formatVnd(currentBalanceTotal, locale)}`,
               ]}
               lines={currentBalanceLines}
@@ -691,7 +693,7 @@ export function RepaymentScheduleScreen() {
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       <View style={styles.detailRow}>
                         <AppText style={[styles.detailKey, { color: '#EF4444' }]}>
-                          Phí phạt:
+                          Khoản quá hạn:
                         </AppText>
                         <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '700' }]}>
                           +{formatVnd(next.penaltyRemaining ?? next.penaltyDue, locale)}
@@ -715,18 +717,18 @@ export function RepaymentScheduleScreen() {
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       {(next.overduePrincipalInterest ?? 0) > 0 ? (
                         <View style={styles.detailRow}>
-                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Phí phạt trên gốc:</AppText>
+                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Lãi trên dư nợ gốc quá hạn (lũy kế):</AppText>
                           <AppText style={[styles.detailVal, { color: '#EF4444' }]}>{formatVnd(next.overduePrincipalInterest ?? 0, locale)}</AppText>
                         </View>
                       ) : null}
                       {(next.lateInterestOnUnpaidInterest ?? 0) > 0 ? (
                         <View style={styles.detailRow}>
-                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Phí chậm trả trên lãi:</AppText>
+                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Lãi chậm trả trên tiền lãi (lũy kế):</AppText>
                           <AppText style={[styles.detailVal, { color: '#EF4444' }]}>{formatVnd(next.lateInterestOnUnpaidInterest ?? 0, locale)}</AppText>
                         </View>
                       ) : null}
                       <View style={styles.detailRow}>
-                        <AppText style={[styles.detailKey, { color: '#EF4444', fontWeight: '700' }]}>Phí phạt chờ ghi nhận:</AppText>
+                        <AppText style={[styles.detailKey, { color: '#EF4444', fontWeight: '700' }]}>Khoản quá hạn chờ ghi nhận:</AppText>
                         <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '700' }]}>{formatVnd(next.unpostedOverdueCharges ?? 0, locale)}</AppText>
                       </View>
                     </>
@@ -1067,7 +1069,7 @@ export function RepaymentScheduleScreen() {
                       </View>
                     </View>
 
-                    {/* Footer Row: Đã trả vs Phí phạt (nếu có) */}
+                    {/* Footer Row: Đã trả vs Khoản quá hạn (nếu có) */}
                     <View style={styles.installmentFooterRow}>
                       <AppText style={[styles.installmentFooterText, { color: theme.mutedForeground }]}>
                         Đã thanh toán:{' '}
@@ -1083,7 +1085,7 @@ export function RepaymentScheduleScreen() {
 
                       {installment.penaltyDue > 0 ? (
                         <AppText style={{ fontSize: 9.5, color: '#EF4444', fontWeight: '600' }}>
-                          Phí phạt: +{formatVnd(installment.penaltyDue, locale)}
+                          Khoản quá hạn: +{formatVnd(installment.penaltyDue, locale)}
                         </AppText>
                       ) : installment.feesDue > 0 ? (
                         <AppText style={{ fontSize: 9.5, color: theme.mutedForeground }}>
@@ -1100,7 +1102,7 @@ export function RepaymentScheduleScreen() {
                           <AppText style={{ fontSize: 10, color: '#EF4444' }}>
                             {installment.overdueChargeCollectionStatus === 'POSTED'
                               ? `Quá hạn ${installment.overdueDays ?? 0} ngày · phí đã ghi nhận`
-                              : `Phí phạt đang được xác nhận: ${formatVnd(installment.unpostedOverdueCharges ?? 0, locale)}`}
+                              : `Khoản quá hạn đang được xác nhận: ${formatVnd(installment.unpostedOverdueCharges ?? 0, locale)}`}
                           </AppText>
                         ) : null}
                       </View>

@@ -130,6 +130,8 @@ export class Payment extends PublicDocument {
   interestAmount!: Types.Decimal128 | null;
 
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  /** @deprecated Provider penalty bucket, not necessarily a contract violation.
+   * Keep persisted records unchanged; expose chargeBreakdown at the API boundary. */
   penaltyAmount!: Types.Decimal128 | null;
 
   @Prop({ default: null, type: SchemaTypes.Decimal128 })

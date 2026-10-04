@@ -17,6 +17,19 @@ const basic = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('calculateOverdueInstallment', () => {
+  it('risk tier changes do not change either overdue interest rate or component', () => {
+    const first = config();
+    const changed = config();
+    changed.tiers = [{ ...changed.tiers[4], minOverdueDays: 1 }];
+    const asOf = new Date('2026-01-07T00:00:00Z');
+    const a = calculateOverdueInstallment(basic(), 12, first, asOf);
+    const b = calculateOverdueInstallment(basic(), 12, changed, asOf);
+    expect(a.tier?.id).not.toBe(b.tier?.id);
+    for (const key of ['annualOverduePrincipalRate', 'annualLateInterestRate',
+      'overduePrincipalInterest', 'lateInterestOnUnpaidInterest', 'accruedAmount'] as const) {
+      expect(a[key]).toBe(b[key]);
+    }
+  });
   it('does not accrue on the due date', () => {
     const result = calculateOverdueInstallment(
       basic(),

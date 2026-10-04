@@ -38,9 +38,20 @@ describe('loan application contract PDF', () => {
       }
       const text = pages.join(' ').replace(/\s+/g, ' ');
       expect(text).toContain('Bên B có quyền tất toán trước hạn');
-      expect(text).toContain('dư nợ gốc thực tế');
+      expect(text).toContain('dư nợ gốc còn lại tại ngày tất toán');
+      expect(text).toContain('Phí trả nợ trước hạn');
+      expect(text).toContain('lãi chậm trả trên tiền lãi');
+      expect(text).toContain('Điều chỉnh kỳ hạn trả nợ');
+      expect(text).toContain('Gia hạn nợ (Loan Extension)');
+      expect(text).toContain('chính sách nợ xấu/default nội bộ');
+      expect(text).not.toContain('phí phạt khi trả chậm');
       expect(text).toContain('Chính sách phiên bản 1');
-      expect(text).toContain('75–100%: 3%');
+      expect(text).toContain('>75–100%: 5%');
+      expect(text).toContain('>50–75%: 3%');
+      expect(text).toContain('>25–50%: 2%');
+      expect(text).toContain('>0–25%: 1%');
+      expect(text).toContain('chính sách/thỏa thuận của sản phẩm');
+      expect(text).toContain('từ ngày đáo hạn trở đi không thu phí');
       expect(text).toContain('100% cho nhà đầu tư');
       await document.destroy();
     }

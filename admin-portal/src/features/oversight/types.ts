@@ -133,6 +133,16 @@ export interface PaymentItem {
   principalAmount: number | null;
   interestAmount: number | null;
   penaltyAmount: number | null;
+  /** Legacy aggregate remains available; components may be unknown in historical records. */
+  chargeBreakdown?: {
+    overduePrincipalInterest: number | null;
+    lateInterestOnUnpaidInterest: number | null;
+    violationPenalty: number | null;
+    unclassifiedOverdueCharges: number;
+    overdueComponentStatus: 'CLASSIFIED' | 'UNCLASSIFIED';
+  } | null;
+  normalInterest?: number | null;
+  earlySettlementFee?: number | null;
   externalReference: string | null;
   allocationStatus: string | null;
   blockchainTxId: string | null;

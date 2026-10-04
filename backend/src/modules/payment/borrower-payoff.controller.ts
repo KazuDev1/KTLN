@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { isEntityIdentifier } from '@common/utils/id-generator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -26,6 +26,7 @@ export class BorrowerPayoffController {
   }
 
   @Get(':loanId/payoff-quote')
+  @ApiOperation({ summary: 'Early Settlement quote', description: 'normalInterest, unpaidDueInterest, overduePrincipalInterest, lateInterestOnUnpaidInterest, violationPenalty and unclassifiedOverdueCharges are additive semantic fields. Unknown components are null. earlySettlementFee is separate. lateFees/penaltyFee remain deprecated provider aggregates; overdueInterest remains the legacy unpaid due normal interest alias.' })
   @Roles(P2pRole.BORROWER)
   quote(@CurrentUser() user: AuthenticatedUser, @Param('loanId') loanId: string) {
     this.assertPublicLoanId(loanId);

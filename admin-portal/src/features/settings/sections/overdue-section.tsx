@@ -11,6 +11,7 @@ import { appToast } from "@/lib/toast";
 import type { ApiError } from "@/services/api-client";
 import { SettingsSaveBar } from "../components/settings-save-bar";
 import { getSettingsSection, saveSettingsSection } from "../services/settings-api";
+import { fractionToPercentage, percentageToFraction } from "./early-settlement-form";
 
 type RepaymentStatus =
   | "OVERDUE"
@@ -283,10 +284,10 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
               aria-label={t("overdue.lateInterestRate")}
               disabled={!value.penaltyEnabled}
               min={0}
-              max={LATE_INTEREST_FACTOR_MAX}
+              max={fractionToPercentage(LATE_INTEREST_FACTOR_MAX)}
               step={0.01}
-              value={value.lateInterestAnnualRate}
-              onValueChange={(next) => updatePolicy("lateInterestAnnualRate", normalizeLateInterestFactor(next))}
+              value={fractionToPercentage(value.lateInterestAnnualRate)}
+              onValueChange={(next) => updatePolicy("lateInterestAnnualRate", normalizeLateInterestFactor(percentageToFraction(next)))}
             />
             <span className="block text-xs text-muted-foreground">{t("overdue.lateInterestRateHelp")}</span>
           </label>

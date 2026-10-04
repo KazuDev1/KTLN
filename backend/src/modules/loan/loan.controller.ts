@@ -9,7 +9,8 @@ import {
 } from '@nestjs/common';
 import { isEntityIdentifier } from '@common/utils/id-generator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiExtraModels, ApiOkResponse, getSchemaPath } from '@nestjs/swagger';
+import { BorrowerObligationDto } from './dto/borrower-obligation.dto';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { RequireApprovedEkyc } from '@common/decorators/require-approved-ekyc.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
@@ -136,6 +137,10 @@ export class LoanController {
   }
 
   @Get(':id/repayment-schedule')
+  @ApiExtraModels(BorrowerObligationDto)
+  @ApiOkResponse({ description: 'Official schedule with additive outstanding obligation components. Legacy penalty fields remain unchanged; overdueBreakdown components are cumulative accruals, not remaining balances.', schema: {
+    type: 'object', additionalProperties: true, properties: { obligation: { $ref: getSchemaPath(BorrowerObligationDto) } },
+  } })
   @Roles(P2pRole.BORROWER)
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.service.getOfficialRepaymentSchedule(id, user.id);

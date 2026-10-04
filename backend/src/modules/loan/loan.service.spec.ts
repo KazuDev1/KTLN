@@ -1546,7 +1546,7 @@ describe('LoanService', () => {
     it('keeps the borrower-signed early settlement policy when admin settings change before later processing', async () => {
       const signedPolicy = { ...structuredClone(DEFAULT_EARLY_SETTLEMENT_POLICY), policyVersion: 4 };
       const changedAdminPolicy = { ...structuredClone(DEFAULT_EARLY_SETTLEMENT_POLICY), policyVersion: 5,
-        tiers: DEFAULT_EARLY_SETTLEMENT_POLICY.tiers.map((tier) => ({ ...tier, rate: 0.05 })) };
+        tiers: DEFAULT_EARLY_SETTLEMENT_POLICY.tiers.map((tier, index) => ({ ...tier, rate: [0, .01, .02, .04][index] })) };
       const signedAt = new Date('2026-02-03T04:05:06.000Z');
       contractModel.findOne.mockReturnValueOnce({ exec: jest.fn().mockResolvedValue({
         documentHash: 'application-contract-hash', previewFingerprint: 'MOCK_FINGERPRINT', signedAt,
@@ -3942,6 +3942,10 @@ describe('LoanService', () => {
       const quote = await service.getPayoffQuote(loanId, 'borrower-1');
 
       expect(quote.lateFees).toBe(1_482);
+      expect(quote.unclassifiedOverdueCharges).toBe(1_482);
+      expect(quote.overduePrincipalInterest).toBeNull();
+      expect(quote.lateInterestOnUnpaidInterest).toBeNull();
+      expect(quote.violationPenalty).toBeNull();
       expect(quote.totalPayoffAmount).toBe(1_001_482);
       expect(fineractService.getLoanForeclosureTemplate).toHaveBeenCalledWith(
         'core-loan-1',

@@ -79,7 +79,7 @@ export function getVietnameseStatus(status: string) {
     case 'DELINQUENT': return 'Chậm trả';
     case 'SERIOUS_DELINQUENT': return 'Quá hạn nghiêm trọng';
     case 'CRITICAL': return 'Quá hạn mức cao';
-    case 'DEFAULTED': return 'Nợ xấu';
+    case 'DEFAULTED': return 'Nợ xấu theo chính sách hệ thống';
     case 'REPAID':
     case 'SETTLED': return 'Đã tất toán';
     default: return status;

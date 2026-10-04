@@ -1,3 +1,18 @@
+/** Backend-authoritative outstanding components. null means historical/provider data cannot classify the charge. */
+export type ApiBorrowerObligation = {
+  normalInterest: number;
+  overduePrincipal: number | null;
+  unpaidDueInterest: number;
+  overduePrincipalInterest: number | null;
+  lateInterestOnUnpaidInterest: number | null;
+  violationPenalty: number | null;
+  unclassifiedOverdueCharges: number;
+  overdueChargeTotal: number;
+  totalOverdueObligation: number | null;
+  componentBasis: 'OUTSTANDING';
+  overdueComponentStatus: 'CLASSIFIED' | 'UNCLASSIFIED';
+};
+
 import { useCallback, useEffect, useState } from 'react';
 
 import { authenticatedRequest } from '@/services/api/authenticated-request';
@@ -233,7 +248,9 @@ export type ApiOfficialRepaymentSchedule = {
     penalties: number | null;
     total: number | null;
   };
+  obligation?: ApiBorrowerObligation;
   overdueBreakdown?: {
+    obligation?: ApiBorrowerObligation;
     overduePrincipalOutstanding: number;
     overdueInstallmentInterestOutstanding: number;
     overduePrincipalInterest: number;
@@ -263,6 +280,7 @@ export type ApiOfficialRepaymentSchedule = {
 };
 
 export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallment, 'dueDate'> & {
+  obligation?: ApiBorrowerObligation;
   dueDate: string | null;
   overdueDays?: number;
   overduePrincipalInterest?: number;
@@ -530,6 +548,16 @@ export type ApiLoan = {
   aiRiskLevel?: string | null;
   aiProbabilityOfDefault?: number | null;
   aiRecommendation?: string | null;
+  maturityDate?: string | null;
+  completion?: {
+    type: 'SCHEDULE_COMPLETED' | 'EARLY_SETTLEMENT' | 'MATURITY_FULL_PAYMENT' | 'UNKNOWN';
+    completedAt: string | null; paidInstallments: number; totalInstallments: number;
+    installmentsPaidBeforeSettlement: number | null; principalAtSettlement: number | null; earlySettlementFee: number | null;
+  };
+  repaymentHistory?: { installmentNumber: number; dueDate: string | null; actualPaidAt: string | null;
+    principalDue: number; principalPaid: number; interestDue: number; interestPaid: number;
+    overduePrincipalInterest: number | null; lateInterestOnUnpaidInterest: number | null;
+    totalPaid: number; paid: boolean; daysLate: number | null; status: string }[];
   aiAssessment?: ApiLoanAiAssessment | null;
   acceptedRepaymentPreview?: {
     totalPrincipal?: number;
@@ -553,6 +581,15 @@ export type ApiLoanDetail = Omit<
   ApiLoan,
   'aiRiskScore' | 'aiRiskLevel' | 'aiProbabilityOfDefault' | 'aiRecommendation'
 > & {
+  completion?: {
+    type: 'SCHEDULE_COMPLETED' | 'EARLY_SETTLEMENT' | 'MATURITY_FULL_PAYMENT' | 'UNKNOWN';
+    completedAt: string | null; paidInstallments: number; totalInstallments: number;
+    installmentsPaidBeforeSettlement: number | null; principalAtSettlement: number | null; earlySettlementFee: number | null;
+  };
+  repaymentHistory?: { installmentNumber: number; dueDate: string | null; actualPaidAt: string | null;
+    principalDue: number; principalPaid: number; interestDue: number; interestPaid: number;
+    overduePrincipalInterest: number | null; lateInterestOnUnpaidInterest: number | null;
+    totalPaid: number; paid: boolean; daysLate: number | null; status: string }[];
   aiAssessment?: ApiLoanAiAssessment | null;
 };
 
@@ -728,6 +765,13 @@ export type ApiPayment = {
 };
 
 export type ApiPayoffQuote = {
+  normalInterest?: number;
+  unpaidDueInterest?: number;
+  overduePrincipalInterest?: number | null;
+  lateInterestOnUnpaidInterest?: number | null;
+  violationPenalty?: number | null;
+  unclassifiedOverdueCharges?: number;
+  overdueComponentStatus?: 'CLASSIFIED' | 'UNCLASSIFIED';
   quoteId: string;
   borrowerId: string;
   dueUnpaidInterest: number;

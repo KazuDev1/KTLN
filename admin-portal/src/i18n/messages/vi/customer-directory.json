@@ -86,7 +86,7 @@
     "SETTLED": "Đã tất toán",
     "REJECTED": "Từ chối",
     "CANCELLED": "Đã hủy",
-    "DEFAULTED": "Nợ xấu",
+    "DEFAULTED": "Nợ xấu theo chính sách hệ thống",
     "DELINQUENT": "Quá hạn cần theo dõi",
     "SERIOUS_DELINQUENT": "Quá hạn nghiêm trọng",
     "CRITICAL": "Quá hạn rất nghiêm trọng"

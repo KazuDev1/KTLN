@@ -86,7 +86,7 @@
     "SETTLED": "Settled",
     "REJECTED": "Rejected",
     "CANCELLED": "Cancelled",
-    "DEFAULTED": "Defaulted",
+    "DEFAULTED": "Internal default",
     "DELINQUENT": "Delinquent",
     "SERIOUS_DELINQUENT": "Serious delinquent",
     "CRITICAL": "Critical"

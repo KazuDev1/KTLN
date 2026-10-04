@@ -44,12 +44,12 @@ export function EarlySettlementSection({ onDirtyChange }: { onDirtyChange: (dirt
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Không thể lưu chính sách."); }
     finally { setSaving(false); }
   };
-  return <SectionCard title="Chính sách tất toán sớm" description="Áp dụng cho khoản vay mới. Chính sách đã ký được lưu cùng khoản vay; thay đổi này không cập nhật hợp đồng cũ.">
+  return <SectionCard title="Chính sách phí trả nợ trước hạn" description="Áp dụng cho khoản vay mới. Chính sách đã ký được lưu cùng khoản vay; thay đổi này không cập nhật hợp đồng cũ.">
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!value ? <p>Đang tải chính sách…</p> : <div className="space-y-4">
       <label className="flex items-center gap-2"><input type="checkbox" checked={value.enabled} disabled={saving}
-        onChange={(event) => setValue({ ...value, enabled: event.target.checked })} />Bật phí tất toán sớm</label>
-      <p className="text-sm text-muted-foreground">Phí tính trên dư nợ gốc thực tế. Các khoảng gồm cận trên, không gồm cận dưới (riêng khoảng đầu gồm 0%).</p>
+        onChange={(event) => setValue({ ...value, enabled: event.target.checked })} />Bật phí trả nợ trước hạn</label>
+      <p className="text-sm text-muted-foreground">Phí tính trên dư nợ gốc còn lại tại ngày tất toán. Các khoảng gồm cận trên, không gồm cận dưới; tỷ lệ còn lại bằng 0% không thu phí.</p>
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th>Tỷ lệ còn lại từ (%)</th><th>Đến (%)</th><th>Tỷ lệ phí (%)</th></tr></thead>
         <tbody>{value.tiers.map((tier, index) => <tr key={index}>{(["minRatio", "maxRatio", "rate"] as const).map((field) =>
           <td key={field} className="p-2"><ViDecimalInput aria-label={`${field === 'rate' ? 'Tỷ lệ phí' : field === 'minRatio' ? 'Cận dưới' : 'Cận trên'} khoảng ${index + 1}`}
@@ -58,7 +58,7 @@ export function EarlySettlementSection({ onDirtyChange }: { onDirtyChange: (dirt
         onValueChange={(next) => setValue({ ...value, investorSharePercent: next ?? 0 })} disabled={saving} /></label>
       <label className="block">Phân bổ nền tảng (%)<ViDecimalInput value={value.platformSharePercent}
         onValueChange={(next) => setValue({ ...value, platformSharePercent: next ?? 0 })} disabled={saving} /></label>
-      <p className="text-sm text-muted-foreground">Tổng phân bổ phải bằng 100%. Từ ngày đáo hạn trở đi, phí tất toán sớm bằng 0.</p>
+      <p className="text-sm text-muted-foreground">Tổng phân bổ phải bằng 100%. Từ ngày đáo hạn trở đi, phí trả nợ trước hạn bằng 0.</p>
     </div>}
     {dirty && <SettingsSaveBar isSaving={saving} onSave={() => void save()} onDiscard={() => { setValue(saved); setError(null); }} />}
   </SectionCard>;

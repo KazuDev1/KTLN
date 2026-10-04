@@ -324,7 +324,7 @@ export function InvestmentDetailScreen() {
                     </AppText>
                     <AppText color="mutedForeground" style={styles.repaymentBreakdown}>
                       {t('ui.investor.principalShort', { amount: formatVnd(repayment.principalAmount, locale) })} · {t('ui.investor.interestShort', { amount: formatVnd(repayment.interestAmount, locale) })}
-                      {'\n'}Phí tất toán sớm được phân bổ: {formatVnd(repayment.earlySettlementFeeAmount ?? 0, locale)}
+                      {'\n'}Phí trả nợ trước hạn được phân bổ: {formatVnd(repayment.earlySettlementFeeAmount ?? 0, locale)}
                       {'\n'}Tổng nhận: {formatVnd(repayment.totalAmount, locale)}
                     </AppText>
                   </View>

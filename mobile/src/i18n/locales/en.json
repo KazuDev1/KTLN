@@ -1283,7 +1283,7 @@
         "DELINQUENT": "Delinquent",
         "SERIOUS_DELINQUENT": "Seriously delinquent",
         "CRITICAL": "Critical overdue",
-        "DEFAULTED": "Defaulted",
+        "DEFAULTED": "Internal default",
         "CANCELLED": "Cancelled",
         "REPAID": "Settled",
         "SETTLED": "Settled"
