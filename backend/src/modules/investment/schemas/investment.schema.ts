@@ -64,6 +64,24 @@ export class Investment extends PublicDocument {
   @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
   refundedAmount!: Types.Decimal128;
 
+  /** Principal sold to another investor; history and prior payments remain on this position. */
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  transferredPrincipal!: Types.Decimal128;
+
+  @Prop({ default: null, type: Date })
+  ownershipEffectiveAt!: Date | null;
+
+  /** Atomic guard preventing a position from being listed for two exits. */
+  @Prop({ default: null, index: true, type: String })
+  openExitRequestId!: string | null;
+
+  /** Non-null only for a new buyer position created by an investor transfer. */
+  @Prop({ default: null, type: String })
+  transferOriginId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  transferFromInvestmentId!: string | null;
+
   @Prop({ default: null, type: Date })
   refundedAt!: Date | null;
 
@@ -96,6 +114,12 @@ export class Investment extends PublicDocument {
 
   @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
   interestReceived!: Types.Decimal128;
+
+  @Prop({ default: '0', type: SchemaTypes.Decimal128 })
+  earlySettlementCompensationReceived!: Types.Decimal128;
+
+  @Prop({ type: [String], default: [] })
+  earlySettlementAppliedKeys!: string[];
 
   @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
   totalReceived!: Types.Decimal128;
@@ -142,3 +166,7 @@ export const InvestmentSchema = configureSchema(
   SchemaFactory.createForClass(Investment),
 );
 InvestmentSchema.index({ investorId: 1, status: 1, createdAt: -1 });
+InvestmentSchema.index(
+  { transferOriginId: 1 },
+  { name: 'unique_buyer_transfer_origin', unique: true, partialFilterExpression: { transferOriginId: { $type: 'string' } } },
+);

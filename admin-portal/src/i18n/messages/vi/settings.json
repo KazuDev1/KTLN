@@ -20,6 +20,7 @@
   "statusHealthy": "Khỏe mạnh",
   "statusWarning": "Cảnh báo",
   "navigation": {
+    "earlySettlement": "Chính sách tất toán sớm",
     "general": "Thông tin chung",
     "security": "Bảo mật",
     "authentication": "Xác thực",

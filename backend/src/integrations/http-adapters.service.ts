@@ -691,6 +691,18 @@ export class FineractHttpClient implements FineractClientApi {
     );
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
+      // A definitive provider balance rejection is safe to release; network or
+      // unknown failures still require reference reconciliation.
+      if (response.status === 403 || response.status === 400) {
+        try {
+          const body = JSON.parse(errorText) as { errors?: { userMessageGlobalisationCode?: string }[] };
+          if (body.errors?.some((error) => error.userMessageGlobalisationCode === 'error.msg.savingsaccount.transaction.insufficient.account.balance')) {
+            throw new AppException(ErrorCode.INSUFFICIENT_FUNDS);
+          }
+        } catch (error) {
+          if (error instanceof AppException) throw error;
+        }
+      }
       throw this.unavailable(
         `Không thể chuyển tiền trong Fineract${errorText ? `: ${errorText.slice(0, 300)}` : ''}`,
       );
@@ -1344,19 +1356,30 @@ export class FineractHttpClient implements FineractClientApi {
   async listLoanTransactions(
     loanId: string,
   ): Promise<FineractLoanTransaction[]> {
-    const response = await fetch(
-      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: await this.headers() },
-    );
-    if (!response.ok) {
-      throw this.unavailable('Cannot query Fineract loan transactions');
-    }
-    const data = (await response.json()) as
-      | FineractListResponse<FineractLoanTransaction>
-      | FineractLoanTransaction[];
-    return Array.isArray(data)
-      ? data
-      : data.pageItems ?? (data as { transactions?: FineractLoanTransaction[] }).transactions ?? [];
+    const items: FineractLoanTransaction[] = [];
+    let page = 0;
+    do {
+      const response = await fetch(
+        `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?tenantIdentifier=${encodeURIComponent(this.tenant())}&page=${page}`,
+        { headers: await this.headers() },
+      );
+      if (!response.ok) throw this.unavailable('Cannot query Fineract loan transactions');
+      const data = await response.json() as FineractLoanTransaction[] | {
+        pageItems?: FineractLoanTransaction[];
+        transactions?: FineractLoanTransaction[];
+        content?: FineractLoanTransaction[];
+        number?: number;
+        totalPages?: number;
+        last?: boolean;
+      };
+      if (Array.isArray(data)) return data;
+      items.push(...(data.content ?? data.pageItems ?? data.transactions ?? []));
+      if (!data.content || data.last === true || !Number.isSafeInteger(data.totalPages) ||
+        page + 1 >= data.totalPages!) return items;
+      // Fail closed if the provider ignores pagination rather than duplicating evidence.
+      if (data.number !== page) throw this.unavailable('Fineract transaction pagination mismatch');
+      page += 1;
+    } while (true);
   }
 
   async listLoanCharges(loanId: string): Promise<FineractLoanCharge[]> {

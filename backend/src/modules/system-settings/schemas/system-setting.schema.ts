@@ -21,6 +21,7 @@ export const SETTINGS_SECTIONS = [
   'overdue',
   'credit-score-limits',
   'platform-fee-policy',
+  'early-settlement-policy',
   'funding',
 ] as const;
 

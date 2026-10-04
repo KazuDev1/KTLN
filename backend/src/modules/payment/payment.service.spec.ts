@@ -97,4 +97,15 @@ describe('PaymentService repayment orchestration', () => {
       expect.objectContaining({ id: 'repayment-1' }),
     );
   });
+  it('recovers missing provider breakdown on the same completed repayment before allocation', async () => {
+    const state = setup({ id: 'repayment-1', userId: 'borrower-1', loanId: 'loan-1',
+      type: 'REPAYMENT', status: 'COMPLETED', installmentNumber: 2,
+      amount: toDecimal128(1200000), principalAmount: null, interestAmount: null });
+    const recovered = { id: 'repayment-1', principalAmount: toDecimal128(1000000), interestAmount: toDecimal128(200000) };
+    state.loanService.repayFineractLoan.mockResolvedValue(recovered);
+    await state.service.requestRepayment('borrower-1', input as any);
+    expect(state.loanService.repayFineractLoan).toHaveBeenCalledWith('loan-1', 'borrower-1', 1200000, input.idempotencyKey, 2);
+    expect(state.investorReturns.allocateForRepayment).toHaveBeenCalledWith(recovered);
+    expect(state.authService.verifySmartOtp).not.toHaveBeenCalled();
+  });
 });

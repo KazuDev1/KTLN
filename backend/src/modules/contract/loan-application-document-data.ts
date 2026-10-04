@@ -35,6 +35,7 @@ export type LoanApplicationDocumentData = {
     installmentCount: number;
   };
   repaymentSummary: {
+    earlySettlementPolicy?: import('@modules/loan/early-settlement.policy').EarlySettlementPolicy | null;
     principal: number;
     grossPrincipal?: number;
     netDisbursementAmount?: number;

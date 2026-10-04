@@ -21,6 +21,7 @@ import { DangerZoneSection } from "../sections/danger-zone-section";
 import { OverdueSection } from "../sections/overdue-section";
 import { CreditScoreLimitsSection } from "../sections/credit-score-limits-section";
 import { PlatformFeeSection } from "../sections/platform-fee-section";
+import { EarlySettlementSection } from "../sections/early-settlement-section";
 import { FundingSection } from "../sections/funding-section";
 import {
   Dialog,
@@ -76,6 +77,7 @@ export function SettingsLayout() {
   const handleOverdueDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("overdue", isDirty), [handleDirtyChange]);
   const handleCreditScoreLimitsDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("creditScoreLimits", isDirty), [handleDirtyChange]);
   const handlePlatformFeeDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("platformFee", isDirty), [handleDirtyChange]);
+  const handleEarlySettlementDirtyChange = useCallback((dirty: boolean) => handleDirtyChange("earlySettlement", dirty), [handleDirtyChange]);
   const handleFundingDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("funding", isDirty), [handleDirtyChange]);
 
   const handleSectionClick = (id: SectionId) => {
@@ -116,6 +118,8 @@ export function SettingsLayout() {
         return <CreditScoreLimitsSection onDirtyChange={handleCreditScoreLimitsDirtyChange} />;
       case "platformFee":
         return <PlatformFeeSection onDirtyChange={handlePlatformFeeDirtyChange} />;
+      case "earlySettlement":
+        return <EarlySettlementSection onDirtyChange={handleEarlySettlementDirtyChange} />;
       case "funding":
         return <FundingSection onDirtyChange={handleFundingDirtyChange} />;
       case "appearance":

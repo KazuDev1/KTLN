@@ -348,7 +348,7 @@ describe('AutoInvestService', () => {
         configVersion: 3,
         sourceSavingsAccountId: 'savings-1',
         ...changes,
-      }),
+      } as any),
     ).resolves.toBe(true);
   });
 
@@ -438,7 +438,7 @@ describe('AutoInvestService', () => {
   });
 
   it('allows reducing the budget below committed money and removes excess eligibility', async () => {
-    const current = currentConfig({
+    const current: any = currentConfig({
       activePrincipal: toDecimal128(8_000_000),
       configVersion: 3,
       eligibleAmount: toDecimal128(1_000_000),

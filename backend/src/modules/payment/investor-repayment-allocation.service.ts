@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { allocateEarlySettlementPool } from '@modules/loan/early-settlement.policy';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -15,11 +16,14 @@ import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { Payment } from './schemas/payment.schema';
 import { AutoInvestConfig } from '@modules/auto-invest/schemas/auto-invest-config.schema';
+import { outstandingOwnershipCents, outstandingOwnershipVnd } from '@modules/investment/investment-ownership';
+import { randomUUID } from 'crypto';
 
 type AllocationRow = {
   investment: Investment;
   principal: bigint;
   interest: bigint;
+  compensation?: bigint;
 };
 
 type RepaymentBreakdown = {
@@ -108,6 +112,38 @@ export class InvestorRepaymentAllocationService {
   async allocateForRepayment(
     repayment: Payment,
     onlyInvestmentId?: string,
+    heldLoanLockKey?: string,
+  ): Promise<Payment> {
+    if (repayment.type !== 'REPAYMENT' || repayment.status !== 'COMPLETED' ||
+      !repayment.loanId || repayment.allocationStatus === 'COMPLETED') return repayment;
+    if (heldLoanLockKey) {
+      const loan = await this.loans.findOne({ id: repayment.loanId, repaymentOperationKey: heldLoanLockKey }).exec();
+      if (!loan) throw new AppException(ErrorCode.REPAYMENT_IN_PROGRESS);
+      return this.allocateUnderLoanLock(repayment, onlyInvestmentId);
+    }
+    const lockKey = `INVESTOR_ALLOCATION:${repayment.id}:${randomUUID()}`;
+    const acquired = await this.loans.findOneAndUpdate({ id: repayment.loanId,
+      $or: [{ repaymentOperationKey: null }, { repaymentOperationKey: { $exists: false } },
+        { repaymentOperationKey: { $regex: `^INVESTOR_ALLOCATION:${repayment.id}:` },
+          repaymentOperationAt: { $lt: new Date(Date.now() - 120_000) } }] },
+    { $set: { repaymentOperationKey: lockKey, repaymentOperationAt: new Date() } }, { returnDocument: 'after' }).exec();
+    if (!acquired) throw new AppException(ErrorCode.REPAYMENT_IN_PROGRESS);
+    const heartbeat = setInterval(() => {
+      void this.loans.updateOne({ id: repayment.loanId, repaymentOperationKey: lockKey },
+        { $set: { repaymentOperationAt: new Date() } }).exec().catch(() => undefined);
+    }, 30_000);
+    heartbeat.unref?.();
+    try { return await this.allocateUnderLoanLock(repayment, onlyInvestmentId); }
+    finally {
+      clearInterval(heartbeat);
+      await this.loans.updateOne({ id: repayment.loanId, repaymentOperationKey: lockKey },
+        { $unset: { repaymentOperationKey: 1, repaymentOperationAt: 1 } }).exec();
+    }
+  }
+
+  private async allocateUnderLoanLock(
+    repayment: Payment,
+    onlyInvestmentId?: string,
   ): Promise<Payment> {
     if (
       repayment.type !== 'REPAYMENT' ||
@@ -119,6 +155,9 @@ export class InvestorRepaymentAllocationService {
     if (repayment.allocationStatus === 'COMPLETED') {
       return repayment;
     }
+    const persisted = await this.payments.findOne({ id: repayment.id }).exec();
+    if (persisted?.allocationStatus === 'COMPLETED') return persisted;
+    repayment.settlementAllocations = persisted?.settlementAllocations ?? repayment.settlementAllocations;
 
     const breakdown = this.readBreakdown(repayment);
     if (!breakdown || !repayment.fineractRepaymentTransactionId) {
@@ -143,16 +182,24 @@ export class InvestorRepaymentAllocationService {
     const investments = await this.investments
       .find({
         loanId: loan.id,
-        status: { $in: ['CONFIRMED', 'ACTIVE'] },
+        ...(repayment.settlementAllocations
+          ? { id: { $in: repayment.settlementAllocations.map((row) => row.investmentId) } }
+          : { status: { $in: ['CONFIRMED', 'ACTIVE'] } }),
       })
       .sort({ id: 1 })
       .exec();
     const eligible = investments.filter((investment) => {
-      const amount = this.vnd(investment.amount);
-      return amount !== null && amount > 0n;
+      if (repayment.settlementAllocations) {
+        const amount = this.vnd(investment.amount);
+        return amount !== null && amount > 0n;
+      }
+      const outstanding = outstandingOwnershipVnd(investment);
+      return outstanding !== null && outstanding > 0n;
     });
     const totalInvestment = eligible.reduce(
-      (total, investment) => total + this.vnd(investment.amount)!,
+      (total, investment) => total + (repayment.settlementAllocations
+        ? this.vnd(investment.amount)!
+        : outstandingOwnershipVnd(investment)!),
       0n,
     );
     if (totalInvestment <= 0n) {
@@ -168,28 +215,23 @@ export class InvestorRepaymentAllocationService {
       );
     }
 
-    const calculatedPrincipalShares = this.allocateByLargestRemainder(
-      breakdown.principal,
-      eligible,
-      totalInvestment,
-    );
-    const principalShares = this.limitPrincipalShares(
-      calculatedPrincipalShares,
-      eligible,
-      breakdown.principal,
-    );
+    const principalShares = repayment.settlementAllocations
+      ? new Map(repayment.settlementAllocations.map((row) => [row.investmentId, BigInt(row.principal)]))
+      : this.limitPrincipalShares(
+          this.allocateByLargestRemainder(breakdown.principal, eligible, totalInvestment),
+          eligible,
+          breakdown.principal,
+        );
     if (!principalShares) {
       return this.updateAllocationStatus(
         repayment.id,
         'RECONCILIATION_REQUIRED',
       );
     }
-    const interestShares = this.allocateByLargestRemainder(
-      breakdown.interest,
-      eligible,
-      totalInvestment,
-    );
-    const rows: AllocationRow[] = eligible
+    const interestShares = repayment.settlementAllocations
+      ? new Map(repayment.settlementAllocations.map((row) => [row.investmentId, BigInt(row.interest)]))
+      : this.allocateByLargestRemainder(breakdown.interest, eligible, totalInvestment);
+    let rows: AllocationRow[] = eligible
       .map((investment) => ({
         interest: interestShares.get(investment.id) ?? 0n,
         investment,
@@ -199,8 +241,68 @@ export class InvestorRepaymentAllocationService {
         (row) => !onlyInvestmentId || row.investment.id === onlyInvestmentId,
       );
 
+    if (repayment.repaymentMode === 'FULL_PAYOFF' && repayment.payoffQuoteId) {
+      if (!repayment.settlementAllocations) {
+        const owners = eligible.map((investment) => ({ id: investment.id,
+          outstanding: outstandingOwnershipVnd(investment) ?? -1n }));
+        if (owners.reduce((sum, owner) => sum + owner.outstanding, 0n) !== breakdown.principal || owners.some((owner) => owner.outstanding < 0n)) {
+          return this.updateAllocationStatus(repayment.id, 'RECONCILIATION_REQUIRED');
+        }
+        const compensation = allocateEarlySettlementPool(BigInt(repayment.payoffSnapshot?.investorEarlySettlementPool ?? 0), owners);
+        const proposed = await Promise.all(eligible.map(async (investment) => ({ investmentId: investment.id,
+          beneficiaryInvestorId: investment.investorId,
+          beneficiarySavingsAccountId: await this.snapshotBeneficiaryAccountId(investment),
+          allocationVersion: 1, createdAt: new Date().toISOString(),
+          principal: String(owners.find((owner) => owner.id === investment.id)!.outstanding),
+          interest: String(interestShares.get(investment.id) ?? 0n),
+          compensation: String(compensation.get(investment.id) ?? 0n) })));
+        await this.payments.updateOne({ id: repayment.id, settlementAllocations: null },
+          { $set: { settlementAllocations: proposed } }).exec();
+        const saved = await this.payments.findOne({ id: repayment.id }).exec();
+        repayment.settlementAllocations = saved?.settlementAllocations ?? null;
+      }
+      if (!repayment.settlementAllocations || repayment.settlementAllocations.length !== eligible.length) {
+        return this.updateAllocationStatus(repayment.id, 'RECONCILIATION_REQUIRED');
+      }
+      rows = repayment.settlementAllocations.map((row) => ({ investment: eligible.find((item) => item.id === row.investmentId)!,
+        principal: BigInt(row.principal), interest: BigInt(row.interest), compensation: BigInt(row.compensation) }));
+      for (const row of rows) {
+        principalShares.set(row.investment.id, row.principal);
+        interestShares.set(row.investment.id, row.interest);
+      }
+      rows = rows.filter((row) => !onlyInvestmentId || row.investment.id === onlyInvestmentId);
+    } else if (!repayment.settlementAllocations) {
+      // Freeze each installment's owner/principal/interest split before any
+      // external payouts. Retries must not recalculate weights after an earlier
+      // investor has already received principal.
+      const proposed = await Promise.all(eligible.map(async (investment) => ({
+        investmentId: investment.id,
+        beneficiaryInvestorId: investment.investorId,
+        beneficiarySavingsAccountId: await this.snapshotBeneficiaryAccountId(investment),
+        allocationVersion: 1, createdAt: new Date().toISOString(),
+        principal: String(principalShares.get(investment.id) ?? 0n),
+        interest: String(interestShares.get(investment.id) ?? 0n),
+        compensation: '0',
+      })));
+      await this.payments.updateOne(
+        { id: repayment.id, settlementAllocations: null },
+        { $set: { settlementAllocations: proposed } },
+      ).exec();
+      const saved = await this.payments.findOne({ id: repayment.id }).exec();
+      repayment.settlementAllocations = saved?.settlementAllocations ?? null;
+      if (!repayment.settlementAllocations || repayment.settlementAllocations.length !== eligible.length) {
+        return this.updateAllocationStatus(repayment.id, 'RECONCILIATION_REQUIRED');
+      }
+      rows = repayment.settlementAllocations.map((row) => ({
+        investment: eligible.find((item) => item.id === row.investmentId)!,
+        principal: BigInt(row.principal),
+        interest: BigInt(row.interest),
+        compensation: BigInt(row.compensation),
+      })).filter((row) => !onlyInvestmentId || row.investment.id === onlyInvestmentId);
+    }
+
     for (const row of rows) {
-      if (row.principal + row.interest === 0n) continue;
+      if (row.principal + row.interest + (row.compensation ?? 0n) === 0n) continue;
       try {
         await this.settleInvestorReturn(
           repayment,
@@ -208,6 +310,7 @@ export class InvestorRepaymentAllocationService {
           row.investment,
           row.principal,
           row.interest,
+          row.compensation ?? 0n,
         );
       } catch (error: unknown) {
         const movementStatus = await this.returnMovementStatus(
@@ -238,7 +341,8 @@ export class InvestorRepaymentAllocationService {
     const payoutRows = eligible.filter((investment) => {
       const principal = principalShares.get(investment.id) ?? 0n;
       const interest = interestShares.get(investment.id) ?? 0n;
-      return principal + interest > 0n;
+      const compensation = BigInt(repayment.settlementAllocations?.find((row) => row.investmentId === investment.id)?.compensation ?? 0);
+      return principal + interest + compensation > 0n;
     });
     const payoutPayments = payoutRows.length
       ? await this.payments
@@ -264,8 +368,20 @@ export class InvestorRepaymentAllocationService {
       else pending += 1;
     }
     const payoutRowCount = payoutRows.length;
+    let platformPending = false;
+    const platformShare = Number(repayment.payoffSnapshot?.platformEarlySettlementShare ?? 0);
+    if (platformShare > 0) {
+      try {
+        const platformKey = `EARLY_SETTLEMENT:${repayment.loanId}:${repayment.payoffQuoteId}:PLATFORM`;
+        await this.financialMovements.createPending({ amount: platformShare, currency: loan.currency ?? 'VND',
+          fromSavingsAccountId: this.fineract.getSettlementSavingsAccountId(), fromUserId: null,
+          toSavingsAccountId: this.fineract.getPlatformRevenueSavingsAccountId(), toUserId: null,
+          idempotencyKey: platformKey, loanId: loan.id, type: 'EARLY_SETTLEMENT_FEE' });
+        platformPending = !(await this.financialMovements.execute(platformKey)).completed;
+      } catch { platformPending = true; }
+    }
     const allocationStatus =
-      pending > 0
+      pending > 0 || platformPending
         ? 'RECONCILIATION_REQUIRED'
         : failed > 0
           ? completed > 0
@@ -302,7 +418,7 @@ export class InvestorRepaymentAllocationService {
   ): Map<string, bigint> {
     const shares = new Map<string, bigint>();
     const remainders = investments.map((investment) => {
-      const amount = this.vnd(investment.amount)!;
+      const amount = outstandingOwnershipVnd(investment)!;
       const numerator = total * amount;
       const base = numerator / denominator;
       shares.set(investment.id, base);
@@ -333,11 +449,8 @@ export class InvestorRepaymentAllocationService {
     const capacities = new Map<string, bigint>();
     let totalCapacity = 0n;
     for (const investment of investments) {
-      const invested = this.vnd(investment.amount);
-      const returned = this.vnd(investment.principalReturned) ?? 0n;
-      if (invested === null || returned < 0n || returned > invested)
-        return null;
-      const capacity = invested - returned;
+      const capacity = outstandingOwnershipVnd(investment);
+      if (capacity === null) return null;
       capacities.set(investment.id, capacity);
       totalCapacity += capacity;
     }
@@ -375,6 +488,7 @@ export class InvestorRepaymentAllocationService {
     investment: Investment,
     principal: bigint,
     interest: bigint,
+    compensation = 0n,
   ) {
     const fineractTransactionId = repayment.fineractRepaymentTransactionId!;
     const idempotencyKey = `repayment:${fineractTransactionId}:investment:${investment.id}`;
@@ -382,23 +496,36 @@ export class InvestorRepaymentAllocationService {
     if (payment?.status === 'COMPLETED') return payment;
     const payoutPrincipal = this.vnd(payment?.principalAmount) ?? principal;
     const payoutInterest = this.vnd(payment?.interestAmount) ?? interest;
-
-    const destination = await this.destinationAccount(investment, payment);
+    const payoutCompensation = payment ? this.vnd(payment.earlySettlementFeeAmount) ?? compensation : compensation;
+    const snapshot = repayment.settlementAllocations?.find((row) => row.investmentId === investment.id);
+    const beneficiaryId = payment?.userId ?? snapshot?.beneficiaryInvestorId ?? investment.investorId;
+    const beneficiaryAccountId = payment?.destinationInvestorSavingsAccountId ?? snapshot?.beneficiarySavingsAccountId;
+    if ((payment && payment.userId !== investment.investorId) ||
+      (snapshot?.beneficiaryInvestorId && snapshot.beneficiaryInvestorId !== beneficiaryId)) {
+      throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
+    }
+    const historical = Boolean(payment?.userId && payment.destinationInvestorSavingsAccountId) ||
+      Boolean(snapshot?.beneficiaryInvestorId && snapshot.beneficiarySavingsAccountId && snapshot.allocationVersion);
+    const destination = beneficiaryAccountId
+      ? await this.fineract.getSavingsAccount(beneficiaryAccountId)
+      : await this.destinationAccount(investment, payment);
     if (!destination)
       throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
-    const total = payoutPrincipal + payoutInterest;
+    const total = payoutPrincipal + payoutInterest + payoutCompensation;
     const currentInvestment = await this.investments
-      .findOne({ id: investment.id, status: { $in: ['CONFIRMED', 'ACTIVE'] } })
+      .findOne({ id: investment.id, investorId: beneficiaryId,
+        status: { $in: historical ? ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'] : repayment.payoffQuoteId ? ['CONFIRMED', 'ACTIVE', 'COMPLETED'] : ['CONFIRMED', 'ACTIVE'] } })
       .exec();
     if (!currentInvestment) {
       throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
     }
-    const currentPrincipal =
-      this.vnd(currentInvestment.principalReturned) ?? 0n;
+    const currentPrincipal = this.vnd(currentInvestment.principalReturned) ?? 0n;
     const investedPrincipal = this.vnd(currentInvestment.amount);
+    const currentOwnership = outstandingOwnershipVnd(currentInvestment);
     if (
       investedPrincipal === null ||
-      currentPrincipal + payoutPrincipal > investedPrincipal
+      currentOwnership === null ||
+      (!currentInvestment.earlySettlementAppliedKeys?.includes(idempotencyKey) && payoutPrincipal > currentOwnership)
     ) {
       throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
@@ -411,7 +538,7 @@ export class InvestorRepaymentAllocationService {
       investmentId: investment.id,
       loanId: loan.id,
       toSavingsAccountId: destination.id,
-      toUserId: investment.investorId,
+      toUserId: beneficiaryId,
       type: 'INVESTOR_RETURN',
     });
 
@@ -427,6 +554,7 @@ export class InvestorRepaymentAllocationService {
         financialMovementId: movement.id,
         idempotencyKey,
         interestAmount: toDecimal128(Number(payoutInterest)),
+        earlySettlementFeeAmount: toDecimal128(Number(payoutCompensation)),
         investmentId: investment.id,
         loanId: loan.id,
         penaltyAmount: toDecimal128(0),
@@ -436,7 +564,7 @@ export class InvestorRepaymentAllocationService {
           this.fineract.getSettlementSavingsAccountId(),
         status: 'PENDING' as const,
         type: 'INVESTOR_RETURN' as const,
-        userId: investment.investorId,
+        userId: beneficiaryId,
       };
       try {
         payment = await this.payments.create(paymentData);
@@ -476,11 +604,23 @@ export class InvestorRepaymentAllocationService {
         throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
       }
       if (currentPayment.status === 'COMPLETED') return currentPayment;
+      if (repayment.payoffQuoteId) {
+        await this.applyEarlySettlementAccounting(investment.id, idempotencyKey, payoutPrincipal, payoutInterest, payoutCompensation, session);
+        currentPayment.providerTransactionId = transfer.movement.providerReference ?? transfer.movement.fineractTransactionId ?? null;
+        currentPayment.financialMovementId = transfer.movement.id;
+        currentPayment.status = 'COMPLETED';
+        currentPayment.completedAt = currentPayment.completedAt ?? new Date();
+        currentPayment.allocationStatus = 'COMPLETED';
+        currentPayment.allocationCompletedAt = currentPayment.allocationCompletedAt ?? new Date();
+        await currentPayment.save({ session });
+        return currentPayment;
+      }
 
       const currentInvestment = await this.investments
         .findOne({
           id: investment.id,
-          status: { $in: ['CONFIRMED', 'ACTIVE'] },
+          investorId: beneficiaryId,
+          status: { $in: historical ? ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'] : ['CONFIRMED', 'ACTIVE'] },
         })
         .session(session)
         .exec();
@@ -492,7 +632,8 @@ export class InvestorRepaymentAllocationService {
         this.vnd(currentInvestment.principalReturned) ?? 0n;
       const investedPrincipal = this.vnd(currentInvestment.amount) ?? 0n;
       const nextPrincipal = previousPrincipal + payoutPrincipal;
-      if (nextPrincipal > investedPrincipal) {
+      const maxPrincipal = investedPrincipal - (this.vnd(currentInvestment.refundedAmount) ?? 0n) - (this.vnd(currentInvestment.transferredPrincipal) ?? 0n);
+      if (nextPrincipal > maxPrincipal) {
         throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
       }
       const previousInterest =
@@ -503,11 +644,13 @@ export class InvestorRepaymentAllocationService {
         Number(previousInterest + payoutInterest),
       );
       currentInvestment.totalReceived = toDecimal128(
-        Number(previousTotal + payoutPrincipal + payoutInterest),
+        Number(previousTotal + payoutPrincipal + payoutInterest + payoutCompensation),
       );
+      currentInvestment.earlySettlementCompensationReceived = toDecimal128(Number(
+        (this.vnd(currentInvestment.earlySettlementCompensationReceived) ?? 0n) + payoutCompensation));
       if (
         ['REPAID', 'SETTLED'].includes(loan.status) &&
-        nextPrincipal >= investedPrincipal
+        nextPrincipal >= maxPrincipal
       ) {
         currentInvestment.status = 'COMPLETED';
       }
@@ -529,7 +672,7 @@ export class InvestorRepaymentAllocationService {
             // mandate versions remain audit evidence, not runtime policy.
             autoReinvest: config.autoReinvest,
             eligibleAmount,
-            interestReturned: payoutInterest,
+            interestReturned: payoutInterest + payoutCompensation,
             principalReturned: payoutPrincipal,
             reservedAmount,
             totalBudget,
@@ -553,6 +696,63 @@ export class InvestorRepaymentAllocationService {
       await currentPayment.save({ session });
       return currentPayment;
     });
+  }
+
+  /** Atomic accounting markers also protect development Mongo without transactions. */
+  private async applyEarlySettlementAccounting(
+    investmentId: string, key: string, principal: bigint, interest: bigint, compensation: bigint,
+    session: import('mongoose').ClientSession,
+  ) {
+    const investment = await this.investments.findOne({ id: investmentId }).session(session).exec();
+    if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
+    if (!investment.earlySettlementAppliedKeys?.includes(key)) {
+      const previous = this.vnd(investment.principalReturned) ?? 0n;
+      const outstanding = outstandingOwnershipCents(investment);
+      if (outstanding < BigInt(principal) * 100n || !['ACTIVE', 'CONFIRMED'].includes(investment.status)) {
+        throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
+      }
+      const result = await this.investments.updateOne({ id: investmentId,
+        principalReturned: investment.principalReturned, earlySettlementAppliedKeys: { $ne: key } }, {
+        $set: { principalReturned: toDecimal128(Number(previous + principal)),
+          interestReceived: toDecimal128(Number((this.vnd(investment.interestReceived) ?? 0n) + interest)),
+          earlySettlementCompensationReceived: toDecimal128(Number((this.vnd(investment.earlySettlementCompensationReceived) ?? 0n) + compensation)),
+          totalReceived: toDecimal128(Number((this.vnd(investment.totalReceived) ?? 0n) + principal + interest + compensation)),
+          status: outstanding === BigInt(principal) * 100n ? 'COMPLETED' : investment.status },
+        $addToSet: { earlySettlementAppliedKeys: key },
+      }, { session }).exec();
+      if (!result.modifiedCount) {
+        const concurrent = await this.investments.findOne({ id: investmentId }).session(session).exec();
+        if (!concurrent?.earlySettlementAppliedKeys?.includes(key)) {
+          throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
+        }
+      }
+    }
+    if (investment.autoInvestConfigId && this.autoInvestConfigs) {
+      const config = await this.autoInvestConfigs.findOne({ id: investment.autoInvestConfigId }).session(session).exec();
+      if (config && !config.earlySettlementAppliedKeys?.includes(key)) {
+        const next = calculateAutoInvestRepaymentCounters({ activePrincipal: this.vnd(config.activePrincipal) ?? 0n,
+          autoReinvest: config.autoReinvest, eligibleAmount: this.vnd(config.eligibleAmount) ?? 0n,
+          interestReturned: interest + compensation, principalReturned: principal,
+          reservedAmount: this.vnd(config.reservedAmount) ?? 0n, totalBudget: this.vnd(config.totalBudget) ?? 0n });
+        const result = await this.autoInvestConfigs.updateOne({ id: config.id, activePrincipal: config.activePrincipal,
+          eligibleAmount: config.eligibleAmount, reservedAmount: config.reservedAmount, totalBudget: config.totalBudget,
+          autoReinvest: config.autoReinvest, earlySettlementAppliedKeys: { $ne: key } }, {
+          $set: { activePrincipal: toDecimal128(Number(next.activePrincipal)), eligibleAmount: toDecimal128(Number(next.eligibleAmount)) },
+          $addToSet: { earlySettlementAppliedKeys: key },
+        }, { session }).exec();
+        if (!result.modifiedCount) {
+          const concurrent = await this.autoInvestConfigs.findOne({ id: config.id }).session(session).exec();
+          if (!concurrent?.earlySettlementAppliedKeys?.includes(key)) throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
+        }
+      }
+    }
+  }
+
+  private async snapshotBeneficiaryAccountId(investment: Investment) {
+    if (investment.sourceSavingsAccountId) return investment.sourceSavingsAccountId;
+    const account = await this.banking.getDefaultBankAccount(investment.investorId);
+    if (!account?.id) throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    return account.id;
   }
 
   private async destinationAccount(
@@ -593,7 +793,7 @@ export class InvestorRepaymentAllocationService {
       investment.id;
     await this.payments
       .updateOne(
-        { idempotencyKey },
+        { idempotencyKey, status: { $ne: 'COMPLETED' } },
         {
           $set: {
             allocationStatus:
@@ -612,7 +812,7 @@ export class InvestorRepaymentAllocationService {
     const completed = status === 'COMPLETED' ? new Date() : null;
     await this.payments
       .updateOne(
-        { id: paymentId },
+        { id: paymentId, ...(status === 'COMPLETED' ? {} : { allocationStatus: { $ne: 'COMPLETED' } }) },
         {
           $set: {
             allocationCompletedAt: completed,

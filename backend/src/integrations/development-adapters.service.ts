@@ -386,8 +386,9 @@ export class DevelopmentFineractClient implements FineractClientApi {
     const existing = this.transfers.get(input.externalReference);
     if (existing) return existing;
 
-    const from = await this.getSavingsAccount(input.fromSavingsAccountId);
-    const to = await this.getSavingsAccount(input.toSavingsAccountId);
+    // Read/check/write without an await boundary: DEV mirrors an atomic provider debit.
+    const from = [...this.savingsAccounts.values()].find(account => account.id === input.fromSavingsAccountId);
+    const to = [...this.savingsAccounts.values()].find(account => account.id === input.toSavingsAccountId);
     if (!from || !to) {
       throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
     }

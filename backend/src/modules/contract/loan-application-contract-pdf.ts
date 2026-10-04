@@ -1452,6 +1452,12 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     `Ph\u00ed n\u1ec1n t\u1ea3ng: ${money(data.repaymentSummary.platformFee, currency)}; thu m\u1ed9t l\u1ea7n t\u1ea1i th\u1eddi \u0111i\u1ec3m gi\u1ea3i ng\u00e2n. S\u1ed1 ti\u1ec1n B\u00ean B th\u1ef1c nh\u1eadn sau khi kh\u1ea5u tr\u1eeb ph\u00ed l\u00e0 ${money(data.repaymentSummary.netDisbursementAmount ?? (data.repaymentSummary.principal - data.repaymentSummary.platformFee), currency)}.`,
   );
 
+  const earlyPolicy = data.repaymentSummary.earlySettlementPolicy;
+  if (earlyPolicy) {
+    const tiers = earlyPolicy.tiers.map((tier) =>
+      `${tier.minRatio === 0 ? '0' : '>' + (tier.minRatio * 100)}–${tier.maxRatio * 100}%: ${tier.rate * 100}%`).join('; ');
+    layout.subClause('3.6', `Bên B có quyền tất toán trước hạn. Phí tất toán sớm bằng dư nợ gốc thực tế nhân tỷ lệ phí theo thời hạn còn lại / tổng thời hạn (tính theo ngày). Chính sách phiên bản ${earlyPolicy.policyVersion}: ${earlyPolicy.enabled ? tiers : 'không thu phí'}. Ngày tất toán từ ngày đáo hạn trở đi không thu phí tất toán sớm. Phí được phân bổ ${earlyPolicy.investorSharePercent}% cho nhà đầu tư và ${earlyPolicy.platformSharePercent}% cho nền tảng. Lãi đến hạn chưa thanh toán và lãi phát sinh chưa đến hạn được thanh toán theo số liệu Core Banking, không cộng lặp; phí phạt nếu có là khoản riêng. Chính sách đã ký không thay đổi khi cấu hình quản trị thay đổi.`);
+  }
   layout.clause(4, 'TH\u1eceA THU\u1eacN C\u1ee6A C\u00c1C B\u00caN');
   layout.subClause(
     '4.1',

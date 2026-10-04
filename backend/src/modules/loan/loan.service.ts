@@ -22,6 +22,7 @@ import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { BorrowingCapacityService } from './borrowing-capacity.service';
 import { LoanProductResponse } from './dto/loan-product.dto';
 import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
+import { DEFAULT_EARLY_SETTLEMENT_POLICY, quoteEarlySettlementFee, type EarlySettlementPolicy } from './early-settlement.policy';
 import * as crypto from 'crypto';
 import { User } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
@@ -835,6 +836,7 @@ export class LoanService {
       termsSnapshottedAt: null,
       acceptedPlatformFee: toDecimal128(preview.platformFee, 4),
       platformFeePolicyVersion: preview.platformFeeSnapshot.policyVersion,
+      earlySettlementPolicySnapshot: { ...preview.earlySettlementPolicy, snapshotAt: new Date().toISOString() },
       platformFeeTierId: preview.platformFeeSnapshot.tierId,
       platformFeePercentage: toDecimal128(
         preview.platformFeeSnapshot.percentageRate,
@@ -1199,6 +1201,7 @@ export class LoanService {
       client,
       String(loan.id),
       acceptedFeeSnapshot,
+      signedTerms.earlySettlementPolicy ?? null,
     );
     expectedNumberOfRepayments = acceptedPreview.numberOfRepayments;
     const currentFingerprint = acceptedPreview.previewFingerprint;
@@ -1236,6 +1239,9 @@ export class LoanService {
           productRepaymentEvery: product.repaymentEvery,
           productRepaymentFrequencyType: product.repaymentFrequencyType.code,
           acceptedPlatformFee: toDecimal128(acceptedFeeSnapshot.platformFee, 4),
+          earlySettlementPolicySnapshot: signedTerms.earlySettlementPolicy
+            ? { ...signedTerms.earlySettlementPolicy, snapshotAt: signedApplicationContract.signedAt?.toISOString?.() ?? new Date().toISOString() }
+            : null,
           platformFeePolicyVersion: acceptedFeeSnapshot.policyVersion,
           platformFeeTierId: acceptedFeeSnapshot.tierId,
           platformFeePercentage: toDecimal128(acceptedFeeSnapshot.percentageRate, 8),
@@ -2480,8 +2486,14 @@ export class LoanService {
     client: FineractClient,
     draftId: string | null,
     feeOverride?: PlatformFeeSnapshot,
+    earlyPolicyOverride?: EarlySettlementPolicy | null,
   ): Promise<RepaymentPreviewResponse> {
     const principal = Number(loan.amount.toString());
+    const earlySettlementPolicy = earlyPolicyOverride !== undefined ? earlyPolicyOverride ?? undefined : loan.earlySettlementPolicySnapshot ??
+      (loan.acceptedRepaymentPreview?.earlySettlementPolicy as EarlySettlementPolicy | undefined) ??
+      (this.systemSettings?.getSection
+        ? (await this.systemSettings.getSection('early-settlement-policy')).value as unknown as EarlySettlementPolicy
+        : DEFAULT_EARLY_SETTLEMENT_POLICY);
     const platformFeeSnapshot =
       feeOverride ??
       snapshotFromRecord(loan.acceptedRepaymentPreview, principal) ??
@@ -2554,6 +2566,7 @@ export class LoanService {
         totalInterest,
         platformFee,
         platformFeeSnapshot,
+        earlySettlementPolicy,
         netDisbursementAmount: platformFeeSnapshot.netDisbursementAmount,
         otherScheduleFees,
         totalFees,
@@ -2591,6 +2604,7 @@ export class LoanService {
       grossPrincipal: principal,
       netDisbursementAmount: platformFeeSnapshot.netDisbursementAmount,
       platformFeeSnapshot,
+      earlySettlementPolicy,
       platformFeeBreakdown: {
         policyVersion: platformFeeSnapshot.policyVersion,
         tierId: platformFeeSnapshot.tierId,
@@ -5091,6 +5105,9 @@ export class LoanService {
     await this.syncLoanServicing(loanId, { recalculateDebt: false });
     const loan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.repaymentStatus === 'DEFAULTED' || loan.defaultedAt) {
+      throw new AppException(ErrorCode.EARLY_SETTLEMENT_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
+    }
     if (!['ACTIVE', 'OVERDUE'].includes(loan.status)) {
       throw new AppException(ErrorCode.PAYOFF_NOT_AVAILABLE);
     }
@@ -5164,8 +5181,37 @@ export class LoanService {
           total + Math.max(0, period.interestDue - period.interestPaid),
         0,
       );
-    const overdueInterest = Math.min(interestPortion, overdueInterestFromSchedule);
+    if (overdueInterestFromSchedule > interestPortion) {
+      throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE, {
+        message: 'Fineract foreclosure interest is less than unpaid interest due at the payoff cutoff',
+      });
+    }
+    const overdueInterest = overdueInterestFromSchedule;
+    const providerDate = (value: unknown): Date | null => {
+      if (Array.isArray(value) && value.length >= 3) return new Date(Date.UTC(Number(value[0]), Number(value[1]) - 1, Number(value[2])));
+      if (value instanceof Date) return value;
+      if (typeof value === 'string') return this.parsePayoffDate(value.slice(0, 10)) ?? this.parsePayoffDate(value);
+      return null;
+    };
+    const periods = coreLoan.repaymentSchedule?.periods ?? [];
+    const fee = quoteEarlySettlementFee(outstandingPrincipal,
+      providerDate(coreLoan.timeline?.actualDisbursementDate) ?? loan.actualDisbursementDate,
+      providerDate(coreLoan.timeline?.expectedMaturityDate ?? coreLoan.timeline?.maturityDate) ??
+        providerDate(periods[periods.length - 1]?.dueDate), cutoff, loan.earlySettlementPolicySnapshot);
+    if (!Number.isSafeInteger(totalPayoffAmount + fee.earlySettlementFee)) throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE);
     return {
+      ...fee,
+      borrowerId,
+      cutoffAt: cutoff.toISOString(),
+      dueUnpaidInterest: overdueInterest,
+      accruedNotDueInterest: interestPortion - overdueInterest,
+      totalInterest: interestPortion,
+      penaltyFee: lateFees,
+      credits: 0,
+      providerPayoffAmount: totalPayoffAmount,
+      totalPayoff: totalPayoffAmount + fee.earlySettlementFee,
+      status: 'READY' as const,
+      source: { interest: 'FINERACT_FORECLOSURE', dueInterest: 'FINERACT_REPAYMENT_SCHEDULE', scheduleDueInterest: overdueInterestFromSchedule },
       accruedInterest: interestPortion - overdueInterest,
       currency: loan.currency ?? 'VND',
       lateFees,
@@ -5173,7 +5219,7 @@ export class LoanService {
       otherFees,
       outstandingPrincipal,
       overdueInterest,
-      totalPayoffAmount,
+      totalPayoffAmount: totalPayoffAmount + fee.earlySettlementFee,
       transactionDate: effectiveDate,
     };
   }
@@ -5575,6 +5621,8 @@ export class LoanService {
     options: {
       mode?: 'INSTALLMENT' | 'FULL_PAYOFF';
       transactionDate?: string;
+      quoteId?: string;
+      settlement?: Record<string, any> | null;
     } = {},
   ) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
@@ -5640,8 +5688,12 @@ export class LoanService {
       if (quote.totalPayoffAmount !== amount) {
         throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
       }
+      if (quote.earlySettlementFee > 0 && (!options.quoteId || options.settlement?.earlySettlementFee !== quote.earlySettlementFee)) {
+        throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+      }
     }
     if (payment) {
+      if (repaymentMode === 'FULL_PAYOFF' && payment.repaymentRefunded) throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
       if (payment.status === 'COMPLETED') {
         await this.recoverRepaymentBreakdown(payment, loan.fineractLoanId);
         return payment;
@@ -5650,6 +5702,9 @@ export class LoanService {
       try {
         payment = (await this.payments.create({
           allocationStatus: null,
+          payoffQuoteId: options.quoteId ?? null,
+          payoffSnapshot: options.settlement ?? null,
+          earlySettlementFeeAmount: toDecimal128(options.settlement?.earlySettlementFee ?? 0, 0),
           amount: toDecimal128(amount),
           clientIdempotencyKey,
           externalReference: idempotencyKey,
@@ -5685,6 +5740,8 @@ export class LoanService {
       }
     }
 
+    const providerAmount = amount - Number(payment.earlySettlementFeeAmount?.toString() ?? 0);
+
     if (payment.status !== 'PROCESSING') {
       payment.status = 'PROCESSING';
       await payment.save();
@@ -5694,7 +5751,10 @@ export class LoanService {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
 
-    const source = await this.banking.getDefaultBankAccount(borrowerId);
+    const source = repaymentMode === 'FULL_PAYOFF' && payment.sourceSavingsAccountId
+      ? await this.fineract.getSavingsAccount(payment.sourceSavingsAccountId)
+          .then((account) => account ? { ...account, currency: account.currencyCode } : null)
+      : await this.banking.getDefaultBankAccount(borrowerId);
     if (!source) {
       payment.status = 'FAILED';
       payment.allocationStatus = 'FAILED';
@@ -5751,8 +5811,15 @@ export class LoanService {
         loan.fineractLoanId,
         idempotencyKey,
       );
-      repaymentResult = existingCoreTransaction.transaction;
+      repaymentResult = existingCoreTransaction.transaction ?? payment.providerSettlementEvidence;
       if (!repaymentResult) {
+        if (repaymentMode === 'FULL_PAYOFF' && payment.providerSubmissionStartedAt) {
+          throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
+        }
+        if (repaymentMode === 'FULL_PAYOFF') {
+          payment.providerSubmissionStartedAt = new Date();
+          await payment.save();
+        }
         repaymentResult =
           repaymentMode === 'FULL_PAYOFF'
             ? await this.fineract.forecloseLoan(loan.fineractLoanId, {
@@ -5766,6 +5833,10 @@ export class LoanService {
               });
       }
 
+      if (repaymentMode === 'FULL_PAYOFF') {
+        payment.providerSettlementEvidence = repaymentResult;
+        await payment.save();
+      }
       const resolved = await this.resolveRepaymentTransaction(
         loan.fineractLoanId,
         idempotencyKey,
@@ -5774,7 +5845,7 @@ export class LoanService {
       const breakdown = this.extractRepaymentBreakdown(resolved.transaction);
       if (
         !breakdown ||
-        (repaymentMode === 'FULL_PAYOFF' && breakdown.amount !== amount)
+        (repaymentMode === 'FULL_PAYOFF' && breakdown.amount !== providerAmount)
       ) {
         payment.status = 'COMPLETED';
         payment.completedAt = payment.completedAt ?? new Date();
@@ -5822,7 +5893,7 @@ export class LoanService {
         const breakdown = this.extractRepaymentBreakdown(reconciled.transaction);
         if (
           breakdown &&
-          (repaymentMode !== 'FULL_PAYOFF' || breakdown.amount === amount)
+          (repaymentMode !== 'FULL_PAYOFF' || breakdown.amount === providerAmount)
         ) {
           payment.status = 'COMPLETED';
           payment.completedAt = payment.completedAt ?? new Date();
@@ -5860,6 +5931,12 @@ export class LoanService {
         );
       }
 
+      if (repaymentMode === 'FULL_PAYOFF' && payment.providerSubmissionStartedAt) {
+        payment.status = 'PROCESSING';
+        payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+        await payment.save();
+        throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
+      }
       const compensated = await this.compensateBorrowerRepayment(
         loan.id,
         borrowerId,
@@ -5878,6 +5955,7 @@ export class LoanService {
         );
       }
       payment.status = 'FAILED';
+      if (repaymentMode === 'FULL_PAYOFF') payment.repaymentRefunded = true;
       payment.allocationStatus = 'FAILED';
       await payment.save();
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
@@ -5991,12 +6069,12 @@ export class LoanService {
       'principalPaid',
       'principalAmount',
     ]);
-    const interest = this.integerTransactionField(transaction, [
+    let interest = this.integerTransactionField(transaction, [
       'interestPortion',
       'interestPaid',
       'interestAmount',
     ]);
-    if (principal === null || interest === null) return null;
+    if (principal === null) return null;
     const fee =
       this.integerTransactionField(transaction, [
         'feeChargesPortion',
@@ -6015,8 +6093,12 @@ export class LoanService {
         'transactionAmount',
       ]) ??
       Number(transaction?.changes?.transactionAmount);
+    // Fineract omits a zero interestPortion on principal-only repayments.
+    // Infer zero only when the explicit amount reconciles with every other portion.
+    if (interest === null && amount === principal + fee + penalty) interest = 0;
     if (
       !Number.isSafeInteger(amount) ||
+      interest === null ||
       amount !== principal + interest + fee + penalty
     ) {
       return null;
@@ -6050,7 +6132,8 @@ export class LoanService {
       null,
     );
     const breakdown = this.extractRepaymentBreakdown(resolved.transaction);
-    if (!breakdown) {
+    if (!breakdown || (payment.repaymentMode === 'FULL_PAYOFF' && breakdown.amount !==
+      decimalToSafeNumber(payment.amount) - decimalToSafeNumber(payment.earlySettlementFeeAmount ?? 0))) {
       payment.allocationStatus = 'RECONCILIATION_REQUIRED';
       await this.payments
         .updateOne(

@@ -13,7 +13,7 @@
     "error": "Could not load investments. Please try again.",
     "empty": "No investments match the current filters.",
     "kpis": {
-      "committedAmount": "Committed capital",
+      "committedAmount": "Historical primary committed capital",
       "activeLoanCount": "Loans receiving funds",
       "total": "Matching investments"
     },

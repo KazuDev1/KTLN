@@ -2,7 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage } from 'mongoose';
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHmac, timingSafeEqual, randomUUID } from 'crypto';
 import { decimalToSafeNumber } from '@common/utils/decimal.util';
 import { Payment } from './schemas/payment.schema';
 import { Loan } from '../loan/schemas/loan.schema';
@@ -21,7 +21,11 @@ import { AuthService } from '@modules/auth/auth.service';
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+export const PAYOFF_QUOTE_TTL_MS = 2 * 60_000;
+
 type PayoffQuotePayload = {
+  quoteId?: string;
+  settlement?: Awaited<ReturnType<LoanService['getPayoffQuote']>>;
   accruedInterest: number;
   borrowerId: string;
   currency: string;
@@ -33,7 +37,7 @@ type PayoffQuotePayload = {
   overdueInterest: number;
   totalPayoffAmount: number;
   transactionDate: string;
-  version: 1;
+  version: 1 | 2;
 };
 
 type PayoffRequest = {
@@ -247,6 +251,18 @@ export class PaymentService {
         throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
       }
       if (existing.status === 'COMPLETED') {
+        if (existing.principalAmount === null || existing.interestAmount === null) {
+          // Money may already be posted while the provider breakdown was unavailable.
+          // Recover the original durable repayment; never submit a new debit.
+          const recovered = await this.loanService.repayFineractLoan(
+            loan.id,
+            userId,
+            decimalToSafeNumber(existing.amount),
+            input.idempotencyKey,
+            existing.installmentNumber ?? input.installmentNumber,
+          );
+          return this.investorReturns.allocateForRepayment(recovered);
+        }
         return this.investorReturns.allocateForRepayment(existing);
       }
 
@@ -262,7 +278,7 @@ export class PaymentService {
           input.idempotencyKey,
           existing.installmentNumber ?? input.installmentNumber,
         );
-        return this.investorReturns.allocateForRepayment(payment);
+        return this.investorReturns.allocateForRepayment(payment, undefined, input.idempotencyKey);
       });
     }
 
@@ -292,14 +308,14 @@ export class PaymentService {
         input.idempotencyKey,
         input.installmentNumber,
       );
-      return this.investorReturns.allocateForRepayment(payment);
+      return this.investorReturns.allocateForRepayment(payment, undefined, input.idempotencyKey);
     });
   }
 
   async getPayoffQuote(userId: string, loanId: string) {
     const quote = await this.loanService.getPayoffQuote(loanId, userId);
     const calculatedAt = new Date();
-    const validUntil = new Date(calculatedAt.getTime() + 2 * 60_000);
+    const validUntil = new Date(calculatedAt.getTime() + PAYOFF_QUOTE_TTL_MS);
     const payload: PayoffQuotePayload = {
       accruedInterest: quote.accruedInterest,
       borrowerId: userId,
@@ -312,9 +328,14 @@ export class PaymentService {
       overdueInterest: quote.overdueInterest,
       totalPayoffAmount: quote.totalPayoffAmount,
       transactionDate: quote.transactionDate,
-      version: 1,
+      version: 2,
+      quoteId: randomUUID(),
+      settlement: quote,
     };
     return {
+      ...quote,
+      quoteId: payload.quoteId,
+      expiresAt: validUntil.toISOString(),
       accruedInterest: payload.accruedInterest,
       calculatedAt: calculatedAt.toISOString(),
       currency: payload.currency,
@@ -333,20 +354,37 @@ export class PaymentService {
     const loan = await this.loans.findOne({ borrowerId: userId, id: loanId }).exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
-    const existing = await this.payments
-      .findOne({ clientIdempotencyKey: input.idempotencyKey })
-      .exec();
+    // Authenticate the signed quote even on retries; only its expiry may be ignored
+    // when the same durable settlement already exists.
+    const signedToken = this.verifyPayoffQuote(input.quoteToken, userId, loan.id, true);
+    const canonicalKey = signedToken.quoteId
+      ? `EARLY_SETTLEMENT:${loan.id}:${signedToken.quoteId}` : input.idempotencyKey;
+    const existing = await this.payments.findOne({ clientIdempotencyKey: canonicalKey }).exec();
+    let needsQuoteValidation = !existing;
     if (existing) {
       this.assertPayoffIntent(existing, userId, loan.id);
       if (existing.status === 'COMPLETED') {
+        await this.authService.verifyTransactionPin(userId, input.transactionPin);
+        await this.authService.verifySmartOtp(userId, { otp: input.smartOtp });
+        await this.loanService.repayFineractLoan(loan.id, userId, decimalToSafeNumber(existing.amount), canonicalKey,
+          undefined, { mode: 'FULL_PAYOFF', transactionDate: existing.payoffTransactionDate ?? undefined });
         const allocated = await this.investorReturns.allocateForRepayment(existing);
         return this.payoffResult(loan.id, allocated);
       }
+      // A failed attempt with no completed borrower debit must still revalidate
+      // its original quote. Recovery may ignore expiry only after money moved.
+      if (!existing.providerSubmissionStartedAt) {
+        const movement = existing.financialMovementId
+          ? await this.movements.findOne({ id: existing.financialMovementId }).exec() : null;
+        if (movement?.status !== 'COMPLETED') {
+          needsQuoteValidation = true;
+          const valid = this.verifyPayoffQuote(input.quoteToken, userId, loan.id);
+          const latest = await this.loanService.getPayoffQuote(loan.id, userId, valid.transactionDate);
+          if (!this.samePayoffAmount(valid, latest)) throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+        }
+      }
     }
-
-    const token = existing
-      ? null
-      : this.verifyPayoffQuote(input.quoteToken, userId, loan.id);
+    const token = needsQuoteValidation ? this.verifyPayoffQuote(input.quoteToken, userId, loan.id) : null;
     if (token) {
       const latestQuote = await this.loanService.getPayoffQuote(
         loan.id,
@@ -361,16 +399,21 @@ export class PaymentService {
     await this.authService.verifyTransactionPin(userId, input.transactionPin);
     await this.authService.verifySmartOtp(userId, { otp: input.smartOtp });
 
-    return this.withRepaymentLock(loan.id, userId, input.idempotencyKey, async () => {
+    return this.withRepaymentLock(loan.id, userId, canonicalKey, async () => {
       let amount: number;
       let transactionDate: string;
       if (existing) {
+        if (token) {
+          const latest = await this.loanService.getPayoffQuote(loan.id, userId, token.transactionDate);
+          if (!this.samePayoffAmount(token, latest)) throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+        }
         amount = decimalToSafeNumber(existing.amount);
         transactionDate = existing.payoffTransactionDate ?? '';
         if (!transactionDate) {
           throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
         }
       } else if (token) {
+        if (token.expiresAt <= Date.now()) throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
         const latestQuote = await this.loanService.getPayoffQuote(
           loan.id,
           userId,
@@ -385,23 +428,26 @@ export class PaymentService {
         throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
       }
 
+      if (token && token.expiresAt <= Date.now()) throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
       const payment = await this.loanService.repayFineractLoan(
         loan.id,
         userId,
         amount,
-        input.idempotencyKey,
+        canonicalKey,
         undefined,
-        { mode: 'FULL_PAYOFF', transactionDate },
+        { mode: 'FULL_PAYOFF', transactionDate, quoteId: signedToken.quoteId, settlement: existing?.payoffSnapshot ?? token?.settlement },
       );
-      const allocated = await this.investorReturns.allocateForRepayment(payment);
+      const allocated = await this.investorReturns.allocateForRepayment(payment, undefined, canonicalKey);
       return this.payoffResult(loan.id, allocated);
-    });
+    }, Boolean(existing));
   }
 
   private async payoffResult(loanId: string, payment: Payment) {
     const loan: any = await this.loans.findOne({ id: loanId }).exec();
     return {
-      success: payment.status === 'COMPLETED',
+      success: payment.status === 'COMPLETED' && ['REPAID', 'SETTLED'].includes(loan?.status),
+      allocationStatus: payment.allocationStatus,
+      quoteId: payment.payoffQuoteId,
       loanId,
       paymentId: payment.id,
       paidAmount: decimalToSafeNumber(payment.amount),
@@ -429,6 +475,8 @@ export class PaymentService {
     quote: Awaited<ReturnType<LoanService['getPayoffQuote']>>,
   ) {
     return (
+      (!token.settlement || (token.settlement.earlySettlementFee === quote.earlySettlementFee &&
+        token.settlement.policyVersion === quote.policyVersion && token.settlement.earlySettlementRate === quote.earlySettlementRate)) &&
       token.accruedInterest === quote.accruedInterest &&
       token.lateFees === quote.lateFees &&
       token.otherFees === quote.otherFees &&
@@ -446,7 +494,7 @@ export class PaymentService {
     return `${encoded}.${signature}`;
   }
 
-  private verifyPayoffQuote(token: string, userId: string, loanId: string) {
+  private verifyPayoffQuote(token: string, userId: string, loanId: string, allowExpired = false) {
     const [encoded, signature, extra] = String(token ?? '').split('.');
     if (!encoded || !signature || extra) {
       throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
@@ -478,11 +526,12 @@ export class PaymentService {
       payload.totalPayoffAmount,
     ];
     if (
-      payload.version !== 1 ||
+      ![1, 2].includes(payload.version) ||
+      (payload.version === 2 && (!payload.quoteId || !payload.settlement)) ||
       payload.borrowerId !== userId ||
       payload.loanId !== loanId ||
       !Number.isSafeInteger(payload.expiresAt) ||
-      payload.expiresAt <= Date.now() ||
+      (!allowExpired && payload.expiresAt <= Date.now()) ||
       !payload.transactionDate ||
       amounts.some((amount) => !Number.isSafeInteger(amount) || amount < 0)
     ) {
@@ -503,15 +552,17 @@ export class PaymentService {
     borrowerId: string,
     idempotencyKey: string,
     operation: () => Promise<T>,
+    recoverPayoff = false,
   ): Promise<T> {
     const now = new Date();
-    const staleBefore = new Date(now.getTime() - 2 * 60_000);
+    const staleBefore = new Date(now.getTime() - PAYOFF_QUOTE_TTL_MS);
+    const allowedStatuses: Loan['status'][] = recoverPayoff ? ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'] : ['ACTIVE', 'OVERDUE'];
     const acquired = await this.loans
       .findOneAndUpdate(
         {
           id: loanId,
           borrowerId,
-          status: { $in: ['ACTIVE', 'OVERDUE'] },
+          status: { $in: allowedStatuses },
           $or: [
             { repaymentOperationKey: null },
             { repaymentOperationKey: { $exists: false } },
@@ -528,7 +579,7 @@ export class PaymentService {
         .findOne({ id: loanId, borrowerId })
         .exec();
       if (!current) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-      if (!['ACTIVE', 'OVERDUE'].includes(current.status)) {
+      if (!allowedStatuses.includes(current.status)) {
         throw new AppException(ErrorCode.LOAN_NOT_ACTIVE);
       }
       const currentKey = current.repaymentOperationKey;
@@ -536,6 +587,11 @@ export class PaymentService {
         ? new Date(current.repaymentOperationAt)
         : null;
       if (!currentKey || !currentAt || currentAt >= staleBefore) {
+        throw new AppException(ErrorCode.REPAYMENT_IN_PROGRESS);
+      }
+      // Investment transfers share this loan lock. Only the transfer recovery
+      // path may take over its lease; a stale repayment must never steal it.
+      if (currentKey.startsWith('INVESTMENT_TRANSFER:') || currentKey.startsWith('INVESTOR_ALLOCATION:')) {
         throw new AppException(ErrorCode.REPAYMENT_IN_PROGRESS);
       }
       if (currentKey !== idempotencyKey) {
@@ -551,7 +607,7 @@ export class PaymentService {
           {
             id: loanId,
             borrowerId,
-            status: { $in: ['ACTIVE', 'OVERDUE'] },
+            status: { $in: allowedStatuses },
             repaymentOperationKey: currentKey,
             repaymentOperationAt: current.repaymentOperationAt,
           },
@@ -571,6 +627,10 @@ export class PaymentService {
         error.code === ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION;
       throw error;
     } finally {
+      if (!retainLock) {
+        const durablePayment = await this.payments.findOne({ clientIdempotencyKey: idempotencyKey }).exec();
+        retainLock = durablePayment?.status === 'PROCESSING' && durablePayment.repaymentMode === 'FULL_PAYOFF';
+      }
       if (!retainLock) {
         await this.loans
           .updateOne(

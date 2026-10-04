@@ -20,8 +20,14 @@ import {
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { InvestmentController } from './investment.controller';
 import { InvestmentStaffController } from './investment-staff.controller';
+import { InvestorExitStaffController } from './investor-exit-staff.controller';
 import { InvestmentService } from './investment.service';
+import { InvestorExitService } from './investor-exit.service';
+import { InvestorExitRequest, InvestorExitRequestSchema } from './schemas/investor-exit-request.schema';
+import { InvestmentTransfer, InvestmentTransferSchema } from './schemas/investment-transfer.schema';
+import { FinancialMovement, FinancialMovementSchema } from '@modules/financial-movement/schemas/financial-movement.schema';
 import { BankingModule } from '@modules/banking/banking.module';
+import { AutoInvestConfig, AutoInvestConfigSchema } from '@modules/auto-invest/schemas/auto-invest-config.schema';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 import {
   AuditLog,
@@ -29,7 +35,7 @@ import {
 } from '@infra/database/schemas/audit/audit-log.schema';
 
 @Module({
-  controllers: [InvestmentController, InvestmentStaffController],
+  controllers: [InvestmentController, InvestmentStaffController, InvestorExitStaffController],
   exports: [InvestmentService],
   imports: [
     AuthModule,
@@ -40,7 +46,11 @@ import {
     FineractModule,
     LoanModule,
     MongooseModule.forFeature([
+      { name: AutoInvestConfig.name, schema: AutoInvestConfigSchema },
       { name: Investment.name, schema: InvestmentSchema },
+      { name: InvestorExitRequest.name, schema: InvestorExitRequestSchema },
+      { name: InvestmentTransfer.name, schema: InvestmentTransferSchema },
+      { name: FinancialMovement.name, schema: FinancialMovementSchema },
       { name: InvestorAcceptance.name, schema: InvestorAcceptanceSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: AuditLog.name, schema: AuditLogSchema },
@@ -50,6 +60,6 @@ import {
       { name: SmartOtpCredential.name, schema: SmartOtpCredentialSchema },
     ]),
   ],
-  providers: [InvestmentService],
+  providers: [InvestmentService, InvestorExitService],
 })
 export class InvestmentModule {}

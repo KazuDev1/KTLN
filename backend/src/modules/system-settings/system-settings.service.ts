@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { DEFAULT_EARLY_SETTLEMENT_POLICY, normalizeEarlySettlementPolicy } from '@modules/loan/early-settlement.policy';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
@@ -234,6 +235,8 @@ export class SystemSettingsService {
             ? { bands: P2P_CREDIT_BANDS }
             : normalized === 'platform-fee-policy'
               ? DEFAULT_PLATFORM_FEE_POLICY
+            : normalized === 'early-settlement-policy'
+              ? DEFAULT_EARLY_SETTLEMENT_POLICY
             : {}),
         updatedAt: record?.updatedAt ?? null,
         updatedBy: record?.updatedBy ?? null,
@@ -312,11 +315,13 @@ export class SystemSettingsService {
       });
     }
     const previousPlatformPolicy =
-      normalized === 'platform-fee-policy'
+      (normalized === 'platform-fee-policy' || normalized === 'early-settlement-policy')
         ? await this.settings.findOne({ section: normalized }).exec()
         : null;
     const normalizedValue =
-      normalized === 'loan-risk'
+      normalized === 'early-settlement-policy'
+        ? normalizeEarlySettlementPolicy(value, Number(previousPlatformPolicy?.value?.policyVersion ?? DEFAULT_EARLY_SETTLEMENT_POLICY.policyVersion))
+        : normalized === 'loan-risk'
         ? this.normalizeLoanRiskValue(value)
         : normalized === 'disbursement'
           ? this.normalizeDisbursementValue(value)

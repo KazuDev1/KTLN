@@ -20,6 +20,7 @@
   "statusHealthy": "Healthy",
   "statusWarning": "Warning",
   "navigation": {
+    "earlySettlement": "Early settlement policy",
     "general": "General",
     "security": "Security",
     "authentication": "Authentication",

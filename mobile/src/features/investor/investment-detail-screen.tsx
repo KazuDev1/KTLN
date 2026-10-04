@@ -6,11 +6,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   Calendar,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Coins,
   FileCheck,
@@ -60,7 +61,7 @@ export function InvestmentDetailScreen() {
   const termMonths = Number.isSafeInteger(parsedTermMonths) && parsedTermMonths > 0 ? parsedTermMonths : null;
   const principalReturned = Number(investment?.principalReturned) || 0;
   const interestReceived = Number(investment?.interestReceived) || 0;
-  const totalReceived = Number(investment?.totalReceived) || 0;
+  const totalReceived = Number(investment?.totalCashReceived ?? investment?.totalReceived) || 0;
   const refundedAmount = Number(investment?.refundedAmount) || 0;
   const isRefundPending = investment?.status === 'REFUND_PENDING';
   const isRefundReconciliation = investment?.status === 'REFUND_RECONCILIATION';
@@ -68,6 +69,7 @@ export function InvestmentDetailScreen() {
   const fundingExpired = investment?.loan?.cancellationReason === 'FUNDING_EXPIRED';
   const outstandingPrincipal = Number(investment?.outstandingPrincipal) || 0;
   const expectedInterest = Number(investment?.expectedInterest) || 0;
+  const canRequestExit = investment?.status === 'ACTIVE' && investment.loan?.status === 'ACTIVE' && outstandingPrincipal > 0;
   const repayments = investment?.repayments ?? [];
   const loanAmount = Number(investment?.loan?.amount);
   const loanAmountText = Number.isSafeInteger(loanAmount) && loanAmount > 0
@@ -266,7 +268,7 @@ export function InvestmentDetailScreen() {
                 <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '700' }]}>+{formatVnd(interestReceived, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
-              <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.totalReceived')}</AppText>
+              <AppText color="mutedForeground" style={styles.cashflowLabel}>Tổng tiền đã nhận (gồm chuyển nhượng)</AppText>
                 <AppText style={[styles.cashflowVal, { color: theme.primary, fontWeight: '800' }]}>{formatVnd(totalReceived, locale)}</AppText>
             </View>
             <View style={styles.cashflowRow}>
@@ -274,6 +276,31 @@ export function InvestmentDetailScreen() {
                 <AppText style={[styles.cashflowVal, { color: '#F59E0B', fontWeight: '700' }]}>{formatVnd(outstandingPrincipal, locale)}</AppText>
             </View>
           </View>
+
+          {investment?.status === 'TRANSFERRED' ? <View style={[styles.card, { backgroundColor: theme.surface }]}>
+            <AppText variant="bodyStrong">Đã chuyển nhượng</AppText>
+            <AppText>Gốc đã chuyển: {formatVnd(Number(investment.transferredPrincipal) || 0, locale)}</AppText>
+            <AppText>Tiền bán đã nhận: {formatVnd(Number(investment.transferSaleProceeds) || 0, locale)}</AppText>
+            <AppText>Ngày chuyển: {investment.transferDate ? new Date(investment.transferDate).toLocaleDateString(locale) : '—'}</AppText>
+          </View> : null}
+          {investment?.investmentSource === 'SECONDARY_TRANSFER' ? <AppText color="mutedForeground">Vị thế mua qua chuyển nhượng · Giá vốn {amount === null ? '—' : formatVnd(amount, locale)}</AppText> : null}
+
+          {canRequestExit ? (
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => router.push({ pathname: '/(app)/investor-exits/new' as any, params: { investmentId: investment.id } })}
+              style={[styles.card, { backgroundColor: `${theme.primary}0D`, borderBottomColor: `${theme.primary}45`, borderColor: `${theme.primary}45`, borderWidth: 1 }]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Wallet color={theme.primary} size={18} />
+                <View style={{ flex: 1 }}>
+                  <AppText style={{ color: theme.primary, fontWeight: '800', fontSize: 14 }}>Chuyển nhượng khoản đầu tư</AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 11, marginTop: 3 }}>Thoát toàn bộ phần gốc còn sở hữu · không thay đổi khoản vay</AppText>
+                </View>
+                <ChevronRight color={theme.primary} size={17} />
+              </View>
+            </TouchableOpacity>
+          ) : null}
 
           <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
@@ -297,6 +324,8 @@ export function InvestmentDetailScreen() {
                     </AppText>
                     <AppText color="mutedForeground" style={styles.repaymentBreakdown}>
                       {t('ui.investor.principalShort', { amount: formatVnd(repayment.principalAmount, locale) })} · {t('ui.investor.interestShort', { amount: formatVnd(repayment.interestAmount, locale) })}
+                      {'\n'}Phí tất toán sớm được phân bổ: {formatVnd(repayment.earlySettlementFeeAmount ?? 0, locale)}
+                      {'\n'}Tổng nhận: {formatVnd(repayment.totalAmount, locale)}
                     </AppText>
                   </View>
                   <AppText style={[styles.cashflowVal, { color: '#10B981', fontWeight: '800' }]}>

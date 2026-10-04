@@ -70,6 +70,7 @@ type ContractTerms = {
   expectedDisbursementDate: string | null;
   platformFee: number;
   platformFeeSnapshot: Record<string, unknown>;
+  earlySettlementPolicy?: import('@modules/loan/early-settlement.policy').EarlySettlementPolicy | null;
   platformFeeBreakdown: Record<string, unknown>;
   totalFees: number;
   totalCost: number;
@@ -1740,6 +1741,7 @@ export class ContractService {
       },
       repaymentSummary: {
         principal: amount,
+        earlySettlementPolicy: (terms.earlySettlementPolicy ?? null) as ContractTerms['earlySettlementPolicy'],
         grossPrincipal: Number(terms.grossPrincipal ?? amount),
         netDisbursementAmount: Number(
           terms.netDisbursementAmount ?? amount - platformFee,
@@ -1873,6 +1875,7 @@ export class ContractService {
         installmentCount: schedule.length,
       },
       repaymentSummary: {
+        earlySettlementPolicy: (terms.earlySettlementPolicy ?? null) as ContractTerms['earlySettlementPolicy'],
         principal: amount,
         grossPrincipal: Number(terms.grossPrincipal ?? amount),
         netDisbursementAmount: Number(
@@ -2011,6 +2014,7 @@ export class ContractService {
       expectedDisbursementDate: iso(loan.expectedDisbursementDate),
       platformFee: Number(data.platformFee ?? 0),
       platformFeeSnapshot: (data.platformFeeSnapshot ?? {}) as Record<string, unknown>,
+      earlySettlementPolicy: (data.earlySettlementPolicy ?? loan.earlySettlementPolicySnapshot ?? null) as ContractTerms['earlySettlementPolicy'],
       platformFeeBreakdown: (data.platformFeeBreakdown ?? {}) as Record<string, unknown>,
       totalFees: Number(data.totalFees ?? data.platformFee ?? 0),
       totalCost: Number(data.totalCost ?? Number(data.totalInterest ?? 0) + Number(data.platformFee ?? 0)),
@@ -2063,6 +2067,7 @@ export class ContractService {
       },
       repaymentSummary: {
         principal: terms.amount,
+        earlySettlementPolicy: terms.earlySettlementPolicy,
         grossPrincipal: terms.grossPrincipal,
         netDisbursementAmount: terms.netDisbursementAmount,
         totalInterest: terms.totalInterest,

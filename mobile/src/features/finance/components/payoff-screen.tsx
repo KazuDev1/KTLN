@@ -41,6 +41,7 @@ import {
   type ApiPayoffQuote,
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
+import { earlySettlementDisplayRows, isPayoffQuoteExpired } from '@/features/finance/utils/early-settlement-display';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -76,6 +77,9 @@ export function PayoffScreen() {
   const [loanId, setLoanId] = useState<string | null>(rawLoanId || null);
   const [loanDetail, setLoanDetail] = useState<ApiLoanDetail | null>(null);
 
+  const submittingRef = useRef(false);
+  const [quoteExpired, setQuoteExpired] = useState(false);
+
   const pinInputRef = useRef<TextInput>(null);
   const idempotencyRef = useRef<{ quoteToken: string; key: string } | null>(null);
 
@@ -90,6 +94,8 @@ export function PayoffScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [allocationPending, setAllocationPending] = useState(false);
+  const [settlementAttempted, setSettlementAttempted] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
 
   // Keyboard listener
@@ -138,6 +144,7 @@ export function PayoffScreen() {
       ]);
 
       setQuote(quoteData);
+      setSettlementAttempted(false);
       if (detailData) setLoanDetail(detailData);
 
       if (idempotencyRef.current?.quoteToken !== quoteData.quoteToken) {
@@ -152,7 +159,8 @@ export function PayoffScreen() {
   }, [loanId]);
 
   useEffect(() => {
-    void fetchQuote();
+    const timer = setTimeout(() => void fetchQuote(), 0);
+    return () => clearTimeout(timer);
   }, [fetchQuote]);
 
   const onRefresh = useCallback(() => {
@@ -167,6 +175,14 @@ export function PayoffScreen() {
     }
   }, [pinModalVisible]);
 
+  useEffect(() => {
+    if (!quote) return;
+    const update = () => setQuoteExpired(isPayoffQuoteExpired(quote.validUntil, Date.now()));
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [quote]);
+
   const closePinModal = () => {
     if (submitting) return;
     Keyboard.dismiss();
@@ -178,7 +194,8 @@ export function PayoffScreen() {
 
   const submitPayoff = async (pinValue: string) => {
     const effectiveLoanId = loanId || quote?.loanId;
-    if (!effectiveLoanId || !quote || submitting || !userId) return;
+    if (!effectiveLoanId || !quote || submittingRef.current || !userId) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setMessage(null);
     try {
@@ -196,12 +213,15 @@ export function PayoffScreen() {
         ? idempotencyRef.current.key
         : secureUuid();
       idempotencyRef.current = { quoteToken: quote.quoteToken, key: requestKey };
-      await financeApi.requestFullPayoff(effectiveLoanId, {
+      setSettlementAttempted(true);
+      const result = await financeApi.requestFullPayoff(effectiveLoanId, {
         idempotencyKey: requestKey,
         quoteToken: quote.quoteToken,
         smartOtp,
         transactionPin: pinValue,
       });
+      if (!result.success) throw new Error('Giao dịch đang được đối soát. Vui lòng thử lại với cùng báo giá để kiểm tra kết quả.');
+      setAllocationPending(result.allocationStatus !== 'COMPLETED');
       Keyboard.dismiss();
       setPinModalVisible(false);
       setPin('');
@@ -223,6 +243,7 @@ export function PayoffScreen() {
           : apiErrorMessage(error));
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -306,20 +327,14 @@ export function PayoffScreen() {
     );
   }
 
-  const expired = new Date(quote.validUntil).getTime() <= Date.now();
+  const expired = quoteExpired;
   const effectiveLoanId = loanId || quote.loanId;
   const loanCode = loanDetail?.referenceCode
     ? `#${loanDetail.referenceCode}`
     : effectiveLoanId
     ? `#${effectiveLoanId.slice(0, 8).toUpperCase()}`
     : '';
-  const payoffComponents = [
-    { label: 'Gốc còn lại', amount: quote.outstandingPrincipal },
-    { label: 'Lãi đã phát sinh', amount: quote.accruedInterest },
-    { label: 'Lãi đến hạn chưa trả', amount: quote.overdueInterest },
-    { label: 'Phí phạt', amount: quote.lateFees },
-    { label: 'Phí chưa thanh toán', amount: quote.otherFees },
-  ].filter((item) => item.amount > 0);
+  const payoffComponents = earlySettlementDisplayRows(quote);
   const payoffFormulaLines = payoffComponents.length > 0
     ? [
         `Tổng tất toán = ${payoffComponents.map((item) => item.label).join(' + ')}`,
@@ -354,6 +369,8 @@ export function PayoffScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
+
+        <AppText color="mutedForeground" style={{ marginBottom: 12 }}>Phí tất toán sớm được áp dụng khi khoản vay được thanh toán trước ngày đáo hạn. Khoản phí này được dùng để bù đắp một phần lợi ích của nhà đầu tư khi khoản vay kết thúc trước thời hạn.</AppText>
         <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
@@ -416,7 +433,7 @@ export function PayoffScreen() {
                 {formatVnd(quote.totalPayoffAmount, locale)}
               </AppText>
               <AppText style={[styles.originalAmountText, { color: theme.mutedForeground }]}>
-                {expired
+                {settlementAttempted ? 'Bạn có thể kiểm tra lại giao dịch với cùng báo giá; hệ thống sẽ trả kết quả đã xử lý.' : expired
                   ? 'Báo giá đã hết hạn. Vui lòng bấm Cập nhật báo giá bên dưới.'
                   : 'Báo giá có hiệu lực trong thời gian ngắn và sẽ được kiểm tra lại khi xác nhận.'}
               </AppText>
@@ -442,9 +459,9 @@ export function PayoffScreen() {
               <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
 
               <View style={[styles.metricCol, { alignItems: 'center' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI TRONG HẠN PHÁT SINH</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI CHƯA ĐẾN HẠN</AppText>
                 <AppText style={[styles.metricVal, { color: '#10B981' }]}>
-                  {formatVnd(quote.accruedInterest, locale)}
+                  {formatVnd(quote.accruedNotDueInterest ?? quote.accruedInterest, locale)}
                 </AppText>
               </View>
 
@@ -488,61 +505,13 @@ export function PayoffScreen() {
             </View>
 
             <View style={styles.detailList}>
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Dư nợ gốc còn lại:</AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatVnd(quote.outstandingPrincipal, locale)}
-                </AppText>
-              </View>
-
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Lãi trong hạn đã phát sinh:</AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatVnd(quote.accruedInterest, locale)}
-                </AppText>
-              </View>
-
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Lãi đến hạn chưa trả:</AppText>
-                <AppText
-                  style={[
-                    styles.detailVal,
-                    { color: quote.overdueInterest > 0 ? '#EF4444' : theme.foreground },
-                  ]}
-                >
-                  {formatVnd(quote.overdueInterest, locale)}
-                </AppText>
-              </View>
-
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Phí phạt:</AppText>
-                <AppText
-                  style={[
-                    styles.detailVal,
-                    { color: quote.lateFees > 0 ? '#EF4444' : theme.foreground },
-                  ]}
-                >
-                  {formatVnd(quote.lateFees, locale)}
-                </AppText>
-              </View>
-
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Các loại phí khác:</AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatVnd(quote.otherFees, locale)}
-                </AppText>
-              </View>
-
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
+              {payoffComponents.map((row) => <React.Fragment key={row.label}>
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{row.label}:</AppText>
+                  <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(row.amount, locale)}</AppText>
+                </View>
+                <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+              </React.Fragment>)}
               {/* Hàng tổng cộng nổi bật */}
               <View style={[styles.detailRow, { minHeight: 36, paddingTop: 6 }]}>
                 <AppText style={[styles.detailKeyTotal, { color: theme.foreground }]}>
@@ -651,7 +620,7 @@ export function PayoffScreen() {
       >
         <TouchableOpacity
           activeOpacity={0.85}
-          disabled={loading || submitting || expired}
+          disabled={loading || submitting || (expired && !settlementAttempted)}
           onPress={() => {
             setMessage(null);
             setPin('');
@@ -662,7 +631,7 @@ export function PayoffScreen() {
             styles.primaryActionBtn,
             {
               backgroundColor: theme.primary,
-              opacity: loading || submitting || expired ? 0.55 : 1,
+              opacity: loading || submitting || (expired && !settlementAttempted) ? 0.55 : 1,
             },
           ]}
         >
@@ -807,7 +776,7 @@ export function PayoffScreen() {
             <View style={styles.successIcon}><CheckCircle2 color="#10B981" size={34} /></View>
             <AppText style={[styles.successTitle, { color: theme.foreground }]}>Tất toán thành công</AppText>
             <AppText color="mutedForeground" style={styles.successBody}>
-              Khoản vay đã được thanh toán toàn bộ và hoàn tất thủ tục đóng hợp đồng.
+              {allocationPending ? 'Khoản vay đã được thanh toán. Hệ thống đang hoàn tất đối soát và phân bổ cho nhà đầu tư.' : 'Khoản vay đã được thanh toán toàn bộ và hoàn tất thủ tục đóng hợp đồng.'}
             </AppText>
             <TouchableOpacity
               style={[styles.primaryActionBtn, { backgroundColor: '#10B981', marginTop: 20, width: '100%' }]}

@@ -26,6 +26,8 @@ const AutoInvestTermRangeSchema =
 
 @Schema({ collection: 'auto_invest_configs', timestamps: true })
 export class AutoInvestConfig extends PublicDocument {
+  @Prop({ type: [String], default: [] })
+  earlySettlementAppliedKeys!: string[];
   @Prop({
     default: () => generateCanonicalId('autocfg'),
     index: true,
@@ -54,6 +56,10 @@ export class AutoInvestConfig extends PublicDocument {
     type: SchemaTypes.Decimal128,
   })
   activePrincipal!: Types.Decimal128;
+
+  /** Atomic same-document marker for exposure released by a secondary sale. */
+  @Prop({ type: [String], default: [] })
+  transferExposureAppliedKeys!: string[];
 
   @Prop({
     default: () => Types.Decimal128.fromString('0'),

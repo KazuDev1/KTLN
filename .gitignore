@@ -2,6 +2,7 @@
 # 1. Dependencies & Package Managers
 # ==========================================
 node_modules/
+backend/.local-reset-backups/
 .pnp
 .pnp.js
 

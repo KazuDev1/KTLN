@@ -381,6 +381,14 @@ export function TransactionsScreen() {
                         </View>
                       </View>
                     </View>
+                    {tx.type === 'INVESTOR_RETURN' && (
+                      <AppText color="mutedForeground" style={{ marginTop: 6, fontSize: 12 }}>
+                        Gốc được hoàn trả: {formatVnd(Number(tx.principalAmount ?? 0), locale)}
+                        {'\n'}Lãi nhận: {formatVnd(Number(tx.interestAmount ?? 0), locale)}
+                        {'\n'}Phí tất toán sớm được phân bổ: {formatVnd(Number(tx.earlySettlementFeeAmount ?? 0), locale)}
+                        {'\n'}Tổng nhận: {formatVnd(Number(tx.amount), locale)}
+                      </AppText>
+                    )}
                   </View>
                 </View>
               );

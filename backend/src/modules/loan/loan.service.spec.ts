@@ -1,6 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { LoanService, calculateActualOutstandingPrincipal } from './loan.service';
+
+describe('Fineract principal-only repayment breakdown', () => {
+  const service = Object.create(LoanService.prototype) as any;
+  it('accepts omitted zero interest only when all explicit portions reconcile', () => {
+    expect(service.extractRepaymentBreakdown({ id: 203, amount: 22000000, principalPortion: 22000000 })).toMatchObject({ principal: 22000000, interest: 0, amount: 22000000 });
+  });
+  it('requires interest evidence when principal does not explain the amount', () => {
+    expect(service.extractRepaymentBreakdown({ id: 203, amount: 22000100, principalPortion: 22000000 })).toBeNull();
+    expect(service.extractRepaymentBreakdown({ id: 203, amount: 22000000 })).toBeNull();
+  });
+});
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { Loan } from './schemas/loan.schema';
@@ -27,6 +38,7 @@ import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 import { PlatformFeeSettlementService } from './platform-fee-settlement.service';
 import { DEFAULT_OVERDUE_CONFIGURATION } from '@modules/system-settings/overdue-policy.types';
+import { DEFAULT_EARLY_SETTLEMENT_POLICY } from './early-settlement.policy';
 
 describe('LoanService', () => {
   let service: LoanService;
@@ -1531,6 +1543,31 @@ describe('LoanService', () => {
       expect(submissionUpdate.netDisbursementAmount.toString()).toBe('9750000.0000');
     });
 
+    it('keeps the borrower-signed early settlement policy when admin settings change before later processing', async () => {
+      const signedPolicy = { ...structuredClone(DEFAULT_EARLY_SETTLEMENT_POLICY), policyVersion: 4 };
+      const changedAdminPolicy = { ...structuredClone(DEFAULT_EARLY_SETTLEMENT_POLICY), policyVersion: 5,
+        tiers: DEFAULT_EARLY_SETTLEMENT_POLICY.tiers.map((tier) => ({ ...tier, rate: 0.05 })) };
+      const signedAt = new Date('2026-02-03T04:05:06.000Z');
+      contractModel.findOne.mockReturnValueOnce({ exec: jest.fn().mockResolvedValue({
+        documentHash: 'application-contract-hash', previewFingerprint: 'MOCK_FINGERPRINT', signedAt,
+        termsSnapshot: {
+          amount: 10000000, annualInterestRate: 1.5, termMonths: 6,
+          earlySettlementPolicy: signedPolicy,
+          platformFeeSnapshot: { policyVersion: 5, tierId: 'signed-tier-v5', percentageRate: 0.02,
+            percentageAmount: 200_000, fixedAmount: 50_000, minFee: null, maxFee: null,
+            platformFee: 250_000, grossPrincipal: 10_000_000, netDisbursementAmount: 9_750_000 },
+        }, version: 1,
+      }) });
+      const getCurrentAdminPolicy = jest.fn().mockResolvedValue({ value: changedAdminPolicy });
+      (service as any).systemSettings = { getSection: getCurrentAdminPolicy };
+
+      await service.submitLoan('user-1', 'draft-1', { previewFingerprint: 'MOCK_FINGERPRINT' });
+
+      const submissionUpdate = loanModel.findOneAndUpdate.mock.calls[0][1].$set;
+      expect(submissionUpdate.earlySettlementPolicySnapshot).toEqual({ ...signedPolicy, snapshotAt: signedAt.toISOString() });
+      expect(getCurrentAdminPolicy).not.toHaveBeenCalled();
+    });
+
     it('rejects an unsigned draft before schedule recalculation or AI scoring', async () => {
       loanModel.findOne.mockResolvedValue({
         _id: 'draft-unsigned',
@@ -3017,6 +3054,7 @@ describe('LoanService', () => {
             annualInterestRate: 18,
             termMonths: 12,
             platformFeeSnapshot: preview.platformFeeSnapshot,
+            earlySettlementPolicy: preview.earlySettlementPolicy,
           },
           version: 1,
         }),
@@ -3966,7 +4004,7 @@ describe('LoanService', () => {
       );
     });
 
-    it('uses the provider payoff after a default snapshot is frozen', async () => {
+    it('rejects normal early settlement after a default snapshot is frozen', async () => {
       (service as any).syncLoanServicing = jest.fn().mockResolvedValue(undefined);
       (service as any).overdueServicing = {
         project: jest.fn().mockResolvedValue({
@@ -3999,10 +4037,10 @@ describe('LoanService', () => {
         penaltyChargesPortion: 1_482,
       });
 
-      const quote = await service.getPayoffQuote(loanId, 'borrower-1');
-
-      expect(quote.lateFees).toBe(1_482);
-      expect(quote.totalPayoffAmount).toBe(1_001_482);
+      await expect(service.getPayoffQuote(loanId, 'borrower-1')).rejects.toMatchObject({
+        code: 'EARLY_SETTLEMENT_NOT_ALLOWED_FOR_DEFAULTED_LOAN',
+      });
+      expect(fineractService.getLoanForeclosureTemplate).not.toHaveBeenCalled();
     });
 
     it('captures default debt once from the provider schedule during servicing sync', async () => {

@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     gap: 0,
-    paddingBottom: 24,
+    paddingBottom: 8,
     paddingHorizontal: 0,
     paddingTop: 0,
   },

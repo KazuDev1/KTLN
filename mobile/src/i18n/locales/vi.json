@@ -1291,6 +1291,11 @@
         "RECONCILIATION_REQUIRED": "Cần đối soát giải ngân",
         "ACTIVE": "Đang trả nợ",
         "OVERDUE": "Quá hạn",
+        "DELINQUENT": "Chậm trả",
+        "SERIOUS_DELINQUENT": "Quá hạn nghiêm trọng",
+        "CRITICAL": "Quá hạn mức cao",
+        "DEFAULTED": "Nợ xấu",
+        "CANCELLED": "Đã hủy",
         "REPAID": "Đã tất toán",
         "SETTLED": "Đã tất toán"
       },

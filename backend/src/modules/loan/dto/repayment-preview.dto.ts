@@ -22,6 +22,8 @@ export class RepaymentPreviewInstallmentDto {
 }
 
 export class RepaymentPreviewResponse {
+  @ApiProperty()
+  earlySettlementPolicy?: import('../early-settlement.policy').EarlySettlementPolicy;
   @ApiProperty({ required: false, nullable: true })
   draftId!: string | null;
 

@@ -19,6 +19,28 @@ import {
 
 @Schema({ collection: 'payments', timestamps: true })
 export class Payment extends PublicDocument {
+  @Prop({ type: String, default: null })
+  payoffQuoteId!: string | null;
+
+  @Prop({ type: SchemaTypes.Mixed, default: null })
+  payoffSnapshot!: Record<string, any> | null;
+
+  @Prop({ type: SchemaTypes.Decimal128, default: '0' })
+  earlySettlementFeeAmount!: Types.Decimal128;
+
+  @Prop({ type: SchemaTypes.Mixed, default: null })
+  settlementAllocations!: { investmentId: string; principal: string; interest: string; compensation: string;
+    beneficiaryInvestorId?: string; beneficiarySavingsAccountId?: string;
+    allocationVersion?: number; createdAt?: string }[] | null;
+
+  @Prop({ type: Date, default: null })
+  providerSubmissionStartedAt!: Date | null;
+
+  @Prop({ type: SchemaTypes.Mixed, default: null })
+  providerSettlementEvidence!: Record<string, unknown> | null;
+
+  @Prop({ type: Boolean, default: false })
+  repaymentRefunded!: boolean;
   @Prop({
     default: () => generateCanonicalId('pay'),
     index: true,
@@ -69,7 +91,9 @@ export class Payment extends PublicDocument {
   // Preserves the client intent separately from the scoped provider reference.
   // A globally unique client key lets us reject a retry whose money metadata
   // differs instead of accidentally replaying it against another repayment.
-  @Prop({ default: null, index: true, type: String, unique: true, sparse: true })
+  // Internal investor payouts have no client intent. A sparse unique index
+  // requires this field to be absent, rather than defaulting it to null.
+  @Prop({ index: true, type: String, unique: true, sparse: true })
   clientIdempotencyKey!: string | null;
 
   @Prop({ default: null, type: String })
@@ -133,6 +157,7 @@ export const PaymentSchema = configureSchema(
   SchemaFactory.createForClass(Payment),
 );
 PaymentSchema.index({ userId: 1, status: 1, createdAt: -1 });
+PaymentSchema.index({ payoffQuoteId: 1 }, { unique: true, partialFilterExpression: { payoffQuoteId: { $type: 'string' }, type: 'REPAYMENT' } });
 PaymentSchema.index({ loanId: 1, dueAt: 1 });
 PaymentSchema.index(
   { externalReference: 1 },

@@ -1,3 +1,4 @@
+import { isHistoricalInvestment, TRANSFERRED_INVESTMENT_LABEL } from './investor-exit-actions';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   FlatList,
@@ -112,6 +113,8 @@ function getStatusDisplay(status: string, t: Translate) {
         color: '#10B981',
         icon: CheckCircle2,
       };
+    case 'TRANSFERRED':
+      return { label: TRANSFERRED_INVESTMENT_LABEL, bg: '#3B82F618', border: '#3B82F635', color: '#3B82F6', icon: FileCheck };
     case 'COMPLETED':
     case 'REPAID':
     case 'SETTLED':
@@ -195,7 +198,7 @@ export function PortfolioScreen() {
       } else if (activeTab === 'FUNDING') {
         if (!['COMMITTED', 'PENDING', 'FUNDING', 'REFUND_PENDING', 'REFUND_RECONCILIATION'].includes(normStatus)) return false;
       } else if (activeTab === 'COMPLETED') {
-        if (normStatus !== 'COMPLETED' && normStatus !== 'REPAID' && normStatus !== 'SETTLED' && normStatus !== 'REFUNDED') return false;
+        if (!isHistoricalInvestment(normStatus)) return false;
       }
 
       if (searchQuery.trim()) {
@@ -226,7 +229,7 @@ export function PortfolioScreen() {
       const s = (item.status || '').toUpperCase();
       if (s === 'ACTIVE' || s === 'CONFIRMED') active++;
       else if (s === 'COMMITTED' || s === 'PENDING' || s === 'FUNDING') funding++;
-      else if (s === 'COMPLETED' || s === 'REPAID' || s === 'SETTLED') completed++;
+      else if (isHistoricalInvestment(s)) completed++;
     }
 
     return {
@@ -246,6 +249,17 @@ export function PortfolioScreen() {
         subtitle={t('ui.investor.portfolioSubtitle')}
         title={t('ui.investor.portfolio')}
       />
+
+      <View style={{ paddingHorizontal: 18, paddingTop: 10 }}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => router.push('/(app)/investor-exits' as Href)}
+          style={{ alignItems: 'center', backgroundColor: `${theme.primary}12`, borderColor: `${theme.primary}35`, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'center', padding: 11 }}
+        >
+          <ArrowUpRight color={theme.primary} size={16} />
+          <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '800' }}>Chợ chuyển nhượng đầu tư</AppText>
+        </TouchableOpacity>
+      </View>
 
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
@@ -517,7 +531,7 @@ export function PortfolioScreen() {
               const rate = Number(item.loan?.annualInterestRate) || 0;
               const term = item.loan?.termMonths || 0;
               const interestReceived = Number(item.interestReceived) || 0;
-              const totalReceived = Number(item.totalReceived) || 0;
+              const totalReceived = Number(item.totalCashReceived ?? item.totalReceived) || 0;
               const outstandingPrincipal = Number(item.outstandingPrincipal) || 0;
               const dateStr = item.acceptedAt || item.signedAt || item.createdAt
                 ? formatLocaleDate(item.acceptedAt || item.signedAt || item.createdAt, locale)
@@ -811,7 +825,7 @@ export function PortfolioScreen() {
                   <View style={styles.detailRow}>
                       <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.totalReceivedModal')}</AppText>
                       <AppText style={[styles.detailValue, { color: theme.primary, fontWeight: '700' }]}> 
-                        {formatVnd(Number(selectedContract.totalReceived) || 0, locale)}
+                        {formatVnd(Number(selectedContract.totalCashReceived ?? selectedContract.totalReceived) || 0, locale)}
                       </AppText>
                   </View>
                     <View style={styles.detailRow}>

@@ -13,6 +13,7 @@ import { InvestorProfile } from '@modules/investor/schemas/investor-profile.sche
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
 import { Investment } from '@modules/investment/schemas/investment.schema';
+import { PRIMARY_COMMITTED_FILTER, PRIMARY_VOLUME_CONDITION } from '@modules/investment/investment-source';
 import { FineractClientMapping } from '@modules/fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '@modules/fineract/schemas/savings-account.schema';
 import type { StaffCustomerDirectoryQueryDto } from './dto/staff-customer-directory.dto';
@@ -194,7 +195,7 @@ export class StaffCustomerDirectoryService {
                 totalInvestedAmount: {
                   $sum: {
                     $cond: [
-                      { $in: ['$status', INVESTMENT_VALUE_STATUSES] },
+                      PRIMARY_VOLUME_CONDITION,
                       '$amount',
                       0,
                     ],
@@ -381,7 +382,7 @@ export class StaffCustomerDirectoryService {
           .exec(),
         this.investments
           .aggregate([
-            { $match: { status: { $in: INVESTMENT_VALUE_STATUSES } } },
+            { $match: PRIMARY_COMMITTED_FILTER },
             { $group: { _id: null, total: { $sum: '$amount' } } },
           ])
           .exec(),
@@ -609,7 +610,7 @@ export class StaffCustomerDirectoryService {
               totalAmount: {
                 $sum: {
                   $cond: [
-                    { $in: ['$status', INVESTMENT_VALUE_STATUSES] },
+                    PRIMARY_VOLUME_CONDITION,
                     '$amount',
                     0,
                   ],

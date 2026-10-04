@@ -43,6 +43,7 @@ export type SectionId =
   | "dangerZone"
   | "overdue"
   | "creditScoreLimits"
+  | "earlySettlement"
   | "platformFee"
   | "funding";
 
@@ -65,6 +66,7 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
 
   const navigationItems = useMemo<NavigationItem[]>(
     () => [
+      { id: "earlySettlement", titleKey: "navigation.earlySettlement", icon: Percent, keywords: ["early", "settlement", "payoff"] },
       {
         id: "general",
         titleKey: "navigation.general",

@@ -598,10 +598,74 @@ export type ApiInvestment = {
   createdAt?: string;
   updatedAt?: string;
   refundedAmount?: number;
+  transferredPrincipal?: number;
+  transferSaleProceeds?: number;
+  totalCashReceived?: number;
+  transferDate?: string | null;
+  investmentSource?: 'PRIMARY_FUNDING' | 'SECONDARY_TRANSFER';
+  primaryFundingContributed?: number;
+  secondaryAcquisitionCost?: number;
   refundedAt?: string | null;
   refundMovementId?: string | null;
   refundBatchId?: string | null;
   refundReason?: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+};
+
+export type ApiInvestorExitListing = {
+  exitRequestId: string;
+  loan: {
+    id: string;
+    referenceCode?: string | null;
+    annualInterestRate?: string | null;
+    termMonths: number;
+    maturityDate: string | null;
+    performanceStatus: string;
+    status: string;
+  };
+  outstandingPrincipal: number;
+  transferPrice: number;
+  currency: string;
+  listedAt: string | null;
+  expiresAt: string | null;
+};
+
+export type ApiInvestorExitRequest = {
+  id: string;
+  loanId: string;
+  investmentId: string;
+  sellerInvestorId: string;
+  buyerInvestorId: string | null;
+  requestedPrincipal: number;
+  eligiblePrincipal: number;
+  transferPrice: number;
+  currency: string;
+  status: string;
+  requestedAt: string;
+  listedAt: string | null;
+  matchedAt: string | null;
+  paymentStartedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  expiresAt: string | null;
+  transferId: string | null;
+  failureCode: string | null;
+};
+
+export type ApiInvestmentTransfer = {
+  id: string;
+  exitRequestId: string;
+  loanId: string;
+  investmentId: string;
+  fromInvestorId: string;
+  toInvestorId: string;
+  principalTransferred: number;
+  transferPrice: number;
+  currency: string;
+  effectiveAt: string | null;
+  status: string;
+  buyerInvestmentId: string | null;
+  completedAt: string | null;
+  agreementSnapshot?: Record<string, unknown> | null;
 };
 
 export type ApiInvestorRepayment = {
@@ -612,6 +676,7 @@ export type ApiInvestorRepayment = {
   feeAmount: number;
   id: string;
   interestAmount: number;
+  earlySettlementFeeAmount?: number;
   penaltyAmount: number;
   principalAmount: number;
   status: string;
@@ -625,6 +690,14 @@ export type ApiInvestmentSummary = {
   interestEarned: number;
   totalReceived: number;
   activeInvestments: number;
+  principalReceived?: number;
+  interestReceived?: number;
+  refundReceived?: number;
+  transferSaleProceeds?: number;
+  earlySettlementCompensation?: number;
+  totalCashReceived?: number;
+  primaryFundingContributed?: number;
+  secondaryAcquisitionCost?: number;
   completedInvestments: number;
 };
 
@@ -645,6 +718,7 @@ export type ApiPayment = {
   completedAt?: string | null;
   principalAmount?: string | number | null;
   interestAmount?: string | number | null;
+  earlySettlementFeeAmount?: string | number | null;
   feeAmount?: string | number | null;
   penaltyAmount?: string | number | null;
   allocationStatus?: string | null;
@@ -654,6 +728,16 @@ export type ApiPayment = {
 };
 
 export type ApiPayoffQuote = {
+  quoteId: string;
+  borrowerId: string;
+  dueUnpaidInterest: number;
+  accruedNotDueInterest: number;
+  totalInterest: number;
+  earlySettlementRate: number;
+  earlySettlementFee: number;
+  policySource: 'LOAN_SNAPSHOT' | 'LEGACY_NO_SNAPSHOT';
+  remainingTermRatio: number;
+  expiresAt: string;
   accruedInterest: number;
   calculatedAt: string;
   currency: string;
@@ -668,6 +752,8 @@ export type ApiPayoffQuote = {
 };
 
 export type ApiPayoffResult = {
+  allocationStatus: string | null;
+  quoteId: string | null;
   success: boolean;
   loanId: string;
   paymentId: string;
@@ -934,6 +1020,40 @@ export const financeApi = {
     return request<ApiPaginatedInvestments>(`/api/v1/investor/investments?${search.toString()}`);
   },
   investmentSummary: () => request<ApiInvestmentSummary>('/api/v1/investor/investments/summary'),
+  investmentExitPreview: (investmentId: string) => request<{
+    accruedInterestHandling: 'WAIVED_TO_BUYER';
+    annualInterestRate: string | null;
+    currency: string;
+    eligiblePrincipal: number;
+    fee: number;
+    interestReceived: number;
+    investmentId: string;
+    loanId: string;
+    loanReferenceCode: string | null;
+    maturityDate: string | null;
+    remainingDays: number | null;
+    status: string;
+    termMonths: number;
+    transferPrice: number;
+  }>(`/api/v1/investor/investments/${encodeURIComponent(investmentId)}/exit-preview`),
+  createInvestmentExit: (investmentId: string, input: { acceptTerms: true; acceptAccruedInterestWaiver: true; transactionPin: string; smartOtp: string; requestedPrincipal?: string }) => request<ApiInvestorExitRequest>(
+    `/api/v1/investor/investments/${encodeURIComponent(investmentId)}/exit-requests`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  investorExitListings: () => request<ApiInvestorExitListing[]>('/api/v1/investor/investment-exits/listings'),
+  investorExitsMine: () => request<{ requests: ApiInvestorExitRequest[]; transfers: ApiInvestmentTransfer[] }>('/api/v1/investor/investment-exits/mine'),
+  cancelInvestorExit: (exitRequestId: string) => request<ApiInvestorExitRequest>(
+    `/api/v1/investor/investment-exits/${encodeURIComponent(exitRequestId)}/cancel`,
+    { method: 'POST' },
+  ),
+  acceptInvestorExit: (exitRequestId: string, input: { acceptTerms: true; transactionPin: string; smartOtp: string }) => request<{
+    request: ApiInvestorExitRequest;
+    transfer: ApiInvestmentTransfer;
+    buyerInvestmentId: string;
+  }>(`/api/v1/investor/investment-exits/${encodeURIComponent(exitRequestId)}/accept`, {
+    body: JSON.stringify(input),
+    method: 'POST',
+  }),
   investmentConstraints: () => request<ApiInvestmentConstraints>('/api/v1/investor/constraints'),
   investorLoanProducts: () => request<ApiInvestorLoanProduct[]>('/api/v1/investor/loan-products'),
   marketplace: async () => {
@@ -995,6 +1115,16 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
 
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof FinanceApiError) {
+    if (error.code === 'PARTIAL_INVESTMENT_EXIT_NOT_SUPPORTED') return 'Chuyển nhượng một phần chưa được hỗ trợ. Bạn chỉ có thể chuyển toàn bộ dư nợ gốc còn lại.';
+    if (error.code === 'INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_OVERDUE_LOAN') return 'Khoản vay đang quá hạn nên chưa thể chuyển nhượng.';
+    if (error.code === 'INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN') return 'Khoản vay đã chuyển xử lý nợ nên chưa thể chuyển nhượng.';
+    if (error.code === 'INVESTMENT_EXIT_NOT_ELIGIBLE') return 'Khoản đầu tư không còn đủ điều kiện chuyển nhượng.';
+    if (error.code === 'ACTIVE_EXIT_REQUEST_EXISTS') return 'Khoản đầu tư này đã có yêu cầu chuyển nhượng đang mở.';
+    if (error.code === 'EXIT_REQUEST_ALREADY_MATCHED') return 'Listing đã được nhà đầu tư khác nhận.';
+    if (error.code === 'EXIT_REQUEST_NOT_CANCELLABLE') return 'Yêu cầu đã được nhận mua hoặc đang thanh toán nên không thể hủy.';
+    if (error.code === 'EXIT_QUOTE_STALE') return 'Dư nợ đã thay đổi. Listing cũ đã đóng; hãy tải lại và xác nhận giá mới.';
+    if (error.code === 'INVESTMENT_EXIT_BLOCKED_BY_PENDING_PAYOUT') return 'Khoản chi trả gốc hoặc lãi trước đó chưa hoàn tất. Vui lòng chờ đối soát trước khi chuyển nhượng.';
+    if (error.code === 'INVESTMENT_TRANSFER_IN_PROGRESS') return 'Chuyển nhượng đang được xử lý hoặc đối soát. Vui lòng thử lại sau.';
     if (error.code === 'SMART_CA_TRANSACTION_NOT_FOUND') return 'SmartCA signing transaction was not found.';
     if (error.code === 'SMART_CA_TRANSACTION_EXPIRED') return 'SmartCA signing transaction has expired. Start again.';
     if (error.code === 'SMART_CA_TRANSACTION_NOT_SIGNED') return 'Confirm the SmartCA signing transaction first.';
@@ -1006,7 +1136,7 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'SAVINGS_ACCOUNT_NOT_FOUND') return 'Savings account was not found.';
     if (error.code === 'SAVINGS_ACCOUNT_NOT_ACTIVE') return 'Savings account is not active.';
     if (error.code === 'INSUFFICIENT_FUNDS') return 'Insufficient available funds for this transaction.';
-    if (error.code === 'INSUFFICIENT_BALANCE') return 'Số dư khả dụng không đủ để tất toán khoản vay.';
+    if (error.code === 'INSUFFICIENT_BALANCE') return 'Số dư khả dụng không đủ cho giao dịch này.';
     if (error.code === 'INVALID_PAYMENT_SOURCE') return 'The payment source is invalid.';
     if (error.code === 'FINANCIAL_TRANSFER_PENDING_RECONCILIATION') return 'The transaction is pending reconciliation. Please retry later.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
@@ -1022,6 +1152,7 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'REPAYMENT_INSTALLMENT_INVALID') return 'Kỳ thanh toán không hợp lệ.';
     if (error.code === 'REPAYMENT_IN_PROGRESS') return 'Một giao dịch thanh toán khoản vay đang được xử lý. Vui lòng chờ hoàn tất.';
     if (error.code === 'PAYOFF_QUOTE_STALE') return 'Số tiền tất toán đã thay đổi hoặc báo giá đã hết hạn. Vui lòng kiểm tra lại số tiền mới.';
+    if (error.code === 'EARLY_SETTLEMENT_NOT_ALLOWED_FOR_DEFAULTED_LOAN') return 'Khoản vay đã chuyển xử lý nợ; không thể tất toán qua luồng thông thường.';
     if (error.code === 'PAYOFF_NOT_AVAILABLE') return 'Khoản vay hiện không thể tất toán. Vui lòng kiểm tra lại trạng thái khoản vay.';
     if (error.code === 'LOAN_DOCUMENT_UNAVAILABLE') return 'The contract document is temporarily unavailable. Please try again.';
     if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';

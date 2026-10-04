@@ -113,7 +113,8 @@ describe('StaffCustomerDirectoryService', () => {
     expect(investments.aggregate).toHaveBeenCalledWith([
       {
         $match: {
-          status: { $in: ['PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED'] },
+          transferOriginId: null,
+          status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'] },
         },
       },
       { $group: { _id: null, total: { $sum: '$amount' } } },

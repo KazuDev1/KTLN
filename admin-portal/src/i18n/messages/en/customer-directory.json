@@ -16,7 +16,7 @@
       "total": "Total investors",
       "approved": "eKYC approved",
       "active": "Active accounts",
-      "totalValue": "Total invested value"
+      "totalValue": "Historical primary funding"
     }
   },
   "filters": {
@@ -39,7 +39,7 @@
     "limit": "Credit limit",
     "loans": "Loans",
     "investments": "Investments",
-    "totalInvested": "Total invested",
+    "totalInvested": "Primary funding",
     "activePortfolio": "Active portfolio",
     "joined": "Joined",
     "status": "Status",
@@ -192,7 +192,7 @@
     "loanStatus": "Loan status",
     "investmentCount": "Total investments",
     "activeInvestmentCount": "Active investments",
-    "totalInvestmentAmount": "Total invested",
+    "totalInvestmentAmount": "Historical primary funding",
     "investmentId": "Investment ID",
     "investmentStatus": "Investment status",
     "riskTolerance": "Risk tolerance",

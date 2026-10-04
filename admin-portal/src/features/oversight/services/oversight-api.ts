@@ -2,6 +2,8 @@ import { apiRequest } from "@/services/api-client";
 import type {
   ContractListResponse,
   InvestmentListResponse,
+  InvestorExitDetail,
+  InvestorExitRequestItem,
   OversightQuery,
   PaymentListResponse,
   RoleCatalogResponse,
@@ -19,6 +21,27 @@ export function getStaffInvestments(token: string, query: OversightQuery = {}) {
   return apiRequest<InvestmentListResponse>(
     `/api/v1/staff/investments${buildSuffix(query)}`,
     { accessToken: token },
+  );
+}
+
+export function getStaffInvestorExits(token: string, status?: string) {
+  return apiRequest<InvestorExitRequestItem[]>(
+    `/api/v1/staff/investment-exits${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+    { accessToken: token },
+  );
+}
+
+export function getStaffInvestorExitDetail(token: string, exitRequestId: string) {
+  return apiRequest<InvestorExitDetail>(
+    `/api/v1/staff/investment-exits/${encodeURIComponent(exitRequestId)}`,
+    { accessToken: token },
+  );
+}
+
+export function reconcileStaffInvestorExit(token: string, exitRequestId: string, reason: string) {
+  return apiRequest<unknown>(
+    `/api/v1/staff/investment-exits/${encodeURIComponent(exitRequestId)}/reconcile`,
+    { accessToken: token, method: "POST", body: JSON.stringify({ reason: reason.trim() }) },
   );
 }
 

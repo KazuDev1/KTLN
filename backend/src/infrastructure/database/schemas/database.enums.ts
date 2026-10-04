@@ -72,6 +72,7 @@ export const INVESTMENT_STATUSES = [
   'REFUND_PENDING',
   'REFUND_RECONCILIATION',
   'REFUNDED',
+  'TRANSFERRED',
 ] as const;
 export type InvestmentStatus = (typeof INVESTMENT_STATUSES)[number];
 

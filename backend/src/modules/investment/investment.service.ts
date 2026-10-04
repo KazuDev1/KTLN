@@ -30,6 +30,9 @@ import { createHash, randomUUID } from 'crypto';
 import { generateCanonicalId } from '@common/utils/id-generator';
 import { assertValidInvestmentAmount } from './investment.policy';
 import { FundingLifecycleService } from '@modules/loan/funding-lifecycle.service';
+import { centsToMoney, outstandingOwnershipCents } from './investment-ownership';
+import { isSecondaryTransferPosition, PRIMARY_COMMITTED_FILTER } from './investment-source';
+import { FinancialMovement } from '@modules/financial-movement/schemas/financial-movement.schema';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -96,6 +99,7 @@ export class InvestmentService {
     @InjectModel(SmartOtpCredential.name)
     private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
     @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
+    @Optional() @InjectModel(FinancialMovement.name) private readonly movements?: Model<FinancialMovement>,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
@@ -201,7 +205,7 @@ export class InvestmentService {
           {
             $match: {
               ...match,
-              status: { $in: [...COMMITTED_INVESTMENT_STATUSES] },
+              ...PRIMARY_COMMITTED_FILTER,
             },
           },
           {
@@ -299,6 +303,9 @@ export class InvestmentService {
       list.push(repayment);
       returnsByInvestment.set(repayment.investmentId ?? '', list);
     }
+    const saleMovements = this.movements && investments.length
+      ? await this.movements.find({ investmentId: { $in: investments.map((item) => item.id) },
+        toUserId: investorId, type: 'INVESTMENT_TRANSFER_PAYOUT', status: 'COMPLETED' }).exec() : [];
 
     const items = investments.map((investment) => {
       const loan = byId.get(investment.loanId) ?? null;
@@ -317,6 +324,11 @@ export class InvestmentService {
         0,
       );
       const refundedAmount = this.money(investment.refundedAmount);
+      const transferredPrincipal = this.money(investment.transferredPrincipal);
+      const sales = saleMovements.filter((movement) => movement.investmentId === investment.id);
+      const transferSaleProceeds = sales.reduce((sum, movement) => sum + this.money(movement.amount), 0);
+      const earlySettlementCompensation = repaymentItems.reduce((sum, item) => sum + this.money(item.earlySettlementFeeAmount), 0);
+      const outstandingCents = outstandingOwnershipCents(investment);
       const loanAmount = this.money(loan?.amount);
       const expectedInterestTotal = this.money(
         loan?.acceptedRepaymentPreview?.totalInterest,
@@ -337,6 +349,16 @@ export class InvestmentService {
         acceptedAt: investment.acceptedAt,
         amount: investment.amount.toString(),
         refundedAmount: this.money(investment.refundedAmount),
+        transferredPrincipal,
+        investmentSource: isSecondaryTransferPosition(investment) ? 'SECONDARY_TRANSFER' : 'PRIMARY_FUNDING',
+        primaryFundingContributed: isSecondaryTransferPosition(investment) ? 0 : investedPrincipal,
+        secondaryAcquisitionCost: isSecondaryTransferPosition(investment) ? investedPrincipal : 0,
+        principalReceived: principalReturned,
+        refundReceived: refundedAmount,
+        transferSaleProceeds,
+        earlySettlementCompensation,
+        totalCashReceived: totalReceived + refundedAmount + transferSaleProceeds,
+        transferDate: investment.ownershipEffectiveAt ?? null,
         refundedAt: investment.refundedAt ?? null,
         refundMovementId: investment.refundMovementId ?? null,
         refundBatchId: investment.refundBatchId ?? null,
@@ -356,7 +378,7 @@ export class InvestmentService {
         loanOfferVersion: investment.loanOfferVersion,
         loan,
         maturityDate,
-        outstandingPrincipal: Math.max(0, investedPrincipal - principalReturned - refundedAmount),
+        outstandingPrincipal: outstandingCents > 0n ? centsToMoney(outstandingCents) : 0,
         principalReturned,
         repayments: repaymentItems.map((item) => ({
           borrowerRepaymentId: item.borrowerRepaymentId,
@@ -366,6 +388,7 @@ export class InvestmentService {
           feeAmount: this.money(item.feeAmount),
           id: item.id,
           interestAmount: this.money(item.interestAmount),
+          earlySettlementFeeAmount: this.money(item.earlySettlementFeeAmount),
           penaltyAmount: this.money(item.penaltyAmount),
           principalAmount: this.money(item.principalAmount),
           status: item.status,
@@ -408,7 +431,7 @@ export class InvestmentService {
         0,
       ),
       completedInvestments: investments.filter(
-        (item) => item.status === 'COMPLETED',
+        (item) => ['COMPLETED', 'TRANSFERRED'].includes(item.status),
       ).length,
       interestEarned: investments.reduce(
         (total, item) => total + item.interestReceived,
@@ -427,6 +450,14 @@ export class InvestmentService {
         (total, item) => total + item.totalReceived,
         0,
       ),
+      principalReceived: investments.reduce((sum, item) => sum + item.principalReceived, 0),
+      interestReceived: investments.reduce((sum, item) => sum + item.interestReceived, 0),
+      refundReceived: investments.reduce((sum, item) => sum + item.refundReceived, 0),
+      transferSaleProceeds: investments.reduce((sum, item) => sum + item.transferSaleProceeds, 0),
+      earlySettlementCompensation: investments.reduce((sum, item) => sum + item.earlySettlementCompensation, 0),
+      totalCashReceived: investments.reduce((sum, item) => sum + item.totalCashReceived, 0),
+      primaryFundingContributed: investments.reduce((sum, item) => sum + item.primaryFundingContributed, 0),
+      secondaryAcquisitionCost: investments.reduce((sum, item) => sum + item.secondaryAcquisitionCost, 0),
     };
   }
 

@@ -4,6 +4,7 @@ import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { SystemSetting } from './schemas/system-setting.schema';
 import { SystemSettingsService } from './system-settings.service';
 import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
+import { DEFAULT_EARLY_SETTLEMENT_POLICY } from '@modules/loan/early-settlement.policy';
 
 function query<T>(value: T) {
   return { exec: jest.fn().mockResolvedValue(value) };
@@ -30,10 +31,44 @@ describe('SystemSettingsService', () => {
     } as unknown as Model<AuditLog>;
     return {
       service: new SystemSettingsService(settings, auditLogs),
+      findOne,
       findOneAndUpdate,
       createAuditLog,
     };
   }
+
+  it('provides the seeded early settlement policy without applying it to legacy loans', async () => {
+    const { service } = buildService();
+    expect((await service.getSection('early-settlement-policy')).value).toEqual(DEFAULT_EARLY_SETTLEMENT_POLICY);
+  });
+
+  it('creates a new early settlement policy revision and audits the administrator', async () => {
+    const { service, findOneAndUpdate, createAuditLog } = buildService();
+    await service.saveSection('early-settlement-policy', { ...DEFAULT_EARLY_SETTLEMENT_POLICY, enabled: false }, 'admin');
+    expect(findOneAndUpdate).toHaveBeenCalledWith({ section: 'early-settlement-policy' },
+      { $set: { value: { ...DEFAULT_EARLY_SETTLEMENT_POLICY, policyVersion: 2, enabled: false }, updatedBy: 'admin' } },
+      expect.objectContaining({ upsert: true }));
+    expect(createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: 'admin', targetId: 'early-settlement-policy' }));
+  });
+
+  it('edits an existing policy with a monotonic version and fractional rates', async () => {
+    const { service, findOne, findOneAndUpdate } = buildService();
+    findOne.mockReturnValue(query({ value: { ...DEFAULT_EARLY_SETTLEMENT_POLICY, policyVersion: 7 } }));
+    await service.saveSection('early-settlement-policy', { ...DEFAULT_EARLY_SETTLEMENT_POLICY }, 'admin');
+    expect(findOneAndUpdate.mock.calls[0][1].$set.value).toMatchObject({ policyVersion: 8,
+      tiers: expect.arrayContaining([expect.objectContaining({ rate: .03 })]) });
+  });
+
+  it.each([
+    { investorSharePercent: 80 },
+    { tiers: [{ minRatio: 0, maxRatio: 1, rate: 3 }] },
+    { tiers: [{ minRatio: 0, maxRatio: .75, rate: .03 }, { minRatio: .5, maxRatio: 1, rate: .02 }] },
+  ])('rejects invalid early settlement settings before persistence %j', async (input) => {
+    const { service, findOneAndUpdate, createAuditLog } = buildService();
+    await expect(service.saveSection('early-settlement-policy', { ...DEFAULT_EARLY_SETTLEMENT_POLICY, ...input }, 'admin'))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(findOneAndUpdate).not.toHaveBeenCalled(); expect(createAuditLog).not.toHaveBeenCalled();
+  });
 
   it('returns an empty value for a section that was never stored', async () => {
     const { service } = buildService();

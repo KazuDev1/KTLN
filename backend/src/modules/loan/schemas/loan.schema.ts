@@ -448,6 +448,9 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Number })
   platformFeePolicyVersion!: number | null;
 
+  @Prop({ type: SchemaTypes.Mixed, default: null })
+  earlySettlementPolicySnapshot!: import('../early-settlement.policy').EarlySettlementPolicySnapshot | null;
+
   @Prop({ default: null, type: String })
   platformFeeTierId!: string | null;
 

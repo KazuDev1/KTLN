@@ -1280,6 +1280,11 @@
         "RECONCILIATION_REQUIRED": "Reconciliation required",
         "ACTIVE": "Active",
         "OVERDUE": "Overdue",
+        "DELINQUENT": "Delinquent",
+        "SERIOUS_DELINQUENT": "Seriously delinquent",
+        "CRITICAL": "Critical overdue",
+        "DEFAULTED": "Defaulted",
+        "CANCELLED": "Cancelled",
         "REPAID": "Settled",
         "SETTLED": "Settled"
       },

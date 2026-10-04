@@ -13,7 +13,7 @@
     "error": "Không tải được danh sách đầu tư. Vui lòng thử lại.",
     "empty": "Không có lượt đầu tư nào khớp bộ lọc.",
     "kpis": {
-      "committedAmount": "Vốn đã cam kết",
+      "committedAmount": "Vốn huy động gốc lịch sử",
       "activeLoanCount": "Khoản vay đang nhận vốn",
       "total": "Lượt đầu tư khớp bộ lọc"
     },

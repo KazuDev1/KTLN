@@ -16,7 +16,7 @@
       "total": "Tổng nhà đầu tư",
       "approved": "Đã xác thực eKYC",
       "active": "Tài khoản đang hoạt động",
-      "totalValue": "Tổng giá trị đầu tư"
+      "totalValue": "Vốn huy động gốc lịch sử"
     }
   },
   "filters": {
@@ -39,7 +39,7 @@
     "limit": "Hạn mức",
     "loans": "Khoản vay",
     "investments": "Khoản đầu tư",
-    "totalInvested": "Tổng đã đầu tư",
+    "totalInvested": "Vốn huy động gốc",
     "activePortfolio": "Danh mục đang hoạt động",
     "joined": "Ngày tham gia",
     "status": "Trạng thái",
@@ -158,7 +158,7 @@
     "loanStatus": "Trạng thái khoản vay",
     "investmentCount": "Tổng khoản đầu tư",
     "activeInvestmentCount": "Khoản đầu tư đang hoạt động",
-    "totalInvestmentAmount": "Tổng đã đầu tư",
+    "totalInvestmentAmount": "Vốn huy động gốc lịch sử",
     "investmentId": "Mã khoản đầu tư",
     "investmentStatus": "Trạng thái đầu tư",
     "riskTolerance": "Khẩu vị rủi ro",

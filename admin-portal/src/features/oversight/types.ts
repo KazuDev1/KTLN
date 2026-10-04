@@ -27,6 +27,63 @@ export interface InvestmentListResponse {
   };
 }
 
+export interface InvestorExitRequestItem {
+  id: string;
+  loanId: string;
+  investmentId: string;
+  sellerInvestorId: string;
+  buyerInvestorId: string | null;
+  requestedPrincipal: number;
+  eligiblePrincipal: number;
+  transferPrice: number;
+  currency: string;
+  status: string;
+  requestedAt: string;
+  listedAt: string | null;
+  matchedAt: string | null;
+  paymentStartedAt: string | null;
+  completedAt: string | null;
+  expiresAt: string | null;
+  transferId: string | null;
+  failureCode: string | null;
+}
+
+export interface InvestorExitTimelineItem {
+  id: string;
+  type: string;
+  status: string;
+  amount: number;
+  fromUserId: string | null;
+  toUserId: string | null;
+  idempotencyKey: string;
+  providerReference: string | null;
+  errorCode: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface InvestorExitDetail {
+  request: InvestorExitRequestItem;
+  transfer: ({
+    id: string;
+    principalTransferred: number;
+    transferPrice: number;
+    status: string;
+    effectiveAt: string | null;
+    failureCode?: string | null;
+    sellerOutstandingBefore: number;
+    sellerOutstandingAfter: number;
+    buyerOutstandingBefore: number;
+    buyerOutstandingAfter: number;
+    sellerAcceptance: Record<string, unknown> | null;
+    buyerAcceptance: Record<string, unknown> | null;
+    agreementSnapshot: Record<string, unknown> | null;
+  }) | null;
+  sellerAcceptance: Record<string, unknown> | null;
+  buyerAcceptance: Record<string, unknown> | null;
+  timeline: InvestorExitTimelineItem[];
+}
+
 export interface ContractItem {
   id: string;
   referenceCode?: string | null;
