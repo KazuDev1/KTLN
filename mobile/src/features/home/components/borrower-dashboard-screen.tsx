@@ -33,6 +33,7 @@ import {
 } from '@/features/finance/api/finance.api';
 import { creditScoreApi } from '@/features/credit-score/api/credit-score.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { styles } from '@/styles/home-screen.styles';
@@ -58,7 +59,7 @@ interface LoanPackageItem {
 
 export function BorrowerDashboardScreen() {
   const router = useRouter();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
   const currentUser = useAuthStore((state) => state.currentUser);
@@ -185,17 +186,23 @@ export function BorrowerDashboardScreen() {
   const recommendedPackages: LoanPackageItem[] = useMemo(() => {
     const products = productsResource.data;
     if (Array.isArray(products) && products.length > 0) {
-      return products.map((p) => ({
-        id: String(p.id),
-        name: p.name || 'Gói vay',
-        limitText: formatVnd(p.maxPrincipal || p.principal?.default || 0, locale),
-        interestText: `Từ ${p.interest?.min ?? p.interest?.default ?? 0}%/năm`,
-        termText: `${p.term?.min ?? 1}-${p.term?.max ?? 12} tháng`,
-      }));
+      return products
+        .filter((product) => product.eligibleForProduct)
+        .map((product) => {
+          const nameTranslationKey = getLoanProductNameTranslationKey(product.shortName);
+
+          return {
+            id: String(product.id),
+            name: nameTranslationKey ? t(nameTranslationKey) : product.name || 'Gói vay',
+            limitText: formatVnd(product.effectiveMaxPrincipal, locale),
+            interestText: `Từ ${product.interest?.min ?? product.interest?.default ?? 0}%/năm`,
+            termText: `${product.term?.min ?? 1}-${product.term?.max ?? 12} tháng`,
+          };
+        });
     }
 
     return [];
-  }, [productsResource.data, locale]);
+  }, [productsResource.data, locale, t]);
 
   // Có khoản vay đang hoạt động hay không
   const hasActiveLoans = activeLoans.length > 0;
@@ -239,11 +246,11 @@ export function BorrowerDashboardScreen() {
     } as Href);
   };
 
-  // Nút Xem chi tiết gói vay
-  const handleViewPackage = (packageId: string) => {
+  // Đăng ký trực tiếp gói vay được đề xuất
+  const handleApplyLoan = (productId: string) => {
     router.push({
       pathname: '/(app)/loans/apply',
-      params: { productId: packageId },
+      params: { productId },
     } as Href);
   };
 
@@ -585,10 +592,10 @@ export function BorrowerDashboardScreen() {
 
                   <TouchableOpacity
                     activeOpacity={0.85}
-                    onPress={() => handleViewPackage(item.id)}
-                    style={[styles.cardActionButton, { backgroundColor: '#0bf50bff' }]}
+                    onPress={() => handleApplyLoan(item.id)}
+                    style={[styles.cardActionButton, { backgroundColor: theme.primary }]}
                   >
-                    <AppText numberOfLines={1} style={styles.cardActionButtonText}>XEM CHI TIẾT</AppText>
+                    <AppText numberOfLines={1} style={styles.cardActionButtonText}>ĐĂNG KÝ VAY</AppText>
                   </TouchableOpacity>
                 </View>
               ))}
