@@ -75,6 +75,7 @@ export function getVietnameseStatus(status: string) {
     case 'DISBURSEMENT_FAILED': return 'Giải ngân thất bại';
     case 'RECONCILIATION_REQUIRED': return 'Cần đối soát giải ngân';
     case 'ACTIVE': return 'Đang trả nợ';
+    case 'RESCHEDULED': return 'Đã cơ cấu';
     case 'OVERDUE': return 'Quá hạn';
     case 'DELINQUENT': return 'Chậm trả';
     case 'SERIOUS_DELINQUENT': return 'Quá hạn nghiêm trọng';
@@ -102,6 +103,7 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
     case 'DISBURSEMENT_FAILED': return t('ui.loan.statuses.DISBURSEMENT_FAILED');
     case 'RECONCILIATION_REQUIRED': return t('ui.loan.statuses.RECONCILIATION_REQUIRED');
     case 'ACTIVE': return t('ui.loan.statuses.ACTIVE');
+    case 'RESCHEDULED': return 'Đã cơ cấu';
     case 'OVERDUE': return t('ui.loan.statuses.OVERDUE');
     case 'DELINQUENT': return t('ui.loan.statuses.DELINQUENT');
     case 'SERIOUS_DELINQUENT': return t('ui.loan.statuses.SERIOUS_DELINQUENT');
@@ -116,6 +118,7 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
 function getStatusBadge(status: string) {
   switch (status) {
     case 'ACTIVE':
+    case 'RESCHEDULED':
     case 'FUNDED':
     case 'APPROVED':
       return {
@@ -194,6 +197,7 @@ type InvestmentFilter = 'ALL' | 'INVESTED' | 'NOT_INVESTED';
 
 const STATUS_PRIORITY: Record<string, number> = {
   ACTIVE: 10,
+  RESCHEDULED: 11,
   FUNDING: 20,
   FUNDED: 30,
   FINALIZING_AGREEMENT: 35,
@@ -223,7 +227,7 @@ function isLoanInvested(loan: ApiLoan): boolean {
 }
 
 function getDisplayLoanStatus(loan: ApiLoan): string {
-  if (['ACTIVE', 'OVERDUE'].includes(loan.status) && loan.repaymentStatus && loan.repaymentStatus !== 'CURRENT') {
+  if (['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status) && loan.repaymentStatus && loan.repaymentStatus !== 'CURRENT') {
     return loan.repaymentStatus;
   }
   if (loan.status === 'SUBMITTED' && loan.applicationSignatureStatus !== 'SIGNED') {

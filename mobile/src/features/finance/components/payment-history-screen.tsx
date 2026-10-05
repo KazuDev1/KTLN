@@ -161,7 +161,7 @@ export function PaymentHistoryScreen() {
         financeApi.borrowerLoanDetail(loanId),
         isRefresh ? new Promise((resolve) => setTimeout(resolve, 350)) : Promise.resolve(),
       ]);
-      const official = ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loanDetail.status)
+      const official = ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loanDetail.status)
         ? await financeApi.officialSchedule(loanId).catch(() => null)
         : null;
 

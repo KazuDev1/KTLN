@@ -43,6 +43,7 @@ export const LOAN_ACTIVE_APPLICATION_STATUSES = [
   'FUNDING',
   'FUNDED',
   'ACTIVE',
+  'RESCHEDULED',
   'OVERDUE',
 ] as const;
 
@@ -166,6 +167,17 @@ export class Loan extends PublicDocument {
     type: String,
   })
   status!: LoanStatus;
+
+  /** Open reschedule workflow, cleared after rejection/cancellation/application. */
+  @Prop({ default: null, index: true, type: String })
+  activeRescheduleRequestId!: string | null;
+
+  /** Durable marker used to preserve RESCHEDULED through later servicing syncs. */
+  @Prop({ default: 0, min: 0, type: Number })
+  rescheduleCount!: number;
+
+  @Prop({ default: null, type: Date })
+  lastRescheduledAt!: Date | null;
 
   /** Collections status is independent of Fineract's canonical loan lifecycle. */
   @Prop({ default: null, index: true, type: String })

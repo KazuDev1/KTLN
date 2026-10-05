@@ -69,6 +69,14 @@ import { PlatformFeeSettlementService } from './platform-fee-settlement.service'
 import { FundingLifecycleService } from './funding-lifecycle.service';
 import { RefundBatch, RefundBatchSchema } from '@modules/investment/schemas/refund-batch.schema';
 import { RefundItem, RefundItemSchema } from '@modules/investment/schemas/refund-item.schema';
+import {
+  RescheduleRequest,
+  RescheduleRequestSchema,
+} from './schemas/reschedule-request.schema';
+import {
+  RescheduleVote,
+  RescheduleVoteSchema,
+} from './schemas/reschedule-vote.schema';
 
 @Module({
   controllers: [
@@ -100,6 +108,8 @@ import { RefundItem, RefundItemSchema } from '@modules/investment/schemas/refund
       { name: PlatformFeeTransaction.name, schema: PlatformFeeTransactionSchema },
       { name: RefundBatch.name, schema: RefundBatchSchema },
       { name: RefundItem.name, schema: RefundItemSchema },
+      { name: RescheduleRequest.name, schema: RescheduleRequestSchema },
+      { name: RescheduleVote.name, schema: RescheduleVoteSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },

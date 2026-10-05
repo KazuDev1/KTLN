@@ -123,6 +123,7 @@ export type ApiLoanStatus =
   | 'FUNDING'
   | 'FUNDED'
   | 'ACTIVE'
+  | 'RESCHEDULED'
   | 'OVERDUE'
   | 'REPAID'
   | 'SETTLED'

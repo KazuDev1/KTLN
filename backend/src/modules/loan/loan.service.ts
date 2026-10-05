@@ -2695,7 +2695,7 @@ export class LoanService {
       // Only fail closed when an active/overdue loan exists but its servicing
       // snapshot is missing.
       const currentDebtCount = await this.loans
-        .countDocuments({ borrowerId, status: { $in: ['ACTIVE', 'OVERDUE'] } })
+        .countDocuments({ borrowerId, status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] } })
         .exec();
       if (Number(currentDebtCount) > 0) reasons.push('RISK_DATA_UNAVAILABLE');
     } else {
@@ -3480,7 +3480,7 @@ export class LoanService {
     const query = model.countDocuments({
       borrowerId,
       repaymentStatus: 'DEFAULTED',
-      status: { $in: ['ACTIVE', 'OVERDUE'] },
+      status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
     });
     const result = typeof query?.exec === 'function' ? await query.exec() : await query;
     return Number.isFinite(Number(result)) ? Number(result) : 0;
@@ -4788,6 +4788,7 @@ export class LoanService {
     }
     if (
       loan.status !== 'ACTIVE' &&
+      loan.status !== 'RESCHEDULED' &&
       loan.status !== 'OVERDUE' &&
       loan.status !== 'REPAID' &&
       loan.status !== 'SETTLED'
@@ -5165,7 +5166,7 @@ export class LoanService {
     if (loan.repaymentStatus === 'DEFAULTED' || loan.defaultedAt) {
       throw new AppException(ErrorCode.EARLY_SETTLEMENT_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
     }
-    if (!['ACTIVE', 'OVERDUE'].includes(loan.status)) {
+    if (!['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status)) {
       throw new AppException(ErrorCode.PAYOFF_NOT_AVAILABLE);
     }
     if (!loan.fineractLoanId) {
@@ -5451,6 +5452,8 @@ export class LoanService {
   ) {
     const loan = await this.loans.findOne({ id: loanId }).exec();
     if (!loan || !loan.fineractLoanId) return null;
+    const hasBeenRescheduled =
+      loan.status === 'RESCHEDULED' || Number(loan.rescheduleCount ?? 0) > 0;
 
     let coreLoan: any;
     try {
@@ -5475,7 +5478,7 @@ export class LoanService {
     } else if (coreLoan.status?.code === 'loanStatusType.overdue') {
       loan.status = 'OVERDUE';
     } else if (coreLoan.status?.code === 'loanStatusType.active') {
-      loan.status = 'ACTIVE';
+      loan.status = hasBeenRescheduled ? 'RESCHEDULED' : 'ACTIVE';
     }
 
     if (this.overdueServicing && !loan.overduePolicySnapshot) {
@@ -5551,7 +5554,10 @@ export class LoanService {
       loan.overdueType = overdue.overdueType ?? null;
       loan.overdueDays = overdue.overdueDays;
       loan.overdueTierId = overdue.overdueTier?.id ?? null;
-      if (overdue.repaymentStatus && loan.status === 'ACTIVE') {
+      if (
+        overdue.repaymentStatus &&
+        (loan.status === 'ACTIVE' || loan.status === 'RESCHEDULED')
+      ) {
         loan.status = 'OVERDUE';
       }
       if (overdue.repaymentStatus === 'DEFAULTED') {
@@ -5567,10 +5573,10 @@ export class LoanService {
       }
       await loan.save();
     }
-    if (loan.status === 'ACTIVE') {
+    if (loan.status === 'ACTIVE' || loan.status === 'RESCHEDULED') {
       await this.activateLoanInvestments(loan.id);
     }
-    if (['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status)) {
+    if (['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status)) {
       await this.borrowingCapacity?.releaseApplication(String(loan.id));
     }
 
@@ -5585,7 +5591,7 @@ export class LoanService {
     const cursor = this.loans
       .find({
         fineractLoanId: { $type: 'string' },
-        status: { $in: ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'] },
+        status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'] },
       })
       .select('id borrowerId')
       .sort({ _id: 1 })
@@ -5640,7 +5646,7 @@ export class LoanService {
     const activeLoans = await this.loans
       .find({
         borrowerId,
-        status: { $in: ['ACTIVE', 'OVERDUE'] },
+        status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
       })
       .exec();
 
@@ -5728,7 +5734,7 @@ export class LoanService {
         repaymentMode,
       );
     }
-    if (!payment && loan.status !== 'ACTIVE' && loan.status !== 'OVERDUE') {
+    if (!payment && !['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status)) {
       throw new AppException(ErrorCode.LOAN_NOT_ACTIVE);
     }
     if (!loan.fineractLoanId) {
@@ -5939,7 +5945,7 @@ export class LoanService {
         // if the subsequent read-after-write sync is temporarily unavailable.
         await this.loans
           .updateOne(
-            { id: loan.id, status: { $in: ['ACTIVE', 'OVERDUE'] } },
+            { id: loan.id, status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] } },
             { $set: { status: 'REPAID', outstandingPrincipal: toDecimal128(0) } },
           )
           .exec();
@@ -5972,7 +5978,7 @@ export class LoanService {
           if (repaymentMode === 'FULL_PAYOFF') {
             await this.loans
               .updateOne(
-                { id: loan.id, status: { $in: ['ACTIVE', 'OVERDUE'] } },
+                { id: loan.id, status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] } },
                 { $set: { status: 'REPAID', outstandingPrincipal: toDecimal128(0) } },
               )
               .exec();

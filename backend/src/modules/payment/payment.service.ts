@@ -562,7 +562,9 @@ export class PaymentService {
   ): Promise<T> {
     const now = new Date();
     const staleBefore = new Date(now.getTime() - PAYOFF_QUOTE_TTL_MS);
-    const allowedStatuses: Loan['status'][] = recoverPayoff ? ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'] : ['ACTIVE', 'OVERDUE'];
+    const allowedStatuses: Loan['status'][] = recoverPayoff
+      ? ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED']
+      : ['ACTIVE', 'RESCHEDULED', 'OVERDUE'];
     const acquired = await this.loans
       .findOneAndUpdate(
         {

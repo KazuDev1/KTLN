@@ -78,7 +78,7 @@ export function BorrowerDashboardScreen() {
     useCallback(async () => {
       const loans = await financeApi.borrowerLoans({ page: 1, limit: 20 });
       const activeLoans = loans.items.filter((loan) =>
-        ['ACTIVE', 'OVERDUE'].includes(loan.status),
+        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status),
       );
       const scheduleResults = await Promise.allSettled(
         activeLoans.map((loan) => financeApi.officialSchedule(loan.id)),
@@ -136,7 +136,7 @@ export function BorrowerDashboardScreen() {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const active = items.filter((l) =>
-        ['ACTIVE', 'OVERDUE'].includes(l.status),
+        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(l.status),
       );
       if (active.length > 0) {
         return active.reduce(
@@ -153,7 +153,7 @@ export function BorrowerDashboardScreen() {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const filtered = items.filter((l) =>
-        ['ACTIVE', 'OVERDUE'].includes(l.status),
+        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(l.status),
       );
       if (filtered.length > 0) {
         return filtered.map((loan) => {

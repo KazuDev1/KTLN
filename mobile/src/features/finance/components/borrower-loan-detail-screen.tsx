@@ -2,6 +2,7 @@ import { loanCompletionLabel, repaymentHistoryStatus } from '../utils/loan-compl
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useRef, useState } from 'react';
 import {
+  Alert,
   Platform,
   RefreshControl,
   ScrollView,
@@ -158,7 +159,7 @@ export function BorrowerLoanDetailScreen() {
         financeApi.borrowerLoanDetail(loanId),
         isRefresh ? new Promise((resolve) => setTimeout(resolve, 400)) : Promise.resolve(),
       ]);
-      const schedule = ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(data.status)
+      const schedule = ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(data.status)
         ? await financeApi.officialSchedule(loanId).catch(() => null)
         : null;
       if (gen !== generationRef.current) return;
@@ -275,6 +276,17 @@ export function BorrowerLoanDetailScreen() {
   const overdueType = officialSchedule?.overdueType ?? loan.overdueType;
   const overdueDays = Math.max(0, Number(officialSchedule?.overdueDays ?? loan.overdueDays) || 0);
   const remainingOverdueCharges = Math.max(0, Number(officialSchedule?.remainingOverdueCharges) || 0);
+  const restructuringOverdueInstallment = officialSchedule?.installments
+    .filter((item) => item.status === 'OVERDUE')
+    .sort((a, b) => {
+      const bTime = b.dueDate ? new Date(b.dueDate).getTime() : 0;
+      const aTime = a.dueDate ? new Date(a.dueDate).getTime() : 0;
+      return bTime - aTime;
+    })[0];
+  const restructuringOverdueDays = Math.max(
+    0,
+    Number(restructuringOverdueInstallment?.overdueDays ?? officialSchedule?.overdueDays) || 0,
+  );
   const isDefaulted = repaymentStatus === 'DEFAULTED';
   const updatedAt = loan.updatedAt || loan.createdAt;
   const actualOutstandingPrincipal = optionalMoney(
@@ -289,7 +301,7 @@ export function BorrowerLoanDetailScreen() {
     (loan.status === 'SUBMITTED' && !isApplicationSigned);
   const hasBottomActions =
     isPendingSignature ||
-    ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status);
+    ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status);
 
   const bottomInset = Math.max(insets.bottom, 12);
   const defaultBottomPadding = !hasBottomActions
@@ -374,7 +386,7 @@ export function BorrowerLoanDetailScreen() {
   const hasDisbursed = Boolean(
     loan.actualDisbursementDate ||
       loan.disbursementStatus === 'COMPLETED' ||
-      ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status),
+      ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status),
   );
   const platformFeeLabel = 'Phí nền tảng:';
   const netDisbursementLabel = hasDisbursed
@@ -433,7 +445,7 @@ export function BorrowerLoanDetailScreen() {
     loan.disbursementDecisionMode === 'MANUAL' &&
     loan.disbursementApprovalStatus === 'PENDING';
   const disbursementCompleted =
-    ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status) ||
+    ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status) ||
     loan.disbursementStatus === 'COMPLETED';
   const stages = [
     {
@@ -519,7 +531,7 @@ export function BorrowerLoanDetailScreen() {
         ? (loan.completion?.type === 'EARLY_SETTLEMENT' ? 'Đã tất toán trước hạn ✓' : 'Đã hoàn tất khoản vay ✓')
         : isDefaulted
           ? 'Khoản vay đã chuyển nợ xấu theo chính sách hệ thống; nghĩa vụ trả nợ vẫn còn'
-        : loan.status === 'ACTIVE'
+        : loan.status === 'ACTIVE' || loan.status === 'RESCHEDULED'
           ? `Đang trả nợ · Dư nợ: ${formatVnd(outstandingAmount || amount, locale)}`
           : loan.status === 'OVERDUE'
             ? 'Khoản vay đang có kỳ hạn quá hạn'
@@ -527,7 +539,7 @@ export function BorrowerLoanDetailScreen() {
       date: formatDate(repaymentJourneyDate, locale),
       status: ['REPAID', 'SETTLED'].includes(loan.status)
         ? 'DONE'
-        : ['ACTIVE', 'OVERDUE'].includes(loan.status)
+        : ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status)
           ? 'CURRENT'
           : 'PENDING',
     },
@@ -1394,7 +1406,7 @@ export function BorrowerLoanDetailScreen() {
               <FileCheck color="#FFFFFF" size={15} />
               <AppText style={styles.primaryActionBtnText}>Kiểm tra & ký hồ sơ</AppText>
             </TouchableOpacity>
-          ) : loan.status === 'ACTIVE' || loan.status === 'OVERDUE' ? (
+          ) : ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status) ? (
             <View style={{ gap: 8 }}>
               <View style={styles.twoButtonsRow}>
                 <TouchableOpacity
@@ -1415,6 +1427,30 @@ export function BorrowerLoanDetailScreen() {
                   <AppText style={styles.primaryActionBtnText}>Thanh toán kỳ này</AppText>
                 </TouchableOpacity>
               </View>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  if (restructuringOverdueInstallment && restructuringOverdueDays > 7) {
+                    Alert.alert(
+                      'Không thể gửi yêu cầu cơ cấu',
+                      `Kỳ ${restructuringOverdueInstallment.installmentNumber} đã quá hạn ${restructuringOverdueDays} ngày, vượt thời hạn gửi yêu cầu 7 ngày. Vui lòng liên hệ bộ phận hỗ trợ để được hướng dẫn.`,
+                      [{ text: 'Đã hiểu' }],
+                    );
+                    return;
+                  }
+                  router.push(`/loans/restructuring-request?loanId=${loan.id}`);
+                }}
+                style={[
+                  styles.restructuringActionBtn,
+                  {
+                    backgroundColor: isDark ? 'rgba(139, 92, 246, 0.12)' : '#F5F3FF',
+                    borderColor: isDark ? 'rgba(139, 92, 246, 0.35)' : '#C4B5FD',
+                  },
+                ]}
+              >
+                <Repeat2 color="#8B5CF6" size={15} />
+                <AppText style={styles.restructuringActionBtnText}>Xin cơ cấu thời hạn trả nợ</AppText>
+              </TouchableOpacity>
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => router.push(`/loans/payoff?loanId=${loan.id}`)}
@@ -1844,6 +1880,20 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 10,
     borderWidth: 1,
+  },
+  restructuringActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  restructuringActionBtnText: {
+    color: '#8B5CF6',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   payoffActionBtnText: {
     color: '#059669',
