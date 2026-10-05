@@ -18,6 +18,8 @@ import { P2pRole } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
+import { LoanRescheduleService } from './loan-reschedule.service';
+import { ReschedulePreviewRequestDto } from './dto/reschedule-preview.dto';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
 import {
@@ -37,7 +39,10 @@ import {
 @ApiTags('Loans')
 @Controller({ path: 'borrower/loans', version: '1' })
 export class LoanController {
-  constructor(private readonly service: LoanService) {}
+  constructor(
+    private readonly service: LoanService,
+    private readonly rescheduleService: LoanRescheduleService,
+  ) {}
 
   private assertPublicLoanId(id: string) {
     if (!isEntityIdentifier(id, 'loan', 'LN')) {
@@ -144,6 +149,24 @@ export class LoanController {
   @Roles(P2pRole.BORROWER)
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.service.getOfficialRepaymentSchedule(id, user.id);
+  }
+
+  @Get(':id/reschedule/eligibility')
+  @Roles(P2pRole.BORROWER)
+  rescheduleEligibility(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    this.assertPublicLoanId(id);
+    return this.rescheduleService.eligibility(id, user.id);
+  }
+
+  @Post(':id/reschedule/preview')
+  @Roles(P2pRole.BORROWER)
+  reschedulePreview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() input: ReschedulePreviewRequestDto,
+  ) {
+    this.assertPublicLoanId(id);
+    return this.rescheduleService.preview(id, user.id, input);
   }
 
   @Post(':id/submit')

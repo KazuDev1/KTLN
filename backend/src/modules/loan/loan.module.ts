@@ -77,6 +77,7 @@ import {
   RescheduleVote,
   RescheduleVoteSchema,
 } from './schemas/reschedule-vote.schema';
+import { LoanRescheduleService } from './loan-reschedule.service';
 
 @Module({
   controllers: [
@@ -125,6 +126,7 @@ import {
   ],
   providers: [
     LoanService,
+    LoanRescheduleService,
     BorrowingCapacityService,
     PlatformFeePolicyService,
     PlatformFeeSettlementService,
