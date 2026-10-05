@@ -306,7 +306,7 @@ export class ContractService {
         investmentId: investment.id,
         investorId,
         loanId,
-        verificationMethod: 'SMART_OTP',
+        verificationMethod: { $in: ['SMART_OTP', 'AUTO_INVEST_MANDATE'] },
       })
       .exec();
     if (!acceptance) throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
@@ -1281,18 +1281,37 @@ export class ContractService {
       acceptances.length !== investments.length ||
       investments.some((investment) => {
         const acceptance = acceptanceByInvestment.get(investment.id);
-        return (
+        if (
           !acceptance ||
           investment.investorAcceptanceId !== acceptance.id ||
           acceptance.loanOfferId !== offer.id ||
           acceptance.loanOfferVersion !== offer.version ||
           acceptance.loanOfferHash !== offer.documentHash ||
           acceptance.investorId !== investment.investorId ||
-          acceptance.amount.toString() !== investment.amount.toString() ||
-          acceptance.verificationMethod !== 'SMART_OTP' ||
-          acceptance.signatureMethod !== 'HANDWRITTEN' ||
-          !acceptance.signatureHash ||
-          !acceptance.signatureObjectKey ||
+          acceptance.amount.toString() !== investment.amount.toString()
+        ) {
+          return true;
+        }
+
+        const isAutoInvest = investment.origin === 'AUTO_INVEST';
+        const expectedVerification = isAutoInvest
+          ? 'AUTO_INVEST_MANDATE'
+          : 'SMART_OTP';
+
+        if (acceptance.verificationMethod !== expectedVerification) {
+          return true;
+        }
+
+        if (
+          !isAutoInvest &&
+          (acceptance.signatureMethod !== 'HANDWRITTEN' ||
+            !acceptance.signatureHash ||
+            !acceptance.signatureObjectKey)
+        ) {
+          return true;
+        }
+
+        return (
           !acceptance.signedAt ||
           acceptance.acceptanceHash !==
             this.investorAcceptanceHash(

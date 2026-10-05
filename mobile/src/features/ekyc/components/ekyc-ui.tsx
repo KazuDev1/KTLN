@@ -1,6 +1,7 @@
 import {
   ActivityIndicator,
   Animated,
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -66,6 +67,16 @@ export function EkycStepLayout({
   const theme = useTheme();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+
+  useEffect(() => {
+    if (!onBack) return;
+    const backAction = () => {
+      onBack();
+      return true;
+    };
+    const subscription = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => subscription.remove();
+  }, [onBack]);
 
   return (
     <View style={[styles.page, { backgroundColor: theme.background }]}>
