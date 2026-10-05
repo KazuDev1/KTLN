@@ -9,7 +9,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Bell, X } from 'lucide-react-native';
+import { ArrowLeft, Bell, Scale, X } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
@@ -44,7 +44,6 @@ export function NotificationDetailScreen() {
 
   useEffect(() => {
     if (!notification && params.id) {
-      setLoading(true);
       financeApi
         .notifications()
         .then((list) => {
@@ -257,6 +256,16 @@ export function NotificationDetailScreen() {
             </AppText>
           </View>
         </View>
+        {notification.data?.action === 'RESCHEDULE_VOTE' && notification.data.rescheduleRequestId ? (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push(`/investments/reschedule-votes/${notification.data!.rescheduleRequestId}`)}
+            style={[styles.voteButton, { backgroundColor: theme.primary }]}
+          >
+            <Scale color="#FFFFFF" size={17} />
+            <AppText style={styles.voteButtonText}>Đến biểu quyết</AppText>
+          </TouchableOpacity>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -360,6 +369,20 @@ const styles = StyleSheet.create({
   backBtnText: {
     color: '#FFFFFF',
     fontSize: 13.5,
+    fontWeight: '700',
+  },
+  voteButton: {
+    alignItems: 'center',
+    borderRadius: 11,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    marginTop: 22,
+    paddingVertical: 12,
+  },
+  voteButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
     fontWeight: '700',
   },
 });

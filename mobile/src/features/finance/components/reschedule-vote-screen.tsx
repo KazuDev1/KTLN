@@ -1,0 +1,121 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AlertCircle, Check, Clock3, RefreshCw, Scale, X } from 'lucide-react-native';
+
+import { GradientHeader } from '@/components/navigation/app-header';
+import { AppText } from '@/components/ui/app-text';
+import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
+import { generateCurrentSmartOtp } from '@/features/auth/services/smart-otp-generator';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { apiErrorMessage, financeApi, type ApiRescheduleScheduleItem, type ApiRescheduleVoteDetail } from '@/features/finance/api/finance.api';
+import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import { useI18n } from '@/i18n/i18n-provider';
+import { useAppTheme } from '@/theme/theme-provider';
+
+function formatRemaining(seconds: number) {
+  const safe = Math.max(0, seconds);
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function ScheduleCard({ title, items }: { title: string; items: ApiRescheduleScheduleItem[] }) {
+  const { theme, mode } = useAppTheme();
+  const { locale } = useI18n();
+  const borderColor = mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.border;
+  return <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
+    <AppText style={styles.cardTitle}>{title}</AppText>
+    {items.map((item) => <View key={`${title}-${item.installmentNumber}`} style={[styles.scheduleRow, { borderBottomColor: borderColor }]}>
+      <View><AppText style={styles.installment}>Kỳ {item.installmentNumber}</AppText><AppText color="mutedForeground" style={styles.date}>{formatLocaleDate(item.dueDate, locale)}</AppText></View>
+      <View style={styles.amounts}><AppText style={styles.amount}>{formatVnd(item.principal, locale)} gốc</AppText><AppText color="mutedForeground" style={styles.interest}>{formatVnd(item.interest, locale)} lãi</AppText></View>
+    </View>)}
+  </View>;
+}
+
+export function RescheduleVoteScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { theme, mode } = useAppTheme();
+  const { locale } = useI18n();
+  const userId = useAuthStore((state) => state.currentUser?.id);
+  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const requestId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const [detail, setDetail] = useState<ApiRescheduleVoteDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [remaining, setRemaining] = useState(0);
+  const isDark = mode === 'dark';
+
+  const load = useCallback(async () => {
+    if (!requestId) { setError('Thiếu mã phiên biểu quyết.'); setLoading(false); return; }
+    setLoading(true); setError(null);
+    try {
+      const result = await financeApi.rescheduleVoteDetail(requestId);
+      setDetail(result); setRemaining(result.remainingSeconds);
+    } catch (loadError) { setError(apiErrorMessage(loadError)); }
+    finally { setLoading(false); }
+  }, [requestId]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useEffect(() => {
+    if (!detail || detail.status !== 'PENDING_VOTE') return;
+    const timer = setInterval(() => setRemaining((value) => Math.max(0, value - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [detail]);
+
+  const sendVote = async (decision: 'APPROVE' | 'REJECT') => {
+    if (!requestId || !userId || submitting) return;
+    setSubmitting(true);
+    try {
+      const smartOtp = await generateCurrentSmartOtp(userId);
+      if (!smartOtp) throw new Error('Smart OTP chưa được kích hoạt trên thiết bị. Vui lòng thiết lập trong mục Bảo mật.');
+      const result = await financeApi.castRescheduleVote(requestId, decision, smartOtp);
+      setDetail(result); setRemaining(result.remainingSeconds);
+      Alert.alert('Đã ghi nhận biểu quyết', decision === 'APPROVE' ? 'Bạn đã đồng ý phương án cơ cấu.' : 'Bạn đã từ chối phương án cơ cấu.');
+    } catch (voteError) { Alert.alert('Không thể ghi nhận biểu quyết', apiErrorMessage(voteError)); }
+    finally { setSubmitting(false); }
+  };
+  const confirmVote = (decision: 'APPROVE' | 'REJECT') => Alert.alert(
+    decision === 'APPROVE' ? 'Đồng ý phương án?' : 'Từ chối phương án?',
+    decision === 'APPROVE'
+      ? 'Smart OTP sẽ xác nhận phiếu thuận và chấp thuận điện tử phương án đang hiển thị.'
+      : 'Smart OTP sẽ xác nhận phiếu từ chối này. Bạn không thể đổi lựa chọn sau khi gửi.',
+    [{ text: 'Quay lại', style: 'cancel' }, { text: 'Xác nhận', style: decision === 'REJECT' ? 'destructive' : 'default', onPress: () => void sendVote(decision) }],
+  );
+
+  if (loading) return <View style={[styles.container, { backgroundColor: theme.background }]}><StatusBar style="light" /><GradientHeader onBack={() => router.back()} title="Biểu quyết cơ cấu" /><View style={styles.center}><IosSpokesSpinner color={theme.primary} size={36} /></View></View>;
+  if (error || !detail) return <View style={[styles.container, { backgroundColor: theme.background }]}><StatusBar style="light" /><GradientHeader onBack={() => router.back()} title="Biểu quyết cơ cấu" /><View style={styles.center}><AlertCircle color={theme.destructive} size={36} /><AppText style={styles.errorText}>{error}</AppText><TouchableOpacity onPress={() => void load()} style={[styles.retry, { backgroundColor: theme.primary }]}><RefreshCw color="#FFF" size={14} /><AppText style={styles.whiteText}>Thử lại</AppText></TouchableOpacity></View></View>;
+
+  const open = detail.status === 'PENDING_VOTE' && remaining > 0 && !detail.voter.decision;
+  const borderColor = isDark ? 'rgba(255,255,255,0.1)' : theme.border;
+  return <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <StatusBar style="light" /><GradientHeader onBack={() => router.back()} subtitle={`Phiên ${detail.requestId.slice(-8)}`} title="Biểu quyết cơ cấu" />
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 12) + (open ? 110 : 28) }]}>
+      <View style={[styles.timerCard, { backgroundColor: isDark ? 'rgba(139,92,246,0.12)' : '#F5F3FF', borderColor: '#C4B5FD' }]}><Clock3 color="#8B5CF6" size={20} /><View><AppText style={styles.timerLabel}>{detail.status === 'PENDING_VOTE' ? 'Thời gian còn lại' : 'Phiên đã kết thúc'}</AppText><AppText style={styles.timer}>{detail.status === 'PENDING_VOTE' ? formatRemaining(remaining) : detail.status}</AppText></View></View>
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}><View style={styles.heading}><Scale color={theme.primary} size={18} /><AppText style={styles.cardTitle}>Tiến độ biểu quyết</AppText></View>
+        <View style={styles.progressTrack}><View style={[styles.approveProgress, { width: `${Math.min(100, detail.approveWeight * 100)}%` }]} /></View>
+        <View style={styles.progressLabels}><AppText style={styles.approveText}>Đồng ý {(detail.approveWeight * 100).toFixed(2)}%</AppText><AppText style={styles.rejectText}>Từ chối {(detail.rejectWeight * 100).toFixed(2)}%</AppText></View>
+        <View style={styles.metaRow}><AppText color="mutedForeground" style={styles.metaLabel}>Quyền biểu quyết của bạn</AppText><AppText style={styles.metaValue}>{(detail.voter.votingWeight * 100).toFixed(2)}% · {formatVnd(detail.voter.votingPrincipal, locale)}</AppText></View>
+        {detail.voter.decision ? <View style={[styles.voted, { backgroundColor: detail.voter.decision === 'APPROVE' ? '#ECFDF5' : '#FEF2F2' }]}><AppText style={{ color: detail.voter.decision === 'APPROVE' ? '#059669' : '#DC2626', fontSize: 11, fontWeight: '700' }}>Bạn đã {detail.voter.decision === 'APPROVE' ? 'ĐỒNG Ý' : 'TỪ CHỐI'}</AppText></View> : null}
+      </View>
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}><AppText style={styles.cardTitle}>So sánh phương án</AppText><View style={styles.metaRow}><AppText color="mutedForeground" style={styles.metaLabel}>Đáo hạn hiện tại</AppText><AppText style={styles.metaValue}>{formatLocaleDate(detail.currentMaturityDate, locale)}</AppText></View><View style={styles.metaRow}><AppText color="mutedForeground" style={styles.metaLabel}>Đáo hạn dự kiến</AppText><AppText style={[styles.metaValue, { color: theme.primary }]}>{formatLocaleDate(detail.proposedMaturityDate, locale)}</AppText></View><View style={styles.metaRow}><AppText color="mutedForeground" style={styles.metaLabel}>Tổng lãi hiện tại / mới</AppText><AppText style={styles.metaValue}>{formatVnd(detail.currentTotals.interest, locale)} / {formatVnd(detail.proposedTotals.interest, locale)}</AppText></View></View>
+      <ScheduleCard items={detail.currentSchedule} title="Lịch hiện tại" /><ScheduleCard items={detail.proposedSchedule} title="Lịch dự kiến" />
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}><AppText style={styles.cardTitle}>Lý do của người vay</AppText><AppText color="mutedForeground" style={styles.reason}>{detail.reason}</AppText></View>
+    </ScrollView>
+    {open ? <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: borderColor, paddingBottom: Math.max(insets.bottom, 12) }]}><TouchableOpacity disabled={submitting} onPress={() => confirmVote('REJECT')} style={[styles.voteButton, { borderColor: '#EF4444' }]}><X color="#EF4444" size={17} /><AppText style={styles.rejectText}>Từ chối</AppText></TouchableOpacity><TouchableOpacity disabled={submitting} onPress={() => confirmVote('APPROVE')} style={[styles.voteButton, { backgroundColor: '#10B981', borderColor: '#10B981' }]}><Check color="#FFF" size={17} /><AppText style={styles.whiteText}>{submitting ? 'Đang gửi...' : 'Đồng ý'}</AppText></TouchableOpacity></View> : null}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 }, center: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 }, content: { gap: 12, padding: 16 }, errorText: { fontSize: 12, marginTop: 10, textAlign: 'center' },
+  retry: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, marginTop: 14, paddingHorizontal: 16, paddingVertical: 10 }, whiteText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
+  timerCard: { alignItems: 'center', borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 10, padding: 13 }, timerLabel: { color: '#6D28D9', fontSize: 10.5 }, timer: { color: '#7C3AED', fontSize: 18, fontWeight: '800', marginTop: 2 },
+  card: { borderRadius: 12, borderWidth: 1, gap: 10, padding: 13 }, cardTitle: { fontSize: 13, fontWeight: '700' }, heading: { alignItems: 'center', flexDirection: 'row', gap: 7 }, progressTrack: { backgroundColor: '#FEE2E2', borderRadius: 5, height: 9, overflow: 'hidden' }, approveProgress: { backgroundColor: '#10B981', height: '100%' },
+  progressLabels: { flexDirection: 'row', justifyContent: 'space-between' }, approveText: { color: '#059669', fontSize: 10.5, fontWeight: '700' }, rejectText: { color: '#DC2626', fontSize: 10.5, fontWeight: '700' }, metaRow: { flexDirection: 'row', gap: 12, justifyContent: 'space-between' }, metaLabel: { fontSize: 10.5 }, metaValue: { fontSize: 10.5, fontWeight: '700', textAlign: 'right' }, voted: { alignItems: 'center', borderRadius: 8, padding: 9 },
+  scheduleRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7 }, installment: { fontSize: 10.5, fontWeight: '700' }, date: { fontSize: 9.5, marginTop: 2 }, amounts: { alignItems: 'flex-end' }, amount: { fontSize: 10.5, fontWeight: '600' }, interest: { fontSize: 9.5, marginTop: 2 }, reason: { fontSize: 11, lineHeight: 17 },
+  footer: { borderTopWidth: 1, bottom: 0, flexDirection: 'row', gap: 10, left: 0, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', right: 0 }, voteButton: { alignItems: 'center', borderRadius: 10, borderWidth: 1, flex: 1, flexDirection: 'row', gap: 6, justifyContent: 'center', paddingVertical: 12 },
+});

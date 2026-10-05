@@ -78,6 +78,7 @@ import {
   RescheduleVoteSchema,
 } from './schemas/reschedule-vote.schema';
 import { LoanRescheduleService } from './loan-reschedule.service';
+import { InvestorRescheduleVoteController } from './investor-reschedule-vote.controller';
 
 @Module({
   controllers: [
@@ -85,6 +86,7 @@ import { LoanRescheduleService } from './loan-reschedule.service';
     StaffLoanController,
     LoanSupportingDocumentController,
     StaffLoanSupportingDocumentController,
+    InvestorRescheduleVoteController,
   ],
   exports: [LoanService, ReducingBalanceService, BorrowingCapacityService, FundingLifecycleService],
   imports: [

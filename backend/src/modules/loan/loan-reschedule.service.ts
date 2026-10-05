@@ -14,7 +14,8 @@ import { Investment } from '@modules/investment/schemas/investment.schema';
 import { outstandingOwnershipCents, decimalFromCents } from '@modules/investment/investment-ownership';
 import { NotificationService } from '@modules/notification/notification.service';
 import { generateCanonicalId } from '@common/utils/id-generator';
-import { toDecimal128 } from '@common/utils/decimal.util';
+import { decimalToScaledInteger, toDecimal128 } from '@common/utils/decimal.util';
+import { RescheduleVote } from './schemas/reschedule-vote.schema';
 import {
   MAX_ADDITIONAL_PERIODS, addUtcMonthsClamped, earliestProposedDueDate,
   isValidAdditionalPeriods, isValidProposedDueDate, isWithinMaximumLoanTerm,
@@ -112,6 +113,7 @@ export class LoanRescheduleService {
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
     @InjectModel(RescheduleRequest.name) private readonly requests: Model<RescheduleRequest>,
     @InjectModel(Investment.name) private readonly investments: Model<Investment>,
+    @InjectModel(RescheduleVote.name) private readonly votes: Model<RescheduleVote>,
     private readonly loanService: LoanService,
     private readonly config: ConfigService,
     private readonly notifications: NotificationService,
@@ -259,6 +261,110 @@ export class LoanRescheduleService {
     return { id: requestId, loanId, status: 'PENDING_VOTE', votingStartedAt: now, votingEndsAt };
   }
 
+  async getVoteDetail(requestId: string, investorId: string, now = new Date()) {
+    const [request, votes] = await Promise.all([
+      this.requests.findOne({ id: requestId }).lean().exec(),
+      this.votes.find({ requestId }).lean().exec(),
+    ]);
+    if (!request) throw new AppException(ErrorCode.RESCHEDULE_REQUEST_NOT_FOUND);
+    const entitlement = request.eligibleVotersSnapshot.find((item) => item.investorId === investorId);
+    if (!entitlement) throw new AppException(ErrorCode.RESCHEDULE_VOTE_NOT_ELIGIBLE);
+    const ownVote = votes.find((vote) => vote.investorId === investorId) ?? null;
+    const approveWeight = votes.filter((vote) => vote.decision === 'APPROVE')
+      .reduce((sum, vote) => sum + Number(vote.votingWeight.toString()), 0);
+    const rejectWeight = votes.filter((vote) => vote.decision === 'REJECT')
+      .reduce((sum, vote) => sum + Number(vote.votingWeight.toString()), 0);
+    const current = request.currentScheduleSnapshot.map((item) => this.serializeScheduleSnapshot(item));
+    const proposed = request.proposedScheduleSnapshot.map((item) => this.serializeScheduleSnapshot(item));
+    const totals = (items: ReturnType<LoanRescheduleService['serializeScheduleSnapshot']>[]) => items.reduce((sum, item) => ({
+      principal: sum.principal + item.principal,
+      interest: sum.interest + item.interest,
+      fees: sum.fees + item.fees,
+      penalties: sum.penalties + item.penalties,
+      total: sum.total + item.total,
+    }), { principal: 0, interest: 0, fees: 0, penalties: 0, total: 0 });
+    return {
+      requestId: request.id, loanId: request.loanId, status: request.status,
+      reason: request.reason, proposalHash: request.proposalHash, currency: request.currency,
+      votingStartedAt: request.votingStartedAt, votingEndsAt: request.votingEndsAt,
+      remainingSeconds: Math.max(0, Math.ceil(((request.votingEndsAt?.getTime() ?? now.getTime()) - now.getTime()) / 1000)),
+      currentSchedule: current, proposedSchedule: proposed,
+      currentTotals: totals(current), proposedTotals: totals(proposed),
+      currentMaturityDate: current.at(-1)?.dueDate ?? null,
+      proposedMaturityDate: proposed.at(-1)?.dueDate ?? null,
+      approveWeight, rejectWeight, pendingWeight: Math.max(0, 1 - approveWeight - rejectWeight),
+      voter: {
+        votingPrincipal: Number(entitlement.votingPrincipal.toString()),
+        votingWeight: Number(entitlement.votingWeight.toString()),
+        decision: ownVote?.decision ?? null,
+        votedAt: ownVote?.votedAt ?? null,
+      },
+    };
+  }
+
+  async castVote(
+    requestId: string,
+    investorId: string,
+    decision: 'APPROVE' | 'REJECT',
+    evidence: { verificationReference: string | null; ipAddress: string | null; userAgent: string | null },
+    now = new Date(),
+  ) {
+    const session = await this.requests.db.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const request = await this.requests.findOne({ id: requestId }).session(session).exec();
+        if (!request) throw new AppException(ErrorCode.RESCHEDULE_REQUEST_NOT_FOUND);
+        const existing = await this.votes.findOne({ requestId, investorId }).session(session).exec();
+        if (existing) {
+          if (existing.decision !== decision) throw new AppException(ErrorCode.RESCHEDULE_VOTE_ALREADY_CAST);
+          return;
+        }
+        if (request.status !== 'PENDING_VOTE' || !request.votingEndsAt || request.votingEndsAt.getTime() <= now.getTime()) {
+          throw new AppException(ErrorCode.RESCHEDULE_VOTING_CLOSED);
+        }
+        const entitlement = request.eligibleVotersSnapshot.find((item) => item.investorId === investorId);
+        if (!entitlement) throw new AppException(ErrorCode.RESCHEDULE_VOTE_NOT_ELIGIBLE);
+        const consentStatement = decision === 'APPROVE'
+          ? 'Tôi đồng ý phương án cơ cấu và chấp thuận điện tử phụ lục tương ứng với proposalHash này.'
+          : 'Tôi từ chối phương án cơ cấu tương ứng với proposalHash này.';
+        await this.votes.create([{
+          requestId, loanId: request.loanId, investorId,
+          investmentId: entitlement.investmentIds[0], decision,
+          votingPrincipalSnapshot: entitlement.votingPrincipal,
+          votingWeight: entitlement.votingWeight,
+          proposalHash: request.proposalHash,
+          consentStatement, consentVersion: 'RESCHEDULE_VOTE_CONSENT_V1',
+          verificationReference: evidence.verificationReference,
+          ipAddress: evidence.ipAddress, userAgent: evidence.userAgent, votedAt: now,
+        }], { session });
+        const allVotes = await this.votes.find({ requestId }).session(session).lean().exec();
+        const scale = 1_000_000_000_000n;
+        const approve = allVotes.filter((vote) => vote.decision === 'APPROVE')
+          .reduce((sum, vote) => sum + decimalToScaledInteger(vote.votingWeight, 12), 0n);
+        const reject = allVotes.filter((vote) => vote.decision === 'REJECT')
+          .reduce((sum, vote) => sum + decimalToScaledInteger(vote.votingWeight, 12), 0n);
+        const resolvedStatus = approve * 2n > scale ? 'APPROVED' : reject * 2n > scale ? 'REJECTED' : null;
+        if (resolvedStatus) {
+          await this.requests.updateOne(
+            { id: requestId, status: 'PENDING_VOTE' },
+            { $set: {
+              status: resolvedStatus, resolvedAt: now,
+              ...(resolvedStatus === 'APPROVED' ? { approvedAt: now } : { rejectedAt: now }),
+            } },
+            { session },
+          );
+        }
+      });
+    } catch (error) {
+      if ((error as { code?: number })?.code !== 11000) throw error;
+      const existing = await this.votes.findOne({ requestId, investorId }).exec();
+      if (!existing || existing.decision !== decision) throw new AppException(ErrorCode.RESCHEDULE_VOTE_ALREADY_CAST);
+    } finally {
+      await session.endSession();
+    }
+    return this.getVoteDetail(requestId, investorId, now);
+  }
+
   private async notifyVotingOpened(requestId: string, loanId: string, investorId: string) {
     const args = [
       `reschedule-vote-opened:${requestId}:${investorId}`,
@@ -301,6 +407,15 @@ export class LoanRescheduleService {
       principal: toDecimal128(item.principal), interest: toDecimal128(item.interest),
       fees: toDecimal128(item.fees ?? 0), penalties: toDecimal128(item.penalty ?? 0),
       total: toDecimal128(item.total), status: item.status ?? null,
+    };
+  }
+
+  private serializeScheduleSnapshot(item: { installmentNumber: number; dueDate: Date; principal: Types.Decimal128; interest: Types.Decimal128; fees: Types.Decimal128; penalties: Types.Decimal128; total: Types.Decimal128; status: string | null }) {
+    return {
+      installmentNumber: item.installmentNumber, dueDate: item.dueDate.toISOString(),
+      principal: Number(item.principal.toString()), interest: Number(item.interest.toString()),
+      fees: Number(item.fees.toString()), penalties: Number(item.penalties.toString()),
+      total: Number(item.total.toString()), status: item.status,
     };
   }
 

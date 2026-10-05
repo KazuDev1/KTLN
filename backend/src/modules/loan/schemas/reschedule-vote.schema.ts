@@ -33,6 +33,24 @@ export class RescheduleVote extends PublicDocument {
   @Prop({ immutable: true, max: 1, min: 0, required: true, type: SchemaTypes.Decimal128 })
   votingWeight!: Types.Decimal128;
 
+  @Prop({ immutable: true, required: true, type: String })
+  proposalHash!: string;
+
+  @Prop({ immutable: true, required: true, type: String })
+  consentStatement!: string;
+
+  @Prop({ immutable: true, required: true, type: String })
+  consentVersion!: string;
+
+  @Prop({ default: null, immutable: true, type: String })
+  verificationReference!: string | null;
+
+  @Prop({ default: null, immutable: true, type: String })
+  ipAddress!: string | null;
+
+  @Prop({ default: null, immutable: true, type: String })
+  userAgent!: string | null;
+
   @Prop({ default: () => new Date(), immutable: true, required: true, type: Date })
   votedAt!: Date;
 }

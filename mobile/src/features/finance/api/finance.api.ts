@@ -868,6 +868,34 @@ export type ApiNotification = {
   readAt: string | null;
   title: string;
   type: string;
+  data?: {
+    action?: string;
+    loanId?: string;
+    rescheduleRequestId?: string;
+    [key: string]: unknown;
+  } | null;
+};
+
+export type ApiRescheduleVoteDetail = {
+  requestId: string;
+  loanId: string;
+  status: 'PENDING_VOTE' | 'APPROVED' | 'REJECTED' | 'APPLYING' | 'APPLIED' | 'APPLY_FAILED' | 'CANCELLED';
+  reason: string;
+  proposalHash: string;
+  currency: string;
+  votingStartedAt: string;
+  votingEndsAt: string;
+  remainingSeconds: number;
+  currentSchedule: (ApiRescheduleScheduleItem & { fees: number; penalties: number })[];
+  proposedSchedule: (ApiRescheduleScheduleItem & { fees: number; penalties: number })[];
+  currentTotals: { principal: number; interest: number; fees: number; penalties: number; total: number };
+  proposedTotals: { principal: number; interest: number; fees: number; penalties: number; total: number };
+  currentMaturityDate: string | null;
+  proposedMaturityDate: string | null;
+  approveWeight: number;
+  rejectWeight: number;
+  pendingWeight: number;
+  voter: { votingPrincipal: number; votingWeight: number; decision: 'APPROVE' | 'REJECT' | null; votedAt: string | null };
 };
 
 export type ApiAutoInvestConfig = {
@@ -1106,6 +1134,12 @@ export const financeApi = {
   submitRescheduleRequest: (loanId: string, input: { proposalToken: string; proposalHash: string; reason: string; smartOtp: string }) =>
     request<ApiRescheduleRequest>(`/api/v1/borrower/loans/${loanId}/reschedule-requests`, {
       body: JSON.stringify(input),
+      method: 'POST',
+    }),
+  rescheduleVoteDetail: (requestId: string) => request<ApiRescheduleVoteDetail>(`/api/v1/investor/reschedule-votes/${requestId}`),
+  castRescheduleVote: (requestId: string, decision: 'APPROVE' | 'REJECT', smartOtp: string) =>
+    request<ApiRescheduleVoteDetail>(`/api/v1/investor/reschedule-votes/${requestId}`, {
+      body: JSON.stringify({ decision, smartOtp }),
       method: 'POST',
     }),
   payoffQuote: (loanId: string) => request<ApiPayoffQuote>(`/api/v1/borrower/loans/${loanId}/payoff-quote`),
