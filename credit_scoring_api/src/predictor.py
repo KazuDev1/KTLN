@@ -121,19 +121,22 @@ class PredictorService:
         derived_score = pd_to_score(default_probability)
         loan_grade = score_to_grade(derived_score)
 
-        if default_probability < 0.10:
+        if default_probability < 0.05:
             risk_level = "LOW"
-            recommendation = "Low predicted default risk. Continue the standard staff review and verify supporting evidence."
+            recommendation = "Low predicted default risk. Continue standard automated workflow."
             message = "The model estimates a low default risk for this application."
-        elif default_probability < 0.25:
+        elif default_probability < 0.12:
             risk_level = "MEDIUM"
-            recommendation = "Moderate predicted risk. Verify income and supporting information during staff review."
-            message = "The model recommends a standard, evidence-based staff review."
-        else:
+            recommendation = "Moderate predicted risk. Verify income and supporting documents."
+            message = "The model recommends standard staff review and verification."
+        elif default_probability < 0.20:
             risk_level = "HIGH"
-            recommendation = "Elevated predicted risk. Perform enhanced review of documents, repayment capacity, and credit evidence."
-            message = "The model recommends enhanced staff review before a decision."
-
+            recommendation = "Elevated default risk. Requires senior risk officer approval or investor voting."
+            message = "High risk profile. Enhanced scrutiny required."
+        else:
+            risk_level = "REJECT"
+            recommendation = "Reject application. Default probability exceeds maximum platform tolerance."
+            message = "Application exceeds platform risk threshold."
         return {
             "predicted_status": predicted_status,
             "default_probability": round(default_probability, 4),
