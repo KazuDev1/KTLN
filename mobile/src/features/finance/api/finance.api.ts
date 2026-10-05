@@ -307,6 +307,51 @@ export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallmen
   status: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
 };
 
+export type ApiRescheduleEligibility = {
+  eligible: boolean;
+  blockedReason: 'OPEN_REQUEST_EXISTS' | 'DISBURSEMENT_DATE_UNAVAILABLE' | 'NO_UNPAID_INSTALLMENT' | 'OVERDUE_LIMIT_EXCEEDED' | 'MAX_TERM_EXCEEDED' | null;
+  startInstallment: {
+    installmentNumber: number;
+    dueDate: string;
+    status: 'PENDING' | 'DUE' | 'OVERDUE';
+  } | null;
+  earliestAllowedDate: string;
+  unpaidPeriodCount: number;
+  maxAdditionalPeriods: number;
+  currentMaturityDate: string | null;
+};
+
+export type ReschedulePreviewInput = {
+  requestedFirstDueDate: string;
+  additionalPeriods: number;
+  reason: string;
+};
+
+export type ApiRescheduleScheduleItem = {
+  installmentNumber: number;
+  dueDate: string | null;
+  principal: number;
+  interest: number;
+  total: number;
+  status?: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
+  fees?: number;
+  penalty?: number;
+};
+
+export type ApiReschedulePreview = {
+  currentUnpaidSchedule: ApiRescheduleScheduleItem[];
+  proposedSchedule: ApiRescheduleScheduleItem[];
+  totals: { principal: number; interest: number; total: number };
+  resultingPeriodCount: number;
+  newMaturityDate: string;
+  outstandingPrincipal: number;
+  legacyPenaltyOutstanding: number;
+  annualInterestRate: number;
+  proposalHash: string;
+  proposalToken: string;
+  proposalExpiresAt: string;
+};
+
 type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string } | string; message?: string; success?: boolean };
 
 export const financeConstraints = {
@@ -1045,6 +1090,11 @@ export const financeApi = {
     method: 'GET',
   }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
+  rescheduleEligibility: (loanId: string) => request<ApiRescheduleEligibility>(`/api/v1/borrower/loans/${loanId}/reschedule/eligibility`),
+  previewReschedule: (loanId: string, input: ReschedulePreviewInput) => request<ApiReschedulePreview>(`/api/v1/borrower/loans/${loanId}/reschedule/preview`, {
+    body: JSON.stringify(input),
+    method: 'POST',
+  }),
   payoffQuote: (loanId: string) => request<ApiPayoffQuote>(`/api/v1/borrower/loans/${loanId}/payoff-quote`),
   requestFullPayoff: (loanId: string, input: { quoteToken: string; idempotencyKey: string; transactionPin: string; smartOtp: string }) => request<ApiPayoffResult>(`/api/v1/borrower/loans/${loanId}/payoff`, {
     body: JSON.stringify(input),

@@ -276,17 +276,6 @@ export function BorrowerLoanDetailScreen() {
   const overdueType = officialSchedule?.overdueType ?? loan.overdueType;
   const overdueDays = Math.max(0, Number(officialSchedule?.overdueDays ?? loan.overdueDays) || 0);
   const remainingOverdueCharges = Math.max(0, Number(officialSchedule?.remainingOverdueCharges) || 0);
-  const restructuringOverdueInstallment = officialSchedule?.installments
-    .filter((item) => item.status === 'OVERDUE')
-    .sort((a, b) => {
-      const bTime = b.dueDate ? new Date(b.dueDate).getTime() : 0;
-      const aTime = a.dueDate ? new Date(a.dueDate).getTime() : 0;
-      return bTime - aTime;
-    })[0];
-  const restructuringOverdueDays = Math.max(
-    0,
-    Number(restructuringOverdueInstallment?.overdueDays ?? officialSchedule?.overdueDays) || 0,
-  );
   const isDefaulted = repaymentStatus === 'DEFAULTED';
   const updatedAt = loan.updatedAt || loan.createdAt;
   const actualOutstandingPrincipal = optionalMoney(
@@ -1429,16 +1418,24 @@ export function BorrowerLoanDetailScreen() {
               </View>
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => {
-                  if (restructuringOverdueInstallment && restructuringOverdueDays > 7) {
-                    Alert.alert(
-                      'Không thể gửi yêu cầu cơ cấu',
-                      `Kỳ ${restructuringOverdueInstallment.installmentNumber} đã quá hạn ${restructuringOverdueDays} ngày, vượt thời hạn gửi yêu cầu 7 ngày. Vui lòng liên hệ bộ phận hỗ trợ để được hướng dẫn.`,
-                      [{ text: 'Đã hiểu' }],
-                    );
-                    return;
+                onPress={async () => {
+                  try {
+                    const eligibility = await financeApi.rescheduleEligibility(loan.id);
+                    if (!eligibility.eligible) {
+                      const messages: Record<string, string> = {
+                        OPEN_REQUEST_EXISTS: 'Khoản vay đang có một yêu cầu cơ cấu chưa kết thúc.',
+                        DISBURSEMENT_DATE_UNAVAILABLE: 'Chưa xác định được ngày giải ngân của khoản vay.',
+                        NO_UNPAID_INSTALLMENT: 'Khoản vay không còn kỳ chưa thanh toán.',
+                        OVERDUE_LIMIT_EXCEEDED: 'Kỳ bắt đầu đã quá hạn hơn 7 ngày. Vui lòng liên hệ bộ phận hỗ trợ để được hướng dẫn.',
+                        MAX_TERM_EXCEEDED: 'Không thể lập phương án trong giới hạn thời hạn khoản vay tối đa 24 tháng.',
+                      };
+                      Alert.alert('Không thể gửi yêu cầu cơ cấu', messages[eligibility.blockedReason ?? ''] ?? 'Khoản vay hiện không đủ điều kiện cơ cấu.');
+                      return;
+                    }
+                    router.push(`/loans/restructuring-request?loanId=${loan.id}`);
+                  } catch (eligibilityError) {
+                    Alert.alert('Không thể kiểm tra điều kiện', apiErrorMessage(eligibilityError));
                   }
-                  router.push(`/loans/restructuring-request?loanId=${loan.id}`);
                 }}
                 style={[
                   styles.restructuringActionBtn,

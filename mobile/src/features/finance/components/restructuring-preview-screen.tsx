@@ -1,0 +1,117 @@
+import React, { useCallback } from 'react';
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AlertTriangle, ArrowLeftRight, CalendarCheck, Info, Send } from 'lucide-react-native';
+
+import { GradientHeader } from '@/components/navigation/app-header';
+import { AppText } from '@/components/ui/app-text';
+import type { ApiRescheduleScheduleItem } from '@/features/finance/api/finance.api';
+import { useReschedulePreviewStore } from '@/features/finance/stores/reschedule-preview.store';
+import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import { useI18n } from '@/i18n/i18n-provider';
+import { useAppTheme } from '@/theme/theme-provider';
+
+function ScheduleSection({ title, items }: { title: string; items: ApiRescheduleScheduleItem[] }) {
+  const { theme, mode } = useAppTheme();
+  const { locale } = useI18n();
+  const borderColor = mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.border;
+  return <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
+    <AppText style={styles.cardTitle}>{title}</AppText>
+    <View style={[styles.tableHeader, { borderBottomColor: borderColor }]}>
+      <AppText color="mutedForeground" style={[styles.cell, styles.periodCell]}>Kỳ</AppText>
+      <AppText color="mutedForeground" style={styles.cell}>Ngày trả</AppText>
+      <AppText color="mutedForeground" style={[styles.cell, styles.moneyCell]}>Gốc / Lãi</AppText>
+    </View>
+    {items.map((item) => <View key={`${title}-${item.installmentNumber}`} style={[styles.tableRow, { borderBottomColor: borderColor }]}>
+      <AppText style={[styles.cell, styles.periodCell]}>{item.installmentNumber}</AppText>
+      <AppText style={styles.cell}>{formatLocaleDate(item.dueDate, locale)}</AppText>
+      <View style={[styles.cell, styles.moneyCell]}>
+        <AppText style={styles.moneyText}>{formatVnd(item.principal, locale)}</AppText>
+        <AppText color="mutedForeground" style={styles.interestText}>{formatVnd(item.interest, locale)}</AppText>
+      </View>
+    </View>)}
+  </View>;
+}
+
+export function RestructuringPreviewScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { theme, mode } = useAppTheme();
+  const { locale } = useI18n();
+  const params = useLocalSearchParams<{ loanId?: string | string[] }>();
+  const routeLoanId = Array.isArray(params.loanId) ? params.loanId[0] : params.loanId;
+  const state = useReschedulePreviewStore();
+  const isDark = mode === 'dark';
+  const valid = Boolean(routeLoanId && state.loanId === routeLoanId && state.preview && state.input && state.eligibility);
+  const back = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else if (routeLoanId) router.replace(`/loans/restructuring-request?loanId=${routeLoanId}`);
+    else router.replace('/(app)/(tabs)/loans');
+  }, [routeLoanId, router]);
+
+  if (!valid || !state.preview || !state.input || !state.eligibility) return <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <StatusBar style="light" /><GradientHeader onBack={back} title="Phương án cơ cấu" />
+    <View style={styles.empty}><AlertTriangle color="#F59E0B" size={38} />
+      <AppText style={styles.emptyTitle}>Phương án không còn khả dụng</AppText>
+      <AppText color="mutedForeground" style={styles.emptyText}>Vui lòng quay lại nhập thông tin và lập lại phương án mới.</AppText>
+      <TouchableOpacity onPress={back} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><AppText style={styles.primaryText}>Quay lại</AppText></TouchableOpacity>
+    </View>
+  </View>;
+
+  const preview = state.preview;
+  const currentTotals = preview.currentUnpaidSchedule.reduce((sum, item) => ({
+    principal: sum.principal + item.principal, interest: sum.interest + item.interest,
+  }), { principal: 0, interest: 0 });
+  const borderColor = isDark ? 'rgba(255,255,255,0.1)' : theme.border;
+
+  return <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <StatusBar style="light" /><GradientHeader onBack={back} subtitle={`Khoản vay ${state.loanCode ?? ''}`} title="Phương án cơ cấu" />
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 100 }]}>
+      <View style={[styles.notice, { backgroundColor: isDark ? 'rgba(245,158,11,0.1)' : '#FFFBEB', borderColor: '#FCD34D' }]}>
+        <Info color="#D97706" size={18} /><AppText style={styles.noticeText}>Đây là phương án dự kiến. Sau khi gửi, phương án phải được nhà đầu tư biểu quyết chấp thuận trước khi có hiệu lực.</AppText>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
+        <View style={styles.titleRow}><ArrowLeftRight color={theme.primary} size={18} /><AppText style={styles.cardTitle}>Tổng quan thay đổi</AppText></View>
+        <View style={styles.comparisonRow}><View style={styles.comparisonColumn}><AppText color="mutedForeground" style={styles.caption}>Đáo hạn hiện tại</AppText><AppText style={styles.value}>{formatLocaleDate(state.eligibility.currentMaturityDate, locale)}</AppText></View>
+          <View style={styles.comparisonColumn}><AppText color="mutedForeground" style={styles.caption}>Đáo hạn mới</AppText><AppText style={[styles.value, { color: theme.primary }]}>{formatLocaleDate(preview.newMaturityDate, locale)}</AppText></View></View>
+        <View style={styles.comparisonRow}><View style={styles.comparisonColumn}><AppText color="mutedForeground" style={styles.caption}>Số kỳ hiện tại</AppText><AppText style={styles.value}>{preview.currentUnpaidSchedule.length} kỳ</AppText></View>
+          <View style={styles.comparisonColumn}><AppText color="mutedForeground" style={styles.caption}>Số kỳ sau cơ cấu</AppText><AppText style={[styles.value, { color: theme.primary }]}>{preview.resultingPeriodCount} kỳ</AppText></View></View>
+      </View>
+
+      <ScheduleSection items={preview.currentUnpaidSchedule} title="Lịch hiện tại chưa thanh toán" />
+      <ScheduleSection items={preview.proposedSchedule} title="Lịch dự kiến sau cơ cấu" />
+
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
+        <View style={styles.titleRow}><CalendarCheck color={theme.primary} size={18} /><AppText style={styles.cardTitle}>Tổng nghĩa vụ trong lịch</AppText></View>
+        <View style={styles.summaryHeader}><AppText color="mutedForeground" style={styles.summaryLabel}>{' '}</AppText><AppText color="mutedForeground" style={styles.summaryValue}>Hiện tại</AppText><AppText color="mutedForeground" style={styles.summaryValue}>Dự kiến</AppText></View>
+        <View style={styles.summaryRow}><AppText style={styles.summaryLabel}>Tổng gốc</AppText><AppText style={styles.summaryValue}>{formatVnd(currentTotals.principal, locale)}</AppText><AppText style={styles.summaryValue}>{formatVnd(preview.totals.principal, locale)}</AppText></View>
+        <View style={styles.summaryRow}><AppText style={styles.summaryLabel}>Tổng lãi</AppText><AppText style={styles.summaryValue}>{formatVnd(currentTotals.interest, locale)}</AppText><AppText style={styles.summaryValue}>{formatVnd(preview.totals.interest, locale)}</AppText></View>
+        {preview.legacyPenaltyOutstanding > 0 ? <View style={[styles.penalty, { backgroundColor: isDark ? 'rgba(239,68,68,0.1)' : '#FEF2F2' }]}><AppText style={styles.penaltyText}>Tiền phạt thanh toán riêng: {formatVnd(preview.legacyPenaltyOutstanding, locale)}</AppText></View> : null}
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}><AppText style={styles.cardTitle}>Lý do đề nghị</AppText><AppText color="mutedForeground" style={styles.reason}>{state.input.reason}</AppText></View>
+    </ScrollView>
+    <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: borderColor, paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <TouchableOpacity onPress={() => Alert.alert('Chưa thể gửi yêu cầu', 'Chức năng xác nhận bằng Smart OTP và mở phiên biểu quyết sẽ được triển khai ở Giai đoạn 4.')} style={[styles.primaryButton, { backgroundColor: theme.primary }]}>
+        <Send color="#FFFFFF" size={16} /><AppText style={styles.primaryText}>Xác nhận & gửi yêu cầu</AppText>
+      </TouchableOpacity>
+    </View>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 }, content: { gap: 12, padding: 16 }, empty: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 },
+  emptyTitle: { fontSize: 15, fontWeight: '700', marginTop: 12 }, emptyText: { fontSize: 11, lineHeight: 16, marginBottom: 16, marginTop: 5, textAlign: 'center' },
+  notice: { alignItems: 'flex-start', borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 9, padding: 12 }, noticeText: { color: '#92400E', flex: 1, fontSize: 10.5, lineHeight: 15 },
+  card: { borderRadius: 12, borderWidth: 1, gap: 11, padding: 13 }, cardTitle: { fontSize: 13, fontWeight: '700' }, titleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
+  comparisonRow: { flexDirection: 'row', gap: 10 }, comparisonColumn: { flex: 1 }, caption: { fontSize: 10 }, value: { fontSize: 12, fontWeight: '700', marginTop: 3 },
+  tableHeader: { borderBottomWidth: 1, flexDirection: 'row', paddingBottom: 7 }, tableRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingVertical: 8 },
+  cell: { flex: 1, fontSize: 10.5 }, periodCell: { flex: 0.35 }, moneyCell: { alignItems: 'flex-end', flex: 1.2, textAlign: 'right' }, moneyText: { fontSize: 10.5, fontWeight: '600' }, interestText: { fontSize: 9.5, marginTop: 2 },
+  summaryHeader: { flexDirection: 'row' }, summaryRow: { flexDirection: 'row' }, summaryLabel: { flex: 1, fontSize: 10.5 }, summaryValue: { flex: 1.1, fontSize: 10.5, fontWeight: '600', textAlign: 'right' },
+  penalty: { borderRadius: 8, padding: 9 }, penaltyText: { color: '#DC2626', fontSize: 10.5, fontWeight: '600' }, reason: { fontSize: 11, lineHeight: 17 },
+  footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', bottom: 0, left: 0, right: 0 }, primaryButton: { alignItems: 'center', borderRadius: 10, flexDirection: 'row', gap: 7, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 13 },
+  primaryText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+});
