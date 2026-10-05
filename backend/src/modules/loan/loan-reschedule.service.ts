@@ -1,13 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { createHash, createHmac } from 'crypto';
-import { Model } from 'mongoose';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
+import { Model, Types } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { Loan } from './schemas/loan.schema';
 import { LoanService } from './loan.service';
 import { ReschedulePreviewRequestDto } from './dto/reschedule-preview.dto';
+import { SubmitRescheduleRequestDto } from './dto/submit-reschedule-request.dto';
+import { RescheduleRequest } from './schemas/reschedule-request.schema';
+import { Investment } from '@modules/investment/schemas/investment.schema';
+import { outstandingOwnershipCents, decimalFromCents } from '@modules/investment/investment-ownership';
+import { NotificationService } from '@modules/notification/notification.service';
+import { generateCanonicalId } from '@common/utils/id-generator';
+import { toDecimal128 } from '@common/utils/decimal.util';
 import {
   MAX_ADDITIONAL_PERIODS, addUtcMonthsClamped, earliestProposedDueDate,
   isValidAdditionalPeriods, isValidProposedDueDate, isWithinMaximumLoanTerm,
@@ -26,6 +33,48 @@ export type ProposedInstallment = {
 };
 
 const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+type VotingPosition = {
+  id: string; investorId: string; amount: Types.Decimal128 | number | string;
+  principalReturned?: Types.Decimal128 | number | string | null;
+  refundedAmount?: Types.Decimal128 | number | string | null;
+  transferredPrincipal?: Types.Decimal128 | number | string | null;
+};
+
+export function buildVotingSnapshot(positions: VotingPosition[]) {
+  const byInvestor = new Map<string, { investmentIds: string[]; cents: bigint }>();
+  for (const position of positions) {
+    const cents = outstandingOwnershipCents(position);
+    if (cents <= 0n) continue;
+    const current = byInvestor.get(position.investorId) ?? { investmentIds: [], cents: 0n };
+    current.investmentIds.push(position.id);
+    current.cents += cents;
+    byInvestor.set(position.investorId, current);
+  }
+  const entries = [...byInvestor.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const totalCents = entries.reduce((sum, [, item]) => sum + item.cents, 0n);
+  if (totalCents <= 0n) return { voters: [], totalPrincipal: Types.Decimal128.fromString('0') };
+  const scale = 1_000_000_000_000n;
+  let allocated = 0n;
+  const voters = entries.map(([investorId, item], index) => {
+    const scaledWeight = index === entries.length - 1
+      ? scale - allocated
+      : (item.cents * scale) / totalCents;
+    allocated += scaledWeight;
+    return {
+      investorId,
+      investmentIds: item.investmentIds.sort(),
+      votingPrincipal: decimalFromCents(item.cents),
+      votingWeight: Types.Decimal128.fromString(`${scaledWeight / scale}.${(scaledWeight % scale).toString().padStart(12, '0')}`),
+    };
+  });
+  return { voters, totalPrincipal: decimalFromCents(totalCents) };
+}
+
+type ProposalTokenPayload = {
+  v: 1; loanId: string; borrowerId: string; proposalHash: string; exp: number;
+  requestedFirstDueDate: string; additionalPeriods: number; reason: string;
+};
 
 export function calculateRescheduledSchedule(input: {
   outstandingPrincipal: number; annualInterestRate: number; periodCount: number;
@@ -61,8 +110,11 @@ export class LoanRescheduleService {
 
   constructor(
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
+    @InjectModel(RescheduleRequest.name) private readonly requests: Model<RescheduleRequest>,
+    @InjectModel(Investment.name) private readonly investments: Model<Investment>,
     private readonly loanService: LoanService,
     private readonly config: ConfigService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async eligibility(loanId: string, borrowerId: string, requestedAt = new Date()) {
@@ -114,7 +166,10 @@ export class LoanRescheduleService {
     const expiresAt = new Date(requestedAt.getTime() + LoanRescheduleService.TOKEN_TTL_SECONDS * 1000);
     const tokenPayload = Buffer.from(JSON.stringify({
       v: 1, loanId, borrowerId, proposalHash, exp: Math.floor(expiresAt.getTime() / 1000),
-    })).toString('base64url');
+      requestedFirstDueDate: input.requestedFirstDueDate,
+      additionalPeriods: input.additionalPeriods,
+      reason: input.reason.trim(),
+    } satisfies ProposalTokenPayload)).toString('base64url');
     const signature = createHmac('sha256', this.config.getOrThrow<string>('auth.jwtSecret'))
       .update(tokenPayload).digest('base64url');
     return {
@@ -123,6 +178,129 @@ export class LoanRescheduleService {
       legacyPenaltyOutstanding: proposal.legacyPenaltyOutstanding, annualInterestRate,
       proposalHash, proposalToken: `${tokenPayload}.${signature}`,
       proposalExpiresAt: expiresAt.toISOString(),
+      currency: context.schedule.currency ?? 'VND',
+      startInstallmentNumber: context.selection.startInstallment!.installmentNumber,
+      unpaidPeriodCount: context.unpaid.length,
+    };
+  }
+
+  async submit(loanId: string, borrowerId: string, input: SubmitRescheduleRequestDto, now = new Date()) {
+    const payload = this.verifyProposalToken(input.proposalToken, loanId, borrowerId, now);
+    if (payload.proposalHash !== input.proposalHash || payload.reason !== input.reason.trim()) {
+      throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_TOKEN_INVALID);
+    }
+    const recalculated = await this.preview(loanId, borrowerId, {
+      requestedFirstDueDate: payload.requestedFirstDueDate,
+      additionalPeriods: payload.additionalPeriods,
+      reason: payload.reason,
+    }, now);
+    if (recalculated.proposalHash !== input.proposalHash) {
+      throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_STALE);
+    }
+
+    const requestId = generateCanonicalId('resreq');
+    const votingEndsAt = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+    const session = await this.loans.db.startSession();
+    let voterSnapshot: ReturnType<typeof buildVotingSnapshot>['voters'] = [];
+    try {
+      await session.withTransaction(async () => {
+        const positions = await this.investments.find({
+          loanId,
+          status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'] },
+        }).session(session).lean().exec() as unknown as VotingPosition[];
+        const voting = buildVotingSnapshot(positions);
+        if (voting.voters.length === 0) throw new AppException(ErrorCode.RESCHEDULE_NO_ELIGIBLE_VOTERS);
+        voterSnapshot = voting.voters;
+
+        const lock = await this.loans.updateOne(
+          { id: loanId, borrowerId, activeRescheduleRequestId: null },
+          { $set: { activeRescheduleRequestId: requestId } },
+          { session },
+        );
+        if (lock.modifiedCount !== 1) throw new AppException(ErrorCode.RESCHEDULE_REQUEST_EXISTS);
+
+        const current = recalculated.currentUnpaidSchedule;
+        const outstanding = current.reduce((sum, item) => ({
+          principal: sum.principal + item.principal,
+          interest: sum.interest + item.interest,
+          fees: sum.fees + Number(item.fees ?? 0),
+          penalties: sum.penalties + Number(item.penalty ?? 0),
+          total: sum.total + item.total,
+        }), { principal: 0, interest: 0, fees: 0, penalties: 0, total: 0 });
+        await this.requests.create([{
+          id: requestId, loanId, borrowerId, status: 'PENDING_VOTE', reason: payload.reason,
+          requestedFirstDueDate: new Date(payload.requestedFirstDueDate),
+          additionalPeriods: payload.additionalPeriods,
+          startInstallmentNumber: recalculated.startInstallmentNumber,
+          unpaidPeriodCount: recalculated.unpaidPeriodCount,
+          resultingPeriodCount: recalculated.resultingPeriodCount,
+          currentScheduleSnapshot: current.map((item) => this.scheduleSnapshot(item)),
+          proposedScheduleSnapshot: recalculated.proposedSchedule.map((item) => this.scheduleSnapshot(item)),
+          outstandingSnapshot: {
+            principal: toDecimal128(outstanding.principal), interest: toDecimal128(outstanding.interest),
+            fees: toDecimal128(outstanding.fees), penalties: toDecimal128(outstanding.penalties),
+            total: toDecimal128(outstanding.total),
+          },
+          eligibleVotersSnapshot: voting.voters,
+          totalVotingPrincipalSnapshot: voting.totalPrincipal,
+          annualInterestRateSnapshot: toDecimal128(recalculated.annualInterestRate),
+          currency: recalculated.currency,
+          proposalHash: input.proposalHash, snapshotAt: now,
+          votingStartedAt: now, votingEndsAt,
+        }], { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    await Promise.allSettled(voterSnapshot.map((voter) => this.notifyVotingOpened(
+      requestId, loanId, voter.investorId,
+    )));
+    return { id: requestId, loanId, status: 'PENDING_VOTE', votingStartedAt: now, votingEndsAt };
+  }
+
+  private async notifyVotingOpened(requestId: string, loanId: string, investorId: string) {
+    const args = [
+      `reschedule-vote-opened:${requestId}:${investorId}`,
+      investorId,
+      'Biểu quyết cơ cấu lịch trả nợ',
+      'Một khoản vay bạn đầu tư đang đề nghị cơ cấu lịch trả nợ. Phiên biểu quyết kéo dài 48 giờ.',
+      'RESCHEDULE_VOTE',
+      { rescheduleRequestId: requestId, loanId, action: 'RESCHEDULE_VOTE' },
+    ] as const;
+    try {
+      return await this.notifications.createOnce(...args);
+    } catch {
+      return this.notifications.createOnce(...args);
+    }
+  }
+
+  private verifyProposalToken(token: string, loanId: string, borrowerId: string, now: Date): ProposalTokenPayload {
+    const [encoded, suppliedSignature, ...rest] = token.split('.');
+    if (!encoded || !suppliedSignature || rest.length > 0) throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_TOKEN_INVALID);
+    const expected = createHmac('sha256', this.config.getOrThrow<string>('auth.jwtSecret')).update(encoded).digest();
+    let supplied: Buffer;
+    try { supplied = Buffer.from(suppliedSignature, 'base64url'); } catch { throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_TOKEN_INVALID); }
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+      throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_TOKEN_INVALID);
+    }
+    let payload: ProposalTokenPayload;
+    try { payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as ProposalTokenPayload; }
+    catch { throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_TOKEN_INVALID); }
+    if (payload.v !== 1 || payload.loanId !== loanId || payload.borrowerId !== borrowerId ||
+        !payload.proposalHash || !payload.requestedFirstDueDate || !Number.isInteger(payload.additionalPeriods)) {
+      throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_TOKEN_INVALID);
+    }
+    if (payload.exp <= Math.floor(now.getTime() / 1000)) throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_EXPIRED);
+    return payload;
+  }
+
+  private scheduleSnapshot(item: { installmentNumber: number; dueDate: string | null; principal: number; interest: number; total: number; fees?: number; penalty?: number; status?: string }) {
+    return {
+      installmentNumber: item.installmentNumber, dueDate: new Date(item.dueDate!),
+      principal: toDecimal128(item.principal), interest: toDecimal128(item.interest),
+      fees: toDecimal128(item.fees ?? 0), penalties: toDecimal128(item.penalty ?? 0),
+      total: toDecimal128(item.total), status: item.status ?? null,
     };
   }
 

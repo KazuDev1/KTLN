@@ -74,6 +74,22 @@ export const RescheduleOutstandingSnapshotSchema = SchemaFactory.createForClass(
   RescheduleOutstandingSnapshot,
 );
 
+@Schema({ _id: false })
+export class RescheduleVoterSnapshot {
+  @Prop({ immutable: true, required: true, type: String })
+  investorId!: string;
+
+  @Prop({ default: [], immutable: true, required: true, type: [String] })
+  investmentIds!: string[];
+
+  @Prop({ immutable: true, required: true, type: SchemaTypes.Decimal128 })
+  votingPrincipal!: Types.Decimal128;
+
+  @Prop({ immutable: true, max: 1, min: 0, required: true, type: SchemaTypes.Decimal128 })
+  votingWeight!: Types.Decimal128;
+}
+export const RescheduleVoterSnapshotSchema = SchemaFactory.createForClass(RescheduleVoterSnapshot);
+
 @Schema({ collection: 'reschedule_requests', timestamps: true })
 export class RescheduleRequest extends PublicDocument {
   @Prop({ default: () => generateCanonicalId('resreq'), index: true, required: true, unique: true })
@@ -114,6 +130,12 @@ export class RescheduleRequest extends PublicDocument {
 
   @Prop({ required: true, type: RescheduleOutstandingSnapshotSchema })
   outstandingSnapshot!: RescheduleOutstandingSnapshot;
+
+  @Prop({ required: true, type: [RescheduleVoterSnapshotSchema] })
+  eligibleVotersSnapshot!: RescheduleVoterSnapshot[];
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  totalVotingPrincipalSnapshot!: Types.Decimal128;
 
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   annualInterestRateSnapshot!: Types.Decimal128;

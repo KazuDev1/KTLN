@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -8,6 +8,9 @@ import { AlertTriangle, ArrowLeftRight, CalendarCheck, Info, Send } from 'lucide
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppText } from '@/components/ui/app-text';
 import type { ApiRescheduleScheduleItem } from '@/features/finance/api/finance.api';
+import { apiErrorMessage, financeApi } from '@/features/finance/api/finance.api';
+import { generateCurrentSmartOtp } from '@/features/auth/services/smart-otp-generator';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { useReschedulePreviewStore } from '@/features/finance/stores/reschedule-preview.store';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -43,6 +46,8 @@ export function RestructuringPreviewScreen() {
   const params = useLocalSearchParams<{ loanId?: string | string[] }>();
   const routeLoanId = Array.isArray(params.loanId) ? params.loanId[0] : params.loanId;
   const state = useReschedulePreviewStore();
+  const currentUserId = useAuthStore((auth) => auth.currentUser?.id);
+  const [submitting, setSubmitting] = useState(false);
   const isDark = mode === 'dark';
   const valid = Boolean(routeLoanId && state.loanId === routeLoanId && state.preview && state.input && state.eligibility);
   const back = useCallback(() => {
@@ -65,6 +70,29 @@ export function RestructuringPreviewScreen() {
     principal: sum.principal + item.principal, interest: sum.interest + item.interest,
   }), { principal: 0, interest: 0 });
   const borderColor = isDark ? 'rgba(255,255,255,0.1)' : theme.border;
+  const submitRequest = async () => {
+    if (submitting || !state.loanId || !state.preview || !state.input) return;
+    setSubmitting(true);
+    try {
+      if (!currentUserId) throw new Error('Không xác định được tài khoản đang đăng nhập.');
+      const smartOtp = await generateCurrentSmartOtp(currentUserId);
+      if (!smartOtp) throw new Error('Smart OTP chưa được kích hoạt trên thiết bị. Vui lòng thiết lập trong mục Bảo mật.');
+      await financeApi.submitRescheduleRequest(state.loanId, {
+        proposalToken: state.preview.proposalToken,
+        proposalHash: state.preview.proposalHash,
+        reason: state.input.reason,
+        smartOtp,
+      });
+      state.clear();
+      Alert.alert('Đã gửi yêu cầu', 'Phiên biểu quyết 48 giờ đã được mở cho các nhà đầu tư có quyền biểu quyết.', [
+        { text: 'Đã hiểu', onPress: () => router.replace(`/loans/${routeLoanId}`) },
+      ]);
+    } catch (error) {
+      Alert.alert('Không thể gửi yêu cầu', apiErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return <View style={[styles.container, { backgroundColor: theme.background }]}>
     <StatusBar style="light" /><GradientHeader onBack={back} subtitle={`Khoản vay ${state.loanCode ?? ''}`} title="Phương án cơ cấu" />
@@ -95,8 +123,8 @@ export function RestructuringPreviewScreen() {
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}><AppText style={styles.cardTitle}>Lý do đề nghị</AppText><AppText color="mutedForeground" style={styles.reason}>{state.input.reason}</AppText></View>
     </ScrollView>
     <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: borderColor, paddingBottom: Math.max(insets.bottom, 12) }]}>
-      <TouchableOpacity onPress={() => Alert.alert('Chưa thể gửi yêu cầu', 'Chức năng xác nhận bằng Smart OTP và mở phiên biểu quyết sẽ được triển khai ở Giai đoạn 4.')} style={[styles.primaryButton, { backgroundColor: theme.primary }]}>
-        <Send color="#FFFFFF" size={16} /><AppText style={styles.primaryText}>Xác nhận & gửi yêu cầu</AppText>
+      <TouchableOpacity disabled={submitting} onPress={() => void submitRequest()} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: submitting ? 0.6 : 1 }]}>
+        <Send color="#FFFFFF" size={16} /><AppText style={styles.primaryText}>{submitting ? 'Đang xác nhận...' : 'Xác nhận & gửi yêu cầu'}</AppText>
       </TouchableOpacity>
     </View>
   </View>;

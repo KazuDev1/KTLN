@@ -20,6 +20,8 @@ import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
 import { LoanRescheduleService } from './loan-reschedule.service';
 import { ReschedulePreviewRequestDto } from './dto/reschedule-preview.dto';
+import { SubmitRescheduleRequestDto } from './dto/submit-reschedule-request.dto';
+import { AuthService } from '@modules/auth/auth.service';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
 import {
@@ -42,6 +44,7 @@ export class LoanController {
   constructor(
     private readonly service: LoanService,
     private readonly rescheduleService: LoanRescheduleService,
+    private readonly authService: AuthService,
   ) {}
 
   private assertPublicLoanId(id: string) {
@@ -167,6 +170,18 @@ export class LoanController {
   ) {
     this.assertPublicLoanId(id);
     return this.rescheduleService.preview(id, user.id, input);
+  }
+
+  @Post(':id/reschedule-requests')
+  @Roles(P2pRole.BORROWER)
+  async submitRescheduleRequest(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() input: SubmitRescheduleRequestDto,
+  ) {
+    this.assertPublicLoanId(id);
+    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    return this.rescheduleService.submit(id, user.id, input);
   }
 
   @Post(':id/submit')

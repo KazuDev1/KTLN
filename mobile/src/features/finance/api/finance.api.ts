@@ -352,6 +352,14 @@ export type ApiReschedulePreview = {
   proposalExpiresAt: string;
 };
 
+export type ApiRescheduleRequest = {
+  id: string;
+  loanId: string;
+  status: 'PENDING_VOTE';
+  votingStartedAt: string;
+  votingEndsAt: string;
+};
+
 type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string } | string; message?: string; success?: boolean };
 
 export const financeConstraints = {
@@ -1095,6 +1103,11 @@ export const financeApi = {
     body: JSON.stringify(input),
     method: 'POST',
   }),
+  submitRescheduleRequest: (loanId: string, input: { proposalToken: string; proposalHash: string; reason: string; smartOtp: string }) =>
+    request<ApiRescheduleRequest>(`/api/v1/borrower/loans/${loanId}/reschedule-requests`, {
+      body: JSON.stringify(input),
+      method: 'POST',
+    }),
   payoffQuote: (loanId: string) => request<ApiPayoffQuote>(`/api/v1/borrower/loans/${loanId}/payoff-quote`),
   requestFullPayoff: (loanId: string, input: { quoteToken: string; idempotencyKey: string; transactionPin: string; smartOtp: string }) => request<ApiPayoffResult>(`/api/v1/borrower/loans/${loanId}/payoff`, {
     body: JSON.stringify(input),
