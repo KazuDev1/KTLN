@@ -1456,7 +1456,7 @@ export function BorrowerLoanDetailScreen() {
                 ]}
               >
                 <Repeat2 color="#8B5CF6" size={15} />
-                <AppText style={styles.restructuringActionBtnText}>{rescheduleEligibility?.activeRequest ? 'Xem yêu cầu cơ cấu' : 'Xin cơ cấu thời hạn trả nợ'}</AppText>
+                <AppText numberOfLines={1} style={styles.restructuringActionBtnText}>{rescheduleEligibility?.activeRequest ? 'Xem yêu cầu cơ cấu' : 'Xin cơ cấu thời hạn trả nợ'}</AppText>
               </TouchableOpacity>
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -1464,7 +1464,7 @@ export function BorrowerLoanDetailScreen() {
                 style={[styles.payoffActionBtn, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5', borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0' }]}
               >
                 <CheckCircle2 color="#10B981" size={15} />
-                <AppText style={styles.payoffActionBtnText}>Tất toán khoản vay</AppText>
+                <AppText numberOfLines={1} style={styles.payoffActionBtnText}>Tất toán khoản vay</AppText>
               </TouchableOpacity>
             </View>
           ) : loan.status === 'REPAID' || loan.status === 'SETTLED' ? (
@@ -1887,6 +1887,7 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 10,
     borderWidth: 1,
+    paddingHorizontal: 12,
   },
   restructuringActionBtn: {
     flexDirection: 'row',
@@ -1896,16 +1897,23 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 10,
     borderWidth: 1,
+    paddingHorizontal: 12,
   },
   restructuringActionBtnText: {
     color: '#8B5CF6',
     fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   payoffActionBtnText: {
     color: '#059669',
     fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   secondaryActionBtn: {
     flex: 1,
