@@ -49,6 +49,7 @@ import {
   financeApi,
   type ApiOfficialRepaymentSchedule,
   type ApiLoanDetail,
+  type ApiRescheduleEligibility,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
@@ -132,6 +133,7 @@ export function BorrowerLoanDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [officialSchedule, setOfficialSchedule] = useState<ApiOfficialRepaymentSchedule | null>(null);
+  const [rescheduleEligibility, setRescheduleEligibility] = useState<ApiRescheduleEligibility | null>(null);
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
   const generationRef = useRef(0);
 
@@ -162,9 +164,13 @@ export function BorrowerLoanDetailScreen() {
       const schedule = ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(data.status)
         ? await financeApi.officialSchedule(loanId).catch(() => null)
         : null;
+      const eligibility = ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(data.status)
+        ? await financeApi.rescheduleEligibility(loanId).catch(() => null)
+        : null;
       if (gen !== generationRef.current) return;
       setLoan(data);
       setOfficialSchedule(schedule);
+      setRescheduleEligibility(eligibility);
     } catch (err) {
       if (gen === generationRef.current && !isRefresh) {
         setError(err);
@@ -1418,10 +1424,12 @@ export function BorrowerLoanDetailScreen() {
               </View>
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={async () => {
-                  try {
-                    const eligibility = await financeApi.rescheduleEligibility(loan.id);
-                    if (!eligibility.eligible) {
+                onPress={() => {
+                  if (rescheduleEligibility?.activeRequest) {
+                    router.push(`/loans/reschedule-status?loanId=${loan.id}&requestId=${rescheduleEligibility.activeRequest.id}`);
+                    return;
+                  }
+                  if (!rescheduleEligibility?.eligible) {
                       const messages: Record<string, string> = {
                         OPEN_REQUEST_EXISTS: 'Khoản vay đang có một yêu cầu cơ cấu chưa kết thúc.',
                         DISBURSEMENT_DATE_UNAVAILABLE: 'Chưa xác định được ngày giải ngân của khoản vay.',
@@ -1429,13 +1437,15 @@ export function BorrowerLoanDetailScreen() {
                         OVERDUE_LIMIT_EXCEEDED: 'Kỳ bắt đầu đã quá hạn hơn 7 ngày. Vui lòng liên hệ bộ phận hỗ trợ để được hướng dẫn.',
                         MAX_TERM_EXCEEDED: 'Không thể lập phương án trong giới hạn thời hạn khoản vay tối đa 24 tháng.',
                       };
-                      Alert.alert('Không thể gửi yêu cầu cơ cấu', messages[eligibility.blockedReason ?? ''] ?? 'Khoản vay hiện không đủ điều kiện cơ cấu.');
-                      return;
-                    }
-                    router.push(`/loans/restructuring-request?loanId=${loan.id}`);
-                  } catch (eligibilityError) {
-                    Alert.alert('Không thể kiểm tra điều kiện', apiErrorMessage(eligibilityError));
+                    Alert.alert(
+                      'Không thể gửi yêu cầu cơ cấu',
+                      rescheduleEligibility
+                        ? messages[rescheduleEligibility.blockedReason ?? ''] ?? 'Khoản vay hiện không đủ điều kiện cơ cấu.'
+                        : 'Chưa thể kiểm tra điều kiện cơ cấu. Vui lòng tải lại trang.',
+                    );
+                    return;
                   }
+                  router.push(`/loans/restructuring-request?loanId=${loan.id}`);
                 }}
                 style={[
                   styles.restructuringActionBtn,
@@ -1446,7 +1456,7 @@ export function BorrowerLoanDetailScreen() {
                 ]}
               >
                 <Repeat2 color="#8B5CF6" size={15} />
-                <AppText style={styles.restructuringActionBtnText}>Xin cơ cấu thời hạn trả nợ</AppText>
+                <AppText style={styles.restructuringActionBtnText}>{rescheduleEligibility?.activeRequest ? 'Xem yêu cầu cơ cấu' : 'Xin cơ cấu thời hạn trả nợ'}</AppText>
               </TouchableOpacity>
               <TouchableOpacity
                 activeOpacity={0.8}

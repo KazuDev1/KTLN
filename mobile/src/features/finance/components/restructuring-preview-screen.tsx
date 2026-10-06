@@ -79,7 +79,7 @@ export function RestructuringPreviewScreen() {
       if (!currentUserId) throw new Error('Không xác định được tài khoản đang đăng nhập.');
       const smartOtp = await generateCurrentSmartOtp(currentUserId);
       if (!smartOtp) throw new Error('Smart OTP chưa được kích hoạt trên thiết bị. Vui lòng thiết lập trong mục Bảo mật.');
-      await financeApi.submitRescheduleRequest(state.loanId, {
+      const submitted = await financeApi.submitRescheduleRequest(state.loanId, {
         proposalToken: state.preview.proposalToken,
         proposalHash: state.preview.proposalHash,
         reason: state.input.reason,
@@ -87,7 +87,7 @@ export function RestructuringPreviewScreen() {
       });
       state.clear();
       Alert.alert('Đã gửi yêu cầu', 'Phiên biểu quyết 48 giờ đã được mở cho các nhà đầu tư có quyền biểu quyết.', [
-        { text: 'Đã hiểu', onPress: () => router.replace(`/loans/${routeLoanId}`) },
+        { text: 'Theo dõi yêu cầu', onPress: () => router.replace(`/loans/reschedule-status?loanId=${routeLoanId}&requestId=${submitted.id}`) },
       ]);
     } catch (error) {
       Alert.alert('Không thể gửi yêu cầu', apiErrorMessage(error));

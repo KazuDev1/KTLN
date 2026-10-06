@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
@@ -13,6 +13,7 @@ import { RescheduleRequest } from './schemas/reschedule-request.schema';
 import { Investment } from '@modules/investment/schemas/investment.schema';
 import { outstandingOwnershipCents, decimalFromCents } from '@modules/investment/investment-ownership';
 import { NotificationService } from '@modules/notification/notification.service';
+import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 import { decimalToScaledInteger, toDecimal128 } from '@common/utils/decimal.util';
 import { RescheduleVote } from './schemas/reschedule-vote.schema';
@@ -117,11 +118,53 @@ export class LoanRescheduleService {
     private readonly loanService: LoanService,
     private readonly config: ConfigService,
     private readonly notifications: NotificationService,
+    @Optional() @InjectModel(AuditLog.name) private readonly auditLogs?: Model<AuditLog>,
   ) {}
 
   async eligibility(loanId: string, borrowerId: string, requestedAt = new Date()) {
     const context = await this.loadContext(loanId, borrowerId, requestedAt);
-    return this.buildEligibility(context, requestedAt);
+    const result = this.buildEligibility(context, requestedAt);
+    const activeRequest = context.loan.activeRescheduleRequestId
+      ? await this.requests.findOne({ id: context.loan.activeRescheduleRequestId, borrowerId })
+        .select('id status votingEndsAt').lean().exec()
+      : null;
+    return {
+      ...result,
+      activeRequest: activeRequest ? {
+        id: activeRequest.id, status: activeRequest.status, votingEndsAt: activeRequest.votingEndsAt,
+      } : null,
+    };
+  }
+
+  async getBorrowerRequest(loanId: string, borrowerId: string, requestId?: string) {
+    const loan = await this.loans.findOne({ id: loanId, borrowerId }).select('id').lean().exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    const filter = requestId ? { id: requestId, loanId, borrowerId } : { loanId, borrowerId };
+    const query = this.requests.findOne(filter);
+    if (!requestId) query.sort({ createdAt: -1 });
+    const request = await query.lean().exec();
+    if (!request) throw new AppException(ErrorCode.RESCHEDULE_REQUEST_NOT_FOUND);
+    const votes = await this.votes.find({ requestId: request.id }).select('decision votingWeight').lean().exec();
+    const approveWeight = votes.filter((vote) => vote.decision === 'APPROVE')
+      .reduce((sum, vote) => sum + Number(vote.votingWeight.toString()), 0);
+    const rejectWeight = votes.filter((vote) => vote.decision === 'REJECT')
+      .reduce((sum, vote) => sum + Number(vote.votingWeight.toString()), 0);
+    const now = new Date();
+    return {
+      id: request.id, loanId: request.loanId, status: request.status, reason: request.reason,
+      requestedFirstDueDate: request.requestedFirstDueDate,
+      additionalPeriods: request.additionalPeriods, proposalHash: request.proposalHash,
+      currency: request.currency, votingStartedAt: request.votingStartedAt,
+      votingEndsAt: request.votingEndsAt, resolvedAt: request.resolvedAt,
+      remainingSeconds: Math.max(0, Math.ceil(((request.votingEndsAt?.getTime() ?? now.getTime()) - now.getTime()) / 1000)),
+      approveWeight, rejectWeight, pendingWeight: Math.max(0, 1 - approveWeight - rejectWeight),
+      currentSchedule: request.currentScheduleSnapshot.map((item) => this.serializeScheduleSnapshot(item)),
+      proposedSchedule: request.proposedScheduleSnapshot.map((item) => this.serializeScheduleSnapshot(item)),
+      addendumId: request.addendumId,
+      applicationMessage: request.status === 'APPLY_FAILED'
+        ? 'Hệ thống chưa thể áp dụng lịch mới và đang tự động thử lại. Lịch hiện tại vẫn có hiệu lực.'
+        : null,
+    };
   }
 
   async preview(loanId: string, borrowerId: string, input: ReschedulePreviewRequestDto, requestedAt = new Date()) {
@@ -175,7 +218,7 @@ export class LoanRescheduleService {
     } satisfies ProposalTokenPayload)).toString('base64url');
     const signature = createHmac('sha256', this.config.getOrThrow<string>('auth.jwtSecret'))
       .update(tokenPayload).digest('base64url');
-    return {
+    const result = {
       currentUnpaidSchedule, proposedSchedule, totals, resultingPeriodCount: periodCount,
       newMaturityDate: proposal.newMaturityDate, outstandingPrincipal,
       legacyPenaltyOutstanding: proposal.legacyPenaltyOutstanding, annualInterestRate,
@@ -185,6 +228,10 @@ export class LoanRescheduleService {
       startInstallmentNumber: context.selection.startInstallment!.installmentNumber,
       unpaidPeriodCount: context.unpaid.length,
     };
+    await this.audit('RESCHEDULE_PREVIEWED', borrowerId, loanId, 'SUCCESS', {
+      proposalHash, requestedFirstDueDate: input.requestedFirstDueDate, additionalPeriods: input.additionalPeriods,
+    });
+    return result;
   }
 
   async submit(loanId: string, borrowerId: string, input: SubmitRescheduleRequestDto, now = new Date(), evidence?: { verificationReference: string | null }) {
@@ -261,6 +308,9 @@ export class LoanRescheduleService {
     await Promise.allSettled(voting.voters.map((voter) => this.notifyVotingOpened(
       requestId, loanId, voter.investorId,
     )));
+    await this.audit('RESCHEDULE_SUBMITTED', borrowerId, requestId, 'SUCCESS', {
+      loanId, proposalHash: input.proposalHash, votingEndsAt,
+    });
     return { id: requestId, loanId, status: 'PENDING_VOTE', votingStartedAt: now, votingEndsAt };
   }
 
@@ -346,14 +396,21 @@ export class LoanRescheduleService {
         .reduce((sum, vote) => sum + decimalToScaledInteger(vote.votingWeight, 12), 0n);
       const resolvedStatus = approve * 2n > scale ? 'APPROVED' : reject * 2n > scale ? 'REJECTED' : null;
       if (resolvedStatus) {
-        await this.requests.updateOne(
+        const resolved = await this.requests.updateOne(
           { id: requestId, status: 'PENDING_VOTE' },
           { $set: {
             status: resolvedStatus, resolvedAt: now,
             ...(resolvedStatus === 'APPROVED' ? { approvedAt: now } : { rejectedAt: now }),
           } },
         );
+        if (resolved.modifiedCount === 1) await this.audit(
+          'RESCHEDULE_VOTE_RESOLVED', null, requestId, 'SUCCESS',
+          { loanId: request.loanId, status: resolvedStatus, resolution: 'EARLY_MAJORITY' },
+        );
       }
+      await this.audit('RESCHEDULE_VOTE_CAST', investorId, requestId, 'SUCCESS', {
+        loanId: request.loanId, decision, proposalHash: request.proposalHash,
+      });
     } catch (error) {
       if ((error as { code?: number })?.code !== 11000) throw error;
       const existing = await this.votes.findOne({ requestId, investorId }).exec();
@@ -375,6 +432,21 @@ export class LoanRescheduleService {
       return await this.notifications.createOnce(...args);
     } catch {
       return this.notifications.createOnce(...args);
+    }
+  }
+
+  private async audit(
+    action: string, actorUserId: string | null, targetId: string, result: string,
+    metadata: Record<string, unknown>,
+  ) {
+    if (!this.auditLogs) return;
+    try {
+      await this.auditLogs.create({
+        actorUserId, action, targetType: 'RESCHEDULE_REQUEST', targetId, result,
+        correlationId: String(metadata.loanId ?? targetId), metadata,
+      });
+    } catch {
+      // Audit storage must not turn a valid borrower/investor action into a duplicate retry.
     }
   }
 

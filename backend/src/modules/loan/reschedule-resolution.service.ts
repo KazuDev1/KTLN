@@ -12,6 +12,7 @@ import { FineractService } from '@modules/fineract/fineract.service';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 
 const VOTE_SCALE = 1_000_000_000_000n;
+const MAX_APPLY_ATTEMPTS = 8;
 
 @Injectable()
 export class RescheduleResolutionService implements OnModuleInit, OnModuleDestroy {
@@ -65,10 +66,13 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
       const update = status === 'APPROVED'
         ? { status, resolvedAt: now, approvedAt: now }
         : { status, resolvedAt: now, rejectedAt: now };
-      await this.requests.updateOne(
+      const resolved = await this.requests.updateOne(
         { id: candidate.id, status: 'PENDING_VOTE', votingEndsAt: { $lte: now } },
         { $set: update },
       ).exec();
+      if (resolved.modifiedCount === 1) await this.writeAudit(
+        'RESCHEDULE_VOTE_RESOLVED', candidate.id, { status, resolution: 'VOTING_EXPIRED' },
+      );
     }
   }
 
@@ -96,14 +100,29 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
   }
 
   async applyApprovedRequests(now = new Date()) {
-    const candidates = await this.requests.find({ status: { $in: ['APPROVED', 'APPLY_FAILED'] } }).limit(20).exec();
+    const candidates = await this.requests.find({
+      $or: [
+        { status: 'APPROVED' },
+        {
+          status: 'APPLY_FAILED',
+          $and: [
+            { $or: [{ applyAttemptCount: { $lt: MAX_APPLY_ATTEMPTS } }, { applyAttemptCount: { $exists: false } }] },
+            { $or: [{ nextApplyAttemptAt: { $lte: now } }, { nextApplyAttemptAt: null }] },
+          ],
+        },
+      ],
+    }).limit(20).exec();
     for (const candidate of candidates) {
+      const retrying = candidate.status === 'APPLY_FAILED';
       const claimed = await this.requests.updateOne(
         { id: candidate.id, status: candidate.status },
-        { $set: { status: 'APPLYING', fineractError: null } },
+        { $set: { status: 'APPLYING', fineractError: null, nextApplyAttemptAt: null }, $inc: { applyAttemptCount: 1 } },
       ).exec();
       if (claimed.modifiedCount !== 1) continue;
       try {
+        if (retrying) await this.writeAudit('RESCHEDULE_APPLY_RETRIED', candidate.id, {
+          attempt: Number(candidate.applyAttemptCount ?? 0) + 1,
+        });
         const addendum = await this.ensureAddendum(candidate, now);
         const loan = await this.loans.findOne({ id: candidate.loanId }).exec();
         if (!loan?.fineractLoanId) throw new Error('Loan has no Fineract loan id');
@@ -149,13 +168,23 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
           { id: candidate.id, status: 'APPLYING' },
           { $set: { status: 'APPLIED', fineractStatus: 'APPROVED', addendumId: addendum.id, resolvedAt: candidate.resolvedAt ?? now } },
         ).exec();
+        await this.writeAudit('RESCHEDULE_APPLIED', candidate.id, {
+          loanId: candidate.loanId, fineractRequestId, addendumId: addendum.id,
+        });
         await this.notifyApplied(candidate);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
+        const attempt = Number(candidate.applyAttemptCount ?? 0) + 1;
+        const delayMinutes = Math.min(60, 2 ** Math.min(attempt, 6));
+        const nextApplyAttemptAt = attempt < MAX_APPLY_ATTEMPTS
+          ? new Date(now.getTime() + delayMinutes * 60_000) : null;
         await this.requests.updateOne(
           { id: candidate.id, status: 'APPLYING' },
-          { $set: { status: 'APPLY_FAILED', fineractError: message.slice(0, 1000) } },
+          { $set: { status: 'APPLY_FAILED', fineractError: message.slice(0, 1000), nextApplyAttemptAt } },
         ).exec();
+        await this.writeAudit('RESCHEDULE_APPLY_FAILED', candidate.id, {
+          loanId: candidate.loanId, attempt, nextApplyAttemptAt, error: message.slice(0, 1000),
+        });
         this.logger.warn(`Could not apply reschedule request ${candidate.id}: ${message}`);
       }
     }
@@ -207,7 +236,7 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
 
   private schedule(items: any[]) {
     return items.map((item) => ({
-      installmentNumber: Number(item.installmentNumber), dueDate: this.normalizedDate(item.dueDate),
+      installmentNumber: Number(item.installmentNumber ?? item.period), dueDate: this.normalizedDate(item.dueDate),
       principal: Number(item.principal?.toString?.() ?? item.principalDue ?? 0),
       interest: Number(item.interest?.toString?.() ?? item.interestDue ?? 0),
       total: Number(item.total?.toString?.() ?? item.totalDueForPeriod ?? 0),
@@ -216,7 +245,7 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
 
   private assertScheduleMatches(expected: any[], response: any) {
     const periods = response?.repaymentSchedule?.periods ?? response?.periods ?? [];
-    const actual = this.schedule(periods.filter((item: any) => item.installmentNumber != null));
+    const actual = this.schedule(periods.filter((item: any) => item.installmentNumber != null || Number(item.period) > 0));
     const wanted = this.schedule(expected);
     if (actual.length !== wanted.length || actual.some((item, index) =>
       this.dateOnly(item.dueDate) !== this.dateOnly(wanted[index].dueDate) ||
@@ -248,5 +277,17 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
       'Phương án được thông qua và lịch trả nợ mới đã được áp dụng thành công.',
       'RESCHEDULE_RESULT', { rescheduleRequestId: request.id, loanId: request.loanId, status: 'APPLIED' },
     )));
+  }
+
+  private async writeAudit(action: string, requestId: string, metadata: Record<string, unknown>) {
+    if (typeof this.auditLogs?.create !== 'function') return;
+    try {
+      await this.auditLogs.create({
+        actorUserId: null, action, targetType: 'RESCHEDULE_REQUEST', targetId: requestId,
+        result: action.endsWith('_FAILED') ? 'FAILED' : 'SUCCESS', correlationId: requestId, metadata,
+      });
+    } catch (error) {
+      this.logger.warn(`Could not write ${action} audit for ${requestId}`, error);
+    }
   }
 }

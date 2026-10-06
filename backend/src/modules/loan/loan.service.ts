@@ -4960,8 +4960,8 @@ export class LoanService {
    */
   private normalizeOfficialRepaymentSchedule(loan: any, coreLoan: any) {
     const rawPeriods = (coreLoan.repaymentSchedule?.periods ?? [])
-      .filter((period: any) => Number(period.period) > 0)
-      .sort((a: any, b: any) => Number(a.period) - Number(b.period));
+      .filter((period: any) => Number(period.period ?? period.installmentNumber) > 0)
+      .sort((a: any, b: any) => Number(a.period ?? a.installmentNumber) - Number(b.period ?? b.installmentNumber));
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -4973,6 +4973,10 @@ export class LoanService {
       return Math.round(parsed);
     };
     const date = (value: unknown): string | null => {
+      if (typeof value === 'string') {
+        const parsed = new Date(value);
+        return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+      }
       if (!Array.isArray(value) || value.length < 3) return null;
       const [year, month, day] = value.map(Number);
       if (![year, month, day].every(Number.isInteger)) return null;
@@ -4992,16 +4996,16 @@ export class LoanService {
     let remainingPenalties = 0;
     let remainingTotal = 0;
     const installments = rawPeriods.map((period: any) => {
-      const principalDue = money(period.principalDue);
-      const interestDue = money(period.interestDue);
-      const feesDue = money(period.feeChargesDue);
-      const penaltyDue = money(period.penaltyChargesDue);
+      const principalDue = money(period.principalDue ?? period.principal);
+      const interestDue = money(period.interestDue ?? period.interest);
+      const feesDue = money(period.feeChargesDue ?? period.fees);
+      const penaltyDue = money(period.penaltyChargesDue ?? period.penalties);
       const principalPaid = Math.min(principalDue, money(period.principalPaid));
       const interestPaid = Math.min(interestDue, money(period.interestPaid));
       const feesPaid = Math.min(feesDue, money(period.feeChargesPaid));
       const penaltyPaid = Math.min(penaltyDue, money(period.penaltyChargesPaid));
       const componentTotal = principalDue + interestDue + feesDue + penaltyDue;
-      const reportedTotal = money(period.totalDueForPeriod);
+      const reportedTotal = money(period.totalDueForPeriod ?? period.total);
       // Prefer the provider's period total when it contains a charge that is
       // not represented by a component field, while never undercharging the
       // sum of the known obligations.
@@ -5023,7 +5027,7 @@ export class LoanService {
       remainingTotal += periodRemaining;
 
       return {
-        installmentNumber: Number(period.period),
+        installmentNumber: Number(period.period ?? period.installmentNumber),
         dueDate,
         principal: principalDue,
         interest: interestDue,

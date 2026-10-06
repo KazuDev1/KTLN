@@ -173,6 +173,12 @@ export class RescheduleRequest extends PublicDocument {
   @Prop({ default: null, type: String })
   fineractError!: string | null;
 
+  @Prop({ default: 0, min: 0, type: Number })
+  applyAttemptCount!: number;
+
+  @Prop({ default: null, index: true, type: Date })
+  nextApplyAttemptAt!: Date | null;
+
   @Prop({ default: null, type: String })
   addendumId!: string | null;
 

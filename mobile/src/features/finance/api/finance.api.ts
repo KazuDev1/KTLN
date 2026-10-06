@@ -319,7 +319,14 @@ export type ApiRescheduleEligibility = {
   unpaidPeriodCount: number;
   maxAdditionalPeriods: number;
   currentMaturityDate: string | null;
+  activeRequest: {
+    id: string;
+    status: ApiRescheduleStatus;
+    votingEndsAt: string | null;
+  } | null;
 };
+
+export type ApiRescheduleStatus = 'PENDING_VOTE' | 'APPROVED' | 'REJECTED' | 'APPLYING' | 'APPLIED' | 'APPLY_FAILED' | 'CANCELLED';
 
 export type ReschedulePreviewInput = {
   requestedFirstDueDate: string;
@@ -358,6 +365,28 @@ export type ApiRescheduleRequest = {
   status: 'PENDING_VOTE';
   votingStartedAt: string;
   votingEndsAt: string;
+};
+
+export type ApiBorrowerRescheduleRequest = {
+  id: string;
+  loanId: string;
+  status: ApiRescheduleStatus;
+  reason: string;
+  requestedFirstDueDate: string;
+  additionalPeriods: number;
+  proposalHash: string;
+  currency: string;
+  votingStartedAt: string;
+  votingEndsAt: string;
+  resolvedAt: string | null;
+  remainingSeconds: number;
+  approveWeight: number;
+  rejectWeight: number;
+  pendingWeight: number;
+  currentSchedule: ApiRescheduleScheduleItem[];
+  proposedSchedule: ApiRescheduleScheduleItem[];
+  addendumId: string | null;
+  applicationMessage: string | null;
 };
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string } | string; message?: string; success?: boolean };
@@ -1136,6 +1165,10 @@ export const financeApi = {
       body: JSON.stringify(input),
       method: 'POST',
     }),
+  borrowerRescheduleRequest: (loanId: string, requestId?: string) => {
+    const query = requestId ? `?requestId=${encodeURIComponent(requestId)}` : '';
+    return request<ApiBorrowerRescheduleRequest>(`/api/v1/borrower/loans/${loanId}/reschedule-requests/current${query}`);
+  },
   rescheduleVoteDetail: (requestId: string) => request<ApiRescheduleVoteDetail>(`/api/v1/investor/reschedule-votes/${requestId}`),
   castRescheduleVote: (requestId: string, decision: 'APPROVE' | 'REJECT', smartOtp: string) =>
     request<ApiRescheduleVoteDetail>(`/api/v1/investor/reschedule-votes/${requestId}`, {
@@ -1289,6 +1322,14 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'LOAN_NOT_FOUND') return 'Không tìm thấy khoản vay.';
     if (error.code === 'LOAN_NOT_PROVISIONED') return 'Khoản vay chưa được giải ngân.';
     if (error.code === 'REPAYMENT_SCHEDULE_UNAVAILABLE') return 'Lịch trả nợ chính thức chưa sẵn sàng từ Core Banking.';
+    if (error.code === 'RESCHEDULE_REQUEST_NOT_FOUND') return 'Không tìm thấy yêu cầu cơ cấu của khoản vay.';
+    if (error.code === 'RESCHEDULE_REQUEST_EXISTS') return 'Khoản vay đang có một yêu cầu cơ cấu chưa kết thúc.';
+    if (error.code === 'RESCHEDULE_NOT_ELIGIBLE') return 'Khoản vay hiện không đủ điều kiện cơ cấu.';
+    if (error.code === 'RESCHEDULE_PROPOSED_DATE_INVALID') return 'Ngày thanh toán mới phải sau hạn ban đầu và cách ngày gửi ít nhất 3 ngày.';
+    if (error.code === 'RESCHEDULE_MAX_TERM_EXCEEDED') return 'Tổng thời hạn sau cơ cấu không được vượt quá 24 tháng.';
+    if (error.code === 'RESCHEDULE_PROPOSAL_EXPIRED' || error.code === 'RESCHEDULE_PROPOSAL_STALE') return 'Phương án đã hết hiệu lực. Vui lòng lập lại phương án mới.';
+    if (error.code === 'RESCHEDULE_VOTING_CLOSED') return 'Phiên biểu quyết đã kết thúc.';
+    if (error.code === 'RESCHEDULE_VOTE_ALREADY_CAST') return 'Phiếu đã được ghi nhận và không thể thay đổi.';
     if (error.code === 'FINERACT_UNAVAILABLE') return 'Không thể kết nối đến hệ thống Core Banking. Vui lòng thử lại sau.';
     if (error.code === 'REPAYMENT_NOT_DUE') return 'Khoản vay hiện không có kỳ phải thanh toán.';
     if (error.code === 'REPAYMENT_INSTALLMENT_INVALID') return 'Kỳ thanh toán không hợp lệ.';
