@@ -179,6 +179,10 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   lastRescheduledAt!: Date | null;
 
+  /** Idempotency marker for the last schedule applied by the reschedule worker. */
+  @Prop({ default: null, index: true, type: String })
+  lastRescheduleRequestId!: string | null;
+
   /** Collections status is independent of Fineract's canonical loan lifecycle. */
   @Prop({ default: null, index: true, type: String })
   repaymentStatus!: OverdueRepaymentStatus | null;

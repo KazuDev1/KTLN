@@ -29,9 +29,17 @@ function ScheduleCard({ title, items }: { title: string; items: ApiRescheduleSch
   const borderColor = mode === 'dark' ? 'rgba(255,255,255,0.1)' : theme.border;
   return <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
     <AppText style={styles.cardTitle}>{title}</AppText>
+    <View style={[styles.scheduleHeader, { borderBottomColor: borderColor }]}>
+      <AppText color="mutedForeground" style={[styles.scheduleCell, styles.periodCell]}>Kỳ</AppText>
+      <AppText color="mutedForeground" style={[styles.scheduleCell, styles.dateCell]}>Ngày trả</AppText>
+      <AppText color="mutedForeground" style={[styles.scheduleCell, styles.principalInterestCell]}>Gốc / Lãi</AppText>
+      <AppText color="mutedForeground" style={[styles.scheduleCell, styles.totalCell]}>Tổng</AppText>
+    </View>
     {items.map((item) => <View key={`${title}-${item.installmentNumber}`} style={[styles.scheduleRow, { borderBottomColor: borderColor }]}>
-      <View><AppText style={styles.installment}>Kỳ {item.installmentNumber}</AppText><AppText color="mutedForeground" style={styles.date}>{formatLocaleDate(item.dueDate, locale)}</AppText></View>
-      <View style={styles.amounts}><AppText style={styles.amount}>{formatVnd(item.principal, locale)} gốc</AppText><AppText color="mutedForeground" style={styles.interest}>{formatVnd(item.interest, locale)} lãi</AppText></View>
+      <AppText style={[styles.scheduleCell, styles.periodCell, styles.installment]}>{item.installmentNumber}</AppText>
+      <AppText style={[styles.scheduleCell, styles.dateCell, styles.date]}>{formatLocaleDate(item.dueDate, locale)}</AppText>
+      <View style={[styles.scheduleCell, styles.principalInterestCell]}><AppText style={styles.amount}>{formatVnd(item.principal, locale)}</AppText><AppText color="mutedForeground" style={styles.interest}>{formatVnd(item.interest, locale)}</AppText></View>
+      <AppText style={[styles.scheduleCell, styles.totalCell, styles.totalText]}>{formatVnd(item.total, locale)}</AppText>
     </View>)}
   </View>;
 }
@@ -116,6 +124,6 @@ const styles = StyleSheet.create({
   timerCard: { alignItems: 'center', borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 10, padding: 13 }, timerLabel: { color: '#6D28D9', fontSize: 10.5 }, timer: { color: '#7C3AED', fontSize: 18, fontWeight: '800', marginTop: 2 },
   card: { borderRadius: 12, borderWidth: 1, gap: 10, padding: 13 }, cardTitle: { fontSize: 13, fontWeight: '700' }, heading: { alignItems: 'center', flexDirection: 'row', gap: 7 }, progressTrack: { backgroundColor: '#FEE2E2', borderRadius: 5, height: 9, overflow: 'hidden' }, approveProgress: { backgroundColor: '#10B981', height: '100%' },
   progressLabels: { flexDirection: 'row', justifyContent: 'space-between' }, approveText: { color: '#059669', fontSize: 10.5, fontWeight: '700' }, rejectText: { color: '#DC2626', fontSize: 10.5, fontWeight: '700' }, metaRow: { flexDirection: 'row', gap: 12, justifyContent: 'space-between' }, metaLabel: { fontSize: 10.5 }, metaValue: { fontSize: 10.5, fontWeight: '700', textAlign: 'right' }, voted: { alignItems: 'center', borderRadius: 8, padding: 9 },
-  scheduleRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7 }, installment: { fontSize: 10.5, fontWeight: '700' }, date: { fontSize: 9.5, marginTop: 2 }, amounts: { alignItems: 'flex-end' }, amount: { fontSize: 10.5, fontWeight: '600' }, interest: { fontSize: 9.5, marginTop: 2 }, reason: { fontSize: 11, lineHeight: 17 },
+  scheduleHeader: { borderBottomWidth: 1, flexDirection: 'row', paddingBottom: 7 }, scheduleRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingVertical: 8 }, scheduleCell: { flex: 1, fontSize: 10 }, periodCell: { flex: 0.3 }, dateCell: { flex: 0.85 }, principalInterestCell: { alignItems: 'flex-end', flex: 1.15, textAlign: 'right' }, totalCell: { flex: 1.05, textAlign: 'right' }, installment: { fontWeight: '700' }, date: { fontSize: 9.5 }, amount: { fontSize: 10, fontWeight: '600' }, interest: { fontSize: 9, marginTop: 2 }, totalText: { fontSize: 10, fontWeight: '700' }, reason: { fontSize: 11, lineHeight: 17 },
   footer: { borderTopWidth: 1, bottom: 0, flexDirection: 'row', gap: 10, left: 0, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', right: 0 }, voteButton: { alignItems: 'center', borderRadius: 10, borderWidth: 1, flex: 1, flexDirection: 'row', gap: 6, justifyContent: 'center', paddingVertical: 12 },
 });

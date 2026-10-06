@@ -685,7 +685,7 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   ),
   RESCHEDULE_NOT_ELIGIBLE: definition(ErrorCode.RESCHEDULE_NOT_ELIGIBLE, 'Khoản vay không đủ điều kiện cơ cấu', HttpStatus.BAD_REQUEST),
   RESCHEDULE_PROPOSAL_INVALID: definition(ErrorCode.RESCHEDULE_PROPOSAL_INVALID, 'Không thể tính phương án cơ cấu', HttpStatus.BAD_REQUEST),
-  RESCHEDULE_PROPOSED_DATE_INVALID: definition(ErrorCode.RESCHEDULE_PROPOSED_DATE_INVALID, 'Ngày thanh toán mới phải cách ngày gửi yêu cầu ít nhất 3 ngày', HttpStatus.BAD_REQUEST),
+  RESCHEDULE_PROPOSED_DATE_INVALID: definition(ErrorCode.RESCHEDULE_PROPOSED_DATE_INVALID, 'Ngày thanh toán mới phải cách ngày gửi ít nhất 3 ngày và sau ngày đến hạn ban đầu', HttpStatus.BAD_REQUEST),
   RESCHEDULE_ADDITIONAL_PERIODS_INVALID: definition(ErrorCode.RESCHEDULE_ADDITIONAL_PERIODS_INVALID, 'Số kỳ bổ sung phải từ 0 đến 3', HttpStatus.BAD_REQUEST),
   RESCHEDULE_MAX_TERM_EXCEEDED: definition(ErrorCode.RESCHEDULE_MAX_TERM_EXCEEDED, 'Tổng thời hạn khoản vay sau cơ cấu vượt quá 24 tháng', HttpStatus.BAD_REQUEST),
   RESCHEDULE_PROPOSAL_TOKEN_INVALID: definition(ErrorCode.RESCHEDULE_PROPOSAL_TOKEN_INVALID, 'Phiên xác nhận phương án không hợp lệ', HttpStatus.BAD_REQUEST),

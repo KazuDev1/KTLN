@@ -57,14 +57,21 @@ export function isValidAdditionalPeriods(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= MAX_ADDITIONAL_PERIODS;
 }
 
-export function earliestProposedDueDate(requestedAt: Date): Date {
+export function earliestProposedDueDate(requestedAt: Date, originalDueDate?: Date): Date {
   const date = new Date(utcDateOnly(requestedAt));
   date.setUTCDate(date.getUTCDate() + MIN_RESCHEDULE_LEAD_DAYS);
-  return date;
+  if (!originalDueDate) return date;
+  const afterOriginalDueDate = new Date(utcDateOnly(originalDueDate));
+  afterOriginalDueDate.setUTCDate(afterOriginalDueDate.getUTCDate() + 1);
+  return afterOriginalDueDate.getTime() > date.getTime() ? afterOriginalDueDate : date;
 }
 
-export function isValidProposedDueDate(requestedAt: Date, proposedDueDate: Date): boolean {
-  return utcDateOnly(proposedDueDate) >= earliestProposedDueDate(requestedAt).getTime();
+export function isValidProposedDueDate(
+  requestedAt: Date,
+  proposedDueDate: Date,
+  originalDueDate?: Date,
+): boolean {
+  return utcDateOnly(proposedDueDate) >= earliestProposedDueDate(requestedAt, originalDueDate).getTime();
 }
 
 export function proposedMaturityDate(

@@ -79,6 +79,9 @@ import {
 } from './schemas/reschedule-vote.schema';
 import { LoanRescheduleService } from './loan-reschedule.service';
 import { InvestorRescheduleVoteController } from './investor-reschedule-vote.controller';
+import { RescheduleResolutionService } from './reschedule-resolution.service';
+import { RescheduleAddendum, RescheduleAddendumSchema } from './schemas/reschedule-addendum.schema';
+import { AuditLog, AuditLogSchema } from '@infra/database/schemas/audit/audit-log.schema';
 
 @Module({
   controllers: [
@@ -113,6 +116,8 @@ import { InvestorRescheduleVoteController } from './investor-reschedule-vote.con
       { name: RefundItem.name, schema: RefundItemSchema },
       { name: RescheduleRequest.name, schema: RescheduleRequestSchema },
       { name: RescheduleVote.name, schema: RescheduleVoteSchema },
+      { name: RescheduleAddendum.name, schema: RescheduleAddendumSchema },
+      { name: AuditLog.name, schema: AuditLogSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
@@ -129,6 +134,7 @@ import { InvestorRescheduleVoteController } from './investor-reschedule-vote.con
   providers: [
     LoanService,
     LoanRescheduleService,
+    RescheduleResolutionService,
     BorrowingCapacityService,
     PlatformFeePolicyService,
     PlatformFeeSettlementService,

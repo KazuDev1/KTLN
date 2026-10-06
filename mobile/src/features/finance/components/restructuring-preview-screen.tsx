@@ -24,16 +24,18 @@ function ScheduleSection({ title, items }: { title: string; items: ApiReschedule
     <AppText style={styles.cardTitle}>{title}</AppText>
     <View style={[styles.tableHeader, { borderBottomColor: borderColor }]}>
       <AppText color="mutedForeground" style={[styles.cell, styles.periodCell]}>Kỳ</AppText>
-      <AppText color="mutedForeground" style={styles.cell}>Ngày trả</AppText>
+      <AppText color="mutedForeground" style={[styles.cell, styles.dateCell]}>Ngày trả</AppText>
       <AppText color="mutedForeground" style={[styles.cell, styles.moneyCell]}>Gốc / Lãi</AppText>
+      <AppText color="mutedForeground" style={[styles.cell, styles.totalCell]}>Tổng</AppText>
     </View>
     {items.map((item) => <View key={`${title}-${item.installmentNumber}`} style={[styles.tableRow, { borderBottomColor: borderColor }]}>
       <AppText style={[styles.cell, styles.periodCell]}>{item.installmentNumber}</AppText>
-      <AppText style={styles.cell}>{formatLocaleDate(item.dueDate, locale)}</AppText>
+      <AppText style={[styles.cell, styles.dateCell]}>{formatLocaleDate(item.dueDate, locale)}</AppText>
       <View style={[styles.cell, styles.moneyCell]}>
         <AppText style={styles.moneyText}>{formatVnd(item.principal, locale)}</AppText>
         <AppText color="mutedForeground" style={styles.interestText}>{formatVnd(item.interest, locale)}</AppText>
       </View>
+      <AppText style={[styles.cell, styles.totalCell, styles.totalText]}>{formatVnd(item.total, locale)}</AppText>
     </View>)}
   </View>;
 }
@@ -137,7 +139,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 12, borderWidth: 1, gap: 11, padding: 13 }, cardTitle: { fontSize: 13, fontWeight: '700' }, titleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
   comparisonRow: { flexDirection: 'row', gap: 10 }, comparisonColumn: { flex: 1 }, caption: { fontSize: 10 }, value: { fontSize: 12, fontWeight: '700', marginTop: 3 },
   tableHeader: { borderBottomWidth: 1, flexDirection: 'row', paddingBottom: 7 }, tableRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingVertical: 8 },
-  cell: { flex: 1, fontSize: 10.5 }, periodCell: { flex: 0.35 }, moneyCell: { alignItems: 'flex-end', flex: 1.2, textAlign: 'right' }, moneyText: { fontSize: 10.5, fontWeight: '600' }, interestText: { fontSize: 9.5, marginTop: 2 },
+  cell: { flex: 1, fontSize: 10 }, periodCell: { flex: 0.3 }, dateCell: { flex: 0.85 }, moneyCell: { alignItems: 'flex-end', flex: 1.15, textAlign: 'right' }, totalCell: { flex: 1.05, textAlign: 'right' }, totalText: { fontSize: 10, fontWeight: '700' }, moneyText: { fontSize: 10, fontWeight: '600' }, interestText: { fontSize: 9, marginTop: 2 },
   summaryHeader: { flexDirection: 'row' }, summaryRow: { flexDirection: 'row' }, summaryLabel: { flex: 1, fontSize: 10.5 }, summaryValue: { flex: 1.1, fontSize: 10.5, fontWeight: '600', textAlign: 'right' },
   penalty: { borderRadius: 8, padding: 9 }, penaltyText: { color: '#DC2626', fontSize: 10.5, fontWeight: '600' }, reason: { fontSize: 11, lineHeight: 17 },
   footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', bottom: 0, left: 0, right: 0 }, primaryButton: { alignItems: 'center', borderRadius: 10, flexDirection: 'row', gap: 7, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 13 },

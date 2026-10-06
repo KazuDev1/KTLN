@@ -180,8 +180,10 @@ export class LoanController {
     @Body() input: SubmitRescheduleRequestDto,
   ) {
     this.assertPublicLoanId(id);
-    await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.rescheduleService.submit(id, user.id, input);
+    const verification = await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    return this.rescheduleService.submit(id, user.id, input, new Date(), {
+      verificationReference: verification.verificationReference,
+    });
   }
 
   @Post(':id/submit')

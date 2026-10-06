@@ -131,7 +131,8 @@ export class LoanRescheduleService {
       throw new AppException(ErrorCode.RESCHEDULE_NOT_ELIGIBLE, { message: eligibility.blockedReason ?? undefined });
     }
     const firstDueDate = this.parseDateOnly(input.requestedFirstDueDate);
-    if (!firstDueDate || !isValidProposedDueDate(requestedAt, firstDueDate)) {
+    const originalDueDate = context.selection.startInstallment?.dueDate;
+    if (!firstDueDate || !originalDueDate || !isValidProposedDueDate(requestedAt, firstDueDate, originalDueDate)) {
       throw new AppException(ErrorCode.RESCHEDULE_PROPOSED_DATE_INVALID);
     }
     if (!isValidAdditionalPeriods(input.additionalPeriods)) {
@@ -186,7 +187,7 @@ export class LoanRescheduleService {
     };
   }
 
-  async submit(loanId: string, borrowerId: string, input: SubmitRescheduleRequestDto, now = new Date()) {
+  async submit(loanId: string, borrowerId: string, input: SubmitRescheduleRequestDto, now = new Date(), evidence?: { verificationReference: string | null }) {
     const payload = this.verifyProposalToken(input.proposalToken, loanId, borrowerId, now);
     if (payload.proposalHash !== input.proposalHash || payload.reason !== input.reason.trim()) {
       throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_TOKEN_INVALID);
@@ -202,60 +203,62 @@ export class LoanRescheduleService {
 
     const requestId = generateCanonicalId('resreq');
     const votingEndsAt = new Date(now.getTime() + 48 * 60 * 60 * 1000);
-    const session = await this.loans.db.startSession();
-    let voterSnapshot: ReturnType<typeof buildVotingSnapshot>['voters'] = [];
+    const positions = await this.investments.find({
+      loanId,
+      status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'] },
+    }).lean().exec() as unknown as VotingPosition[];
+    const voting = buildVotingSnapshot(positions);
+    if (voting.voters.length === 0) throw new AppException(ErrorCode.RESCHEDULE_NO_ELIGIBLE_VOTERS);
+
+    const lock = await this.loans.updateOne(
+      { id: loanId, borrowerId, activeRescheduleRequestId: null },
+      { $set: { activeRescheduleRequestId: requestId } },
+    );
+    if (lock.modifiedCount !== 1) throw new AppException(ErrorCode.RESCHEDULE_REQUEST_EXISTS);
+
+    const current = recalculated.currentUnpaidSchedule;
+    const outstanding = current.reduce((sum, item) => ({
+      principal: sum.principal + item.principal,
+      interest: sum.interest + item.interest,
+      fees: sum.fees + Number(item.fees ?? 0),
+      penalties: sum.penalties + Number(item.penalty ?? 0),
+      total: sum.total + item.total,
+    }), { principal: 0, interest: 0, fees: 0, penalties: 0, total: 0 });
     try {
-      await session.withTransaction(async () => {
-        const positions = await this.investments.find({
-          loanId,
-          status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'] },
-        }).session(session).lean().exec() as unknown as VotingPosition[];
-        const voting = buildVotingSnapshot(positions);
-        if (voting.voters.length === 0) throw new AppException(ErrorCode.RESCHEDULE_NO_ELIGIBLE_VOTERS);
-        voterSnapshot = voting.voters;
-
-        const lock = await this.loans.updateOne(
-          { id: loanId, borrowerId, activeRescheduleRequestId: null },
-          { $set: { activeRescheduleRequestId: requestId } },
-          { session },
-        );
-        if (lock.modifiedCount !== 1) throw new AppException(ErrorCode.RESCHEDULE_REQUEST_EXISTS);
-
-        const current = recalculated.currentUnpaidSchedule;
-        const outstanding = current.reduce((sum, item) => ({
-          principal: sum.principal + item.principal,
-          interest: sum.interest + item.interest,
-          fees: sum.fees + Number(item.fees ?? 0),
-          penalties: sum.penalties + Number(item.penalty ?? 0),
-          total: sum.total + item.total,
-        }), { principal: 0, interest: 0, fees: 0, penalties: 0, total: 0 });
-        await this.requests.create([{
-          id: requestId, loanId, borrowerId, status: 'PENDING_VOTE', reason: payload.reason,
-          requestedFirstDueDate: new Date(payload.requestedFirstDueDate),
-          additionalPeriods: payload.additionalPeriods,
-          startInstallmentNumber: recalculated.startInstallmentNumber,
-          unpaidPeriodCount: recalculated.unpaidPeriodCount,
-          resultingPeriodCount: recalculated.resultingPeriodCount,
-          currentScheduleSnapshot: current.map((item) => this.scheduleSnapshot(item)),
-          proposedScheduleSnapshot: recalculated.proposedSchedule.map((item) => this.scheduleSnapshot(item)),
-          outstandingSnapshot: {
-            principal: toDecimal128(outstanding.principal), interest: toDecimal128(outstanding.interest),
-            fees: toDecimal128(outstanding.fees), penalties: toDecimal128(outstanding.penalties),
-            total: toDecimal128(outstanding.total),
-          },
-          eligibleVotersSnapshot: voting.voters,
-          totalVotingPrincipalSnapshot: voting.totalPrincipal,
-          annualInterestRateSnapshot: toDecimal128(recalculated.annualInterestRate),
-          currency: recalculated.currency,
-          proposalHash: input.proposalHash, snapshotAt: now,
-          votingStartedAt: now, votingEndsAt,
-        }], { session });
+      await this.requests.create({
+        id: requestId, loanId, borrowerId, status: 'PENDING_VOTE', reason: payload.reason,
+        requestedFirstDueDate: new Date(payload.requestedFirstDueDate),
+        additionalPeriods: payload.additionalPeriods,
+        startInstallmentNumber: recalculated.startInstallmentNumber,
+        unpaidPeriodCount: recalculated.unpaidPeriodCount,
+        resultingPeriodCount: recalculated.resultingPeriodCount,
+        currentScheduleSnapshot: current.map((item) => this.scheduleSnapshot(item)),
+        proposedScheduleSnapshot: recalculated.proposedSchedule.map((item) => this.scheduleSnapshot(item)),
+        outstandingSnapshot: {
+          principal: toDecimal128(outstanding.principal), interest: toDecimal128(outstanding.interest),
+          fees: toDecimal128(outstanding.fees), penalties: toDecimal128(outstanding.penalties),
+          total: toDecimal128(outstanding.total),
+        },
+        eligibleVotersSnapshot: voting.voters,
+        totalVotingPrincipalSnapshot: voting.totalPrincipal,
+        annualInterestRateSnapshot: toDecimal128(recalculated.annualInterestRate),
+        currency: recalculated.currency,
+        proposalHash: input.proposalHash, snapshotAt: now,
+        votingStartedAt: now, votingEndsAt,
+        borrowerVerificationReference: evidence?.verificationReference ?? null,
+        borrowerConfirmedAt: now,
+        borrowerConsentStatement: 'Tôi xác nhận và chấp thuận điện tử phương án cơ cấu tương ứng với proposalHash này.',
+        borrowerConsentVersion: 'BORROWER_RESCHEDULE_CONSENT_V1',
       });
-    } finally {
-      await session.endSession();
+    } catch (error) {
+      await this.loans.updateOne(
+        { id: loanId, borrowerId, activeRescheduleRequestId: requestId },
+        { $set: { activeRescheduleRequestId: null } },
+      );
+      throw error;
     }
 
-    await Promise.allSettled(voterSnapshot.map((voter) => this.notifyVotingOpened(
+    await Promise.allSettled(voting.voters.map((voter) => this.notifyVotingOpened(
       requestId, loanId, voter.investorId,
     )));
     return { id: requestId, loanId, status: 'PENDING_VOTE', votingStartedAt: now, votingEndsAt };
@@ -309,58 +312,52 @@ export class LoanRescheduleService {
     evidence: { verificationReference: string | null; ipAddress: string | null; userAgent: string | null },
     now = new Date(),
   ) {
-    const session = await this.requests.db.startSession();
     try {
-      await session.withTransaction(async () => {
-        const request = await this.requests.findOne({ id: requestId }).session(session).exec();
-        if (!request) throw new AppException(ErrorCode.RESCHEDULE_REQUEST_NOT_FOUND);
-        const existing = await this.votes.findOne({ requestId, investorId }).session(session).exec();
-        if (existing) {
-          if (existing.decision !== decision) throw new AppException(ErrorCode.RESCHEDULE_VOTE_ALREADY_CAST);
-          return;
-        }
-        if (request.status !== 'PENDING_VOTE' || !request.votingEndsAt || request.votingEndsAt.getTime() <= now.getTime()) {
-          throw new AppException(ErrorCode.RESCHEDULE_VOTING_CLOSED);
-        }
-        const entitlement = request.eligibleVotersSnapshot.find((item) => item.investorId === investorId);
-        if (!entitlement) throw new AppException(ErrorCode.RESCHEDULE_VOTE_NOT_ELIGIBLE);
-        const consentStatement = decision === 'APPROVE'
-          ? 'Tôi đồng ý phương án cơ cấu và chấp thuận điện tử phụ lục tương ứng với proposalHash này.'
-          : 'Tôi từ chối phương án cơ cấu tương ứng với proposalHash này.';
-        await this.votes.create([{
-          requestId, loanId: request.loanId, investorId,
-          investmentId: entitlement.investmentIds[0], decision,
-          votingPrincipalSnapshot: entitlement.votingPrincipal,
-          votingWeight: entitlement.votingWeight,
-          proposalHash: request.proposalHash,
-          consentStatement, consentVersion: 'RESCHEDULE_VOTE_CONSENT_V1',
-          verificationReference: evidence.verificationReference,
-          ipAddress: evidence.ipAddress, userAgent: evidence.userAgent, votedAt: now,
-        }], { session });
-        const allVotes = await this.votes.find({ requestId }).session(session).lean().exec();
-        const scale = 1_000_000_000_000n;
-        const approve = allVotes.filter((vote) => vote.decision === 'APPROVE')
-          .reduce((sum, vote) => sum + decimalToScaledInteger(vote.votingWeight, 12), 0n);
-        const reject = allVotes.filter((vote) => vote.decision === 'REJECT')
-          .reduce((sum, vote) => sum + decimalToScaledInteger(vote.votingWeight, 12), 0n);
-        const resolvedStatus = approve * 2n > scale ? 'APPROVED' : reject * 2n > scale ? 'REJECTED' : null;
-        if (resolvedStatus) {
-          await this.requests.updateOne(
-            { id: requestId, status: 'PENDING_VOTE' },
-            { $set: {
-              status: resolvedStatus, resolvedAt: now,
-              ...(resolvedStatus === 'APPROVED' ? { approvedAt: now } : { rejectedAt: now }),
-            } },
-            { session },
-          );
-        }
+      const request = await this.requests.findOne({ id: requestId }).exec();
+      if (!request) throw new AppException(ErrorCode.RESCHEDULE_REQUEST_NOT_FOUND);
+      const existing = await this.votes.findOne({ requestId, investorId }).exec();
+      if (existing) {
+        if (existing.decision !== decision) throw new AppException(ErrorCode.RESCHEDULE_VOTE_ALREADY_CAST);
+        return this.getVoteDetail(requestId, investorId, now);
+      }
+      if (request.status !== 'PENDING_VOTE' || !request.votingEndsAt || request.votingEndsAt.getTime() <= now.getTime()) {
+        throw new AppException(ErrorCode.RESCHEDULE_VOTING_CLOSED);
+      }
+      const entitlement = request.eligibleVotersSnapshot.find((item) => item.investorId === investorId);
+      if (!entitlement) throw new AppException(ErrorCode.RESCHEDULE_VOTE_NOT_ELIGIBLE);
+      const consentStatement = decision === 'APPROVE'
+        ? 'Tôi đồng ý phương án cơ cấu và chấp thuận điện tử phụ lục tương ứng với proposalHash này.'
+        : 'Tôi từ chối phương án cơ cấu tương ứng với proposalHash này.';
+      await this.votes.create({
+        requestId, loanId: request.loanId, investorId,
+        investmentId: entitlement.investmentIds[0], decision,
+        votingPrincipalSnapshot: entitlement.votingPrincipal,
+        votingWeight: entitlement.votingWeight,
+        proposalHash: request.proposalHash,
+        consentStatement, consentVersion: 'RESCHEDULE_VOTE_CONSENT_V1',
+        verificationReference: evidence.verificationReference,
+        ipAddress: evidence.ipAddress, userAgent: evidence.userAgent, votedAt: now,
       });
+      const allVotes = await this.votes.find({ requestId }).lean().exec();
+      const scale = 1_000_000_000_000n;
+      const approve = allVotes.filter((vote) => vote.decision === 'APPROVE')
+        .reduce((sum, vote) => sum + decimalToScaledInteger(vote.votingWeight, 12), 0n);
+      const reject = allVotes.filter((vote) => vote.decision === 'REJECT')
+        .reduce((sum, vote) => sum + decimalToScaledInteger(vote.votingWeight, 12), 0n);
+      const resolvedStatus = approve * 2n > scale ? 'APPROVED' : reject * 2n > scale ? 'REJECTED' : null;
+      if (resolvedStatus) {
+        await this.requests.updateOne(
+          { id: requestId, status: 'PENDING_VOTE' },
+          { $set: {
+            status: resolvedStatus, resolvedAt: now,
+            ...(resolvedStatus === 'APPROVED' ? { approvedAt: now } : { rejectedAt: now }),
+          } },
+        );
+      }
     } catch (error) {
       if ((error as { code?: number })?.code !== 11000) throw error;
       const existing = await this.votes.findOne({ requestId, investorId }).exec();
       if (!existing || existing.decision !== decision) throw new AppException(ErrorCode.RESCHEDULE_VOTE_ALREADY_CAST);
-    } finally {
-      await session.endSession();
     }
     return this.getVoteDetail(requestId, investorId, now);
   }
@@ -421,7 +418,7 @@ export class LoanRescheduleService {
 
   private buildEligibility(context: Awaited<ReturnType<LoanRescheduleService['loadContext']>>, requestedAt: Date) {
     const { loan, schedule, unpaid, selection } = context;
-    const firstAllowed = earliestProposedDueDate(requestedAt);
+    const firstAllowed = earliestProposedDueDate(requestedAt, selection.startInstallment?.dueDate);
     let maxAdditionalPeriods = 0;
     if (loan.actualDisbursementDate && unpaid.length > 0) {
       for (let value = 0; value <= MAX_ADDITIONAL_PERIODS; value += 1) {

@@ -175,6 +175,18 @@ export class RescheduleRequest extends PublicDocument {
 
   @Prop({ default: null, type: String })
   addendumId!: string | null;
+
+  @Prop({ default: null, immutable: true, type: String })
+  borrowerVerificationReference!: string | null;
+
+  @Prop({ default: null, immutable: true, type: Date })
+  borrowerConfirmedAt!: Date | null;
+
+  @Prop({ default: null, immutable: true, type: String })
+  borrowerConsentStatement!: string | null;
+
+  @Prop({ default: null, immutable: true, type: String })
+  borrowerConsentVersion!: string | null;
 }
 
 export const RescheduleRequestSchema = configureSchema(

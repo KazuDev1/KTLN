@@ -1175,6 +1175,35 @@ export class FineractHttpClient implements FineractClientApi {
     };
   }
 
+  async createLoanReschedule(input: any): Promise<{ resourceId: string }> {
+    const { correlationKey: _correlationKey, proposedSchedule: _proposedSchedule, ...payload } = input;
+    const response = await fetch(`${this.baseUrl()}/rescheduleloans?tenantIdentifier=${encodeURIComponent(this.tenant())}`, {
+      method: 'POST', headers: await this.headers(), body: JSON.stringify({ ...payload, locale: 'en', dateFormat: 'yyyy-MM-dd' }),
+    });
+    if (!response.ok) throw this.unavailable(`Cannot create Fineract reschedule request. ${await response.text()}`);
+    const result = await response.json() as { resourceId: number | string };
+    return { resourceId: String(result.resourceId) };
+  }
+
+  private async loanRescheduleCommand(requestId: string, command?: string, body?: Record<string, unknown>) {
+    const commandQuery = command ? `&command=${encodeURIComponent(command)}` : '';
+    const response = await fetch(
+      `${this.baseUrl()}/rescheduleloans/${encodeURIComponent(requestId)}?tenantIdentifier=${encodeURIComponent(this.tenant())}${commandQuery}`,
+      { method: body ? 'POST' : 'GET', headers: await this.headers(), ...(body ? { body: JSON.stringify(body) } : {}) },
+    );
+    if (!response.ok) throw this.unavailable(`Fineract reschedule command failed. ${await response.text()}`);
+    return response.json();
+  }
+
+  getLoanReschedule(requestId: string) { return this.loanRescheduleCommand(requestId); }
+  previewLoanReschedule(requestId: string) { return this.loanRescheduleCommand(requestId, 'previewLoanReschedule'); }
+  approveLoanReschedule(requestId: string, approvedOnDate: string) {
+    return this.loanRescheduleCommand(requestId, 'approve', { approvedOnDate, locale: 'en', dateFormat: 'yyyy-MM-dd' });
+  }
+  rejectLoanReschedule(requestId: string, rejectedOnDate: string) {
+    return this.loanRescheduleCommand(requestId, 'reject', { rejectedOnDate, locale: 'en', dateFormat: 'yyyy-MM-dd' });
+  }
+
   async findLoanByExternalId(externalId: string): Promise<{
     id: number;
     accountNo: string;

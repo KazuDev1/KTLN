@@ -18,6 +18,7 @@ export interface EnvironmentVariables {
   DEV_DEFAULT_SAVINGS_BALANCE?: string;
   FINERACT_PLATFORM_FEE_CHARGE_ID?: string;
   FINERACT_OVERDUE_CHARGE_ID?: string;
+  FINERACT_LOAN_RESCHEDULE_REASON_ID?: string;
   FINERACT_PLATFORM_FEE_RATE?: string;
   FINERACT_PLATFORM_FEE_NAME?: string;
   EKYC_PROVIDER?: string;
@@ -85,6 +86,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const fineractAuthMode =
     readOptionalString(config.FINERACT_AUTH_MODE) ?? 'basic';
   const overdueChargeId = readOptionalString(config.FINERACT_OVERDUE_CHARGE_ID);
+  const loanRescheduleReasonId = readOptionalString(config.FINERACT_LOAN_RESCHEDULE_REASON_ID);
   const settlementSavingsAccountId = readOptionalString(
     config.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
   );
@@ -303,6 +305,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
       'FINERACT_OVERDUE_CHARGE_ID is required when FINERACT_PROVIDER=fineract; configure an active VND Loan penalty charge from Fineract GET /charges',
     );
   }
+  if (fineractProvider === 'fineract' && !loanRescheduleReasonId) {
+    errors.push('FINERACT_LOAN_RESCHEDULE_REASON_ID is required when FINERACT_PROVIDER=fineract');
+  }
   if (
     settlementSavingsAccountId !== undefined &&
     !/^\d+$/.test(settlementSavingsAccountId)
@@ -344,6 +349,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   }
   if (overdueChargeId && !/^\d+$/.test(overdueChargeId)) {
     errors.push('FINERACT_OVERDUE_CHARGE_ID must be a numeric Fineract charge ID');
+  }
+  if (loanRescheduleReasonId && !/^\d+$/.test(loanRescheduleReasonId)) {
+    errors.push('FINERACT_LOAN_RESCHEDULE_REASON_ID must be a numeric Fineract code value ID');
   }
   if (nodeEnv === 'production' && creditScoringProvider !== 'http') {
     errors.push('CREDIT_SCORING_PROVIDER must be http in production');
@@ -511,6 +519,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
       platformFeeChargeId,
     ),
     FINERACT_OVERDUE_CHARGE_ID: overdueChargeId,
+    FINERACT_LOAN_RESCHEDULE_REASON_ID: loanRescheduleReasonId,
     FINERACT_PLATFORM_FEE_RATE: readOptionalString(
       config.FINERACT_PLATFORM_FEE_RATE,
     ),

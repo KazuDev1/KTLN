@@ -220,7 +220,25 @@ export interface FineractLoanSchedule {
   periods?: FineractLoanSchedulePeriod[];
 }
 
+export interface FineractLoanRescheduleInput {
+  loanId: string;
+  submittedOnDate: string;
+  rescheduleFromDate: string;
+  adjustedDueDate: string;
+  extraTerms: number;
+  recalculateInterest: boolean;
+  rescheduleReasonId: number;
+  rescheduleReasonComment: string;
+  correlationKey: string;
+  proposedSchedule?: Array<{ installmentNumber: number; dueDate: string; principal: number; interest: number; total: number }>;
+}
+
 export interface FineractClientApi {
+  createLoanReschedule(input: FineractLoanRescheduleInput): Promise<{ resourceId: string }>;
+  getLoanReschedule(requestId: string): Promise<any>;
+  previewLoanReschedule(requestId: string): Promise<any>;
+  approveLoanReschedule(requestId: string, approvedOnDate: string): Promise<any>;
+  rejectLoanReschedule(requestId: string, rejectedOnDate: string): Promise<any>;
   calculateLoanSchedule(input: any): Promise<FineractLoanSchedule>;
   activateClient(clientId: string, activationDate?: string): Promise<FineractClient>;
   createSavingsAccount(input: {
