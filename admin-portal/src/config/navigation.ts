@@ -131,7 +131,7 @@ export const navigationGroups: NavigationGroup[] = [
         permission: "SYSTEM_CONFIG_MANAGE",
         titleKey: "items.storage",
       },
-      { href: "/settings", icon: Settings, titleKey: "items.settings" },
+      { href: "/settings", permission: "SYSTEM_CONFIG_MANAGE", icon: Settings, titleKey: "items.settings" },
     ],
     titleKey: "groups.system",
   },

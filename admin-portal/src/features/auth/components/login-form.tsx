@@ -33,8 +33,8 @@ export function LoginForm() {
     register,
   } = useForm<LoginFormValues>({
     defaultValues: {
-      email: "admin@p2p.local",
-      password: "Admin123456789!",
+      email: "",
+      password: "",
       remember: false,
     },
     resolver: zodResolver(loginSchema),

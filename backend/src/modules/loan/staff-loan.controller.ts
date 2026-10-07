@@ -120,6 +120,7 @@ export class StaffLoanController {
   }
 
   @Post(':id/extend-funding')
+  @Permissions(Permission.FINANCIAL_ORCHESTRATION)
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   extendFunding(
     @CurrentUser() user: AuthenticatedUser,
@@ -130,6 +131,7 @@ export class StaffLoanController {
   }
 
   @Post(':id/cancel-funding')
+  @Permissions(Permission.FINANCIAL_ORCHESTRATION)
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   cancelFunding(
     @CurrentUser() user: AuthenticatedUser,

@@ -36,6 +36,8 @@ export class LoanStatusDistributionDto {
 }
 
 export class StaffDashboardResponseDto {
+  lifecycle!: Record<string, number>;
+  defaultedLoans!: number;
   @ApiProperty({ description: 'Total number of borrowers' })
   totalBorrowers!: number;
 

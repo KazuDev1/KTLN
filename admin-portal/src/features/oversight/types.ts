@@ -1,4 +1,7 @@
 export interface InvestmentItem {
+  fundingPercentage: number | null;
+  canRefund: boolean;
+  canRetryFunding: boolean;
   id: string;
   referenceCode?: string | null;
   investorId: string;
@@ -85,7 +88,7 @@ export interface InvestorExitDetail {
 }
 
 export interface InvestorSettlementRequestItem {
-  timeWindowSnapshot?: Record<string, any> | null;
+  timeWindowSnapshot?: Record<string, unknown> | null;
   votingSummary?: { approvedOutstandingOwnershipCents: string; totalOutstandingOwnershipCents: string; approvedVotingPowerPercent: number };
   id: string;
   loanId: string;
@@ -99,10 +102,10 @@ export interface InvestorSettlementRequestItem {
   voters: Array<Record<string, unknown>>;
   platformFeeTotal: number;
   platformFeeAllocations: Array<Record<string, unknown>>;
-  previewSnapshot: Record<string, any> | null;
-  quoteSnapshot: Record<string, any> | null;
-  borrowerDecision: Record<string, any> | null;
-  agreementEvidence: Array<Record<string, any>>;
+  previewSnapshot: Record<string, unknown> | null;
+  quoteSnapshot: Record<string, unknown> | null;
+  borrowerDecision: Record<string, unknown> | null;
+  agreementEvidence: Array<Record<string, unknown>>;
   paymentId: string | null;
   failureCode: string | null;
   failureMessageSafe: string | null;

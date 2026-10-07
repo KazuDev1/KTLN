@@ -7,7 +7,7 @@
     "title": "Tổng quan hồ sơ",
     "needsHumanReview": "Cần xử lý",
     "FUNDING": "Đang gọi vốn",
-    "FUNDED": "Chờ giải ngân",
+    "FUNDED": "Đã đủ vốn / Chờ giải ngân",
     "ACTIVE": "Đang vay"
   },
   "filters": {
@@ -38,14 +38,14 @@
     "PENDING_SIGNATURE": "Chờ người vay ký",
     "SUBMITTED": "Đã gửi hồ sơ / Chờ xử lý",
     "FUNDING": "Đang gọi vốn",
-    "FUNDED": "Chờ giải ngân",
+    "FUNDED": "Đã đủ vốn / Chờ giải ngân",
     "ACTIVE": "Đang vay",
     "OVERDUE": "Quá hạn",
     "DELINQUENT": "Quá hạn cần theo dõi",
     "SERIOUS_DELINQUENT": "Quá hạn nghiêm trọng",
     "CRITICAL": "Quá hạn rất nghiêm trọng",
     "DEFAULTED": "Nợ xấu theo chính sách hệ thống",
-    "REPAID": "Đã hoàn tất",
+    "REPAID": "Đã hoàn trả",
     "REJECTED": "Từ chối",
     "CANCELLED": "Đã hủy",
     "PENDING": "Đang chờ",
@@ -55,7 +55,7 @@
     "DRAFT": "Bản nháp (cũ)",
     "CREDIT_ASSESSMENT": "Đang đánh giá (cũ)",
     "APPROVED": "Đã duyệt (cũ)",
-    "SETTLED": "Đã tất toán (cũ)",
+    "SETTLED": "Đã tất toán",
     "CLOSED": "Đã tất toán"
   },
   "columns": {
@@ -111,7 +111,7 @@
     "borrowerSavingsAccountExists": "Tài khoản tiết kiệm người vay sẵn sàng",
     "readyForDisbursement": "Đủ điều kiện giải ngân",
     "manualApprovalRequired": "Khoản vay vượt ngưỡng tự động và cần nhân viên phê duyệt.",
-    "disbursementAwaitingGuards": "Nút duyệt giải ngân sẽ hiện khi khoản vay FUNDED và đủ 6 điều kiện an toàn.",
+    "disbursementAwaitingGuards": "Khoản vay tự động giải ngân khi đủ các điều kiện an toàn. Theo dõi guards và lý do lỗi bên trên.",
     "autoApproved": "Đã tự động duyệt giải ngân",
     "disbursementProcessing": "Đang thực hiện giải ngân.",
     "disbursementCompleted": "Đã giải ngân thành công.",

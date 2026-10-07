@@ -37,7 +37,11 @@
       "ACTIVE": "Đang hoạt động",
       "COMPLETED": "Hoàn tất",
       "CANCELLED": "Đã hủy",
-      "FAILED": "Thất bại"
+      "FAILED": "Thất bại",
+      "TRANSFERRED": "Đã chuyển nhượng",
+      "REFUND_PENDING": "Đang hoàn tiền",
+      "REFUND_RECONCILIATION": "Cần đối soát hoàn tiền",
+      "REFUNDED": "Đã hoàn tiền"
     }
   },
   "contracts": {
@@ -140,9 +144,9 @@
       "interest": "Lãi",
       "penalty": "Khoản quá hạn chưa phân loại",
       "overduePrincipalInterest": "Lãi trên dư nợ gốc quá hạn",
-      "lateInterestOnUnpaidInterest": "Lãi chậm trả trên tiền lãi",
+      "lateInterestOnUnpaidInterest": "Phí chậm trả trên phần lãi chưa thanh toán trên tiền lãi",
       "violationPenalty": "Phạt vi phạm khác",
-      "earlySettlementFee": "Phí trả nợ trước hạn"
+      "earlySettlementFee": "Phí tất toán sớm"
     }
   },
   "roles": {

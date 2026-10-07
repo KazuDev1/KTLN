@@ -53,6 +53,37 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     private readonly settings: SystemSettingsService,
   ) {}
 
+  async staffSummary(loan: Loan) {
+    const [policy, positions, batch] = await Promise.all([
+      this.settings.getFundingPolicy(),
+      this.investments.find({ loanId: loan.id }).select('id investorId amount status').lean().exec(),
+      loan.refundBatchId ? this.batches.findOne({ id: loan.refundBatchId }).lean().exec() : Promise.resolve(null),
+    ]);
+    const money = (value: unknown) => {
+      if (value == null) return null;
+      const number = Number(String(value));
+      return Number.isFinite(number) ? number : null;
+    };
+    const targetAmount = money(loan.amount);
+    const fundedAmount = money(loan.fundedAmount);
+    return {
+      startedAt: loan.fundingStartedAt, deadline: loan.fundingExpiresAt, durationDays: loan.fundingDurationDays,
+      targetAmount, fundedAmount,
+      remainingAmount: targetAmount != null && fundedAmount != null ? Math.max(0, targetAmount - fundedAmount) : null,
+      percentage: targetAmount != null && targetAmount > 0 && fundedAmount != null ? fundedAmount / targetAmount * 100 : null,
+      investorCount: new Set(positions.filter((item) => ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED', 'REFUND_PENDING', 'REFUND_RECONCILIATION', 'REFUNDED'].includes(item.status)).map((item) => item.investorId)).size,
+      status: loan.status, cancellationReason: loan.cancellationReason, refundBatchId: loan.refundBatchId ?? null,
+      canExtend: policy.allowFundingExtension && loan.status === 'FUNDING' && Boolean(loan.fundingExpiresAt) && !loan.refundStartedAt && !loan.refundBatchId,
+      canCancel: loan.status === 'FUNDING' && !loan.refundStartedAt && decimalToScaledInteger(loan.reservedFundingAmount ?? toDecimal128(0)) === 0n && targetAmount != null && fundedAmount != null && fundedAmount < targetAmount,
+      refund: batch ? {
+        id: batch.id, status: batch.status, totalAmount: money(batch.totalAmount), refundedAmount: money(batch.refundedAmount),
+        pendingAmount: money(batch.pendingAmount), failedAmount: money(batch.failedAmount), totalItems: batch.totalItems,
+        completedItems: batch.completedItems, failedItems: batch.failedItems,
+        canRetry: batch.status !== 'COMPLETED',
+      } : null,
+    };
+  }
+
   onModuleInit() {
     this.timer = setInterval(() => void this.runWorker(), 60_000);
     this.timer.unref?.();

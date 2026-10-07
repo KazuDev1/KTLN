@@ -13,11 +13,6 @@ export interface LoanRiskSettings {
   maxAutoApprovalAmount?: number | null;
 }
 
-export interface LoanDisbursementSettings {
-  autoDisbursementEnabled: boolean;
-  autoDisbursementThreshold: number;
-}
-
 export interface LoanReviewQuery {
   page?: number;
   limit?: number;
@@ -77,27 +72,6 @@ export function saveLoanRiskSettings(
   );
 }
 
-export function getLoanDisbursementSettings(token: string) {
-  return apiRequest<{ value: LoanDisbursementSettings }>(
-    "/api/v1/staff/settings/disbursement",
-    { accessToken: token },
-  );
-}
-
-export function saveLoanDisbursementSettings(
-  token: string,
-  value: LoanDisbursementSettings,
-) {
-  return apiRequest<{ value: LoanDisbursementSettings }>(
-    "/api/v1/staff/settings/disbursement",
-    {
-      method: "PUT",
-      accessToken: token,
-      body: JSON.stringify({ value }),
-    },
-  );
-}
-
 export function requestLoanRiskAssessment(token: string, id: string) {
   return apiRequest<LoanReviewDetail>(
     `/api/v1/staff/loans/${encodeURIComponent(id)}/risk-assessment`,
@@ -130,31 +104,9 @@ export function openLoanFunding(token: string, id: string) {
   });
 }
 
-export function approveLoanDisbursement(token: string, id: string, reason: string) {
-  return apiRequest<LoanReviewItem>(
-    `/api/v1/staff/loans/${encodeURIComponent(id)}/approve-disbursement`,
-    {
-      method: "POST",
-      accessToken: token,
-      body: JSON.stringify({ reason: reason.trim() }),
-    },
-  );
-}
-
 export function retryLoanDisbursement(token: string, id: string, reason: string) {
   return apiRequest<LoanReviewItem>(
     `/api/v1/staff/loans/${encodeURIComponent(id)}/retry-disbursement`,
-    {
-      method: "POST",
-      accessToken: token,
-      body: JSON.stringify({ reason: reason.trim() }),
-    },
-  );
-}
-
-export function orchestrateFundedLoan(token: string, id: string, reason: string) {
-  return apiRequest<LoanReviewItem>(
-    `/api/v1/staff/investments/loans/${encodeURIComponent(id)}/financial-orchestration`,
     {
       method: "POST",
       accessToken: token,

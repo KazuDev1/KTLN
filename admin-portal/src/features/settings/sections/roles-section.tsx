@@ -13,14 +13,16 @@ import type { RoleCatalogResponse } from "@/features/oversight/types";
 export function RolesSection() {
   const t = useTranslations("settings");
   const { accessToken } = useAuth();
+  const [error, setError] = useState("");
   const [catalog, setCatalog] = useState<RoleCatalogResponse | null>(null);
 
   const load = useCallback(async () => {
     if (!accessToken) return;
+    setError("");
     try {
       setCatalog(await getStaffRoleCatalog(accessToken));
     } catch {
-      // Catalog stays empty; the counts simply render as "—".
+      setError("Không tải được danh mục quyền.");
     }
   }, [accessToken]);
 
@@ -34,6 +36,7 @@ export function RolesSection() {
   return (
     <SectionCard title={t("roles.title")} description={t("roles.description")}>
       <div className="space-y-6">
+        {error && <p role="alert">{error} <Button onClick={() => void load()}>Thử lại</Button></p>}
         <div className="grid gap-4 sm:grid-cols-3 max-w-2xl">
           <div className="rounded-xl border border-border bg-muted/20 p-4 flex items-center gap-3">
             <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">

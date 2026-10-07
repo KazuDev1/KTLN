@@ -17,7 +17,8 @@ describe('staff financial DTO mappers', () => {
         status: 'Active',
       }),
     ).toEqual({
-      accountNo: '000017',
+      accountNo: '****0017',
+      phoneNumber: undefined,
       externalId: 'user-1',
       id: '17',
       officeId: 1,

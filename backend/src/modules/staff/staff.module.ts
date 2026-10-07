@@ -1,3 +1,5 @@
+import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
+import { LoanModule } from '@modules/loan/loan.module';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '@modules/auth/auth.module';
@@ -60,6 +62,8 @@ import {
   ],
   exports: [StaffAuthService, StaffUserService, StaffRolesService],
   imports: [
+    CreditScoreModule,
+    LoanModule,
     AuthModule,
     DatabaseModule,
     FineractModule,

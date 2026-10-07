@@ -1,3 +1,17 @@
+import type { CreditRating } from "@/lib/credit-ratings";
+export interface StaffFunding {
+ startedAt: string | null; deadline: string | null; durationDays: number; targetAmount: number | null; fundedAmount: number | null;
+ remainingAmount: number | null; percentage: number | null; investorCount: number; status: string; cancellationReason: string | null; refundBatchId: string | null;
+ canExtend: boolean; canCancel: boolean;
+ refund: { id: string; status: string; totalAmount: number | null; refundedAmount: number | null; pendingAmount: number | null; failedAmount: number | null;
+ totalItems: number; completedItems: number; failedItems: number; canRetry: boolean } | null;
+}
+export interface StaffServicing {
+ source: string; repaymentStatus: string | null; overdueDays: number | null; overdueTier: string | null; defaultedAt: string | null;
+ overduePrincipal: number | null; unpaidDueInterest: number | null; penaltyOutstanding: number | null;
+ stopNormalInterestAtDefault: boolean | null; stopPenaltyAtDefault: boolean | null;
+}
+import type { BorrowingCapacity } from "@/components/cards/borrowing-capacity-card";
 export interface LoanReviewItem {
   id: string;
   referenceCode?: string | null;
@@ -7,7 +21,7 @@ export interface LoanReviewItem {
     status: string | null;
     ekycStatus: string | null;
     creditScore: number | null;
-    creditRating: string | null;
+    creditRating: CreditRating | null;
     debtGroup: number | null;
   };
   amount: number;
@@ -18,6 +32,7 @@ export interface LoanReviewItem {
   repaymentType?: "BULLET" | "INSTALLMENT";
   product: { id: number; name: string | null };
   status: string;
+  cancellationReason: string | null;
   applicationSignatureStatus: "PENDING" | "SIGNED";
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
@@ -97,12 +112,15 @@ export type LoanReviewSummary = {
 };
 
 export interface LoanReviewDetail extends LoanReviewItem {
+  funding: StaffFunding | null;
+  servicing: StaffServicing;
+  capacity: BorrowingCapacity | null;
   acceptedTerms: {
     principal: number;
     currency: string | null;
     termMonths: number;
     repaymentType: "BULLET" | "INSTALLMENT";
-    annualInterestRate: number;
+    annualInterestRate: number | null;
     interestRatePerPeriod: number | null;
     repaymentEvery: number | null;
     repaymentFrequencyType: string | null;
@@ -112,7 +130,7 @@ export interface LoanReviewDetail extends LoanReviewItem {
     expectedNumberOfRepayments: number | null;
     expectedDisbursementDate: string | null;
     purpose: string;
-    platformFee: number;
+    platformFee: number | null;
   };
   product: { id: number; name: string | null };
   actualDisbursementDate: string | null;
@@ -177,7 +195,7 @@ export interface LoanReviewDetail extends LoanReviewItem {
     fingerprint: string | null;
     totalPrincipal: number | null;
     totalInterest: number | null;
-    platformFee: number;
+    platformFee: number | null;
     totalFees: number | null;
     totalCost: number | null;
     totalRepayment: number | null;
@@ -193,13 +211,13 @@ export interface LoanReviewDetail extends LoanReviewItem {
     source: "FINERACT" | "UNAVAILABLE";
     repaymentType: "BULLET" | "INSTALLMENT";
     totalPrincipal: number;
-    totalInterest: number;
-    totalRepayment: number;
+    totalInterest: number | null;
+    totalRepayment: number | null;
     totalPaid: number;
     principalPaid: number;
     interestPaid: number;
     remainingPrincipal: number;
-    remainingTotal: number;
+    remainingTotal: number | null;
     nextInstallment: {
       installmentNumber: number;
       dueDate: string | null;

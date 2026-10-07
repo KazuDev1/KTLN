@@ -356,3 +356,20 @@ describe('FundingLifecycleService', () => {
     expect(harness.loan.status).toBe('FUNDING');
   });
 });
+
+
+describe('staff funding summary', () => {
+  it('provides authoritative amounts, distinct investors and cancellation guards', async () => {
+    const harness = createHarness([{ investorId: 'same-investor', amount: 40000000 }, { investorId: 'same-investor', amount: 30000000 }]);
+    const summary = await harness.service.staffSummary(harness.loan);
+    expect(summary).toMatchObject({ targetAmount: 100000000, fundedAmount: 70000000, remainingAmount: 30000000, percentage: 70, investorCount: 1, canExtend: true, canCancel: true, refund: null });
+    harness.loan.reservedFundingAmount = toDecimal128(1000000);
+    expect((await harness.service.staffSummary(harness.loan)).canCancel).toBe(false);
+    harness.loan.refundStartedAt = new Date();
+    expect((await harness.service.staffSummary(harness.loan)).canExtend).toBe(false);
+  });
+  it('does not convert missing funding amounts into zero', async () => {
+    const harness = createHarness(); harness.loan.fundedAmount = null;
+    expect(await harness.service.staffSummary(harness.loan)).toMatchObject({ fundedAmount: null, remainingAmount: null, percentage: null, canCancel: false });
+  });
+});

@@ -1,4 +1,6 @@
 "use client";
+import { CREDIT_RATINGS } from "@/lib/credit-ratings";
+import { formatDate, formatMoney } from "@/lib/business-format";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -52,16 +54,11 @@ import type {
 } from "../types";
 
 const PAGE_SIZE = 10;
-const money = new Intl.NumberFormat("vi-VN");
 type DirectoryResponse = CustomerListResponse<BorrowerListItem, BorrowerSummary> | CustomerListResponse<InvestorListItem, InvestorSummary>;
 
-function formatDate(value: string | null) {
-  return value ? new Date(value).toLocaleDateString() : "—";
-}
 
-function formatMoney(value: number) {
-  return `${money.format(value)} ₫`;
-}
+
+
 
 function badgeClass(value: string | null, kind: "status" | "ekyc" | "credit" = "status") {
   if (kind === "ekyc") {
@@ -126,7 +123,7 @@ function buildExportRows(kind: CustomerKind, items: (BorrowerListItem | Investor
         b.creditLimit ?? 0,
         b.loanCount ?? 0,
         b.activeLoanCount ?? 0,
-        b.createdAt ? new Date(b.createdAt).toLocaleDateString("vi-VN") : "",
+        b.createdAt ? formatDate(b.createdAt) : "",
         b.status ?? "",
       ];
     });
@@ -143,7 +140,7 @@ function buildExportRows(kind: CustomerKind, items: (BorrowerListItem | Investor
       inv.investmentCount ?? 0,
       inv.totalInvestedAmount ?? 0,
       inv.activeInvestmentCount ?? 0,
-      inv.createdAt ? new Date(inv.createdAt).toLocaleDateString("vi-VN") : "",
+      inv.createdAt ? formatDate(inv.createdAt) : "",
       inv.status ?? "",
     ];
   });
@@ -230,24 +227,24 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
   const page = data?.page ?? query.page;
   const statusOptions = ["ACTIVE", "PENDING_REGISTRATION", "SUSPENDED", "LOCKED", "DISABLED"];
   const ekycOptions = ["NOT_STARTED", "IN_PROGRESS", "SUBMITTED", "UNDER_REVIEW", "NEEDS_UPDATE", "PENDING", "APPROVED", "REJECTED", "EXPIRED", "MANUAL_REVIEW"];
-  const creditOptions = ["POOR", "BELOW_AVERAGE", "FAIR", "AVERAGE", "GOOD", "VERY_GOOD", "EXCELLENT"];
+  const creditOptions = CREDIT_RATINGS;
 
   const summaryCards = useMemo(() => {
     if (kind === "borrower") {
       const summary = data?.summary as BorrowerSummary | undefined;
       return [
-        { icon: Users, label: t("borrower.summary.total"), value: summary?.totalBorrowers ?? 0, className: "border-l-4 border-l-primary bg-primary/5" },
-        { icon: ShieldCheck, label: t("borrower.summary.approved"), value: summary?.ekycApproved ?? 0, className: "border-l-4 border-l-success bg-success/5" },
-        { icon: Filter, label: t("borrower.summary.incomplete"), value: summary?.ekycIncomplete ?? 0, className: "border-l-4 border-l-warning bg-warning/5" },
-        { icon: BriefcaseBusiness, label: t("borrower.summary.activeLoans"), value: summary?.activeBorrowers ?? 0, className: "border-l-4 border-l-info bg-info/5" },
+        { icon: Users, label: t("borrower.summary.total"), value: summary?.totalBorrowers ?? "—", className: "border-l-4 border-l-primary bg-primary/5" },
+        { icon: ShieldCheck, label: t("borrower.summary.approved"), value: summary?.ekycApproved ?? "—", className: "border-l-4 border-l-success bg-success/5" },
+        { icon: Filter, label: t("borrower.summary.incomplete"), value: summary?.ekycIncomplete ?? "—", className: "border-l-4 border-l-warning bg-warning/5" },
+        { icon: BriefcaseBusiness, label: t("borrower.summary.activeLoans"), value: summary?.activeBorrowers ?? "—", className: "border-l-4 border-l-info bg-info/5" },
       ];
     }
     const summary = data?.summary as InvestorSummary | undefined;
     return [
-      { icon: PiggyBank, label: t("investor.summary.total"), value: summary?.totalInvestors ?? 0, className: "border-l-4 border-l-primary bg-primary/5" },
-      { icon: ShieldCheck, label: t("investor.summary.approved"), value: summary?.ekycApproved ?? 0, className: "border-l-4 border-l-success bg-success/5" },
-      { icon: Users, label: t("investor.summary.active"), value: summary?.activeAccounts ?? 0, className: "border-l-4 border-l-info bg-info/5" },
-      { icon: CircleDollarSign, label: t("investor.summary.totalValue"), value: formatMoney(summary?.totalInvestedAmount ?? 0), className: "border-l-4 border-l-warning bg-warning/5" },
+      { icon: PiggyBank, label: t("investor.summary.total"), value: summary?.totalInvestors ?? "—", className: "border-l-4 border-l-primary bg-primary/5" },
+      { icon: ShieldCheck, label: t("investor.summary.approved"), value: summary?.ekycApproved ?? "—", className: "border-l-4 border-l-success bg-success/5" },
+      { icon: Users, label: t("investor.summary.active"), value: summary?.activeAccounts ?? "—", className: "border-l-4 border-l-info bg-info/5" },
+      { icon: CircleDollarSign, label: t("investor.summary.totalValue"), value: formatMoney(summary?.totalInvestedAmount), className: "border-l-4 border-l-warning bg-warning/5" },
     ];
   }, [data?.summary, kind, t]);
 

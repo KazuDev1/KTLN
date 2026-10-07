@@ -21,6 +21,12 @@ export class EkycAdminController {
     return this.ekycService.adminList(status);
   }
 
+  @Get('users/:userId/review')
+  async resolveUserReview(@Param('userId') userId: string) {
+    const detail = await this.ekycService.adminDetailForUser(userId);
+    return { profileId: detail?.id ?? null };
+  }
+
   @Get('reviews/:id')
   detail(@Param('id') id: string) {
     return this.ekycService.adminDetail(id);

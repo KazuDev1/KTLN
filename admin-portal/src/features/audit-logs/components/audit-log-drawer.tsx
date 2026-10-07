@@ -1,4 +1,5 @@
 "use client";
+import { formatDate } from "@/lib/business-format";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useTranslations } from "next-intl";
@@ -82,7 +83,7 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-muted-foreground">{t("columns.timestamp")}</span>
                   <span className="text-right font-semibold">
-                    {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(log.createdAt))}
+                    {formatDate(log.createdAt)}
                   </span>
                 </div>
                 <div className="flex items-start justify-between gap-2">

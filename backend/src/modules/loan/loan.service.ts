@@ -1,3 +1,4 @@
+import { FundingLifecycleService } from './funding-lifecycle.service';
 import { deriveLoanCompletionType } from './loan-completion';
 import { captureOriginalTermSnapshot } from './loan-original-term';
 import {
@@ -64,7 +65,7 @@ import {
   StaffLoanReviewListItem,
   StaffLoanReviewQueryDto,
 } from './dto/staff-loan-review.dto';
-import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
+import type { P2pCreditBand } from '@modules/credit-score/policies/credit-score.policy';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { EkycService } from '@modules/ekyc/ekyc.service';
 import {
@@ -323,6 +324,7 @@ export class LoanService {
     @Optional() private readonly borrowingCapacity?: BorrowingCapacityService,
     @Optional() private readonly platformFeePolicy?: PlatformFeePolicyService,
     @Optional() private readonly platformFeeSettlement?: PlatformFeeSettlementService,
+    @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
   ) {}
 
   /**
@@ -6359,10 +6361,10 @@ export class LoanService {
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  private reviewRating(score: number | null): string | null {
+  private reviewRating(score: number | null, bands: readonly P2pCreditBand[]): string | null {
     if (score === null) return null;
     return (
-      P2P_CREDIT_BANDS.find(
+      bands.find(
         (band) => score >= band.minimumScore && score <= band.maximumScore,
       )?.rating ?? null
     );
@@ -6371,7 +6373,9 @@ export class LoanService {
   private async mapReviewItems(
     loans: any[],
     productNames = new Map<string, string | null>(),
+    activeBands?: readonly P2pCreditBand[],
   ): Promise<StaffLoanReviewListItem[]> {
+    const bands = activeBands ?? await this.creditScore.getActiveBands();
     const borrowerIds = [
       ...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean)),
     ];
@@ -6407,13 +6411,14 @@ export class LoanService {
       return {
         id: String(loan.id),
         referenceCode: loan.referenceCode ?? null,
+        cancellationReason: loan.cancellationReason ?? null,
         borrower: {
           id: String(loan.borrowerId),
           fullName: user?.fullName ?? '—',
           status: user?.status ?? null,
           ekycStatus: user?.ekycStatus ?? null,
           creditScore,
-          creditRating: this.reviewRating(creditScore),
+          creditRating: this.reviewRating(creditScore, bands),
           debtGroup: profile?.debtGroup ?? null,
         },
         amount: this.toReviewNumber(loan.amount) ?? 0,
@@ -6480,6 +6485,7 @@ export class LoanService {
         .lean()
         .exec();
     }
+    const bands = await this.creditScore.getActiveBands();
     const page = Math.max(1, Number(query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
     const reviewScope = query.reviewScope ?? 'NEEDS_REVIEW';
@@ -6533,15 +6539,17 @@ export class LoanService {
         {
           $or: [
             { id: { $regex: escaped, $options: 'i' } },
+            { referenceCode: { $regex: escaped, $options: 'i' } },
             { borrowerId: { $in: matchingUsers.map((user: any) => user.id) } },
           ],
         },
       ];
     }
     if (query.creditRating) {
-      const band = P2P_CREDIT_BANDS.find(
+      const band = bands.find(
         (item) => item.rating === query.creditRating,
       );
+      if (!band) filter.borrowerId = { $in: [] };
       if (band) {
         const matchingProfiles = await this.borrowerProfiles
           .find({
@@ -6560,7 +6568,7 @@ export class LoanService {
     const reviewQuery: any = this.loans
       .find(filter)
         .select(
-          'id borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
+          'id referenceCode cancellationReason borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
         );
     if (typeof reviewQuery.sort === 'function')
       reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
@@ -6577,13 +6585,12 @@ export class LoanService {
       countExecution,
       reviewExecution,
       Promise.resolve()
-        .then(() => this.fineract.listLoanProducts())
-        .catch(() => [] as FineractLoanProduct[]),
+        .then(() => this.fineract.listLoanProducts()),
     ]);
     const productNames = new Map(
       products.map((product) => [String(product.id), product.name ?? null]),
     );
-    let items = await this.mapReviewItems(loans, productNames);
+    let items = await this.mapReviewItems(loans, productNames, bands);
     items = await Promise.all(
       items.map(async (item, index) => {
         const loan = loans[index];
@@ -6603,11 +6610,6 @@ export class LoanService {
         };
       }),
     );
-    if (query.creditRating) {
-      items = items.filter(
-        (item) => item.borrower.creditRating === query.creditRating,
-      );
-    }
     return {
       items,
       page,
@@ -6672,8 +6674,7 @@ export class LoanService {
     ] = await Promise.all([
       this.mapReviewItems([loan]),
       Promise.resolve()
-        .then(() => this.fineract.listLoanProducts())
-        .catch(() => [] as FineractLoanProduct[]),
+        .then(() => this.fineract.listLoanProducts()),
       this.ekycProfiles
         ? this.ekycProfiles
             .findOne({ userId: loan.borrowerId })
@@ -6682,7 +6683,7 @@ export class LoanService {
             .exec()
         : Promise.resolve(null),
       this.ekycService
-        ? this.ekycService.adminDetailForUser(loan.borrowerId).catch(() => null)
+        ? this.ekycService.adminDetailForUser(loan.borrowerId)
         : Promise.resolve(null),
       this.users
         .findOne({ id: loan.borrowerId })
@@ -6702,9 +6703,9 @@ export class LoanService {
             .exec()
         : Promise.resolve(null),
       this.supportingDocuments
-        ? this.supportingDocuments.listForStaff(loanId).catch(() => [])
+        ? this.supportingDocuments.listForStaff(loanId)
         : Promise.resolve([]),
-      this.findFinalFundedAgreement(loanId).catch(() => null),
+      this.findFinalFundedAgreement(loanId),
       loan.fineractLoanId
         ? this.fineract.getLoan(loan.fineractLoanId).catch(() => null)
         : Promise.resolve(null),
@@ -6714,6 +6715,10 @@ export class LoanService {
         .lean()
         .exec(),
     ]);
+    const creditProfile = await this.creditScore.getCreditProfile(loan.borrowerId);
+    const capacity = this.borrowingCapacity ? await this.borrowingCapacity.getBorrowingCapacity(loan.borrowerId) : null;
+    const funding = this.fundingLifecycle ? await this.fundingLifecycle.staffSummary(loan) : null;
+    const servicingProjection = this.overdueServicing && coreLoan ? await this.overdueServicing.project(loan, coreLoan) : null;
     const item = items[0];
     const disbursement = this.disbursementSummary(
       loan,
@@ -6735,8 +6740,7 @@ export class LoanService {
           totalInterest: this.toReviewNumber(acceptedPreview.totalInterest),
           platformFee:
             this.toReviewNumber(acceptedPreview.platformFee) ??
-            this.toReviewNumber(loan.acceptedPlatformFee) ??
-            0,
+            this.toReviewNumber(loan.acceptedPlatformFee),
           totalFees: this.toReviewNumber(acceptedPreview.totalFees),
           otherScheduleFees: this.toReviewNumber(
             acceptedPreview.otherScheduleFees,
@@ -6786,11 +6790,10 @@ export class LoanService {
       repaymentType: official?.repaymentType ?? fallbackType,
       totalPrincipal: official?.totalPrincipal ?? fallbackPrincipal,
       totalInterest:
-        official?.totalInterest ?? this.toReviewNumber(preview?.totalInterest) ?? 0,
+        official?.totalInterest ?? this.toReviewNumber(preview?.totalInterest),
       totalRepayment:
         official?.totalRepayment ??
-        this.toReviewNumber(preview?.totalRepayment) ??
-        fallbackPrincipal,
+        this.toReviewNumber(preview?.totalRepayment),
       totalPaid,
       principalPaid,
       interestPaid,
@@ -6805,11 +6808,11 @@ export class LoanService {
         calculateActualOutstandingPrincipal(fallbackPrincipal, principalPaid),
       remainingTotal:
         official?.remainingTotal ??
-        Math.max(
+        (this.toReviewNumber(preview?.totalRepayment) == null ? null : Math.max(
           0,
           (this.toReviewNumber(preview?.totalRepayment) ?? fallbackPrincipal) -
             totalPaid,
-        ),
+        )),
       nextInstallment: official?.nextInstallment
         ? {
             installmentNumber: official.nextInstallment.installmentNumber,
@@ -6862,7 +6865,7 @@ export class LoanService {
         currency: loan.currency ?? item.currency,
         termMonths: item.termMonths,
         repaymentType: repaymentSummary.repaymentType,
-        annualInterestRate: this.toReviewNumber(loan.annualInterestRate) ?? 0,
+        annualInterestRate: this.toReviewNumber(loan.annualInterestRate),
         interestRatePerPeriod: this.toReviewNumber(
           loan.acceptedInterestRatePerPeriod,
         ),
@@ -6875,7 +6878,7 @@ export class LoanService {
         expectedNumberOfRepayments: loan.expectedNumberOfRepayments ?? null,
         expectedDisbursementDate: loan.expectedDisbursementDate ?? null,
         purpose: loan.purpose ?? '',
-        platformFee: this.toReviewNumber(loan.acceptedPlatformFee) ?? 0,
+        platformFee: this.toReviewNumber(loan.acceptedPlatformFee),
       },
       product: { id: Number(loan.loanProductId), name: product?.name ?? null },
       borrowerProfile: {
@@ -6889,16 +6892,26 @@ export class LoanService {
         monthlyIncome: this.toReviewNumber(borrowerProfile?.monthlyIncome),
       },
       actualDisbursementDate: loan.actualDisbursementDate ?? null,
+      funding,
+      servicing: {
+        source: servicingProjection ? 'FINERACT' : 'STORED',
+        repaymentStatus: servicingProjection ? servicingProjection.repaymentStatus : loan.repaymentStatus ?? null,
+        overdueDays: servicingProjection?.overdueDays ?? loan.overdueDays ?? null,
+        overdueTier: servicingProjection ? servicingProjection.overdueTier?.resultingStatus ?? null : loan.overdueTierId ?? null,
+        defaultedAt: loan.defaultedAt ?? null,
+        overduePrincipal: servicingProjection ? servicingProjection.installments.filter((entry) => entry.overdueDays > 0).reduce((sum, entry) => sum + entry.principalRemaining, 0) : null,
+        unpaidDueInterest: servicingProjection ? servicingProjection.installments.filter((entry) => entry.overdueDays > 0).reduce((sum, entry) => sum + entry.interestRemaining, 0) : null,
+        penaltyOutstanding: servicingProjection?.remainingOverdueCharges ?? null,
+        stopNormalInterestAtDefault: servicingProjection?.config.stopNormalInterestAtDefault ?? loan.overduePolicySnapshot?.stopNormalInterestAtDefault ?? null,
+        stopPenaltyAtDefault: servicingProjection?.config.stopPenaltyAtDefault ?? loan.overduePolicySnapshot?.stopPenaltyAtDefault ?? null,
+      },
+      capacity,
       creditProfile: {
-        score: item.borrower.creditScore,
-        rating: item.borrower.creditRating,
-        maxLoanAmount:
-          P2P_CREDIT_BANDS.find(
-            (band) => band.rating === item.borrower.creditRating,
-          )?.maxLoanAmount ?? 0,
-        debtGroup: item.borrower.debtGroup,
-        riskDataAvailable:
-          item.borrower.debtGroup == null || item.borrower.debtGroup < 3,
+        score: creditProfile.score,
+        rating: creditProfile.band?.rating ?? null,
+        maxLoanAmount: creditProfile.maxLoanAmount,
+        debtGroup: creditProfile.debtGroup,
+        riskDataAvailable: creditProfile.riskDataAvailable,
       },
       ekyc: {
         profileId: secureEkyc?.id ?? legacyEkyc?.id ?? null,

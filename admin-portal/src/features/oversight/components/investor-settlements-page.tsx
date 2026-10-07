@@ -1,6 +1,8 @@
 "use client";
+import { createLatestRequest } from "@/lib/latest-request";
+import { formatMoney, formatDate, formatCents } from "@/lib/business-format";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,19 +16,16 @@ import {
 } from "../services/oversight-api";
 import type { InvestorSettlementDetail, InvestorSettlementRequestItem } from "../types";
 
-const money = new Intl.NumberFormat("vi-VN");
-const formatMoney = (value: unknown) => `${money.format(Number(value) || 0)} ₫`;
-const formatDate = (value: unknown) => {
-  if (!value) return "—";
-  const date = new Date(String(value));
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN");
-};
+
 const recoverable = (status: string) => ["SETTLING", "RECONCILIATION_REQUIRED", "FAILED", "STALE_REQUIRES_REVIEW"].includes(status);
 
 export function InvestorSettlementsPage() {
-  const { accessToken } = useAuth();
+  const { accessToken, hasPermission } = useAuth();
   const [items, setItems] = useState<InvestorSettlementRequestItem[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const latestRequest = useRef(createLatestRequest());
+  const mutationLock = useRef(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<InvestorSettlementDetail | null>(null);
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
@@ -46,23 +45,31 @@ export function InvestorSettlementsPage() {
   }, [accessToken, status]);
 
   const loadDetail = useCallback(async (id: string) => {
-    if (!accessToken || !id) { setDetail(null); return; }
-    try { setDetail(await getStaffInvestorSettlementDetail(accessToken, id)); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Không tải được chi tiết đề nghị."); }
+    const isCurrent = latestRequest.current.begin(id);
+    setDetail(null); setReason('');
+    if (!accessToken || !id) return;
+    setDetailLoading(true);
+    try {
+      const response = await getStaffInvestorSettlementDetail(accessToken, id);
+      if (isCurrent()) setDetail(response);
+    } catch (caught) {
+      if (isCurrent()) setError(caught instanceof Error ? caught.message : 'Không tải được chi tiết.');
+    } finally { if (isCurrent()) setDetailLoading(false); }
   }, [accessToken]);
 
-  useEffect(() => { void loadList(); }, [loadList]);
-  useEffect(() => { void loadDetail(selectedId); }, [loadDetail, selectedId]);
+  useEffect(() => { void Promise.resolve().then(loadList); }, [loadList]);
+  useEffect(() => { const gate = latestRequest.current; let cancelled = false; void Promise.resolve().then(() => { if (!cancelled) return loadDetail(selectedId); }); return () => { cancelled = true; gate.invalidate(); }; }, [loadDetail, selectedId]);
 
   const reconcile = async () => {
-    if (!accessToken || !selectedId || reason.trim().length < 5) return;
+    if (!accessToken || !selectedId || detail?.id !== selectedId || detailLoading || mutationLock.current || !hasPermission("INVESTOR_RETURN_RECONCILE") || reason.trim().length < 5) return;
+    mutationLock.current = true;
     setBusy(true); setError("");
     try {
       await reconcileStaffInvestorSettlement(accessToken, selectedId, reason);
       await Promise.all([loadList(), loadDetail(selectedId)]);
       setReason("");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Không thể tiếp tục đối soát."); }
-    finally { setBusy(false); }
+    finally { mutationLock.current = false; setBusy(false); }
   };
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
@@ -86,7 +93,7 @@ export function InvestorSettlementsPage() {
         <CardContent className="space-y-2">
           {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Đang tải…</p> : null}
           {!loading && !items.length ? <p className="py-8 text-center text-sm text-muted-foreground">Chưa có đề nghị.</p> : null}
-          {items.map((item) => <button key={item.id} onClick={() => setSelectedId(item.id)} className={`w-full rounded-md border p-3 text-left ${selectedId === item.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}>
+          {items.map((item) => <button key={item.id} disabled={busy} onClick={() => { latestRequest.current.select(item.id); setDetail(null); setReason(""); setSelectedId(item.id); }} className={`w-full rounded-md border p-3 text-left ${selectedId === item.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}>
             <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs">{item.id}</span><Badge variant="outline">{item.status}</Badge></div>
             <p className="mt-2 text-sm">Loan: <span className="font-mono">{item.loanId}</span></p>
             <p className="text-xs text-muted-foreground">Initiator {item.initiatorInvestorId} · {formatDate(item.createdAt)}</p>
@@ -96,14 +103,14 @@ export function InvestorSettlementsPage() {
       <Card className="min-h-[32rem]">
         <CardHeader><CardTitle>Chi tiết và audit evidence</CardTitle></CardHeader>
         <CardContent className="space-y-5">
-          {!selected || !detail ? <p className="py-8 text-center text-sm text-muted-foreground">Chọn một đề nghị để xem chi tiết.</p> : <>
+          {!selected || !detail || detail.id !== selectedId || detailLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Chọn một đề nghị để xem chi tiết.</p> : <>
             <div className="grid gap-3 sm:grid-cols-2">
               <Info title="Nguồn và trạng thái">
                 <p>Initiator: <code>{detail.initiatorInvestorId}</code></p><p>Settlement initiator: {detail.settlementInitiator}</p><p>Borrower: <code>{detail.borrowerId}</code></p><p>Loan: <code>{detail.loanId}</code></p><p>State: <strong>{detail.status}</strong></p><p>Hết hạn: {formatDate(detail.expiresAt)}</p><p>Payment: <code>{detail.payment?.id ?? detail.paymentId ?? "—"}</code> · {detail.payment?.status ?? "—"}</p><p>Payment amount / early fee: {formatMoney(detail.payment?.amount)} / {formatMoney(detail.payment?.earlySettlementFeeAmount)}</p><p>Investor allocation: {detail.payment?.allocationStatus ?? "—"} · Fineract submit {formatDate(detail.payment?.providerSubmissionStartedAt)}</p>
                 {detail.failureCode ? <p className="text-destructive">{detail.failureCode} · {detail.failureMessageSafe}</p> : null}
               </Info>
               <Info title="Quote / borrower decision">
-                <p>Gốc: {formatMoney(quote.principal ?? quote.outstandingPrincipal)}</p><p>Lãi thường: {formatMoney(quote.normalInterest)}</p><p>Lãi quá hạn: {formatMoney(quote.overdueObligations)}</p><p>Early settlement fee: {formatMoney(quote.earlySettlementFee)}</p><p>Borrower platform fee: {formatMoney(quote.borrowerPlatformFee)}</p><p>Borrower payable: {formatMoney(quote.totalBorrowerPayable ?? quote.estimatedSettlementAmount)}</p>
+                <p>Gốc: {formatMoney(quote.principal ?? quote.outstandingPrincipal)}</p><p>Lãi thường: {formatMoney(quote.normalInterest)}</p><p>Phí phạt: {formatMoney(quote.overdueObligations)}</p><p>Early settlement fee: {formatMoney(quote.earlySettlementFee)}</p><p>Borrower platform fee: {formatMoney(quote.borrowerPlatformFee)}</p><p>Borrower payable: {formatMoney(quote.totalBorrowerPayable ?? quote.estimatedSettlementAmount)}</p>
                 <p>Decision: {String(detail.borrowerDecision?.decision ?? "PENDING")}</p><p>Decision at: {formatDate(detail.borrowerDecision?.decidedAt)}</p>
               </Info>
             </div>
@@ -118,8 +125,8 @@ export function InvestorSettlementsPage() {
                 <div className="max-h-56 space-y-1 overflow-auto">{detail.ownershipSnapshot.map((row, index) => <p key={`${String(row.investmentId)}-${index}`} className="break-all text-xs"><code>{String(row.investorId)}</code> · {String(row.status)} · {String(row.investmentId)} · {String(row.outstandingOwnershipCents)} cents</p>)}</div>
               </Info>
               <Info title="Votes">
-                <p>Vốn đồng ý: {formatMoney(Number(detail.votingSummary?.approvedOutstandingOwnershipCents ?? 0) / 100)} / {formatMoney(Number(detail.votingSummary?.totalOutstandingOwnershipCents ?? 0) / 100)} · {detail.votingSummary?.approvedVotingPowerPercent ?? 0}%</p>
-                {detail.voters.map((row, index) => <p key={`${String(row.investorId)}-${index}`} className="break-all text-xs"><code>{String(row.investorId)}</code> · {formatMoney(Number(row.outstandingOwnershipCents ?? 0) / 100)} · {String(row.votingPowerPercent ?? 0)}% · <strong>{String(row.decision)}</strong> · {formatDate(row.votedAt)}</p>)}
+                <p>Vốn đồng ý: {formatCents(detail.votingSummary?.approvedOutstandingOwnershipCents)} / {formatCents(detail.votingSummary?.totalOutstandingOwnershipCents)} · {detail.votingSummary?.approvedVotingPowerPercent ?? "—"}%</p>
+                {detail.voters.map((row, index) => <p key={`${String(row.investorId)}-${index}`} className="break-all text-xs"><code>{String(row.investorId)}</code> · {formatCents(row.outstandingOwnershipCents)} · {String(row.votingPowerPercent ?? "—")}% · <strong>{String(row.decision)}</strong> · {formatDate(row.votedAt)}</p>)}
               </Info>
             </div>
             <Info title="Platform fee · split by unique current investor">
@@ -135,7 +142,7 @@ export function InvestorSettlementsPage() {
             {recoverable(detail.status) ? <div className="space-y-2 rounded-md border border-warning/30 bg-warning/5 p-3">
               <label htmlFor="settlement-reconcile-reason" className="text-sm font-semibold">Lý do đối soát</label>
               <input id="settlement-reconcile-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Nêu kiểm tra đã thực hiện" className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm" />
-              <Button onClick={() => void reconcile()} disabled={busy || reason.trim().length < 5}>{busy ? "Đang đối soát…" : "Tiếp tục đối soát idempotent"}</Button>
+              <Button onClick={() => void reconcile()} disabled={busy || detailLoading || detail?.id !== selectedId || !hasPermission("INVESTOR_RETURN_RECONCILE") || reason.trim().length < 5}>{busy ? "Đang đối soát…" : "Tiếp tục đối soát idempotent"}</Button>
               <p className="text-xs text-muted-foreground"><ShieldCheck className="mr-1 inline size-3" />Không có thao tác biểu quyết thay nhà đầu tư. Retry dùng lại quote/movement idempotency gốc.</p>
             </div> : null}
           </>}

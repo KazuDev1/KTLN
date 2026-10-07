@@ -1,6 +1,7 @@
 "use client";
+import { formatMoney, formatDate } from "@/lib/business-format";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   ChevronLeft,
@@ -34,16 +35,16 @@ import {
 import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
+import { apiRequest } from "@/services/api-client";
+import { financialActionErrorMessage } from "@/lib/financial-action-error";
 import { cn } from "@/lib/utils";
 import { getStaffInvestments } from "../services/oversight-api";
 import type { InvestmentListResponse, InvestmentItem } from "../types";
 
-const money = new Intl.NumberFormat("vi-VN");
+
 const PAGE_SIZE = 20;
 
-function formatMoney(value: number | null | undefined) {
-  return value === null || value === undefined ? "—" : `${money.format(value)} đ`;
-}
+
 
 function statusClass(status: string) {
   if (status === "COMPLETED" || status === "ACTIVE") return "border-success/30 bg-success/10 text-success font-semibold";
@@ -55,7 +56,11 @@ function statusClass(status: string) {
 export function InvestmentsPage() {
   const t = useTranslations("oversight.investments");
   const tSection = useTranslations("oversight");
-  const { accessToken } = useAuth();
+  const { accessToken, hasPermission } = useAuth();
+  const mutationLock = useRef(false);
+  const [action, setAction] = useState<{ item: InvestmentItem; kind: "refund" | "retry-funding" } | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -88,6 +93,19 @@ export function InvestmentsPage() {
     void load();
   }, [load]);
 
+  const runAction = async () => {
+    if (!accessToken || !action || mutationLock.current || reason.trim().length < 5 || reason.trim().length > 1000) return;
+    if (!hasPermission(action.kind === "refund" ? "INVESTMENT_REFUND" : "FUNDING_RETRY")) return;
+    mutationLock.current = true; setBusy(true); setError("");
+    try {
+      await apiRequest(`/api/v1/staff/investments/${encodeURIComponent(action.item.id)}/${action.kind}`, {
+        accessToken, method: "POST", body: JSON.stringify({ reason: reason.trim() }),
+      });
+      setAction(null); setReason(""); await load();
+    } catch (caught) { setError(financialActionErrorMessage(caught, "Không thể thực hiện thao tác.")); }
+    finally { mutationLock.current = false; setBusy(false); }
+  };
+
   const columns = [
     t("columns.createdAt"),
     t("columns.investor"),
@@ -96,6 +114,7 @@ export function InvestmentsPage() {
     t("columns.fundingProgress"),
     t("columns.status"),
     t("columns.blockchain"),
+    "Thao tác",
   ];
 
   const handleExport = () => {
@@ -108,7 +127,7 @@ export function InvestmentsPage() {
         item.investorName ?? item.investorId,
         item.loanId,
         item.amount ?? "",
-        item.loanAmount ? `${Math.round(((item.loanFundedAmount ?? 0) / item.loanAmount) * 100)}%` : "",
+        item.fundingPercentage == null ? "" : `${Number(item.fundingPercentage).toFixed(0)}%`,
         item.status,
       ]),
     );
@@ -118,7 +137,7 @@ export function InvestmentsPage() {
     {
       key: "committedAmount" as const,
       label: t("kpis.committedAmount"),
-      value: formatMoney(data?.summary.committedAmount ?? 0),
+      value: formatMoney(data?.summary.committedAmount),
       icon: HandCoins,
       cardClass: "border-l-4 border-l-success bg-success/5",
       iconClass: "text-success",
@@ -127,7 +146,7 @@ export function InvestmentsPage() {
     {
       key: "activeLoanCount" as const,
       label: t("kpis.activeLoanCount"),
-      value: String(data?.summary.activeLoanCount ?? 0),
+      value: data ? String(data.summary.activeLoanCount) : "—",
       icon: TrendingUp,
       cardClass: "border-l-4 border-l-info bg-info/5",
       iconClass: "text-info",
@@ -136,7 +155,7 @@ export function InvestmentsPage() {
     {
       key: "total" as const,
       label: t("kpis.total"),
-      value: String(data?.total ?? 0),
+      value: data ? String(data.total) : "—",
       icon: Coins,
       cardClass: "border-l-4 border-l-primary bg-primary/5",
       iconClass: "text-primary",
@@ -164,6 +183,13 @@ export function InvestmentsPage() {
         ))}
       </section>
 
+      {action && <Card className="space-y-3 p-4">
+        <p>{action.kind === "refund" ? "Hoàn tiền" : "Thử lại góp vốn"}: {action.item.id} — {formatMoney(action.item.amount)}</p>
+        <textarea className="w-full rounded border p-2" aria-label="Lý do thao tác" value={reason} maxLength={1000} disabled={busy} onChange={(event) => setReason(event.target.value)} placeholder="Lý do (5–1000 ký tự)" />
+        <Button disabled={busy || reason.trim().length < 5} onClick={() => void runAction()}>Xác nhận</Button>
+        <Button variant="outline" disabled={busy} onClick={() => setAction(null)}>Hủy</Button>
+        {error && <p role="alert">{error}</p>}
+      </Card>}
       <FilterCard>
         <FilterSearch
           label={t("filters.search")}
@@ -187,7 +213,7 @@ export function InvestmentsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">{t("filters.allStatuses")}</SelectItem>
-              {["PENDING", "CONFIRMED", "ACTIVE", "COMPLETED", "CANCELLED", "FAILED"].map((value) => (
+              {["PENDING", "CONFIRMED", "ACTIVE", "COMPLETED", "CANCELLED", "FAILED", "TRANSFERRED", "REFUND_PENDING", "REFUND_RECONCILIATION", "REFUNDED"].map((value) => (
                 <SelectItem key={value} value={value}>
                   {t(`status.${value}`)}
                 </SelectItem>
@@ -238,7 +264,7 @@ export function InvestmentsPage() {
                         {((data?.page ?? 1) - 1) * (data?.limit ?? PAGE_SIZE) + index + 1}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.createdAt))}
+                        {formatDate(item.createdAt)}
                       </td>
                       <td className="min-w-[140px] px-4 py-3">
                         <p className="text-sm font-medium text-foreground">{item.investorName ?? "—"}</p>
@@ -252,15 +278,15 @@ export function InvestmentsPage() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-foreground">{formatMoney(item.amount)}</td>
                       <td className="px-4 py-3">
-                        {item.loanAmount ? (
+                        {item.fundingPercentage != null ? (
                           <div className="min-w-28">
                             <p className="text-xs font-medium">
-                              {Math.round(((item.loanFundedAmount ?? 0) / item.loanAmount) * 100)}%
+                              {Number(item.fundingPercentage).toFixed(0)}%
                             </p>
                             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                               <div
                                 className="h-full rounded-full bg-primary"
-                                style={{ width: `${Math.min(100, ((item.loanFundedAmount ?? 0) / item.loanAmount) * 100)}%` }}
+                                style={{ width: `${Math.min(100, Number(item.fundingPercentage))}%` }}
                               />
                             </div>
                           </div>
@@ -273,6 +299,10 @@ export function InvestmentsPage() {
                       </td>
                       <td className="max-w-32 truncate px-4 py-3 font-mono text-xs text-muted-foreground" title={item.blockchainTxId ?? ""}>
                         {item.blockchainTxId ?? "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {item.canRefund && hasPermission("INVESTMENT_REFUND") && <Button disabled={busy} size="sm" onClick={() => { setAction({ item, kind: "refund" }); setReason(""); }}>Hoàn tiền</Button>}
+                        {item.canRetryFunding && hasPermission("FUNDING_RETRY") && <Button disabled={busy} size="sm" onClick={() => { setAction({ item, kind: "retry-funding" }); setReason(""); }}>Thử lại góp vốn</Button>}
                       </td>
                     </tr>
                   ))}

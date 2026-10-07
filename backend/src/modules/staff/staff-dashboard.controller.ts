@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Role } from '@common/constants/role.constant';
 import { Roles } from '@common/decorators/roles.decorator';
@@ -16,7 +16,7 @@ export class StaffDashboardController {
 
   @Get('summary')
   @ApiOperation({ summary: 'Get dashboard summary metrics' })
-  getDashboardSummary(): Promise<StaffDashboardResponseDto> {
-    return this.dashboardService.getDashboardSummary();
+  getDashboardSummary(@Query('days') days?: string): Promise<StaffDashboardResponseDto> {
+    return this.dashboardService.getDashboardSummary(days === '7' ? 7 : 30);
   }
 }

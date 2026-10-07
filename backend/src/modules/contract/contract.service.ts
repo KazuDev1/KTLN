@@ -251,7 +251,7 @@ export class ContractService {
             { $group: { _id: '$status', count: { $sum: 1 } } },
           ])
           .exec(),
-        this.contracts.countDocuments({ ...match, status: 'ACTIVE' }).exec(),
+        this.contracts.countDocuments({ ...match, signedAt: { $ne: null } }).exec(),
       ]);
 
     const total = totalDocuments ?? 0;

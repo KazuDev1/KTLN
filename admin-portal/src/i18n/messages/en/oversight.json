@@ -37,7 +37,11 @@
       "ACTIVE": "Active",
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled",
-      "FAILED": "Failed"
+      "FAILED": "Failed",
+      "TRANSFERRED": "Transferred",
+      "REFUND_PENDING": "Refund pending",
+      "REFUND_RECONCILIATION": "Refund reconciliation",
+      "REFUNDED": "Refunded"
     }
   },
   "contracts": {
@@ -139,8 +143,8 @@
       "principal": "Principal",
       "interest": "Interest",
       "penalty": "Unclassified overdue charges",
-      "overduePrincipalInterest": "Interest on overdue principal",
-      "lateInterestOnUnpaidInterest": "Late interest on unpaid interest",
+      "overduePrincipalInterest": "Penalty on overdue principal",
+      "lateInterestOnUnpaidInterest": "Late payment fee on unpaid due interest",
       "violationPenalty": "Other contract violation penalty",
       "earlySettlementFee": "Early Settlement Fee"
     }

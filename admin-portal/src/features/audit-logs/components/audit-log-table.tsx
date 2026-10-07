@@ -1,4 +1,5 @@
 "use client";
+import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -357,7 +358,7 @@ export function AuditLogTable() {
                         {(data.page - 1) * data.limit + index + 1}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "medium" }).format(new Date(log.createdAt))}
+                        {formatDate(log.createdAt)}
                       </td>
                       <td className="min-w-[140px] px-4 py-3">
                         <div>

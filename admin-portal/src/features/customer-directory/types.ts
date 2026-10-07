@@ -1,3 +1,5 @@
+import type { CreditRating } from "@/lib/credit-ratings";
+import type { BorrowingCapacity } from "@/components/cards/borrowing-capacity-card";
 export type CustomerKind = "borrower" | "investor";
 
 export type CustomerQuery = {
@@ -20,8 +22,8 @@ export interface BorrowerListItem {
   email: string | null;
   ekycStatus: string;
   creditScore: number | null;
-  creditRating: string | null;
-  creditLimit: number;
+  creditRating: CreditRating | null;
+  creditLimit: number | null;
   debtGroup: number | null;
   loanCount: number;
   activeLoanCount: number;
@@ -146,6 +148,7 @@ export interface FineractDetail {
 }
 
 export interface BorrowerDetail {
+  capacity: BorrowingCapacity | null;
   user: CustomerUser;
   profile: {
     userId: string;
@@ -162,7 +165,7 @@ export interface BorrowerDetail {
   credit: {
     score: number | null;
     rating: string | null;
-    creditLimit: number;
+    creditLimit: number | null;
     debtGroup: number | null;
     updatedAt: string | null;
   };

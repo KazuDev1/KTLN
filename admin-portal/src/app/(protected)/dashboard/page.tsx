@@ -12,8 +12,6 @@ import {
   ShieldAlert,
   FileSearch,
   ChevronRight,
-  WalletCards,
-  Zap,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -40,24 +38,13 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
 import { getDashboardSummary, type DashboardSummary } from "@/features/dashboard/dashboard-api";
+import { LOAN_STATUS_LABELS as STATUS_LABELS } from "@/lib/business-format";
 import { cn } from "@/lib/utils";
 
 const AI_RISK_COLORS: Record<string, string> = {
   LOW: "#10b981",    // success emerald
   MEDIUM: "#f59e0b", // warning amber
   HIGH: "#ef4444",   // danger red
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING_SIGNATURE: "Chờ người vay ký",
-  DRAFT: "Bản nháp",
-  SUBMITTED: "Chờ đánh giá",
-  CREDIT_ASSESSMENT: "Đang đánh giá",
-  APPROVED: "Đã duyệt",
-  ACTIVE: "Đang hoạt động",
-  CLOSED: "Đã tất toán",
-  FUNDING: "Đang gọi vốn",
-  REJECTED: "Từ chối",
 };
 
 export default function DashboardPage() {
@@ -81,14 +68,14 @@ export default function DashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const sumData = await getDashboardSummary(accessToken);
+      const sumData = await getDashboardSummary(accessToken, trendDays);
       setSummary(sumData);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard data");
     } finally {
       setLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, trendDays]);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
@@ -100,11 +87,8 @@ export default function DashboardPage() {
   // the chart shows an explicit empty state instead of fabricated points.
   const trendData = useMemo(() => {
     const processed = [...(summary?.loanTrend ?? [])];
-    if (trendDays === 7) {
-      return processed.slice(-7);
-    }
     return processed;
-  }, [summary?.loanTrend, trendDays]);
+  }, [summary?.loanTrend]);
 
   // AI risk distribution renders only what the backend actually scored.
   const aiRiskData = useMemo(() => {
@@ -132,7 +116,7 @@ export default function DashboardPage() {
       }
     }
 
-    const allStatuses = ["PENDING_SIGNATURE", "DRAFT", "SUBMITTED", "CREDIT_ASSESSMENT", "APPROVED", "ACTIVE", "CLOSED"];
+    const allStatuses = ["PENDING_SIGNATURE", "DRAFT", "SUBMITTED", "CREDIT_ASSESSMENT", "APPROVED", "FUNDING", "FUNDED", "ACTIVE", "OVERDUE", "REPAID", "SETTLED", "REJECTED", "CANCELLED"];
 
     return allStatuses.map((st) => ({
       name: STATUS_LABELS[st] ?? st,
@@ -172,6 +156,8 @@ export default function DashboardPage() {
               value={summary ? summary.activeLoans.toString() : "0"}
               loading={loading}
             />
+            {([['FUNDING', 'Đang gọi vốn'], ['FUNDED', 'Đã đủ vốn'], ['OVERDUE', 'Quá hạn']] as const).map(([status, label]) => <MetricCard key={status} label={label} value={summary ? String(summary.lifecycle[status] ?? 0) : '—'} loading={loading} icon={<BriefcaseBusiness className="h-5 w-5" />} />)}
+            <MetricCard label="Nợ xấu" value={summary ? String(summary.defaultedLoans) : '—'} loading={loading} icon={<ShieldAlert className="h-5 w-5" />} />
           </section>
 
           <section className="grid gap-2.5 xl:grid-cols-[2fr_1fr] items-stretch">
@@ -382,37 +368,9 @@ export default function DashboardPage() {
                   </SummaryCard>
                 </Link>
 
-                <SummaryCard label="Tổng giá trị chờ duyệt">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-primary-soft text-primary">
-                        <WalletCards className="h-4 w-4" />
-                      </span>
-                      <div className="text-base font-bold text-foreground">
-                        {loading ? <Skeleton className="h-5 w-20" /> : "150.000.000 đ"}
-                      </div>
-                    </div>
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 border-primary/30 text-primary bg-primary-soft/50 font-semibold">
-                      Chờ cấp vốn
-                    </Badge>
-                  </div>
-                </SummaryCard>
 
-                <SummaryCard label="Đánh giá tự động AI">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-emerald-500/10 text-emerald-500">
-                        <Zap className="h-4 w-4" />
-                      </span>
-                      <div className="text-base font-bold text-emerald-600 dark:text-emerald-400">
-                        {loading ? <Skeleton className="h-5 w-16" /> : "98.5% Chính xác"}
-                      </div>
-                    </div>
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 font-semibold">
-                      Hoạt động tốt
-                    </Badge>
-                  </div>
-                </SummaryCard>
+
+
               </div>
             </SectionCard>
           </section>

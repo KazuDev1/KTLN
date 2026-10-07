@@ -2,14 +2,8 @@ export const P2P_CREDIT_SCORE_MIN = 403;
 export const P2P_CREDIT_SCORE_MAX = 706;
 export const DEFAULT_P2P_CREDIT_SCORE = 500;
 
-export type P2pCreditRating =
-  | 'POOR'
-  | 'BELOW_AVERAGE'
-  | 'FAIR'
-  | 'AVERAGE'
-  | 'GOOD'
-  | 'VERY_GOOD'
-  | 'EXCELLENT';
+export const P2P_CREDIT_RATINGS = ['POOR', 'BELOW_AVERAGE', 'FAIR', 'AVERAGE', 'GOOD', 'VERY_GOOD', 'EXCELLENT'] as const;
+export type P2pCreditRating = (typeof P2P_CREDIT_RATINGS)[number];
 
 export interface P2pCreditBand {
   minimumScore: number;

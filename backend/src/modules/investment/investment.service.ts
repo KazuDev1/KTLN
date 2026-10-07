@@ -162,6 +162,20 @@ export class InvestmentService {
           investorEmail: '$investor.email',
           loanId: 1,
           loanStatus: '$loan.status',
+          fundingPercentage: { $convert: { input: { $cond: [
+            { $and: [{ $gt: ['$loan.amount', 0] }, { $ne: [{ $ifNull: ['$loan.fundedAmount', null] }, null] }] },
+            { $multiply: [{ $divide: ['$loan.fundedAmount', '$loan.amount'] }, 100] }, null,
+          ] }, to: 'double', onError: null, onNull: null } },
+          canRefund: { $and: [
+            { $in: ['$loan.status', ['CANCELLED', 'REJECTED']] },
+            { $in: ['$status', ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUND_PENDING', 'REFUND_RECONCILIATION']] },
+          ] },
+          canRetryFunding: { $and: [
+            { $in: ['$status', ['PENDING', 'FAILED']] },
+            { $ne: [{ $ifNull: ['$fundingIdempotencyKey', null] }, null] },
+            { $ne: [{ $ifNull: ['$sourceSavingsAccountId', null] }, null] },
+            { $in: ['$loan.status', ['FUNDING', 'FUNDED']] },
+          ] },
           loanAmount: {
             $convert: { input: '$loan.amount', to: 'double', onError: null },
           },
@@ -1039,9 +1053,15 @@ export class InvestmentService {
       return investment;
     }
     if (
+      !['PENDING', 'FAILED'].includes(investment.status) ||
       !investment.fundingIdempotencyKey ||
       !investment.sourceSavingsAccountId
     ) {
+      throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
+    }
+    const loan = await this.loans.findOne({ id: investment.loanId }).exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (!['FUNDING', 'FUNDED'].includes(loan.status)) {
       throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
     }
     if (investment.status === 'FAILED') {
@@ -1050,8 +1070,6 @@ export class InvestmentService {
         investment.sourceSavingsAccountId,
       );
     }
-    const loan = await this.loans.findOne({ id: investment.loanId }).exec();
-    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     const directFunding = investment.fundingPath === DIRECT_SINGLE_INVESTOR;
     const borrowerAccountId = directFunding
       ? await this.borrowerSavingsAccountId(loan)

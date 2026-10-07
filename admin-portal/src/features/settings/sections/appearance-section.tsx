@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -34,22 +34,22 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
     handleSubmit,
     reset,
     setValue,
-    watch,
+    control,
     formState: { isDirty },
   } = useForm<AppearanceSettings>({
     resolver: zodResolver(appearanceSchema),
     defaultValues,
   });
 
-  const selectedTheme = watch("theme");
-  const selectedDensity = watch("density");
-  const selectedLanguage = watch("language");
+  const selectedTheme = useWatch({ control, name: "theme" });
+  const selectedDensity = useWatch({ control, name: "density" });
+  const selectedLanguage = useWatch({ control, name: "language" });
 
   useEffect(() => {
     onDirtyChange(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  const { save } = useSettingsSection<AppearanceSettings>(
+  const { save, status, error, retry } = useSettingsSection<AppearanceSettings>(
     "appearance",
     useCallback((value: AppearanceSettings) => reset(value), [reset]),
   );
@@ -87,8 +87,10 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
 
   return (
     <div className="space-y-6">
+      {status === "LOADING" ? <p>Đang tải cấu hình…</p> : null}
+      {error ? <div role="alert">{error}<button type="button" onClick={retry}>Thử lại</button></div> : null}
       <SectionCard title={t("appearance.title")} description={t("appearance.description")}>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 max-w-md">
+        <form onSubmit={handleSubmit(onSubmit)} aria-busy={status === "LOADING"} className="space-y-4 max-w-md">
           <div className="space-y-1">
             <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               {t("appearance.theme")}
@@ -110,9 +112,10 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
 
           <div className="space-y-1">
             <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              {t("appearance.density")}
+              {t("appearance.density")} — Chưa hỗ trợ
             </label>
             <Select
+              disabled
               value={selectedDensity}
               onValueChange={(val) => setValue("density", val as "compact" | "comfortable", { shouldDirty: true })}
             >
@@ -147,7 +150,7 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
       </SectionCard>
 
       {isDirty ? (
-        <SettingsSaveBar
+        <SettingsSaveBar disabled={status !== "LOADED"}
           onSave={handleSubmit(onSubmit)}
           onDiscard={handleDiscard}
           isSaving={isSaving}

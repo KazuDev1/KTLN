@@ -1,4 +1,5 @@
 "use client";
+import { formatDate } from "@/lib/business-format";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -191,7 +192,7 @@ export function EkycReviewList() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {row.submittedAt ? new Date(row.submittedAt).toLocaleString() : "—"}
+                      {row.submittedAt ? formatDate(row.submittedAt) : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button asChild size="sm" variant="outline">

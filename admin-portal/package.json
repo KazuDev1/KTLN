@@ -10,7 +10,8 @@
     "start": "next start -p 3001",
     "lint": "eslint",
     "architecture:check": "node scripts/check-financial-boundary.mjs",
-    "test:terminology": "node --experimental-strip-types --test scripts/terminology.test.mjs"
+    "test:terminology": "node --experimental-strip-types --test scripts/terminology.test.mjs",
+    "test:admin-remediation": "node --experimental-strip-types --test scripts/business-format.test.mjs scripts/bounded-poll.test.mjs scripts/latest-request.test.mjs scripts/terminology.test.mjs scripts/investor-exit.test.mjs scripts/early-settlement.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

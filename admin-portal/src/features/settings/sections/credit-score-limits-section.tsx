@@ -1,6 +1,7 @@
 "use client";
+import { Button } from "@/components/ui/button";
 
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/features/auth/auth-context";
 import { SectionCard } from "@/components/cards/section-card";
@@ -30,6 +31,8 @@ export function CreditScoreLimitsSection({
 }) {
   const t = useTranslations("settings");
   const { accessToken } = useAuth();
+  const saveLock = useRef(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [value, setValue] = useState<CreditScoreLimits | null>(null);
   const [saved, setSaved] = useState<CreditScoreLimits | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -56,7 +59,7 @@ export function CreditScoreLimitsSection({
         if (!cancelled) setError(caught.message || t("creditLimits.loadError"));
       });
     return () => { cancelled = true; };
-  }, [accessToken, t]);
+  }, [accessToken, t, loadAttempt]);
 
   const updateBand = <K extends keyof CreditScoreBand>(
     index: number,
@@ -73,7 +76,8 @@ export function CreditScoreLimitsSection({
   };
 
   const save = async () => {
-    if (!accessToken || !value) return;
+    if (!accessToken || !value || !saved || saveLock.current) return;
+    saveLock.current = true;
     setIsSaving(true);
     setError(null);
     try {
@@ -91,6 +95,7 @@ export function CreditScoreLimitsSection({
       setError(message);
       appToast.error({ title: message });
     } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
@@ -98,6 +103,7 @@ export function CreditScoreLimitsSection({
   if (!value) {
     return <SectionCard title={t("creditLimits.title")}>
       <p className="text-sm text-muted-foreground">{error ?? t("creditLimits.loading")}</p>
+    {error && <Button variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Thử lại</Button>}
     </SectionCard>;
   }
 

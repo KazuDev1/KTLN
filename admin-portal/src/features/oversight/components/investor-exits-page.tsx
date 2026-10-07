@@ -1,6 +1,9 @@
 "use client";
+import { createLatestRequest } from "@/lib/latest-request";
+import { formatDate } from "@/lib/business-format";
+import { formatMoney } from "@/lib/business-format";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,17 +18,11 @@ import {
 import type { InvestorExitDetail, InvestorExitRequestItem } from "../types";
 import { canReconcileInvestorExit, isInvestorExitRecoverable } from "./investor-exits-actions";
 
-const money = new Intl.NumberFormat("vi-VN");
 
-function formatMoney(value: number) {
-  return `${money.format(value)} ₫`;
-}
 
-function formatDate(value: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN");
-}
+
+
+
 
 function statusTone(status: string) {
   if (status === "COMPLETED") return "border-success/30 bg-success/10 text-success";
@@ -51,9 +48,12 @@ function Evidence({ title, value }: { title: string; value: Record<string, unkno
 }
 
 export function InvestorExitsPage() {
-  const { accessToken } = useAuth();
+  const { accessToken, hasPermission } = useAuth();
   const [items, setItems] = useState<InvestorExitRequestItem[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const latestRequest = useRef(createLatestRequest());
+  const mutationLock = useRef(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<InvestorExitDetail | null>(null);
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
@@ -77,19 +77,24 @@ export function InvestorExitsPage() {
   }, [accessToken, status]);
 
   const loadDetail = useCallback(async (id: string) => {
-    if (!accessToken || !id) { setDetail(null); return; }
+    const isCurrent = latestRequest.current.begin(id);
+    setDetail(null); setReason('');
+    if (!accessToken || !id) return;
+    setDetailLoading(true);
     try {
-      setDetail(await getStaffInvestorExitDetail(accessToken, id));
+      const response = await getStaffInvestorExitDetail(accessToken, id);
+      if (isCurrent()) setDetail(response);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không tải được chi tiết giao dịch.");
-    }
+      if (isCurrent()) setError(caught instanceof Error ? caught.message : 'Không tải được chi tiết.');
+    } finally { if (isCurrent()) setDetailLoading(false); }
   }, [accessToken]);
 
-  useEffect(() => { void loadList(); }, [loadList]);
-  useEffect(() => { void loadDetail(selectedId); }, [loadDetail, selectedId]);
+  useEffect(() => { void Promise.resolve().then(loadList); }, [loadList]);
+  useEffect(() => { const gate = latestRequest.current; let cancelled = false; void Promise.resolve().then(() => { if (!cancelled) return loadDetail(selectedId); }); return () => { cancelled = true; gate.invalidate(); }; }, [loadDetail, selectedId]);
 
   const reconcile = async () => {
-    if (!accessToken || !selectedId || reason.trim().length < 5) return;
+    if (!accessToken || !selectedId || detail?.request.id !== selectedId || detailLoading || mutationLock.current || !hasPermission("FINANCIAL_ORCHESTRATION") || reason.trim().length < 5) return;
+    mutationLock.current = true;
     setBusy(true);
     setError("");
     try {
@@ -99,6 +104,7 @@ export function InvestorExitsPage() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không thể tiếp tục đối soát transfer.");
     } finally {
+      mutationLock.current = false;
       setBusy(false);
     }
   };
@@ -130,7 +136,7 @@ export function InvestorExitsPage() {
             {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Đang tải…</p> : null}
             {!loading && items.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Chưa có yêu cầu chuyển nhượng.</p> : null}
             {items.map((item) => (
-              <button key={item.id} type="button" onClick={() => setSelectedId(item.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedId === item.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}>
+              <button key={item.id} type="button" disabled={busy} onClick={() => { latestRequest.current.select(item.id); setDetail(null); setReason(""); setSelectedId(item.id); }} className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedId === item.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs">{item.id}</span>
                   <Badge className={statusTone(item.status)}>{item.status}</Badge>
@@ -149,7 +155,7 @@ export function InvestorExitsPage() {
         <Card>
           <CardHeader><CardTitle>Chi tiết và lịch sử</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            {!detail || !selected ? <p className="py-8 text-center text-sm text-muted-foreground">Chọn một yêu cầu để xem chi tiết.</p> : <>
+            {!detail || detail.request.id !== selectedId || detailLoading || !selected ? <p className="py-8 text-center text-sm text-muted-foreground">Chọn một yêu cầu để xem chi tiết.</p> : <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-md border border-border p-3 text-sm">
                   <p className="text-xs text-muted-foreground">Listing / khoản vay</p>
@@ -210,11 +216,11 @@ export function InvestorExitsPage() {
                 </div> : <p className="text-sm text-muted-foreground">Chưa phát sinh bút toán.</p>}
               </div>
 
-              {isInvestorExitRecoverable(detail.request.status) ? (
+              {hasPermission("FINANCIAL_ORCHESTRATION") && isInvestorExitRecoverable(detail.request.status) ? (
                 <div className="space-y-2 rounded-md border border-warning/30 bg-warning/5 p-3">
                   <label htmlFor="reconcile-reason" className="text-sm font-semibold">Lý do tiếp tục đối soát</label>
                   <input id="reconcile-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Mô tả kiểm tra đã thực hiện" className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm" />
-                  <Button onClick={() => void reconcile()} disabled={!canReconcileInvestorExit(detail.request.status, reason, busy)}>
+                  <Button onClick={() => void reconcile()} disabled={detailLoading || detail.request.id !== selectedId || !hasPermission("FINANCIAL_ORCHESTRATION") || !canReconcileInvestorExit(detail.request.status, reason, busy)}>
                     {busy ? "Đang xử lý…" : "Tiếp tục transfer có idempotency"}
                   </Button>
                   <p className="text-xs text-muted-foreground">Thao tác này retry hai movement bằng idempotency key gốc và chỉ dành cho reconciliation.</p>
