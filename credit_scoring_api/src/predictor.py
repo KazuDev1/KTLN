@@ -137,7 +137,7 @@ class PredictorService:
         #     risk_level = "REJECT"
         #     recommendation = "Reject application. Default probability exceeds maximum platform tolerance."
         #     message = "Application exceeds platform risk threshold."
-         if default_probability < 0.10:
+        if default_probability < 0.10:
             risk_level = "LOW"
             recommendation = "Low predicted default risk. Continue the standard staff review and verify supporting evidence."
             message = "The model estimates a low default risk for this application."

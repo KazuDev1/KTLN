@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertCircle, Check, Clock3, RefreshCw, Scale, X } from 'lucide-react-native';
+import { AlertCircle, Clock3, RefreshCw, Scale } from 'lucide-react-native';
 
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppText } from '@/components/ui/app-text';
@@ -57,6 +57,8 @@ export function RescheduleVoteScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState(0);
+  const [pendingDecision, setPendingDecision] = useState<'APPROVE' | 'REJECT' | null>(null);
+  const [displayedOtp, setDisplayedOtp] = useState('');
   const isDark = mode === 'dark';
 
   const load = useCallback(async () => {
@@ -75,25 +77,25 @@ export function RescheduleVoteScreen() {
     return () => clearInterval(timer);
   }, [detail]);
 
-  const sendVote = async (decision: 'APPROVE' | 'REJECT') => {
+  const sendVote = async (decision: 'APPROVE' | 'REJECT', smartOtp: string) => {
     if (!requestId || !userId || submitting) return;
     setSubmitting(true);
     try {
-      const smartOtp = await generateCurrentSmartOtp(userId);
-      if (!smartOtp) throw new Error('Smart OTP chưa được kích hoạt trên thiết bị. Vui lòng thiết lập trong mục Bảo mật.');
       const result = await financeApi.castRescheduleVote(requestId, decision, smartOtp);
       setDetail(result); setRemaining(result.remainingSeconds);
+      setPendingDecision(null); setDisplayedOtp('');
       Alert.alert('Đã ghi nhận biểu quyết', decision === 'APPROVE' ? 'Bạn đã đồng ý phương án cơ cấu.' : 'Bạn đã từ chối phương án cơ cấu.');
     } catch (voteError) { Alert.alert('Không thể ghi nhận biểu quyết', apiErrorMessage(voteError)); }
     finally { setSubmitting(false); }
   };
-  const confirmVote = (decision: 'APPROVE' | 'REJECT') => Alert.alert(
-    decision === 'APPROVE' ? 'Đồng ý phương án?' : 'Từ chối phương án?',
-    decision === 'APPROVE'
-      ? 'Smart OTP sẽ xác nhận phiếu thuận và chấp thuận điện tử phương án đang hiển thị.'
-      : 'Smart OTP sẽ xác nhận phiếu từ chối này. Bạn không thể đổi lựa chọn sau khi gửi.',
-    [{ text: 'Quay lại', style: 'cancel' }, { text: 'Xác nhận', style: decision === 'REJECT' ? 'destructive' : 'default', onPress: () => void sendVote(decision) }],
-  );
+  const confirmVote = async (decision: 'APPROVE' | 'REJECT') => {
+    if (!userId) return;
+    try {
+      const otp = await generateCurrentSmartOtp(userId);
+      if (!otp) throw new Error('Smart OTP chưa được kích hoạt trên thiết bị. Vui lòng thiết lập trong mục Bảo mật.');
+      setDisplayedOtp(otp); setPendingDecision(decision);
+    } catch (otpError) { Alert.alert('Smart OTP chưa sẵn sàng', apiErrorMessage(otpError)); }
+  };
 
   if (loading) return <View style={[styles.container, { backgroundColor: theme.background }]}><StatusBar style="light" /><GradientHeader onBack={() => router.back()} title="Biểu quyết cơ cấu" /><View style={styles.center}><IosSpokesSpinner color={theme.primary} size={36} /></View></View>;
   if (error || !detail) return <View style={[styles.container, { backgroundColor: theme.background }]}><StatusBar style="light" /><GradientHeader onBack={() => router.back()} title="Biểu quyết cơ cấu" /><View style={styles.center}><AlertCircle color={theme.destructive} size={36} /><AppText style={styles.errorText}>{error}</AppText><TouchableOpacity onPress={() => void load()} style={[styles.retry, { backgroundColor: theme.primary }]}><RefreshCw color="#FFF" size={14} /><AppText style={styles.whiteText}>Thử lại</AppText></TouchableOpacity></View></View>;
@@ -119,6 +121,18 @@ export function RescheduleVoteScreen() {
         <TouchableOpacity disabled={submitting} onPress={() => confirmVote('REJECT')} style={[styles.voteButton, { borderColor: '#EF4444' }]}><AppText numberOfLines={1} style={[styles.voteButtonText, styles.rejectText]}>Từ chối</AppText></TouchableOpacity>
         <TouchableOpacity disabled={submitting} onPress={() => confirmVote('APPROVE')} style={[styles.voteButton, { backgroundColor: '#10B981', borderColor: '#10B981' }]}><AppText adjustsFontSizeToFit numberOfLines={1} style={[styles.voteButtonText, styles.whiteText]}>{submitting ? 'Đang gửi...' : 'Đồng ý'}</AppText></TouchableOpacity>
       </View> : null}
+    <Modal animationType="fade" onRequestClose={() => !submitting && setPendingDecision(null)} transparent visible={pendingDecision !== null}>
+      <View style={styles.modalBackdrop}><View style={[styles.otpModal, { backgroundColor: theme.surface, borderColor }]}>
+        <AppText style={styles.otpTitle}>{pendingDecision === 'APPROVE' ? 'Xác nhận đồng ý' : 'Xác nhận từ chối'}</AppText>
+        <AppText color="mutedForeground" style={styles.otpDescription}>{pendingDecision === 'APPROVE' ? 'Smart OTP xác nhận phiếu thuận và chấp thuận điện tử phương án đang hiển thị.' : 'Smart OTP xác nhận phiếu từ chối. Phiếu đã gửi không thể thay đổi.'}</AppText>
+        <AppText color="mutedForeground" style={styles.otpLabel}>Mã Smart OTP hiện tại</AppText>
+        <View style={styles.otpDigits}>{displayedOtp.split('').map((digit, index) => <View key={index} style={[styles.otpDigit, { backgroundColor: theme.background, borderColor }]}><AppText style={styles.otpDigitText}>{digit}</AppText></View>)}</View>
+        <View style={styles.modalActions}>
+          <TouchableOpacity disabled={submitting} onPress={() => { setPendingDecision(null); setDisplayedOtp(''); }} style={[styles.modalButton, { borderColor }]}><AppText style={styles.modalCancel}>Quay lại</AppText></TouchableOpacity>
+          <TouchableOpacity disabled={submitting || displayedOtp.length !== 6 || !pendingDecision} onPress={() => pendingDecision && void sendVote(pendingDecision, displayedOtp)} style={[styles.modalButton, { backgroundColor: pendingDecision === 'REJECT' ? '#EF4444' : '#10B981', borderColor: pendingDecision === 'REJECT' ? '#EF4444' : '#10B981' }]}><AppText adjustsFontSizeToFit numberOfLines={1} style={styles.whiteText}>{submitting ? 'Đang xác nhận...' : 'Xác nhận & gửi'}</AppText></TouchableOpacity>
+        </View>
+      </View></View>
+    </Modal>
   </View>;
 }
 
@@ -130,4 +144,5 @@ const styles = StyleSheet.create({
   progressLabels: { flexDirection: 'row', justifyContent: 'space-between' }, approveText: { color: '#059669', fontSize: 10.5, fontWeight: '700' }, rejectText: { color: '#DC2626', fontSize: 10.5, fontWeight: '700' }, metaRow: { flexDirection: 'row', gap: 12, justifyContent: 'space-between' }, metaLabel: { fontSize: 10.5 }, metaValue: { fontSize: 10.5, fontWeight: '700', textAlign: 'right' }, voted: { alignItems: 'center', borderRadius: 8, padding: 9 },
   scheduleHeader: { borderBottomWidth: 1, flexDirection: 'row', paddingBottom: 7 }, scheduleRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingVertical: 8 }, scheduleCell: { flex: 1, fontSize: 10 }, periodCell: { flex: 0.3 }, dateCell: { flex: 0.85 }, principalInterestCell: { alignItems: 'flex-end', flex: 1.15, textAlign: 'right' }, totalCell: { flex: 1.05, textAlign: 'right' }, installment: { fontWeight: '700' }, date: { fontSize: 9.5 }, amount: { fontSize: 10, fontWeight: '600' }, interest: { fontSize: 9, marginTop: 2 }, totalText: { fontSize: 10, fontWeight: '700' }, reason: { fontSize: 11, lineHeight: 17 },
   footer: { borderTopWidth: 1, bottom: 0, flexDirection: 'row', gap: 10, left: 0, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', right: 0 }, voteButton: { alignItems: 'center', borderRadius: 10, borderWidth: 1, flex: 1, flexDirection: 'row', gap: 6, justifyContent: 'center', minWidth: 0, paddingHorizontal: 12, paddingVertical: 12 }, voteButtonText: { flexShrink: 1, lineHeight: 18, textAlign: 'center' },
+  modalBackdrop: { alignItems: 'center', backgroundColor: 'rgba(15,23,42,0.58)', flex: 1, justifyContent: 'center', padding: 22 }, otpModal: { borderRadius: 16, borderWidth: 1, padding: 18, width: '100%' }, otpTitle: { fontSize: 17, fontWeight: '800', textAlign: 'center' }, otpDescription: { fontSize: 11, lineHeight: 17, marginTop: 8, textAlign: 'center' }, otpLabel: { fontSize: 10.5, marginTop: 18, textAlign: 'center' }, otpDigits: { flexDirection: 'row', gap: 7, justifyContent: 'center', marginTop: 10 }, otpDigit: { alignItems: 'center', borderRadius: 9, borderWidth: 1, height: 48, justifyContent: 'center', width: 40 }, otpDigitText: { fontSize: 22, fontWeight: '800' }, modalActions: { flexDirection: 'row', gap: 10, marginTop: 20 }, modalButton: { alignItems: 'center', borderRadius: 10, borderWidth: 1, flex: 1, justifyContent: 'center', minHeight: 44, minWidth: 0, paddingHorizontal: 10 }, modalCancel: { fontSize: 12, fontWeight: '700' },
 });
