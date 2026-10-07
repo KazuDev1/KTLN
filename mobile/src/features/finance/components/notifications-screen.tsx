@@ -35,6 +35,8 @@ import type { Locale, TranslationKey } from '@/i18n/types';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/components/navigation/app-header';
 import { formatLocaleDate, formatLocaleDateTime } from '@/features/finance/utils/formatters';
+import { settlementNotificationRoute } from '@/features/investor/investor-settlement-actions';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
 
 type CategoryFilter = 'all' | 'unread' | 'loan' | 'transaction' | 'system';
 export type NotificationCategory = 'loan' | 'transaction' | 'security' | 'credit' | 'alert' | 'system';
@@ -249,6 +251,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
   const theme = useTheme();
   const router = useRouter();
   const { locale, t } = useI18n();
+  const currentRole = useAuthStore((state) => state.currentUser?.role);
 
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -292,6 +295,18 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         await financeApi.markNotificationRead(notif.id);
       } catch (e) {
         console.warn('Failed to mark read on server:', e);
+      }
+    }
+    const settlementRoute = settlementNotificationRoute(notif.type, notif.data, currentRole);
+    if (settlementRoute) {
+      if (settlementRoute.requestId) {
+        router.push({
+          pathname: settlementRoute.kind === 'borrower'
+            ? '/(app)/investor-settlements/borrower/[id]' as any
+            : '/(app)/investor-settlements/requests/[id]' as any,
+          params: { id: settlementRoute.requestId },
+        });
+        return;
       }
     }
     router.push({

@@ -26,7 +26,7 @@ export const PAYOFF_QUOTE_TTL_MS = 2 * 60_000;
 
 type PayoffQuotePayload = {
   quoteId?: string;
-  settlement?: Awaited<ReturnType<LoanService['getPayoffQuote']>>;
+  settlement?: Awaited<ReturnType<LoanService['getPayoffQuote']>> & Record<string, any>;
   accruedInterest: number;
   borrowerId: string;
   currency: string;
@@ -38,7 +38,11 @@ type PayoffQuotePayload = {
   overdueInterest: number;
   totalPayoffAmount: number;
   transactionDate: string;
-  version: 1 | 2;
+  settlementInitiator?: 'INVESTOR_REQUEST';
+  settlementRequestId?: string;
+  investorPlatformFeeTotal?: number;
+  investorPlatformFeeAllocations?: Array<{ investorId: string; amount: number }>;
+  version: 1 | 2 | 3;
 };
 
 type PayoffRequest = {
@@ -46,6 +50,10 @@ type PayoffRequest = {
   quoteToken: string;
   smartOtp: string;
   transactionPin: string;
+  settlementRequestId?: string;
+  beforeProviderSubmission?: () => Promise<void>;
+  trustedSettlementRecovery?: boolean;
+  verifiedSettlementConsent?: boolean;
 };
 
 @Injectable()
@@ -356,6 +364,60 @@ export class PaymentService {
     };
   }
 
+  /** Signed borrower quote for a settlement proposed by current investors. */
+  async getInvestorRequestPayoffQuote(
+    borrowerId: string,
+    loanId: string,
+    settlementRequestId: string,
+    platformFeePlan: { total: number; allocations: Array<{ investorId: string; amount: number }> } = { total: 0, allocations: [] },
+  ) {
+    const base = await this.loanService.getPayoffQuote(loanId, borrowerId);
+    const calculatedAt = new Date();
+    const validUntil = new Date(calculatedAt.getTime() + PAYOFF_QUOTE_TTL_MS);
+    const settlement = {
+      ...base,
+      earlySettlementFee: 0,
+      earlySettlementRate: 0,
+      investorEarlySettlementPool: 0,
+      platformEarlySettlementShare: 0,
+      settlementInitiator: 'INVESTOR_REQUEST' as const,
+      settlementRequestId,
+      investorPlatformFeeTotal: platformFeePlan.total,
+      investorPlatformFeeAllocations: platformFeePlan.allocations.map((item) => ({ ...item })),
+      totalPayoff: base.providerPayoffAmount,
+      totalPayoffAmount: base.providerPayoffAmount,
+      borrowerPlatformFee: 0,
+    };
+    const payload: PayoffQuotePayload = {
+      accruedInterest: settlement.accruedInterest,
+      borrowerId,
+      currency: settlement.currency,
+      expiresAt: validUntil.getTime(),
+      lateFees: settlement.lateFees,
+      loanId,
+      otherFees: settlement.otherFees,
+      outstandingPrincipal: settlement.outstandingPrincipal,
+      overdueInterest: settlement.overdueInterest,
+      totalPayoffAmount: settlement.providerPayoffAmount,
+      transactionDate: settlement.transactionDate,
+      version: 3,
+      quoteId: randomUUID(),
+      settlement,
+      settlementInitiator: 'INVESTOR_REQUEST',
+      settlementRequestId,
+      investorPlatformFeeTotal: platformFeePlan.total,
+      investorPlatformFeeAllocations: platformFeePlan.allocations.map((item) => ({ ...item })),
+    };
+    return {
+      ...settlement,
+      calculatedAt: calculatedAt.toISOString(),
+      expiresAt: validUntil.toISOString(),
+      quoteId: payload.quoteId,
+      quoteToken: this.signPayoffQuote(payload),
+      validUntil: validUntil.toISOString(),
+    };
+  }
+
   async requestFullPayoff(userId: string, loanId: string, input: PayoffRequest) {
     const loan = await this.loans.findOne({ borrowerId: userId, id: loanId }).exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
@@ -363,17 +425,45 @@ export class PaymentService {
     // Authenticate the signed quote even on retries; only its expiry may be ignored
     // when the same durable settlement already exists.
     const signedToken = this.verifyPayoffQuote(input.quoteToken, userId, loan.id, true);
+    if (signedToken.settlementInitiator === 'INVESTOR_REQUEST' &&
+      (!input.settlementRequestId || signedToken.settlementRequestId !== input.settlementRequestId ||
+        !input.beforeProviderSubmission)) {
+      throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+    }
     const canonicalKey = signedToken.quoteId
       ? `EARLY_SETTLEMENT:${loan.id}:${signedToken.quoteId}` : input.idempotencyKey;
     const existing = await this.payments.findOne({ clientIdempotencyKey: canonicalKey }).exec();
+    if (input.trustedSettlementRecovery && (!existing || signedToken.settlementInitiator !== 'INVESTOR_REQUEST')) {
+      throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+    }
+    if (input.trustedSettlementRecovery && existing && existing.status !== 'COMPLETED' &&
+      !existing.providerSubmissionStartedAt) {
+      const borrowerMovement = existing.financialMovementId
+        ? await this.movements.findOne({ id: existing.financialMovementId }).exec()
+        : null;
+      if (borrowerMovement?.status !== 'COMPLETED') {
+        // Staff recovery may resume money already debited, but can never start
+        // a borrower debit without a fresh borrower PIN + Smart OTP action.
+        throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
+      }
+    }
+    if (input.verifiedSettlementConsent && signedToken.settlementInitiator !== 'INVESTOR_REQUEST') {
+      throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+    }
     let needsQuoteValidation = !existing;
     if (existing) {
       this.assertPayoffIntent(existing, userId, loan.id);
       if (existing.status === 'COMPLETED') {
-        await this.authService.verifyTransactionPin(userId, input.transactionPin);
-        await this.authService.verifySmartOtp(userId, { otp: input.smartOtp });
+        if (!input.trustedSettlementRecovery && !input.verifiedSettlementConsent) {
+          await this.authService.verifyTransactionPin(userId, input.transactionPin);
+          await this.authService.verifySmartOtp(userId, { otp: input.smartOtp });
+        }
         await this.loanService.repayFineractLoan(loan.id, userId, decimalToSafeNumber(existing.amount), canonicalKey,
-          undefined, { mode: 'FULL_PAYOFF', transactionDate: existing.payoffTransactionDate ?? undefined });
+          undefined, {
+            mode: 'FULL_PAYOFF',
+            transactionDate: existing.payoffTransactionDate ?? undefined,
+            settlementInitiator: signedToken.settlementInitiator,
+          });
         const allocated = await this.investorReturns.allocateForRepayment(existing);
         return this.payoffResult(loan.id, allocated);
       }
@@ -402,8 +492,10 @@ export class PaymentService {
       }
     }
 
-    await this.authService.verifyTransactionPin(userId, input.transactionPin);
-    await this.authService.verifySmartOtp(userId, { otp: input.smartOtp });
+    if (!input.trustedSettlementRecovery && !input.verifiedSettlementConsent) {
+      await this.authService.verifyTransactionPin(userId, input.transactionPin);
+      await this.authService.verifySmartOtp(userId, { otp: input.smartOtp });
+    }
 
     return this.withRepaymentLock(loan.id, userId, canonicalKey, async () => {
       let amount: number;
@@ -441,7 +533,14 @@ export class PaymentService {
         amount,
         canonicalKey,
         undefined,
-        { mode: 'FULL_PAYOFF', transactionDate, quoteId: signedToken.quoteId, settlement: existing?.payoffSnapshot ?? token?.settlement },
+        {
+          mode: 'FULL_PAYOFF',
+          transactionDate,
+          quoteId: signedToken.quoteId,
+          settlement: existing?.payoffSnapshot ?? token?.settlement,
+          settlementInitiator: signedToken.settlementInitiator,
+          beforeProviderSubmission: input.beforeProviderSubmission,
+        },
       );
       const allocated = await this.investorReturns.allocateForRepayment(payment, undefined, canonicalKey);
       return this.payoffResult(loan.id, allocated);
@@ -480,6 +579,27 @@ export class PaymentService {
     token: PayoffQuotePayload,
     quote: Awaited<ReturnType<LoanService['getPayoffQuote']>>,
   ) {
+    if (token.settlementInitiator === 'INVESTOR_REQUEST') {
+      const plan = token.investorPlatformFeeAllocations ?? [];
+      const planIsValid = Number.isSafeInteger(token.investorPlatformFeeTotal) &&
+        (token.investorPlatformFeeTotal ?? -1) >= 0 &&
+        plan.every((item) => Number.isSafeInteger(item.amount) && item.amount >= 0 && Boolean(item.investorId)) &&
+        new Set(plan.map((item) => item.investorId)).size === plan.length &&
+        plan.reduce((sum, item) => sum + item.amount, 0) === token.investorPlatformFeeTotal &&
+        JSON.stringify(plan) === JSON.stringify(token.settlement?.investorPlatformFeeAllocations) &&
+        token.settlement?.investorPlatformFeeTotal === token.investorPlatformFeeTotal;
+      return token.settlementRequestId === token.settlement?.settlementRequestId &&
+        planIsValid &&
+        token.settlement?.earlySettlementFee === 0 &&
+        token.settlement?.settlementInitiator === 'INVESTOR_REQUEST' &&
+        token.settlement?.totalPayoffAmount === quote.providerPayoffAmount &&
+        token.totalPayoffAmount === quote.providerPayoffAmount &&
+        token.accruedInterest === quote.accruedInterest &&
+        token.lateFees === quote.lateFees &&
+        token.otherFees === quote.otherFees &&
+        token.outstandingPrincipal === quote.outstandingPrincipal &&
+        token.overdueInterest === quote.overdueInterest;
+    }
     return (
       (!token.settlement || (token.settlement.earlySettlementFee === quote.earlySettlementFee &&
         token.settlement.policyVersion === quote.policyVersion && token.settlement.earlySettlementRate === quote.earlySettlementRate)) &&
@@ -532,8 +652,13 @@ export class PaymentService {
       payload.totalPayoffAmount,
     ];
     if (
-      ![1, 2].includes(payload.version) ||
+      ![1, 2, 3].includes(payload.version) ||
       (payload.version === 2 && (!payload.quoteId || !payload.settlement)) ||
+      (payload.version === 3 && (payload.settlementInitiator !== 'INVESTOR_REQUEST' ||
+        !payload.settlementRequestId || !payload.quoteId || !payload.settlement ||
+        !Number.isSafeInteger(payload.investorPlatformFeeTotal) || !Array.isArray(payload.investorPlatformFeeAllocations) ||
+        payload.settlement.earlySettlementFee !== 0 ||
+        payload.settlement.settlementRequestId !== payload.settlementRequestId)) ||
       payload.borrowerId !== userId ||
       payload.loanId !== loanId ||
       !Number.isSafeInteger(payload.expiresAt) ||

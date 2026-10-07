@@ -10,13 +10,15 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
 import {
+  ArrowLeftRight,
   CalendarDays,
   CircleDollarSign,
   Eye,
   EyeOff,
-  History,
   List,
+  ReceiptText,
   RefreshCw,
+  ShieldCheck,
   Wallet,
 } from 'lucide-react-native';
 
@@ -139,19 +141,23 @@ export function InvestorDashboardScreen() {
       case 'PORTFOLIO':
         router.push('/(app)/(tabs)/orders' as Href);
         break;
-      case 'TRANSACTIONS':
-        // router.push('/(app)/wallet' as Href);
-        alert("Tính năng đang được phát triển")
-        break;
       case 'AUTO_INVEST':
         router.push('/(app)/investments/auto-invest' as Href);
         break;
-      case 'REPAYMENT_SCHEDULE':
-        // router.push('/(app)/(tabs)/portfolio' as Href);
-        alert("Tính năng đang được phát triển")
+      case 'SETTLEMENTS':
+        router.push('/(app)/investor-settlements' as Href);
         break;
       case 'WALLET':
         router.push('/(app)/wallet' as Href);
+        break;
+      case 'TRANSACTIONS':
+        router.push('/(app)/(tabs)/transactions' as Href);
+        break;
+      case 'EXITS':
+        router.push('/(app)/investor-exits' as Href);
+        break;
+      case 'REPAYMENT_SCHEDULE':
+        router.push('/(app)/(tabs)/orders' as Href);
         break;
       default:
         break;
@@ -235,7 +241,7 @@ export function InvestorDashboardScreen() {
           </LinearGradient>
         </View>
 
-        {/* 3. Grid 6 nút tiện ích (Không dạng card, nằm trên nền) */}
+        {/* 3. Grid 8 nút tiện ích nhanh (4 icon / hàng, nhỏ gọn trên nền) */}
         <View style={styles.featuresWrap}>
           {/* Hàng 1 */}
           <View style={styles.featureRow}>
@@ -251,10 +257,10 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <CircleDollarSign color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.2} />
+                <CircleDollarSign color={isDark ? '#FBBF24' : '#1F2937'} size={21} strokeWidth={2.2} />
               </View>
-              <AppText numberOfLines={1} style={[styles.featureLabel, { color: theme.foreground }]}>
-                Đầu tư
+              <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
+                {'Đầu tư'}
               </AppText>
             </TouchableOpacity>
 
@@ -270,36 +276,14 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <List color={isDark ? '#FBBF24' : '#1F2937'} size={25} strokeWidth={2.4} />
+                <List color={isDark ? '#FBBF24' : '#1F2937'} size={21} strokeWidth={2.4} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Danh sách\nđầu tư'}
               </AppText>
             </TouchableOpacity>
 
-            {/* 3. Lịch sử giao dịch */}
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={() => handleAction('TRANSACTIONS')}
-              style={styles.featureItem}
-            >
-              <View
-                style={[
-                  styles.featureIconBox,
-                  { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
-                ]}
-              >
-                <History color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.2} />
-              </View>
-              <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
-                {'Lịch sử\ngiao dịch'}
-              </AppText>
-            </TouchableOpacity>
-          </View>
-
-          {/* Hàng 2 */}
-          <View style={[styles.featureRow, { marginTop: 16 }]}>
-            {/* 4. Tự động đầu tư */}
+            {/* 3. Tự động đầu tư */}
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={() => handleAction('AUTO_INVEST')}
@@ -311,17 +295,17 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <RefreshCw color={isDark ? '#FBBF24' : '#1F2937'} size={23} strokeWidth={2.3} />
+                <RefreshCw color={isDark ? '#FBBF24' : '#1F2937'} size={21} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
                 {'Tự động\nđầu tư'}
               </AppText>
             </TouchableOpacity>
 
-            {/* 5. Lịch thu nợ */}
+            {/* 4. Tất toán sớm */}
             <TouchableOpacity
               activeOpacity={0.75}
-              onPress={() => handleAction('REPAYMENT_SCHEDULE')}
+              onPress={() => handleAction('SETTLEMENTS')}
               style={styles.featureItem}
             >
               <View
@@ -330,14 +314,17 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <CalendarDays color={isDark ? '#FBBF24' : '#1F2937'} size={24} strokeWidth={2.2} />
+                <ShieldCheck color={isDark ? '#FBBF24' : '#1F2937'} size={21} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
-                {'Lịch\nthu nợ'}
+                {'Tất toán\nsớm'}
               </AppText>
             </TouchableOpacity>
+          </View>
 
-            {/* 6. Ví của tôi */}
+          {/* Hàng 2 */}
+          <View style={[styles.featureRow, { marginTop: 14 }]}>
+            {/* 5. Ví của tôi */}
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={() => handleAction('WALLET')}
@@ -349,10 +336,67 @@ export function InvestorDashboardScreen() {
                   { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
                 ]}
               >
-                <Wallet color={isDark ? '#FBBF24' : '#1F2937'} size={23} strokeWidth={2.2} />
+                <Wallet color={isDark ? '#FBBF24' : '#1F2937'} size={21} strokeWidth={2.2} />
               </View>
               <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
-                Ví của tôi
+                {'Ví\ncủa tôi'}
+              </AppText>
+            </TouchableOpacity>
+
+            {/* 6. Lịch sử giao dịch */}
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => handleAction('TRANSACTIONS')}
+              style={styles.featureItem}
+            >
+              <View
+                style={[
+                  styles.featureIconBox,
+                  { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
+                ]}
+              >
+                <ReceiptText color={isDark ? '#FBBF24' : '#1F2937'} size={21} strokeWidth={2.2} />
+              </View>
+              <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
+                {'Lịch sử\ngiao dịch'}
+              </AppText>
+            </TouchableOpacity>
+
+            {/* 7. Chuyển nhượng */}
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => handleAction('EXITS')}
+              style={styles.featureItem}
+            >
+              <View
+                style={[
+                  styles.featureIconBox,
+                  { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
+                ]}
+              >
+                <ArrowLeftRight color={isDark ? '#FBBF24' : '#1F2937'} size={21} strokeWidth={2.2} />
+              </View>
+              <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
+                {'Chuyển\nnhượng'}
+              </AppText>
+            </TouchableOpacity>
+
+            {/* 8. Lịch thu nợ */}
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => handleAction('REPAYMENT_SCHEDULE')}
+              style={styles.featureItem}
+            >
+              <View
+                style={[
+                  styles.featureIconBox,
+                  { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7' },
+                ]}
+              >
+                <CalendarDays color={isDark ? '#FBBF24' : '#1F2937'} size={21} strokeWidth={2.2} />
+              </View>
+              <AppText numberOfLines={2} style={[styles.featureLabel, { color: theme.foreground }]}>
+                {'Lịch\nthu nợ'}
               </AppText>
             </TouchableOpacity>
           </View>
@@ -494,7 +538,9 @@ export function InvestorDashboardScreen() {
                     onPress={() => handleInvestNow(item.id)}
                     style={[styles.investButton, { backgroundColor: theme.primary }]}
                   >
-                    <AppText style={styles.investButtonText}>ĐẦU TƯ NGAY</AppText>
+                    <AppText numberOfLines={1} style={styles.investButtonText}>
+                      ĐẦU TƯ NGAY
+                    </AppText>
                   </TouchableOpacity>
                 </View>
               ))}

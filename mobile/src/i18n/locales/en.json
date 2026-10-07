@@ -1120,7 +1120,7 @@
       "sortAmount": "Smallest loan",
       "sortRisk": "Lowest risk",
       "sortRiskAi": "Lowest risk (AI Score)",
-      "exploreInvestments": "Explore and invest in P2P loans",
+      "exploreInvestments": "loans",
       "missingLoanInfo": "Unable to load the complete loan information. Please try again.",
       "invalidOtp": "Invalid Smart OTP.",
       "loanNotFound": "Unable to identify the loan.",

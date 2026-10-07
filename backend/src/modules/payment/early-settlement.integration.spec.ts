@@ -135,6 +135,52 @@ describe('early settlement financial integration with persistence/provider adapt
     expect(state.balances.A + state.balances.B + state.balances.C + state.balances.platform).toBe(105_032_877);
     expect(Number(state.movements.rows.find((row: any) => row.type === 'EARLY_SETTLEMENT_FEE').amount.toString())).toBe(1_000_000);
   });
+  it('investor-requested settlement uses provider payoff with no early fee or investor compensation', async () => {
+    const state = await setup();
+    const requestId = 'isr-investor-request-1';
+    const platformFeeAllocations = [
+      { investorId: 'A', amount: 333_333 },
+      { investorId: 'B', amount: 333_333 },
+      { investorId: 'C', amount: 333_334 },
+    ];
+    const quote = await state.service.getInvestorRequestPayoffQuote('borrower', 'loan-1', requestId, {
+      total: 1_000_000,
+      allocations: platformFeeAllocations,
+    });
+    expect(quote).toMatchObject({
+      settlementInitiator: 'INVESTOR_REQUEST',
+      earlySettlementFee: 0,
+      totalPayoffAmount: 100_032_877,
+      borrowerPlatformFee: 0,
+      investorPlatformFeeTotal: 1_000_000,
+      investorPlatformFeeAllocations: platformFeeAllocations,
+    });
+    const order: string[] = [];
+    state.fineract.forecloseLoan.mockImplementation(async (_loan: string, input: any) => {
+      order.push('foreclosure');
+      const tx = { id: '142', externalId: input.externalId, amount: 100_032_877,
+        principalPortion: 100_000_000, interestPortion: 32_877, penaltyChargesPortion: 0, feeChargesPortion: 0 };
+      state.providerTransactions.push(tx);
+      return tx;
+    });
+    const result = await state.service.requestFullPayoff('borrower', 'loan-1', {
+      quoteToken: quote.quoteToken,
+      idempotencyKey: `INVESTOR_REQUEST:${requestId}`,
+      smartOtp: '',
+      transactionPin: '',
+      settlementRequestId: requestId,
+      verifiedSettlementConsent: true,
+      beforeProviderSubmission: async () => { order.push('investor-platform-fee'); },
+    } as any);
+    expect(result).toMatchObject({ success: true, paidAmount: 100_032_877, allocationStatus: 'COMPLETED' });
+    expect(order).toEqual(['investor-platform-fee', 'foreclosure']);
+    expect(state.payments.rows[0].earlySettlementFeeAmount.toString()).toBe('0');
+    expect(state.payments.rows[0].payoffSnapshot).toMatchObject({ settlementInitiator: 'INVESTOR_REQUEST', settlementRequestId: requestId, investorEarlySettlementPool: 0,
+      investorPlatformFeeTotal: 1_000_000, investorPlatformFeeAllocations: platformFeeAllocations });
+    expect(state.balances.A + state.balances.B + state.balances.C).toBe(100_032_877);
+    expect(state.auth.verifyTransactionPin).not.toHaveBeenCalled();
+    expect(state.auth.verifySmartOtp).not.toHaveBeenCalled();
+  });
   it('uses outstanding ownership after unequal partial repayments', async () => {
     const state = await setup({ principal: 40_000_000 });
     for (const [id, original, returned] of [['A', 80_000_000, 60_000_000], ['B', 15_000_000, 0], ['C', 5_000_000, 0]] as const) {

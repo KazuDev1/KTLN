@@ -9,6 +9,16 @@ export function canSubmitSellerExit(input: {
   return input.eligibilityStatus === 'ELIGIBLE' && !input.working && input.acceptedTerms && input.acceptedAccruedInterestWaiver && input.pinLength >= 4 && input.otpLength >= 6;
 }
 
+export function canOpenSellerExitAuth(input: {
+  eligibilityStatus: string | null;
+  working: boolean;
+  acceptedTerms: boolean;
+  acceptedAccruedInterestWaiver: boolean;
+}) {
+  return input.eligibilityStatus === 'ELIGIBLE' && !input.working && input.acceptedTerms && input.acceptedAccruedInterestWaiver;
+}
+
+
 export function isHistoricalInvestment(status: string) {
   return ['COMPLETED', 'REPAID', 'SETTLED', 'REFUNDED', 'TRANSFERRED'].includes(status.toUpperCase());
 }

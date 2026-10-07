@@ -4,6 +4,8 @@ import type {
   InvestmentListResponse,
   InvestorExitDetail,
   InvestorExitRequestItem,
+  InvestorSettlementDetail,
+  InvestorSettlementRequestItem,
   OversightQuery,
   PaymentListResponse,
   RoleCatalogResponse,
@@ -41,6 +43,27 @@ export function getStaffInvestorExitDetail(token: string, exitRequestId: string)
 export function reconcileStaffInvestorExit(token: string, exitRequestId: string, reason: string) {
   return apiRequest<unknown>(
     `/api/v1/staff/investment-exits/${encodeURIComponent(exitRequestId)}/reconcile`,
+    { accessToken: token, method: "POST", body: JSON.stringify({ reason: reason.trim() }) },
+  );
+}
+
+export function getStaffInvestorSettlementRequests(token: string, status?: string) {
+  return apiRequest<InvestorSettlementRequestItem[]>(
+    `/api/v1/staff/investor-settlement-requests${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+    { accessToken: token },
+  );
+}
+
+export function getStaffInvestorSettlementDetail(token: string, requestId: string) {
+  return apiRequest<InvestorSettlementDetail>(
+    `/api/v1/staff/investor-settlement-requests/${encodeURIComponent(requestId)}`,
+    { accessToken: token },
+  );
+}
+
+export function reconcileStaffInvestorSettlement(token: string, requestId: string, reason: string) {
+  return apiRequest<InvestorSettlementDetail>(
+    `/api/v1/staff/investor-settlement-requests/${encodeURIComponent(requestId)}/reconcile`,
     { accessToken: token, method: "POST", body: JSON.stringify({ reason: reason.trim() }) },
   );
 }

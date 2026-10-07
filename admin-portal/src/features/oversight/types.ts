@@ -84,6 +84,67 @@ export interface InvestorExitDetail {
   timeline: InvestorExitTimelineItem[];
 }
 
+export interface InvestorSettlementRequestItem {
+  timeWindowSnapshot?: Record<string, any> | null;
+  votingSummary?: { approvedOutstandingOwnershipCents: string; totalOutstandingOwnershipCents: string; approvedVotingPowerPercent: number };
+  id: string;
+  loanId: string;
+  borrowerId: string;
+  initiatorInvestorId: string;
+  initiatingInvestmentId: string;
+  settlementInitiator: "INVESTOR_REQUEST";
+  status: string;
+  expiresAt: string;
+  ownershipSnapshot: Array<Record<string, unknown>>;
+  voters: Array<Record<string, unknown>>;
+  platformFeeTotal: number;
+  platformFeeAllocations: Array<Record<string, unknown>>;
+  previewSnapshot: Record<string, any> | null;
+  quoteSnapshot: Record<string, any> | null;
+  borrowerDecision: Record<string, any> | null;
+  agreementEvidence: Array<Record<string, any>>;
+  paymentId: string | null;
+  failureCode: string | null;
+  failureMessageSafe: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface InvestorSettlementMovementItem {
+  id: string;
+  type: string;
+  status: string;
+  amount: number;
+  fromUserId: string | null;
+  toUserId: string | null;
+  idempotencyKey: string;
+  fineractTransactionId: string | null;
+  errorCode: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface InvestorSettlementDetail extends InvestorSettlementRequestItem {
+  movements: InvestorSettlementMovementItem[];
+  platformFeeLedger: {
+    status: string;
+    feeAmount: number;
+    idempotencyKey: string;
+    platformAccountId: string;
+    lastFailureCode: string | null;
+  } | null;
+  payment: {
+    id: string;
+    status: string;
+    amount: number;
+    earlySettlementFeeAmount: number;
+    allocationStatus: string | null;
+    completedAt: string | null;
+    settlementAllocations: Array<Record<string, unknown>> | null;
+    providerSubmissionStartedAt: string | null;
+  } | null;
+}
+
 export interface ContractItem {
   id: string;
   referenceCode?: string | null;

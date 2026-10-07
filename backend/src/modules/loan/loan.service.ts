@@ -1,4 +1,5 @@
 import { deriveLoanCompletionType } from './loan-completion';
+import { captureOriginalTermSnapshot } from './loan-original-term';
 import {
   Injectable,
   Logger,
@@ -4025,6 +4026,11 @@ export class LoanService {
         ),
       );
     }
+    activeLoan.originalTermSnapshot = captureOriginalTermSnapshot(
+      activeLoan.originalTermSnapshot,
+      activeLoan.actualDisbursementDate,
+      finalCoreLoan,
+    );
     activeLoan.outstandingPrincipal = toDecimal128(
       finalCoreLoan.summary.principalOutstanding,
     );
@@ -5688,6 +5694,8 @@ export class LoanService {
       transactionDate?: string;
       quoteId?: string;
       settlement?: Record<string, any> | null;
+      settlementInitiator?: 'BORROWER' | 'INVESTOR_REQUEST';
+      beforeProviderSubmission?: () => Promise<void>;
     } = {},
   ) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
@@ -5750,10 +5758,20 @@ export class LoanService {
         borrowerId,
         transactionDate,
       );
-      if (quote.totalPayoffAmount !== amount) {
+      const expectedAmount = options.settlementInitiator === 'INVESTOR_REQUEST'
+        ? quote.providerPayoffAmount
+        : quote.totalPayoffAmount;
+      if (expectedAmount !== amount) {
         throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
       }
-      if (quote.earlySettlementFee > 0 && (!options.quoteId || options.settlement?.earlySettlementFee !== quote.earlySettlementFee)) {
+      if (options.settlementInitiator === 'INVESTOR_REQUEST' &&
+        (options.settlement?.settlementInitiator !== 'INVESTOR_REQUEST' ||
+          options.settlement?.earlySettlementFee !== 0 ||
+          options.settlement?.totalPayoffAmount !== quote.providerPayoffAmount)) {
+        throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+      }
+      if (options.settlementInitiator !== 'INVESTOR_REQUEST' && quote.earlySettlementFee > 0 &&
+        (!options.quoteId || options.settlement?.earlySettlementFee !== quote.earlySettlementFee)) {
         throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
       }
     }
@@ -5865,6 +5883,22 @@ export class LoanService {
       payment.allocationStatus = 'FAILED';
       await payment.save();
       throw error;
+    }
+
+    // Investor-requested settlement fee movements must be durable before the
+    // provider foreclosure starts. If one of those movements is ambiguous,
+    // leave the borrower repayment in reconciliation; never foreclose first.
+    if (options.beforeProviderSubmission) {
+      try {
+        await options.beforeProviderSubmission();
+      } catch {
+        payment.status = 'PROCESSING';
+        payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+        await payment.save();
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
     }
 
     let repaymentResult: any = null;

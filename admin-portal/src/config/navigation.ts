@@ -15,6 +15,7 @@ import {
   ReceiptText,
   WalletCards,
   ArrowLeftRight,
+  Handshake,
 } from "lucide-react";
 import type { Permission } from "@/types/auth";
 
@@ -64,6 +65,12 @@ export const navigationGroups: NavigationGroup[] = [
         icon: ArrowLeftRight,
         permission: "FINANCIAL_DATA_READ",
         titleKey: "items.investorExits",
+      },
+      {
+        href: "/investor-settlements",
+        icon: Handshake,
+        permission: "FINANCIAL_DATA_READ",
+        titleKey: "items.investorSettlements",
       },
       {
         href: "/contracts",

@@ -253,12 +253,17 @@ export const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
+    width: '100%',
+    paddingHorizontal: 12,
   },
   investButtonText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
     letterSpacing: 0.4,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   cardActionButton: {
     height: 42,

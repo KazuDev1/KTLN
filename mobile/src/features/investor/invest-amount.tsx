@@ -213,10 +213,10 @@ export function InvestAmountScreen() {
   };
 
   const quickChips = [
-    { label: `+${formatVnd(unitStep * 5, locale)}`, action: () => handleAddQuick(unitStep * 5) },
-    { label: `+${formatVnd(unitStep * 10, locale)}`, action: () => handleAddQuick(unitStep * 10) },
-    { label: `+${formatVnd(unitStep * 20, locale)}`, action: () => handleAddQuick(unitStep * 20) },
-    { label: t('ui.investor.max'), action: handleSetMax },
+    { id: 'add-5-units', label: `+${formatVnd(unitStep * 5, locale)}`, action: () => handleAddQuick(unitStep * 5) },
+    { id: 'add-10-units', label: `+${formatVnd(unitStep * 10, locale)}`, action: () => handleAddQuick(unitStep * 10) },
+    { id: 'add-20-units', label: `+${formatVnd(unitStep * 20, locale)}`, action: () => handleAddQuick(unitStep * 20) },
+    { id: 'set-maximum', label: t('ui.investor.max'), action: handleSetMax, isMax: true },
   ];
 
   const handleContinue = () => {
@@ -400,7 +400,7 @@ export function InvestAmountScreen() {
             <View style={styles.quickRow}>
               {quickChips.map((chip) => (
                 <TouchableOpacity
-                  key={chip.label}
+                  key={chip.id}
                   activeOpacity={0.7}
                   onPress={chip.action}
                   style={[
@@ -413,8 +413,8 @@ export function InvestAmountScreen() {
                     style={[
                       styles.quickChipText,
                       {
-                        color: chip.label === 'Tối đa' ? theme.primary : theme.foreground,
-                        fontWeight: chip.label === 'Tối đa' ? '700' : '600',
+                        color: chip.isMax ? theme.primary : theme.foreground,
+                        fontWeight: chip.isMax ? '700' : '600',
                       },
                     ]}
                   >

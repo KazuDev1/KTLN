@@ -429,7 +429,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
         {/* Header: Tiêu đề to rõ + Mã/Ngày tạo + Status Badge */}
         <View style={styles.heroTopRow}>
           <View style={{ flex: 1, marginRight: 10 }}>
-            <AppText numberOfLines={1} style={[styles.heroTitle, { color: theme.foreground }]}>
+            <AppText numberOfLines={2} style={[styles.heroTitle, { color: theme.foreground }]}>
               {loan.purpose || loan.loanProductName || t('ui.loan.loanPurposeDefault')}
             </AppText>
             <AppText numberOfLines={1} style={[styles.heroSubTitle, { color: theme.mutedForeground }]}>
