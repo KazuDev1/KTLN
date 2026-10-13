@@ -15,6 +15,10 @@ import {
 } from './smart-ca.controller';
 import { SmartCaOAuthService } from './smart-ca-oauth.service';
 import { SmartCaAccountService } from './smart-ca-account.service';
+import {
+  AuditLog,
+  AuditLogSchema,
+} from '@infra/database/schemas/audit/audit-log.schema';
 
 @Module({
   controllers: [SmartCaController, SmartCaOAuthController],
@@ -24,6 +28,7 @@ import { SmartCaAccountService } from './smart-ca-account.service';
     MongooseModule.forFeature([
       { name: SmartCaConnection.name, schema: SmartCaConnectionSchema },
       { name: SmartCaOAuthState.name, schema: SmartCaOAuthStateSchema },
+      { name: AuditLog.name, schema: AuditLogSchema },
     ]),
   ],
   providers: [SmartCaAccountService, SmartCaOAuthService],

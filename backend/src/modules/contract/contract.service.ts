@@ -671,6 +671,15 @@ export class ContractService {
         { id: reservation.id, status: 'CREATED' },
         { $set: { completedAt: new Date(), failureCode: 'PROVIDER_CREATE_FAILED', status: 'FAILED' } },
       ).exec();
+      await this.auditLogs.create({
+        action: 'SMART_CA_TRANSACTION_FAILED',
+        actorUserId: userId,
+        correlationId: loan.id,
+        metadata: { failureCode: 'PROVIDER_CREATE_FAILED' },
+        result: 'FAILURE',
+        targetId: reservation.id,
+        targetType: 'SMART_CA_TRANSACTION',
+      });
       throw error;
     }
     const transaction = await this.smartCaTransactions
@@ -702,7 +711,7 @@ export class ContractService {
       throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
     }
     await this.auditLogs.create({
-      action: 'LOAN_APPLICATION_SMART_CA_TRANSACTION_CREATED',
+      action: 'SMART_CA_TRANSACTION_CREATED',
       actorUserId: userId,
       result: 'SUCCESS',
       targetId: contract.id,
@@ -1287,6 +1296,25 @@ export class ContractService {
     }
 
     const { signed, transitioned } = committed;
+    if (selectedSmartCaTransaction) {
+      await this.auditLogs.create({
+        action: 'SMART_CA_CONTRACT_ACTIVATED',
+        actorUserId: userId,
+        correlationId: loan.id,
+        metadata: {
+          contractHash: signed.documentHash,
+          providerTransactionId:
+            selectedSmartCaTransaction.providerTransactionId,
+          transactionId: selectedSmartCaTransaction.id,
+          verificationStatus:
+            selectedSmartCaTransaction.signedDocumentVerificationStatus,
+          version: signed.version,
+        },
+        result: 'SUCCESS',
+        targetId: signed.id,
+        targetType: 'CONTRACT',
+      });
+    }
     await this.auditLogs.create({
       action: 'LOAN_APPLICATION_CONSENT_SIGNED',
       actorUserId: userId,
@@ -2442,6 +2470,15 @@ export class ContractService {
         )
         .exec();
       transaction.status = 'EXPIRED';
+      await this.auditLogs.create({
+        action: 'SMART_CA_TRANSACTION_EXPIRED',
+        actorUserId: transaction.borrowerId,
+        correlationId: transaction.loanId,
+        metadata: { expirationSource: 'LOCAL_BUSINESS_TIMEOUT' },
+        result: 'FAILURE',
+        targetId: transaction.id,
+        targetType: 'SMART_CA_TRANSACTION',
+      });
     }
   }
 
@@ -2613,6 +2650,54 @@ export class ContractService {
         status: result.status,
       },
     });
+    if (evidence?.stored) {
+      const evidenceMetadata = {
+        documentHash: evidence.hash,
+        sizeBytes: evidence.sizeBytes,
+        source: evidence.source,
+        verificationStatus: 'STRUCTURALLY_VALID',
+      };
+      await this.auditLogs.create({
+        action: 'SMART_CA_DOCUMENT_VERIFIED',
+        actorUserId: transaction.borrowerId,
+        correlationId: transaction.loanId,
+        metadata: evidenceMetadata,
+        result: 'SUCCESS',
+        targetId: transaction.id,
+        targetType: 'SMART_CA_TRANSACTION',
+      });
+      await this.auditLogs.create({
+        action: 'SMART_CA_DOCUMENT_STORED',
+        actorUserId: transaction.borrowerId,
+        correlationId: transaction.loanId,
+        metadata: evidenceMetadata,
+        result: 'SUCCESS',
+        targetId: transaction.id,
+        targetType: 'SMART_CA_TRANSACTION',
+      });
+    }
+    const terminalAction =
+      result.status === 'EXPIRED'
+        ? 'SMART_CA_TRANSACTION_EXPIRED'
+        : result.status === 'CANCELLED'
+          ? 'SMART_CA_TRANSACTION_REJECTED'
+          : result.status === 'FAILED'
+            ? 'SMART_CA_TRANSACTION_FAILED'
+            : null;
+    if (terminalAction) {
+      await this.auditLogs.create({
+        action: terminalAction,
+        actorUserId: transaction.borrowerId,
+        correlationId: transaction.loanId,
+        metadata: {
+          providerStatus: result.providerStatus ?? null,
+          status: result.status,
+        },
+        result: 'FAILURE',
+        targetId: transaction.id,
+        targetType: 'SMART_CA_TRANSACTION',
+      });
+    }
     return updated;
   }
 
@@ -2744,6 +2829,15 @@ export class ContractService {
           },
         )
         .exec();
+      await this.auditLogs.create({
+        action: 'SMART_CA_DOCUMENT_VERIFICATION_FAILED',
+        actorUserId: transaction.borrowerId,
+        correlationId: transaction.loanId,
+        metadata: { failureCode: 'SIGNED_DOCUMENT_STORAGE_MISMATCH' },
+        result: 'FAILURE',
+        targetId: transaction.id,
+        targetType: 'SMART_CA_TRANSACTION',
+      });
       throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
     }
     const verifiedAt = new Date();

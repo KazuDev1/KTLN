@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { Model } from 'mongoose';
 import { ContractService } from './contract.service';
 import { SmartCaSigningTransaction } from './schemas/smart-ca-signing-transaction.schema';
+import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 
 @Injectable()
 export class SmartCaReconciliationWorkerService
@@ -23,6 +24,8 @@ export class SmartCaReconciliationWorkerService
     private readonly transactions: Model<SmartCaSigningTransaction>,
     private readonly contracts: ContractService,
     private readonly config: ConfigService,
+    @InjectModel(AuditLog.name)
+    private readonly auditLogs: Model<AuditLog>,
   ) {}
 
   onModuleInit() {
@@ -95,21 +98,37 @@ export class SmartCaReconciliationWorkerService
           );
         }
       }
-      await this.transactions
-        .updateMany(
-          {
-            expiresAt: { $lte: now },
-            status: 'PENDING_USER_CONFIRMATION',
-          },
-          {
-            $set: {
-              completedAt: now,
-              providerStatusDescription: 'LOCAL_TRANSACTION_TIMEOUT',
-              status: 'EXPIRED',
-            },
-          },
-        )
+      const expired = await this.transactions
+        .find({
+          expiresAt: { $lte: now },
+          status: 'PENDING_USER_CONFIRMATION',
+        })
+        .limit(100)
         .exec();
+      for (const transaction of expired) {
+        const result = await this.transactions
+          .updateOne(
+            { id: transaction.id, status: 'PENDING_USER_CONFIRMATION' },
+            {
+              $set: {
+                completedAt: now,
+                providerStatusDescription: 'LOCAL_TRANSACTION_TIMEOUT',
+                status: 'EXPIRED',
+              },
+            },
+          )
+          .exec();
+        if (result.modifiedCount !== 1) continue;
+        await this.auditLogs.create({
+          action: 'SMART_CA_TRANSACTION_EXPIRED',
+          actorUserId: transaction.borrowerId,
+          correlationId: transaction.loanId,
+          metadata: { expirationSource: 'RECONCILIATION_WORKER_TIMEOUT' },
+          result: 'FAILURE',
+          targetId: transaction.id,
+          targetType: 'SMART_CA_TRANSACTION',
+        });
+      }
     } finally {
       this.running = false;
     }

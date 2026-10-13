@@ -13,6 +13,7 @@ import {
 import { mapSmartCaProviderError } from '@integrations/smart-ca-response.mapper';
 import { SmartCaConnection } from './schemas/smart-ca-connection.schema';
 import { SmartCaOAuthState } from './schemas/smart-ca-oauth-state.schema';
+import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 
 interface SmartCaTokenResponse {
   access_token: string;
@@ -35,6 +36,8 @@ export class SmartCaOAuthService {
     private readonly connections: Model<SmartCaConnection>,
     @InjectModel(SmartCaOAuthState.name)
     private readonly oauthStates: Model<SmartCaOAuthState>,
+    @InjectModel(AuditLog.name)
+    private readonly auditLogs: Model<AuditLog>,
     private readonly config: ConfigService,
     private readonly http: SmartCaHttpClient,
   ) {}
@@ -118,8 +121,26 @@ export class SmartCaOAuthService {
         redirect_uri: this.required('integrations.smartCaOauthRedirectUri'),
       });
       await this.saveTokens(oauthState.userId, tokens, now);
+      await this.auditLogs.create({
+        action: 'SMART_CA_CONNECTED',
+        actorUserId: oauthState.userId,
+        correlationId: null,
+        metadata: { scope: tokens.scope ?? '' },
+        result: 'SUCCESS',
+        targetId: oauthState.userId,
+        targetType: 'SMART_CA_CONNECTION',
+      });
       return { connected: true };
     } catch (error) {
+      await this.auditLogs.create({
+        action: 'SMART_CA_CONNECTION_FAILED',
+        actorUserId: oauthState.userId,
+        correlationId: null,
+        metadata: { reasonCode: this.safeReasonCode(error) },
+        result: 'FAILURE',
+        targetId: oauthState.userId,
+        targetType: 'SMART_CA_CONNECTION',
+      });
       throw this.oauthError(error);
     }
   }
@@ -139,6 +160,15 @@ export class SmartCaOAuthService {
   async disconnect(userId: string) {
     await this.connections.deleteOne({ userId }).exec();
     await this.oauthStates.deleteMany({ userId, usedAt: null }).exec();
+    await this.auditLogs.create({
+      action: 'SMART_CA_DISCONNECTED',
+      actorUserId: userId,
+      correlationId: null,
+      metadata: null,
+      result: 'SUCCESS',
+      targetId: userId,
+      targetType: 'SMART_CA_CONNECTION',
+    });
     return { connected: false, status: 'NOT_CONNECTED' };
   }
 
@@ -249,7 +279,27 @@ export class SmartCaOAuthService {
   private requireReauthentication(userId: string) {
     return this.connections
       .updateOne({ userId }, { $set: { status: 'REAUTH_REQUIRED' } })
-      .exec();
+      .exec()
+      .then(async (result) => {
+        await this.auditLogs.create({
+          action: 'SMART_CA_REAUTH_REQUIRED',
+          actorUserId: userId,
+          correlationId: null,
+          metadata: null,
+          result: 'FAILURE',
+          targetId: userId,
+          targetType: 'SMART_CA_CONNECTION',
+        });
+        return result;
+      });
+  }
+
+  private safeReasonCode(error: unknown): string {
+    if (error instanceof SmartCaHttpError) {
+      return String(error.providerCode ?? error.kind).slice(0, 64);
+    }
+    if (error instanceof AppException) return String(error.code).slice(0, 64);
+    return 'SMART_CA_OAUTH_FAILED';
   }
 
   private oauthError(error: unknown): AppException {
