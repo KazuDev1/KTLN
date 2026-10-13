@@ -1,4 +1,12 @@
-import { Controller, Delete, Get, Post, Query, Res } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -8,6 +16,7 @@ import { P2pRole } from '@common/constants/role.constant';
 import { Public } from '@common/decorators/public.decorator';
 import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 import { SmartCaOAuthService } from './smart-ca-oauth.service';
+import { SmartCaAccountService } from './smart-ca-account.service';
 import {
   SmartCaOAuthCallbackDto,
   SmartCaOAuthLaunchDto,
@@ -17,7 +26,10 @@ import {
 @ApiTags('SmartCA')
 @Controller({ path: 'borrower/smart-ca', version: '1' })
 export class SmartCaController {
-  constructor(private readonly service: SmartCaOAuthService) {}
+  constructor(
+    private readonly service: SmartCaOAuthService,
+    private readonly account: SmartCaAccountService,
+  ) {}
 
   @Post('authorization')
   @Roles(P2pRole.BORROWER)
@@ -41,6 +53,27 @@ export class SmartCaController {
   @Roles(P2pRole.BORROWER)
   disconnect(@CurrentUser() user: AuthenticatedUser) {
     return this.service.disconnect(user.id);
+  }
+
+  @Get('userinfo')
+  @Roles(P2pRole.BORROWER)
+  userinfo(@CurrentUser() user: AuthenticatedUser) {
+    return this.account.getUserInfo(user.id);
+  }
+
+  @Get('credentials')
+  @Roles(P2pRole.BORROWER)
+  credentials(@CurrentUser() user: AuthenticatedUser) {
+    return this.account.listValidCredentials(user.id);
+  }
+
+  @Get('credentials/:credentialId')
+  @Roles(P2pRole.BORROWER)
+  credential(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('credentialId') credentialId: string,
+  ) {
+    return this.account.getPublicCredentialInfo(user.id, credentialId);
   }
 }
 

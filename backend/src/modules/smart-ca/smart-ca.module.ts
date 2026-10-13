@@ -14,10 +14,11 @@ import {
   SmartCaOAuthController,
 } from './smart-ca.controller';
 import { SmartCaOAuthService } from './smart-ca-oauth.service';
+import { SmartCaAccountService } from './smart-ca-account.service';
 
 @Module({
   controllers: [SmartCaController, SmartCaOAuthController],
-  exports: [SmartCaOAuthService],
+  exports: [SmartCaAccountService, SmartCaOAuthService],
   imports: [
     IntegrationsModule.register(),
     MongooseModule.forFeature([
@@ -25,6 +26,6 @@ import { SmartCaOAuthService } from './smart-ca-oauth.service';
       { name: SmartCaOAuthState.name, schema: SmartCaOAuthStateSchema },
     ]),
   ],
-  providers: [SmartCaOAuthService],
+  providers: [SmartCaAccountService, SmartCaOAuthService],
 })
 export class SmartCaModule {}
