@@ -290,6 +290,49 @@ export class ObjectStorageService implements OnModuleInit {
     };
   }
 
+  async uploadSmartCaSignedContract(input: {
+    body: Buffer;
+    contractId: string;
+    documentHash: string;
+    loanId: string;
+    objectKey: string;
+    providerTransactionId: string;
+    version: number;
+  }): Promise<{ contentType: string; fileSize: number; objectKey: string }> {
+    if (!input.body.length || input.body.length > 15 * 1024 * 1024) {
+      throw new AppException(ErrorCode.SIGNATURE_UPLOAD_FAILED);
+    }
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Body: input.body,
+          Bucket: this.contractBucket,
+          ContentLength: input.body.length,
+          ContentType: 'application/pdf',
+          Key: input.objectKey,
+          Metadata: {
+            contractid: input.contractId,
+            documenthash: input.documentHash,
+            loanid: input.loanId,
+            providertransactionid: input.providerTransactionId,
+            version: String(input.version),
+          },
+        }),
+      );
+      return {
+        contentType: 'application/pdf',
+        fileSize: input.body.length,
+        objectKey: input.objectKey,
+      };
+    } catch (error) {
+      this.logger.error(
+        `[MinIO/S3 Storage] Failed to upload SmartCA signed contract (Bucket: ${this.contractBucket}, Key: ${input.objectKey}):`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new AppException(ErrorCode.SIGNATURE_UPLOAD_FAILED);
+    }
+  }
+
   async readLoanContractSignature(
     objectKey: string,
   ): Promise<{ body: Uint8Array; contentType: string }> {

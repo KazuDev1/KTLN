@@ -46,12 +46,27 @@ export class SmartCaReconciliationWorkerService
       const now = new Date();
       const candidates = await this.transactions
         .find({
-          expiresAt: { $gt: now },
           provider: 'VNPT_SMART_CA',
-          status: 'PENDING_USER_CONFIRMATION',
-          $or: [
-            { lastPolledAt: null },
-            { lastPolledAt: { $lte: new Date(now.getTime() - 5_000) } },
+          $and: [
+            {
+              $or: [
+                {
+                  expiresAt: { $gt: now },
+                  status: 'PENDING_USER_CONFIRMATION',
+                },
+                {
+                  reconciliationStatus: 'REQUIRED',
+                  signedDocumentObjectKey: null,
+                  status: 'SIGNED',
+                },
+              ],
+            },
+            {
+              $or: [
+                { lastPolledAt: null },
+                { lastPolledAt: { $lte: new Date(now.getTime() - 5_000) } },
+              ],
+            },
           ],
         })
         .sort({ lastPolledAt: 1, createdAt: 1 })

@@ -33,6 +33,7 @@ interface TransactionDocument {
 
 interface TransactionInfoContent {
   tranId?: string;
+  refTranId?: string;
   credentialId?: string;
   tranStatus?: number | string;
   tranStatusDesc?: string;
@@ -154,12 +155,14 @@ export class VnptSmartCaSigningProvider implements SmartCaSigningProvider {
             : Number(content.tranStatus) || null,
         providerStatusDescription: content.tranStatusDesc ?? null,
         providerTransactionId,
+        refTranId: content.refTranId ?? null,
         signatureValueReference:
           document?.url ??
           (status === 'SIGNED' ? `smartca:${providerTransactionId}` : null),
         signedAt: signedAt ?? (status === 'SIGNED' ? new Date() : null),
         signedDocumentBase64: document?.dataSigned ?? null,
         signedDocumentUrl: document?.url ?? null,
+        signedDocumentSignaturePresent: Boolean(document?.sig),
         status,
       };
     } catch (error) {

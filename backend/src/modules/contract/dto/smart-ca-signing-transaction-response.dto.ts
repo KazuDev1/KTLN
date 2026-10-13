@@ -19,6 +19,8 @@ export class SmartCaSigningTransactionResponseDto {
     ],
   })
   status!: string;
+  @ApiProperty({ enum: ['NOT_REQUIRED', 'REQUIRED', 'COMPLETED'] })
+  reconciliationStatus!: string;
   @ApiProperty() contractId!: string;
   @ApiProperty() contractVersion!: number;
   @ApiProperty() contractHash!: string;
@@ -28,6 +30,21 @@ export class SmartCaSigningTransactionResponseDto {
   @ApiProperty({ nullable: true }) credentialId!: string | null;
   @ApiProperty({ nullable: true }) providerStatus!: number | null;
   @ApiProperty({ nullable: true }) providerStatusDescription!: string | null;
+  @ApiProperty({
+    description: 'Safe metadata only; signed PDF content and private object key are never returned.',
+    type: Object,
+  })
+  signedDocumentEvidence!: {
+    failureCode: string | null;
+    hash: string | null;
+    sizeBytes: number | null;
+    source: 'DATA_SIGNED' | 'URL' | 'DETACHED_SIGNATURE' | null;
+    storageVerifiedAt: Date | null;
+    verificationStatus:
+      | 'NOT_VERIFIED'
+      | 'STRUCTURALLY_VALID'
+      | 'CRYPTOGRAPHICALLY_VERIFIED';
+  };
   @ApiProperty({ nullable: true,
     description: 'User-facing next action. No deeplink or secret is returned.',
   })

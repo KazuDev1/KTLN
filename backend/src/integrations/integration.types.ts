@@ -440,6 +440,8 @@ export interface SmartCaSigningTransactionResult {
   providerStatusDescription?: string | null;
   signedDocumentBase64?: string | null;
   signedDocumentUrl?: string | null;
+  signedDocumentSignaturePresent?: boolean;
+  refTranId?: string | null;
   signatureValueReference?: string | null;
   signedAt?: Date | null;
   status: SmartCaTransactionStatus;

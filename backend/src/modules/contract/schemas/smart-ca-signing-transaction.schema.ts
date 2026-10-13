@@ -88,6 +88,26 @@ export class SmartCaSigningTransaction extends PublicDocument {
   @Prop({ default: null, min: 0, type: Number })
   signedDocumentSizeBytes!: number | null;
 
+  @Prop({
+    default: null,
+    enum: ['DATA_SIGNED', 'URL', 'DETACHED_SIGNATURE'],
+    type: String,
+  })
+  signedDocumentSource!: 'DATA_SIGNED' | 'URL' | 'DETACHED_SIGNATURE' | null;
+
+  @Prop({
+    default: 'NOT_VERIFIED',
+    enum: ['NOT_VERIFIED', 'STRUCTURALLY_VALID', 'CRYPTOGRAPHICALLY_VERIFIED'],
+    type: String,
+  })
+  signedDocumentVerificationStatus!:
+    | 'NOT_VERIFIED'
+    | 'STRUCTURALLY_VALID'
+    | 'CRYPTOGRAPHICALLY_VERIFIED';
+
+  @Prop({ default: null, type: Date })
+  signedDocumentStorageVerifiedAt!: Date | null;
+
   @Prop({ default: null, type: String })
   failureCode!: string | null;
 

@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class SmartCaOAuthCallbackDto {
   @IsString()
@@ -10,6 +10,12 @@ export class SmartCaOAuthCallbackDto {
   @IsNotEmpty()
   @MaxLength(512)
   state!: string;
+
+  /** OAuth servers may echo the granted scopes on a successful callback. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  scope?: string;
 }
 
 export class SmartCaOAuthLaunchDto {

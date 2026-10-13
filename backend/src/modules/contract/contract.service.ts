@@ -120,6 +120,7 @@ const stableHash = (value: unknown) =>
  */
 const CONTRACT_TEMPLATE_VERSION = 2;
 const SMART_CA_MAX_PDF_BYTES = 10 * 1024 * 1024;
+const SMART_CA_MAX_SIGNED_PDF_BYTES = 15 * 1024 * 1024;
 
 const iso = (value: unknown): string | null => {
   if (!value) return null;
@@ -732,6 +733,7 @@ export class ContractService {
     this.assertSmartCaContractBinding(transaction, loan, contract);
     await this.expireSmartCaTransaction(transaction);
     const reconciled = await this.pollSmartCaTransaction(transaction);
+    await this.verifyStoredSmartCaDocument(reconciled);
     return this.toSmartCaTransactionResponse(reconciled);
   }
 
@@ -1155,6 +1157,7 @@ export class ContractService {
     let signatureHash: string | null = null;
     let smartCaTransactionId: string | null = null;
     let smartCaProviderTransactionId: string | null = null;
+    let selectedSmartCaTransaction: SmartCaSigningTransaction | null = null;
     let smartCaCertificateStatus:
       'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null = null;
 
@@ -1190,12 +1193,8 @@ export class ContractService {
         throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED);
       if (!transaction.providerTransactionId)
         throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
-      if (
-        transaction.provider === 'VNPT_SMART_CA' &&
-        !transaction.signedDocumentObjectKey
-      ) {
-        throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED);
-      }
+      this.assertSmartCaEvidencePolicy(transaction);
+      selectedSmartCaTransaction = transaction;
       smartCaTransactionId = transaction.id;
       smartCaProviderTransactionId = transaction.providerTransactionId;
       smartCaCertificateStatus = transaction.certificateStatus;
@@ -1233,6 +1232,26 @@ export class ContractService {
         )
         .exec();
       if (!signed) return null;
+      if (selectedSmartCaTransaction) {
+        await this.smartCaTransactions
+          .updateOne(
+            {
+              id: selectedSmartCaTransaction.id,
+              reconciliationStatus: { $ne: 'COMPLETED' },
+              status: 'SIGNED',
+            },
+            {
+              $set: {
+                completedAt:
+                  selectedSmartCaTransaction.completedAt ?? signedAt,
+                reconciliationStatus: 'COMPLETED',
+              },
+            },
+            { session },
+          )
+          .exec();
+        selectedSmartCaTransaction.reconciliationStatus = 'COMPLETED';
+      }
       await this.projectApplicationContract(loan, signed, session);
       const projection =
         await this.loanService.commitApplicationSubmissionAfterSignature(
@@ -2426,12 +2445,46 @@ export class ContractService {
     }
   }
 
+  private assertSmartCaEvidencePolicy(
+    transaction: SmartCaSigningTransaction,
+  ): void {
+    if (transaction.provider === 'VNPT_SMART_CA_MOCK') return;
+    const production =
+      this.config.get<string>('app.environment') === 'production' ||
+      this.config.get<string>('integrations.smartCaEnvironment') ===
+        'production';
+    const evidenceComplete =
+      transaction.providerStatus === 1 &&
+      transaction.providerStatusDescription?.toUpperCase() === 'SUCCESS' &&
+      transaction.certificateStatus === 'PROVIDER_ISSUED' &&
+      transaction.signedDocumentSource === 'DATA_SIGNED' &&
+      Boolean(transaction.signedDocumentObjectKey) &&
+      Boolean(transaction.signedDocumentHash) &&
+      Number(transaction.signedDocumentSizeBytes) > 0 &&
+      Boolean(transaction.signedDocumentStorageVerifiedAt) &&
+      !transaction.failureCode;
+    const verificationAccepted = production
+      ? transaction.signedDocumentVerificationStatus ===
+        'CRYPTOGRAPHICALLY_VERIFIED'
+      : ['STRUCTURALLY_VALID', 'CRYPTOGRAPHICALLY_VERIFIED'].includes(
+          transaction.signedDocumentVerificationStatus,
+        );
+    if (!evidenceComplete || !verificationAccepted) {
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED);
+    }
+  }
+
   private pollSmartCaTransaction(
     transaction: SmartCaSigningTransaction,
   ): Promise<SmartCaSigningTransaction> {
     if (
       transaction.provider !== 'VNPT_SMART_CA' ||
-      transaction.status !== 'PENDING_USER_CONFIRMATION' ||
+      !(
+        transaction.status === 'PENDING_USER_CONFIRMATION' ||
+        (transaction.status === 'SIGNED' &&
+          transaction.reconciliationStatus === 'REQUIRED' &&
+          !transaction.signedDocumentObjectKey)
+      ) ||
       !transaction.providerTransactionId
     ) {
       return Promise.resolve(transaction);
@@ -2488,6 +2541,13 @@ export class ContractService {
     if (result.providerTransactionId !== transaction.providerTransactionId) {
       throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
     }
+    if (result.refTranId && result.refTranId !== transaction.refTranId) {
+      throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
+    }
+    const evidence =
+      result.status === 'SIGNED'
+        ? await this.captureSmartCaSignedDocument(transaction, result)
+        : null;
     const terminal = ['SIGNED', 'FAILED', 'CANCELLED', 'EXPIRED'].includes(
       result.status,
     );
@@ -2497,7 +2557,7 @@ export class ContractService {
           id: transaction.id,
           providerTransactionId: transaction.providerTransactionId,
           refTranId: transaction.refTranId,
-          status: 'PENDING_USER_CONFIRMATION',
+          status: transaction.status,
         },
         {
           $inc: { pollAttempts: 1 },
@@ -2516,7 +2576,16 @@ export class ContractService {
             reconciliationRequiredAt:
               result.status === 'SIGNED' ? polledAt : null,
             reconciliationStatus:
-              result.status === 'SIGNED' ? 'REQUIRED' : 'NOT_REQUIRED',
+              evidence?.stored ? 'REQUIRED' : result.status === 'SIGNED' ? 'REQUIRED' : 'NOT_REQUIRED',
+            signedDocumentHash: evidence?.hash ?? null,
+            signedDocumentObjectKey: evidence?.objectKey ?? null,
+            signedDocumentSizeBytes: evidence?.sizeBytes ?? null,
+            signedDocumentSource: evidence?.source ?? null,
+            signedDocumentVerificationStatus:
+              evidence?.structurallyValid
+                ? 'STRUCTURALLY_VALID'
+                : 'NOT_VERIFIED',
+            failureCode: evidence?.failureCode ?? null,
             signatureValueReference:
               result.signatureValueReference ?? null,
             signedAt: result.signedAt ?? null,
@@ -2547,6 +2616,150 @@ export class ContractService {
     return updated;
   }
 
+  private async captureSmartCaSignedDocument(
+    transaction: SmartCaSigningTransaction,
+    result: import('@integrations/integration.types').SmartCaSigningTransactionResult,
+  ): Promise<{
+    failureCode: string | null;
+    hash: string | null;
+    objectKey: string | null;
+    sizeBytes: number | null;
+    source: 'DATA_SIGNED' | 'URL' | 'DETACHED_SIGNATURE' | null;
+    stored: boolean;
+    structurallyValid: boolean;
+  }> {
+    if (!result.signedDocumentBase64) {
+      return {
+        failureCode: result.signedDocumentUrl
+          ? 'SIGNED_DOCUMENT_URL_UNSUPPORTED'
+          : result.signedDocumentSignaturePresent
+            ? 'DETACHED_SIGNATURE_UNSUPPORTED'
+            : 'SIGNED_DOCUMENT_MISSING',
+        hash: null,
+        objectKey: null,
+        sizeBytes: null,
+        source: result.signedDocumentUrl
+          ? 'URL'
+          : result.signedDocumentSignaturePresent
+            ? 'DETACHED_SIGNATURE'
+            : null,
+        stored: false,
+        structurallyValid: false,
+      };
+    }
+    const normalized = result.signedDocumentBase64.replace(/\s/g, '');
+    if (
+      !normalized ||
+      normalized.length > Math.ceil((SMART_CA_MAX_SIGNED_PDF_BYTES * 4) / 3) + 4 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)
+    ) {
+      throw new AppException(ErrorCode.SMART_CA_REQUEST_INVALID);
+    }
+    const pdf = Buffer.from(normalized, 'base64');
+    if (!pdf.length || pdf.length > SMART_CA_MAX_SIGNED_PDF_BYTES) {
+      throw new AppException(ErrorCode.SMART_CA_REQUEST_INVALID);
+    }
+    await this.assertStructurallySignedPdf(pdf);
+    const hash = createHash('sha256').update(pdf).digest('hex');
+    const objectKey = `loans/${transaction.loanId}/contracts/application/v${transaction.contractVersion}/smartca/${transaction.providerTransactionId}/${hash}.pdf`;
+    await this.storage.uploadSmartCaSignedContract({
+      body: pdf,
+      contractId: transaction.contractId,
+      documentHash: hash,
+      loanId: transaction.loanId,
+      objectKey,
+      providerTransactionId: transaction.providerTransactionId!,
+      version: transaction.contractVersion,
+    });
+    return {
+      failureCode: null,
+      hash,
+      objectKey,
+      sizeBytes: pdf.length,
+      source: 'DATA_SIGNED',
+      stored: true,
+      structurallyValid: true,
+    };
+  }
+
+  private async assertStructurallySignedPdf(pdf: Buffer): Promise<void> {
+    if (!pdf.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      throw new AppException(ErrorCode.SMART_CA_REQUEST_INVALID);
+    }
+    const serialized = pdf.toString('latin1');
+    if (
+      !serialized.includes('/ByteRange') ||
+      !serialized.includes('/Contents') ||
+      !serialized.includes('%%EOF')
+    ) {
+      throw new AppException(ErrorCode.SMART_CA_REQUEST_INVALID);
+    }
+    try {
+      const { getDocument } = require('pdfjs-dist/legacy/build/pdf.js') as {
+        getDocument: (input: Record<string, unknown>) => {
+          promise: Promise<{ destroy: () => Promise<void>; numPages: number }>;
+        };
+      };
+      const document = await getDocument({
+        data: new Uint8Array(pdf),
+        disableWorker: true,
+      }).promise;
+      if (document.numPages < 1) throw new Error('PDF has no pages');
+      await document.destroy();
+    } catch {
+      throw new AppException(ErrorCode.SMART_CA_REQUEST_INVALID);
+    }
+  }
+
+  private async verifyStoredSmartCaDocument(
+    transaction: SmartCaSigningTransaction,
+  ): Promise<void> {
+    if (
+      !transaction.signedDocumentObjectKey ||
+      !transaction.signedDocumentHash ||
+      transaction.signedDocumentSizeBytes === null ||
+      transaction.signedDocumentSizeBytes === undefined ||
+      transaction.signedDocumentStorageVerifiedAt
+    ) {
+      return;
+    }
+    const stored = await this.storage.readLoanContractObject(
+      transaction.signedDocumentObjectKey,
+    );
+    const body = Buffer.from(stored.body);
+    const hash = createHash('sha256').update(body).digest('hex');
+    if (
+      stored.contentType !== 'application/pdf' ||
+      body.length !== transaction.signedDocumentSizeBytes ||
+      hash !== transaction.signedDocumentHash
+    ) {
+      await this.smartCaTransactions
+        .updateOne(
+          { id: transaction.id },
+          {
+            $set: {
+              failureCode: 'SIGNED_DOCUMENT_STORAGE_MISMATCH',
+              signedDocumentVerificationStatus: 'NOT_VERIFIED',
+            },
+          },
+        )
+        .exec();
+      throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
+    }
+    const verifiedAt = new Date();
+    await this.smartCaTransactions
+      .updateOne(
+        {
+          id: transaction.id,
+          signedDocumentHash: transaction.signedDocumentHash,
+          signedDocumentStorageVerifiedAt: null,
+        },
+        { $set: { signedDocumentStorageVerifiedAt: verifiedAt } },
+      )
+      .exec();
+    transaction.signedDocumentStorageVerifiedAt = verifiedAt;
+  }
+
   private toSmartCaTransactionResponse(transaction: SmartCaSigningTransaction) {
     return {
       transactionId: transaction.id,
@@ -2554,10 +2767,21 @@ export class ContractService {
       provider: transaction.provider,
       environment: transaction.environment,
       status: transaction.status,
+      reconciliationStatus: transaction.reconciliationStatus,
       refTranId: transaction.refTranId,
       credentialId: transaction.credentialId ?? null,
       providerStatus: transaction.providerStatus ?? null,
       providerStatusDescription: transaction.providerStatusDescription ?? null,
+      signedDocumentEvidence: {
+        failureCode: transaction.failureCode ?? null,
+        hash: transaction.signedDocumentHash ?? null,
+        sizeBytes: transaction.signedDocumentSizeBytes ?? null,
+        source: transaction.signedDocumentSource ?? null,
+        verificationStatus:
+          transaction.signedDocumentVerificationStatus ?? 'NOT_VERIFIED',
+        storageVerifiedAt:
+          transaction.signedDocumentStorageVerifiedAt ?? null,
+      },
       guidance:
         transaction.status === 'PENDING_USER_CONFIRMATION'
           ? 'Mở ứng dụng VNPT SmartCA hoặc thông báo SmartCA để xác nhận ký.'

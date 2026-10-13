@@ -167,6 +167,7 @@ export type ApiSmartCaSigningTransaction = {
   provider: 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';
   environment: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
   status: 'CREATED' | 'PENDING_USER_CONFIRMATION' | 'SIGNED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
+  reconciliationStatus: 'NOT_REQUIRED' | 'REQUIRED' | 'COMPLETED';
   contractId: string;
   contractVersion: number;
   contractHash: string;
@@ -176,6 +177,14 @@ export type ApiSmartCaSigningTransaction = {
   providerStatus: number | null;
   providerStatusDescription: string | null;
   guidance: string | null;
+  signedDocumentEvidence: {
+    failureCode: string | null;
+    hash: string | null;
+    sizeBytes: number | null;
+    source: 'DATA_SIGNED' | 'URL' | 'DETACHED_SIGNATURE' | null;
+    storageVerifiedAt: string | null;
+    verificationStatus: 'NOT_VERIFIED' | 'STRUCTURALLY_VALID' | 'CRYPTOGRAPHICALLY_VERIFIED';
+  };
   certificateEnvironment: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
   certificateStatus: 'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null;
 };
