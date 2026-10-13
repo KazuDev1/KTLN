@@ -13,6 +13,7 @@ import { SignLoanApplicationContractDto } from './dto/sign-loan-application-cont
 import { CreateSmartCaSigningTransactionDto } from './dto/create-smart-ca-signing-transaction.dto';
 import { SignFundedContractDto } from './dto/sign-funded-contract.dto';
 import { SmartCaSigningTransactionResponseDto } from './dto/smart-ca-signing-transaction-response.dto';
+import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 
 @ApiBearerAuth()
 @ApiTags('Contracts')
@@ -99,6 +100,12 @@ export class ContractController {
 
   @Get(':loanId/application-contract/smart-ca/transactions/:transactionId')
   @Roles(P2pRole.BORROWER)
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'smartca-transaction-poll',
+    limit: 30,
+    ttlSeconds: 60,
+  })
   getSmartCaSigningTransaction(
     @CurrentUser() user: AuthenticatedUser,
     @Param('loanId') loanId: string,

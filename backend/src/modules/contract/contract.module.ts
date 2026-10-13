@@ -34,6 +34,7 @@ import {
   LoanSupportingDocument,
   LoanSupportingDocumentSchema,
 } from '@modules/loan/schemas/loan-supporting-document.schema';
+import { SmartCaReconciliationWorkerService } from './smart-ca-reconciliation-worker.service';
 
 @Module({
   controllers: [
@@ -66,6 +67,6 @@ import {
       },
     ]),
   ],
-  providers: [ContractService],
+  providers: [ContractService, SmartCaReconciliationWorkerService],
 })
 export class ContractModule {}

@@ -133,6 +133,7 @@ const escapeRegex = (value: string): string =>
 @Injectable()
 export class ContractService {
   private readonly logger = new Logger(ContractService.name);
+  private readonly smartCaPolls = new Map<string, Promise<SmartCaSigningTransaction>>();
 
   constructor(
     @InjectModel(Contract.name) private readonly contracts: Model<Contract>,
@@ -730,7 +731,16 @@ export class ContractService {
     );
     this.assertSmartCaContractBinding(transaction, loan, contract);
     await this.expireSmartCaTransaction(transaction);
-    return this.toSmartCaTransactionResponse(transaction);
+    const reconciled = await this.pollSmartCaTransaction(transaction);
+    return this.toSmartCaTransactionResponse(reconciled);
+  }
+
+  async reconcileSmartCaTransaction(
+    userId: string,
+    loanId: string,
+    transactionId: string,
+  ) {
+    return this.getSmartCaSigningTransaction(userId, loanId, transactionId);
   }
 
   async confirmSmartCaSigningTransaction(
@@ -1180,6 +1190,12 @@ export class ContractService {
         throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED);
       if (!transaction.providerTransactionId)
         throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
+      if (
+        transaction.provider === 'VNPT_SMART_CA' &&
+        !transaction.signedDocumentObjectKey
+      ) {
+        throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED);
+      }
       smartCaTransactionId = transaction.id;
       smartCaProviderTransactionId = transaction.providerTransactionId;
       smartCaCertificateStatus = transaction.certificateStatus;
@@ -2408,6 +2424,127 @@ export class ContractService {
         .exec();
       transaction.status = 'EXPIRED';
     }
+  }
+
+  private pollSmartCaTransaction(
+    transaction: SmartCaSigningTransaction,
+  ): Promise<SmartCaSigningTransaction> {
+    if (
+      transaction.provider !== 'VNPT_SMART_CA' ||
+      transaction.status !== 'PENDING_USER_CONFIRMATION' ||
+      !transaction.providerTransactionId
+    ) {
+      return Promise.resolve(transaction);
+    }
+    const interval = Math.max(
+      1_000,
+      Number(this.config.get('integrations.smartCaPollingIntervalMs')) || 5_000,
+    );
+    if (
+      transaction.lastPolledAt &&
+      transaction.lastPolledAt.getTime() + interval > Date.now()
+    ) {
+      return Promise.resolve(transaction);
+    }
+    const active = this.smartCaPolls.get(transaction.id);
+    if (active) return active;
+    const operation = this.performSmartCaPoll(transaction).finally(() => {
+      if (this.smartCaPolls.get(transaction.id) === operation) {
+        this.smartCaPolls.delete(transaction.id);
+      }
+    });
+    this.smartCaPolls.set(transaction.id, operation);
+    return operation;
+  }
+
+  private async performSmartCaPoll(
+    transaction: SmartCaSigningTransaction,
+  ): Promise<SmartCaSigningTransaction> {
+    const polledAt = new Date();
+    const accessToken = await this.smartCaOAuth.getAccessToken(
+      transaction.borrowerId,
+    );
+    let result;
+    try {
+      result = await this.smartCaProvider.getSigningTransaction(
+        transaction.providerTransactionId!,
+        accessToken,
+      );
+    } catch (error) {
+      await this.smartCaTransactions
+        .updateOne(
+          {
+            id: transaction.id,
+            status: 'PENDING_USER_CONFIRMATION',
+          },
+          {
+            $inc: { pollAttempts: 1 },
+            $set: { lastPolledAt: polledAt },
+          },
+        )
+        .exec();
+      throw error;
+    }
+    if (result.providerTransactionId !== transaction.providerTransactionId) {
+      throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
+    }
+    const terminal = ['SIGNED', 'FAILED', 'CANCELLED', 'EXPIRED'].includes(
+      result.status,
+    );
+    const updated = await this.smartCaTransactions
+      .findOneAndUpdate(
+        {
+          id: transaction.id,
+          providerTransactionId: transaction.providerTransactionId,
+          refTranId: transaction.refTranId,
+          status: 'PENDING_USER_CONFIRMATION',
+        },
+        {
+          $inc: { pollAttempts: 1 },
+          $set: {
+            certificateEnvironment: result.certificateEnvironment,
+            certificateIssuer: result.certificateIssuer ?? null,
+            certificateSerial: result.certificateSerial ?? null,
+            certificateStatus: result.certificateStatus ?? null,
+            certificateSubject: result.certificateSubject ?? null,
+            completedAt: terminal ? polledAt : null,
+            credentialId: result.credentialId ?? transaction.credentialId,
+            lastPolledAt: polledAt,
+            providerStatus: result.providerStatus ?? null,
+            providerStatusDescription:
+              result.providerStatusDescription ?? null,
+            reconciliationRequiredAt:
+              result.status === 'SIGNED' ? polledAt : null,
+            reconciliationStatus:
+              result.status === 'SIGNED' ? 'REQUIRED' : 'NOT_REQUIRED',
+            signatureValueReference:
+              result.signatureValueReference ?? null,
+            signedAt: result.signedAt ?? null,
+            status: result.status,
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!updated) {
+      return (
+        (await this.smartCaTransactions.findOne({ id: transaction.id }).exec()) ??
+        transaction
+      );
+    }
+    await this.auditLogs.create({
+      action: 'SMART_CA_STATUS_RECONCILED',
+      actorUserId: transaction.borrowerId,
+      result: 'SUCCESS',
+      targetId: transaction.id,
+      targetType: 'SMART_CA_TRANSACTION',
+      correlationId: transaction.loanId,
+      metadata: {
+        providerStatus: result.providerStatus ?? null,
+        status: result.status,
+      },
+    });
+    return updated;
   }
 
   private toSmartCaTransactionResponse(transaction: SmartCaSigningTransaction) {
