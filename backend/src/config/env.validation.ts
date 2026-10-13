@@ -55,7 +55,14 @@ export interface EnvironmentVariables {
   SMART_CA_CLIENT_ID?: string;
   SMART_CA_CLIENT_SECRET?: string;
   SMART_CA_BASE_URL?: string;
-  SMART_CA_CALLBACK_URL?: string;
+  SMART_CA_AUTHORIZATION_URL?: string;
+  SMART_CA_TOKEN_URL?: string;
+  SMART_CA_RESOURCE_BASE_URL?: string;
+  SMART_CA_OAUTH_REDIRECT_URI?: string;
+  SMART_CA_NOTIFY_URL?: string;
+  SMART_CA_REQUEST_TIMEOUT_MS?: string;
+  SMART_CA_POLLING_INTERVAL_MS?: string;
+  SMART_CA_TRANSACTION_TIMEOUT_MS?: string;
 }
 
 const validNodeEnvironments = [
@@ -86,7 +93,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const fineractAuthMode =
     readOptionalString(config.FINERACT_AUTH_MODE) ?? 'basic';
   const overdueChargeId = readOptionalString(config.FINERACT_OVERDUE_CHARGE_ID);
-  const loanRescheduleReasonId = readOptionalString(config.FINERACT_LOAN_RESCHEDULE_REASON_ID);
+  const loanRescheduleReasonId = readOptionalString(
+    config.FINERACT_LOAN_RESCHEDULE_REASON_ID,
+  );
   const settlementSavingsAccountId = readOptionalString(
     config.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
   );
@@ -161,7 +170,28 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const smartCaClientId = readOptionalString(config.SMART_CA_CLIENT_ID);
   const smartCaClientSecret = readOptionalString(config.SMART_CA_CLIENT_SECRET);
   const smartCaBaseUrl = readOptionalString(config.SMART_CA_BASE_URL);
-  const smartCaCallbackUrl = readOptionalString(config.SMART_CA_CALLBACK_URL);
+  const smartCaAuthorizationUrl =
+    readOptionalString(config.SMART_CA_AUTHORIZATION_URL) ??
+    (smartCaBaseUrl
+      ? `${smartCaBaseUrl.replace(/\/$/, '')}/auth/authorize`
+      : undefined);
+  const smartCaTokenUrl =
+    readOptionalString(config.SMART_CA_TOKEN_URL) ??
+    (smartCaBaseUrl
+      ? `${smartCaBaseUrl.replace(/\/$/, '')}/auth/token`
+      : undefined);
+  const smartCaResourceBaseUrl =
+    readOptionalString(config.SMART_CA_RESOURCE_BASE_URL) ?? smartCaBaseUrl;
+  const smartCaOauthRedirectUri = readOptionalString(
+    config.SMART_CA_OAUTH_REDIRECT_URI,
+  );
+  const smartCaNotifyUrl = readOptionalString(config.SMART_CA_NOTIFY_URL);
+  const smartCaRequestTimeoutMs =
+    readOptionalString(config.SMART_CA_REQUEST_TIMEOUT_MS) ?? '15000';
+  const smartCaPollingIntervalMs =
+    readOptionalString(config.SMART_CA_POLLING_INTERVAL_MS) ?? '5000';
+  const smartCaTransactionTimeoutMs =
+    readOptionalString(config.SMART_CA_TRANSACTION_TIMEOUT_MS) ?? '300000';
   const creditScoringProvider =
     readOptionalString(config.CREDIT_SCORING_PROVIDER) ??
     (creditScoringApiUrl ? 'http' : 'development');
@@ -202,7 +232,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     jwtSecret &&
     (jwtSecret.length < 32 || isKnownWeakSecret(jwtSecret))
   ) {
-    errors.push('JWT_SECRET must be a non-default value of at least 32 characters in production');
+    errors.push(
+      'JWT_SECRET must be a non-default value of at least 32 characters in production',
+    );
   }
 
   if (
@@ -214,10 +246,14 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   }
   if (authTestOtpEnabled === 'true') {
     if (isProductionLike) {
-      errors.push('AUTH_TEST_OTP_ENABLED must be disabled in staging and production');
+      errors.push(
+        'AUTH_TEST_OTP_ENABLED must be disabled in staging and production',
+      );
     }
     if (!authTestOtpValue || !/^\d{6}$/.test(authTestOtpValue)) {
-      errors.push('AUTH_TEST_OTP_VALUE must contain exactly 6 digits when AUTH_TEST_OTP_ENABLED=true');
+      errors.push(
+        'AUTH_TEST_OTP_VALUE must contain exactly 6 digits when AUTH_TEST_OTP_ENABLED=true',
+      );
     }
   } else if (authTestOtpValue !== undefined) {
     errors.push('AUTH_TEST_OTP_VALUE requires AUTH_TEST_OTP_ENABLED=true');
@@ -228,44 +264,81 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     testRegistrationOtpEnabled !== 'true' &&
     testRegistrationOtpEnabled !== 'false'
   ) {
-    errors.push('ENABLE_TEST_REGISTRATION_OTP must be either "true" or "false"');
+    errors.push(
+      'ENABLE_TEST_REGISTRATION_OTP must be either "true" or "false"',
+    );
   }
   if (testRegistrationOtpEnabled === 'true') {
     if (!testRegistrationOtp || !/^\d{6}$/.test(testRegistrationOtp)) {
-      errors.push('TEST_REGISTRATION_OTP must contain exactly 6 digits when ENABLE_TEST_REGISTRATION_OTP=true');
+      errors.push(
+        'TEST_REGISTRATION_OTP must contain exactly 6 digits when ENABLE_TEST_REGISTRATION_OTP=true',
+      );
     }
   } else if (testRegistrationOtp) {
-    errors.push('TEST_REGISTRATION_OTP requires ENABLE_TEST_REGISTRATION_OTP=true');
+    errors.push(
+      'TEST_REGISTRATION_OTP requires ENABLE_TEST_REGISTRATION_OTP=true',
+    );
   }
 
-  if (staffRefreshCookieSameSite !== undefined && !['lax', 'strict', 'none'].includes(staffRefreshCookieSameSite)) {
-    errors.push('AUTH_STAFF_REFRESH_COOKIE_SAME_SITE must be lax, strict or none');
+  if (
+    staffRefreshCookieSameSite !== undefined &&
+    !['lax', 'strict', 'none'].includes(staffRefreshCookieSameSite)
+  ) {
+    errors.push(
+      'AUTH_STAFF_REFRESH_COOKIE_SAME_SITE must be lax, strict or none',
+    );
   }
-  if (staffRefreshCookieName !== undefined && !/^[A-Za-z0-9_-]+$/.test(staffRefreshCookieName)) {
+  if (
+    staffRefreshCookieName !== undefined &&
+    !/^[A-Za-z0-9_-]+$/.test(staffRefreshCookieName)
+  ) {
     errors.push('AUTH_STAFF_REFRESH_COOKIE_NAME contains invalid characters');
   }
-  if (staffRefreshCookieDomain !== undefined && /[\s/]/.test(staffRefreshCookieDomain)) {
+  if (
+    staffRefreshCookieDomain !== undefined &&
+    /[\s/]/.test(staffRefreshCookieDomain)
+  ) {
     errors.push('AUTH_STAFF_REFRESH_COOKIE_DOMAIN is invalid');
   }
 
   if (isProductionLike) {
-    if (!corsOrigin || corsOrigin.split(',').some((origin) => origin.trim() === '*')) {
-      errors.push('CORS_ORIGIN must contain explicit allowed origins in staging and production');
-    } else if (corsOrigin.split(',').some((origin) => !/^https:\/\//.test(origin.trim()))) {
-      errors.push('CORS_ORIGIN must use HTTPS origins in staging and production');
+    if (
+      !corsOrigin ||
+      corsOrigin.split(',').some((origin) => origin.trim() === '*')
+    ) {
+      errors.push(
+        'CORS_ORIGIN must contain explicit allowed origins in staging and production',
+      );
+    } else if (
+      corsOrigin.split(',').some((origin) => !/^https:\/\//.test(origin.trim()))
+    ) {
+      errors.push(
+        'CORS_ORIGIN must use HTTPS origins in staging and production',
+      );
     }
     if (nodeEnv === 'production' && swaggerEnabled !== 'false') {
       errors.push('SWAGGER_ENABLED must be false in production');
     }
     if (!passwordResetOtpDeliveryUrl || !passwordResetOtpDeliveryApiKey) {
-      errors.push('PASSWORD_RESET_OTP_DELIVERY_URL and PASSWORD_RESET_OTP_DELIVERY_API_KEY are required in staging and production');
+      errors.push(
+        'PASSWORD_RESET_OTP_DELIVERY_URL and PASSWORD_RESET_OTP_DELIVERY_API_KEY are required in staging and production',
+      );
     }
   }
-  if (passwordResetOtpDeliveryUrl !== undefined && !/^https?:\/\//.test(passwordResetOtpDeliveryUrl)) {
+  if (
+    passwordResetOtpDeliveryUrl !== undefined &&
+    !/^https?:\/\//.test(passwordResetOtpDeliveryUrl)
+  ) {
     errors.push('PASSWORD_RESET_OTP_DELIVERY_URL must be an HTTP(S) URL');
   }
-  if (isProductionLike && passwordResetOtpDeliveryUrl && !/^https:\/\//.test(passwordResetOtpDeliveryUrl)) {
-    errors.push('PASSWORD_RESET_OTP_DELIVERY_URL must use HTTPS in staging and production');
+  if (
+    isProductionLike &&
+    passwordResetOtpDeliveryUrl &&
+    !/^https:\/\//.test(passwordResetOtpDeliveryUrl)
+  ) {
+    errors.push(
+      'PASSWORD_RESET_OTP_DELIVERY_URL must use HTTPS in staging and production',
+    );
   }
 
   if (!smartOtpEncryptionKey) {
@@ -275,8 +348,14 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
       'SMART_OTP_ENCRYPTION_KEY must be a canonical base64-encoded 32-byte key',
     );
   }
-  if (nodeEnv === 'production' && smartOtpEncryptionKey && isWeakAesKey(smartOtpEncryptionKey)) {
-    errors.push('SMART_OTP_ENCRYPTION_KEY must not use a default or low-entropy value in production');
+  if (
+    nodeEnv === 'production' &&
+    smartOtpEncryptionKey &&
+    isWeakAesKey(smartOtpEncryptionKey)
+  ) {
+    errors.push(
+      'SMART_OTP_ENCRYPTION_KEY must not use a default or low-entropy value in production',
+    );
   }
 
   if (nodeEnv === 'production' && identityProvider !== 'keycloak') {
@@ -306,7 +385,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     );
   }
   if (fineractProvider === 'fineract' && !loanRescheduleReasonId) {
-    errors.push('FINERACT_LOAN_RESCHEDULE_REASON_ID is required when FINERACT_PROVIDER=fineract');
+    errors.push(
+      'FINERACT_LOAN_RESCHEDULE_REASON_ID is required when FINERACT_PROVIDER=fineract',
+    );
   }
   if (
     settlementSavingsAccountId !== undefined &&
@@ -348,10 +429,14 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     );
   }
   if (overdueChargeId && !/^\d+$/.test(overdueChargeId)) {
-    errors.push('FINERACT_OVERDUE_CHARGE_ID must be a numeric Fineract charge ID');
+    errors.push(
+      'FINERACT_OVERDUE_CHARGE_ID must be a numeric Fineract charge ID',
+    );
   }
   if (loanRescheduleReasonId && !/^\d+$/.test(loanRescheduleReasonId)) {
-    errors.push('FINERACT_LOAN_RESCHEDULE_REASON_ID must be a numeric Fineract code value ID');
+    errors.push(
+      'FINERACT_LOAN_RESCHEDULE_REASON_ID must be a numeric Fineract code value ID',
+    );
   }
   if (nodeEnv === 'production' && creditScoringProvider !== 'http') {
     errors.push('CREDIT_SCORING_PROVIDER must be http in production');
@@ -368,25 +453,49 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     errors.push('SMART_CA_PROVIDER must be vnpt in production');
   }
   if (nodeEnv === 'production' && smartCaEnvironment !== 'production') {
-    errors.push('SMART_CA_ENVIRONMENT must be production when NODE_ENV=production');
+    errors.push(
+      'SMART_CA_ENVIRONMENT must be production when NODE_ENV=production',
+    );
   }
   if (smartCaProvider === 'vnpt') {
-    if (!smartCaClientId || !smartCaClientSecret || !smartCaBaseUrl) {
+    if (
+      !smartCaClientId ||
+      !smartCaClientSecret ||
+      !smartCaAuthorizationUrl ||
+      !smartCaTokenUrl ||
+      !smartCaResourceBaseUrl ||
+      !smartCaOauthRedirectUri
+    ) {
       errors.push(
-        'SMART_CA_CLIENT_ID, SMART_CA_CLIENT_SECRET and SMART_CA_BASE_URL are required when SMART_CA_PROVIDER=vnpt',
+        'SMART_CA_CLIENT_ID, SMART_CA_CLIENT_SECRET, SmartCA service URLs and SMART_CA_OAUTH_REDIRECT_URI are required when SMART_CA_PROVIDER=vnpt',
       );
     }
-    if (smartCaBaseUrl && !/^https?:\/\//.test(smartCaBaseUrl)) {
-      errors.push('SMART_CA_BASE_URL must be an HTTP(S) URL');
+    const smartCaUrls = [
+      ['SMART_CA_AUTHORIZATION_URL', smartCaAuthorizationUrl],
+      ['SMART_CA_TOKEN_URL', smartCaTokenUrl],
+      ['SMART_CA_RESOURCE_BASE_URL', smartCaResourceBaseUrl],
+      ['SMART_CA_OAUTH_REDIRECT_URI', smartCaOauthRedirectUri],
+      ['SMART_CA_NOTIFY_URL', smartCaNotifyUrl],
+    ] as const;
+    for (const [name, value] of smartCaUrls) {
+      if (value && !/^https?:\/\//.test(value)) {
+        errors.push(`${name} must be an HTTP(S) URL`);
+      }
+      if (isProductionLike && value && !/^https:\/\//.test(value)) {
+        errors.push(`${name} must use HTTPS in staging and production`);
+      }
     }
-    if (smartCaCallbackUrl && !/^https?:\/\//.test(smartCaCallbackUrl)) {
-      errors.push('SMART_CA_CALLBACK_URL must be an HTTP(S) URL');
-    }
-    if (isProductionLike && smartCaBaseUrl && !/^https:\/\//.test(smartCaBaseUrl)) {
-      errors.push('SMART_CA_BASE_URL must use HTTPS in staging and production');
-    }
-    if (isProductionLike && smartCaCallbackUrl && !/^https:\/\//.test(smartCaCallbackUrl)) {
-      errors.push('SMART_CA_CALLBACK_URL must use HTTPS in staging and production');
+  }
+  for (const [name, value, minimum] of [
+    ['SMART_CA_REQUEST_TIMEOUT_MS', smartCaRequestTimeoutMs, 1000],
+    ['SMART_CA_POLLING_INTERVAL_MS', smartCaPollingIntervalMs, 1000],
+    ['SMART_CA_TRANSACTION_TIMEOUT_MS', smartCaTransactionTimeoutMs, 10000],
+  ] as const) {
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < minimum) {
+      errors.push(
+        `${name} must be an integer greater than or equal to ${minimum}`,
+      );
     }
   }
   if (
@@ -403,8 +512,14 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   if (nodeEnv === 'production' && !creditScoringInternalApiKey) {
     errors.push('CREDIT_SCORING_INTERNAL_API_KEY is required in production');
   }
-  if (isProductionLike && creditScoringApiUrl && !/^https:\/\//.test(creditScoringApiUrl)) {
-    errors.push('CREDIT_SCORING_API_URL must use HTTPS in staging and production');
+  if (
+    isProductionLike &&
+    creditScoringApiUrl &&
+    !/^https:\/\//.test(creditScoringApiUrl)
+  ) {
+    errors.push(
+      'CREDIT_SCORING_API_URL must use HTTPS in staging and production',
+    );
   }
   if (
     creditScoringApiTimeoutMs !== undefined &&
@@ -509,15 +624,14 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SWAGGER_PATH: swaggerPath,
     IDENTITY_PROVIDER: identityProvider,
     FINERACT_PROVIDER: fineractProvider,
-    FINERACT_AUTH_MODE: fineractAuthMode as EnvironmentVariables['FINERACT_AUTH_MODE'],
+    FINERACT_AUTH_MODE:
+      fineractAuthMode as EnvironmentVariables['FINERACT_AUTH_MODE'],
     FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID: settlementSavingsAccountId,
     FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID:
       platformRevenueSavingsAccountId,
     FINERACT_SETTLEMENT_CLIENT_ID: settlementClientId,
     DEV_DEFAULT_SAVINGS_BALANCE: devDefaultSavingsBalance,
-    FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(
-      platformFeeChargeId,
-    ),
+    FINERACT_PLATFORM_FEE_CHARGE_ID: readOptionalString(platformFeeChargeId),
     FINERACT_OVERDUE_CHARGE_ID: overdueChargeId,
     FINERACT_LOAN_RESCHEDULE_REASON_ID: loanRescheduleReasonId,
     FINERACT_PLATFORM_FEE_RATE: readOptionalString(
@@ -560,7 +674,14 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SMART_CA_CLIENT_ID: smartCaClientId,
     SMART_CA_CLIENT_SECRET: smartCaClientSecret,
     SMART_CA_BASE_URL: smartCaBaseUrl,
-    SMART_CA_CALLBACK_URL: smartCaCallbackUrl,
+    SMART_CA_AUTHORIZATION_URL: smartCaAuthorizationUrl,
+    SMART_CA_TOKEN_URL: smartCaTokenUrl,
+    SMART_CA_RESOURCE_BASE_URL: smartCaResourceBaseUrl,
+    SMART_CA_OAUTH_REDIRECT_URI: smartCaOauthRedirectUri,
+    SMART_CA_NOTIFY_URL: smartCaNotifyUrl,
+    SMART_CA_REQUEST_TIMEOUT_MS: smartCaRequestTimeoutMs,
+    SMART_CA_POLLING_INTERVAL_MS: smartCaPollingIntervalMs,
+    SMART_CA_TRANSACTION_TIMEOUT_MS: smartCaTransactionTimeoutMs,
   };
 }
 
