@@ -70,7 +70,7 @@ API: authenticated borrower 0900000001; all 20 submission/approval/disbursement/
 
 Separate pre-existing benchmark results: 6 PASS / 11 FAIL / 2 BLOCKED / 1 UNVERIFIED before the TC02 repair. They include principal-first allocation mismatches, post-default accrual discrepancies, extension-flow gaps and notification checks. The overdue calculator and business formulas were not modified. The aggregate seed command exited 1 after creating all 20 fixtures; the development watcher restarted during seeding. A completely clean aggregate seed run is not claimed. The independent API verification after TC02 repair passed.
 
-Evidence: loan-history-api-verification.json and backend/scripts/overdue-test-scenarios.json. Re-run API verification with node backend/scripts/verify-loan-history.cjs from the backend directory using node scripts/verify-loan-history.cjs. Stop the entire Nest watch process before future seeds; stop only the child server is insufficient.
+Evidence: backend/scripts/overdue-test-scenarios.json. The one-off API verification JSON was removed from version control; reproduce it with node scripts/verify-loan-history.cjs from the backend directory. Stop the entire Nest watch process before future seeds; stop only the child server is insufficient.
 
 ## FINAL VERDICT
 

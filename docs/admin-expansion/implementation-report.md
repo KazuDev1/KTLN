@@ -85,7 +85,7 @@ Mở rộng: `/borrowers/[id]`, `/investors/[id]`, `/loan-applications/[id]`, `/
 |---|---|
 | Backend `npm run typecheck` | PASS |
 | Backend `npm run build` | PASS |
-| Backend `npx jest --runInBand --silent --json --outputFile=../docs/admin-expansion/backend-tests.json` | 93 suites PASS; 859 tests PASS; 59 skipped; 0 failed |
+| Backend Jest full run | 93 suites PASS; 859 tests PASS; 59 skipped; 0 failed. Full JSON output omitted; totals are preserved here. |
 | `ADMIN_WORKSPACE_MONGO_TEST=1 npx jest src/modules/staff/expansion --runInBand --silent --json --outputFile=../docs/admin-expansion/workspace-tests.json` | 3 suites; 49 PASS, 0 skipped/failed. Có actual isolated MongoDB và actual controller/permission guards; test-principal middleware, provider stub; không phải real staff login/core connectivity |
 | Admin `npx tsc --noEmit` | PASS |
 | Admin `npm run build` | PASS, production routes compiled |
@@ -94,9 +94,9 @@ Mở rộng: `/borrowers/[id]`, `/investors/[id]`, `/loan-applications/[id]`, `/
 | Admin `npm run test:analytics` | 3 PASS |
 | Admin `npm run architecture:check` | PASS |
 | ESLint new Expansion/Analytics/diagnostic script | PASS, 0 errors/warnings |
-| ESLint affected Admin files | PASS, 0 errors/warnings (`impacted-admin-lint.json`) |
+| ESLint affected Admin files | PASS, 0 errors/warnings; full JSON output omitted |
 | ESLint broad affected backend files | FAIL do diagnostics còn tồn tại: http-adapters 139 errors/1 warning, integration.types 1 error, directory 80 errors/2 warnings, LoanService 1622 errors/49 warnings. Không báo lint toàn backend PASS |
-| HEAD comparison trên adapters/types/directory | Sau chỉnh formatting phần thêm mới, số lỗi adapters 139/types 1/directory 80 bằng HEAD. Artifact comparison trước sửa formatting giữ lịch sử 142/4; `adapter-lint.json` và impacted final có kết quả 139/1 |
+| HEAD comparison trên adapters/types/directory | Sau chỉnh formatting phần thêm mới, số lỗi adapters 139/types 1/directory 80 bằng HEAD. Artifact comparison trước sửa formatting giữ lịch sử 142/4; kết quả cuối 139/1 được ghi trong báo cáo, raw lint JSON omitted |
 | `git diff --check` | PASS; chỉ warning CRLF normalization, không whitespace errors |
 | `verify-admin-analytics.ts --output=../docs/admin-expansion/local-integrity.json` | REAL_MONGO_READ_PASS; counts/digests unchanged trong verifier; financial source LOCAL |
 | `verify-admin-workspace-environment.ts` | Mongo PASS; active ADMIN 1; EMPLOYEE 0; Fineract FAIL ECONNREFUSED; no writes |

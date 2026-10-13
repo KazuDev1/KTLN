@@ -137,7 +137,7 @@ Browser thật đã kiểm tra anonymous Dashboard → login, login desktop và 
 
 Mongo integration dùng database test mới tên riêng, được giữ nguyên sau chạy; không drop/reset/delete. HTTP test principals/provider stubs chỉ là bằng chứng tự động cho boundary/persistence/permissions, không phải REAL E2E authentication hoặc LIVE financial reconciliation.
 
-Evidence: `backend-jest.json`, `mongo-integration.json`, `admin-tests.log`, `real-api-gate-final.json`, build/typecheck logs, lint JSON và `existing-lint-comparison.json` trong thư mục báo cáo này.
+Evidence: số liệu Jest, safety và lint được tóm tắt trong bảng trên; các JSON log đầy đủ đã được loại khỏi repository. `mongo-integration.json`, `real-api-gate-final.json` và `existing-lint-comparison.json` vẫn được giữ lại.
 
 ## 8. One-shot manual acceptance
 

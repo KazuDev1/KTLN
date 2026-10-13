@@ -2,7 +2,7 @@
 
 ## 1. CURRENT TERMINOLOGY AUDIT
 
-Baseline: e1d00ca trên dev. Đã tìm các thuật ngữ yêu cầu trong backend schema/DTO/service, provider mappings, mobile/admin types và labels, contract template, tests/docs. Inventory gồm 4385 dòng baseline có match; phân loại A/B/C/D/F tại [terminology-audit.json](terminology-audit.json). Inventory tự động là chỉ mục rà soát, không phải chứng minh toàn bộ business logic.
+Baseline: e1d00ca trên dev. Đã tìm các thuật ngữ yêu cầu trong backend schema/DTO/service, provider mappings, mobile/admin types và labels, contract template, tests/docs. Inventory gồm 4385 dòng baseline có match; phân loại A/B/C/D/F. Inventory tự động là chỉ mục rà soát, không phải chứng minh toàn bộ business logic; bản JSON chi tiết đã được loại khỏi repository vì là đầu ra máy sinh.
 
 A: technical names đúng, bao gồm Fineract penalty bucket, creditScorePenalty, default configuration và Investor domain. B: alias legacy giữ tương thích. C: UI gọi lãi quá hạn là phí phạt. D: điều khoản overdue/early settlement chưa tách nghĩa rõ. E: hai vấn đề thực tế mô tả tại mục 14. F: test/docs wording, bao gồm tài liệu financial audit lịch sử giữ nguyên làm evidence; glossary hiện hành đã cập nhật.
 
@@ -70,7 +70,7 @@ Không destructive migration/reset hoặc đổi Mongo field/index. Tests đọc
 
 ## 13. TESTS
 
-Backend: focused 8 suites, 229/229 PASS trước khi thêm test tier invariance. Full regression 728/730 PASS, 77/79 suites PASS; includes new tier-invariance test. Hai fail có sẵn: eKYC liveness fixture gửi thiếu 3 ảnh; staff-financial DTO test mong accountNo không mask và thiếu phoneNumber. Bốn source/test files đó không có diff với baseline. Evidence: ../terminology-backend-regression.json.
+Backend: focused 8 suites, 229/229 PASS trước khi thêm test tier invariance. Full regression 728/730 PASS, 77/79 suites PASS; includes new tier-invariance test. Hai fail có sẵn: eKYC liveness fixture gửi thiếu 3 ảnh; staff-financial DTO test mong accountNo không mask và thiếu phoneNumber. Bốn source/test files đó không có diff với baseline. Kết quả tổng hợp được giữ trong báo cáo; JSON Jest đầy đủ đã được loại khỏi repository.
 
 Mobile: 17/17 PASS, gồm terminology, early settlement và investor exit. Admin: 10/10 PASS, cùng phạm vi tương ứng. TypeScript backend/mobile/admin PASS. Không chạy manual flow tạo khoản vay hoặc sửa dữ liệu test sạch.
 
@@ -123,7 +123,6 @@ Việc không phân loại được historical/partial-payment charges là giớ
 - backend/src/modules/payment/schemas/payment.schema.ts
 - backend/src/modules/system-settings/overdue-policy.types.ts
 - docs/loan-lifecycle/01-domain-and-terminology.md
-- docs/terminology-audit.json
 - docs/terminology-standard.md
 - docs/terminology-standardization-result.md
 - mobile/package.json
@@ -141,7 +140,6 @@ Việc không phân loại được historical/partial-payment charges là giớ
 - mobile/src/features/finance/utils/overdue.ts
 - mobile/src/i18n/locales/en.json
 - mobile/src/i18n/locales/vi.json
-- terminology-backend-regression.json
 
 Các reset/verify reports đã có trước task này vẫn được giữ tại local. Không commit/push các thay đổi của task terminology.
 
