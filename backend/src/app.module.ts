@@ -39,6 +39,7 @@ import { AuditLogModule } from '@modules/audit-log/audit-log.module';
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 import { AutoInvestModule } from '@modules/auto-invest/auto-invest.module';
+import { SmartCaModule } from '@modules/smart-ca/smart-ca.module';
 
 @Module({
   imports: [
@@ -86,6 +87,7 @@ import { AutoInvestModule } from '@modules/auto-invest/auto-invest.module';
     SystemSettingsModule,
     FinancialMovementModule,
     AutoInvestModule,
+    SmartCaModule,
   ],
   providers: [
     {
