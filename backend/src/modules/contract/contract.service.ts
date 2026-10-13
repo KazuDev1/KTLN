@@ -22,6 +22,8 @@ import { User } from '@modules/users/schemas/user.schema';
 import { LoanSupportingDocument } from '@modules/loan/schemas/loan-supporting-document.schema';
 import { Investment } from '@modules/investment/schemas/investment.schema';
 import { InvestorAcceptance } from '@modules/investment/schemas/investor-acceptance.schema';
+import { SmartCaAccountService } from '@modules/smart-ca/smart-ca-account.service';
+import { SmartCaOAuthService } from '@modules/smart-ca/smart-ca-oauth.service';
 
 import {
   renderLoanApplicationContractPdf,
@@ -117,6 +119,7 @@ const stableHash = (value: unknown) =>
  * regenerate as a new version instead of serving the outdated layout.
  */
 const CONTRACT_TEMPLATE_VERSION = 2;
+const SMART_CA_MAX_PDF_BYTES = 10 * 1024 * 1024;
 
 const iso = (value: unknown): string | null => {
   if (!value) return null;
@@ -148,6 +151,8 @@ export class ContractService {
     private readonly config: ConfigService,
     private readonly storage: ObjectStorageService,
     private readonly loanService: LoanService,
+    private readonly smartCaAccount: SmartCaAccountService,
+    private readonly smartCaOAuth: SmartCaOAuthService,
     @Optional()
     @InjectModel(Investment.name)
     private readonly investments?: Model<Investment>,
@@ -544,6 +549,7 @@ export class ContractService {
     userId: string,
     loanId: string,
     contractId: string,
+    credentialId?: string,
   ) {
     const loan = await this.findOwnedLoan(userId, loanId);
     if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
@@ -565,7 +571,7 @@ export class ContractService {
         contractId: contract.id,
         contractVersion: contract.version,
         loanId: loan.id,
-        status: 'PENDING_USER_CONFIRMATION',
+        status: { $in: ['CREATED', 'PENDING_USER_CONFIRMATION'] },
       })
       .sort({ createdAt: -1 })
       .exec();
@@ -573,36 +579,126 @@ export class ContractService {
       return this.toSmartCaTransactionResponse(existing);
     }
 
-    const providerTransaction =
-      await this.smartCaProvider.createSigningTransaction({
+    if (!contract.documentObjectKey || contract.documentMimeType !== 'application/pdf') {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+    const stored = await this.storage.readLoanContractObject(
+      contract.documentObjectKey,
+    );
+    const pdf = Buffer.from(stored.body);
+    if (!pdf.length || pdf.length > SMART_CA_MAX_PDF_BYTES) {
+      throw new AppException(ErrorCode.SMART_CA_REQUEST_INVALID);
+    }
+    if (sha256ContractPdf(pdf) !== contract.documentHash) {
+      throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
+    }
+
+    const isMock = this.smartCaProvider.name === 'VNPT_SMART_CA_MOCK';
+    const selectedCredential = isMock
+      ? null
+      : await this.smartCaAccount.selectCredential(userId, credentialId);
+    const accessToken = isMock
+      ? undefined
+      : await this.smartCaOAuth.getAccessToken(userId);
+    const refTranId = `loan-${randomUUID()}`;
+    const configuredTimeout = Number(
+      this.config.get('integrations.smartCaTransactionTimeoutMs'),
+    );
+    const reservationExpiresAt = new Date(
+      Date.now() +
+        (Number.isFinite(configuredTimeout) && configuredTimeout > 0
+          ? configuredTimeout
+          : 300_000),
+    );
+    let reservation: SmartCaSigningTransaction;
+    try {
+      reservation = await this.smartCaTransactions.create({
         action: 'LOAN_APPLICATION_SIGN',
+        borrowerId: userId,
+        certificateEnvironment: this.smartCaProvider.environment,
+        contractHash: contract.documentHash,
+        contractId: contract.id,
+        contractVersion: contract.version,
+        environment: this.smartCaProvider.environment,
+        expiresAt: reservationExpiresAt,
+        loanId: loan.id,
+        provider: this.smartCaProvider.name,
+        refTranId,
+        status: 'CREATED',
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        const concurrent = await this.smartCaTransactions
+          .findOne({
+            borrowerId: userId,
+            contractId: contract.id,
+            contractVersion: contract.version,
+            loanId: loan.id,
+            status: { $in: ['CREATED', 'PENDING_USER_CONFIRMATION'] },
+          })
+          .sort({ createdAt: -1 })
+          .exec();
+        if (concurrent) return this.toSmartCaTransactionResponse(concurrent);
+      }
+      throw error;
+    }
+
+    let providerTransaction;
+    try {
+      providerTransaction = await this.smartCaProvider.createSigningTransaction({
+        action: 'LOAN_APPLICATION_SIGN',
+        accessToken,
         borrowerId: userId,
         contractHash: contract.documentHash,
         contractId: contract.id,
         contractVersion: contract.version,
+        credentialId: selectedCredential?.credentialId,
+        description: `Ký hợp đồng đề nghị vay phiên bản ${contract.version}`,
+        documents: [
+          {
+            dataBase64: pdf.toString('base64'),
+            name: `loan-application-contract-v${contract.version}.pdf`,
+          },
+        ],
         loanId: loan.id,
+        notifyUrl: this.config.get<string>('integrations.smartCaNotifyUrl'),
+        refTranId,
       });
-    const transaction = await this.smartCaTransactions.create({
-      action: 'LOAN_APPLICATION_SIGN',
-      borrowerId: userId,
-      certificateEnvironment: providerTransaction.certificateEnvironment,
-      certificateIssuer: providerTransaction.certificateIssuer ?? null,
-      certificateSerial: providerTransaction.certificateSerial ?? null,
-      certificateStatus: providerTransaction.certificateStatus ?? null,
-      certificateSubject: providerTransaction.certificateSubject ?? null,
-      contractHash: contract.documentHash,
-      contractId: contract.id,
-      contractVersion: contract.version,
-      environment: providerTransaction.environment,
-      expiresAt: providerTransaction.expiresAt,
-      loanId: loan.id,
-      provider: providerTransaction.provider,
-      providerTransactionId: providerTransaction.providerTransactionId,
-      signatureValueReference:
-        providerTransaction.signatureValueReference ?? null,
-      signedAt: providerTransaction.signedAt ?? null,
-      status: providerTransaction.status,
-    });
+    } catch (error) {
+      await this.smartCaTransactions.updateOne(
+        { id: reservation.id, status: 'CREATED' },
+        { $set: { completedAt: new Date(), failureCode: 'PROVIDER_CREATE_FAILED', status: 'FAILED' } },
+      ).exec();
+      throw error;
+    }
+    const transaction = await this.smartCaTransactions
+      .findOneAndUpdate(
+        { id: reservation.id, status: 'CREATED' },
+        {
+          $set: {
+            certificateEnvironment: providerTransaction.certificateEnvironment,
+            certificateIssuer: providerTransaction.certificateIssuer ?? null,
+            certificateSerial: providerTransaction.certificateSerial ?? null,
+            certificateStatus: providerTransaction.certificateStatus ?? null,
+            certificateSubject: providerTransaction.certificateSubject ?? null,
+            credentialId: providerTransaction.credentialId ?? selectedCredential?.credentialId ?? null,
+            environment: providerTransaction.environment,
+            expiresAt: providerTransaction.expiresAt,
+            provider: providerTransaction.provider,
+            providerStatus: providerTransaction.providerStatus ?? null,
+            providerStatusDescription: providerTransaction.providerStatusDescription ?? null,
+            providerTransactionId: providerTransaction.providerTransactionId,
+            signatureValueReference: providerTransaction.signatureValueReference ?? null,
+            signedAt: providerTransaction.signedAt ?? null,
+            status: providerTransaction.status,
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!transaction) {
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
+    }
     await this.auditLogs.create({
       action: 'LOAN_APPLICATION_SMART_CA_TRANSACTION_CREATED',
       actorUserId: userId,
@@ -695,6 +791,9 @@ export class ContractService {
     if (transaction.status === 'CANCELLED')
       throw new AppException(ErrorCode.SMART_CA_TRANSACTION_CANCELLED);
     if (transaction.status !== 'PENDING_USER_CONFIRMATION') {
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
+    }
+    if (!transaction.providerTransactionId) {
       throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
     }
 
@@ -1079,6 +1178,8 @@ export class ContractService {
         throw new AppException(ErrorCode.SMART_CA_TRANSACTION_EXPIRED);
       if (transaction.status !== 'SIGNED')
         throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED);
+      if (!transaction.providerTransactionId)
+        throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
       smartCaTransactionId = transaction.id;
       smartCaProviderTransactionId = transaction.providerTransactionId;
       smartCaCertificateStatus = transaction.certificateStatus;
@@ -2312,10 +2413,18 @@ export class ContractService {
   private toSmartCaTransactionResponse(transaction: SmartCaSigningTransaction) {
     return {
       transactionId: transaction.id,
-      providerTransactionId: transaction.providerTransactionId,
+      providerTransactionId: transaction.providerTransactionId ?? null,
       provider: transaction.provider,
       environment: transaction.environment,
       status: transaction.status,
+      refTranId: transaction.refTranId,
+      credentialId: transaction.credentialId ?? null,
+      providerStatus: transaction.providerStatus ?? null,
+      providerStatusDescription: transaction.providerStatusDescription ?? null,
+      guidance:
+        transaction.status === 'PENDING_USER_CONFIRMATION'
+          ? 'Mở ứng dụng VNPT SmartCA hoặc thông báo SmartCA để xác nhận ký.'
+          : null,
       contractId: transaction.contractId,
       contractVersion: transaction.contractVersion,
       contractHash: transaction.contractHash,

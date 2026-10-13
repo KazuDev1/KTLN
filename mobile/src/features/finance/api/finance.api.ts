@@ -162,7 +162,8 @@ export type ApiLoanApplicationRecovery = {
 
 export type ApiSmartCaSigningTransaction = {
   transactionId: string;
-  providerTransactionId: string;
+  providerTransactionId: string | null;
+  refTranId: string;
   provider: 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';
   environment: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
   status: 'CREATED' | 'PENDING_USER_CONFIRMATION' | 'SIGNED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
@@ -171,6 +172,10 @@ export type ApiSmartCaSigningTransaction = {
   contractHash: string;
   expiresAt: string;
   signedAt: string | null;
+  credentialId: string | null;
+  providerStatus: number | null;
+  providerStatusDescription: string | null;
+  guidance: string | null;
   certificateEnvironment: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
   certificateStatus: 'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null;
 };
@@ -1111,8 +1116,8 @@ export const financeApi = {
   investorLoanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/application-contract/content`, {
     method: 'GET',
   }),
-  createSmartCaSigningTransaction: (loanId: string, contractId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {
-    body: JSON.stringify({ contractId }),
+  createSmartCaSigningTransaction: (loanId: string, contractId: string, credentialId?: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {
+    body: JSON.stringify({ contractId, credentialId }),
     method: 'POST',
   }),
   getSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`),

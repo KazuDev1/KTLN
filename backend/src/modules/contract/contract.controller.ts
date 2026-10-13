@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { isEntityIdentifier } from '@common/utils/id-generator';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { ContractService } from './contract.service';
@@ -12,6 +12,7 @@ import { P2pRole } from '@common/constants/role.constant';
 import { SignLoanApplicationContractDto } from './dto/sign-loan-application-contract.dto';
 import { CreateSmartCaSigningTransactionDto } from './dto/create-smart-ca-signing-transaction.dto';
 import { SignFundedContractDto } from './dto/sign-funded-contract.dto';
+import { SmartCaSigningTransactionResponseDto } from './dto/smart-ca-signing-transaction-response.dto';
 
 @ApiBearerAuth()
 @ApiTags('Contracts')
@@ -81,6 +82,7 @@ export class ContractController {
 
   @Post(':loanId/application-contract/smart-ca/transactions')
   @Roles(P2pRole.BORROWER)
+  @ApiCreatedResponse({ type: SmartCaSigningTransactionResponseDto })
   createSmartCaSigningTransaction(
     @CurrentUser() user: AuthenticatedUser,
     @Param('loanId') loanId: string,
@@ -91,6 +93,7 @@ export class ContractController {
       user.id,
       loanId,
       input.contractId,
+      input.credentialId,
     );
   }
 

@@ -29,6 +29,7 @@ import {
 import { Loan, LoanSchema } from '@modules/loan/schemas/loan.schema';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
 import { IntegrationsModule } from '@integrations/integrations.module';
+import { SmartCaModule } from '@modules/smart-ca/smart-ca.module';
 import {
   LoanSupportingDocument,
   LoanSupportingDocumentSchema,
@@ -46,6 +47,7 @@ import {
     LoanModule,
     EkycModule,
     IntegrationsModule.register(),
+    SmartCaModule,
     MongooseModule.forFeature([
       { name: Contract.name, schema: ContractSchema },
       { name: Investment.name, schema: InvestmentSchema },
