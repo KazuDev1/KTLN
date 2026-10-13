@@ -17,6 +17,10 @@ export interface LoanReviewQuery {
   page?: number;
   limit?: number;
   status?: string;
+  repaymentStatus?: string;
+  reviewReadyOnly?: string;
+  overdueOnly?: string;
+  fundingDeadlineDays?: string;
   reviewScope?: "ALL" | "NEEDS_REVIEW" | "AUTO" | "ASSISTED" | "MANUAL";
   search?: string;
   aiRiskLevel?: string;

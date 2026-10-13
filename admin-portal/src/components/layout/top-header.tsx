@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Bell, ChevronDown, LogOut, Menu, Search, ShieldCheck, User } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Search, ShieldCheck, User } from "lucide-react";
+import { NotificationBell } from '@/features/workspace/notification-bell';
 import { useAuth } from "@/features/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,9 +58,7 @@ export function TopHeader() {
           <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input className="pl-8" placeholder={t("header.searchPlaceholder")} />
         </div>
-        <Button aria-label={t("header.notifications")} size="icon" variant="ghost">
-          <Bell className="h-4 w-4" />
-        </Button>
+        <NotificationBell />
         <LanguageSwitcher compact />
         <ThemeToggle />
         <DropdownMenu>

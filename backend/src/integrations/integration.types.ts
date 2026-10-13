@@ -256,9 +256,13 @@ export interface FineractClientApi {
     clientId: string,
     productId: string,
   ): Promise<FineractSavingsAccount | null>;
-  listSavingsProducts(): Promise<FineractSavingsProduct[]>;
+  listSavingsProducts(options?: {
+    signal?: AbortSignal;
+  }): Promise<FineractSavingsProduct[]>;
   listSavingsAccounts(): Promise<FineractSavingsAccount[]>;
-  listLoanProducts(): Promise<FineractLoanProduct[]>;
+  listLoanProducts(options?: {
+    signal?: AbortSignal;
+  }): Promise<FineractLoanProduct[]>;
   listCharges(): Promise<FineractCharge[]>;
   createLoan(
     input: any,
@@ -279,7 +283,10 @@ export interface FineractClientApi {
     };
     repaymentSchedule?: FineractLoanSchedule;
   } | null>;
-  getLoan(loanId: string): Promise<{
+  getLoan(
+    loanId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{
     id: number;
     accountNo: string;
     status: any;
@@ -419,6 +426,21 @@ export interface SmartCaSigningTransactionResult {
 export interface SmartCaSigningProvider {
   readonly environment: SmartCaEnvironment;
   readonly name: SmartCaProviderName;
+  checkCertificate?(
+    userId: string,
+    requestId: string,
+  ): Promise<{
+    provider: SmartCaProviderName;
+    environment: SmartCaEnvironment;
+    available: boolean;
+    certificates: {
+      serialNumber: string;
+      validFrom: string | null;
+      validTo: string | null;
+    }[];
+    signingReadiness: string;
+    blocker: string;
+  }>;
   cancelSigningTransaction?(
     providerTransactionId: string,
   ): Promise<SmartCaSigningTransactionResult>;

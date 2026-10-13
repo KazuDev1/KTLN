@@ -1,4 +1,6 @@
 "use client";
+import { displayError } from "@/lib/display-error";
+import { displayText } from "@/lib/display-labels";
 import { createLatestRequest } from "@/lib/latest-request";
 import { formatDate } from "@/lib/business-format";
 import { formatMoney } from "@/lib/business-format";
@@ -40,7 +42,7 @@ function Evidence({ title, value }: { title: string; value: Record<string, unkno
           <div>Thời điểm: {formatDate(String(value.acceptedAt ?? ""))}</div>
           <div>Phiên bản điều khoản: {String(value.termsVersion ?? "—")}</div>
           <div>Phương thức: {String(value.securityMethod ?? "—")}</div>
-          <div className="break-all">Hash: {String(value.termsHash ?? "—")}</div>
+          <div className="break-all">Mã băm: {String(value.termsHash ?? "—")}</div>
         </dl>
       ) : <p className="text-xs text-muted-foreground">Chưa có xác nhận.</p>}
     </div>
@@ -70,7 +72,7 @@ export function InvestorExitsPage() {
       setItems(result);
       setSelectedId((current) => current && result.some((item) => item.id === current) ? current : result[0]?.id ?? "");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không tải được danh sách chuyển nhượng.");
+      setError(caught instanceof Error ? displayError(caught.message) : "Không tải được danh sách chuyển nhượng.");
     } finally {
       setLoading(false);
     }
@@ -85,7 +87,7 @@ export function InvestorExitsPage() {
       const response = await getStaffInvestorExitDetail(accessToken, id);
       if (isCurrent()) setDetail(response);
     } catch (caught) {
-      if (isCurrent()) setError(caught instanceof Error ? caught.message : 'Không tải được chi tiết.');
+      if (isCurrent()) setError(caught instanceof Error ? displayError(caught.message) : 'Không tải được chi tiết.');
     } finally { if (isCurrent()) setDetailLoading(false); }
   }, [accessToken]);
 
@@ -102,7 +104,7 @@ export function InvestorExitsPage() {
       await Promise.all([loadList(), loadDetail(selectedId)]);
       setReason("");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể tiếp tục đối soát transfer.");
+      setError(caught instanceof Error ? displayError(caught.message) : "Không thể tiếp tục đối soát chuyển nhượng.");
     } finally {
       mutationLock.current = false;
       setBusy(false);
@@ -116,12 +118,12 @@ export function InvestorExitsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Chuyển nhượng vị thế đầu tư</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Theo dõi listing, xác nhận hai bên và luồng tiền custody.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Theo dõi đề nghị chuyển nhượng, xác nhận hai bên và dòng tiền qua tài khoản lưu ký.</p>
         </div>
         <div className="flex items-center gap-2">
           <select value={status} onChange={(event) => setStatus(event.target.value)} className="h-9 rounded-md border border-border bg-card px-3 text-sm">
             <option value="">Tất cả trạng thái</option>
-            {["LISTED", "MATCHED", "PAYMENT_PENDING", "TRANSFER_PENDING", "COMPLETED", "CANCELLED", "EXPIRED", "FAILED"].map((item) => <option key={item}>{item}</option>)}
+            {["LISTED", "MATCHED", "PAYMENT_PENDING", "TRANSFER_PENDING", "COMPLETED", "CANCELLED", "EXPIRED", "FAILED"].map((item) => <option key={item} value={item}>{displayText(item)}</option>)}
           </select>
           <Button variant="outline" size="sm" onClick={() => void loadList()} disabled={loading}><RefreshCw className="size-4" />Tải lại</Button>
         </div>
@@ -139,13 +141,13 @@ export function InvestorExitsPage() {
               <button key={item.id} type="button" disabled={busy} onClick={() => { latestRequest.current.select(item.id); setDetail(null); setReason(""); setSelectedId(item.id); }} className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedId === item.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs">{item.id}</span>
-                  <Badge className={statusTone(item.status)}>{item.status}</Badge>
+                  <Badge className={statusTone(item.status)}>{displayText(item.status)}</Badge>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-sm">
                   <span>Khoản vay <span className="font-mono">{item.loanId}</span></span>
                   <span className="font-semibold">{formatMoney(item.transferPrice)}</span>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">Seller {item.sellerInvestorId} · Buyer {item.buyerInvestorId ?? "—"}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Bên bán {item.sellerInvestorId} · Buyer {item.buyerInvestorId ?? "—"}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Tạo lúc {formatDate(item.requestedAt)}</p>
               </button>
             ))}
@@ -160,23 +162,23 @@ export function InvestorExitsPage() {
                 <div className="rounded-md border border-border p-3 text-sm">
                   <p className="text-xs text-muted-foreground">Listing / khoản vay</p>
                   <p className="mt-1 break-all font-mono">{detail.request.id}</p>
-                  <p className="mt-1">Loan: <span className="font-mono">{detail.request.loanId}</span></p>
-                  <p>Investment: <span className="font-mono">{detail.request.investmentId}</span></p>
+                  <p className="mt-1">Khoản vay: <span className="font-mono">{detail.request.loanId}</span></p>
+                  <p>Khoản đầu tư: <span className="font-mono">{detail.request.investmentId}</span></p>
                 </div>
                 <div className="rounded-md border border-border p-3 text-sm">
                   <p className="text-xs text-muted-foreground">Giá và chủ sở hữu</p>
                   <p className="mt-1">Giá par: <strong>{formatMoney(detail.request.transferPrice)}</strong></p>
-                  <p>Dư nợ snapshot: {formatMoney(detail.request.eligiblePrincipal)}</p>
-                  <p>Seller: <span className="font-mono">{detail.request.sellerInvestorId}</span></p>
-                  <p>Buyer: <span className="font-mono">{detail.request.buyerInvestorId ?? "—"}</span></p>
+                  <p>Dư nợ tại thời điểm ghi nhận: {formatMoney(detail.request.eligiblePrincipal)}</p>
+                  <p>Bên bán: <span className="font-mono">{detail.request.sellerInvestorId}</span></p>
+                  <p>Bên mua: <span className="font-mono">{detail.request.buyerInvestorId ?? "—"}</span></p>
                 </div>
               </div>
 
               {detail.transfer ? (
                 <div className="rounded-md border border-primary/25 bg-primary/5 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold">Transfer snapshot · {detail.transfer.id}</p>
-                    <Badge className={statusTone(detail.transfer.status)}>{detail.transfer.status}</Badge>
+                    <p className="font-semibold">Thông tin chuyển nhượng đã ghi nhận · {detail.transfer.id}</p>
+                    <Badge className={statusTone(detail.transfer.status)}>{displayText(detail.transfer.status)}</Badge>
                   </div>
                   <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                     <p>Gốc chuyển: {formatMoney(detail.transfer.principalTransferred)}</p>
@@ -185,29 +187,29 @@ export function InvestorExitsPage() {
                     <p>Buyer trước / sau: {formatMoney(detail.transfer.buyerOutstandingBefore)} / {formatMoney(detail.transfer.buyerOutstandingAfter)}</p>
                     <p>Hiệu lực: {formatDate(detail.transfer.effectiveAt)}</p>
                     {detail.transfer.failureCode ? <p className="text-destructive sm:col-span-2">Cần đối soát: {detail.transfer.failureCode === "SAVINGS_ACCOUNT_NOT_ACTIVE" ? "Tài khoản đích chưa hoạt động; xử lý tài khoản rồi thử lại cùng giao dịch." : detail.transfer.failureCode}</p> : null}
-                    <p className="break-all sm:col-span-2">Agreement hash: <span className="font-mono">{String(detail.transfer.agreementSnapshot?.agreementHash ?? "—")}</span></p>
+                    <p className="break-all sm:col-span-2">Mã băm thỏa thuận: <span className="font-mono">{String(detail.transfer.agreementSnapshot?.agreementHash ?? "—")}</span></p>
                   </div>
                 </div>
               ) : null}
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <Evidence title="Seller acceptance" value={detail.sellerAcceptance} />
-                <Evidence title="Buyer acceptance" value={detail.buyerAcceptance} />
+                <Evidence title="Xác nhận bên bán" value={detail.sellerAcceptance} />
+                <Evidence title="Xác nhận bên mua" value={detail.buyerAcceptance} />
               </div>
 
               <div>
-                <h3 className="mb-2 text-sm font-semibold">Dòng tiền và provider reference</h3>
+                <h3 className="mb-2 text-sm font-semibold">Dòng tiền và tham chiếu nguồn</h3>
                 {detail.timeline.length ? <div className="space-y-2">
                   {detail.timeline.map((entry) => (
                     <div key={entry.id} className="grid gap-2 rounded-md border border-border p-3 text-xs sm:grid-cols-[1fr_auto]">
                       <div>
                         <div className="flex items-center gap-2 font-semibold">
                           {entry.type === "INVESTMENT_TRANSFER_PAYMENT" ? <ArrowUpRight className="size-4 text-warning" /> : <ArrowDownLeft className="size-4 text-success" />}
-                          {entry.type} · <span className="font-mono">{entry.id}</span>
-                          <Badge className={statusTone(entry.status)}>{entry.status}</Badge>
+                          {displayText(entry.type)} · <span className="font-mono">{entry.id}</span>
+                          <Badge className={statusTone(entry.status)}>{displayText(entry.status)}</Badge>
                         </div>
-                        <p className="mt-1 break-all text-muted-foreground">{entry.fromUserId ?? "Custody"} → {entry.toUserId ?? "Custody"} · {entry.idempotencyKey}</p>
-                        <p className="mt-1 text-muted-foreground">Provider: {entry.providerReference ?? "—"} · {formatDate(entry.completedAt ?? entry.createdAt)}</p>
+                        <p className="mt-1 break-all text-muted-foreground">{entry.fromUserId ?? "Tài khoản lưu ký"} → {entry.toUserId ?? "Tài khoản lưu ký"} · {entry.idempotencyKey}</p>
+                        <p className="mt-1 text-muted-foreground">Tham chiếu nguồn: {entry.providerReference ?? "—"} · {formatDate(entry.completedAt ?? entry.createdAt)}</p>
                         {entry.errorCode ? <p className="mt-1 text-destructive">{entry.errorCode}</p> : null}
                       </div>
                       <strong className="text-sm">{formatMoney(entry.amount)}</strong>
@@ -221,9 +223,9 @@ export function InvestorExitsPage() {
                   <label htmlFor="reconcile-reason" className="text-sm font-semibold">Lý do tiếp tục đối soát</label>
                   <input id="reconcile-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Mô tả kiểm tra đã thực hiện" className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm" />
                   <Button onClick={() => void reconcile()} disabled={detailLoading || detail.request.id !== selectedId || !hasPermission("FINANCIAL_ORCHESTRATION") || !canReconcileInvestorExit(detail.request.status, reason, busy)}>
-                    {busy ? "Đang xử lý…" : "Tiếp tục transfer có idempotency"}
+                    {busy ? "Đang xử lý…" : "Tiếp tục chuyển nhượng chống xử lý trùng"}
                   </Button>
-                  <p className="text-xs text-muted-foreground">Thao tác này retry hai movement bằng idempotency key gốc và chỉ dành cho reconciliation.</p>
+                  <p className="text-xs text-muted-foreground">Thao tác này thử lại hai giao dịch bằng mã chống xử lý trùng ban đầu và chỉ dùng để đối soát.</p>
                 </div>
               ) : null}
             </>}

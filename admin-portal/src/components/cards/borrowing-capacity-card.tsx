@@ -18,6 +18,6 @@ export function BorrowingCapacityCard({ capacity }: { capacity: BorrowingCapacit
  <div><dt>Số khoản hiện tại / tối đa</dt><dd>{capacity.activeLoanCount} / {capacity.maxConcurrentLoans}</dd></div>
  <div><dt>Có thể vay mới</dt><dd>{capacity.canBorrow ? 'Có' : 'Không'}</dd></div>
  <div><dt>Lý do bị chặn</dt><dd>{capacity.blockedReason ? reasons[capacity.blockedReason] ?? capacity.blockedReason : '—'}</dd></div>
- </dl> : <p>Chưa có dữ liệu capacity.</p>}
+ </dl> : <p>Chưa có dữ liệu khả năng vay.</p>}
  </CardContent></Card>;
 }

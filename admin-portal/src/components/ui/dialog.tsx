@@ -28,7 +28,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close asChild>
           <Button
-            aria-label="Close dialog"
+            aria-label="Đóng hộp thoại"
             className="absolute right-3 top-3"
             size="icon"
             variant="ghost"

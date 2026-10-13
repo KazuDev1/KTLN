@@ -24,7 +24,7 @@
       "amount": "Số tiền",
       "fundingProgress": "Tiến độ gọi vốn",
       "status": "Trạng thái",
-      "blockchain": "Tx blockchain"
+      "blockchain": "Giao dịch blockchain"
     },
     "filters": {
       "search": "Tìm nhà đầu tư, khoản vay, tx…",
@@ -62,7 +62,7 @@
       "version": "Phiên bản",
       "status": "Trạng thái",
       "signature": "Chữ ký",
-      "smartCa": "Tx SmartCA"
+      "smartCa": "Giao dịch SmartCA"
     },
     "filters": {
       "search": "Tìm người vay, khoản vay, tx…",
@@ -87,9 +87,9 @@
     }
   },
   "payments": {
-    "retryError": "Khong the thu lai khoan tra ve nha dau tu.",
-    "retry": "Thu lai",
-    "reconcile": "Doi soat",
+    "retryError": "Không thể thử lại chi trả nhà đầu tư.",
+    "retry": "Thử lại",
+    "reconcile": "Đối soát",
     "confirmRetry": "Xác nhận thử lại phân bổ",
     "confirmReconcile": "Xác nhận đối soát phân bổ",
     "actionDescription": "Thao tác sẽ được ghi audit cùng lý do và người thực hiện.",
@@ -108,7 +108,7 @@
       "total": "Thanh toán khớp bộ lọc"
     },
     "columns": {
-      "actions": "Thao tac",
+      "actions": "Thao tác",
       "createdAt": "Thời điểm",
       "payer": "Người trả",
       "loan": "Khoản vay",
@@ -151,7 +151,7 @@
   },
   "roles": {
     "title": "Vai trò & quyền hạn",
-    "description": "Danh mục vai trò nhân viên kèm ma trận quyền được backend kiểm soát.",
+    "description": "Danh mục vai trò nhân viên kèm ma trận quyền được máy chủ kiểm soát.",
     "error": "Không tải được danh mục vai trò. Vui lòng thử lại.",
     "p2pTitle": "Vai trò phía khách hàng",
     "p2pDescription": "Vai trò gán cho người dùng ứng dụng di động; không có quyền nhân viên.",

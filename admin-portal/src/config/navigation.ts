@@ -32,107 +32,98 @@ export interface NavigationGroup {
   titleKey: string;
 }
 
+const item = (
+  href: string,
+  icon: typeof Gauge,
+  titleKey: string,
+  permission: Permission = "FINANCIAL_DATA_READ",
+): NavigationItem => ({
+  href,
+  icon,
+  titleKey: `items.${titleKey}`,
+  permission,
+});
 export const navigationGroups: NavigationGroup[] = [
   {
-    items: [{ href: "/dashboard", icon: Gauge, titleKey: "items.dashboard" }],
     titleKey: "groups.overview",
+    items: [item("/dashboard", Gauge, "dashboard")],
   },
   {
-    items: [
-      {
-        href: "/borrowers",
-        icon: Users,
-        titleKey: "items.borrowers",
-      },
-      { href: "/investors", icon: PiggyBank, titleKey: "items.investors" },
-    ],
     titleKey: "groups.users",
+    items: [
+      item("/borrowers", Users, "borrowers", "USER_READ"),
+      item("/investors", PiggyBank, "investors", "USER_READ"),
+    ],
   },
   {
-    items: [
-      {
-        href: "/loan-applications",
-        icon: FileSearch,
-        titleKey: "items.loanApplications",
-      },
-      {
-        href: "/investments",
-        icon: HandCoins,
-        titleKey: "items.investments",
-      },
-      {
-        href: "/investor-exits",
-        icon: ArrowLeftRight,
-        permission: "FINANCIAL_DATA_READ",
-        titleKey: "items.investorExits",
-      },
-      {
-        href: "/investor-settlements",
-        icon: Handshake,
-        permission: "FINANCIAL_DATA_READ",
-        titleKey: "items.investorSettlements",
-      },
-      {
-        href: "/contracts",
-        icon: FileSignature,
-        titleKey: "items.contracts",
-      },
-      {
-        href: "/payments",
-        icon: History,
-        titleKey: "items.repayments",
-      },
-    ],
     titleKey: "groups.lending",
+    items: [
+      item("/loan-applications", FileSearch, "loanApplications"),
+      item("/contracts", FileSignature, "contracts"),
+    ],
   },
   {
+    titleKey: "groups.investment",
     items: [
-      {
-        href: "/ekyc-reviews",
-        icon: Fingerprint,
-        titleKey: "items.ekycReviews",
-      },
+      item("/investments", HandCoins, "investments"),
+      item("/investor-exits", ArrowLeftRight, "investorExits"),
+      item("/investor-settlements", Handshake, "investorSettlements"),
     ],
+  },
+  {
+    titleKey: "groups.financial",
+    items: [
+      item("/payments", History, "repayments"),
+      item("/fineract/savings-accounts", WalletCards, "savingsAccounts"),
+    ],
+  },
+  {
     titleKey: "groups.verification",
+    items: [item("/ekyc-reviews", Fingerprint, "ekycReviews", "USER_READ")],
   },
   {
+    titleKey: "groups.support",
     items: [
-      { href: "/fineract/users", icon: Users, permission: "FINANCIAL_DATA_READ", titleKey: "items.fineractUsers" },
-      { href: "/fineract/loan-products", icon: Boxes, permission: "FINANCIAL_DATA_READ", titleKey: "items.loanProducts" },
-      { href: "/fineract/savings-products", icon: PiggyBank, permission: "FINANCIAL_DATA_READ", titleKey: "items.savingsProducts" },
-      { href: "/fineract/savings-accounts", icon: WalletCards, permission: "FINANCIAL_DATA_READ", titleKey: "items.savingsAccounts" },
-      { href: "/fineract/charges", icon: ReceiptText, permission: "FINANCIAL_DATA_READ", titleKey: "items.charges" },
+      item("/support", Handshake, "support"),
+      item("/notifications", ReceiptText, "notifications"),
     ],
+  },
+  {
+    titleKey: "groups.reports",
+    items: [item("/reports", ReceiptText, "reports")],
+  },
+  {
+    titleKey: "groups.monitoring",
+    items: [
+      item("/jobs", Gauge, "jobs", "SYSTEM_CONFIG_MANAGE"),
+      item("/sync-drift", History, "syncDrift", "SYSTEM_CONFIG_MANAGE"),
+      item("/blockchain", Boxes, "blockchain"),
+      item("/audit-logs", History, "auditLogs", "SYSTEM_CONFIG_MANAGE"),
+    ],
+  },
+  {
     titleKey: "groups.fineract",
+    items: [
+      item("/fineract/users", Users, "fineractUsers"),
+      item("/fineract/loan-products", Boxes, "loanProducts"),
+      item("/fineract/savings-products", PiggyBank, "savingsProducts"),
+      item("/fineract/charges", ReceiptText, "charges"),
+    ],
   },
   {
+    titleKey: "groups.configuration",
     items: [
-      {
-        href: "/users",
-        icon: ShieldCheck,
-        permission: "USER_MANAGE",
-        titleKey: "items.staffAccounts",
-      },
-      {
-        href: "/roles",
-        icon: UserCog,
-        permission: "USER_MANAGE",
-        titleKey: "items.roles",
-      },
-      {
-        href: "/audit-logs",
-        icon: History,
-        permission: "SYSTEM_CONFIG_MANAGE",
-        titleKey: "items.auditLogs",
-      },
-      {
-        href: "/storage",
-        icon: HardDrive,
-        permission: "SYSTEM_CONFIG_MANAGE",
-        titleKey: "items.storage",
-      },
-      { href: "/settings", permission: "SYSTEM_CONFIG_MANAGE", icon: Settings, titleKey: "items.settings" },
+      item("/documents", FileSearch, "documents", "SYSTEM_CONFIG_MANAGE"),
+      item("/policy-history", History, "policyHistory", "SYSTEM_CONFIG_MANAGE"),
+      item("/settings", Settings, "settings", "SYSTEM_CONFIG_MANAGE"),
+      item("/storage", HardDrive, "storage", "SYSTEM_CONFIG_MANAGE"),
     ],
-    titleKey: "groups.system",
+  },
+  {
+    titleKey: "groups.staff",
+    items: [
+      item("/users", ShieldCheck, "staffAccounts", "USER_MANAGE"),
+      item("/roles", UserCog, "roles", "USER_MANAGE"),
+    ],
   },
 ];

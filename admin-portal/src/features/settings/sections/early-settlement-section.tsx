@@ -1,4 +1,5 @@
 "use client";
+import { displayError } from "@/lib/display-error";
 
 import { useRef, useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/auth-context";
@@ -44,7 +45,7 @@ export function EarlySettlementSection({ onDirtyChange }: { onDirtyChange: (dirt
       const response = await saveSettingsSection(accessToken, "early-settlement-policy", { ...value });
       const policy = response.value as unknown as Policy;
       setValue(policy); setSaved(policy); setError(null);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Không thể lưu chính sách."); }
+    } catch (caught) { setError(caught instanceof Error ? displayError(caught.message) : "Không thể lưu chính sách."); }
     finally { saveLock.current = false; setSaving(false); }
   };
   return <SectionCard title="Chính sách phí tất toán sớm" description="Áp dụng cho khoản vay mới. Chính sách đã ký được lưu cùng khoản vay; thay đổi này không cập nhật hợp đồng cũ.">

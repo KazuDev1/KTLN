@@ -234,6 +234,9 @@ export interface LoanReviewDetail extends LoanReviewItem {
       totalPaid: number;
       remainingTotal: number;
       status: string;
+      displayStatus?: string;
+      feesDue?: number | null;
+      penaltyDue?: number | null;
     }>;
     history: Array<{
       id: string;

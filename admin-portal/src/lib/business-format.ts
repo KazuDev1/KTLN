@@ -4,24 +4,31 @@ export function finiteNumber(value: unknown): number | null {
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
-export function formatMoney(value: unknown, currency = '₫'): string {
-  const number = finiteNumber(value);
-  return number === null ? '—' : `${new Intl.NumberFormat('vi-VN').format(number)} ${currency === 'VND' || currency === 'đ' ? '₫' : currency}`;
+export function formatMoney(value: unknown, currency = 'đ'): string {
+  const text = typeof value === 'object' && value !== null && '$numberDecimal' in value ? String(value.$numberDecimal) : String(value ?? '');
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return 'Chưa có dữ liệu';
+  const [integer, fraction] = text.replace(/^-/, '').split('.');
+  const decimal = fraction && /[1-9]/.test(fraction) ? `,${fraction}` : '';
+  const negative = text.startsWith('-') && (BigInt(integer) !== BigInt(0) || decimal) ? '-' : '';
+  return `${negative}${BigInt(integer).toLocaleString('vi-VN')}${decimal} ${['VND', '₫', 'đ'].includes(currency) ? 'đ' : currency}`;
 }
 export function formatDate(value: unknown): string {
   if (!value) return '—';
   const date = new Date(String(value));
   if (!Number.isFinite(date.getTime())) return '—';
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(String(value));
-  return new Intl.DateTimeFormat('vi-VN', {
-    dateStyle: 'short', ...(dateOnly ? {} : { timeStyle: 'short' as const }),
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    ...(dateOnly ? {} : {hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' as const}),
     timeZone: dateOnly ? 'UTC' : 'Asia/Ho_Chi_Minh',
-  }).format(date);
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('day')}/${get('month')}/${get('year')}${dateOnly ? '' : ` ${get('hour')}:${get('minute')}:${get('second')}`}`;
 }
 export const LOAN_STATUS_LABELS: Record<string, string> = {
  DRAFT: 'Bản nháp', PENDING_SIGNATURE: 'Chờ người vay ký', SUBMITTED: 'Chờ đánh giá', CREDIT_ASSESSMENT: 'Đang đánh giá',
- APPROVED: 'Đã duyệt (legacy)', FUNDING: 'Đang gọi vốn', FUNDED: 'Đã đủ vốn / Chờ giải ngân', ACTIVE: 'Đang vay',
- OVERDUE: 'Quá hạn', REPAID: 'Đã hoàn trả', SETTLED: 'Đã tất toán', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy', CLOSED: 'Đã đóng (legacy)',
+ APPROVED: 'Đã phê duyệt (cơ chế cũ)', FUNDING: 'Đang gọi vốn', FUNDED: 'Đã đủ vốn / Chờ giải ngân', ACTIVE: 'Đang vay',
+ OVERDUE: 'Quá hạn', DEFAULTED: 'Nợ xấu', REPAID: 'Đã tất toán', SETTLED: 'Đã tất toán', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy', CLOSED: 'Đã đóng (cơ chế cũ)', DISBURSING: 'Đang giải ngân',
 };
 export function loanStatusLabel(status: string, reason?: string | null) {
  return status === 'CANCELLED' && reason === 'FUNDING_EXPIRED' ? 'Hết hạn gọi vốn' : LOAN_STATUS_LABELS[status] ?? status;

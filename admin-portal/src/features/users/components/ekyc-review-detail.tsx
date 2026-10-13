@@ -1,5 +1,7 @@
-/* eslint-disable @next/next/no-img-element -- eKYC previews use short-lived, authorized storage URLs. */
 "use client";
+
+/* eslint-disable @next/next/no-img-element -- eKYC previews use short-lived, authorized storage URLs. */
+import { displayError } from "@/lib/display-error";
 
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -77,7 +79,7 @@ export function EkycReviewDetail() {
     try {
       await apiRequest(`/api/v1/admin/ekyc/reviews/${encodeURIComponent(params.id)}/claim`, { accessToken, method: "POST" });
       await load();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Không thể nhận hồ sơ."); }
+    } catch (caught) { setError(caught instanceof Error ? displayError(caught.message) : "Không thể nhận hồ sơ."); }
     finally { mutationLock.current = false; setBusy(false); }
   };
 
@@ -96,7 +98,7 @@ export function EkycReviewDetail() {
       });
       router.push("/ekyc-reviews");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể xử lý hồ sơ.");
+      setError(caught instanceof Error ? displayError(caught.message) : "Không thể xử lý hồ sơ.");
     } finally { mutationLock.current = false; setBusy(false); }
   };
 

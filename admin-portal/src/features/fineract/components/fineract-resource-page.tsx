@@ -1,4 +1,7 @@
 "use client";
+import { displayError } from "@/lib/display-error";
+import { displayText, statusLabel } from "@/lib/display-labels";
+import Link from 'next/link';
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -54,10 +57,10 @@ function displayCell(t: ReturnType<typeof useTranslations>, value: unknown) {
     // Prettify raw Fineract enum labels such as "someEnum.value".
     if (value.includes(".")) {
       const tail = value.split(".").pop() ?? value;
-      return tail.charAt(0).toUpperCase() + tail.slice(1);
+      return statusLabel(tail.toUpperCase());
     }
   }
-  return formatValue(value);
+  return typeof value === "string" ? displayText(value) : formatValue(value);
 }
 
 export function FineractResourcePage({ resource }: { resource: FinancialResource }) {
@@ -81,7 +84,7 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
     } catch (caught) {
       const message =
         caught instanceof Error
-          ? caught.message
+          ? displayError(caught.message)
           : typeof caught === "object" && caught !== null && "message" in caught && typeof caught.message === "string"
             ? caught.message
             : t("loadError");
@@ -201,7 +204,7 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
                     </td>
                     {columns.map((column) => {
                       const value = cell(item, column);
-                      return <td className="whitespace-nowrap px-4 py-3" key={column}>{column === "status" || column === "active" ? <Badge variant="outline">{value}</Badge> : value}</td>;
+                      return <td className="whitespace-nowrap px-4 py-3" key={column}>{column === 'id' && ['loan-products', 'savings-products'].includes(resource) ? <Link className="text-primary underline" href={`/fineract/${resource}/${encodeURIComponent(String(item.id))}`}>{value}</Link> : column === "status" || column === "active" ? <Badge variant="outline">{value}</Badge> : value}</td>;
                     })}
                   </tr>
                 ))}

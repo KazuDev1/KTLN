@@ -15,6 +15,16 @@ function baseEnvironment() {
 }
 
 describe('environment validation', () => {
+  it('defaults SmartCA sandbox networking to disabled', () => {
+    const result = validateEnv({ ...baseEnvironment(), SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64') });
+    expect(result.SMART_CA_ENABLED).toBe('false');
+  });
+
+  it('requires a real provider for explicit SmartCA sandbox opt-in', () => {
+    expect(() => validateEnv({ ...baseEnvironment(), SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'), SMART_CA_ENABLED: 'true' }))
+      .toThrow('SMART_CA_ENABLED=true requires SMART_CA_PROVIDER=vnpt');
+  });
+
   it('requires a real AES-256 key for Smart OTP', () => {
     expect(() => validateEnv(baseEnvironment())).toThrow(
       'SMART_OTP_ENCRYPTION_KEY is required',

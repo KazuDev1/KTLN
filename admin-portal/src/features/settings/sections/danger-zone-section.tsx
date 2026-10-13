@@ -1,4 +1,5 @@
 "use client";
+import { displayError } from "@/lib/display-error";
 
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
@@ -57,7 +58,7 @@ export function DangerZoneSection() {
     } catch (error) {
       const message =
         error instanceof Error
-          ? error.message
+          ? displayError(error.message)
           : typeof error === "object" &&
               error !== null &&
               "message" in error &&
@@ -75,12 +76,12 @@ export function DangerZoneSection() {
 
   return (
     <div className="space-y-6">
-      <SectionCard title={t("dangerZone.title")} description="Export, import và restore cấu hình: Chưa hỗ trợ. Reset chỉ dành cho môi trường local được backend cho phép.">
+      <SectionCard title={t("dangerZone.title")} description="Xuất, nhập và khôi phục cấu hình: chưa hỗ trợ. Đặt lại chỉ dành cho môi trường cục bộ được máy chủ cho phép.">
         <div className="space-y-4 max-w-xl">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border bg-muted/10">
             <div>
               <p className="text-sm font-semibold">{t("dangerZone.restoreDefaults")}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Reset current forms back to factory baseline constants.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Đưa biểu mẫu hiện tại về các giá trị mặc định ban đầu.</p>
             </div>
             <Button variant="outline" size="sm" disabled onClick={unsupported}>
               {t("dangerZone.restoreDefaults")}
@@ -90,7 +91,7 @@ export function DangerZoneSection() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border bg-muted/10">
             <div>
               <p className="text-sm font-semibold">{t("dangerZone.exportConfig")}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Download a snapshot JSON of the current system configuration.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Tải xuống tệp JSON chứa cấu hình hệ thống hiện tại.</p>
             </div>
             <Button variant="outline" size="sm" disabled onClick={handleExport}>
               {t("dangerZone.exportConfig")}
@@ -100,7 +101,7 @@ export function DangerZoneSection() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border bg-muted/10">
             <div>
               <p className="text-sm font-semibold">{t("dangerZone.importConfig")}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Upload a configuration snapshot to restore configuration settings.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Tải lên tệp cấu hình đã lưu để khôi phục cài đặt hệ thống.</p>
             </div>
             <Button variant="outline" size="sm" disabled onClick={handleImport}>
               {t("dangerZone.importConfig")}

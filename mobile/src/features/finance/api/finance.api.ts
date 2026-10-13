@@ -1065,6 +1065,13 @@ export const financeApi = {
     body: JSON.stringify({ contractId }),
     method: 'POST',
   }),
+  checkSmartCaCertificate: (loanId: string, citizenId: string) => request<{
+    available: boolean;
+    signingReadiness: string;
+    blocker: string;
+  }>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/certificate`, {
+    method: 'POST', body: JSON.stringify({ citizenId }),
+  }),
   getSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`),
   confirmSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}/confirm`, {
     method: 'POST',

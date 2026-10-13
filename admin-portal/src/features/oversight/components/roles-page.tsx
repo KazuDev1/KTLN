@@ -1,7 +1,9 @@
 "use client";
+import { PermissionMatrix } from '@/features/workspace/permission-matrix';
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { roleLabel, roleDescription, permissionLabel } from "../role-labels";
 import { CheckCircle2, ShieldCheck, UserCog, Users } from "lucide-react";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { SectionCard } from "@/components/cards/section-card";
@@ -27,6 +29,7 @@ const roleExportHeaders = ["Mã vai trò", "Mô tả", "Số nhân viên", "Nhâ
 
 export function RolesPage() {
   const t = useTranslations("oversight.roles");
+  const locale = useLocale();
   const { accessToken } = useAuth();
   const [data, setData] = useState<RoleCatalogResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,9 +61,11 @@ export function RolesPage() {
     return data.roles.filter((role) =>
       role.code.toLowerCase().includes(keyword) ||
       role.description.toLowerCase().includes(keyword) ||
-      role.permissions.some((permission) => permission.toLowerCase().includes(keyword)),
+      roleLabel(role.code, locale).toLowerCase().includes(keyword) ||
+      roleDescription(role.code, role.description, locale).toLowerCase().includes(keyword) ||
+      role.permissions.some((permission) => permission.toLowerCase().includes(keyword) || permissionLabel(permission, locale).toLowerCase().includes(keyword)),
     );
-  }, [data, search]);
+  }, [data, search, locale]);
 
   if (loading) {
     return (
@@ -123,7 +128,7 @@ export function RolesPage() {
     );
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <PageContainer className="flex-none [&>*]:shrink-0">
       <section
         aria-label={t("title")}
         className="grid shrink-0 grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
@@ -153,14 +158,14 @@ export function RolesPage() {
         />
       </FilterCard>
 
-      <SectionCard description={t("description")} title={t("title")}>
+      <SectionCard className="h-auto" description={t("description")} title={t("title")}>
         <div className="space-y-3">
           {roles.map((role) => (
             <div className="rounded-xl border border-border bg-muted/10 p-4" key={role.code}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold">{role.code}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{role.description}</p>
+                  <p className="text-sm font-bold" title={role.code}>{roleLabel(role.code, locale)}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{roleDescription(role.code, role.description, locale)}</p>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
                   <Badge variant="outline">
@@ -173,9 +178,9 @@ export function RolesPage() {
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {role.permissions.map((permission) => (
-                  <Badge className="gap-1 text-[10px]" key={permission} variant="outline">
+                  <Badge className="gap-1 text-[10px]" key={permission} title={permission} variant="outline">
                     <CheckCircle2 className="h-3 w-3 text-success" />
-                    {permission}
+                    {permissionLabel(permission, locale)}
                   </Badge>
                 ))}
               </div>
@@ -187,18 +192,18 @@ export function RolesPage() {
         </div>
       </SectionCard>
 
-      <SectionCard description={t("p2pDescription")} title={t("p2pTitle")}>
+      <SectionCard className="h-auto" description={t("p2pDescription")} title={t("p2pTitle")}>
         <div className="grid gap-3 md:grid-cols-3">
           {data.p2pRoles.map((role) => (
             <div className="rounded-xl border border-border bg-muted/10 p-4" key={role.code}>
-              <p className="text-sm font-bold">{role.code}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{role.description}</p>
+              <p className="text-sm font-bold" title={role.code}>{roleLabel(role.code, locale)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{roleDescription(role.code, role.description, locale)}</p>
             </div>
           ))}
         </div>
       </SectionCard>
 
-      <SectionCard description={t("manageHint")} title={t("manageTitle")}>
+      <SectionCard className="h-auto" description={t("manageHint")} title={t("manageTitle")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">{t("manageDescription")}</p>
           <Button onClick={() => window.history.length > 1 ? window.history.back() : undefined} variant="outline">
@@ -206,6 +211,7 @@ export function RolesPage() {
           </Button>
         </div>
       </SectionCard>
+      <PermissionMatrix catalog={data} />
     </PageContainer>
   );
 }

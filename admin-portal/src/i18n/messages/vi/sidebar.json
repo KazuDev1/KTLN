@@ -3,15 +3,25 @@
     "lending": "Cho vay",
     "overview": "Tổng quan",
     "system": "Hệ thống",
-    "users": "Người dùng",
+    "users": "Khách hàng",
     "verification": "Xác minh",
-    "fineract": "Fineract"
+    "fineract": "Fineract",
+    "support": "Hỗ trợ",
+    "monitoring": "Giám sát hệ thống",
+    "configuration": "Cấu hình",
+    "investment": "Đầu tư",
+    "financial": "Giao dịch & tài chính",
+    "reports": "Báo cáo",
+    "staff": "Quản trị nhân viên"
   },
   "items": {
+    "reports": "Báo cáo & Phân tích",
+    "jobs": "Giám sát tác vụ",
+    "policyHistory": "Lịch sử chính sách",
     "auditLogs": "Nhật ký kiểm toán",
     "borrowers": "Người vay",
     "contracts": "Hợp đồng",
-    "dashboard": "Dashboard",
+    "dashboard": "Tổng quan",
     "fineractUsers": "Người dùng Fineract",
     "loanProducts": "Sản phẩm khoản vay",
     "savingsProducts": "Sản phẩm tiết kiệm",
@@ -27,7 +37,12 @@
     "roles": "Vai trò",
     "settings": "Cài đặt",
     "staffAccounts": "Tài khoản nhân sự",
-    "storage": "Kho lưu trữ MinIO"
+    "storage": "Kho lưu trữ MinIO",
+    "support": "Trung tâm hỗ trợ",
+    "notifications": "Thông báo",
+    "syncDrift": "Đối soát nguồn",
+    "blockchain": "Tham chiếu blockchain",
+    "documents": "Danh mục tài liệu"
   },
   "toggleCollapse": "Thu gọn sidebar",
   "toggleExpand": "Mở rộng sidebar"

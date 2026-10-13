@@ -85,7 +85,7 @@ export function Breadcrumbs() {
 
   return (
     <div className="hidden items-center justify-between gap-4 text-sm md:flex min-w-0">
-      <nav aria-label="Breadcrumb" className="flex items-center text-sm min-w-0">
+      <nav aria-label="Đường dẫn điều hướng" className="flex items-center text-sm min-w-0">
         {items.map((item, index) => (
           <span className="flex items-center min-w-0" key={item.href}>
             {index > 0 && <ChevronRight className="mx-2 h-4 w-4 text-muted-foreground shrink-0" />}

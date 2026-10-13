@@ -1,4 +1,5 @@
 export type Permission =
+  | "SUPPORT_MANAGE"
   | "SYSTEM_CONFIG_MANAGE"
   | "USER_CREATE"
   | "USER_MANAGE"

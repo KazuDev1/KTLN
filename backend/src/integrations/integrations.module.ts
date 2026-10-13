@@ -23,6 +23,7 @@ import {
 } from './integration.types';
 import { MockSmartCaSigningProvider } from './mock-smart-ca-signing.provider';
 import { VnptSmartCaSigningProvider } from './smart-ca-signing.provider';
+import { SmartCaWebApiClient } from './smart-ca-web-api.client';
 
 @Module({})
 export class IntegrationsModule {
@@ -50,6 +51,7 @@ export class IntegrationsModule {
         DisabledCreditScoringAdapter,
         MockSmartCaSigningProvider,
         VnptSmartCaSigningProvider,
+        SmartCaWebApiClient,
         ObjectStorageService,
         {
           inject: [

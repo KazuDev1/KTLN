@@ -1,0 +1,59 @@
+{
+  "fixtureAuthentication": false,
+  "realStaffLogin": "BLOCKED",
+  "routes": [
+    {
+      "route": "/documents",
+      "observedUrl": "http://127.0.0.1:3012/auth/login",
+      "result": "ANONYMOUS_REDIRECT_PASS",
+      "authenticatedAcceptance": "BLOCKED"
+    },
+    {
+      "route": "/sync-drift",
+      "observedUrl": "http://127.0.0.1:3012/auth/login",
+      "result": "ANONYMOUS_REDIRECT_PASS",
+      "authenticatedAcceptance": "BLOCKED"
+    },
+    {
+      "route": "/notifications",
+      "observedUrl": "http://127.0.0.1:3012/auth/login",
+      "result": "ANONYMOUS_REDIRECT_PASS",
+      "authenticatedAcceptance": "BLOCKED"
+    },
+    {
+      "route": "/blockchain",
+      "observedUrl": "http://127.0.0.1:3012/auth/login",
+      "result": "ANONYMOUS_REDIRECT_PASS",
+      "authenticatedAcceptance": "BLOCKED"
+    },
+    {
+      "route": "/roles",
+      "observedUrl": "http://127.0.0.1:3012/auth/login",
+      "result": "ANONYMOUS_REDIRECT_PASS",
+      "authenticatedAcceptance": "BLOCKED"
+    },
+    {
+      "route": "/reports",
+      "observedUrl": "http://127.0.0.1:3012/auth/login",
+      "result": "ANONYMOUS_REDIRECT_PASS",
+      "authenticatedAcceptance": "BLOCKED"
+    },
+    {
+      "route": "/jobs",
+      "observedUrl": "http://127.0.0.1:3012/auth/login",
+      "result": "ANONYMOUS_REDIRECT_PASS",
+      "authenticatedAcceptance": "BLOCKED"
+    },
+    {
+      "route": "/policy-history",
+      "observedUrl": "http://127.0.0.1:3012/auth/login",
+      "result": "ANONYMOUS_REDIRECT_PASS",
+      "authenticatedAcceptance": "BLOCKED"
+    }
+  ],
+  "loginTablet": {
+    "width": 768,
+    "contentWidth": 768
+  },
+  "consoleErrors": []
+}

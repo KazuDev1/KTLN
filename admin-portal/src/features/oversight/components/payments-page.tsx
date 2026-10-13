@@ -1,5 +1,6 @@
 "use client";
 import { formatMoney, formatDate } from "@/lib/business-format";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -60,10 +61,15 @@ export function PaymentsPage() {
   const tSection = useTranslations("oversight");
   const { accessToken, hasPermission } = useAuth();
   const actionLock = useRef(false);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [type, setType] = useState("");
-  const [page, setPage] = useState(1);
+  const urlSearch = useSearchParams(); const router = useRouter();
+  const search = urlSearch.get("search") ?? "";
+  const status = urlSearch.get("status") ?? "";
+  const type = urlSearch.get("type") ?? "";
+  const page = Math.max(1,Number(urlSearch.get("page")) || 1);
+  const fromDate = urlSearch.get("fromDate") ?? "";
+  const toDate = urlSearch.get("toDate") ?? "";
+  function updateQuery(values: Record<string,string>) { const params = new URLSearchParams(urlSearch.toString()); for (const [key,value] of Object.entries(values)) { if (value) params.set(key,value); else params.delete(key); } router.replace(`/payments?${params}`); }
+  const setPage = (value: number) => updateQuery({page:String(value)});
   const [data, setData] = useState<PaymentListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -83,6 +89,8 @@ export function PaymentsPage() {
           search: search || undefined,
           status: status || undefined,
           type: type || undefined,
+          fromDate: fromDate ? `${fromDate}T00:00:00+07:00` : undefined,
+          toDate: toDate ? `${toDate}T00:00:00+07:00` : undefined,
         }),
       );
     } catch {
@@ -90,7 +98,7 @@ export function PaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, page, search, status, type, t]);
+  }, [accessToken, page, search, status, type, fromDate, toDate, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -212,11 +220,12 @@ export function PaymentsPage() {
       </section>
 
       <FilterCard>
+        <label className="text-sm">Từ ngày <input aria-label="Payments từ ngày" type="date" className="rounded border bg-background p-2" value={fromDate} max={toDate || undefined} onChange={event => updateQuery({fromDate:event.target.value,page:"1"})}/></label>
+        <label className="text-sm">Đến ngày <input aria-label="Payments đến ngày" type="date" className="rounded border bg-background p-2" value={toDate} min={fromDate || undefined} onChange={event => updateQuery({toDate:event.target.value,page:"1"})}/></label>
         <FilterSearch
           label={t("filters.search")}
           onChange={(value) => {
-            setSearch(value);
-            setPage(1);
+            updateQuery({search:value,page:"1"});
           }}
           placeholder={t("filters.search")}
           value={search}
@@ -224,8 +233,7 @@ export function PaymentsPage() {
         <div className="min-w-[180px] grow shrink-0 sm:grow-0">
           <Select
             onValueChange={(value) => {
-              setStatus(value === "__all__" ? "" : value);
-              setPage(1);
+              updateQuery({status:value === "__all__" ? "" : value,page:"1"});
             }}
             value={status || "__all__"}
           >
@@ -245,8 +253,7 @@ export function PaymentsPage() {
         <div className="min-w-[180px] grow shrink-0 sm:grow-0">
           <Select
             onValueChange={(value) => {
-              setType(value === "__all__" ? "" : value);
-              setPage(1);
+              updateQuery({type:value === "__all__" ? "" : value,page:"1"});
             }}
             value={type || "__all__"}
           >
@@ -314,7 +321,7 @@ export function PaymentsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <p className="max-w-40 truncate font-mono text-xs text-foreground/80" title={item.loanId ?? ""}>{item.loanId ?? "—"}</p>
-                        {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground">Installment {item.installmentNumber}</p> : null}
+                        {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground">Kỳ trả nợ {item.installmentNumber}</p> : null}
                         {item.loanStatus ? (
                           <Badge className="mt-1 text-[10px]" variant="outline">{item.loanStatus}</Badge>
                         ) : null}

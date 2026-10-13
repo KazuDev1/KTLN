@@ -1,4 +1,5 @@
 import { FundingLifecycleService } from './funding-lifecycle.service';
+import { installmentDisplayStatus } from './loan-installment-display';
 import { deriveLoanCompletionType } from './loan-completion';
 import { captureOriginalTermSnapshot } from './loan-original-term';
 import {
@@ -6514,6 +6515,31 @@ export class LoanService {
       filter.decisionMode = reviewScope;
     }
     if (query.aiRiskLevel) filter.aiRiskLevel = query.aiRiskLevel;
+    if (query.repaymentStatus) filter.repaymentStatus = query.repaymentStatus;
+    const analyticsConditions: Record<string, unknown>[] = [];
+    if (query.reviewReadyOnly === 'true')
+      analyticsConditions.push({
+        status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+        applicationSignatureStatus: 'SIGNED',
+      });
+    if (query.overdueOnly === 'true')
+      analyticsConditions.push({
+        status: { $in: ['ACTIVE', 'OVERDUE'] },
+        overdueDays: { $gt: 0 },
+      });
+    if (query.fundingDeadlineDays === '3')
+      analyticsConditions.push({
+        status: 'FUNDING',
+        fundingExpiresAt: {
+          $ne: null,
+          $lte: new Date(Date.now() + 3 * 86400000),
+        },
+      });
+    if (analyticsConditions.length)
+      filter.$and = [
+        ...((filter.$and as unknown[] | undefined) ?? []),
+        ...analyticsConditions,
+      ];
     if (query.loanProductId) filter.loanProductId = query.loanProductId;
     if (query.fromDate || query.toDate) {
       const submittedAt: Record<string, Date> = {};
@@ -6716,7 +6742,9 @@ export class LoanService {
         .exec(),
     ]);
     const creditProfile = await this.creditScore.getCreditProfile(loan.borrowerId);
-    const capacity = this.borrowingCapacity ? await this.borrowingCapacity.getBorrowingCapacity(loan.borrowerId) : null;
+    // Staff detail is read-only. The operational capacity service persists reconciliation.
+    // A dedicated authoritative capacity snapshot is not yet available for this view.
+    const capacity = null;
     const funding = this.fundingLifecycle ? await this.fundingLifecycle.staffSummary(loan) : null;
     const servicingProjection = this.overdueServicing && coreLoan ? await this.overdueServicing.project(loan, coreLoan) : null;
     const item = items[0];
@@ -6835,6 +6863,20 @@ export class LoanService {
         totalPaid: installment.totalPaid,
         remainingTotal: installment.remainingTotal,
         status: installment.status,
+        displayStatus: installmentDisplayStatus(
+          installment as {
+            remainingTotal: number;
+            totalPaid: number;
+            status: string;
+            dueDate: string | null;
+          },
+        ),
+        feesDue: this.toReviewNumber(
+          (installment as { feesDue?: unknown }).feesDue,
+        ),
+        penaltyDue: this.toReviewNumber(
+          (installment as { penaltyDue?: unknown }).penaltyDue,
+        ),
       })),
       history: repaymentPayments.map((payment: any) => ({
         id: String(payment.id),

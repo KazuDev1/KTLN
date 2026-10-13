@@ -1,4 +1,5 @@
 "use client";
+import { displayText } from "@/lib/display-labels";
 import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useState } from "react";
@@ -72,7 +73,7 @@ export function AuditLogSection() {
                     {formatDate(log.createdAt)}
                   </td>
                   <td className="p-3 font-medium">{log.actorName ?? log.actorKind}</td>
-                  <td className="p-3 font-mono">{log.action}</td>
+                  <td className="p-3 font-mono">{displayText(log.action)}</td>
                   <td className="p-3">
                     <Badge
                       className={
@@ -82,7 +83,7 @@ export function AuditLogSection() {
                       }
                       variant="outline"
                     >
-                      {log.result}
+                      {displayText(log.result)}
                     </Badge>
                   </td>
                 </tr>

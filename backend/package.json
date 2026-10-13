@@ -6,6 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
+    "test:analytics": "jest src/modules/staff/analytics --runInBand",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "migrate:postgres-to-mongo": "ts-node -r tsconfig-paths/register scripts/migrate-postgres-to-mongo.ts",

@@ -116,10 +116,10 @@ export function EkycReviewList() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("columns.verificationStatus")}</SelectItem>
-              <SelectItem value="PENDING">PENDING</SelectItem>
-              <SelectItem value="UNDER_REVIEW">UNDER_REVIEW</SelectItem>
-              <SelectItem value="APPROVED">APPROVED</SelectItem>
-              <SelectItem value="REJECTED">REJECTED</SelectItem>
+              <SelectItem value="PENDING">Đang chờ xử lý</SelectItem>
+              <SelectItem value="UNDER_REVIEW">Đang xem xét</SelectItem>
+              <SelectItem value="APPROVED">Đã phê duyệt</SelectItem>
+              <SelectItem value="REJECTED">Đã từ chối</SelectItem>
             </SelectContent>
           </Select>
         </div>

@@ -35,6 +35,8 @@
     "reset": "Reset"
   },
   "status": {
+    "DUE": "Due today",
+    "UPCOMING": "Upcoming",
     "PENDING_SIGNATURE": "Waiting for borrower signature",
     "FUNDING": "Funding",
     "FUNDED": "Awaiting disbursement",

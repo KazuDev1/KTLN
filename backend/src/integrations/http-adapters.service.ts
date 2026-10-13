@@ -1038,10 +1038,12 @@ export class FineractHttpClient implements FineractClientApi {
       : null;
   }
 
-  async listSavingsProducts(): Promise<FineractSavingsProduct[]> {
+  async listSavingsProducts(options?: {
+    signal?: AbortSignal;
+  }): Promise<FineractSavingsProduct[]> {
     const response = await fetch(
       `${this.baseUrl()}/savingsproducts?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: await this.headers() },
+      { headers: await this.headers(), signal: options?.signal },
     );
     if (!response.ok)
       throw this.unavailable('KhÃ´ng thể tải Fineract savings products');
@@ -1119,10 +1121,12 @@ export class FineractHttpClient implements FineractClientApi {
     return undefined;
   }
 
-  async listLoanProducts(): Promise<FineractLoanProduct[]> {
+  async listLoanProducts(options?: {
+    signal?: AbortSignal;
+  }): Promise<FineractLoanProduct[]> {
     const response = await fetch(
       `${this.baseUrl()}/loanproducts?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: await this.headers() },
+      { headers: await this.headers(), signal: options?.signal },
     );
     if (!response.ok)
       throw this.unavailable('Không thể tải Fineract loan products');
@@ -1201,7 +1205,10 @@ export class FineractHttpClient implements FineractClientApi {
     return data.pageItems?.[0] ?? null;
   }
 
-  async getLoan(loanId: string): Promise<{
+  async getLoan(
+    loanId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{
     id: number;
     accountNo: string;
     status: any;
@@ -1212,7 +1219,7 @@ export class FineractHttpClient implements FineractClientApi {
   } | null> {
     const response = await fetch(
       `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?associations=repaymentSchedule&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: await this.headers() },
+      { headers: await this.headers(), signal: options?.signal },
     );
     if (!response.ok) {
       if (response.status === 404) return null;

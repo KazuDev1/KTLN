@@ -1,5 +1,13 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+  Optional,
+} from '@nestjs/common';
+import { JobMonitorService } from '@modules/job-monitor/job-monitor.service';
 import { ConfigService } from '@nestjs/config';
+import { acceptanceMode } from '@config/admin-acceptance';
 import { LoanService } from './loan.service';
 
 const DEFAULT_RECOVERY_INTERVAL_MS = 5 * 60 * 1000;
@@ -17,9 +25,16 @@ export class CreditScoringRecoveryService
   constructor(
     private readonly loans: LoanService,
     private readonly config: ConfigService,
+    @Optional() private readonly monitor?: JobMonitorService,
   ) {}
 
   onModuleInit(): void {
+    if (acceptanceMode() !== 'off') {
+      this.logger.warn(
+        'Credit recovery startup disabled in admin acceptance mode',
+      );
+      return;
+    }
     const configuredInterval = Number(
       this.config.get<string>('CREDIT_SCORING_RECOVERY_INTERVAL_MS'),
     );
@@ -39,6 +54,8 @@ export class CreditScoringRecoveryService
   private async run(): Promise<void> {
     if (this.running) return;
     this.running = true;
+    const observedRun = this.monitor?.start('credit-scoring-recovery');
+    let observedFailure = false;
     try {
       const configuredBatch = Number(
         this.config.get<string>('CREDIT_SCORING_RECOVERY_BATCH_SIZE'),
@@ -48,17 +65,20 @@ export class CreditScoringRecoveryService
           ? configuredBatch
           : DEFAULT_RECOVERY_BATCH_SIZE;
       const result = await this.loans.recoverPendingAiScorings(batchSize);
+      observedFailure = result.failed > 0;
       if (result.pending > 0 || result.claimed > 0) {
         this.logger.log(
           `[CREDIT_SCORING_RECOVERY] pending=${result.pending} processing=${result.claimed} success=${result.succeeded} retry=${result.retried} failed=${result.failed}`,
         );
       }
     } catch (error) {
+      observedFailure = true;
       this.logger.error(
         'Credit scoring recovery batch failed',
         error instanceof Error ? error.stack : String(error),
       );
     } finally {
+      if (observedRun) this.monitor?.finish(observedRun, observedFailure);
       this.running = false;
     }
   }

@@ -1,0 +1,304 @@
+[
+  {
+    "name": "fineract-dev-fineract-1",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 255,
+      "Error": "",
+      "StartedAt": "2026-10-06T11:58:19.599544056Z",
+      "FinishedAt": "2026-10-07T01:56:50.692969485Z"
+    },
+    "image": "fineract-local:dev",
+    "composeFile": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\fineract\\fineract-dev\\docker-compose.yml",
+    "composeService": "fineract",
+    "mounts": [],
+    "networks": [
+      "fineract-dev_default"
+    ],
+    "envNames": [
+      "SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_SECRET",
+      "FINERACT_SECURITY_CORS_ENABLED",
+      "FINERACT_DEFAULT_TENANTDB_PWD",
+      "FINERACT_USER",
+      "FINERACT_MODULE_SELF_SERVICE_ENABLED",
+      "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI",
+      "OTEL_SERVICE_NAME",
+      "FINERACT_DEFAULT_TENANTDB_IDENTIFIER",
+      "FINERACT_SECURITY_OAUTH2_CLIENTS_FRONTEND_ID",
+      "FINERACT_INSECURE_HTTP_CLIENT",
+      "FINERACT_HIKARI_DS_PROPERTIES_USE_LOCAL_SESSION_STATE",
+      "FINERACT_KAFKA_ENABLED",
+      "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_CLOCK_SKEW",
+      "FINERACT_REMOTE_JOB_MESSAGE_HANDLER_SPRING_EVENTS_ENABLED",
+      "FINERACT_SECURITY_CORS_MAX_AGE",
+      "JAVA_TOOL_OPTIONS",
+      "FINERACT_DEFAULT_MASTER_PASSWORD",
+      "FINERACT_SECURITY_BASICAUTH_ENABLED",
+      "FINERACT_HIKARI_DRIVER_SOURCE_CLASS_NAME",
+      "FINERACT_SECURITY_OAUTH2_CLIENTS_FRONTEND_CONSENT",
+      "FINERACT_DEFAULT_TENANTDB_PORT",
+      "SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_AUTHORIZATION_GRANT_TYPE",
+      "FINERACT_SECURITY_OAUTH2_RESOURCESERVER_JWT_CLOCK_SKEW",
+      "LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB",
+      "FINERACT_HIKARI_PASSWORD",
+      "FINERACT_HIKARI_DS_PROPERTIES_USE_SERVER_PREP_STMTS",
+      "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_CLAIM_TO_PRINCIPAL",
+      "FINERACT_HIKARI_USERNAME",
+      "FINERACT_SERVER_OAUTH_RESOURCE_URL",
+      "FINERACT_HIKARI_DS_PROPERTIES_CACHE_PREP_STMTS",
+      "FINERACT_CREDIT_SCORECARD_READ_TIMEOUT",
+      "FINERACT_HIKARI_DS_PROPERTIES_PREP_STMT_CACHE_SQL_LIMIT",
+      "FINERACT_NODE_ID",
+      "FINERACT_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_AUTHORIZATION_GRANT_TYPE",
+      "SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID",
+      "FINERACT_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCE",
+      "FINERACT_SECURITY_OAUTH_ENABLED",
+      "FINERACT_CREDIT_SCORECARD_DEFAULT_DATASET",
+      "SPRING_PROFILES_ACTIVE",
+      "LOGGING_LEVEL_ORG_APACHE_FINERACT_INFRASTRUCTURE_SECURITY",
+      "SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_SCOPE",
+      "FINERACT_HIKARI_DS_PROPERTIES_LOG_SLOW_QUERIES",
+      "FINERACT_DEFAULT_TENANTDB_HOSTNAME",
+      "FINERACT_SECURITY_2FA_ENABLED",
+      "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_CLAIM_TO_AUTHORITIES",
+      "FINERACT_HIKARI_TEST_QUERY",
+      "FINERACT_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_SECRET",
+      "FINERACT_SERVER_SSL_ENABLED",
+      "FINERACT_SECURITY_CORS_ALLOWED_ORIGINS",
+      "FINERACT_HIKARI_DS_PROPERTIES_CACHE_SERVER_CONFIGURATION",
+      "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI",
+      "FINERACT_CREDIT_SCORECARD_CONNECT_TIMEOUT",
+      "FINERACT_SECURITY_OAUTH2_CLIENTS_FRONTEND_GRANTS",
+      "FINERACT_HIKARI_MAXIMUM_POOL_SIZE",
+      "FINERACT_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_SCOPE",
+      "FINERACT_HIKARI_DS_PROPERTIES_PREP_STMT_CACHE_SIZE",
+      "FINERACT_DEFAULT_TENANTDB_NAME",
+      "FINERACT_REMOTE_JOB_MESSAGE_HANDLER_KAFKA_ENABLED",
+      "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCE",
+      "FINERACT_SERVER_PORT",
+      "FINERACT_DEFAULT_TENANTDB_TIMEZONE",
+      "FINERACT_HIKARI_DS_PROPERTIES_DUMP_QUERIES_IN_EXCEPTION",
+      "FINERACT_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID",
+      "FINERACT_HIKARI_DS_PROPERTIES_CACHE_RESULT_SET_METADATA",
+      "FINERACT_SECURITY_HSTS_ENABLED",
+      "FINERACT_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI",
+      "FINERACT_HIKARI_CONNECTION_TIMEOUT",
+      "FINERACT_HIKARI_IDLE_TIMEOUT",
+      "FINERACT_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI",
+      "FINERACT_SECURITY_OAUTH2_RESOURCESERVER_JWT_CLAIM_TO_AUTHORITIES",
+      "LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY_OAUTH2",
+      "FINERACT_SECURITY_CORS_ALLOWED_METHODS",
+      "FINERACT_SECURITY_OAUTH2_RESOURCESERVER_JWT_CLAIM_TO_PRINCIPAL",
+      "FINERACT_CREDIT_SCORECARD_API_VERSION",
+      "FINERACT_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_REDIRECT_URI",
+      "FINERACT_SECURITY_OAUTH2_CLIENTS_FRONTEND_SCOPES",
+      "FINERACT_SECURITY_CORS_ALLOW_CREDENTIALS",
+      "FINERACT_HIKARI_DS_PROPERTIES_ELIDE_SET_AUTO_COMMITS",
+      "FINERACT_CREDIT_SCORECARD_BASE_URL",
+      "FINERACT_CREDIT_SCORECARD_DEFAULT_MODEL_VERSION",
+      "FINERACT_SECURITY_OAUTH2_CLIENTS_FRONTEND_REDIRECT",
+      "SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_REDIRECT_URI",
+      "FINERACT_SECURITY_CORS_ALLOWED_HEADERS",
+      "FINERACT_HIKARI_DS_PROPERTIES_REWRITE_BATCHED_STATEMENTS",
+      "FINERACT_HIKARI_DS_PROPERTIES_MAINTAIN_TIME_STATS",
+      "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ENABLED",
+      "LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY",
+      "FINERACT_HIKARI_AUTO_COMMIT",
+      "FINERACT_GROUP",
+      "FINERACT_MANAGEMENT_METRICS_TAGS_APPLICATION",
+      "FINERACT_HIKARI_MINIMUM_IDLE",
+      "FINERACT_HIKARI_JDBC_URL",
+      "FINERACT_DEFAULT_TENANTDB_CONN_PARAMS",
+      "FINERACT_EXTERNAL_EVENTS_KAFKA_ENABLED",
+      "FINERACT_DEFAULT_TENANTDB_DESCRIPTION",
+      "FINERACT_DEFAULT_TENANTDB_UID",
+      "FINERACT_CREDIT_SCORECARD_DEFAULT_CLASSIFIER",
+      "FINERACT_MANAGEMENT_ENDPOINT_WEB_EXPOSURE_INCLUDE",
+      "PATH",
+      "JAVA_HOME",
+      "LANG"
+    ]
+  },
+  {
+    "name": "mariadb",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 255,
+      "Error": "",
+      "StartedAt": "2026-10-06T11:57:48.429684215Z",
+      "FinishedAt": "2026-10-07T01:56:50.692601429Z",
+      "Health": {
+        "Status": "starting",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-05T12:48:38.826897798Z",
+            "End": "2026-10-05T12:48:38.942629276Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-05T12:49:08.940278258Z",
+            "End": "2026-10-05T12:49:09.064728612Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-05T12:49:39.059347894Z",
+            "End": "2026-10-05T12:49:39.178085247Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-05T12:50:09.176042795Z",
+            "End": "2026-10-05T12:50:09.301153052Z",
+            "ExitCode": 0,
+            "Output": ""
+          },
+          {
+            "Start": "2026-10-05T12:50:39.299497537Z",
+            "End": "2026-10-05T12:50:39.429130135Z",
+            "ExitCode": 0,
+            "Output": ""
+          }
+        ]
+      }
+    },
+    "image": "mariadb:11.4",
+    "composeFile": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\fineract\\fineract-dev\\docker-compose.yml",
+    "composeService": "db",
+    "mounts": [
+      {
+        "Type": "bind",
+        "Source": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\fineract\\fineract-dev\\config\\docker\\mysql\\conf.d\\server_collation.cnf",
+        "Destination": "/etc/mysql/conf.d/server_collation.cnf",
+        "Mode": "ro",
+        "RW": false,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "volume",
+        "Name": "cae6790997fda1f964c2e3d3cbb6142b70433ee359d6c4cb387005b7d7063db2",
+        "Source": "/var/lib/docker/volumes/cae6790997fda1f964c2e3d3cbb6142b70433ee359d6c4cb387005b7d7063db2/_data",
+        "Destination": "/var/lib/mysql",
+        "Driver": "local",
+        "Mode": "",
+        "RW": true,
+        "Propagation": ""
+      },
+      {
+        "Type": "bind",
+        "Source": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\fineract\\fineract-dev\\config\\docker\\mysql\\docker-entrypoint-initdb.d\\01-databases.sql",
+        "Destination": "/docker-entrypoint-initdb.d/01-databases.sql",
+        "Mode": "ro,Z",
+        "RW": false,
+        "Propagation": "rprivate"
+      }
+    ],
+    "networks": [
+      "fineract-dev_default"
+    ],
+    "envNames": [
+      "MYSQL_ROOT_PASSWORD",
+      "PATH",
+      "GOSU_VERSION",
+      "LANG",
+      "MARIADB_VERSION"
+    ]
+  },
+  {
+    "name": "p2p-backend-minio",
+    "state": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-07T01:56:52.415595032Z",
+      "FinishedAt": "2026-10-07T01:57:06.842904104Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 0,
+        "Log": [
+          {
+            "Start": "2026-10-06T01:56:40.688419309Z",
+            "End": "2026-10-06T01:56:40.768996072Z",
+            "ExitCode": 0,
+            "Output": "The cluster 'local' is ready\n"
+          },
+          {
+            "Start": "2026-10-06T01:56:50.769287044Z",
+            "End": "2026-10-06T01:56:50.84913287Z",
+            "ExitCode": 0,
+            "Output": "The cluster 'local' is ready\n"
+          },
+          {
+            "Start": "2026-10-06T01:57:00.849710129Z",
+            "End": "2026-10-06T01:57:00.944778953Z",
+            "ExitCode": 0,
+            "Output": "The cluster 'local' is ready\n"
+          },
+          {
+            "Start": "2026-10-06T01:57:10.945684667Z",
+            "End": "2026-10-06T01:57:11.245465002Z",
+            "ExitCode": 0,
+            "Output": "The cluster 'local' is ready\n"
+          },
+          {
+            "Start": "2026-10-07T01:57:02.715591059Z",
+            "End": "2026-10-07T01:57:02.925260206Z",
+            "ExitCode": 0,
+            "Output": "The cluster 'local' is ready\n"
+          }
+        ]
+      }
+    },
+    "image": "minio/minio:latest",
+    "composeFile": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\backend\\docker-compose.yml",
+    "composeService": "minio",
+    "mounts": [
+      {
+        "Type": "volume",
+        "Name": "p2p-backend_backend_minio_data",
+        "Source": "p2p-backend_backend_minio_data",
+        "Destination": "/data",
+        "Driver": "local",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": ""
+      }
+    ],
+    "networks": [
+      "p2p-backend_default"
+    ],
+    "envNames": [
+      "MINIO_ROOT_PASSWORD",
+      "MINIO_ROOT_USER",
+      "PATH",
+      "MINIO_ACCESS_KEY_FILE",
+      "MINIO_SECRET_KEY_FILE",
+      "MINIO_ROOT_USER_FILE",
+      "MINIO_ROOT_PASSWORD_FILE",
+      "MINIO_KMS_SECRET_KEY_FILE",
+      "MINIO_UPDATE_MINISIGN_PUBKEY",
+      "MINIO_CONFIG_ENV_FILE",
+      "MC_CONFIG_DIR"
+    ]
+  }
+]

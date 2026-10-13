@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import {
+  acceptanceMode,
+  acceptanceMongoOptions,
+} from '@config/admin-acceptance';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -39,10 +43,12 @@ import { AuditLogModule } from '@modules/audit-log/audit-log.module';
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 import { AutoInvestModule } from '@modules/auto-invest/auto-invest.module';
+import { JobMonitorModule } from '@modules/job-monitor/job-monitor.module';
 import { InvestorSettlementModule } from '@modules/investor-settlement/investor-settlement.module';
 
 @Module({
   imports: [
+    JobMonitorModule,
     ConfigModule.forRoot({
       envFilePath: resolve(process.cwd(), '.env'),
       isGlobal: true,
@@ -59,7 +65,10 @@ import { InvestorSettlementModule } from '@modules/investor-settlement/investor-
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        autoIndex: config.get<string>('app.environment') !== 'production',
+        ...acceptanceMongoOptions(
+          acceptanceMode(),
+          config.get<string>('app.environment', 'development'),
+        ),
         dbName: config.getOrThrow<string>('database.dbName'),
         serverSelectionTimeoutMS: 10_000,
         uri: config.getOrThrow<string>('database.uri'),

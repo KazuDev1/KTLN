@@ -1,4 +1,5 @@
 "use client";
+import { displayText } from "@/lib/display-labels";
 import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -369,7 +370,7 @@ export function AuditLogTable() {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold">{log.targetType}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs">{log.action}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs">{displayText(log.action)}</td>
                       <td className="max-w-40 truncate px-4 py-3 font-mono text-xs text-muted-foreground" title={log.targetId}>
                         {log.targetId}
                       </td>

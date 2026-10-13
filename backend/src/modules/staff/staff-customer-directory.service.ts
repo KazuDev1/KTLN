@@ -16,6 +16,7 @@ import { PRIMARY_COMMITTED_FILTER, PRIMARY_VOLUME_CONDITION } from '@modules/inv
 import { FineractClientMapping } from '@modules/fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '@modules/fineract/schemas/savings-account.schema';
 import type { StaffCustomerDirectoryQueryDto } from './dto/staff-customer-directory.dto';
+import { maskContact } from './expansion/expansion.rules';
 
 const ACTIVE_LOAN_STATUSES = [
   'FUNDING',
@@ -320,8 +321,8 @@ export class StaffCustomerDirectoryService {
       return {
         id: String(item.id),
         fullName: String(item.fullName ?? ''),
-        phoneNumber: (item.phoneNumber as string | null) ?? null,
-        email: (item.email as string | null) ?? null,
+        phoneNumber: maskContact(item.phoneNumber),
+        email: maskContact(item.email),
         ekycStatus: String(item.ekycStatus ?? 'NOT_STARTED'),
         creditScore,
         creditRating: band?.rating ?? null,
@@ -339,8 +340,8 @@ export class StaffCustomerDirectoryService {
     return {
       id: String(item.id),
       fullName: String(item.fullName ?? ''),
-      phoneNumber: (item.phoneNumber as string | null) ?? null,
-      email: (item.email as string | null) ?? null,
+      phoneNumber: maskContact(item.phoneNumber),
+      email: maskContact(item.email),
       ekycStatus: String(item.ekycStatus ?? 'NOT_STARTED'),
       investmentCount: Number(item.investmentCount ?? 0),
       activeInvestmentCount: Number(item.activeInvestmentCount ?? 0),
@@ -471,6 +472,8 @@ export class StaffCustomerDirectoryService {
       .lean()
       .exec();
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND);
+    user.phoneNumber = maskContact(user.phoneNumber) ?? '';
+    user.email = maskContact(user.email);
 
     const [profile, ekyc, fineractClient, savingsAccounts] = await Promise.all([
       kind === 'borrower'
@@ -547,7 +550,9 @@ export class StaffCustomerDirectoryService {
           .exec(),
       ]);
       const creditProfile = await this.creditScoreService.getCreditProfile(userId);
-      const capacity = await this.capacityService.getBorrowingCapacity(userId);
+      // Operational capacity reads reconcile reservations and persist core balances.
+      // Directory GET must not trigger those writes; no authoritative read snapshot exists.
+      const capacity = null;
       const score = creditProfile.score;
       const band = creditProfile.band;
       return {

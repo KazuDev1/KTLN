@@ -200,7 +200,7 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
           className="pl-9 text-xs"
         />
       </div>
-      <nav className="flex flex-col gap-0.5" aria-label="Settings navigation">
+      <nav className="flex flex-col gap-0.5" aria-label="Điều hướng cài đặt">
         {filteredItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeSection === item.id;
@@ -229,7 +229,7 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
         })}
         {filteredItems.length === 0 && (
           <p className="text-center text-xs text-muted-foreground py-4">
-            No settings found
+            Không tìm thấy cài đặt
           </p>
         )}
       </nav>

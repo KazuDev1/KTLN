@@ -4,8 +4,8 @@ import { CREDIT_RATINGS } from "@/lib/credit-ratings";
 import { formatDate } from "@/lib/business-format";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useRef, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useRef, useEffect, useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import {
   Activity,
@@ -267,11 +267,20 @@ export function LoanReviewList() {
   );
 
   // This page is the complete lifecycle view; the review queue is a separate scope.
-  const [query, setQuery] = useState<LoanReviewQuery>({
-    page: 1,
-    limit: 10,
-    reviewScope: "ALL",
-  });
+  const urlSearch = useSearchParams();
+  const query = useMemo<LoanReviewQuery>(() => {
+    const result: LoanReviewQuery = { page: Math.max(1, Number(urlSearch.get("page")) || 1), limit: 10, reviewScope: "ALL" };
+    for (const key of ["status", "reviewScope", "search", "aiRiskLevel", "creditRating", "fromDate", "toDate", "sortBy", "sortOrder", "repaymentStatus", "reviewReadyOnly", "overdueOnly", "fundingDeadlineDays"] as const) {
+      const value = urlSearch.get(key); if (value) Object.assign(result, { [key]: value });
+    }
+    const product = Number(urlSearch.get("loanProductId")); if (product > 0) result.loanProductId = product;
+    return result;
+  }, [urlSearch]);
+  const setQuery = useCallback((update: LoanReviewQuery | ((current: LoanReviewQuery) => LoanReviewQuery)) => {
+    const next = typeof update === "function" ? update(query) : update;
+    const params = new URLSearchParams(); for (const [key,value] of Object.entries(next)) if (value !== undefined && value !== "") params.set(key,String(value));
+    router.replace(`${canonicalRoute}?${params}`);
+  }, [query,router]);
   const [draftSearch, setDraftSearch] = useState("");
   const [data, setData] = useState<LoanReviewListResponse | null>(null);
   const [summary, setSummary] = useState<LoanReviewSummary | null>(null);
@@ -313,7 +322,7 @@ export function LoanReviewList() {
       .then((response) => {
         const percentage =
           Math.round(Number(response.value.autoApprovalThreshold) * 1000) / 10;
-        if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) throw new Error("Invalid policy response");
+        if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) throw new Error("Dữ liệu chính sách không hợp lệ");
         if (!cancelled && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100) {
           setAutoApprovalThreshold(percentage);
           setThresholdDraft(String(percentage));

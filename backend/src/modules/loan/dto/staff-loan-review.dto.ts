@@ -57,6 +57,28 @@ export class StaffLoanReviewQueryDto {
   @IsOptional()
   status?: (typeof STAFF_LOAN_REVIEW_STATUSES)[number];
 
+  @IsIn([
+    'OVERDUE',
+    'DELINQUENT',
+    'SERIOUS_DELINQUENT',
+    'CRITICAL',
+    'DEFAULTED',
+  ])
+  @IsOptional()
+  repaymentStatus?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  reviewReadyOnly?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  overdueOnly?: string;
+
+  @IsIn(['3'])
+  @IsOptional()
+  fundingDeadlineDays?: string;
+
   @IsIn(STAFF_LOAN_REVIEW_SCOPES)
   @IsOptional()
   reviewScope?: (typeof STAFF_LOAN_REVIEW_SCOPES)[number];
@@ -194,8 +216,23 @@ export interface StaffLoanDisbursementSummary {
 }
 
 export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
-  funding: Awaited<ReturnType<import('../funding-lifecycle.service').FundingLifecycleService['staffSummary']>> | null;
-  servicing: { source: string; repaymentStatus: string | null; overdueDays: number | null; overdueTier: string | null; defaultedAt: Date | null; overduePrincipal: number | null; unpaidDueInterest: number | null; penaltyOutstanding: number | null; stopNormalInterestAtDefault: boolean | null; stopPenaltyAtDefault: boolean | null };
+  funding: Awaited<
+    ReturnType<
+      import('../funding-lifecycle.service').FundingLifecycleService['staffSummary']
+    >
+  > | null;
+  servicing: {
+    source: string;
+    repaymentStatus: string | null;
+    overdueDays: number | null;
+    overdueTier: string | null;
+    defaultedAt: Date | null;
+    overduePrincipal: number | null;
+    unpaidDueInterest: number | null;
+    penaltyOutstanding: number | null;
+    stopNormalInterestAtDefault: boolean | null;
+    stopPenaltyAtDefault: boolean | null;
+  };
   capacity: import('../borrowing-capacity.service').BorrowingCapacity | null;
   disbursement: StaffLoanDisbursementSummary;
   acceptedTerms: {
@@ -313,6 +350,9 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
       totalPaid: number;
       remainingTotal: number;
       status: string;
+      displayStatus?: string;
+      feesDue?: number | null;
+      penaltyDue?: number | null;
     }>;
     history: Array<{
       id: string;

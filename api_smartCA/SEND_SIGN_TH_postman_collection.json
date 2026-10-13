@@ -1,0 +1,49 @@
+{
+  "info": {
+    "name": "SEND_SIGN_TH - Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://rmgateway.vnptit.vn/sca/sp769",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "API gửi yêu cầu ký số <br>(dùng cho SmartCA tích hợp)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v2/signatures/sign",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v2",
+            "signatures",
+            "sign"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sp_id\": \"4184-637127995547330633.apps.signserviceapi.com\",\n  \"sp_password\": \"NGNhMzdmOGE-OGM2Mi00MTg0\",\n  \"user_id\": \"0131930813216\",\n  \"password\": \"\",\n  \"otp\": \"\",\n  \"transaction_id\": \"\",\n  \"serial_number\": \"\",\n  \"sign_files\": [\n    {\n      \"doc_id\": \"30c-7401-2562\",\n      \"file_type\": \"pdf\",\n      \"sign_type\": \"hash\",\n      \"data_to_be_signed\": \"17001dcce9fe19e30cba5219f86ad05fd6c802338078521af634dab92eef96d7\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

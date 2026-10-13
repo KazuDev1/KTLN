@@ -1,4 +1,5 @@
 "use client";
+import { displayError } from "@/lib/display-error";
 import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useState } from "react";
@@ -155,7 +156,7 @@ export function MinioStoragePage() {
     } catch (caught) {
       const message =
         caught instanceof Error
-          ? caught.message
+          ? displayError(caught.message)
           : typeof caught === "object" && caught !== null && "message" in caught && typeof caught.message === "string"
             ? caught.message
             : t("loadError");

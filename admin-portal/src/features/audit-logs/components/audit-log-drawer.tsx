@@ -1,4 +1,5 @@
 "use client";
+import { displayText } from "@/lib/display-labels";
 import { formatDate } from "@/lib/business-format";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -68,7 +69,7 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
               <p className="mt-0.5 font-mono text-xs text-muted-foreground">{log.id}</p>
             </div>
             <DialogPrimitive.Close asChild>
-              <Button aria-label="Close dialog" className="h-8 w-8" size="icon" variant="ghost">
+              <Button aria-label="Đóng hộp thoại" className="h-8 w-8" size="icon" variant="ghost">
                 <X className="h-4 w-4" />
               </Button>
             </DialogPrimitive.Close>
@@ -107,7 +108,7 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
                 <Separator />
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-muted-foreground">{t("columns.action")}</span>
-                  <span className="text-right font-semibold">{log.action}</span>
+                  <span className="text-right font-semibold">{displayText(log.action)}</span>
                 </div>
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-muted-foreground">{t("columns.targetType")}</span>

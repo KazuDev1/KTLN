@@ -1,4 +1,5 @@
 "use client";
+import { displayText } from "@/lib/display-labels";
 import { useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/auth-context';
 import { financialActionErrorMessage } from '@/lib/financial-action-error';
@@ -39,7 +40,7 @@ export function LoanOperationsCard({ id, funding, servicing, reload }: {
  ['Trạng thái', loanStatusLabel(funding.status, funding.cancellationReason)], ['Lý do hủy', funding.cancellationReason ?? '—']] as const)
  .map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd>{value ?? "—"}</dd></div>)}
  </dl>
- {funding.refund ? <div className="rounded border p-3"><p>Refund batch: {funding.refund.id} · {funding.refund.status}</p>
+ {funding.refund ? <div className="rounded border p-3"><p>Đợt hoàn tiền: {funding.refund.id} · {displayText(funding.refund.status)}</p>
  <p>Đã hoàn {formatMoney(funding.refund.refundedAmount)} / {formatMoney(funding.refund.totalAmount)}</p>
  <p>Đang chờ {formatMoney(funding.refund.pendingAmount)} · Thất bại {formatMoney(funding.refund.failedAmount)}</p>
  <p>{funding.refund.completedItems} / {funding.refund.totalItems} khoản đã hoàn; {funding.refund.failedItems} thất bại</p>
@@ -61,7 +62,7 @@ export function LoanOperationsCard({ id, funding, servicing, reload }: {
  </CardContent></Card>
  <Card><CardHeader><CardTitle>Tình trạng nghĩa vụ</CardTitle></CardHeader><CardContent className="space-y-2">
  <p>{servicing.repaymentStatus === 'DEFAULTED' ? 'Nợ xấu / DEFAULTED' : servicing.repaymentStatus ? `Quá hạn ${servicing.overdueDays ?? '—'} ngày · ${servicing.repaymentStatus}` : servicing.source === 'FINERACT' ? (servicing.overdueDays != null && servicing.overdueDays > 0 ? `Quá hạn ${servicing.overdueDays} ngày · Chưa phân loại theo policy` : 'Đúng hạn') : 'Chưa đồng bộ tình trạng nghĩa vụ'}</p>
- <p>Tier: {servicing.overdueTier ?? '—'} · Ngày chuyển nợ xấu: {formatDate(servicing.defaultedAt)}</p>
+ <p>Nhóm quá hạn: {servicing.overdueTier ?? '—'} · Ngày chuyển nợ xấu: {formatDate(servicing.defaultedAt)}</p>
  <p>Gốc quá hạn: {formatMoney(servicing.overduePrincipal)}</p><p>Lãi đến hạn chưa thanh toán: {formatMoney(servicing.unpaidDueInterest)}</p>
  <p>Phí phạt còn lại: {formatMoney(servicing.penaltyOutstanding)}</p>
  <p className="text-xs text-muted-foreground">Nguồn: {servicing.source}. Policy dừng lãi khi DEFAULTED: {servicing.stopNormalInterestAtDefault == null ? '—' : servicing.stopNormalInterestAtDefault ? 'Có' : 'Không'};

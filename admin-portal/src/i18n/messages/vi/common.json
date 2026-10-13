@@ -55,7 +55,7 @@
     "validatingSession": "Đang kiểm tra phiên quản trị"
   },
   "notFound": {
-    "backToDashboard": "Về Dashboard",
+    "backToDashboard": "Về Tổng quan",
     "backToLogin": "Về trang đăng nhập",
     "copyRoute": "Sao chép route",
     "copyRouteDone": "Đã sao chép",

@@ -107,10 +107,8 @@ export const SmartCaSigningTransactionSchema = configureSchema(
   SchemaFactory.createForClass(SmartCaSigningTransaction),
 );
 
-SmartCaSigningTransactionSchema.index(
-  { expiresAt: 1 },
-  { expireAfterSeconds: 0 },
-);
+// expiresAt is a business deadline, not a deletion deadline. Retain signature
+// evidence and transaction history. Existing TTL indexes need the explicit migration.
 SmartCaSigningTransactionSchema.index({
   borrowerId: 1,
   loanId: 1,

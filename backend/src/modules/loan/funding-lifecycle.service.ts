@@ -1,8 +1,10 @@
+import { acceptanceMode } from '@config/admin-acceptance';
 import {
   Injectable,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -26,6 +28,7 @@ import { FineractService } from '@modules/fineract/fineract.service';
 import { BankingService } from '@modules/banking/banking.service';
 import { NotificationService } from '@modules/notification/notification.service';
 import { SystemSettingsService } from '@modules/system-settings/system-settings.service';
+import { JobMonitorService } from '@modules/job-monitor/job-monitor.service';
 
 const COMMITTED = ['CONFIRMED', 'ACTIVE', 'COMPLETED'] as const;
 const MAX_REFUND_ATTEMPTS = 5;
@@ -51,6 +54,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     private readonly banking: BankingService,
     private readonly notifications: NotificationService,
     private readonly settings: SystemSettingsService,
+    @Optional() private readonly monitor?: JobMonitorService,
   ) {}
 
   async staffSummary(loan: Loan) {
@@ -85,6 +89,10 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
+    if (acceptanceMode() !== 'off') {
+      this.logger.warn('Funding startup disabled in admin acceptance mode');
+      return;
+    }
     this.timer = setInterval(() => void this.runWorker(), 60_000);
     this.timer.unref?.();
     void this.runWorker();
@@ -97,13 +105,17 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
   async runWorker(now = new Date()) {
     if (this.running) return;
     this.running = true;
+    const observedRun = this.monitor?.start('funding-lifecycle');
+    let observedFailure = false;
     try {
       await this.sendFundingWarnings(now);
       await this.expireDueLoans(now);
       await this.processRefundBatches();
     } catch (error) {
+      observedFailure = true;
       this.logger.error('Funding lifecycle reconciliation failed', error);
     } finally {
+      if (observedRun) this.monitor?.finish(observedRun, observedFailure);
       this.running = false;
     }
   }

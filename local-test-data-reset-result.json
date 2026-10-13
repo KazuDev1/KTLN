@@ -1,0 +1,985 @@
+{
+  "safety": {
+    "environment": "development",
+    "mongo": "127.0.0.1/p2p_lending",
+    "fineract": "127.0.0.1:8082 tenant=default",
+    "identityProvider": "development"
+  },
+  "startedAt": "2026-10-04T11:33:07.174Z",
+  "before": {
+    "loan_applications": 0,
+    "loan_application_drafts": 0,
+    "loans": 20,
+    "loan_supporting_documents": 0,
+    "investments": 20,
+    "investor_acceptances": 0,
+    "contracts": 20,
+    "smart_ca_signing_transactions": 0,
+    "payments": 108,
+    "financial_movements": 148,
+    "investor_exit_requests": 0,
+    "investment_transfers": 0,
+    "refund_batches": 0,
+    "refund_items": 0,
+    "overdue_ledger": 65,
+    "platform_fee_transactions": 0,
+    "auto_invest_executions": 0,
+    "auto_invest_budget_transactions": 0,
+    "credit_score_history": 51,
+    "notifications": 53,
+    "audit_logs": 25,
+    "borrower_credit_exposures": 1,
+    "auto_invest_configs": 0,
+    "users": 2,
+    "borrower_profiles": 1,
+    "investor_profiles": 1
+  },
+  "targetBalanceVnd": 100000000,
+  "targetLoans": [
+    {
+      "mongoId": "loan_6g9ec9b1zkr972gvrd58ktkg27",
+      "referenceCode": "OVD-TC-01",
+      "fineractLoanId": "274"
+    },
+    {
+      "mongoId": "loan_4nyx3t5an0ad1xvf84m22zhbcd",
+      "referenceCode": "OVD-TC-02",
+      "fineractLoanId": "275"
+    },
+    {
+      "mongoId": "loan_2g9x7423nb8px2x6rp55vy470e",
+      "referenceCode": "OVD-TC-03",
+      "fineractLoanId": "276"
+    },
+    {
+      "mongoId": "loan_64y4ck95jhffyyveejc39c1kqf",
+      "referenceCode": "OVD-TC-04",
+      "fineractLoanId": "277"
+    },
+    {
+      "mongoId": "loan_7s1s795m5qsmbpntjr4k2fn7y7",
+      "referenceCode": "OVD-TC-05",
+      "fineractLoanId": "278"
+    },
+    {
+      "mongoId": "loan_4crpp8f40zt698pb82m68mt0pc",
+      "referenceCode": "OVD-TC-06",
+      "fineractLoanId": "279"
+    },
+    {
+      "mongoId": "loan_4gbgq1pbehdr33d3can2teytrd",
+      "referenceCode": "OVD-TC-07",
+      "fineractLoanId": "280"
+    },
+    {
+      "mongoId": "loan_1rq0c8g1j9gcw0xtk90evev28c",
+      "referenceCode": "OVD-TC-08",
+      "fineractLoanId": "281"
+    },
+    {
+      "mongoId": "loan_2f3mdgtrez01k2kd48kya2r6j6",
+      "referenceCode": "OVD-TC-09",
+      "fineractLoanId": "282"
+    },
+    {
+      "mongoId": "loan_47he8bkmg7kc1eaz4z2517eygy",
+      "referenceCode": "OVD-TC-10",
+      "fineractLoanId": "283"
+    },
+    {
+      "mongoId": "loan_5shfdpzf5c763673c3drt89mxb",
+      "referenceCode": "OVD-TC-11",
+      "fineractLoanId": "284"
+    },
+    {
+      "mongoId": "loan_32hqev76nw448476p04f2g2n4r",
+      "referenceCode": "OVD-TC-12",
+      "fineractLoanId": "285"
+    },
+    {
+      "mongoId": "loan_3et6qz17nj75tvx4g3bey9wm7d",
+      "referenceCode": "OVD-TC-13",
+      "fineractLoanId": "286"
+    },
+    {
+      "mongoId": "loan_04z13ewpv10q825pqzg4mf5b4v",
+      "referenceCode": "OVD-TC-14",
+      "fineractLoanId": "287"
+    },
+    {
+      "mongoId": "loan_01mdxykdh8vjyh08656ecbfq98",
+      "referenceCode": "OVD-TC-15",
+      "fineractLoanId": "288"
+    },
+    {
+      "mongoId": "loan_0vk803gwt65wx8376e75ejhv3g",
+      "referenceCode": "OVD-TC-16",
+      "fineractLoanId": "289"
+    },
+    {
+      "mongoId": "loan_5g2vmn1726htn6c617dg823sxn",
+      "referenceCode": "OVD-TC-17",
+      "fineractLoanId": "290"
+    },
+    {
+      "mongoId": "loan_1dk42t665j8kqzew5ng53xqab3",
+      "referenceCode": "OVD-TC-18",
+      "fineractLoanId": "291"
+    },
+    {
+      "mongoId": "loan_13j4skw039z1ja4p5x3zmgx9cr",
+      "referenceCode": "OVD-TC-19",
+      "fineractLoanId": "292"
+    },
+    {
+      "mongoId": "loan_24gj2tpwvrtesz672zpjmxdxhr",
+      "referenceCode": "OVD-TC-20",
+      "fineractLoanId": "293"
+    }
+  ],
+  "backupDirectory": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\backend\\.local-reset-backups\\2026-10-04T11-33-07-198Z",
+  "storageKeys": [
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-15/contract.pdf",
+      "backedUpBytes": 2084070
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-14/contract.pdf",
+      "backedUpBytes": 2084116
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-16/contract.pdf",
+      "backedUpBytes": 2084093
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-19/contract.pdf",
+      "backedUpBytes": 2084116
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-18/contract.pdf",
+      "backedUpBytes": 2084116
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-08/contract.pdf",
+      "backedUpBytes": 2084093
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-20/contract.pdf",
+      "backedUpBytes": 2084135
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-09/contract.pdf",
+      "backedUpBytes": 2084093
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-03/contract.pdf",
+      "backedUpBytes": 2084070
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-12/contract.pdf",
+      "backedUpBytes": 2084093
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-13/contract.pdf",
+      "backedUpBytes": 2084116
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-10/contract.pdf",
+      "backedUpBytes": 2084112
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-06/contract.pdf",
+      "backedUpBytes": 2084093
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-07/contract.pdf",
+      "backedUpBytes": 2084070
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-02/contract.pdf",
+      "backedUpBytes": 2084093
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-17/contract.pdf",
+      "backedUpBytes": 2084070
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-11/contract.pdf",
+      "backedUpBytes": 2084093
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-04/contract.pdf",
+      "backedUpBytes": 2084070
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-01/contract.pdf",
+      "backedUpBytes": 2084093
+    },
+    {
+      "bucket": "loan-contract-private",
+      "key": "OVD-TC/OVD-TC-05/contract.pdf",
+      "backedUpBytes": 2084070
+    }
+  ],
+  "balanceAdjustments": [
+    {
+      "email": "borrower@p2p.local",
+      "savingsAccountId": "2",
+      "before": 100000000,
+      "delta": 0,
+      "transactionId": null,
+      "after": 100000000
+    },
+    {
+      "email": "investor@p2p.local",
+      "savingsAccountId": "3",
+      "before": 240000000,
+      "delta": -140000000,
+      "transactionId": 9254,
+      "after": 100000000
+    }
+  ],
+  "after": {
+    "loan_applications": 0,
+    "loan_application_drafts": 0,
+    "loans": 0,
+    "loan_supporting_documents": 0,
+    "investments": 0,
+    "investor_acceptances": 0,
+    "contracts": 0,
+    "smart_ca_signing_transactions": 0,
+    "payments": 0,
+    "financial_movements": 0,
+    "investor_exit_requests": 0,
+    "investment_transfers": 0,
+    "refund_batches": 0,
+    "refund_items": 0,
+    "overdue_ledger": 0,
+    "platform_fee_transactions": 0,
+    "auto_invest_executions": 0,
+    "auto_invest_budget_transactions": 0,
+    "credit_score_history": 0,
+    "notifications": 0,
+    "audit_logs": 25,
+    "borrower_credit_exposures": 1,
+    "auto_invest_configs": 0,
+    "users": 2,
+    "borrower_profiles": 1,
+    "investor_profiles": 1
+  },
+  "capacity": {
+    "cleanDemoScore": 650,
+    "debtGroup": 1,
+    "hasPriorDefault": false,
+    "activeLoans": 0,
+    "usedExposure": 0,
+    "reservedExposure": 0,
+    "reservationCount": 0
+  },
+  "providerAfter": {
+    "loanCount": 0,
+    "canonicalSavings": [
+      {
+        "email": "borrower@p2p.local",
+        "savingsAccountId": "2",
+        "before": 100000000,
+        "delta": 0,
+        "transactionId": null,
+        "after": 100000000
+      },
+      {
+        "email": "investor@p2p.local",
+        "savingsAccountId": "3",
+        "before": 240000000,
+        "delta": -140000000,
+        "transactionId": 9254,
+        "after": 100000000
+      }
+    ],
+    "custodySavings": {
+      "before": {
+        "id": 4,
+        "status": "Active",
+        "balance": 113332
+      },
+      "after": {
+        "id": 4,
+        "status": "Active",
+        "balance": 0
+      }
+    },
+    "platformRevenueSavings": {
+      "before": {
+        "id": 5,
+        "status": "Active",
+        "balance": 0
+      },
+      "after": {
+        "id": 5,
+        "status": "Active",
+        "balance": 0
+      }
+    }
+  },
+  "policy": {
+    "source": "SOURCE-CODE DEFAULT",
+    "policyVersion": 1,
+    "enabled": true,
+    "tiers": [
+      {
+        "minRatio": 0,
+        "maxRatio": 0.25,
+        "rate": 0.01
+      },
+      {
+        "minRatio": 0.25,
+        "maxRatio": 0.5,
+        "rate": 0.02
+      },
+      {
+        "minRatio": 0.5,
+        "maxRatio": 0.75,
+        "rate": 0.03
+      },
+      {
+        "minRatio": 0.75,
+        "maxRatio": 1,
+        "rate": 0.05
+      }
+    ],
+    "investorSharePercent": 100,
+    "platformSharePercent": 0
+  },
+  "completedByScopedReset": true,
+  "finishedAt": "2026-10-04T11:40:20.381Z",
+  "rawFallbackRowsBeforeDelete": [
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 274,
+      "externalId": "OVD-TC-01",
+      "row": [
+        "274",
+        "11000000.000000",
+        "1154959.000000",
+        "0.000000",
+        "0.000000",
+        "12154959.000000",
+        "2025-11-04"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 275,
+      "externalId": "OVD-TC-02",
+      "row": [
+        "275",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 276,
+      "externalId": "OVD-TC-03",
+      "row": [
+        "276",
+        "4000000.000000",
+        "636658.000000",
+        "0.000000",
+        "39820.000000",
+        "4676478.000000",
+        "2026-06-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 277,
+      "externalId": "OVD-TC-04",
+      "row": [
+        "277",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "6707.000000",
+        "3505282.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 278,
+      "externalId": "OVD-TC-05",
+      "row": [
+        "278",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 279,
+      "externalId": "OVD-TC-06",
+      "row": [
+        "279",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 280,
+      "externalId": "OVD-TC-07",
+      "row": [
+        "280",
+        "11000000.000000",
+        "1154959.000000",
+        "0.000000",
+        "140822.000000",
+        "12295781.000000",
+        "2025-11-04"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 281,
+      "externalId": "OVD-TC-08",
+      "row": [
+        "281",
+        "6000000.000000",
+        "861535.000000",
+        "0.000000",
+        "139339.000000",
+        "7000874.000000",
+        "2026-04-26"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 282,
+      "externalId": "OVD-TC-09",
+      "row": [
+        "282",
+        "6000000.000000",
+        "861535.000000",
+        "0.000000",
+        "139339.000000",
+        "7000874.000000",
+        "2026-04-26"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 283,
+      "externalId": "OVD-TC-10",
+      "row": [
+        "283",
+        "12000000.000000",
+        "1167288.000000",
+        "0.000000",
+        "139941.000000",
+        "13307229.000000",
+        "2025-10-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 284,
+      "externalId": "OVD-TC-11",
+      "row": [
+        "284",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 285,
+      "externalId": "OVD-TC-12",
+      "row": [
+        "285",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 286,
+      "externalId": "OVD-TC-13",
+      "row": [
+        "286",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 287,
+      "externalId": "OVD-TC-14",
+      "row": [
+        "287",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 288,
+      "externalId": "OVD-TC-15",
+      "row": [
+        "288",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 289,
+      "externalId": "OVD-TC-16",
+      "row": [
+        "289",
+        "4000000.000000",
+        "636658.000000",
+        "0.000000",
+        "39820.000000",
+        "4676478.000000",
+        "2026-06-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 290,
+      "externalId": "OVD-TC-17",
+      "row": [
+        "290",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 291,
+      "externalId": "OVD-TC-18",
+      "row": [
+        "291",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 292,
+      "externalId": "OVD-TC-19",
+      "row": [
+        "292",
+        "3000000.000000",
+        "498575.000000",
+        "0.000000",
+        "7816.000000",
+        "3506391.000000",
+        "2026-07-24"
+      ]
+    },
+    {
+      "database": "fineract_default",
+      "table": "m_loan_arrears_aging",
+      "columns": [
+        "loan_id",
+        "principal_overdue_derived",
+        "interest_overdue_derived",
+        "fee_charges_overdue_derived",
+        "penalty_charges_overdue_derived",
+        "total_overdue_derived",
+        "overdue_since_date_derived"
+      ],
+      "loanId": 293,
+      "externalId": "OVD-TC-20",
+      "row": [
+        "293",
+        "3000000.000000",
+        "499561.000000",
+        "0.000000",
+        "780.000000",
+        "3500341.000000",
+        "2026-08-03"
+      ]
+    }
+  ],
+  "idempotency": [
+    {
+      "at": "2026-10-04T11:41:02.089Z",
+      "before": {
+        "loan_applications": 0,
+        "loan_application_drafts": 0,
+        "loans": 0,
+        "loan_supporting_documents": 0,
+        "investments": 0,
+        "investor_acceptances": 0,
+        "contracts": 0,
+        "smart_ca_signing_transactions": 0,
+        "payments": 0,
+        "financial_movements": 0,
+        "investor_exit_requests": 0,
+        "investment_transfers": 0,
+        "refund_batches": 0,
+        "refund_items": 0,
+        "overdue_ledger": 0,
+        "platform_fee_transactions": 0,
+        "auto_invest_executions": 0,
+        "auto_invest_budget_transactions": 0,
+        "credit_score_history": 0,
+        "notifications": 0,
+        "audit_logs": 25,
+        "borrower_credit_exposures": 1,
+        "auto_invest_configs": 0,
+        "users": 2,
+        "borrower_profiles": 1,
+        "investor_profiles": 1
+      },
+      "after": {
+        "loan_applications": 0,
+        "loan_application_drafts": 0,
+        "loans": 0,
+        "loan_supporting_documents": 0,
+        "investments": 0,
+        "investor_acceptances": 0,
+        "contracts": 0,
+        "smart_ca_signing_transactions": 0,
+        "payments": 0,
+        "financial_movements": 0,
+        "investor_exit_requests": 0,
+        "investment_transfers": 0,
+        "refund_batches": 0,
+        "refund_items": 0,
+        "overdue_ledger": 0,
+        "platform_fee_transactions": 0,
+        "auto_invest_executions": 0,
+        "auto_invest_budget_transactions": 0,
+        "credit_score_history": 0,
+        "notifications": 0,
+        "audit_logs": 25,
+        "borrower_credit_exposures": 1,
+        "auto_invest_configs": 0,
+        "users": 2,
+        "borrower_profiles": 1,
+        "investor_profiles": 1
+      },
+      "balances": [
+        {
+          "email": "borrower@p2p.local",
+          "before": 100000000,
+          "delta": 0,
+          "after": 100000000
+        },
+        {
+          "email": "investor@p2p.local",
+          "before": 100000000,
+          "delta": 0,
+          "after": 100000000
+        }
+      ]
+    }
+  ],
+  "lastVerifiedAt": "2026-10-04T11:41:02.089Z",
+  "apiVerification": {
+    "safety": {
+      "environment": "development",
+      "mongo": "127.0.0.1/p2p_lending",
+      "fineract": "127.0.0.1:8082 tenant=default",
+      "identityProvider": "development"
+    },
+    "verified": [
+      {
+        "role": "BORROWER",
+        "login": "PASS",
+        "profile": "PASS",
+        "savings": "PASS",
+        "loans": "EMPTY",
+        "PIN": "CONFIGURED",
+        "SmartOTP": "ACTIVE"
+      },
+      {
+        "role": "INVESTOR",
+        "login": "PASS",
+        "profile": "PASS",
+        "savings": "PASS",
+        "investments": "EMPTY",
+        "PIN": "CONFIGURED",
+        "SmartOTP": "ACTIVE"
+      }
+    ],
+    "borrowerCapacity": {
+      "eligible": true,
+      "reasons": [],
+      "creditScore": 650,
+      "scoreBand": "EXCELLENT",
+      "maxLoanAmount": 200000000,
+      "totalBorrowingLimit": 200000000,
+      "outstandingExposure": 0,
+      "reservedExposure": 0,
+      "usedExposure": 0,
+      "availableBorrowingLimit": 200000000,
+      "activeLoanCount": 0,
+      "maxConcurrentLoans": 5,
+      "canBorrow": true,
+      "blockedReason": null
+    },
+    "contractCollectionRoute": {
+      "status": 400,
+      "ok": false,
+      "errorCode": "INVALID_LOAN_ID",
+      "limitation": "Contract list path currently resolves as a loan identifier"
+    },
+    "earlySettlementBackendReady": true,
+    "earlySettlementManualFlowReady": false,
+    "at": "2026-10-04T11:45:07.387Z"
+  }
+}

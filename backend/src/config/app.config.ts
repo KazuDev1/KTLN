@@ -1,6 +1,8 @@
 import { registerAs } from '@nestjs/config';
+import { acceptanceMode } from './admin-acceptance';
 
 export const appConfig = registerAs('app', () => ({
+  acceptanceMode: acceptanceMode(),
   allowAdminDatabaseReset: (() => {
     const environment = process.env.NODE_ENV ?? 'development';
     return (
@@ -66,6 +68,8 @@ export const integrationsConfig = registerAs('integrations', () => ({
   devDefaultSavingsBalance: process.env.DEV_DEFAULT_SAVINGS_BALANCE,
   identityProvider: process.env.IDENTITY_PROVIDER,
   smartCaBaseUrl: process.env.SMART_CA_BASE_URL,
+  smartCaEnabled: process.env.SMART_CA_ENABLED === 'true',
+  smartCaTokenUrl: process.env.SMART_CA_TOKEN_URL,
   smartCaCallbackUrl: process.env.SMART_CA_CALLBACK_URL,
   smartCaClientId: process.env.SMART_CA_CLIENT_ID,
   smartCaClientSecret: process.env.SMART_CA_CLIENT_SECRET,

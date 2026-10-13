@@ -31,6 +31,7 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  TextInput,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -79,6 +80,8 @@ export function LoanApplicationReviewScreen() {
   const [signatureMethod, setSignatureMethod] = useState<LoanApplicationSignatureMethod>('HANDWRITTEN');
   const [signModalVisible, setSignModalVisible] = useState(false);
   const [smartCaTransaction, setSmartCaTransaction] = useState<ApiSmartCaSigningTransaction>();
+  const [smartCaCitizenId, setSmartCaCitizenId] = useState('');
+  const [smartCaReadiness, setSmartCaReadiness] = useState<string>();
   const signaturePadRef = useRef<LoanSignaturePadHandle>(null);
   const actionLockRef = useRef(false);
 
@@ -205,12 +208,37 @@ export function LoanApplicationReviewScreen() {
     setActionError(undefined);
     setActionInProgress(true);
     try {
-      const confirmed = await financeApi.confirmSmartCaSigningTransaction(loanId, smartCaTransaction.transactionId);
+      const confirmed = smartCaTransaction.provider === 'VNPT_SMART_CA_MOCK'
+        ? await financeApi.confirmSmartCaSigningTransaction(loanId, smartCaTransaction.transactionId)
+        : await financeApi.getSmartCaSigningTransaction(loanId, smartCaTransaction.transactionId);
       setSmartCaTransaction(confirmed);
+      if (confirmed.status !== 'SIGNED') {
+        setActionError(`VNPT SmartCA: ${confirmed.status}. Hãy xác nhận trên ứng dụng SmartCA Demo rồi kiểm tra lại.`);
+        return;
+      }
       const refreshed = await financeApi.loanApplicationReview(loanId);
       setSignedContract(refreshed.contract);
       setSignModalVisible(false);
       await handleSignatureCommitted();
+    } catch (reason) {
+      setActionError(apiErrorMessage(reason));
+    } finally {
+      actionLockRef.current = false;
+      setActionInProgress(false);
+    }
+  };
+
+  const checkSmartCaCertificate = async () => {
+    if (!loanId || actionLockRef.current) return;
+    actionLockRef.current = true;
+    setActionInProgress(true);
+    setActionError(undefined);
+    try {
+      const result = await financeApi.checkSmartCaCertificate(loanId, smartCaCitizenId.trim());
+      setSmartCaCitizenId('');
+      setSmartCaReadiness(result.available
+        ? `Đã tìm thấy chứng thư. Chưa thể hoàn tất ký PDF: ${result.blocker}.`
+        : 'Chưa có chứng thư SmartCA. Hãy kích hoạt tài khoản và chứng thư trên SmartCA Demo.');
     } catch (reason) {
       setActionError(apiErrorMessage(reason));
     } finally {
@@ -1125,8 +1153,25 @@ export function LoanApplicationReviewScreen() {
                       : 'Đang chuẩn bị phiên ký số SmartCA…'}
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
-                    {t('finance.loanApplicationReview.smartCaEnvironment')}
+                    {smartCaTransaction?.provider === 'VNPT_SMART_CA_MOCK'
+                      ? 'Môi trường mô phỏng phát triển; không có chữ ký số VNPT thật.'
+                      : 'VNPT SmartCA Sandbox. Cần kích hoạt chứng thư trên SmartCA Demo. Việc kiểm tra chứng thư chưa xác nhận hợp đồng đã ký.'}
                   </AppText>
+                  <TextInput
+                    accessibilityLabel="CCCD đã xác minh eKYC"
+                    autoComplete="off"
+                    keyboardType="number-pad"
+                    maxLength={12}
+                    placeholder="CCCD đã xác minh eKYC"
+                    placeholderTextColor={theme.mutedForeground}
+                    value={smartCaCitizenId}
+                    onChangeText={setSmartCaCitizenId}
+                    style={{ color: theme.foreground, borderColor: theme.border, borderWidth: 1, borderRadius: 8, padding: 10 }}
+                  />
+                  <TouchableOpacity disabled={actionInProgress || !/^[0-9]{9,12}$/.test(smartCaCitizenId)} onPress={() => void checkSmartCaCertificate()}>
+                    <AppText style={{ color: theme.primary }}>Kiểm tra chứng thư VNPT SmartCA</AppText>
+                  </TouchableOpacity>
+                  {smartCaReadiness ? <AppText color="mutedForeground">{smartCaReadiness}</AppText> : null}
                 </View>
               )}
 

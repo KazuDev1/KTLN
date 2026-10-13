@@ -1,5 +1,8 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
+/* eslint-disable @next/next/no-img-element */
+
+import { RelatedWorkspace } from '@/features/workspace/workspace-panel';
+import { statusLabel } from "@/lib/display-labels";
 import { formatDate } from "@/lib/business-format";
 import { formatMoney } from "@/lib/business-format";
 
@@ -53,7 +56,7 @@ function enumLabel(t: Translate, namespace: string, value: string | null | undef
   } catch {
     // API enums can evolve independently of the translation bundle.
   }
-  return value.replace(/[._]/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase());
+  return statusLabel(value, namespace === "loanStatus" ? "loan" : namespace === "investmentStatus" ? "investments" : "");
 }
 
 function Metric({ label, value, emphasis = false }: { label: string; value: ReactNode; emphasis?: boolean }) {
@@ -90,77 +93,7 @@ function EkycDetails({ t, ekyc }: { t: Translate; ekyc: EkycDetail | null }) {
   return <><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><Metric label={t("detail.status")} value={<Badge className={statusClass(ekyc.status, "ekyc")} variant="outline">{enumLabel(t, "ekyc", ekyc.status ?? "NOT_STARTED")}</Badge>} /><Metric label={t("detail.documentType")} value={valueOrDash(ekyc.documentType)} /><Metric label={t("detail.citizenId")} value={valueOrDash(ekyc.citizenIdMasked)} /><Metric label={t("detail.liveness")} value={ekyc.livenessResult == null ? "—" : ekyc.livenessResult ? t("detail.passed") : t("detail.failed")} /><Metric label={t("detail.faceMatch")} value={ekyc.faceMatchScore == null ? "—" : `${ekyc.faceMatchScore}%`} /><Metric label={t("detail.approvedAt")} value={formatDate(ekyc.approvedAt)} /><Metric label={t("detail.submittedAt")} value={formatDate(ekyc.submittedAt)} /><Metric label={t("detail.updatedAt")} value={formatDate(ekyc.updatedAt)} /><Metric label={t("detail.retryCount")} value={ekyc.retryCount} /></div><EkycImagesSection ekyc={ekyc} /><EkycAdditionalDetails t={t} ekyc={ekyc} /></>;
 }
 
-function EkycCardSvgPreview({ type, ekyc, isEnlarged = false }: { type: string; ekyc: EkycDetail; isEnlarged?: boolean }) {
-  const fullName = ekyc.fullName ?? "NGUYỄN QUANG HUY";
-  const idNumber = ekyc.citizenIdMasked ?? "092204002447";
-  const heightClass = isEnlarged ? "h-64 sm:h-80" : "h-40";
-
-  if (type === "frontCard") {
-    return (
-      <div className={cn("relative flex w-full flex-col justify-between rounded-md border border-slate-300 dark:border-slate-700 bg-gradient-to-br from-slate-50 to-blue-50/50 dark:from-slate-900 dark:to-slate-800 text-left shadow-sm", heightClass, isEnlarged ? "p-5" : "p-2.5")}>
-        <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-700 pb-1">
-          <div>
-            <p className={cn("font-bold text-red-700 dark:text-red-400 uppercase tracking-tighter", isEnlarged ? "text-xs sm:text-sm" : "text-[8.5px]")}>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p>
-            <p className={cn("font-bold text-slate-800 dark:text-slate-200", isEnlarged ? "text-xs font-semibold" : "text-[8px]")}>CĂN CƯỚC CÔNG DÂN / CITIZEN IDENTITY CARD</p>
-          </div>
-          <div className={cn("rounded-full border border-amber-500 bg-amber-400/30 flex items-center justify-center font-bold text-amber-700", isEnlarged ? "h-6 w-6 text-xs" : "h-4 w-4 text-[7px]")}>★</div>
-        </div>
-        <div className="flex items-center gap-3 my-1">
-          <div className={cn("flex-shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-500", isEnlarged ? "h-28 w-24" : "h-14 w-11")}>
-            <UserRound className={cn("text-slate-400", isEnlarged ? "h-14 w-14" : "h-7 w-7")} />
-          </div>
-          <div className={cn("space-y-1 min-w-0 flex-1", isEnlarged ? "text-xs sm:text-sm" : "text-[8.5px]")}>
-            <p className={isEnlarged ? "text-xs text-muted-foreground uppercase" : "text-[8px] text-muted-foreground uppercase"}>Số / No.: <span className={cn("font-bold text-slate-900 dark:text-slate-100 font-mono", isEnlarged ? "text-sm sm:text-base" : "text-[9.5px]")}>{idNumber}</span></p>
-            <p className={cn("font-bold text-slate-900 dark:text-slate-100 truncate", isEnlarged ? "text-sm sm:text-base" : "")}>{fullName}</p>
-            <p className={isEnlarged ? "text-xs text-muted-foreground" : "text-[8px] text-muted-foreground"}>Quốc tịch / Nationality: <span className="font-medium text-slate-800 dark:text-slate-200">{ekyc.nationality ?? "Việt Nam"}</span></p>
-            <p className={isEnlarged ? "text-xs text-muted-foreground" : "text-[8px] text-muted-foreground"}>Nơi thường trú: <span className="font-medium text-slate-800 dark:text-slate-200 block truncate">{ekyc.permanentAddress ?? "Cần Thơ"}</span></p>
-          </div>
-        </div>
-        <div className={cn("flex justify-between items-center text-slate-400 border-t border-slate-200 dark:border-slate-700 pt-1", isEnlarged ? "text-xs" : "text-[7.5px]")}>
-          <span>Mặt trước CCCD gắn chip</span>
-          <Badge variant="outline" className={cn("border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40", isEnlarged ? "px-2 py-0.5 text-xs" : "h-3.5 text-[8px] px-1")}>Đã xác minh OCR</Badge>
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "backCard") {
-    return (
-      <div className={cn("relative flex w-full flex-col justify-between rounded-md border border-slate-300 dark:border-slate-700 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 text-left shadow-sm", heightClass, isEnlarged ? "p-5" : "p-2.5")}>
-        <div className={cn("flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-1 font-semibold text-slate-700 dark:text-slate-300", isEnlarged ? "text-xs sm:text-sm pb-2" : "text-[8px]")}>
-          <span>ĐẶC ĐIỂM NHẬN DẠNG / IDENTIFICATION</span>
-          <div className={cn("bg-amber-300/60 rounded-sm border border-amber-500/40 text-center font-bold text-amber-800", isEnlarged ? "h-5 w-8 text-xs" : "h-3 w-5 text-[6px]")}>CHIP</div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 my-1">
-          <div className={cn("rounded border border-dashed border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800/80 p-2 flex flex-col items-center justify-center", isEnlarged ? "h-20" : "h-11")}>
-            <span className={isEnlarged ? "text-xs text-muted-foreground" : "text-[7px] text-muted-foreground"}>Ngón trỏ trái</span>
-            <span className={cn("text-emerald-600 dark:text-emerald-400 font-bold", isEnlarged ? "text-sm" : "text-[9.5px]")}>✓ KHỚP</span>
-          </div>
-          <div className={cn("rounded border border-dashed border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800/80 p-2 flex flex-col items-center justify-center", isEnlarged ? "h-20" : "h-11")}>
-            <span className={isEnlarged ? "text-xs text-muted-foreground" : "text-[7px] text-muted-foreground"}>Ngón trỏ phải</span>
-            <span className={cn("text-emerald-600 dark:text-emerald-400 font-bold", isEnlarged ? "text-sm" : "text-[9.5px]")}>✓ KHỚP</span>
-          </div>
-        </div>
-        <div className={cn("font-mono bg-slate-200/70 dark:bg-slate-950 p-1.5 rounded text-slate-600 dark:text-slate-400 tracking-tighter truncate", isEnlarged ? "text-xs" : "text-[7px]")}>
-          IDVNM0922040024479&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className={cn("relative flex w-full flex-col items-center justify-center rounded-md border border-emerald-300/70 dark:border-emerald-700/60 bg-gradient-to-b from-slate-900 to-slate-950 p-2 text-center text-white shadow-sm overflow-hidden", heightClass)}>
-      <div className="absolute inset-2 border border-dashed border-emerald-500/50 rounded-md pointer-events-none" />
-      <div className={cn("relative rounded-full border-2 border-emerald-400 bg-slate-800 flex items-center justify-center text-slate-300 shadow-inner", isEnlarged ? "h-24 w-24" : "h-14 w-14")}>
-        <UserRound className={cn("text-emerald-400", isEnlarged ? "h-16 w-16" : "h-9 w-9")} />
-        <div className={cn("absolute -top-1 -right-1 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold", isEnlarged ? "h-6 w-6 text-xs" : "h-4 w-4 text-[9px]")}>✓</div>
-      </div>
-      <p className={cn("font-bold text-emerald-400 tracking-wide uppercase", isEnlarged ? "mt-3 text-sm" : "mt-1.5 text-[9.5px]")}>Liveness Passed · 100%</p>
-      <p className={cn("text-slate-300 truncate max-w-[220px]", isEnlarged ? "text-xs" : "text-[8.5px]")}>{fullName}</p>
-    </div>
-  );
-}
-
+function EkycCardSvgPreview() { const t = useTranslations("workspace"); return <p className="p-4 text-sm text-muted-foreground">{t("missingImage")}</p>; }
 function EkycImagesSection({ ekyc }: { ekyc: EkycDetail | null }) {
   const { accessToken } = useAuth();
   const [fetchedImages, setFetchedImages] = useState<Array<{ side: string; url: string }> | null>(null);
@@ -230,7 +163,7 @@ function EkycImagesSection({ ekyc }: { ekyc: EkycDetail | null }) {
                     className="h-40 w-full rounded-md object-contain border border-border bg-background transition-transform duration-300 group-hover:scale-105"
                   />
                 ) : (
-                  <EkycCardSvgPreview type={slot.type} ekyc={ekyc} />
+                  <EkycCardSvgPreview />
                 )}
                 <div className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/10 pointer-events-none">
                   <span className="rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 shadow-sm flex items-center gap-1">
@@ -262,7 +195,7 @@ function EkycImagesSection({ ekyc }: { ekyc: EkycDetail | null }) {
               />
             ) : previewSlot ? (
               <div className="w-full max-w-xl">
-                <EkycCardSvgPreview type={previewSlot.type} ekyc={ekyc} isEnlarged />
+                <EkycCardSvgPreview />
               </div>
             ) : null}
           </div>
@@ -337,5 +270,6 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
     {investor ? <><Card><CardHeader className="pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.verification")}</CardTitle><InlineAction label={t("detail.viewDetails")} onClick={() => setActiveModal("ekyc")} /></div></CardHeader><CardContent><EkycSummary t={t} ekyc={investor.ekyc} /></CardContent></Card><Card><CardHeader className="pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.investments")}</CardTitle>{investor.recentInvestments.length > 10 ? <InlineAction icon={<WalletCards className="h-3.5 w-3.5 text-muted-foreground" />} label={t("detail.viewList")} onClick={() => setActiveModal("investments")} /> : null}</div></CardHeader><CardContent className="space-y-3.5"><div className="grid gap-4 sm:grid-cols-3"><Metric emphasis label={t("detail.investmentCount")} value={investor.investmentSummary.totalCount} /><Metric label={t("detail.activeInvestmentCount")} value={investor.investmentSummary.activeCount} /><Metric label={t("detail.totalInvestmentAmount")} value={formatMoney(investor.investmentSummary.totalAmount)} /></div>{investor.recentInvestments.length ? <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-sm"><thead className="border-b border-border bg-slate-50/70 dark:bg-slate-900/50 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">{t("detail.investmentId")}</th><th className="px-3 py-2">{t("detail.loanId")}</th><th className="px-3 py-2">{t("detail.amount")}</th><th className="px-3 py-2">{t("detail.investmentStatus")}</th><th className="px-3 py-2">{t("detail.joined")}</th></tr></thead><tbody className="divide-y divide-border bg-card">{investor.recentInvestments.slice(0, 10).map((investment) => <tr className="transition-colors hover:bg-muted/20" key={investment.id}><td className="px-3 py-2 font-mono text-xs max-w-[160px] truncate" title={investment.id}>{investment.id}</td><td className="px-3 py-2 font-mono text-xs max-w-[160px] truncate" title={investment.loanId}>{investment.loanId}</td><td className="px-3 py-2 font-medium">{formatMoney(investment.amount)}</td><td className="px-3 py-2"><Badge className={statusClass(investment.status)} variant="outline">{enumLabel(t, "investmentStatus", investment.status)}</Badge></td><td className="px-3 py-2 text-xs text-muted-foreground">{formatDate(investment.createdAt)}</td></tr>)}</tbody></table></div> : null}</CardContent></Card></> : null}
 
     <DetailDialog active={activeModal === "account"} onClose={() => setActiveModal(null)} title={title} description={t("detail.accountDetailsDescription")}><AccountDetails t={t} data={data} /></DetailDialog><DetailDialog active={activeModal === "credit"} onClose={() => setActiveModal(null)} title={t("detail.credit")} description={t("detail.creditDetailsDescription")}>{borrower ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><Metric label={t("detail.score")} value={valueOrDash(borrower.credit.score)} emphasis /><Metric label={t("detail.rating")} value={enumLabel(t, "credit", borrower.credit.rating)} /><Metric label={t("detail.limit")} value={formatMoney(borrower.credit.creditLimit)} /><Metric label={t("detail.debtGroup")} value={valueOrDash(borrower.credit.debtGroup)} /><Metric label={t("detail.scoreUpdated")} value={formatDate(borrower.credit.updatedAt)} /><Metric label={t("detail.monthlyIncome")} value={formatMoney(borrower.profile?.monthlyIncome)} /></div> : null}</DetailDialog><DetailDialog active={activeModal === "ekyc"} onClose={() => setActiveModal(null)} title={t("detail.verification")} description={t("detail.ekycDetailsDescription")}><EkycDetails t={t} ekyc={data.ekyc} /></DetailDialog><DetailDialog active={activeModal === "loans"} onClose={() => setActiveModal(null)} title={t("detail.loans")} description={t("detail.loanDetailsDescription")}>{borrower ? <LoansDetails t={t} data={borrower} /> : null}</DetailDialog><DetailDialog active={activeModal === "investments"} onClose={() => setActiveModal(null)} title={t("detail.investments")} description={t("detail.investmentDetailsDescription")}>{investor ? <InvestmentsDetails t={t} data={investor} /> : null}</DetailDialog>
+    <RelatedWorkspace entity="customer" id={params.id} kind={kind} />
   </PageContainer>;
 }

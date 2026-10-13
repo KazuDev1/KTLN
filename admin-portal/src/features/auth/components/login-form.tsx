@@ -33,8 +33,8 @@ export function LoginForm() {
     register,
   } = useForm<LoginFormValues>({
     defaultValues: {
-      email: "",
-      password: "",
+      email: process.env.NODE_ENV === "development" ? "admin@p2p.local" : "",
+      password: process.env.NODE_ENV === "development" ? "Admin123456789!" : "",
       remember: false,
     },
     resolver: zodResolver(loginSchema),

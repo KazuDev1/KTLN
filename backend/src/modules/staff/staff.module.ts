@@ -17,6 +17,10 @@ import { StaffCustomerDirectoryController } from './staff-customer-directory.con
 import { StaffCustomerDirectoryService } from './staff-customer-directory.service';
 import { StaffDashboardController } from './staff-dashboard.controller';
 import { StaffDashboardService } from './staff-dashboard.service';
+import { StaffAnalyticsController } from './analytics/staff-analytics.controller';
+import { StaffAnalyticsService } from './analytics/staff-analytics.service';
+import { ExpansionController } from './expansion/expansion.controller';
+import { ExpansionService } from './expansion/expansion.service';
 import { StaffFinancialController } from './staff-financial.controller';
 import { StaffStorageController } from './staff-storage.controller';
 import { StaffRolesController } from './staff-roles.controller';
@@ -52,6 +56,8 @@ import {
 
 @Module({
   controllers: [
+    ExpansionController,
+    StaffAnalyticsController,
     StaffAuthController,
     StaffUserController,
     StaffCustomerDirectoryController,
@@ -82,6 +88,8 @@ import {
     ]),
   ],
   providers: [
+    ExpansionService,
+    StaffAnalyticsService,
     StaffRolesService,
     StaffAuthService,
     StaffUserService,

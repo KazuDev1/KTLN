@@ -1,3 +1,4 @@
+import { acceptanceMode } from './admin-acceptance';
 type RawEnv = Record<string, unknown>;
 
 export interface EnvironmentVariables {
@@ -55,6 +56,8 @@ export interface EnvironmentVariables {
   SMART_CA_CLIENT_SECRET?: string;
   SMART_CA_BASE_URL?: string;
   SMART_CA_CALLBACK_URL?: string;
+  SMART_CA_ENABLED?: string;
+  SMART_CA_TOKEN_URL?: string;
 }
 
 const validNodeEnvironments = [
@@ -69,6 +72,7 @@ function readOptionalString(value: unknown): string | undefined {
 }
 
 export function validateEnv(config: RawEnv): EnvironmentVariables {
+  acceptanceMode(config);
   const nodeEnv = readOptionalString(config.NODE_ENV) ?? 'development';
   const port = Number(config.PORT ?? 3000);
   const corsOrigin = readOptionalString(config.CORS_ORIGIN);
@@ -160,6 +164,8 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const smartCaClientSecret = readOptionalString(config.SMART_CA_CLIENT_SECRET);
   const smartCaBaseUrl = readOptionalString(config.SMART_CA_BASE_URL);
   const smartCaCallbackUrl = readOptionalString(config.SMART_CA_CALLBACK_URL);
+  const smartCaEnabled = readOptionalString(config.SMART_CA_ENABLED) ?? 'false';
+  const smartCaTokenUrl = readOptionalString(config.SMART_CA_TOKEN_URL);
   const creditScoringProvider =
     readOptionalString(config.CREDIT_SCORING_PROVIDER) ??
     (creditScoringApiUrl ? 'http' : 'development');
@@ -350,6 +356,18 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   }
   if (!['mock', 'vnpt'].includes(smartCaProvider)) {
     errors.push('SMART_CA_PROVIDER must be either "mock" or "vnpt"');
+  }
+  if (!['true', 'false'].includes(smartCaEnabled)) {
+    errors.push('SMART_CA_ENABLED must be true or false');
+  }
+  if (
+    smartCaEnabled === 'true' &&
+    (nodeEnv === 'production' || smartCaEnvironment === 'production')
+  ) {
+    errors.push('SmartCA sandbox integration cannot be enabled in production');
+  }
+  if (smartCaEnabled === 'true' && smartCaProvider !== 'vnpt') {
+    errors.push('SMART_CA_ENABLED=true requires SMART_CA_PROVIDER=vnpt');
   }
   if (!['development', 'production'].includes(smartCaEnvironment)) {
     errors.push(
@@ -552,6 +570,8 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     SMART_CA_CLIENT_SECRET: smartCaClientSecret,
     SMART_CA_BASE_URL: smartCaBaseUrl,
     SMART_CA_CALLBACK_URL: smartCaCallbackUrl,
+    SMART_CA_ENABLED: smartCaEnabled,
+    SMART_CA_TOKEN_URL: smartCaTokenUrl,
   };
 }
 
