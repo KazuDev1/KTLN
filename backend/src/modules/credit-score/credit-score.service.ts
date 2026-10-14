@@ -35,6 +35,11 @@ export class CreditScoreService {
   getMaxLoanAmount(score: number | null | undefined) {
     return getMaxLoanAmountForCreditScore(score);
   }
+  async getActiveBands() {
+    const record = this.settings ? await this.settings.findOne({ section: 'credit-score-limits' }).lean().exec() : null;
+    return this.resolveBands(record?.value?.bands);
+  }
+
   async getCreditProfile(userId: string) {
     const [profile, currentDebtCount, defaultedDebtCount, policyRecord] = await Promise.all([
       this.profiles

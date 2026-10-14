@@ -1,3 +1,4 @@
+import { acceptanceMode } from '@config/admin-acceptance';
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -81,6 +82,7 @@ export class ObjectStorageService implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
+    if (acceptanceMode() !== 'off') return;
     await this.ensurePrivateBucket(this.bucket);
     await this.ensurePrivateBucket(this.contractBucket);
     await this.ensurePrivateBucket(this.supportingDocumentBucket);

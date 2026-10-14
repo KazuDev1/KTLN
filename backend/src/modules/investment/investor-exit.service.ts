@@ -865,7 +865,13 @@ export class InvestorExitService {
     const now = new Date();
     const statusFilter: { status?: 'ACTIVE' } = recovery ? {} : { status: 'ACTIVE' };
     const acquired = await this.loans.findOneAndUpdate(
-      { id: loan.id, borrowerId: loan.borrowerId, ...statusFilter, $or: [{ repaymentOperationKey: null }, { repaymentOperationKey: { $exists: false } }] },
+      {
+        id: loan.id,
+        borrowerId: loan.borrowerId,
+        ...statusFilter,
+        $and: [{ $or: [{ investorSettlementRequestId: null }, { investorSettlementRequestId: { $exists: false } }] }],
+        $or: [{ repaymentOperationKey: null }, { repaymentOperationKey: { $exists: false } }],
+      },
       { $set: { repaymentOperationKey: lockKey, repaymentOperationAt: now } },
       { returnDocument: 'after' },
     ).exec();

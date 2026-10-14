@@ -24,6 +24,7 @@ const P2P_ROLE_DESCRIPTIONS: Record<string, string> = {
 };
 
 const PERMISSION_DESCRIPTIONS: Record<string, string> = {
+  SUPPORT_MANAGE: 'Manage support cases without financial actions',
   USER_CREATE: 'Create staff accounts',
   USER_READ: 'View staff accounts',
   USER_UPDATE: 'Edit staff accounts',

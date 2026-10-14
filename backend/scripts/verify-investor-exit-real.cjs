@@ -211,13 +211,13 @@ async function finalGap(c,seller,buyer,st,bt) {
   if(g.compensation && !g.compensation.status) {
     const allocator=realAllocator(c);
     const p=await c.models.Payment.findOne({loanId:winner.id,type:'REPAYMENT',repaymentMode:'FULL_PAYOFF',status:'COMPLETED'});
-    assert(p);assert.equal(n(p.earlySettlementFeeAmount),660000);
+    assert(p);assert.equal(n(p.earlySettlementFeeAmount),1100000);
     const proto=require('../dist/src/modules/loan/loan.service.js').LoanService.prototype;
     const recovery=Object.assign(Object.create(proto),{payments:c.models.Payment,fineract:allocator.fineract});
     await recovery.recoverRepaymentBreakdown(p,winner.coreId);
     const reloaded=await c.models.Payment.findOne({id:p.id});await allocator.allocateForRepayment(reloaded);
     const payouts=await db.collection('payments').find({loanId:winner.id,type:'INVESTOR_RETURN'}).toArray();
-    assert.equal(payouts.filter(p=>p.userId===buyer.id).reduce((s,p)=>s+n(p.earlySettlementFeeAmount),0),660000);assert(payouts.every(p=>p.status==='COMPLETED'&&p.userId===buyer.id));
+    assert.equal(payouts.filter(p=>p.userId===buyer.id).reduce((s,p)=>s+n(p.earlySettlementFeeAmount),0),1100000);assert(payouts.every(p=>p.status==='COMPLETED'&&p.userId===buyer.id));
     g.compensation.payouts=payouts.map(p=>({id:p.id,investorId:p.userId,status:p.status,principal:n(p.principalAmount),interest:n(p.interestAmount),compensation:n(p.earlySettlementFeeAmount)}));
     g.compensation.after={buyer:await balance(ba.fineractSavingsAccountId),seller:await balance(sa.fineractSavingsAccountId),custody:await balance(custody)};
     assert.equal(g.compensation.after.seller,g.compensation.before.seller);assert.equal(g.compensation.after.custody,g.compensation.before.custody);g.compensation.status='PASS';g.compensation.recoveryEvidence='REAL_SERVICE_MONGO_FINERACT';persist();console.log('Compensation recovery PASS');
@@ -226,12 +226,12 @@ async function finalGap(c,seller,buyer,st,bt) {
     const q=await api('/borrower/loans/'+winner.id+'/payoff-quote',rt);
     const before={buyer:await balance(ba.fineractSavingsAccountId),seller:await balance(sa.fineractSavingsAccountId),custody:await balance(custody)};
     g.compensation={loanId:winner.id,policySource:q.policySource,rate:q.earlySettlementRate,fee:q.earlySettlementFee,before,quote:Object.fromEntries(Object.entries(q).filter(([k,v])=>k!=='quoteToken'&&(typeof v==='number'||typeof v==='string')))};persist();
-    assert.equal(q.earlySettlementFee,660000);
+    assert.equal(q.earlySettlementFee,1100000);
     await api('/borrower/loans/'+winner.id+'/payoff',rt,{quoteToken:q.quoteToken,idempotencyKey:'EXIT_FINAL_GAP_PAYOFF:'+winner.id,...credentials(await security(rt))});
     const payouts=await db.collection('payments').find({loanId:winner.id,type:'INVESTOR_RETURN'}).toArray();
     g.compensation.payouts=payouts.map(p=>({id:p.id,investorId:p.userId,status:p.status,principal:n(p.principalAmount),interest:n(p.interestAmount),compensation:n(p.earlySettlementFeeAmount)}));
     g.compensation.after={buyer:await balance(ba.fineractSavingsAccountId),seller:await balance(sa.fineractSavingsAccountId),custody:await balance(custody)};persist();
-    assert.equal(payouts.filter(p=>p.userId===buyer.id).reduce((s,p)=>s+n(p.earlySettlementFeeAmount),0),660000);assert(payouts.every(p=>p.status==='COMPLETED'&&p.userId===buyer.id));assert.equal(g.compensation.after.seller,before.seller);assert.equal(g.compensation.after.custody,before.custody);g.compensation.status='PASS';persist();console.log('Compensation',JSON.stringify(g.compensation));
+    assert.equal(payouts.filter(p=>p.userId===buyer.id).reduce((s,p)=>s+n(p.earlySettlementFeeAmount),0),1100000);assert(payouts.every(p=>p.status==='COMPLETED'&&p.userId===buyer.id));assert.equal(g.compensation.after.seller,before.seller);assert.equal(g.compensation.after.custody,before.custody);g.compensation.status='PASS';persist();console.log('Compensation',JSON.stringify(g.compensation));
   }
   if(!g.failedPurchaseResolved) {
     const loser=[a,b].find(f=>f.id!==winner.id);

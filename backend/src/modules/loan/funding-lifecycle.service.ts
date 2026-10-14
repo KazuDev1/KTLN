@@ -1,8 +1,10 @@
+import { acceptanceMode } from '@config/admin-acceptance';
 import {
   Injectable,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -26,6 +28,7 @@ import { FineractService } from '@modules/fineract/fineract.service';
 import { BankingService } from '@modules/banking/banking.service';
 import { NotificationService } from '@modules/notification/notification.service';
 import { SystemSettingsService } from '@modules/system-settings/system-settings.service';
+import { JobMonitorService } from '@modules/job-monitor/job-monitor.service';
 
 const COMMITTED = ['CONFIRMED', 'ACTIVE', 'COMPLETED'] as const;
 const MAX_REFUND_ATTEMPTS = 5;
@@ -51,9 +54,45 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     private readonly banking: BankingService,
     private readonly notifications: NotificationService,
     private readonly settings: SystemSettingsService,
+    @Optional() private readonly monitor?: JobMonitorService,
   ) {}
 
+  async staffSummary(loan: Loan) {
+    const [policy, positions, batch] = await Promise.all([
+      this.settings.getFundingPolicy(),
+      this.investments.find({ loanId: loan.id }).select('id investorId amount status').lean().exec(),
+      loan.refundBatchId ? this.batches.findOne({ id: loan.refundBatchId }).lean().exec() : Promise.resolve(null),
+    ]);
+    const money = (value: unknown) => {
+      if (value == null) return null;
+      const number = Number(String(value));
+      return Number.isFinite(number) ? number : null;
+    };
+    const targetAmount = money(loan.amount);
+    const fundedAmount = money(loan.fundedAmount);
+    return {
+      startedAt: loan.fundingStartedAt, deadline: loan.fundingExpiresAt, durationDays: loan.fundingDurationDays,
+      targetAmount, fundedAmount,
+      remainingAmount: targetAmount != null && fundedAmount != null ? Math.max(0, targetAmount - fundedAmount) : null,
+      percentage: targetAmount != null && targetAmount > 0 && fundedAmount != null ? fundedAmount / targetAmount * 100 : null,
+      investorCount: new Set(positions.filter((item) => ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED', 'REFUND_PENDING', 'REFUND_RECONCILIATION', 'REFUNDED'].includes(item.status)).map((item) => item.investorId)).size,
+      status: loan.status, cancellationReason: loan.cancellationReason, refundBatchId: loan.refundBatchId ?? null,
+      canExtend: policy.allowFundingExtension && loan.status === 'FUNDING' && Boolean(loan.fundingExpiresAt) && !loan.refundStartedAt && !loan.refundBatchId,
+      canCancel: loan.status === 'FUNDING' && !loan.refundStartedAt && decimalToScaledInteger(loan.reservedFundingAmount ?? toDecimal128(0)) === 0n && targetAmount != null && fundedAmount != null && fundedAmount < targetAmount,
+      refund: batch ? {
+        id: batch.id, status: batch.status, totalAmount: money(batch.totalAmount), refundedAmount: money(batch.refundedAmount),
+        pendingAmount: money(batch.pendingAmount), failedAmount: money(batch.failedAmount), totalItems: batch.totalItems,
+        completedItems: batch.completedItems, failedItems: batch.failedItems,
+        canRetry: batch.status !== 'COMPLETED',
+      } : null,
+    };
+  }
+
   onModuleInit() {
+    if (acceptanceMode() !== 'off') {
+      this.logger.warn('Funding startup disabled in admin acceptance mode');
+      return;
+    }
     this.timer = setInterval(() => void this.runWorker(), 60_000);
     this.timer.unref?.();
     void this.runWorker();
@@ -66,13 +105,17 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
   async runWorker(now = new Date()) {
     if (this.running) return;
     this.running = true;
+    const observedRun = this.monitor?.start('funding-lifecycle');
+    let observedFailure = false;
     try {
       await this.sendFundingWarnings(now);
       await this.expireDueLoans(now);
       await this.processRefundBatches();
     } catch (error) {
+      observedFailure = true;
       this.logger.error('Funding lifecycle reconciliation failed', error);
     } finally {
+      if (observedRun) this.monitor?.finish(observedRun, observedFailure);
       this.running = false;
     }
   }

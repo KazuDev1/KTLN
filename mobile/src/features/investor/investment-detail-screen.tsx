@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -8,6 +9,7 @@ import {
 } from 'react-native';
 import { Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Calendar,
   CheckCircle2,
@@ -34,7 +36,7 @@ import {
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDate, formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -44,9 +46,11 @@ export function InvestmentDetailScreen() {
   const theme = useTheme();
   const { isDark } = useAppTheme();
   const { locale, t } = useI18n();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [contractModalVisible, setContractModalVisible] = useState(false);
+  const [settlementOptionsVisible, setSettlementOptionsVisible] = useState(false);
 
   const resource = useFinanceResource(useCallback(() => financeApi.investments(), []));
   const investment = useMemo(() => {
@@ -68,8 +72,15 @@ export function InvestmentDetailScreen() {
   const isRefunded = investment?.status === 'REFUNDED';
   const fundingExpired = investment?.loan?.cancellationReason === 'FUNDING_EXPIRED';
   const outstandingPrincipal = Number(investment?.outstandingPrincipal) || 0;
+  const settlementPreview = useFinanceResource(useCallback(() => id ? financeApi.investorSettlementPreview(id) : Promise.resolve(null), [id]));
   const expectedInterest = Number(investment?.expectedInterest) || 0;
   const canRequestExit = investment?.status === 'ACTIVE' && investment.loan?.status === 'ACTIVE' && outstandingPrincipal > 0;
+  const canProposeSettlement = settlementPreview.data?.canCreateRequest === true;
+  const settlementDisabledReason = settlementPreview.data?.ineligibleReason ?? (settlementPreview.error ? apiErrorMessage(settlementPreview.error) : outstandingPrincipal <= 0
+    ? 'Vị thế không còn dư nợ gốc thuộc sở hữu của bạn.'
+    : !['ACTIVE', 'CONFIRMED'].includes(investment?.status ?? '')
+      ? 'Chỉ vị thế hiện tại đang hoạt động mới có thể đề nghị tất toán.'
+      : 'Đang kiểm tra điều kiện gửi đề nghị.');
   const repayments = investment?.repayments ?? [];
   const loanAmount = Number(investment?.loan?.amount);
   const loanAmountText = Number.isSafeInteger(loanAmount) && loanAmount > 0
@@ -154,7 +165,13 @@ export function InvestmentDetailScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom, 16) + 32 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
           <View style={[styles.mainCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.contractCodeBadgeRow}>
               <View style={[styles.iconWrap, { backgroundColor: `${theme.primary}15` }]}>
@@ -285,22 +302,25 @@ export function InvestmentDetailScreen() {
           </View> : null}
           {investment?.investmentSource === 'SECONDARY_TRANSFER' ? <AppText color="mutedForeground">Vị thế mua qua chuyển nhượng · Giá vốn {amount === null ? '—' : formatVnd(amount, locale)}</AppText> : null}
 
-          {canRequestExit ? (
+          {investment ? (
             <TouchableOpacity
               activeOpacity={0.82}
-              onPress={() => router.push({ pathname: '/(app)/investor-exits/new' as any, params: { investmentId: investment.id } })}
+              onPress={() => setSettlementOptionsVisible(true)}
               style={[styles.card, { backgroundColor: `${theme.primary}0D`, borderBottomColor: `${theme.primary}45`, borderColor: `${theme.primary}45`, borderWidth: 1 }]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Wallet color={theme.primary} size={18} />
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ color: theme.primary, fontWeight: '800', fontSize: 14 }}>Chuyển nhượng khoản đầu tư</AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 11, marginTop: 3 }}>Thoát toàn bộ phần gốc còn sở hữu · không thay đổi khoản vay</AppText>
+                  <AppText style={{ color: theme.primary, fontWeight: '800', fontSize: 14 }}>Kết thúc đầu tư sớm</AppText>
+                  <AppText color="mutedForeground" style={{ fontSize: 11, marginTop: 3 }}>Chọn chuyển nhượng hoặc đề nghị người vay tất toán</AppText>
                 </View>
                 <ChevronRight color={theme.primary} size={17} />
               </View>
             </TouchableOpacity>
-          ) : null}
+          ) : investment ? <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, opacity: 0.75 }]}>
+            <AppText style={{ color: theme.mutedForeground, fontWeight: '800', fontSize: 14 }}>Kết thúc đầu tư sớm · chưa khả dụng</AppText>
+            <AppText color="mutedForeground" style={{ fontSize: 11, marginTop: 4 }}>{settlementDisabledReason}</AppText>
+          </View> : null}
 
           <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
             <View style={styles.cardHeader}>
@@ -418,12 +438,120 @@ export function InvestmentDetailScreen() {
 
       <Modal
         animationType="slide"
+        navigationBarTranslucent
+        onRequestClose={() => setSettlementOptionsVisible(false)}
+        statusBarTranslucent
+        transparent
+        visible={settlementOptionsVisible}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            onPress={() => setSettlementOptionsVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.surface,
+                paddingBottom: Math.max(insets.bottom, 16) + 16,
+              },
+            ]}
+          >
+            <View style={styles.sheetHandleWrap}>
+              <View
+                style={[
+                  styles.sheetHandle,
+                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.2)' : '#CBD5E1' },
+                ]}
+              />
+            </View>
+            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+              <AppText style={[styles.modalTitle, { color: theme.foreground }]}>Kết thúc đầu tư sớm</AppText>
+              <TouchableOpacity onPress={() => setSettlementOptionsVisible(false)} style={styles.closeBtn}>
+                <X color={theme.foreground} size={18} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ padding: 16, gap: 10 }}>
+              <TouchableOpacity
+                disabled={!canRequestExit}
+                onPress={() => {
+                  setSettlementOptionsVisible(false);
+                  if (investment?.id) router.push({ pathname: '/(app)/investor-exits/new' as any, params: { investmentId: investment.id } });
+                }}
+                style={[styles.sectionBox, { backgroundColor: theme.input, borderColor: theme.border, opacity: canRequestExit ? 1 : 0.5 }]}
+              >
+                <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>1. Chuyển nhượng khoản đầu tư</AppText>
+                <AppText color="mutedForeground" style={styles.legalBody}>
+                  {canRequestExit ? 'Bán phần gốc còn sở hữu cho nhà đầu tư khác.' : 'Chuyển nhượng hiện chưa khả dụng cho vị thế này.'}
+                </AppText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={!canProposeSettlement}
+                onPress={() => {
+                  setSettlementOptionsVisible(false);
+                  if (investment?.id) router.push({ pathname: '/(app)/investor-settlements/new' as any, params: { investmentId: investment.id } });
+                }}
+                style={[styles.sectionBox, { backgroundColor: theme.input, borderColor: theme.border, opacity: canProposeSettlement ? 1 : 0.5 }]}
+              >
+                <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>2. Đề nghị người vay tất toán sớm</AppText>
+                <AppText color="mutedForeground" style={styles.legalBody}>
+                  Ngày giải ngân: {settlementPreview.data?.actualDisbursementAt ? formatLocaleDateTime(settlementPreview.data.actualDisbursementAt, locale) : '—'}
+                </AppText>
+                <AppText color="mutedForeground" style={styles.legalBody}>
+                  Hạn cuối gửi: {settlementPreview.data?.requestCutoffAt ? formatLocaleDateTime(settlementPreview.data.requestCutoffAt, locale) : '—'}
+                </AppText>
+                <AppText color="mutedForeground" style={styles.legalBody}>
+                  Đã đi qua {settlementPreview.data?.elapsedTermPercent?.toFixed(3) ?? '—'}% kỳ hạn gốc. Chỉ tạo mới trước mốc 50%.
+                </AppText>
+                <AppText color="mutedForeground" style={styles.legalBody}>
+                  {canProposeSettlement ? 'Người vay có quyền đồng ý hoặc từ chối. Nhà đầu tư chịu platform fee.' : settlementDisabledReason}
+                </AppText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setSettlementOptionsVisible(false);
+                  router.push('/(app)/investor-settlements' as any);
+                }}
+                style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
+              >
+                <AppText style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>Xem đề nghị của tôi</AppText>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        animationType="slide"
+        navigationBarTranslucent
         onRequestClose={() => setContractModalVisible(false)}
+        statusBarTranslucent
         transparent
         visible={contractModalVisible}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface }]}>
+          <Pressable
+            onPress={() => setContractModalVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.surface,
+                paddingBottom: Math.max(insets.bottom, 16) + 16,
+              },
+            ]}
+          >
+            <View style={styles.sheetHandleWrap}>
+              <View
+                style={[
+                  styles.sheetHandle,
+                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.2)' : '#CBD5E1' },
+                ]}
+              />
+            </View>
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                 <FileText color={theme.primary} size={18} />
@@ -677,7 +805,16 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '85%',
-    paddingBottom: 24,
+  },
+  sheetHandleWrap: {
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingBottom: 4,
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
   },
   modalHeader: {
     flexDirection: 'row',

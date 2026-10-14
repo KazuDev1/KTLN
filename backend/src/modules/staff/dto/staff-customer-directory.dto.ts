@@ -13,7 +13,7 @@ import {
   CUSTOMER_USER_STATUSES,
   EKYC_STATUSES,
 } from '@infra/database/schemas/database.enums';
-import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
+import { P2P_CREDIT_RATINGS } from '@modules/credit-score/policies/credit-score.policy';
 
 export const STAFF_CUSTOMER_SORT_FIELDS = ['createdAt', 'creditScore'] as const;
 export const STAFF_CUSTOMER_SORT_ORDERS = ['asc', 'desc'] as const;
@@ -45,7 +45,7 @@ export class StaffCustomerDirectoryQueryDto {
   @IsOptional()
   ekycStatus?: (typeof EKYC_STATUSES)[number];
 
-  @IsIn(P2P_CREDIT_BANDS.map((band) => band.rating))
+  @IsIn(P2P_CREDIT_RATINGS)
   @IsOptional()
   creditRating?: string;
 

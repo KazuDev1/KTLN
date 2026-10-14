@@ -9,6 +9,7 @@ export type StaffStatus = (typeof STAFF_STATUSES)[number];
 export function staffPermissions(role: StaffRole): Permission[] {
   if (role === 'ADMIN') {
     return [
+      Permission.SUPPORT_MANAGE,
       Permission.SYSTEM_CONFIG_MANAGE,
       Permission.USER_CREATE,
       Permission.USER_MANAGE,
@@ -25,6 +26,7 @@ export function staffPermissions(role: StaffRole): Permission[] {
     ];
   }
   return [
+    Permission.SUPPORT_MANAGE,
     Permission.USER_READ,
     Permission.FINANCIAL_DATA_READ,
     Permission.FUNDING_REFUND_RETRY,

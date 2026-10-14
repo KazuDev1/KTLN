@@ -12,6 +12,7 @@ import { P2pRole } from '@common/constants/role.constant';
 import { SignLoanApplicationContractDto } from './dto/sign-loan-application-contract.dto';
 import { CreateSmartCaSigningTransactionDto } from './dto/create-smart-ca-signing-transaction.dto';
 import { SignFundedContractDto } from './dto/sign-funded-contract.dto';
+import { CheckSmartCaCertificateDto } from './dto/check-smart-ca-certificate.dto';
 import { SmartCaSigningTransactionResponseDto } from './dto/smart-ca-signing-transaction-response.dto';
 import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 
@@ -95,6 +96,36 @@ export class ContractController {
       loanId,
       input.contractId,
       input.credentialId,
+    );
+  }
+
+  // @Post(':loanId/application-contract/smart-ca/certificate')
+  // @Roles(P2pRole.BORROWER)
+  // checkSmartCaCertificate(
+  //   @CurrentUser() user: AuthenticatedUser,
+  //   @Param('loanId') loanId: string,
+  //   @Body() input: CheckSmartCaCertificateDto,
+  // ) {
+  //   this.assertLoanId(loanId);
+  //   return this.service.checkSmartCaCertificate(
+  //     user.id,
+  //     loanId,
+  //     input.citizenId,
+  //   );
+  // }
+
+  @Post(':loanId/application-contract/smart-ca/certificate')
+  @Roles(P2pRole.BORROWER)
+  checkSmartCaCertificate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+    @Body() input: CheckSmartCaCertificateDto,
+  ) {
+    this.assertLoanId(loanId);
+    return this.service.checkSmartCaCertificate(
+      user.id,
+      loanId,
+      input.citizenId,
     );
   }
 

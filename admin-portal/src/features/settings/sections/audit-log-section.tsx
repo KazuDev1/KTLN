@@ -1,4 +1,6 @@
 "use client";
+import { displayText } from "@/lib/display-labels";
+import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -13,12 +15,13 @@ import type { AuditLogEntry } from "@/features/audit-logs/types/audit-logs-types
 export function AuditLogSection() {
   const t = useTranslations("settings");
   const { accessToken } = useAuth();
+  const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!accessToken) return;
-    setLoading(true);
+    setLoading(true); setError(null);
     try {
       const response = await getAuditLogs(accessToken, {
         action: "SYSTEM_SETTINGS_UPDATED",
@@ -26,7 +29,7 @@ export function AuditLogSection() {
       });
       setEntries(response.items);
     } catch {
-      setEntries([]);
+      setError("Không tải được lịch sử cấu hình.");
     } finally {
       setLoading(false);
     }
@@ -47,6 +50,7 @@ export function AuditLogSection() {
         </Button>
       }
     >
+      {error && <p role="alert">{error} <Button onClick={() => void load()}>Thử lại</Button></p>}
       <div className="overflow-x-auto border border-border rounded-lg">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
@@ -62,14 +66,14 @@ export function AuditLogSection() {
               <tr>
                 <td className="p-3 text-muted-foreground" colSpan={4}>…</td>
               </tr>
-            ) : entries.length ? (
+            ) : error ? <tr><td colSpan={4} className="p-3">Chưa tải được dữ liệu</td></tr> : entries.length ? (
               entries.map((log) => (
                 <tr key={log.id} className="border-b border-border last:border-0 hover:bg-muted/10 transition-colors">
                   <td className="p-3 font-mono whitespace-nowrap">
-                    {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(log.createdAt))}
+                    {formatDate(log.createdAt)}
                   </td>
                   <td className="p-3 font-medium">{log.actorName ?? log.actorKind}</td>
-                  <td className="p-3 font-mono">{log.action}</td>
+                  <td className="p-3 font-mono">{displayText(log.action)}</td>
                   <td className="p-3">
                     <Badge
                       className={
@@ -79,7 +83,7 @@ export function AuditLogSection() {
                       }
                       variant="outline"
                     >
-                      {log.result}
+                      {displayText(log.result)}
                     </Badge>
                   </td>
                 </tr>

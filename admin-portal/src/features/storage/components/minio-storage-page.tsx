@@ -1,4 +1,6 @@
 "use client";
+import { displayError } from "@/lib/display-error";
+import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -27,10 +29,7 @@ function formatBytes(bytes: number) {
   return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
 }
 
-function formatDateTime(value: string | null) {
-  if (!value) return "—";
-  return new Date(value).toLocaleString();
-}
+
 
 function fileName(key: string) {
   const parts = key.split("/");
@@ -63,7 +62,7 @@ function ObjectTile({ object }: { object: MinioStorageObject }) {
           {fileName(object.key)}
         </p>
         <p className="text-[11px] text-muted-foreground">
-          {formatBytes(object.sizeBytes)} · {formatDateTime(object.lastModified)}
+          {formatBytes(object.sizeBytes)} · {formatDate(object.lastModified)}
         </p>
       </div>
     </a>
@@ -84,7 +83,7 @@ function BucketSection({ bucket, t }: { bucket: MinioStorageBucket; t: ReturnTyp
             {t("totalSize")}: {formatBytes(bucket.totalSizeBytes)}
           </Badge>
           <span className="ml-auto text-xs text-muted-foreground">
-            {formatDateTime(bucket.creationDate)}
+            {formatDate(bucket.creationDate)}
           </span>
         </div>
 
@@ -157,7 +156,7 @@ export function MinioStoragePage() {
     } catch (caught) {
       const message =
         caught instanceof Error
-          ? caught.message
+          ? displayError(caught.message)
           : typeof caught === "object" && caught !== null && "message" in caught && typeof caught.message === "string"
             ? caught.message
             : t("loadError");

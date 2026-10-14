@@ -1,4 +1,5 @@
 "use client";
+import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -111,7 +112,7 @@ export function ContractsPage() {
     {
       key: "total",
       label: t("kpis.total"),
-      value: String(data?.total ?? 0),
+      value: data ? String(data.total) : "—",
       icon: FileText,
       cardClass: "border-l-4 border-l-info bg-info/5",
       iconClass: "text-info",
@@ -120,7 +121,7 @@ export function ContractsPage() {
     {
       key: "signed",
       label: t("kpis.signed"),
-      value: String(data?.summary.signedCount ?? 0),
+      value: data ? String(data.summary.signedCount) : "—",
       icon: FileCheck2,
       cardClass: "border-l-4 border-l-success bg-success/5",
       iconClass: "text-success",
@@ -129,7 +130,7 @@ export function ContractsPage() {
     {
       key: "pending",
       label: t("kpis.pending"),
-      value: String(data?.summary.statusBreakdown.PENDING ?? 0),
+      value: data ? String(data.summary.statusBreakdown.PENDING ?? 0) : "—",
       icon: FileSignature,
       cardClass: "border-l-4 border-l-warning bg-warning/5",
       iconClass: "text-warning",
@@ -249,7 +250,7 @@ export function ContractsPage() {
                         {(data.page - 1) * (data.limit ?? PAGE_SIZE) + index + 1}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.createdAt))}
+                        {formatDate(item.createdAt)}
                       </td>
                       <td className="min-w-[140px] px-4 py-3">
                         <p className="text-sm font-medium text-foreground">{item.borrowerName ?? "—"}</p>

@@ -551,7 +551,22 @@
       "clearSignature": "Xóa chữ ký",
       "signatureRequired": "Vui lòng ký vào vùng chữ ký trước khi xác nhận.",
       "signatureCaptureFailed": "Không thể tạo ảnh chữ ký. Vui lòng thử lại.",
-      "smartCaConfirmSuccess": "Ký số SmartCA thành công (mô phỏng)."
+      "smartCaConfirmSuccess": "Ký số SmartCA thành công (mô phỏng).",
+      "smartCaCancelled": "Giao dịch ký SmartCA đã bị hủy.",
+      "smartCaCheck": "Kiểm tra trạng thái",
+      "smartCaExpired": "Giao dịch ký SmartCA đã hết hạn.",
+      "smartCaExpiresAt": "Hết hạn lúc",
+      "smartCaFailed": "Giao dịch ký SmartCA thất bại.",
+      "smartCaInvalidResponse": "SmartCA trả về thông tin giao dịch không hợp lệ. Vui lòng thử lại.",
+      "smartCaLink": "Mở SmartCA",
+      "smartCaLinkIncomplete": "SmartCA không trả về liên kết ký. Vui lòng thử lại.",
+      "smartCaLinkRequired": "Mở SmartCA để phê duyệt chữ ký số.",
+      "smartCaPrepare": "Chuẩn bị ký SmartCA",
+      "smartCaPreparing": "Đang chuẩn bị giao dịch ký SmartCA…",
+      "smartCaReferenceUnavailable": "Không có",
+      "smartCaRetry": "Thử lại",
+      "smartCaSelectCredential": "Chọn chứng thư ký số",
+      "smartCaSigned": "Đã ký số SmartCA thành công."
     }
   },
   "notifications": {
@@ -1117,7 +1132,7 @@
       "sortAmount": "Khoản vay nhỏ nhất",
       "sortRisk": "Rủi ro thấp nhất",
       "sortRiskAi": "Rủi ro thấp nhất (AI Score)",
-      "exploreInvestments": "Khám phá và đầu tư các khoản vay P2P",
+      "exploreInvestments": "khoản vay",
       "missingLoanInfo": "Không thể tải đầy đủ thông tin khoản vay. Vui lòng thử lại.",
       "invalidOtp": "Mã Smart OTP không hợp lệ.",
       "loanNotFound": "Không xác định được khoản vay.",

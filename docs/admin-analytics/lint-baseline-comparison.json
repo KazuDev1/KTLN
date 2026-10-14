@@ -1,0 +1,66 @@
+[
+  {
+    "file": "src/app.module.ts",
+    "baselineErrors": 0,
+    "currentErrors": 0,
+    "baselineWarnings": 0,
+    "currentWarnings": 0,
+    "messagesOnChangedLines": []
+  },
+  {
+    "file": "src/modules/staff/staff.module.ts",
+    "baselineErrors": 0,
+    "currentErrors": 0,
+    "baselineWarnings": 0,
+    "currentWarnings": 0,
+    "messagesOnChangedLines": []
+  },
+  {
+    "file": "src/modules/auto-invest/auto-invest-worker.service.ts",
+    "baselineErrors": 0,
+    "currentErrors": 0,
+    "baselineWarnings": 0,
+    "currentWarnings": 0,
+    "messagesOnChangedLines": []
+  },
+  {
+    "file": "src/modules/loan/credit-scoring-recovery.service.ts",
+    "baselineErrors": 1,
+    "currentErrors": 0,
+    "baselineWarnings": 0,
+    "currentWarnings": 0,
+    "messagesOnChangedLines": []
+  },
+  {
+    "file": "src/modules/loan/dto/staff-loan-review.dto.ts",
+    "baselineErrors": 3,
+    "currentErrors": 1,
+    "baselineWarnings": 0,
+    "currentWarnings": 0,
+    "messagesOnChangedLines": []
+  },
+  {
+    "file": "src/modules/loan/funding-lifecycle.service.ts",
+    "baselineErrors": 307,
+    "currentErrors": 306,
+    "baselineWarnings": 4,
+    "currentWarnings": 4,
+    "messagesOnChangedLines": []
+  },
+  {
+    "file": "src/modules/loan/loan-servicing-sync.service.ts",
+    "baselineErrors": 5,
+    "currentErrors": 0,
+    "baselineWarnings": 0,
+    "currentWarnings": 0,
+    "messagesOnChangedLines": []
+  },
+  {
+    "file": "src/modules/loan/loan.service.ts",
+    "baselineErrors": 1623,
+    "currentErrors": 1623,
+    "baselineWarnings": 49,
+    "currentWarnings": 49,
+    "messagesOnChangedLines": []
+  }
+]

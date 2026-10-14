@@ -156,6 +156,6 @@ export async function setup(options: { principal?: number; dueInterest?: number;
     { get: () => 'test-signing-secret' } as any);
   const confirm = (quote: any, key = 'client-request-0001') => service.requestFullPayoff('borrower', loan.id,
     { quoteToken: quote.quoteToken, idempotencyKey: key, smartOtp: '123456', transactionPin: '654321' });
-  return { service, confirm, loan, payments, loans, investments, movements, fineract, allocation, balances, providerTransfers,
+  return { service, confirm, loan, payments, loans, investments, movements, fineract, allocation, balances, providerTransfers, providerTransactions,
     auth, failPayout: () => { failLocalPayout = true; } };
 }

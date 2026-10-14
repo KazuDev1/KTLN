@@ -1,3 +1,4 @@
+import { P2P_CREDIT_RATINGS } from '@modules/credit-score/policies/credit-score.policy';
 import { Type, Transform } from 'class-transformer';
 import {
   IsIn,
@@ -56,6 +57,28 @@ export class StaffLoanReviewQueryDto {
   @IsOptional()
   status?: (typeof STAFF_LOAN_REVIEW_STATUSES)[number];
 
+  @IsIn([
+    'OVERDUE',
+    'DELINQUENT',
+    'SERIOUS_DELINQUENT',
+    'CRITICAL',
+    'DEFAULTED',
+  ])
+  @IsOptional()
+  repaymentStatus?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  reviewReadyOnly?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  overdueOnly?: string;
+
+  @IsIn(['3'])
+  @IsOptional()
+  fundingDeadlineDays?: string;
+
   @IsIn(STAFF_LOAN_REVIEW_SCOPES)
   @IsOptional()
   reviewScope?: (typeof STAFF_LOAN_REVIEW_SCOPES)[number];
@@ -69,7 +92,7 @@ export class StaffLoanReviewQueryDto {
   @IsOptional()
   aiRiskLevel?: string;
 
-  @IsIn(['A', 'B', 'C', 'D', 'E'])
+  @IsIn(P2P_CREDIT_RATINGS)
   @IsOptional()
   creditRating?: string;
 
@@ -124,6 +147,7 @@ export interface StaffLoanReviewListItem {
   repaymentType: 'BULLET' | 'INSTALLMENT';
   product: { id: number; name: string | null };
   status: string;
+  cancellationReason: string | null;
   applicationSignatureStatus: 'PENDING' | 'SIGNED';
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
@@ -192,13 +216,31 @@ export interface StaffLoanDisbursementSummary {
 }
 
 export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
+  funding: Awaited<
+    ReturnType<
+      import('../funding-lifecycle.service').FundingLifecycleService['staffSummary']
+    >
+  > | null;
+  servicing: {
+    source: string;
+    repaymentStatus: string | null;
+    overdueDays: number | null;
+    overdueTier: string | null;
+    defaultedAt: Date | null;
+    overduePrincipal: number | null;
+    unpaidDueInterest: number | null;
+    penaltyOutstanding: number | null;
+    stopNormalInterestAtDefault: boolean | null;
+    stopPenaltyAtDefault: boolean | null;
+  };
+  capacity: import('../borrowing-capacity.service').BorrowingCapacity | null;
   disbursement: StaffLoanDisbursementSummary;
   acceptedTerms: {
     principal: number;
     currency: string | null;
     termMonths: number;
     repaymentType: 'BULLET' | 'INSTALLMENT';
-    annualInterestRate: number;
+    annualInterestRate: number | null;
     interestRatePerPeriod: number | null;
     repaymentEvery: number | null;
     repaymentFrequencyType: string | null;
@@ -208,7 +250,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     expectedNumberOfRepayments: number | null;
     expectedDisbursementDate: Date | null;
     purpose: string;
-    platformFee: number;
+    platformFee: number | null;
   };
   actualDisbursementDate: Date | null;
   creditProfile: {
@@ -269,7 +311,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     fingerprint: string | null;
     totalPrincipal: number | null;
     totalInterest: number | null;
-    platformFee: number;
+    platformFee: number | null;
     totalFees: number | null;
     totalCost: number | null;
     totalRepayment: number | null;
@@ -285,13 +327,13 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     source: 'FINERACT' | 'UNAVAILABLE';
     repaymentType: 'BULLET' | 'INSTALLMENT';
     totalPrincipal: number;
-    totalInterest: number;
-    totalRepayment: number;
+    totalInterest: number | null;
+    totalRepayment: number | null;
     totalPaid: number;
     principalPaid: number;
     interestPaid: number;
     remainingPrincipal: number;
-    remainingTotal: number;
+    remainingTotal: number | null;
     nextInstallment: {
       installmentNumber: number;
       dueDate: string | null;
@@ -308,6 +350,9 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
       totalPaid: number;
       remainingTotal: number;
       status: string;
+      displayStatus?: string;
+      feesDue?: number | null;
+      penaltyDue?: number | null;
     }>;
     history: Array<{
       id: string;

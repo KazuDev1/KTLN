@@ -1,101 +1,416 @@
-// Destructive LOCAL data reset. Preserves canonical identities, schema/indexes and policies.
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const {spawnSync}=require('node:child_process');
-const mongoose=require('mongoose');
-const e={...require('dotenv').parse(fs.readFileSync(path.resolve(__dirname,'../.env'))),...process.env};
-const backend=path.resolve(__dirname,'..'),reportPath=path.resolve(backend,'../local-test-data-reset-result.json');
-const mode=process.argv[2]??'audit';
-const keepConfig=new Set(['system_settings','overdue_policy_versions','roles','permissions','staff_users','staff_refresh_tokens']);
-const filterIdentity=new Set(['users','borrower_profiles','investor_profiles','development_credentials','smart_otp_credentials','user_devices','refresh_tokens','ekyc_profiles','ekyc_sessions','ekyc_documents','ekyc_webhook_events','registration_jobs','password_reset_otps','fineract_clients','savings_accounts','auto_invest_configs','auto_invest_config_versions']);
-const transactional=new Set(['loans','loan_applications','loan_application_drafts','loan_supporting_documents','investments','investor_acceptances','contracts','smart_ca_signing_transactions','payments','financial_movements','investor_exit_requests','investment_transfers','refund_batches','refund_items','borrower_credit_exposures','overdue_ledger','platform_fee_transactions','auto_invest_executions','auto_invest_budget_transactions','notifications','audit_logs','credit_score_history','security_rate_limits']);
-const protectedSql=/^(m_(?:product_|loan_product_|loanproduct_provisioning_mapping|savings_product|deposit_product|appuser|role|permission|office|staff$|charge$|template|code|currency|tax_|configuration)|c_|DATABASECHANGELOG)/;
-const sqlExtras=['m_loan_reage_parameter','m_loanproduct_provisioning_entry','m_external_asset_owner_transfer_details','m_portfolio_command_source','command','m_external_event','m_creditreport','m_payment_detail','acc_gl_journal_entry_annual_summary','m_trial_balance','m_provisioning_history','m_cashier_transactions','m_office_transaction','job_run_history','m_report_mailing_job_run_history','notification_generator','notification_mapper','BATCH_JOB_EXECUTION','BATCH_JOB_EXECUTION_CONTEXT','BATCH_JOB_EXECUTION_PARAMS','BATCH_JOB_INSTANCE','BATCH_STEP_EXECUTION','BATCH_STEP_EXECUTION_CONTEXT'];
-let report=mode==='verify'&&fs.existsSync(reportPath)?JSON.parse(fs.readFileSync(reportPath)):{};
-const persist=()=>fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');
-const hash=x=>require('node:crypto').createHash('sha256').update(mongoose.mongo.BSON.EJSON.stringify(x)).digest('hex');
-function local(value,label){const u=new URL(value);assert(['localhost','127.0.0.1','[::1]'].includes(u.hostname),label+' is not localhost');return u;}
-function docker(args,input){const r=spawnSync('docker',args,{input,encoding:'utf8',maxBuffer:128*1024*1024});assert.equal(r.status,0,'Docker command failed: '+(r.stderr??'').replace(/password[^\n]*/gi,'credential error'));return r.stdout;}
-function sql(query){return docker(['exec','-i','mariadb','sh','-c','exec mariadb -uroot --password="$MYSQL_ROOT_PASSWORD" --batch --skip-column-names'],query+'\n').trim().split('\n').filter(Boolean).map(x=>x.split('\t'));}
-async function provider(p,body){const r=await fetch(e.FINERACT_BASE_URL+p,{method:body?'POST':'GET',headers:{'content-type':'application/json',Authorization:'Basic '+Buffer.from(e.FINERACT_USERNAME+':'+e.FINERACT_PASSWORD).toString('base64'),'Fineract-Platform-TenantId':e.FINERACT_TENANT_ID},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});assert(r.ok,'Fineract '+p+' HTTP '+r.status);return r.json();}
-async function api(p,token,body){const r=await fetch('http://127.0.0.1:3000/api/v1'+p,{method:body?'POST':'GET',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});assert(r.ok,'API '+p+' HTTP '+r.status);const j=await r.json();return j.data??j;}
-async function run(){
-  assert(['audit','apply','verify'].includes(mode));
-  assert.equal(e.ALLOW_DESTRUCTIVE_LOCAL_RESET,'true','Refused: ALLOW_DESTRUCTIVE_LOCAL_RESET=true is required');
-  assert(['development','dev','test'].includes(e.NODE_ENV),'Unknown/non-development NODE_ENV');
-  const mongo=local(e.MONGODB_URI,'Mongo');local(e.FINERACT_BASE_URL,'Fineract');local(e.MINIO_ENDPOINT,'MinIO');
-  assert.equal(e.MONGODB_DB_NAME,'p2p_lending','Unexpected Mongo DB');assert.equal(e.FINERACT_TENANT_ID,'default','Unexpected provider tenant');assert.equal(e.IDENTITY_PROVIDER,'development');
-  const containers=JSON.parse('['+docker(['ps','-a','--format','{{json .}}']).trim().split('\n').join(',')+']');
-  const fineractInspect=JSON.parse(docker(['inspect','fineract-dev-fineract-1']))[0];assert.equal(fineractInspect.Config.Labels['com.docker.compose.project'],'fineract-dev');
-  const branch=spawnSync('git',['branch','--show-current'],{cwd:backend,encoding:'utf8'}).stdout.trim();
-  report.safety={NODE_ENV:e.NODE_ENV,mongoHost:mongo.hostname,mongoDB:e.MONGODB_DB_NAME,fineractBaseURL:e.FINERACT_BASE_URL,branch,containers:containers.map(x=>({name:x.Names,status:x.Status,image:x.Image})),confirmedNonProduction:true};console.log('SAFETY',JSON.stringify(report.safety));
-  const c=await mongoose.createConnection(e.MONGODB_URI,{dbName:e.MONGODB_DB_NAME,autoIndex:false,autoCreate:false,serverSelectionTimeoutMS:5000}).asPromise();
-  try{
-    const db=c.db;const users=await db.collection('users').find({email:{$in:['borrower@p2p.local','investor@p2p.local']}}).toArray();assert.equal(users.length,2,'Canonical users missing');
-    const borrower=users.find(u=>u.email==='borrower@p2p.local'),investor=users.find(u=>u.email==='investor@p2p.local');assert(borrower.roles.includes('BORROWER'));assert(investor.roles.includes('INVESTOR'));
-    const systemUsers=await db.collection('users').find({roles:{$in:['ADMIN','EMPLOYEE','SYSTEM','SERVICE']}}).toArray();const ids=[...new Set([...users,...systemUsers].map(u=>u.id))];
-    const mappings=await db.collection('fineract_clients').find({userId:{$in:users.map(u=>u.id)}}).toArray();const savings=await db.collection('savings_accounts').find({userId:{$in:users.map(u=>u.id)}}).toArray();assert.equal(mappings.length,2);assert.equal(savings.length,2);
-    const collectionNames=(await db.listCollections().toArray()).map(x=>x.name).sort();
-    const audit=[];for(const name of collectionNames){assert(keepConfig.has(name)||filterIdentity.has(name)||transactional.has(name),'Unclassified collection '+name);audit.push({name,before:await db.collection(name).countDocuments({}),action:keepConfig.has(name)?'KEEP':filterIdentity.has(name)?'FILTER':'DELETE'});}
-    if(mode!=='verify'){report.collections=audit;report.indexesBefore={};for(const name of collectionNames)report.indexesBefore[name]=await db.collection(name).indexes();}
-    console.log('MONGO AUDIT',JSON.stringify(audit));
-    const configDocs={};for(const name of keepConfig)configDocs[name]=await db.collection(name).find({}).sort({_id:1}).toArray();const configHashes={};for(const name of keepConfig)configHashes[name]=hash(configDocs[name]);
-    const tables=sql("SELECT table_name FROM information_schema.tables WHERE table_schema='fineract_default' AND table_type='BASE TABLE' ORDER BY table_name").map(x=>x[0]);
-    const fks=sql("SELECT table_name,referenced_table_name,column_name,referenced_column_name FROM information_schema.key_column_usage WHERE table_schema='fineract_default' AND referenced_table_name IS NOT NULL");
-    const business=new Set(['m_loan','m_savings_account','m_client',...sqlExtras.filter(t=>tables.includes(t))]);let changed=true;while(changed){changed=false;for(const [child,parent]of fks)if(business.has(parent)&&!business.has(child)){assert(!protectedSql.test(child),'Business graph reached config '+child);business.add(child);changed=true;}}
-    for(const t of tables)if(/^m_loan_/.test(t)&&!/^m_loan_product_/.test(t))business.add(t);
-    const canonicalClients=mappings.map(x=>String(x.clientId));const canonicalSavings=savings.map(x=>String(x.fineractSavingsAccountId));assert(canonicalClients.every(x=>/^\d+$/.test(x)));assert(canonicalSavings.every(x=>/^\d+$/.test(x)));
-    const settlementIds=[e.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,e.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID].filter(Boolean);assert(settlementIds.every(x=>/^\d+$/.test(x)));const keepSavings=[...new Set([...canonicalSavings,...settlementIds])];
-    const serviceClients=sql('SELECT DISTINCT client_id FROM fineract_default.m_savings_account WHERE id IN ('+keepSavings.join(',')+')').map(x=>x[0]);const keepClients=[...new Set([...canonicalClients,...serviceClients])];
-    const identityTables=new Set(['m_client_identifier','m_client_address','m_family_members','client_device_registration','m_selfservice_user_client_mapping','m_client_non_person']);
-    assert(tables.every(t=>/^[A-Za-z0-9_]+$/.test(t)));
-    const tableCounts=Object.fromEntries(sql(tables.map(t=>"SELECT '"+t+"',COUNT(*) FROM fineract_default.`"+t+'`').join(' UNION ALL ')));
-    const sqlPlan=tables.map(name=>{let where='';if(name==='m_client')where=' WHERE id NOT IN ('+keepClients.join(',')+')';if(name==='m_savings_account')where=' WHERE id NOT IN ('+keepSavings.join(',')+')';if(identityTables.has(name)){const fk=fks.find(x=>x[0]===name&&x[1]==='m_client');assert(fk);where=' WHERE `'+fk[2]+'` NOT IN ('+keepClients.join(',')+')';}return {name,action:business.has(name)?where?'FILTER':'DELETE':'KEEP',where,before:Number(tableCounts[name])};});
-    if(mode!=='verify')report.providerTables=sqlPlan;console.log('FINERACT TABLE AUDIT',JSON.stringify(sqlPlan));
-    const providerConfig=tables.filter(t=>!business.has(t));const providerHash=()=>Object.fromEntries(providerConfig.map(t=>[t,hash(sql('SELECT * FROM fineract_default.`'+t+'`'))]));
-    if(mode==='audit'){report.configHashes=configHashes;report.providerConfigHashes=providerHash();persist();console.log('AUDIT COMPLETE â€” NO DATA DELETED');return;}
-    if(mode==='apply'){
-      const running=await fetch('http://127.0.0.1:3000/api/v1/health',{signal:AbortSignal.timeout(1000)}).then(()=>true,()=>false);assert(!running,'Stop the backend before destructive reset');
-      docker(['stop','fineract-dev-fineract-1']);
-      const backupDir=path.resolve(backend,'.local-reset-backups',new Date().toISOString().replace(/[:.]/g,'-'));assert(backupDir.startsWith(path.resolve(backend,'.local-reset-backups')+path.sep));fs.mkdirSync(backupDir,{recursive:true});
-      report.backupDirectory=backupDir;report.configHashes=configHashes;report.providerConfigHashes=providerHash();
-      const metadata=[];for(const u of users){const profile=await db.collection(u.roles.includes('BORROWER')?'borrower_profiles':'investor_profiles').findOne({userId:u.id});const otp=await db.collection('smart_otp_credentials').findOne({userId:u.id});metadata.push({userId:u.id,email:u.email,roles:u.roles,ekycStatus:u.ekycStatus,ekycProfileId:(await db.collection('ekyc_profiles').findOne({userId:u.id}))?.id,clientId:mappings.find(x=>x.userId===u.id)?.clientId,savingsId:savings.find(x=>x.userId===u.id)?.fineractSavingsAccountId,profileId:profile?.id,PINConfigured:!!u.transactionPinHash,smartOtp:{id:otp?.id,status:otp?.status,algorithm:otp?.algorithm,digits:otp?.digits,period:otp?.period}});}
-      report.identityBackup=metadata;fs.writeFileSync(path.join(backupDir,'identity-metadata.json'),JSON.stringify(metadata,null,2));
-      for(const name of collectionNames)fs.writeFileSync(path.join(backupDir,'mongo-'+name+'.json'),mongoose.mongo.BSON.EJSON.stringify(await db.collection(name).find({}).toArray()));
-      const dump=docker(['exec','mariadb','sh','-c','exec mariadb-dump -uroot --password="$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers fineract_default']);assert(dump.includes('m_loan'));fs.writeFileSync(path.join(backupDir,'fineract_default.sql'),dump);persist();console.log('BACKUPS COMPLETE',backupDir);
-      // Delete only loan artifacts; eKYC identity files and templates remain.
-      const {S3Client,ListObjectsV2Command,DeleteObjectsCommand}=require('@aws-sdk/client-s3');const s3=new S3Client({endpoint:e.MINIO_ENDPOINT,region:'us-east-1',forcePathStyle:true,credentials:{accessKeyId:e.MINIO_ACCESS_KEY,secretAccessKey:e.MINIO_SECRET_KEY}});report.storage=[];
-      for(const bucket of [...new Set([e.MINIO_CONTRACT_BUCKET??'loan-contract-private',e.MINIO_LOAN_DOCUMENT_BUCKET??'loan-document-private',e.MINIO_EKYC_BUCKET])]){let token,deleted=0;do{let list;try{list=await s3.send(new ListObjectsV2Command({Bucket:bucket,Prefix:'loans/',ContinuationToken:token}));}catch(x){if(x.name==='NoSuchBucket')break;throw x;}const objects=(list.Contents??[]).map(x=>({Key:x.Key}));if(objects.length){const result=await s3.send(new DeleteObjectsCommand({Bucket:bucket,Delete:{Objects:objects}}));assert(!result.Errors?.length);deleted+=objects.length;}token=list.NextContinuationToken;}while(token);report.storage.push({bucket,prefix:'loans/',deleted});}
-      docker(['stop','fineract-dev-fineract-1']);
-      const derived=sql("SELECT column_name FROM information_schema.columns WHERE table_schema='fineract_default' AND table_name='m_savings_account' AND (column_name LIKE 'total%derived' OR column_name IN ('account_balance_derived','on_hold_funds_derived','total_savings_amount_on_hold'))").map(x=>x[0]);assert(derived.includes('account_balance_derived'));
-      // Audited FK closure: all business dependents are cleared in one rollbackable
-      // transaction. Client/savings identities required by mappings are retained.
-      const cleanup=['USE fineract_default;','SET FOREIGN_KEY_CHECKS=0;','START TRANSACTION;',...sqlPlan.filter(x=>x.action!=='KEEP').map(x=>'DELETE FROM `'+x.name+'`'+x.where+';'),'UPDATE m_savings_account SET '+derived.map(k=>'`'+k+'`=0').join(',')+",last_interest_calculation_date=NULL,interest_posted_till_date=NULL,accrued_till_date=NULL,reason_for_block=NULL;",'COMMIT;','SET FOREIGN_KEY_CHECKS=1;'];
-      sql(cleanup.join('\n'));report.providerCleanup='APPLIED';persist();
-      const orphanChecks=sql(fks.map(([child,parent,col,ref])=>"SELECT '"+child+'.'+col+"',COUNT(*) FROM fineract_default.`"+child+'` c LEFT JOIN fineract_default.`'+parent+'` p ON c.`'+col+'`=p.`'+ref+'` WHERE c.`'+col+'` IS NOT NULL AND p.`'+ref+'` IS NULL').join(' UNION ALL '));
-      for(const [key,count]of orphanChecks)assert.equal(Number(count),0,'Provider FK orphan '+key);
-      assert.deepEqual(providerHash(),report.providerConfigHashes,'Provider config changed');
-      for(const row of audit){if(row.action==='DELETE')await db.collection(row.name).deleteMany({});else if(row.action==='FILTER')await db.collection(row.name).deleteMany({[row.name==='users'?'id':'userId']:{$nin:ids}});}
-      // Existing local seed convention: restore the borrower's score/debt baseline,
-      // using the actual configured bands rather than altering system policy.
-      const policy=await db.collection('system_settings').findOne({section:'credit-score-limits'});const bands=policy?.value?.bands??require('../dist/src/modules/credit-score/policies/credit-score.policy.js').P2P_CREDIT_BANDS;
-      const best=[...bands].sort((a,b)=>b.maxLoanAmount-a.maxLoanAmount)[0];const score=650>=best.minimumScore&&650<=best.maximumScore?650:best.minimumScore;
-      await db.collection('borrower_profiles').updateOne({userId:borrower.id},{$set:{creditScore:score,creditScoreUpdatedAt:new Date(),debtGroup:1,hasPriorDefault:false}});
-      await db.collection('auto_invest_configs').updateMany({userId:{$in:ids}},{$set:{status:'PAUSED',activePrincipal:mongoose.Types.Decimal128.fromString('0'),reservedAmount:mongoose.Types.Decimal128.fromString('0'),lastMatchedAt:null,transferExposureAppliedKeys:[],appliedTopUpTransactionIds:[]}});
-      report.fixtureDatabases=[];for(const item of(await db.admin().listDatabases()).databases){if(!new RegExp('^'+e.MONGODB_DB_NAME+'_exit_verify_[0-9]+$').test(item.name))continue;const fixture=c.getClient().db(item.name);let deleted=0;for(const col of await fixture.listCollections().toArray())deleted+=(await fixture.collection(col.name).deleteMany({})).deletedCount;report.fixtureDatabases.push({name:item.name,deleted,remaining:0});}
-      assert.deepEqual(Object.fromEntries(await Promise.all([...keepConfig].map(async name=>[name,hash(await db.collection(name).find({}).sort({_id:1}).toArray())]))),configHashes,'Mongo config changed');
-      docker(['start','fineract-dev-fineract-1']);for(let attempt=0;;attempt++){try{await provider('/loanproducts');break;}catch(x){if(attempt>=50)throw x;await new Promise(r=>setTimeout(r,2000));}}
-      report.funding=[];for(const account of savings){const core=await provider('/savingsaccounts/'+account.fineractSavingsAccountId);assert.equal(Number(core.summary.availableBalance),0);const deposit=await provider('/savingsaccounts/'+account.fineractSavingsAccountId+'/transactions?command=deposit',{dateFormat:'yyyy-MM-dd',locale:'en',transactionDate:new Date().toISOString().slice(0,10),transactionAmount:100000000,paymentTypeId:1});const after=await provider('/savingsaccounts/'+account.fineractSavingsAccountId);assert.equal(Number(after.summary.availableBalance),100000000);report.funding.push({userId:account.userId,accountId:account.fineractSavingsAccountId,amount:100000000,providerTransactionId:deposit.resourceId,reference:'LOCAL_RESET_SETUP_DEPOSIT',availableBalance:Number(after.summary.availableBalance)});}
-      report.phase='DATA_RESET_COMPLETE_START_BACKEND_THEN_VERIFY';persist();console.log(report.phase);return;
-    }
-    // Read-only business smoke; auth verification may create normal security logs.
-    report.smoke=[];for(const u of users){const password=u.id===borrower.id?e.SEED_BORROWER_PASSWORD??'TestClient123@':e.SEED_INVESTOR_PASSWORD??'TestClient123@';const token=(await api('/auth/login',null,{phoneNumber:u.phoneNumber,password})).accessToken;const profile=await api(u.id===borrower.id?'/borrower/profile':'/investor/profile',token);assert(profile);const security=await api('/auth/security/status',token);assert(security.transactionPinConfigured);assert(security.smartOtpEnabled);await api('/auth/transaction-pin/verify',token,{pin:'123456'});const otp=await api('/auth/smart-otp/activate',token,{});await api('/auth/smart-otp/verify',token,{otp:require('../dist/src/common/utils/totp.js').generateTotp(otp.secret,otp)});const bank=await api('/banking/accounts',token);assert.equal(bank.accounts.length,1);assert.equal(bank.accounts[0].availableBalance,100000000);assert.equal(bank.accounts[0].status,'ACTIVE');report.smoke.push({userId:u.id,email:u.email,role:u.id===borrower.id?'BORROWER':'INVESTOR',login:'PASS',profile:'PASS',ekyc:u.ekycStatus,savingsId:bank.accounts[0].id,bankName:bank.accounts[0].bankName,balance:bank.accounts[0].availableBalance,PIN:'PASS',smartOtp:'PASS'});if(u.id===borrower.id){report.capacity=await api('/borrower/loans/eligibility',token);const list=await api('/borrower/loans',token);assert.equal((list.items??list.data??list).length,0);assert.equal(await db.collection('contracts').countDocuments({userId:u.id}),0);report.contractCheck={database:'EMPTY',apiRoute:'Existing /borrower/loans/:loanId route shadows /contracts (HTTP 400)'};}else{const list=await api('/investor/investments',token);assert.equal((list.items??list.data??list).length,0);report.investorSummary=await api('/investor/investments/summary',token);assert.equal(report.investorSummary.activePrincipal,0);}}
-    assert.equal(report.capacity.outstandingExposure,0);assert.equal(report.capacity.reservedExposure,0);assert.equal(report.capacity.activeLoanCount,0);assert.equal(report.capacity.availableBorrowingLimit,report.capacity.totalBorrowingLimit);assert(report.capacity.canBorrow);
-    assert.equal(Number(sql('SELECT COUNT(*) FROM fineract_default.m_loan')[0][0]),0);assert.equal(Number(sql('SELECT COUNT(*) FROM fineract_default.m_account_transfer_transaction')[0][0]),0);report.providerLoanCount=0;const providerLoans=await provider('/loans');assert.equal(providerLoans.totalFilteredRecords??providerLoans.pageItems?.length??providerLoans.length,0);for(const row of report.providerTables)row.after=Number(tableCounts[row.name]);report.providerSetupTransactionCount=Number(tableCounts.m_savings_account_transaction);assert.equal(report.providerSetupTransactionCount,2);const Settings=require('../dist/src/modules/system-settings/system-settings.service.js').SystemSettingsService;const service=new Settings(c.model('ResetSettings',new mongoose.Schema({},{strict:false}),'system_settings'),null);report.preservedPolicies={};for(const section of ['credit-score-limits','early-settlement-policy','platform-fee-policy','funding'])report.preservedPolicies[section]=await service.getSection(section);report.preservedPolicies.overdue=await db.collection('system_settings').findOne({section:'overdue'});const exposure=await db.collection('borrower_credit_exposures').findOne({borrowerId:borrower.id});assert.equal(exposure?.reservations?.length??0,0);report.borrowerExposure=exposure;assert(users.every(u=>u.ekycStatus==='APPROVED'));report.autoInvestEnabled=await db.collection('auto_invest_configs').countDocuments({status:'ACTIVE'});assert.equal(report.autoInvestEnabled,0);
-    for(const row of report.collections){row.after=await db.collection(row.name).countDocuments({});if(transactional.has(row.name)&&!['audit_logs','security_rate_limits','borrower_credit_exposures'].includes(row.name))assert.equal(row.after,0,'Nonempty business '+row.name);if(report.indexesBefore[row.name])assert.deepEqual(await db.collection(row.name).indexes(),report.indexesBefore[row.name],'Index changed '+row.name);}
-    report.indexHealth={activeExit:(await db.collection('investor_exit_requests').indexes()).some(x=>x.name==='unique_active_exit_per_investment'&&x.unique),buyerPosition:(await db.collection('investments').indexes()).some(x=>x.name==='unique_buyer_transfer_origin'&&x.unique),movement:(await db.collection('financial_movements').indexes()).some(x=>x.key.idempotencyKey&&x.unique)};assert(Object.values(report.indexHealth).every(Boolean));
-    for(const name of keepConfig)assert.equal(hash(await db.collection(name).find({}).sort({_id:1}).toArray()),report.configHashes[name],'Config changed '+name);
-    assert.equal(await db.collection('users').countDocuments({id:{$nin:systemUsers.map(x=>x.id)}}),2);report.userCount={endUsers:2,systemUsers:systemUsers.length,staffUsers:await db.collection('staff_users').countDocuments({})};
-    report.state='READY FOR MANUAL TEST';report.verifiedAt=new Date().toISOString();persist();console.log('FINAL',JSON.stringify({smoke:report.smoke,capacity:report.capacity,users:report.userCount,indexes:report.indexHealth,state:report.state}));
-  }finally{await c.close();}
+// Full local business-data reset. Requires ALLOW_DESTRUCTIVE_LOCAL_RESET=true.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const assert = require('node:assert/strict');
+const net = require('node:net');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env'), quiet: true });
+const mongoose = require('mongoose');
+const { assertLocalDockerTargets, deleteOwnedFineractLoan, deleteExactLocalArrearsRow } = require('./lib/local-test-cleanup.cjs');
+const load = p => require('../dist/src/' + p + '.js');
+const env = process.env;
+const backendDir = path.resolve(__dirname, '..');
+const rootDir = path.resolve(backendDir, '..');
+const reportPath = path.join(rootDir, 'local-test-data-reset-result.json');
+const targetBalance = 100_000_000;
+const specs = [
+  { email: 'borrower@p2p.local', phone: '0900000001', role: 'BORROWER', password: env.SEED_BORROWER_PASSWORD || 'TestClient123@' },
+  { email: 'investor@p2p.local', phone: '0900000002', role: 'INVESTOR', password: env.SEED_INVESTOR_PASSWORD || 'TestClient123@' },
+];
+const businessCollections = [
+  'loan_applications', 'loan_application_drafts', 'loans', 'loan_supporting_documents',
+  'investments', 'investor_acceptances', 'contracts', 'smart_ca_signing_transactions',
+  'payments', 'financial_movements', 'investor_exit_requests', 'investment_transfers',
+  'refund_batches', 'refund_items', 'overdue_ledger', 'platform_fee_transactions',
+  'auto_invest_executions', 'auto_invest_budget_transactions', 'credit_score_history',
+];
+function assertSafety({ destructive = false } = {}) {
+  assert.equal(process.argv.length, 2, 'This reset entry point takes no modes or flags');
+  const configured = ['NODE_ENV', 'APP_ENV', 'APP_ENVIRONMENT'].map(k => env[k]).filter(Boolean);
+  assert(configured.length > 0, 'Safety guard: explicitly set NODE_ENV/APP_ENV to development, local, or test');
+  assert(configured.every(v => ['development', 'dev', 'local', 'test'].includes(v.toLowerCase())), 'Safety guard: non-local environment');
+  const mongoUrl = new URL(env.MONGODB_URI);
+  const fineractUrl = new URL(env.FINERACT_BASE_URL);
+  assert(['localhost', '127.0.0.1', '[::1]'].includes(mongoUrl.hostname), 'Safety guard: Mongo is not localhost');
+  assert(['localhost', '127.0.0.1', '[::1]'].includes(fineractUrl.hostname), 'Safety guard: Fineract is not localhost');
+  assert.equal(env.MONGODB_DB_NAME, 'p2p_lending', 'Safety guard: unexpected Mongo project database');
+  assert(['development', 'dev', 'local', 'test'].includes((env.IDENTITY_PROVIDER || '').toLowerCase()), 'Safety guard: identity provider is not development');
+  assert.equal(env.FINERACT_PROVIDER, 'fineract', 'Safety guard: expected local Fineract provider');
+  assert.equal(env.FINERACT_TENANT_ID, 'default', 'Safety guard: unexpected Fineract tenant');
+  if (env.MINIO_ENDPOINT) assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.MINIO_ENDPOINT).hostname), 'Safety guard: MinIO is not localhost');
+  if (destructive) {
+    assert.equal(env.ALLOW_DESTRUCTIVE_LOCAL_RESET, 'true', 'Safety guard: set ALLOW_DESTRUCTIVE_LOCAL_RESET=true for apply');
+    assertLocalDockerTargets();
+  }
+  return { environment: configured.join(','), mongo: `${mongoUrl.hostname}/${env.MONGODB_DB_NAME}`, fineract: `${fineractUrl.host} tenant=${env.FINERACT_TENANT_ID}`, identityProvider: env.IDENTITY_PROVIDER };
 }
-run().catch(x=>{console.error(x.message);process.exitCode=1});
+
+const hash = value => crypto.createHash('sha256').update(mongoose.mongo.BSON.EJSON.stringify(value)).digest('hex');
+const dbConnect = () => mongoose.createConnection(env.MONGODB_URI, {
+  dbName: env.MONGODB_DB_NAME, autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 5000,
+}).asPromise();
+const normalizePhone = value => value?.startsWith('+84') ? `0${value.slice(3)}` : value;
+
+async function provider(pathname, body) {
+  const response = await fetch(env.FINERACT_BASE_URL.replace(/\/$/, '') + pathname, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      'content-type': 'application/json',
+      Authorization: `Basic ${Buffer.from(`${env.FINERACT_USERNAME}:${env.FINERACT_PASSWORD}`).toString('base64')}`,
+      'Fineract-Platform-TenantId': env.FINERACT_TENANT_ID,
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const text = await response.text();
+  let value = {}; try { value = JSON.parse(text); } catch {}
+  assert(response.ok, `Fineract ${pathname} HTTP ${response.status}`);
+  return value;
+}
+
+async function providerMethod(pathname, method, body) {
+  const response = await fetch(env.FINERACT_BASE_URL.replace(/\/$/, '') + pathname, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      Authorization: `Basic ${Buffer.from(`${env.FINERACT_USERNAME}:${env.FINERACT_PASSWORD}`).toString('base64')}`,
+      'Fineract-Platform-TenantId': env.FINERACT_TENANT_ID,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const text = await response.text(); let value = {}; try { value = JSON.parse(text); } catch {}
+  if (!response.ok) throw new Error(`Fineract ${method} ${pathname} HTTP ${response.status} ${text.slice(0, 300)}`);
+  return value;
+}
+
+async function isPortListening(port) {
+  return new Promise(resolve => {
+    const socket = net.connect(port, '127.0.0.1');
+    socket.setTimeout(750);
+    socket.once('connect', () => { socket.destroy(); resolve(true); });
+    socket.once('timeout', () => { socket.destroy(); resolve(false); });
+    socket.once('error', () => resolve(false));
+  });
+}
+
+async function createFinancialMovementService() {
+  for (const [modulePath, className] of [
+    ['loan/loan-servicing-sync.service', 'LoanServicingSyncService'],
+    ['loan/credit-scoring-recovery.service', 'CreditScoringRecoveryService'],
+    ['loan/funding-lifecycle.service', 'FundingLifecycleService'],
+    ['auto-invest/auto-invest-worker.service', 'AutoInvestWorkerService'],
+  ]) load('modules/' + modulePath)[className].prototype.onModuleInit = function () {};
+  const app = await require('@nestjs/core').NestFactory.createApplicationContext(load('app.module').AppModule, { logger: false });
+  const exports = load('modules/financial-movement/financial-movement.service');
+  const serviceClass = Object.values(exports).find(value => typeof value === 'function');
+  assert(serviceClass, 'FinancialMovementService unavailable; build backend first');
+  return { app, service: app.get(serviceClass) };
+}
+
+async function reverseLoanMovements(db, loanIds, financialService) {
+  if (!loanIds.length) return;
+  const movements = await db.collection('financial_movements').find({
+    loanId: { $in: loanIds }, status: 'COMPLETED', idempotencyKey: { $not: /^LOCAL_RESET:cleanup:/ },
+  }).toArray();
+  movements.sort((a, b) => Number(b.fineractTransactionId) - Number(a.fineractTransactionId));
+  for (const movement of movements) {
+    const key = `LOCAL_RESET:cleanup:${movement.id}`;
+    await financialService.createPending({
+      idempotencyKey: key, providerExternalReference: key, loanId: movement.loanId,
+      fromSavingsAccountId: String(movement.toSavingsAccountId), toSavingsAccountId: String(movement.fromSavingsAccountId),
+      amount: Number(movement.amount?.toString?.() ?? movement.amount), currency: movement.currency || 'VND', type: 'INVESTMENT_REFUND',
+    });
+    const result = await financialService.execute(key);
+    assert(result?.completed, `Could not reverse completed local movement ${movement.id}`);
+  }
+}
+
+async function providerLoans() {
+  const all = []; let offset = 0;
+  for (;;) {
+    const page = await provider(`/loans?limit=200&offset=${offset}`);
+    const rows = page.pageItems || [];
+    all.push(...rows); offset += rows.length;
+    if (!rows.length || offset >= Number(page.totalFilteredRecords || offset) || rows.length < 200) return all;
+  }
+}
+
+async function canonicalState(db) {
+  const users = [];
+  for (const spec of specs) {
+    const found = await db.collection('users').find({ email: spec.email }).toArray();
+    assert.equal(found.length, 1, `Expected exactly one canonical user for ${spec.email}`);
+    const user = found[0];
+    assert(user.roles?.includes(spec.role), `Canonical role mismatch for ${spec.email}`);
+    assert.equal(normalizePhone(user.phoneNumber), spec.phone, `Canonical phone mismatch for ${spec.email}`);
+    assert.equal(user.status, 'ACTIVE', `${spec.email} is not ACTIVE`);
+    assert.equal(user.ekycStatus, 'APPROVED', `${spec.email} eKYC is not APPROVED`);
+    const mappingRows = await db.collection('fineract_clients').find({ userId: user.id }).toArray();
+    const savingsRows = await db.collection('savings_accounts').find({ userId: user.id }).toArray();
+    assert.equal(mappingRows.length, 1, `Expected one Fineract client mapping for ${spec.email}`);
+    assert.equal(savingsRows.length, 1, `Expected one savings mapping for ${spec.email}`);
+    const client = await provider(`/clients/${mappingRows[0].clientId}`);
+    const savingsAccount = await provider(`/savingsaccounts/${savingsRows[0].fineractSavingsAccountId}`);
+    assert.equal(String(client.id), String(mappingRows[0].clientId), `Fineract client mapping mismatch for ${spec.email}`);
+    assert.equal(client.status?.value?.toLowerCase(), 'active', `Fineract client is not active for ${spec.email}`);
+    assert.equal(String(savingsAccount.clientId), String(client.id), `Fineract savings/client mapping mismatch for ${spec.email}`);
+    assert.equal(savingsAccount.status?.value?.toLowerCase(), 'active', `Fineract savings is not active for ${spec.email}`);
+    users.push({ ...spec, user, mapping: mappingRows[0], savings: savingsRows[0] });
+  }
+  const endUsers = await db.collection('users').countDocuments({ roles: { $in: ['BORROWER', 'INVESTOR'] } });
+  assert.equal(endUsers, 2, `Expected only the two canonical end-users; found ${endUsers}`);
+  return users;
+}
+
+async function counts(db) {
+  const names = new Set((await db.listCollections().toArray()).map(x => x.name));
+  const result = {};
+  for (const name of businessCollections) result[name] = names.has(name) ? await db.collection(name).countDocuments({}) : 0;
+  for (const name of ['notifications', 'audit_logs', 'borrower_credit_exposures', 'auto_invest_configs', 'users', 'borrower_profiles', 'investor_profiles']) {
+    result[name] = names.has(name) ? await db.collection(name).countDocuments({}) : 0;
+  }
+  return result;
+}
+
+function snapshotIndexes(db) { return db.listCollections().toArray().then(async rows => {
+  const out = {};
+  for (const row of rows) out[row.name] = await db.collection(row.name).indexes();
+  return out;
+}); }
+
+async function saveObjectBackup(s3, bucket, key, backupDir) {
+  const { GetObjectCommand } = require('@aws-sdk/client-s3');
+  const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  const bytes = Buffer.from(await object.Body.transformToByteArray());
+  const target = path.resolve(backupDir, 'minio', bucket, ...key.split('/'));
+  assert(target.startsWith(path.resolve(backupDir) + path.sep), 'Unsafe MinIO object backup path');
+  fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, bytes);
+  return bytes.length;
+}
+
+async function apply() {
+  const safety = assertSafety({ destructive: true });
+  const connection = await dbConnect();
+  try {
+    const db = connection.db; const actors = await canonicalState(db); const borrower = actors[0]; const investor = actors[1];
+    console.log(`TARGET MONGO: ${new URL(env.MONGODB_URI).host}/${env.MONGODB_DB_NAME}`);
+    console.log(`TARGET FINERACT: ${env.FINERACT_BASE_URL} tenant=${env.FINERACT_TENANT_ID}`);
+    console.log(`BORROWER TO KEEP: ${borrower.user.email} (${normalizePhone(borrower.user.phoneNumber)})`);
+    console.log(`INVESTOR TO KEEP: ${investor.user.email} (${normalizePhone(investor.user.phoneNumber)})`);
+    const allLoans = await db.collection('loans').find({}).toArray();
+    const loanIds = allLoans.map(x => x.id);
+    const canonicalUserIds = new Set(actors.map(x => x.user.id));
+    const canonicalClientIds = new Set(actors.map(x => String(x.mapping.clientId)));
+    for (const loan of allLoans) {
+      assert(canonicalUserIds.has(loan.borrowerId), `Loan is not owned by a canonical local user: ${loan.id}`);
+    }
+    const allProviderLoans = await providerLoans();
+    const listedLoans = [];
+    for (const listed of allProviderLoans) {
+      const detail = await provider(`/loans/${listed.id}`);
+      if (canonicalClientIds.has(String(detail.clientId))) listedLoans.push(detail);
+    }
+    const providerIds = new Set(listedLoans.map(x => Number(x.id)));
+    for (const loan of allLoans) {
+      assert(providerIds.has(Number(loan.fineractLoanId)), `Missing exact provider loan for Mongo record ${loan.id}`);
+      const core = listedLoans.find(x => Number(x.id) === Number(loan.fineractLoanId));
+      assert(canonicalClientIds.has(String(core.clientId)), `Fineract client ownership mismatch for Mongo record ${loan.id}`);
+    }
+    assert.equal(listedLoans.length, allLoans.length, 'Mongo/Fineract test-loan counts do not match');
+
+    const beforeCounts = await counts(db);
+    const configBefore = hash(await db.collection('system_settings').find({}).sort({ _id: 1 }).toArray());
+    const indexesBefore = await snapshotIndexes(db);
+    const authHashes = {};
+    let borrowerCapacity = null;
+    for (const actor of actors) {
+      authHashes[actor.user.email] = hash({ user: actor.user, otp: await db.collection('smart_otp_credentials').findOne({ userId: actor.user.id }) });
+    }
+    const report = { safety, startedAt: new Date().toISOString(), before: beforeCounts, targetBalanceVnd: targetBalance,
+      targetLoans: allLoans.map(x => ({ mongoId: x.id, referenceCode: x.referenceCode, fineractLoanId: x.fineractLoanId })) };
+    const custodyBefore = env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID
+      ? await provider(`/savingsaccounts/${env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID}`).then(x => ({ id: x.id, status: x.status?.value, balance: Number(x.summary?.availableBalance) })) : null;
+    const revenueBefore = env.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID
+      ? await provider(`/savingsaccounts/${env.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID}`).then(x => ({ id: x.id, status: x.status?.value, balance: Number(x.summary?.availableBalance) })) : null;
+
+    // Refuse to race background loan workers and never stop/start a server automatically.
+    if (await isPortListening(3000)) {
+      console.error('PORT 3000 IS OCCUPIED. Inspect it with: Get-NetTCPConnection -LocalPort 3000 -State Listen | Select-Object LocalAddress,LocalPort,OwningProcess');
+      console.error('After confirming the PID belongs to the local backend, stop it manually with: Stop-Process -Id <PID>');
+      throw new Error('Reset aborted; no backend process was stopped.');
+    }
+
+    const backupRoot = path.resolve(backendDir, '.local-reset-backups');
+    const backupDir = path.join(backupRoot, new Date().toISOString().replace(/[:.]/g, '-'));
+    assert(backupDir.startsWith(backupRoot + path.sep)); fs.mkdirSync(backupDir, { recursive: true });
+    const collectionNames = [...new Set([...businessCollections, 'notifications', 'audit_logs', 'borrower_credit_exposures', 'auto_invest_configs'])];
+    for (const name of collectionNames) {
+      if ((await db.listCollections({ name }).toArray()).length) {
+        const rows = await db.collection(name).find({}).toArray();
+        fs.writeFileSync(path.join(backupDir, `mongo-${name}.json`), mongoose.mongo.BSON.EJSON.stringify(rows));
+      }
+    }
+    const providerSnapshots = [];
+    for (const loan of listedLoans) providerSnapshots.push(await provider(`/loans/${loan.id}?associations=all`));
+    fs.writeFileSync(path.join(backupDir, 'fineract-test-loans.json'), JSON.stringify(providerSnapshots, null, 2));
+    const storageKeys = [];
+    for (const contract of await db.collection('contracts').find({ loanId: { $in: loanIds } }).toArray()) {
+      for (const key of [contract.documentObjectKey, contract.signatureObjectKey]) {
+        if (key) {
+          assert(typeof key === 'string' && key.length <= 1024 && !key.includes('\0'), `Invalid contract object key for target loan ${contract.loanId}`);
+          storageKeys.push({ bucket: env.MINIO_CONTRACT_BUCKET || 'loan-contract-private', key });
+        }
+      }
+    }
+    for (const document of await db.collection('loan_supporting_documents').find({ loanId: { $in: loanIds } }).toArray()) {
+      for (const key of [document.objectKey, document.storageKey, document.documentObjectKey]) {
+        if (key) {
+          assert(typeof key === 'string' && key.length <= 1024 && !key.includes('\0'), `Invalid support-document object key for target loan ${document.loanId}`);
+          storageKeys.push({ bucket: env.MINIO_LOAN_DOCUMENT_BUCKET || 'loan-document-private', key });
+        }
+      }
+    }
+    report.backupDirectory = backupDir; report.storageKeys = [...new Map(storageKeys.map(x => [`${x.bucket}/${x.key}`, x])).values()];
+    let s3 = null;
+    if (storageKeys.length) {
+      const { S3Client, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
+      s3 = new S3Client({ endpoint: env.MINIO_ENDPOINT, region: 'us-east-1', forcePathStyle: true,
+        credentials: { accessKeyId: env.MINIO_ACCESS_KEY, secretAccessKey: env.MINIO_SECRET_KEY } });
+      for (const item of report.storageKeys) item.backedUpBytes = await saveObjectBackup(s3, item.bucket, item.key, backupDir);
+    }
+
+    // Standalone provider cleanup; this entry point never invokes the testcase seeder.
+    let cleanupRuntime = null;
+    try {
+      if (listedLoans.length) cleanupRuntime = await createFinancialMovementService();
+      for (const listed of listedLoans) {
+        const core = await provider(`/loans/${listed.id}?associations=all`);
+        assert.equal(String(core.id), String(listed.id));
+        assert.equal(core.externalId, listed.externalId, 'Fineract loan identity changed after preflight');
+        await deleteOwnedFineractLoan(core, {
+          provider: (pathname, method, body) => providerMethod(pathname, method, body),
+          fallbackDelete: loan => deleteExactLocalArrearsRow(loan, { state: {}, persist: () => {}, reportPath }),
+        });
+      }
+      if (listedLoans.length) await reverseLoanMovements(db, loanIds, cleanupRuntime.service);
+      if (loanIds.length) await db.collection('loans').deleteMany({ id: { $in: loanIds } });
+    } finally {
+      if (cleanupRuntime) await cleanupRuntime.app.close();
+    }
+
+    if (s3) {
+      const { DeleteObjectsCommand } = require('@aws-sdk/client-s3');
+      const byBucket = new Map(); for (const item of report.storageKeys) byBucket.set(item.bucket, [...(byBucket.get(item.bucket) || []), { Key: item.key }]);
+      for (const [bucket, objects] of byBucket) {
+        const result = await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: objects, Quiet: false } }));
+        assert(!result.Errors?.length, `MinIO exact-key deletion failed for ${bucket}`);
+      }
+      await s3.destroy();
+    }
+
+    // Remove only residual records still keyed to the exact loans audited above.
+    for (const name of businessCollections) {
+      if (name === 'loans' || !(await db.listCollections({ name }).toArray()).length) continue;
+      await db.collection(name).deleteMany({ loanId: { $in: loanIds } });
+    }
+    if ((await db.listCollections({ name: 'notifications' }).toArray()).length) {
+      await db.collection('notifications').deleteMany({ $or: [{ 'data.loanId': { $in: loanIds } }, { loanId: { $in: loanIds } }] });
+    }
+    if ((await db.listCollections({ name: 'audit_logs' }).toArray()).length) {
+      await db.collection('audit_logs').deleteMany({ $or: [{ targetId: { $in: loanIds } }, { 'metadata.loanId': { $in: loanIds } }] });
+    }
+    if ((await db.listCollections({ name: 'loan_applications' }).toArray()).length) {
+      const keptUserIds = actors.map(actor => actor.user.id);
+      await db.collection('loan_applications').deleteMany({ $or: [{ borrowerId: { $in: keptUserIds } }, { userId: { $in: keptUserIds } }] });
+    }
+    if ((await db.listCollections({ name: 'loan_application_drafts' }).toArray()).length) {
+      const keptUserIds = actors.map(actor => actor.user.id);
+      await db.collection('loan_application_drafts').deleteMany({ $or: [{ borrowerId: { $in: keptUserIds } }, { userId: { $in: keptUserIds } }] });
+    }
+    await db.collection('borrower_credit_exposures').updateMany({ borrowerId: borrower.user.id }, { $set: { reservations: [] } });
+    await db.collection('auto_invest_configs').updateMany({ investorId: investor.user.id }, { $set: {
+      status: 'CANCELLED', activePrincipal: mongoose.Types.Decimal128.fromString('0'), reservedAmount: mongoose.Types.Decimal128.fromString('0'),
+      eligibleAmount: mongoose.Types.Decimal128.fromString('0'), lastMatchedAt: null, transferExposureAppliedKeys: [],
+      earlySettlementAppliedKeys: [], appliedTopUpTransactionIds: [],
+    } });
+
+    // Restore the clean local demo score used by the project reset fixture.
+    const limits = await db.collection('system_settings').findOne({ section: 'credit-score-limits' });
+    const bands = limits?.value?.bands || require('../dist/src/modules/credit-score/policies/credit-score.policy.js').P2P_CREDIT_BANDS;
+    const highest = [...bands].sort((a, b) => Number(b.maxLoanAmount) - Number(a.maxLoanAmount))[0];
+    const demoScore = 650 >= highest.minimumScore && 650 <= highest.maximumScore ? 650 : highest.minimumScore;
+    await db.collection('borrower_profiles').updateOne({ userId: borrower.user.id }, { $set: {
+      creditScore: demoScore, creditScoreUpdatedAt: new Date(), debtGroup: 1, hasPriorDefault: false,
+    } });
+
+    report.balanceAdjustments = [];
+    for (const actor of actors) {
+      const accountId = String(actor.savings.fineractSavingsAccountId);
+      let account = await provider(`/savingsaccounts/${accountId}`);
+      assert.equal(account.status?.value?.toLowerCase(), 'active', `Fineract savings account ${accountId} is not active`);
+      assert.equal(String(account.clientId), String(actor.mapping.clientId), `Client/savings mapping mismatch for ${actor.email}`);
+      const current = Number(account.summary?.availableBalance); const delta = targetBalance - current;
+      let transaction = null;
+      if (delta !== 0) {
+        if (delta < 0) assert(current >= -delta, `Insufficient available balance to converge ${actor.email}`);
+        const command = delta > 0 ? 'deposit' : 'withdrawal';
+        transaction = await provider(`/savingsaccounts/${accountId}/transactions?command=${command}`, {
+          dateFormat: 'yyyy-MM-dd', locale: 'en', transactionDate: new Date().toISOString().slice(0, 10),
+          transactionAmount: Math.abs(delta), paymentTypeId: 1, note: 'LOCAL_TEST_DATA_RESET: converge canonical savings balance',
+          checkNumber: `LOCAL_RESET_${actor.role}_${new Date().toISOString().slice(0, 10)}`,
+        });
+        account = await provider(`/savingsaccounts/${accountId}`);
+      }
+      assert.equal(Number(account.summary?.availableBalance), targetBalance, `Savings balance did not converge for ${actor.email}`);
+      report.balanceAdjustments.push({ email: actor.email, savingsAccountId: accountId, before: current, delta, transactionId: transaction?.resourceId ?? null, after: Number(account.summary.availableBalance) });
+    }
+
+    report.after = await counts(db);
+    for (const name of ['loans', 'investments', 'contracts', 'payments', 'financial_movements', 'overdue_ledger', 'investor_exit_requests', 'investment_transfers', 'investor_acceptances', 'refund_batches', 'refund_items', 'platform_fee_transactions', 'credit_score_history']) {
+      assert.equal(report.after[name] || 0, 0, `Residual Mongo business data in ${name}`);
+    }
+    assert.equal(report.after.users, 2, 'Canonical user count changed');
+    assert.equal(report.after.borrower_profiles, 1); assert.equal(report.after.investor_profiles, 1);
+    const remainingProviderLoans = await providerLoans();
+    const remainingLoans = remainingProviderLoans.filter(loan => canonicalClientIds.has(String(loan.clientId)));
+    assert.equal(remainingLoans.length, 0, 'Fineract loans for canonical users remain after reset');
+    const systemSettingHashAfter = hash(await db.collection('system_settings').find({}).sort({ _id: 1 }).toArray());
+    assert.equal(systemSettingHashAfter, configBefore, 'System settings changed during reset');
+    assert.deepEqual(await snapshotIndexes(db), indexesBefore, 'Mongo indexes changed during reset');
+    for (const actor of actors) {
+      const currentUser = await db.collection('users').findOne({ email: actor.user.email });
+      const otp = await db.collection('smart_otp_credentials').findOne({ userId: actor.user.id });
+      assert.equal(hash({ user: currentUser, otp }), authHashes[actor.user.email], `Credentials changed for ${actor.email}`);
+    }
+    report.capacity = { cleanDemoScore: demoScore, debtGroup: 1, hasPriorDefault: false,
+      activeLoans: 0, usedExposure: 0, reservedExposure: 0, reservationCount: 0 };
+    const custodyAfter = env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID
+      ? await provider(`/savingsaccounts/${env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID}`).then(x => ({ id: x.id, status: x.status?.value, balance: Number(x.summary?.availableBalance) })) : null;
+    const revenueAfter = env.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID
+      ? await provider(`/savingsaccounts/${env.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID}`).then(x => ({ id: x.id, status: x.status?.value, balance: Number(x.summary?.availableBalance) })) : null;
+    report.providerAfter = { loanCount: remainingLoans.length, canonicalSavings: report.balanceAdjustments,
+      custodySavings: { before: custodyBefore, after: custodyAfter }, platformRevenueSavings: { before: revenueBefore, after: revenueAfter } };
+    const storedPolicy = await db.collection('system_settings').findOne({ section: 'early-settlement-policy' });
+    const effectivePolicy = storedPolicy?.value || require('../dist/src/modules/loan/early-settlement.policy.js').DEFAULT_EARLY_SETTLEMENT_POLICY;
+    report.policy = { source: storedPolicy ? 'Mongo system_settings' : 'SOURCE-CODE DEFAULT', ...effectivePolicy };
+    report.completedByScopedReset = true; report.finishedAt = new Date().toISOString();
+    const previous = fs.existsSync(reportPath) ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : null;
+    const resetCountsAreEmpty = ['loans', 'investments', 'contracts', 'payments', 'financial_movements', 'overdue_ledger']
+      .every(name => Number(report.before[name] || 0) === 0);
+    if (previous?.completedByScopedReset && resetCountsAreEmpty && report.balanceAdjustments.every(x => x.delta === 0)) {
+      const rerun = { at: report.finishedAt, before: report.before, after: report.after,
+        balances: report.balanceAdjustments.map(x => ({ email: x.email, before: x.before, delta: x.delta, after: x.after })) };
+      previous.idempotency ??= []; previous.idempotency.push(rerun); previous.lastVerifiedAt = report.finishedAt;
+      fs.writeFileSync(reportPath, JSON.stringify(previous, null, 2) + '\n');
+      console.log(JSON.stringify({ idempotency: 'PASS', rerun }, null, 2));
+    } else {
+      const previousReport = fs.existsSync(reportPath) ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : {};
+      if (previousReport.rawFallbackRowsBeforeDelete?.length) report.rawFallbackRowsBeforeDelete = previousReport.rawFallbackRowsBeforeDelete;
+      fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+      console.log(JSON.stringify({ result: 'RESET COMPLETE', before: report.before, after: report.after, balances: report.balanceAdjustments, custody: report.providerAfter.custodySavings }, null, 2));
+    }
+  } finally { await connection.close(); }
+}
+
+apply().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });

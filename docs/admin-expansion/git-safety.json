@@ -1,0 +1,857 @@
+{
+  "branch": "dev",
+  "baselineCount": 111,
+  "missingCount": 0,
+  "unchangedCount": 101,
+  "changedExisting": [
+    {
+      "path": "admin-portal/package.json",
+      "retained": true,
+      "baselineSha256": "6CB3F8A8521828F9F8A62A5E7933894910D08492A805EBF765BBC940A9A3395D",
+      "currentSha256": "5DEE38026F684CE1C90720AB868E5775E3C70C479688576A6ED7299837CA9861",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/config/navigation.ts",
+      "retained": true,
+      "baselineSha256": "742BAA58A17A0ED29C25BFCD1A3FB02EE2F016E358C8EA556AC938C45E230EAE",
+      "currentSha256": "1B7BC9C6E724B189B0BB65A080312531A71E7BCF4EE34E5BFD099E29D7774893",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/features/loans/components/loan-review-detail.tsx",
+      "retained": true,
+      "baselineSha256": "F209C327AA7C953581DC3DC0E649BEEC6EE997DA76CC3FE4E60C535F4071C077",
+      "currentSha256": "5A191520AF217BB2CBBB02BF9C333501D2419A851BB32602079929CCA6BFD573",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/i18n/messages/en/sidebar.json",
+      "retained": true,
+      "baselineSha256": "67200E2A1767108344BFB576C287BE2E045B30445EFEC26FCC610042E62BAD16",
+      "currentSha256": "385834F1D0021365D223D01E0365C0F45F29B3A1E0CD149E0E5ACC6262A84985",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/i18n/messages/vi/sidebar.json",
+      "retained": true,
+      "baselineSha256": "A64CE3745B4E0EA1C25626B4A62F6F187378C06E3585E3FD00755F828A106013",
+      "currentSha256": "6E8A5627449FF99C0353D0E664E513FFDDA2D380FC2E704B1BBA9A87A8E4DCF0",
+      "changed": true
+    },
+    {
+      "path": "backend/src/integrations/integration.types.ts",
+      "retained": true,
+      "baselineSha256": "2022E90409AC23A203735FA8298163C12E2FC03CA488F9DA996465841F86AFF7",
+      "currentSha256": "1EA495667EFD3E3198E821C219BBAF4C7BB44A274F1490DD2FE0512FF9E70FCF",
+      "changed": true
+    },
+    {
+      "path": "backend/src/modules/loan/loan.service.ts",
+      "retained": true,
+      "baselineSha256": "DAF2938624A7BC1F47B3EC5DDA1D94B64D9502D180028AC80BFCD65CF6593E37",
+      "currentSha256": "50155ED625293758B44644E89F445BCD6B4176D07C45CFF7D45CEC6C01CE2F65",
+      "changed": true
+    },
+    {
+      "path": "backend/src/modules/staff/staff.module.ts",
+      "retained": true,
+      "baselineSha256": "6C76CA93493B3C9D8308EB9CC2FD72AF4D9ACDE198354F34CCA8504D834E726D",
+      "currentSha256": "E266C9A06F79A0F03260D7366B48CC2294F5066853DDB564F918A24563567E61",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/features/analytics/dashboard-overview.tsx",
+      "retained": true,
+      "baselineSha256": "E4F50B879BB3B375C795A17F1949837F5290BBF3D6D6A45486FDF650E98CCC47",
+      "currentSha256": "D1E01673BC42D2A855C9019C8BC92A8D048B67374F29B60BF824F4C8DE968CD0",
+      "changed": true
+    },
+    {
+      "path": "backend/src/modules/staff/analytics/staff-analytics.service.ts",
+      "retained": true,
+      "baselineSha256": "CDF0C4F67EA986D5080289106559AAB5216A802BA92A99BB5DEFF565D787162C",
+      "currentSha256": "15657B21895C333B04A4FF2201E638E30E58EB55979DCDEE7AFC1F3E3A1747F9",
+      "changed": true
+    }
+  ],
+  "allChecks": [
+    {
+      "path": "admin-portal/package.json",
+      "retained": true,
+      "baselineSha256": "6CB3F8A8521828F9F8A62A5E7933894910D08492A805EBF765BBC940A9A3395D",
+      "currentSha256": "5DEE38026F684CE1C90720AB868E5775E3C70C479688576A6ED7299837CA9861",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/app/(protected)/dashboard/page.tsx",
+      "retained": true,
+      "baselineSha256": "6A9FBDE2BE44708CC7B2C6E2742E7E2EF31D5983B5F8C203BB5C53DB37C603F9",
+      "currentSha256": "6A9FBDE2BE44708CC7B2C6E2742E7E2EF31D5983B5F8C203BB5C53DB37C603F9",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/app/(protected)/loan-applications/page.tsx",
+      "retained": true,
+      "baselineSha256": "FD71B4BF3152E9384FC2F9FDC8F60BA96001B066329F2ED6AAB21E779C5FEC0A",
+      "currentSha256": "FD71B4BF3152E9384FC2F9FDC8F60BA96001B066329F2ED6AAB21E779C5FEC0A",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/app/(protected)/payments/page.tsx",
+      "retained": true,
+      "baselineSha256": "65C959AB4F748143239DDBF466B42D03AFCE5436499464A48A4F1DA823F641DD",
+      "currentSha256": "65C959AB4F748143239DDBF466B42D03AFCE5436499464A48A4F1DA823F641DD",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/config/navigation.ts",
+      "retained": true,
+      "baselineSha256": "742BAA58A17A0ED29C25BFCD1A3FB02EE2F016E358C8EA556AC938C45E230EAE",
+      "currentSha256": "1B7BC9C6E724B189B0BB65A080312531A71E7BCF4EE34E5BFD099E29D7774893",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/features/loans/components/loan-review-detail.tsx",
+      "retained": true,
+      "baselineSha256": "F209C327AA7C953581DC3DC0E649BEEC6EE997DA76CC3FE4E60C535F4071C077",
+      "currentSha256": "5A191520AF217BB2CBBB02BF9C333501D2419A851BB32602079929CCA6BFD573",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/features/loans/components/loan-review-list.tsx",
+      "retained": true,
+      "baselineSha256": "439F1A13FD571FA414B8824DAF4BB5F894B1E1740FA768ACBB5B7F18A79711F6",
+      "currentSha256": "439F1A13FD571FA414B8824DAF4BB5F894B1E1740FA768ACBB5B7F18A79711F6",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/loans/services/loan-review-api.ts",
+      "retained": true,
+      "baselineSha256": "3A69E9879AB2788BF360A0F0F1EFB281CF71112123655A27AAD8016EE61907AF",
+      "currentSha256": "3A69E9879AB2788BF360A0F0F1EFB281CF71112123655A27AAD8016EE61907AF",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/loans/types.ts",
+      "retained": true,
+      "baselineSha256": "05C5CFC8A8D35A18B6109ECEE80D61DB49B7EB83432B7045E4F9CA72E2EABF9C",
+      "currentSha256": "05C5CFC8A8D35A18B6109ECEE80D61DB49B7EB83432B7045E4F9CA72E2EABF9C",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/oversight/components/payments-page.tsx",
+      "retained": true,
+      "baselineSha256": "208139DB66833B30039A84A0D0427784013DA8A4E9901F510708D11CD0932F4C",
+      "currentSha256": "208139DB66833B30039A84A0D0427784013DA8A4E9901F510708D11CD0932F4C",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/i18n/messages/en/loan-review.json",
+      "retained": true,
+      "baselineSha256": "330D87AE4F77275864595E8FAE62821042917D00C23AF9FDC4EABC947A0CE148",
+      "currentSha256": "330D87AE4F77275864595E8FAE62821042917D00C23AF9FDC4EABC947A0CE148",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/i18n/messages/en/sidebar.json",
+      "retained": true,
+      "baselineSha256": "67200E2A1767108344BFB576C287BE2E045B30445EFEC26FCC610042E62BAD16",
+      "currentSha256": "385834F1D0021365D223D01E0365C0F45F29B3A1E0CD149E0E5ACC6262A84985",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/i18n/messages/vi/loan-review.json",
+      "retained": true,
+      "baselineSha256": "8AE291D30DBA7430CC807B2013A4FFC8FD7881445317C37929262D171DC7EB1E",
+      "currentSha256": "8AE291D30DBA7430CC807B2013A4FFC8FD7881445317C37929262D171DC7EB1E",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/i18n/messages/vi/sidebar.json",
+      "retained": true,
+      "baselineSha256": "A64CE3745B4E0EA1C25626B4A62F6F187378C06E3585E3FD00755F828A106013",
+      "currentSha256": "6E8A5627449FF99C0353D0E664E513FFDDA2D380FC2E704B1BBA9A87A8E4DCF0",
+      "changed": true
+    },
+    {
+      "path": "backend/.env.example",
+      "retained": true,
+      "baselineSha256": "AA15FDAF418608D6CE1677F20864E1AFCA8D7214A1050B323A37FB62C2886D1B",
+      "currentSha256": "AA15FDAF418608D6CE1677F20864E1AFCA8D7214A1050B323A37FB62C2886D1B",
+      "changed": false
+    },
+    {
+      "path": "backend/package.json",
+      "retained": true,
+      "baselineSha256": "0C088246466109AA57472C9274FCB53C23A038ABE097EA15D02F422B8AC4F24F",
+      "currentSha256": "0C088246466109AA57472C9274FCB53C23A038ABE097EA15D02F422B8AC4F24F",
+      "changed": false
+    },
+    {
+      "path": "backend/src/app.module.ts",
+      "retained": true,
+      "baselineSha256": "75A68FF119B478D8FE5024E6533E6F86CD2BBBCA9EB9EF2027B5EEFDC352A5D4",
+      "currentSha256": "75A68FF119B478D8FE5024E6533E6F86CD2BBBCA9EB9EF2027B5EEFDC352A5D4",
+      "changed": false
+    },
+    {
+      "path": "backend/src/common/constants/error-code.constant.ts",
+      "retained": true,
+      "baselineSha256": "CBFC37888BFDA86FAB4EE8B04A06772BA8CC1345DC656CE870925B9A957D1742",
+      "currentSha256": "CBFC37888BFDA86FAB4EE8B04A06772BA8CC1345DC656CE870925B9A957D1742",
+      "changed": false
+    },
+    {
+      "path": "backend/src/config/app.config.ts",
+      "retained": true,
+      "baselineSha256": "17D5C6F90636356E01C996695ECF6D94DE63B40C9624DC1BDC92CE924E8B47DC",
+      "currentSha256": "17D5C6F90636356E01C996695ECF6D94DE63B40C9624DC1BDC92CE924E8B47DC",
+      "changed": false
+    },
+    {
+      "path": "backend/src/config/env.validation.spec.ts",
+      "retained": true,
+      "baselineSha256": "A57646E1DF04E8A75FBF5DD4BCF9CA96F5508576A76FC8F53CD2C219F013085C",
+      "currentSha256": "A57646E1DF04E8A75FBF5DD4BCF9CA96F5508576A76FC8F53CD2C219F013085C",
+      "changed": false
+    },
+    {
+      "path": "backend/src/config/env.validation.ts",
+      "retained": true,
+      "baselineSha256": "D431D17439A4E9FDAB71AD9D4EE85AD5A7D828F98D97F751E74162E8B4FE821A",
+      "currentSha256": "D431D17439A4E9FDAB71AD9D4EE85AD5A7D828F98D97F751E74162E8B4FE821A",
+      "changed": false
+    },
+    {
+      "path": "backend/src/integrations/integration.types.ts",
+      "retained": true,
+      "baselineSha256": "2022E90409AC23A203735FA8298163C12E2FC03CA488F9DA996465841F86AFF7",
+      "currentSha256": "1EA495667EFD3E3198E821C219BBAF4C7BB44A274F1490DD2FE0512FF9E70FCF",
+      "changed": true
+    },
+    {
+      "path": "backend/src/integrations/integrations.module.ts",
+      "retained": true,
+      "baselineSha256": "BCC0325AE0A6DA6057B89CA30A894C12F2C6CF1FC557D7B485CCD8F9C32ED78C",
+      "currentSha256": "BCC0325AE0A6DA6057B89CA30A894C12F2C6CF1FC557D7B485CCD8F9C32ED78C",
+      "changed": false
+    },
+    {
+      "path": "backend/src/integrations/mock-smart-ca-signing.provider.spec.ts",
+      "retained": true,
+      "baselineSha256": "FF63104F2B0A399E02C96749A59F55211F702A44BE9522735F22969BBA7D905C",
+      "currentSha256": "FF63104F2B0A399E02C96749A59F55211F702A44BE9522735F22969BBA7D905C",
+      "changed": false
+    },
+    {
+      "path": "backend/src/integrations/smart-ca-signing.provider.ts",
+      "retained": true,
+      "baselineSha256": "607F118B85F2913D5075DE2EE739CB6EF4BFA1D2D861F36F5965D66D13944453",
+      "currentSha256": "607F118B85F2913D5075DE2EE739CB6EF4BFA1D2D861F36F5965D66D13944453",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/auto-invest/auto-invest-worker.service.ts",
+      "retained": true,
+      "baselineSha256": "327084C4E69F3918E1EFB52519717F37C365C87AA802B75FF1D2DD0EA380BB8D",
+      "currentSha256": "327084C4E69F3918E1EFB52519717F37C365C87AA802B75FF1D2DD0EA380BB8D",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/contract/contract.controller.ts",
+      "retained": true,
+      "baselineSha256": "07AEDB61FA69DE2FD2D330C4E3B92D45BE482AAAACBD521C94FBC19BF8DA8F65",
+      "currentSha256": "07AEDB61FA69DE2FD2D330C4E3B92D45BE482AAAACBD521C94FBC19BF8DA8F65",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/contract/contract.service.spec.ts",
+      "retained": true,
+      "baselineSha256": "22A7AE04A0CB3B3A8D002759ACB4FA570D332D8DB1C2845A7A264AE83F4D9CD6",
+      "currentSha256": "22A7AE04A0CB3B3A8D002759ACB4FA570D332D8DB1C2845A7A264AE83F4D9CD6",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/contract/contract.service.ts",
+      "retained": true,
+      "baselineSha256": "6E6C2A830BDE4B93B0497F21A739A592059805CF02C200FC047597AECB7434B6",
+      "currentSha256": "6E6C2A830BDE4B93B0497F21A739A592059805CF02C200FC047597AECB7434B6",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/contract/schemas/smart-ca-signing-transaction.schema.ts",
+      "retained": true,
+      "baselineSha256": "D393852D343BA7DFDD57EA978E29617757646FDD15069551FB26D89DCEA932BF",
+      "currentSha256": "D393852D343BA7DFDD57EA978E29617757646FDD15069551FB26D89DCEA932BF",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/loan/credit-scoring-recovery.service.ts",
+      "retained": true,
+      "baselineSha256": "8046695BC0C49E5F273AF63A20D72B67595E7FB0B90FFE5E5E93C73AD306881A",
+      "currentSha256": "8046695BC0C49E5F273AF63A20D72B67595E7FB0B90FFE5E5E93C73AD306881A",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/loan/dto/staff-loan-review.dto.ts",
+      "retained": true,
+      "baselineSha256": "85875AE354BD5D5E000476567D6EC7558DA675388D5C1FE2DDC375347E4E75B8",
+      "currentSha256": "85875AE354BD5D5E000476567D6EC7558DA675388D5C1FE2DDC375347E4E75B8",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/loan/funding-lifecycle.service.ts",
+      "retained": true,
+      "baselineSha256": "C64D46A65BAFA76FC9D2AB79804E26C8BB1F403D4C54333F001F3BA369F7AF2F",
+      "currentSha256": "C64D46A65BAFA76FC9D2AB79804E26C8BB1F403D4C54333F001F3BA369F7AF2F",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/loan/loan-servicing-sync.service.ts",
+      "retained": true,
+      "baselineSha256": "D4E041D61405ACB22121F2175D7BCEF0C4B1E3BEF28FEC6AC32BE23DBAC6EA60",
+      "currentSha256": "D4E041D61405ACB22121F2175D7BCEF0C4B1E3BEF28FEC6AC32BE23DBAC6EA60",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/loan/loan.service.ts",
+      "retained": true,
+      "baselineSha256": "DAF2938624A7BC1F47B3EC5DDA1D94B64D9502D180028AC80BFCD65CF6593E37",
+      "currentSha256": "50155ED625293758B44644E89F445BCD6B4176D07C45CFF7D45CEC6C01CE2F65",
+      "changed": true
+    },
+    {
+      "path": "backend/src/modules/staff/staff.module.ts",
+      "retained": true,
+      "baselineSha256": "6C76CA93493B3C9D8308EB9CC2FD72AF4D9ACDE198354F34CCA8504D834E726D",
+      "currentSha256": "E266C9A06F79A0F03260D7366B48CC2294F5066853DDB564F918A24563567E61",
+      "changed": true
+    },
+    {
+      "path": "docs/loan-lifecycle/20-smartca-signature.md",
+      "retained": true,
+      "baselineSha256": "39187CE8C90ED129FC2B95E4D1CE21C6961572F1E948F97A54D4CDADA914A4FD",
+      "currentSha256": "39187CE8C90ED129FC2B95E4D1CE21C6961572F1E948F97A54D4CDADA914A4FD",
+      "changed": false
+    },
+    {
+      "path": "mobile/src/features/finance/api/finance.api.ts",
+      "retained": true,
+      "baselineSha256": "43C09D205FB7287A4CA1D34888407C2EB64993E76C74831968FBDEBCED4C63D7",
+      "currentSha256": "43C09D205FB7287A4CA1D34888407C2EB64993E76C74831968FBDEBCED4C63D7",
+      "changed": false
+    },
+    {
+      "path": "mobile/src/features/finance/components/loan-application-review-screen.tsx",
+      "retained": true,
+      "baselineSha256": "C442A46D8F14F55337A4E0FD9A6CC79204A0D5DE8B608F7EB7BFF239D85C7E63",
+      "currentSha256": "C442A46D8F14F55337A4E0FD9A6CC79204A0D5DE8B608F7EB7BFF239D85C7E63",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/scripts/analytics.test.mjs",
+      "retained": true,
+      "baselineSha256": "009BCFC31F08DC2768884973A1383F2A45F7FC7BC6F19BE98255D90FE94A19B6",
+      "currentSha256": "009BCFC31F08DC2768884973A1383F2A45F7FC7BC6F19BE98255D90FE94A19B6",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/app/(protected)/jobs/page.tsx",
+      "retained": true,
+      "baselineSha256": "C6E8FF7642EDE69B392AFD6D07A9E6EB62FCCDEB6B898C7473159EFA14DC8FCC",
+      "currentSha256": "C6E8FF7642EDE69B392AFD6D07A9E6EB62FCCDEB6B898C7473159EFA14DC8FCC",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/app/(protected)/policy-history/page.tsx",
+      "retained": true,
+      "baselineSha256": "1728832E08C37FCADB6F40783B9E4969FE9A10BD9DC2A999C238BEE1AEF5DE88",
+      "currentSha256": "1728832E08C37FCADB6F40783B9E4969FE9A10BD9DC2A999C238BEE1AEF5DE88",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/app/(protected)/reports/page.tsx",
+      "retained": true,
+      "baselineSha256": "5196438557EFDE7D775A828CFE1FF3447D3061F459625C846CDD95F47933973E",
+      "currentSha256": "5196438557EFDE7D775A828CFE1FF3447D3061F459625C846CDD95F47933973E",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/analytics/analytics-api.ts",
+      "retained": true,
+      "baselineSha256": "DE4EBD81AFC088BB0787E729AF477C793E5BE2EEE70CEAF8522C562EA4B14D07",
+      "currentSha256": "DE4EBD81AFC088BB0787E729AF477C793E5BE2EEE70CEAF8522C562EA4B14D07",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/analytics/analytics-chart.tsx",
+      "retained": true,
+      "baselineSha256": "18553FD88FEB21797A9334187BAF9690741BA8C85DBE101082F0C8B8454250EB",
+      "currentSha256": "18553FD88FEB21797A9334187BAF9690741BA8C85DBE101082F0C8B8454250EB",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/analytics/analytics-format.ts",
+      "retained": true,
+      "baselineSha256": "857C0E5E30D42CA1395D9A088FF48C6B3A3B692A4EB68B4DD76BE90ECE199E39",
+      "currentSha256": "857C0E5E30D42CA1395D9A088FF48C6B3A3B692A4EB68B4DD76BE90ECE199E39",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/analytics/dashboard-overview.tsx",
+      "retained": true,
+      "baselineSha256": "E4F50B879BB3B375C795A17F1949837F5290BBF3D6D6A45486FDF650E98CCC47",
+      "currentSha256": "D1E01673BC42D2A855C9019C8BC92A8D048B67374F29B60BF824F4C8DE968CD0",
+      "changed": true
+    },
+    {
+      "path": "admin-portal/src/features/analytics/monitoring-panel.tsx",
+      "retained": true,
+      "baselineSha256": "2C611FDC0674AB07FF7FA1C219F0D71639DC11D422CF3905908BA2DB68C68915",
+      "currentSha256": "2C611FDC0674AB07FF7FA1C219F0D71639DC11D422CF3905908BA2DB68C68915",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/analytics/period-filter.tsx",
+      "retained": true,
+      "baselineSha256": "F5B7CFAD5953BDC7B86EF24A7EC8F2CB7DC110B50207443C0254EEE5AD5296EF",
+      "currentSha256": "F5B7CFAD5953BDC7B86EF24A7EC8F2CB7DC110B50207443C0254EEE5AD5296EF",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/analytics/priority-queue.tsx",
+      "retained": true,
+      "baselineSha256": "171BD08FC539A3D4222329809345A45579B9ED7E61DCF21AC461F0736B529D28",
+      "currentSha256": "171BD08FC539A3D4222329809345A45579B9ED7E61DCF21AC461F0736B529D28",
+      "changed": false
+    },
+    {
+      "path": "admin-portal/src/features/analytics/reports-panel.tsx",
+      "retained": true,
+      "baselineSha256": "AC293B8DE07757E7023E2B5E850FF7C067CAE078919040764587655B1F3B3C05",
+      "currentSha256": "AC293B8DE07757E7023E2B5E850FF7C067CAE078919040764587655B1F3B3C05",
+      "changed": false
+    },
+    {
+      "path": "api_smartCA/CONFIRM_SIGN_TH_postman_collection.json",
+      "retained": true,
+      "baselineSha256": "028CAB7E3AEC99419C7AEB3A7DD3FAAFF31050FF386DE80C1510F83CA110EA3D",
+      "currentSha256": "028CAB7E3AEC99419C7AEB3A7DD3FAAFF31050FF386DE80C1510F83CA110EA3D",
+      "changed": false
+    },
+    {
+      "path": "api_smartCA/GET_ACCESS_TOKEN_postman_collection.json",
+      "retained": true,
+      "baselineSha256": "C40AD541ADA1E5150C69353165E239E26ED58A52CABACC9C0FEEB43C2F0DE432",
+      "currentSha256": "C40AD541ADA1E5150C69353165E239E26ED58A52CABACC9C0FEEB43C2F0DE432",
+      "changed": false
+    },
+    {
+      "path": "api_smartCA/GET_CERTIFICATE_postman_collection.json",
+      "retained": true,
+      "baselineSha256": "0B00165AC594D05A913361EFFA5EBBA7FEE9A3E5498B00DF1B3682EB1D98E579",
+      "currentSha256": "0B00165AC594D05A913361EFFA5EBBA7FEE9A3E5498B00DF1B3682EB1D98E579",
+      "changed": false
+    },
+    {
+      "path": "api_smartCA/GET_TRANSACTION_STATIS_postman_collection.json",
+      "retained": true,
+      "baselineSha256": "EE0396A3F26F8C321E0DF05312E3C26890000A4A43D534C11CAB85E16A76CCDA",
+      "currentSha256": "EE0396A3F26F8C321E0DF05312E3C26890000A4A43D534C11CAB85E16A76CCDA",
+      "changed": false
+    },
+    {
+      "path": "api_smartCA/REGISTER_CTS_postman_collection.json",
+      "retained": true,
+      "baselineSha256": "E205B16BA5C64D0703FED0FF8A3C0CAB02AD10F00ED7FF2B27C156F8265FF00E",
+      "currentSha256": "E205B16BA5C64D0703FED0FF8A3C0CAB02AD10F00ED7FF2B27C156F8265FF00E",
+      "changed": false
+    },
+    {
+      "path": "api_smartCA/SEND_SIGN_TH_postman_collection.json",
+      "retained": true,
+      "baselineSha256": "34811E80D207320B3AF2EC3D33D967036FE3E5423C6DF78CD0114497E4BD7024",
+      "currentSha256": "34811E80D207320B3AF2EC3D33D967036FE3E5423C6DF78CD0114497E4BD7024",
+      "changed": false
+    },
+    {
+      "path": "api_smartCA/SEND_SIGN_postman_collection.json",
+      "retained": true,
+      "baselineSha256": "5D9EE1BA4437C80017E580E0BD360129FA85ACD0B15E269E7C47F19E9E626885",
+      "currentSha256": "5D9EE1BA4437C80017E580E0BD360129FA85ACD0B15E269E7C47F19E9E626885",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/audit-admin-financial-sources.ts",
+      "retained": true,
+      "baselineSha256": "65F7B14BCBEC558948FF2248EDF4FA08725E440D051488DBE858C392D46B8A8E",
+      "currentSha256": "65F7B14BCBEC558948FF2248EDF4FA08725E440D051488DBE858C392D46B8A8E",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/check-smart-ca-sandbox.ts",
+      "retained": true,
+      "baselineSha256": "1385C4BAB54ABE39AAA7F077A0AC5F713D3620E57B1BCD84818D8F7357C31143",
+      "currentSha256": "1385C4BAB54ABE39AAA7F077A0AC5F713D3620E57B1BCD84818D8F7357C31143",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/compare-admin-analytics-lint.cjs",
+      "retained": true,
+      "baselineSha256": "76A49F40AEB789B8511E90B614CF5628739E9A08584A44617B3C97A0F23353A5",
+      "currentSha256": "76A49F40AEB789B8511E90B614CF5628739E9A08584A44617B3C97A0F23353A5",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/lib/load-backend-env.ts",
+      "retained": true,
+      "baselineSha256": "53D6368C057C4FE4470A7E41CD55C1E5D0940A086660DFE25831B10227428300",
+      "currentSha256": "53D6368C057C4FE4470A7E41CD55C1E5D0940A086660DFE25831B10227428300",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/migrate-admin-analytics-indexes.ts",
+      "retained": true,
+      "baselineSha256": "E81538A0C2D57531AA558DFA2AEF9482AEC2CCF29DA6A8A5F519F79D3F92D594",
+      "currentSha256": "E81538A0C2D57531AA558DFA2AEF9482AEC2CCF29DA6A8A5F519F79D3F92D594",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/migrate-smart-ca-retention.ts",
+      "retained": true,
+      "baselineSha256": "57403E502F0A094507CD5AEB1F79477EE940E53C741DE7F25C0629D1164E63AC",
+      "currentSha256": "57403E502F0A094507CD5AEB1F79477EE940E53C741DE7F25C0629D1164E63AC",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/overdue-test-scenarios.json",
+      "retained": true,
+      "baselineSha256": "B1B50A9CCD8321E5EC0A4840BE74F3D636414DDD57EE62C3D4DA7794FD632B5E",
+      "currentSha256": "B1B50A9CCD8321E5EC0A4840BE74F3D636414DDD57EE62C3D4DA7794FD632B5E",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/serve-admin-analytics-ui-test.ts",
+      "retained": true,
+      "baselineSha256": "5D052252E2B54D423B300D222EC966DF430484C2FC9B5E08F0336EF70643C5CC",
+      "currentSha256": "5D052252E2B54D423B300D222EC966DF430484C2FC9B5E08F0336EF70643C5CC",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/test-smart-ca-database.ts",
+      "retained": true,
+      "baselineSha256": "AE10670273AC19D78CDADC1D24368B5BD3270DB1F8FF5B7BFCB31865165A9CAB",
+      "currentSha256": "AE10670273AC19D78CDADC1D24368B5BD3270DB1F8FF5B7BFCB31865165A9CAB",
+      "changed": false
+    },
+    {
+      "path": "backend/scripts/verify-admin-analytics.ts",
+      "retained": true,
+      "baselineSha256": "34B088DAEA25F7D2B79E0398B5E7CF98B93113F3639C0C37BC5A6BCCEB6CDC67",
+      "currentSha256": "34B088DAEA25F7D2B79E0398B5E7CF98B93113F3639C0C37BC5A6BCCEB6CDC67",
+      "changed": false
+    },
+    {
+      "path": "backend/src/integrations/smart-ca-configuration.spec.ts",
+      "retained": true,
+      "baselineSha256": "9E910575C2A8DA1FF31147FCC491E63439595A0BDA684FB9BEFBD4C9001ECE73",
+      "currentSha256": "9E910575C2A8DA1FF31147FCC491E63439595A0BDA684FB9BEFBD4C9001ECE73",
+      "changed": false
+    },
+    {
+      "path": "backend/src/integrations/smart-ca-web-api.client.spec.ts",
+      "retained": true,
+      "baselineSha256": "9B8BE1F561BF9FF88BEE33343DB1F289949F0DA7362E4CA69E68F64D7871AEF6",
+      "currentSha256": "9B8BE1F561BF9FF88BEE33343DB1F289949F0DA7362E4CA69E68F64D7871AEF6",
+      "changed": false
+    },
+    {
+      "path": "backend/src/integrations/smart-ca-web-api.client.ts",
+      "retained": true,
+      "baselineSha256": "523246F15CD56646490684DC5DBF9F3F0BB32F5E080E42B663E6CC9D73F6B64E",
+      "currentSha256": "523246F15CD56646490684DC5DBF9F3F0BB32F5E080E42B663E6CC9D73F6B64E",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/contract/dto/check-smart-ca-certificate.dto.ts",
+      "retained": true,
+      "baselineSha256": "C69E8DE3A72D3A74133F0FFCE70E33092960A9698C0CCC548CD989C80B7103D8",
+      "currentSha256": "C69E8DE3A72D3A74133F0FFCE70E33092960A9698C0CCC548CD989C80B7103D8",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/job-monitor/job-monitor.module.ts",
+      "retained": true,
+      "baselineSha256": "D4A6F1479A2C9C055E9D3E5BE458D86403E49903EB1AEB2ED96705BDA8B6B0A5",
+      "currentSha256": "D4A6F1479A2C9C055E9D3E5BE458D86403E49903EB1AEB2ED96705BDA8B6B0A5",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/job-monitor/job-monitor.service.ts",
+      "retained": true,
+      "baselineSha256": "CE2935BAA649B82216F6CC5C6E5763CC06DB2265E7B4C3B7C993DBB1A03268E1",
+      "currentSha256": "CE2935BAA649B82216F6CC5C6E5763CC06DB2265E7B4C3B7C993DBB1A03268E1",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/loan/loan-installment-display.spec.ts",
+      "retained": true,
+      "baselineSha256": "D806195A5E611D3DDC2F28F0B1216AF53C132209A29BBB6A8164BD9D03057339",
+      "currentSha256": "D806195A5E611D3DDC2F28F0B1216AF53C132209A29BBB6A8164BD9D03057339",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/loan/loan-installment-display.ts",
+      "retained": true,
+      "baselineSha256": "D9F4298695C3749BBA887E5A2A1EB6E450E2C37CBEC6EBD7D3E3F51F65610C1A",
+      "currentSha256": "D9F4298695C3749BBA887E5A2A1EB6E450E2C37CBEC6EBD7D3E3F51F65610C1A",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/staff/analytics/analytics-http.spec.ts",
+      "retained": true,
+      "baselineSha256": "3194EA8D9E650C0E5DC0D8544E91FCC8E59C9AC4B3E5EDA6C52F9B4CA03FE7D3",
+      "currentSha256": "3194EA8D9E650C0E5DC0D8544E91FCC8E59C9AC4B3E5EDA6C52F9B4CA03FE7D3",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/staff/analytics/analytics-query.dto.ts",
+      "retained": true,
+      "baselineSha256": "4CF03B8BF0770B74E715B377EDBE71D782742BF93286F7975D9602A80025B5C7",
+      "currentSha256": "4CF03B8BF0770B74E715B377EDBE71D782742BF93286F7975D9602A80025B5C7",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/staff/analytics/analytics.spec.ts",
+      "retained": true,
+      "baselineSha256": "82607146FCE8A0172CEDBCC4613EA60443514C343C623369CB40EE091AF15061",
+      "currentSha256": "82607146FCE8A0172CEDBCC4613EA60443514C343C623369CB40EE091AF15061",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/staff/analytics/analytics.types.ts",
+      "retained": true,
+      "baselineSha256": "E213BD0D81027DEF5054EC00DA5D4A855D0F8CF1915F944C668C33F64910151F",
+      "currentSha256": "E213BD0D81027DEF5054EC00DA5D4A855D0F8CF1915F944C668C33F64910151F",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/staff/analytics/staff-analytics.controller.ts",
+      "retained": true,
+      "baselineSha256": "95373974E61C9DCE0F9A282B50A83183C7D9F66A78E910F460723C2E37F1257A",
+      "currentSha256": "95373974E61C9DCE0F9A282B50A83183C7D9F66A78E910F460723C2E37F1257A",
+      "changed": false
+    },
+    {
+      "path": "backend/src/modules/staff/analytics/staff-analytics.service.ts",
+      "retained": true,
+      "baselineSha256": "CDF0C4F67EA986D5080289106559AAB5216A802BA92A99BB5DEFF565D787162C",
+      "currentSha256": "15657B21895C333B04A4FF2201E638E30E58EB55979DCDEE7AFC1F3E3A1747F9",
+      "changed": true
+    },
+    {
+      "path": "docs/admin-analytics/acceptance-local-verification.json",
+      "retained": true,
+      "baselineSha256": "270B12821B67BD6A7EA62D4296E4F7FB6D6746BD418EF149575EE40910D971FE",
+      "currentSha256": "270B12821B67BD6A7EA62D4296E4F7FB6D6746BD418EF149575EE40910D971FE",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/acceptance-login.png",
+      "retained": true,
+      "baselineSha256": "9CC89CEA4AB8EF1501043E82046131E8111325A8CDB689DB06995E31FBEBBF1B",
+      "currentSha256": "9CC89CEA4AB8EF1501043E82046131E8111325A8CDB689DB06995E31FBEBBF1B",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/backend-existing-lint.json",
+      "retained": true,
+      "baselineSha256": "CFAA2647324B98715C7CDB2D8BB5D451482B53B6BC5CF8F8B3F8527C6485379F",
+      "currentSha256": "CFAA2647324B98715C7CDB2D8BB5D451482B53B6BC5CF8F8B3F8527C6485379F",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/backend-lint.json",
+      "retained": true,
+      "baselineSha256": "E3BF9EC06AD552C1C2B4F1A0D15175D4A019F895C41647A26A8E0512B3FF7842",
+      "currentSha256": "E3BF9EC06AD552C1C2B4F1A0D15175D4A019F895C41647A26A8E0512B3FF7842",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/changed-files.txt",
+      "retained": true,
+      "baselineSha256": "87FF82ABC50D5F83589F7DEB95A958BFF9525038DA11EE06D193D5D7B370B33A",
+      "currentSha256": "87FF82ABC50D5F83589F7DEB95A958BFF9525038DA11EE06D193D5D7B370B33A",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/dashboard-ui-test.jpg",
+      "retained": true,
+      "baselineSha256": "EF8E06CC52478C885C086C2B608D85365CDDA78361995DCD60C0F58C20648747",
+      "currentSha256": "EF8E06CC52478C885C086C2B608D85365CDDA78361995DCD60C0F58C20648747",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/final-financial-audit.md",
+      "retained": true,
+      "baselineSha256": "6009CD5B40B149EC17427CF11C04C7E7BD63D1ED316C50EE508352CFF45A5E31",
+      "currentSha256": "6009CD5B40B149EC17427CF11C04C7E7BD63D1ED316C50EE508352CFF45A5E31",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/final-financial-source-audit.json",
+      "retained": true,
+      "baselineSha256": "69CCECEB630C1908A7375C48C3B399A5CCF0884A46ED899F62402D3D0396C1FB",
+      "currentSha256": "69CCECEB630C1908A7375C48C3B399A5CCF0884A46ED899F62402D3D0396C1FB",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/final-git-safety.json",
+      "retained": true,
+      "baselineSha256": "CFA4B57C363B767F5DBDE6548F72DFB72C596207B892E358A74277B61374ECF0",
+      "currentSha256": "CFA4B57C363B767F5DBDE6548F72DFB72C596207B892E358A74277B61374ECF0",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/final-verification.json",
+      "retained": true,
+      "baselineSha256": "05709E834CCE0C5F1AD5148C0679EC8C7C9F7D177C95C7C2E7B9DE9F65D1860C",
+      "currentSha256": "05709E834CCE0C5F1AD5148C0679EC8C7C9F7D177C95C7C2E7B9DE9F65D1860C",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/git-safety.json",
+      "retained": true,
+      "baselineSha256": "201B3C86C9C957773388EB60B625773CF5DEFA4691CE00055FD1469AB14DFCF7",
+      "currentSha256": "201B3C86C9C957773388EB60B625773CF5DEFA4691CE00055FD1469AB14DFCF7",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/implementation-report.md",
+      "retained": true,
+      "baselineSha256": "988E1718AB487B11167759C39D0140EE81C3E3A447038FA01E00F020E8B5F91F",
+      "currentSha256": "988E1718AB487B11167759C39D0140EE81C3E3A447038FA01E00F020E8B5F91F",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/lint-baseline-comparison.json",
+      "retained": true,
+      "baselineSha256": "00C4088B87D2E8A266FA1DFB1FF74A6C6198BB0DD1B36C1E3B47FFAA9ABAAB1E",
+      "currentSha256": "00C4088B87D2E8A266FA1DFB1FF74A6C6198BB0DD1B36C1E3B47FFAA9ABAAB1E",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/real-environment-acceptance.md",
+      "retained": true,
+      "baselineSha256": "F51C3C90D832A6592FF8D5CEB9ECF91B8E7701BF2F830B66809321D0906488B4",
+      "currentSha256": "F51C3C90D832A6592FF8D5CEB9ECF91B8E7701BF2F830B66809321D0906488B4",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/real-staff-auth-blocked.jpg",
+      "retained": true,
+      "baselineSha256": "6E092131880F1906EB4BA83CB28ED5FB087DB12530F4800BA51BEAC4DD98FA6E",
+      "currentSha256": "6E092131880F1906EB4BA83CB28ED5FB087DB12530F4800BA51BEAC4DD98FA6E",
+      "changed": false
+    },
+    {
+      "path": "docs/admin-analytics/verification.json",
+      "retained": true,
+      "baselineSha256": "2F628AE4BD838AF48F509658B0E1CE21E976F479EA99234E6809E69CB52AADB4",
+      "currentSha256": "2F628AE4BD838AF48F509658B0E1CE21E976F479EA99234E6809E69CB52AADB4",
+      "changed": false
+    },
+    {
+      "path": "docs/loan-lifecycle/28-smartca-sandbox-implementation.md",
+      "retained": true,
+      "baselineSha256": "789CB098E7D77763054679D2CBE50F759D98A249BD7D49FE5E9FC2F1D22374F9",
+      "currentSha256": "789CB098E7D77763054679D2CBE50F759D98A249BD7D49FE5E9FC2F1D22374F9",
+      "changed": false
+    },
+    {
+      "path": "docs/loan-lifecycle/29-smartca-real-sandbox-verification.md",
+      "retained": true,
+      "baselineSha256": "08DA6F743A5220B1047919AF284CB0C61DDC77925F8AA4F4645FB33A53A2F3B7",
+      "currentSha256": "08DA6F743A5220B1047919AF284CB0C61DDC77925F8AA4F4645FB33A53A2F3B7",
+      "changed": false
+    },
+    {
+      "path": "docs/terminology-audit.json",
+      "retained": true,
+      "baselineSha256": "B81FD95499E1CEA1A7D980161FAFE767869DD719308C53A07DFBED38332733FD",
+      "currentSha256": "B81FD95499E1CEA1A7D980161FAFE767869DD719308C53A07DFBED38332733FD",
+      "changed": false
+    },
+    {
+      "path": "investor-exit-final-gap-regression.json",
+      "retained": true,
+      "baselineSha256": "D95194673D92102E38C12C023BFFEEC82C25F268413A8C5D9A5168B78634AFA2",
+      "currentSha256": "D95194673D92102E38C12C023BFFEEC82C25F268413A8C5D9A5168B78634AFA2",
+      "changed": false
+    },
+    {
+      "path": "investor-exit-real-regression.tmp.json",
+      "retained": true,
+      "baselineSha256": "02DFE3CB789B1D2598DA257A488AD3716A4D73E24A573E085BD3A3D3AE7A69C5",
+      "currentSha256": "02DFE3CB789B1D2598DA257A488AD3716A4D73E24A573E085BD3A3D3AE7A69C5",
+      "changed": false
+    },
+    {
+      "path": "investor-exit-real-verify.json",
+      "retained": true,
+      "baselineSha256": "47B5E24DB151C042B7C55A5E64AEA57B66AD37AD6D8DB4EEB8EA65576AAFFF9C",
+      "currentSha256": "47B5E24DB151C042B7C55A5E64AEA57B66AD37AD6D8DB4EEB8EA65576AAFFF9C",
+      "changed": false
+    },
+    {
+      "path": "loan-history-api-verification.json",
+      "retained": true,
+      "baselineSha256": "A289A51918F3255471573C3B63BB6439FAEAF497553165DD16EC07CE4403F851",
+      "currentSha256": "A289A51918F3255471573C3B63BB6439FAEAF497553165DD16EC07CE4403F851",
+      "changed": false
+    },
+    {
+      "path": "local-reset-fineract-schema-audit.txt",
+      "retained": true,
+      "baselineSha256": "0CC618130A8D768ADF1849EE7B11FBB66952ECF6421A943D7B2E1B6C5C270CC9",
+      "currentSha256": "0CC618130A8D768ADF1849EE7B11FBB66952ECF6421A943D7B2E1B6C5C270CC9",
+      "changed": false
+    },
+    {
+      "path": "local-reset-fineract-tables-audit.txt",
+      "retained": true,
+      "baselineSha256": "7438BE59734CB8E9D0FC4A6E4EB2960FFFDB4CA8E3F3FF00A9EB39E4714C99B5",
+      "currentSha256": "7438BE59734CB8E9D0FC4A6E4EB2960FFFDB4CA8E3F3FF00A9EB39E4714C99B5",
+      "changed": false
+    },
+    {
+      "path": "local-test-data-reset-result.json",
+      "retained": true,
+      "baselineSha256": "64624D6990611586E0359A01A2E53C75731B884CB963F9417BDFCBFF7EBBC454",
+      "currentSha256": "64624D6990611586E0359A01A2E53C75731B884CB963F9417BDFCBFF7EBBC454",
+      "changed": false
+    },
+    {
+      "path": "local-test-data-reset-result.md",
+      "retained": true,
+      "baselineSha256": "2320185F82CD2D13BDCF05F5151D52D88074060312FC6CCEC3A22E900A5779E4",
+      "currentSha256": "2320185F82CD2D13BDCF05F5151D52D88074060312FC6CCEC3A22E900A5779E4",
+      "changed": false
+    },
+    {
+      "path": "overdue-scenarios-backend-regression.json",
+      "retained": true,
+      "baselineSha256": "EA72F314A709A2C2EFAC38F57452759081FE06BC3D3DBF3F356FA155ACF015B3",
+      "currentSha256": "EA72F314A709A2C2EFAC38F57452759081FE06BC3D3DBF3F356FA155ACF015B3",
+      "changed": false
+    },
+    {
+      "path": "terminology-backend-regression.json",
+      "retained": true,
+      "baselineSha256": "EF942973AA1B350231ED77F201B23EA71AEDB75D06A6E45A479A39822E5E5769",
+      "currentSha256": "EF942973AA1B350231ED77F201B23EA71AEDB75D06A6E45A479A39822E5E5769",
+      "changed": false
+    }
+  ]
+}

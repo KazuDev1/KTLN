@@ -161,12 +161,17 @@ export function InvestmentMarketplaceScreen() {
               : t('ui.investor.noScore');
 
     return (
-      <View style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Đầu tư vào khoản vay ${loan.id}`}
+        onPress={() => handleInvestPress(loan)}
+        style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}
+      >
         {/* Header hàng */}
         <View style={[styles.cardTopRow, !purpose && { alignItems: 'center' }]}>
           <View style={{ flex: 1, marginRight: 10 }}>
             {purpose ? (
-              <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
+              <AppText numberOfLines={2} style={[styles.purposeTitle, { color: theme.foreground }]}>
                 {purpose}
               </AppText>
             ) : null}
@@ -247,7 +252,7 @@ export function InvestmentMarketplaceScreen() {
         >
           <View style={{ flex: 1 }}>
             <AppText style={[styles.aiPdText, { color: theme.foreground }]}>
-              {t('ui.loan.aiScore')}: <AppText style={{ fontWeight: '700', color: theme.primary }}>
+              {t('ui.loan.aiScore')}: <AppText style={{ fontSize: 10.5, fontWeight: '700', color: theme.primary }}>
                 {score !== null ? t('ui.investor.scorePoints', { score }) : t('ui.investor.noScore')}
               </AppText>
             </AppText>
@@ -302,7 +307,7 @@ export function InvestmentMarketplaceScreen() {
             <ChevronRight color="#FFFFFF" size={12} strokeWidth={2.4} />
           </TouchableOpacity>
         </View>
-      </View>
+      </Pressable>
     );
   };
 

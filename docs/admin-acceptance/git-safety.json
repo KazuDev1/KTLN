@@ -1,0 +1,29 @@
+{
+  "branch": "dev",
+  "baselineFiles": 171,
+  "retained": 171,
+  "unchanged": 152,
+  "extendedFiles": [
+    "backend/.env.example",
+    "backend/src/app.module.ts",
+    "backend/src/config/app.config.ts",
+    "backend/src/config/env.validation.ts",
+    "backend/src/modules/auto-invest/auto-invest-worker.service.ts",
+    "backend/src/modules/loan/credit-scoring-recovery.service.ts",
+    "backend/src/modules/loan/funding-lifecycle.service.ts",
+    "backend/src/modules/loan/loan-servicing-sync.service.ts",
+    "admin-portal/scripts/analytics.test.mjs",
+    "admin-portal/src/features/analytics/analytics-api.ts",
+    "admin-portal/src/features/analytics/analytics-format.ts",
+    "admin-portal/src/features/analytics/monitoring-panel.tsx",
+    "admin-portal/src/features/workspace/workspace-pages.tsx",
+    "admin-portal/src/features/workspace/workspace-panel.tsx",
+    "admin-portal/src/i18n/messages/en/workspace.json",
+    "admin-portal/src/i18n/messages/vi/workspace.json",
+    "backend/src/modules/staff/analytics/staff-analytics.controller.ts",
+    "backend/src/modules/staff/expansion/expansion.controller.ts",
+    "backend/src/modules/staff/expansion/expansion.service.ts"
+  ],
+  "missingFiles": [],
+  "noCommitPushResetRevertStash": true
+}

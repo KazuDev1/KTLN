@@ -32,6 +32,7 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  TextInput,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -110,6 +111,8 @@ export function LoanApplicationReviewScreen() {
   const [smartCaConnection, setSmartCaConnection] = useState<ApiSmartCaConnection>();
   const [smartCaCredentials, setSmartCaCredentials] = useState<ApiSmartCaCredential[]>([]);
   const [selectedCredentialId, setSelectedCredentialId] = useState<string>();
+  // const [smartCaCitizenId, setSmartCaCitizenId] = useState('');
+  // const [smartCaReadiness, setSmartCaReadiness] = useState<string>();
   const signaturePadRef = useRef<LoanSignaturePadHandle>(null);
   const actionLockRef = useRef(false);
   const smartCaPollLockRef = useRef(false);
@@ -356,6 +359,10 @@ export function LoanApplicationReviewScreen() {
     try {
       const confirmed = await financeApi.confirmSmartCaSigningTransaction(loanId, transactionId);
       setSmartCaTransaction(confirmed);
+      if (confirmed.status !== 'SIGNED') {
+        setActionError(`VNPT SmartCA: ${confirmed.status}. Hãy xác nhận trên ứng dụng SmartCA Demo rồi kiểm tra lại.`);
+        return;
+      }
       const refreshed = await financeApi.loanApplicationReview(loanId);
       setSignedContract(refreshed.contract);
       setSignModalVisible(false);
@@ -367,6 +374,25 @@ export function LoanApplicationReviewScreen() {
       setActionInProgress(false);
     }
   };
+
+  // const checkSmartCaCertificate = async () => {
+  //   if (!loanId || actionLockRef.current) return;
+  //   actionLockRef.current = true;
+  //   setActionInProgress(true);
+  //   setActionError(undefined);
+  //   try {
+  //     const result = await financeApi.checkSmartCaCertificate(loanId, smartCaCitizenId.trim());
+  //     setSmartCaCitizenId('');
+  //     setSmartCaReadiness(result.available
+  //       ? `Đã tìm thấy chứng thư. Chưa thể hoàn tất ký PDF: ${result.blocker}.`
+  //       : 'Chưa có chứng thư SmartCA. Hãy kích hoạt tài khoản và chứng thư trên SmartCA Demo.');
+  //   } catch (reason) {
+  //     setActionError(apiErrorMessage(reason));
+  //   } finally {
+  //     actionLockRef.current = false;
+  //     setActionInProgress(false);
+  //   }
+  // };
 
   if (resource.loading) {
     return (

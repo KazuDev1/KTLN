@@ -1,3 +1,4 @@
+import { acceptanceMode } from './admin-acceptance';
 type RawEnv = Record<string, unknown>;
 
 export interface EnvironmentVariables {
@@ -77,6 +78,7 @@ function readOptionalString(value: unknown): string | undefined {
 }
 
 export function validateEnv(config: RawEnv): EnvironmentVariables {
+  acceptanceMode(config);
   const nodeEnv = readOptionalString(config.NODE_ENV) ?? 'development';
   const port = Number(config.PORT ?? 3000);
   const corsOrigin = readOptionalString(config.CORS_ORIGIN);

@@ -585,7 +585,22 @@
       "clearSignature": "Clear signature",
       "signatureRequired": "Please draw a signature before confirming.",
       "signatureCaptureFailed": "The signature image could not be created. Please try again.",
-      "smartCaConfirmSuccess": "SmartCA signature completed (mock)."
+      "smartCaConfirmSuccess": "SmartCA signature completed (mock).",
+      "smartCaCancelled": "The SmartCA signing transaction was cancelled.",
+      "smartCaCheck": "Check status",
+      "smartCaExpired": "The SmartCA signing transaction has expired.",
+      "smartCaExpiresAt": "Expires at",
+      "smartCaFailed": "The SmartCA signing transaction failed.",
+      "smartCaInvalidResponse": "SmartCA returned an invalid transaction response. Please try again.",
+      "smartCaLink": "Open SmartCA",
+      "smartCaLinkIncomplete": "SmartCA did not return a signing link. Please try again.",
+      "smartCaLinkRequired": "Open SmartCA to approve the digital signature.",
+      "smartCaPrepare": "Prepare SmartCA signature",
+      "smartCaPreparing": "Preparing the SmartCA signing transaction…",
+      "smartCaReferenceUnavailable": "Unavailable",
+      "smartCaRetry": "Try again",
+      "smartCaSelectCredential": "Select a signing certificate",
+      "smartCaSigned": "SmartCA signature completed."
     }
   },
   "ui": {
@@ -1120,7 +1135,7 @@
       "sortAmount": "Smallest loan",
       "sortRisk": "Lowest risk",
       "sortRiskAi": "Lowest risk (AI Score)",
-      "exploreInvestments": "Explore and invest in P2P loans",
+      "exploreInvestments": "loans",
       "missingLoanInfo": "Unable to load the complete loan information. Please try again.",
       "invalidOtp": "Invalid Smart OTP.",
       "loanNotFound": "Unable to identify the loan.",

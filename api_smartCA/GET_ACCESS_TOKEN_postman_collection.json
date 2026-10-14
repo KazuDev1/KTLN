@@ -1,0 +1,64 @@
+{
+  "info": {
+    "name": "GET_ACCESS_TOKEN - Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://rmgateway-mobile.vnptit.vn",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "API lấy thông tin Access Token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/auth/token",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth",
+            "token"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "sign",
+              "type": "text"
+            },
+            {
+              "key": "client_id",
+              "value": "4184-637127995547330633.apps.signserviceapi.com",
+              "type": "text"
+            },
+            {
+              "key": "client_secret",
+              "value": "NGNhMzdmOGE-OGM2Mi00MTg0",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

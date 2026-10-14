@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buyerCanRetryExit,
   canAcceptBuyerExit,
+  canOpenSellerExitAuth,
   canSubmitSellerExit,
   sellerCanCancelExit,
   isHistoricalInvestment,
@@ -13,6 +14,14 @@ test('seller can submit only an eligible full-exit quote after agreeing and auth
   assert.equal(canSubmitSellerExit({ eligibilityStatus: 'ELIGIBLE', working: false, acceptedTerms: true, acceptedAccruedInterestWaiver: true, pinLength: 6, otpLength: 6 }), true);
   assert.equal(canSubmitSellerExit({ eligibilityStatus: 'OVERDUE', working: false, acceptedTerms: true, acceptedAccruedInterestWaiver: true, pinLength: 6, otpLength: 6 }), false);
   assert.equal(canSubmitSellerExit({ eligibilityStatus: 'ELIGIBLE', working: false, acceptedTerms: false, acceptedAccruedInterestWaiver: false, pinLength: 6, otpLength: 6 }), false);
+});
+
+test('seller exit CTA is enabled only when eligible and both consents are accepted, before PIN/OTP modal flow', () => {
+  assert.equal(canOpenSellerExitAuth({ eligibilityStatus: 'ELIGIBLE', working: false, acceptedTerms: true, acceptedAccruedInterestWaiver: true }), true);
+  assert.equal(canOpenSellerExitAuth({ eligibilityStatus: 'ELIGIBLE', working: false, acceptedTerms: false, acceptedAccruedInterestWaiver: true }), false);
+  assert.equal(canOpenSellerExitAuth({ eligibilityStatus: 'ELIGIBLE', working: false, acceptedTerms: true, acceptedAccruedInterestWaiver: false }), false);
+  assert.equal(canOpenSellerExitAuth({ eligibilityStatus: 'INELIGIBLE', working: false, acceptedTerms: true, acceptedAccruedInterestWaiver: true }), false);
+  assert.equal(canOpenSellerExitAuth({ eligibilityStatus: 'ELIGIBLE', working: true, acceptedTerms: true, acceptedAccruedInterestWaiver: true }), false);
 });
 
 test('seller must explicitly accept accrued interest waiver separately from terms', () => {

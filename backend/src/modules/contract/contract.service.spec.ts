@@ -216,6 +216,22 @@ describe('ContractService SmartCA signing', () => {
     transactionModel.updateOne.mockReturnValue(query({ acknowledged: true }));
   });
 
+  it('refuses certificate lookup for a loan owned by another borrower before contacting VNPT', async () => {
+    loanModel.findOne.mockReturnValue(query(null));
+    provider.checkCertificate = jest.fn();
+    await expect(service.checkSmartCaCertificate(borrowerId, loanId, '123456789012'))
+      .rejects.toMatchObject({ code: ErrorCode.LOAN_NOT_FOUND });
+    expect(provider.checkCertificate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a SmartCA identity that does not match approved eKYC', async () => {
+    ekycModel.findOne.mockReturnValue({ ...query({ citizenIdHash: 'wrong' }), select: jest.fn().mockReturnThis() });
+    provider.checkCertificate = jest.fn();
+    await expect(service.checkSmartCaCertificate(borrowerId, loanId, '123456789012'))
+      .rejects.toMatchObject({ code: ErrorCode.EKYC_NOT_APPROVED });
+    expect(provider.checkCertificate).not.toHaveBeenCalled();
+  });
+
   it('creates a pending SmartCA mock transaction without signing automatically', async () => {
     const result = await service.createSmartCaSigningTransaction(
       borrowerId,

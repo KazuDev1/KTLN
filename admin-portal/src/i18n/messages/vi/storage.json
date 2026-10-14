@@ -1,9 +1,9 @@
 {
   "eyebrow": "Kho lưu trữ đối tượng",
-  "title": "Bucket MinIO",
+  "title": "Kho lưu trữ MinIO",
   "description": "Xem tất cả bucket riêng tư cùng tệp đã lưu và xem trước ảnh qua URL ký ngắn hạn.",
   "refresh": "Làm mới",
-  "loadError": "Không tải được kho lưu trữ MinIO. Hãy đảm bảo backend và MinIO đang chạy.",
+  "loadError": "Không tải được kho lưu trữ MinIO. Hãy đảm bảo máy chủ và MinIO đang chạy.",
   "empty": "Không tìm thấy bucket hoặc đối tượng nào.",
   "objectCount": "{count, plural, =0 {không có đối tượng} other {# đối tượng}}",
   "totalSize": "Tổng dung lượng",

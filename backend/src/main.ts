@@ -10,6 +10,11 @@ import { resolve } from 'node:path';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { ResponseInterceptor } from '@common/interceptors/response.interceptor';
 import { validateEnv } from '@config/index';
+import {
+  acceptanceMode,
+  acceptanceRequestAllowed,
+} from '@config/admin-acceptance';
+import type { Request, Response, NextFunction } from 'express';
 
 function loadAndValidateEnvironment(): void {
   // Support both Nest CLI source execution and the compiled dist/src entry point.
@@ -32,6 +37,7 @@ async function bootstrap() {
   const { AppModule } = await import('./app.module.js');
   // Mobile selfie fallback sends three compact Base64 JPEGs as JSON.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const mode = acceptanceMode();
   app.use(json({ limit: '10mb' }));
   app.use(urlencoded({ extended: true, limit: '10mb' }));
   const configService = app.get(ConfigService);
@@ -56,6 +62,16 @@ async function bootstrap() {
     methods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'],
     origin: corsOrigins.includes('*') ? '*' : corsOrigins,
   });
+  if (mode !== 'off')
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (!acceptanceRequestAllowed(mode, req.method, req.path)) {
+        res
+          .status(403)
+          .json({ error: 'ADMIN_ACCEPTANCE_WRITE_OR_ROUTE_BLOCKED' });
+        return;
+      }
+      next();
+    });
   app.useGlobalPipes(
     new ValidationPipe({
       forbidNonWhitelisted: true,
@@ -79,7 +95,8 @@ async function bootstrap() {
     SwaggerModule.setup(`api/${docsPath}`, app, document);
   }
 
-  await app.listen(port);
+  if (mode !== 'off') await app.listen(port, '127.0.0.1');
+  else await app.listen(port);
 }
 
 void bootstrap();

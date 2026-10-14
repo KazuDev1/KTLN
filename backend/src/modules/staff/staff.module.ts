@@ -1,3 +1,5 @@
+import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
+import { LoanModule } from '@modules/loan/loan.module';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '@modules/auth/auth.module';
@@ -15,6 +17,10 @@ import { StaffCustomerDirectoryController } from './staff-customer-directory.con
 import { StaffCustomerDirectoryService } from './staff-customer-directory.service';
 import { StaffDashboardController } from './staff-dashboard.controller';
 import { StaffDashboardService } from './staff-dashboard.service';
+import { StaffAnalyticsController } from './analytics/staff-analytics.controller';
+import { StaffAnalyticsService } from './analytics/staff-analytics.service';
+import { ExpansionController } from './expansion/expansion.controller';
+import { ExpansionService } from './expansion/expansion.service';
 import { StaffFinancialController } from './staff-financial.controller';
 import { StaffStorageController } from './staff-storage.controller';
 import { StaffRolesController } from './staff-roles.controller';
@@ -50,6 +56,8 @@ import {
 
 @Module({
   controllers: [
+    ExpansionController,
+    StaffAnalyticsController,
     StaffAuthController,
     StaffUserController,
     StaffCustomerDirectoryController,
@@ -60,6 +68,8 @@ import {
   ],
   exports: [StaffAuthService, StaffUserService, StaffRolesService],
   imports: [
+    CreditScoreModule,
+    LoanModule,
     AuthModule,
     DatabaseModule,
     FineractModule,
@@ -78,6 +88,8 @@ import {
     ]),
   ],
   providers: [
+    ExpansionService,
+    StaffAnalyticsService,
     StaffRolesService,
     StaffAuthService,
     StaffUserService,

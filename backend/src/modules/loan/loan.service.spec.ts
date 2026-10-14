@@ -1,3 +1,4 @@
+import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { LoanService, calculateActualOutstandingPrincipal } from './loan.service';
@@ -157,6 +158,7 @@ describe('LoanService', () => {
         ),
     };
     creditScoreService = {
+      getActiveBands: jest.fn().mockResolvedValue(P2P_CREDIT_BANDS),
       getCreditProfile: jest.fn(async (userId: string) => {
         const profile = await profileModel.findOne({ userId }).lean().exec();
         const score = profile?.creditScore ?? 500;
@@ -2650,7 +2652,10 @@ describe('LoanService', () => {
         { id: 99, name: 'Education Loan' },
       ]);
 
+      creditScoreService.getActiveBands.mockResolvedValue(P2P_CREDIT_BANDS.map((band) =>
+        band.rating === 'EXCELLENT' ? { ...band, minimumScore: 650, maximumScore: 660 } : band));
       const result = await service.getReviewableLoans({
+        creditRating: 'EXCELLENT',
         page: 2,
         limit: 10,
         status: 'CREDIT_ASSESSMENT',
@@ -2671,6 +2676,9 @@ describe('LoanService', () => {
           },
         }),
       );
+      expect(profileModel.find).toHaveBeenCalledWith({ creditScore: { $gte: 650, $lte: 660 } });
+      expect(loanModel.countDocuments).toHaveBeenCalledWith(expect.objectContaining({ borrowerId: { $in: ['borrower-1'] } }));
+      expect(loanModel.find).toHaveBeenCalledWith(expect.objectContaining({ borrowerId: { $in: ['borrower-1'] } }));
       expect(loanQuery.skip).toHaveBeenCalledWith(10);
       expect(loanQuery.limit).toHaveBeenCalledWith(10);
       expect(result).toMatchObject({

@@ -258,7 +258,7 @@ export class ContractService {
             { $group: { _id: '$status', count: { $sum: 1 } } },
           ])
           .exec(),
-        this.contracts.countDocuments({ ...match, status: 'ACTIVE' }).exec(),
+        this.contracts.countDocuments({ ...match, signedAt: { $ne: null } }).exec(),
       ]);
 
     const total = totalDocuments ?? 0;
@@ -725,6 +725,28 @@ export class ContractService {
       },
     });
     return this.toSmartCaTransactionResponse(transaction);
+  }
+
+  async checkSmartCaCertificate(
+    userId: string,
+    loanId: string,
+    citizenId: string,
+  ) {
+    await this.findOwnedLoan(userId, loanId);
+    const profile = await this.ekycProfiles
+      .findOne({ userId, status: 'APPROVED' })
+      .select('+citizenIdHash')
+      .exec();
+    if (
+      !profile?.citizenIdHash ||
+      createHash('sha256').update(citizenId).digest('hex') !== profile.citizenIdHash
+    ) {
+      throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
+    }
+    if (!this.smartCaProvider.checkCertificate) {
+      throw new AppException(ErrorCode.SMART_CA_PROVIDER_UNAVAILABLE);
+    }
+    return this.smartCaProvider.checkCertificate(citizenId, randomUUID());
   }
 
   async getSmartCaSigningTransaction(

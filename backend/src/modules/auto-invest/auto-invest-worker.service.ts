@@ -3,12 +3,15 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { decimalToSafeNumber } from '@common/utils/decimal.util';
 import { Loan } from '@modules/loan/schemas/loan.schema';
 import { AutoInvestMatchingService } from './auto-invest-matching.service';
+import { JobMonitorService } from '@modules/job-monitor/job-monitor.service';
+import { acceptanceMode } from '@config/admin-acceptance';
 
 const AUTO_INVEST_INTERVAL_MS = 15_000;
 const AUTO_INVEST_SOFT_BUDGET_MS = 90_000;
@@ -30,9 +33,14 @@ export class AutoInvestWorkerService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
     private readonly matching: AutoInvestMatchingService,
+    @Optional() private readonly monitor?: JobMonitorService,
   ) {}
 
   onModuleInit() {
+    if (acceptanceMode() !== 'off') {
+      this.logger.warn('Auto-invest startup disabled in admin acceptance mode');
+      return;
+    }
     this.timer = setInterval(() => void this.tick(), AUTO_INVEST_INTERVAL_MS);
     this.timer.unref();
     void this.tick();
@@ -45,13 +53,17 @@ export class AutoInvestWorkerService implements OnModuleInit, OnModuleDestroy {
   private async tick() {
     if (this.running) return;
     this.running = true;
+    const observedRun = this.monitor?.start('auto-invest');
+    let observedFailure = false;
     try {
       await this.processLoans();
     } catch (error) {
+      observedFailure = true;
       this.logger.error(
         `Auto Invest worker failed: ${error instanceof Error ? error.message : 'UNKNOWN_ERROR'}`,
       );
     } finally {
+      if (observedRun) this.monitor?.finish(observedRun, observedFailure);
       this.running = false;
     }
   }

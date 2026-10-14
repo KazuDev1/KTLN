@@ -34,7 +34,7 @@ export function Sidebar({
           "opacity-0 group-hover:opacity-100 focus:opacity-100",
           "hover:scale-105 hover:border-primary/35 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-sm",
         )}
-        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
       >
         {collapsed ? (
           <ChevronRight className="h-3.5 w-3.5" />

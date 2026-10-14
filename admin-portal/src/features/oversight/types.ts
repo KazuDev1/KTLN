@@ -1,4 +1,7 @@
 export interface InvestmentItem {
+  fundingPercentage: number | null;
+  canRefund: boolean;
+  canRetryFunding: boolean;
   id: string;
   referenceCode?: string | null;
   investorId: string;
@@ -82,6 +85,67 @@ export interface InvestorExitDetail {
   sellerAcceptance: Record<string, unknown> | null;
   buyerAcceptance: Record<string, unknown> | null;
   timeline: InvestorExitTimelineItem[];
+}
+
+export interface InvestorSettlementRequestItem {
+  timeWindowSnapshot?: Record<string, unknown> | null;
+  votingSummary?: { approvedOutstandingOwnershipCents: string; totalOutstandingOwnershipCents: string; approvedVotingPowerPercent: number };
+  id: string;
+  loanId: string;
+  borrowerId: string;
+  initiatorInvestorId: string;
+  initiatingInvestmentId: string;
+  settlementInitiator: "INVESTOR_REQUEST";
+  status: string;
+  expiresAt: string;
+  ownershipSnapshot: Array<Record<string, unknown>>;
+  voters: Array<Record<string, unknown>>;
+  platformFeeTotal: number;
+  platformFeeAllocations: Array<Record<string, unknown>>;
+  previewSnapshot: Record<string, unknown> | null;
+  quoteSnapshot: Record<string, unknown> | null;
+  borrowerDecision: Record<string, unknown> | null;
+  agreementEvidence: Array<Record<string, unknown>>;
+  paymentId: string | null;
+  failureCode: string | null;
+  failureMessageSafe: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface InvestorSettlementMovementItem {
+  id: string;
+  type: string;
+  status: string;
+  amount: number;
+  fromUserId: string | null;
+  toUserId: string | null;
+  idempotencyKey: string;
+  fineractTransactionId: string | null;
+  errorCode: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface InvestorSettlementDetail extends InvestorSettlementRequestItem {
+  movements: InvestorSettlementMovementItem[];
+  platformFeeLedger: {
+    status: string;
+    feeAmount: number;
+    idempotencyKey: string;
+    platformAccountId: string;
+    lastFailureCode: string | null;
+  } | null;
+  payment: {
+    id: string;
+    status: string;
+    amount: number;
+    earlySettlementFeeAmount: number;
+    allocationStatus: string | null;
+    completedAt: string | null;
+    settlementAllocations: Array<Record<string, unknown>> | null;
+    providerSubmissionStartedAt: string | null;
+  } | null;
 }
 
 export interface ContractItem {

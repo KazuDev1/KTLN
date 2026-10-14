@@ -1,6 +1,8 @@
 "use client";
+import { formatMoney, formatDate } from "@/lib/business-format";
+import { useRouter, useSearchParams } from "next/navigation";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Banknote, ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Wallet } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -41,13 +43,11 @@ import { financialActionErrorMessage } from "@/lib/financial-action-error";
 import { getStaffPayments, reconcileStaffInvestorReturns, retryStaffInvestorReturn } from "../services/oversight-api";
 import type { PaymentListResponse } from "../types";
 
-const money = new Intl.NumberFormat("vi-VN");
+
 const PAGE_SIZE = 20;
 type InvestorAction = { paymentId: string; action: "retry" | "reconcile" };
 
-function formatMoney(value: number | null | undefined) {
-  return value === null || value === undefined ? "—" : `${money.format(value)} đ`;
-}
+
 
 function statusClass(status: string) {
   if (status === "COMPLETED") return "border-success/30 bg-success/10 text-success font-semibold";
@@ -59,11 +59,17 @@ function statusClass(status: string) {
 export function PaymentsPage() {
   const t = useTranslations("oversight.payments");
   const tSection = useTranslations("oversight");
-  const { accessToken } = useAuth();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [type, setType] = useState("");
-  const [page, setPage] = useState(1);
+  const { accessToken, hasPermission } = useAuth();
+  const actionLock = useRef(false);
+  const urlSearch = useSearchParams(); const router = useRouter();
+  const search = urlSearch.get("search") ?? "";
+  const status = urlSearch.get("status") ?? "";
+  const type = urlSearch.get("type") ?? "";
+  const page = Math.max(1,Number(urlSearch.get("page")) || 1);
+  const fromDate = urlSearch.get("fromDate") ?? "";
+  const toDate = urlSearch.get("toDate") ?? "";
+  function updateQuery(values: Record<string,string>) { const params = new URLSearchParams(urlSearch.toString()); for (const [key,value] of Object.entries(values)) { if (value) params.set(key,value); else params.delete(key); } router.replace(`/payments?${params}`); }
+  const setPage = (value: number) => updateQuery({page:String(value)});
   const [data, setData] = useState<PaymentListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -83,6 +89,8 @@ export function PaymentsPage() {
           search: search || undefined,
           status: status || undefined,
           type: type || undefined,
+          fromDate: fromDate ? `${fromDate}T00:00:00+07:00` : undefined,
+          toDate: toDate ? `${toDate}T00:00:00+07:00` : undefined,
         }),
       );
     } catch {
@@ -90,7 +98,7 @@ export function PaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, page, search, status, type, t]);
+  }, [accessToken, page, search, status, type, fromDate, toDate, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -98,15 +106,16 @@ export function PaymentsPage() {
   }, [load]);
 
   const requestInvestorAction = (paymentId: string, action: InvestorAction["action"]) => {
-    if (!accessToken || retryingPaymentId) return;
+    if (!accessToken || retryingPaymentId || !hasPermission("INVESTOR_RETURN_RECONCILE")) return;
     setActionReason("");
     setInvestorAction({ paymentId, action });
   };
 
   const runInvestorAction = async () => {
-    if (!accessToken || !investorAction || retryingPaymentId) return;
+    if (!accessToken || !investorAction || actionLock.current || !hasPermission("INVESTOR_RETURN_RECONCILE")) return;
     const reason = actionReason.trim();
     if (reason.length < 5) return;
+    actionLock.current = true;
     const { paymentId, action } = investorAction;
     setRetryingPaymentId(paymentId);
     try {
@@ -125,6 +134,7 @@ export function PaymentsPage() {
         ),
       );
     } finally {
+      actionLock.current = false;
       setRetryingPaymentId(null);
       setActionReason("");
     }
@@ -163,7 +173,7 @@ export function PaymentsPage() {
     {
       key: "completedAmount",
       label: t("kpis.completedAmount"),
-      value: formatMoney(data?.summary.completedAmount ?? 0),
+      value: formatMoney(data?.summary.completedAmount),
       icon: Wallet,
       cardClass: "border-l-4 border-l-success bg-success/5",
       iconClass: "text-success",
@@ -172,7 +182,7 @@ export function PaymentsPage() {
     {
       key: "completedCount",
       label: t("kpis.completedCount"),
-      value: String(data?.summary.completedCount ?? 0),
+      value: data ? String(data.summary.completedCount) : "—",
       icon: CircleCheck,
       cardClass: "border-l-4 border-l-info bg-info/5",
       iconClass: "text-info",
@@ -181,7 +191,7 @@ export function PaymentsPage() {
     {
       key: "total",
       label: t("kpis.total"),
-      value: String(data?.total ?? 0),
+      value: data ? String(data.total) : "—",
       icon: Banknote,
       cardClass: "border-l-4 border-l-primary bg-primary/5",
       iconClass: "text-primary",
@@ -210,11 +220,12 @@ export function PaymentsPage() {
       </section>
 
       <FilterCard>
+        <label className="text-sm">Từ ngày <input aria-label="Payments từ ngày" type="date" className="rounded border bg-background p-2" value={fromDate} max={toDate || undefined} onChange={event => updateQuery({fromDate:event.target.value,page:"1"})}/></label>
+        <label className="text-sm">Đến ngày <input aria-label="Payments đến ngày" type="date" className="rounded border bg-background p-2" value={toDate} min={fromDate || undefined} onChange={event => updateQuery({toDate:event.target.value,page:"1"})}/></label>
         <FilterSearch
           label={t("filters.search")}
           onChange={(value) => {
-            setSearch(value);
-            setPage(1);
+            updateQuery({search:value,page:"1"});
           }}
           placeholder={t("filters.search")}
           value={search}
@@ -222,8 +233,7 @@ export function PaymentsPage() {
         <div className="min-w-[180px] grow shrink-0 sm:grow-0">
           <Select
             onValueChange={(value) => {
-              setStatus(value === "__all__" ? "" : value);
-              setPage(1);
+              updateQuery({status:value === "__all__" ? "" : value,page:"1"});
             }}
             value={status || "__all__"}
           >
@@ -243,8 +253,7 @@ export function PaymentsPage() {
         <div className="min-w-[180px] grow shrink-0 sm:grow-0">
           <Select
             onValueChange={(value) => {
-              setType(value === "__all__" ? "" : value);
-              setPage(1);
+              updateQuery({type:value === "__all__" ? "" : value,page:"1"});
             }}
             value={type || "__all__"}
           >
@@ -304,7 +313,7 @@ export function PaymentsPage() {
                         {(data.page - 1) * (data.limit ?? PAGE_SIZE) + index + 1}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.createdAt))}
+                        {formatDate(item.createdAt)}
                       </td>
                       <td className="min-w-[140px] px-4 py-3">
                         <p className="text-sm font-medium text-foreground">{item.payerName ?? "—"}</p>
@@ -312,7 +321,7 @@ export function PaymentsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <p className="max-w-40 truncate font-mono text-xs text-foreground/80" title={item.loanId ?? ""}>{item.loanId ?? "—"}</p>
-                        {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground">Installment {item.installmentNumber}</p> : null}
+                        {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground">Kỳ trả nợ {item.installmentNumber}</p> : null}
                         {item.loanStatus ? (
                           <Badge className="mt-1 text-[10px]" variant="outline">{item.loanStatus}</Badge>
                         ) : null}
@@ -346,23 +355,23 @@ export function PaymentsPage() {
                         {item.type === "INVESTOR_RETURN" && item.status !== "COMPLETED" ? (
                           <Button
                             className="h-8 gap-1 px-2.5 text-xs"
-                            disabled={retryingPaymentId === item.id}
+                            disabled={!hasPermission("INVESTOR_RETURN_RECONCILE") || Boolean(retryingPaymentId)}
                             onClick={() => requestInvestorAction(item.id, "retry")}
                             size="sm"
                             variant="outline"
                           >
-                            <RefreshCw className={cn("h-3.5 w-3.5", retryingPaymentId === item.id && "animate-spin")} />
+                            <RefreshCw className={cn("h-3.5 w-3.5", Boolean(retryingPaymentId) && "animate-spin")} />
                             {t("retry")}
                           </Button>
                         ) : item.type === "REPAYMENT" && item.allocationStatus && item.allocationStatus !== "COMPLETED" ? (
                           <Button
                             className="h-8 gap-1 px-2.5 text-xs"
-                            disabled={retryingPaymentId === item.id}
+                            disabled={!hasPermission("INVESTOR_RETURN_RECONCILE") || Boolean(retryingPaymentId)}
                             onClick={() => requestInvestorAction(item.id, "reconcile")}
                             size="sm"
                             variant="outline"
                           >
-                            <RefreshCw className={cn("h-3.5 w-3.5", retryingPaymentId === item.id && "animate-spin")} />
+                            <RefreshCw className={cn("h-3.5 w-3.5", Boolean(retryingPaymentId) && "animate-spin")} />
                             {t("reconcile")}
                           </Button>
                         ) : null}

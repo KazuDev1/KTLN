@@ -1,8 +1,11 @@
 "use client";
+import { loanStatusLabel, formatMoney } from "@/lib/business-format";
+import { CREDIT_RATINGS } from "@/lib/credit-ratings";
+import { formatDate } from "@/lib/business-format";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useRef, useEffect, useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import {
   Activity,
@@ -64,7 +67,6 @@ import type { LoanReviewItem, LoanReviewListResponse, LoanReviewSummary } from "
 import { cn } from "@/lib/utils";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
 
-const money = new Intl.NumberFormat("vi-VN");
 const canonicalRoute = "/loan-applications";
 const LOAN_STATUS_OPTIONS = [
   "PENDING_SIGNATURE",
@@ -100,9 +102,7 @@ const LOAN_TABLE_COLUMNS = [
 ] as const;
 type LoanTableColumn = (typeof LOAN_TABLE_COLUMNS)[number];
 
-function dateValue(value: string | null) {
-  return value ? new Date(value).toLocaleDateString() : "—";
-}
+const dateValue = formatDate;
 
 function formatProbability(value: number | null) {
   return value === null ? "—" : (value * 100).toFixed(1) + "%";
@@ -241,7 +241,7 @@ function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => s
       item.borrower?.creditScore ?? "",
       item.borrower?.creditRating ?? "",
       item.status ?? "",
-      item.submittedAt ? new Date(item.submittedAt).toLocaleDateString("vi-VN") : "",
+      item.submittedAt ? formatDate(item.submittedAt) : "",
     ]),
   );
 
@@ -252,9 +252,13 @@ function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => s
 }
 
 export function LoanReviewList() {
+  const mutationLock = useRef(false);
+  const [policyLoaded, setPolicyLoaded] = useState(false);
+  const [policyAttempt, setPolicyAttempt] = useState(0);
+  const [policyError, setPolicyError] = useState("");
   const router = useRouter();
   const t = useTranslations("loan-review");
-  const { accessToken, user } = useAuth();
+  const { accessToken, user, hasPermission } = useAuth();
   const canReview = Boolean(
     user?.roles.some((role) => role === "ADMIN" || role === "EMPLOYEE")
   );
@@ -263,11 +267,20 @@ export function LoanReviewList() {
   );
 
   // This page is the complete lifecycle view; the review queue is a separate scope.
-  const [query, setQuery] = useState<LoanReviewQuery>({
-    page: 1,
-    limit: 10,
-    reviewScope: "ALL",
-  });
+  const urlSearch = useSearchParams();
+  const query = useMemo<LoanReviewQuery>(() => {
+    const result: LoanReviewQuery = { page: Math.max(1, Number(urlSearch.get("page")) || 1), limit: 10, reviewScope: "ALL" };
+    for (const key of ["status", "reviewScope", "search", "aiRiskLevel", "creditRating", "fromDate", "toDate", "sortBy", "sortOrder", "repaymentStatus", "reviewReadyOnly", "overdueOnly", "fundingDeadlineDays"] as const) {
+      const value = urlSearch.get(key); if (value) Object.assign(result, { [key]: value });
+    }
+    const product = Number(urlSearch.get("loanProductId")); if (product > 0) result.loanProductId = product;
+    return result;
+  }, [urlSearch]);
+  const setQuery = useCallback((update: LoanReviewQuery | ((current: LoanReviewQuery) => LoanReviewQuery)) => {
+    const next = typeof update === "function" ? update(query) : update;
+    const params = new URLSearchParams(); for (const [key,value] of Object.entries(next)) if (value !== undefined && value !== "") params.set(key,String(value));
+    router.replace(`${canonicalRoute}?${params}`);
+  }, [query,router]);
   const [draftSearch, setDraftSearch] = useState("");
   const [data, setData] = useState<LoanReviewListResponse | null>(null);
   const [summary, setSummary] = useState<LoanReviewSummary | null>(null);
@@ -309,6 +322,7 @@ export function LoanReviewList() {
       .then((response) => {
         const percentage =
           Math.round(Number(response.value.autoApprovalThreshold) * 1000) / 10;
+        if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) throw new Error("Dữ liệu chính sách không hợp lệ");
         if (!cancelled && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100) {
           setAutoApprovalThreshold(percentage);
           setThresholdDraft(String(percentage));
@@ -317,6 +331,7 @@ export function LoanReviewList() {
           const enabled = response.value.autoApprovalEnabled !== false;
           const assisted = response.value.assistedReviewThreshold;
           const maxAmount = response.value.maxAutoApprovalAmount;
+          setPolicyLoaded(true); setPolicyError("");
           setAutoApprovalEnabled(enabled);
           setEnabledDraft(enabled);
           setAssistedReviewThreshold(assisted == null ? null : Number(assisted) * 100);
@@ -326,14 +341,15 @@ export function LoanReviewList() {
         }
       })
       .catch(() => {
-        // Keep the safe default when the setting has not been stored yet.
+        if (!cancelled) { setPolicyLoaded(false); setPolicyError("Không tải được policy xét duyệt. Hãy thử lại trước khi lưu."); }
       });
     return () => {
       cancelled = true;
     };
-  }, [accessToken, canManageLoanRisk]);
+  }, [accessToken, canManageLoanRisk, policyAttempt]);
 
   const openThresholdDialog = () => {
+    if (!policyLoaded) return;
     setThresholdDraft(autoApprovalThreshold == null ? "" : String(autoApprovalThreshold));
     setEnabledDraft(autoApprovalEnabled);
     setAssistedThresholdDraft(
@@ -344,12 +360,14 @@ export function LoanReviewList() {
   };
 
   const saveThreshold = async () => {
+    if (!accessToken || !canManageLoanRisk || !policyLoaded || mutationLock.current) return;
     const percentage = Number(thresholdDraft);
     const assistedPercentage = assistedThresholdDraft.trim() === ""
       ? null
       : Number(assistedThresholdDraft);
     const maxAmount = maxAmountDraft.trim() === "" ? null : Number(maxAmountDraft);
     if (
+      thresholdDraft.trim() === "" ||
       !Number.isFinite(percentage) ||
       percentage < 0 ||
       percentage > 100 ||
@@ -366,6 +384,7 @@ export function LoanReviewList() {
       return;
     }
 
+    mutationLock.current = true;
     setThresholdSaving(true);
     try {
       const response = await saveLoanRiskSettings(accessToken!, {
@@ -394,6 +413,7 @@ export function LoanReviewList() {
         description: t("autoApproval.saveErrorDescription"),
       });
     } finally {
+      mutationLock.current = false;
       setThresholdSaving(false);
     }
   };
@@ -402,16 +422,17 @@ export function LoanReviewList() {
     item: LoanReviewItem,
     action: "retry",
   ) => {
-    if (!accessToken || disbursementActionId) return;
+    if (!accessToken || disbursementActionId || !hasPermission("DISBURSEMENT_RETRY")) return;
     setDisbursementReason("");
     setDisbursementConfirmation({ item, action });
   };
 
   const runDisbursementAction = async () => {
-    if (!accessToken || !disbursementConfirmation || disbursementActionId) return;
+    if (!accessToken || !disbursementConfirmation || mutationLock.current || disbursementActionId || !hasPermission("DISBURSEMENT_RETRY")) return;
     const { item } = disbursementConfirmation;
     const reason = disbursementReason.trim();
     if (reason.length < 5) return;
+    mutationLock.current = true;
     setDisbursementActionId(item.id);
     try {
       await retryLoanDisbursement(accessToken, item.id, reason);
@@ -429,6 +450,7 @@ export function LoanReviewList() {
       });
       await load();
     } finally {
+      mutationLock.current = false;
       setDisbursementActionId(null);
       setDisbursementConfirmation(null);
       setDisbursementReason("");
@@ -470,7 +492,7 @@ export function LoanReviewList() {
           </td>
         );
       case "amount":
-        return <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground" key={column}>{money.format(item.amount)} {item.currency ?? "VND"}</td>;
+        return <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground" key={column}>{formatMoney(item.amount, item.currency ?? "VND")}</td>;
       case "term":
         return <td className="whitespace-nowrap px-4 py-3.5 text-sm text-foreground" key={column}>{t("termMonths", { count: item.termMonths })}</td>;
       case "risk":
@@ -509,7 +531,7 @@ export function LoanReviewList() {
       case "status":
         return (
           <td className="whitespace-nowrap px-4 py-3.5" key={column}>
-            <Badge className={cn(statusClass(item.status), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">{t(`status.${item.status}`)}</Badge>
+            <Badge className={cn(statusClass(item.status), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">{loanStatusLabel(item.status, item.cancellationReason)}</Badge>
           </td>
         );
       case "submitted":
@@ -524,7 +546,7 @@ export function LoanReviewList() {
     try {
       const [reviews, totals] = await Promise.all([
         getLoanReviews(accessToken, query),
-        getLoanReviewSummary(accessToken).catch(() => null),
+        getLoanReviewSummary(accessToken),
       ]);
       setData(reviews);
       setSummary(totals);
@@ -536,8 +558,7 @@ export function LoanReviewList() {
   }, [accessToken, canReview, query, t]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   const updateFilter = (key: keyof LoanReviewQuery, value: string) => {
@@ -612,6 +633,7 @@ export function LoanReviewList() {
 
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+      {policyError && <p role="alert">{policyError} <Button variant="outline" onClick={() => setPolicyAttempt((attempt) => attempt + 1)}>Thử lại</Button></p>}
       <section
         className="shrink-0 grid gap-3.5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
         aria-label={t("summary.title")}
@@ -620,7 +642,7 @@ export function LoanReviewList() {
           <SummaryCard key={key} label={t(`summary.${key}`)} className={cardClass} onClick={onClick}>
             <div className="flex items-center justify-between">
               <strong className={cn("text-2xl md:text-3xl font-bold tracking-tight tabular-nums", numClass)}>
-                {loading ? "—" : (summary?.[key] ?? 0)}
+                {loading ? "—" : (summary?.[key] ?? "—")}
               </strong>
               <div className={iconBgClass}>
                 <Icon className={cn("h-5 w-5 shrink-0", iconClass)} aria-hidden="true" />
@@ -709,7 +731,7 @@ export function LoanReviewList() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{t("filters.allRatings")}</SelectItem>
-                    {["POOR", "BELOW_AVERAGE", "FAIR", "AVERAGE", "GOOD", "VERY_GOOD", "EXCELLENT", "A", "B", "C", "D", "E"].map((rating) => (
+                    {CREDIT_RATINGS.map((rating) => (
                       <SelectItem key={rating} value={rating}>
                         {enumLabel(rating, t)}
                       </SelectItem>
@@ -788,6 +810,7 @@ export function LoanReviewList() {
                   size="sm"
                   variant="outline"
                   type="button"
+                  disabled={!policyLoaded || thresholdSaving}
                   onClick={openThresholdDialog}
                   className="gap-1.5"
                 >
@@ -864,7 +887,7 @@ export function LoanReviewList() {
                         .map((column) => renderColumnCell(column, item))}
                       <td className="sticky right-0 whitespace-nowrap border-l border-border bg-card px-4 py-3.5 shadow-[-6px_0_12px_-10px_hsl(var(--foreground)/0.25)] group-hover:bg-primary-soft/25" onClick={(event) => event.stopPropagation()}>
                         <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                          {item.disbursement?.canRetry ? (
+                          {hasPermission("DISBURSEMENT_RETRY") && item.disbursement?.canRetry ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button
@@ -872,7 +895,7 @@ export function LoanReviewList() {
                                   size="icon"
                                   variant="outline"
                                   className="h-8 w-8"
-                                  disabled={disbursementActionId === item.id}
+                                  disabled={Boolean(disbursementActionId)}
                                   onClick={() => requestDisbursementAction(item, "retry")}
                                 >
                                   <RefreshCw className="h-4 w-4" />
@@ -996,7 +1019,7 @@ export function LoanReviewList() {
                 <div>
                   <p className="text-xs text-muted-foreground">{t("columns.amount")}</p>
                   <p className="mt-1 text-sm font-semibold">
-                    {money.format(disbursementConfirmation.item.amount)} {disbursementConfirmation.item.currency ?? "VND"}
+                    {formatMoney(disbursementConfirmation.item.amount, disbursementConfirmation.item.currency ?? "VND")}
                   </p>
                 </div>
               </div>

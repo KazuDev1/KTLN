@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
@@ -32,6 +32,8 @@ type PlatformFeePolicy = { policyVersion: number; tiers: PlatformFeeTier[] };
 export function PlatformFeeSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const t = useTranslations("settings");
   const { accessToken } = useAuth();
+  const saveLock = useRef(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [value, setValue] = useState<PlatformFeePolicy | null>(null);
   const [saved, setSaved] = useState<PlatformFeePolicy | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -57,7 +59,7 @@ export function PlatformFeeSection({ onDirtyChange }: { onDirtyChange: (dirty: b
         if (!cancelled) setError(caught.message || t("platformFee.loadError"));
       });
     return () => { cancelled = true; };
-  }, [accessToken, t]);
+  }, [accessToken, t, loadAttempt]);
 
   const updateTier = <K extends keyof PlatformFeeTier>(index: number, field: K, next: PlatformFeeTier[K]) => {
     setValue((current) => current ? {
@@ -81,7 +83,8 @@ export function PlatformFeeSection({ onDirtyChange }: { onDirtyChange: (dirty: b
   };
 
   const save = async () => {
-    if (!accessToken || !value) return;
+    if (!accessToken || !value || !saved || saveLock.current) return;
+    saveLock.current = true;
     setIsSaving(true);
     setError(null);
     try {
@@ -98,6 +101,7 @@ export function PlatformFeeSection({ onDirtyChange }: { onDirtyChange: (dirty: b
       setError(message);
       appToast.error({ title: message });
     } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
@@ -105,6 +109,7 @@ export function PlatformFeeSection({ onDirtyChange }: { onDirtyChange: (dirty: b
   if (!value) {
     return <SectionCard title={t("platformFee.title")}>
       <p className="text-sm text-muted-foreground">{error ?? t("platformFee.loading")}</p>
+    {error && <Button variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Thử lại</Button>}
     </SectionCard>;
   }
 

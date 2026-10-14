@@ -819,6 +819,66 @@ export type ApiInvestorExitRequest = {
   failureCode: string | null;
 };
 
+export type ApiInvestorSettlementPreview = {
+  actualDisbursementAt: string | null;
+  originalMaturityAt: string | null;
+  requestCutoffAt: string | null;
+  elapsedTermPercent: number | null;
+  remainingCreateWindowPercent: number | null;
+  canCreateRequest: boolean;
+  reasonCode: string | null;
+  ineligibleReason: string | null;
+  loanId: string;
+  investmentId: string;
+  status: string;
+  outstandingPrincipal: number;
+  normalInterest: number;
+  accruedInterest: number;
+  overduePrincipalInterest: number;
+  lateInterestOnUnpaidInterest: number;
+  overdueObligations: number;
+  otherLegitimateCharges: number;
+  estimatedSettlementAmount: number;
+  earlySettlementFee: 0;
+  borrowerPlatformFee: 0;
+  investorPlatformFeeTotal: number;
+  investorPlatformFeeAllocations: Array<{ investorId: string; amount: number }>;
+  myPlatformFee: number;
+  currentInvestorCount: number;
+  voteRequired: boolean;
+  expiryHours: number;
+  futureInterestWarning: string;
+};
+
+export type ApiInvestorSettlementRequest = {
+  id: string;
+  loanId: string;
+  borrowerId: string;
+  initiatorInvestorId: string;
+  initiatingInvestmentId: string;
+  settlementInitiator: 'INVESTOR_REQUEST';
+  status: string;
+  expiresAt: string;
+  ownershipSnapshot: Array<{ investmentId: string; investorId: string; status: string; outstandingOwnershipCents: string }>;
+  voters: Array<{ investorId: string; decision: string; votedAt: string | null; outstandingOwnershipCents: string; votingPowerPercent: number; investmentIds: string[] }>;
+  timeWindowSnapshot?: Record<string, any> | null;
+  votingSummary?: { approvedOutstandingOwnershipCents: string; totalOutstandingOwnershipCents: string; approvedVotingPowerPercent: number };
+  platformFeeTotal: number;
+  platformFeeAllocations: Array<{ investorId: string; amount: number; status: string; idempotencyKey?: string; movementId?: string | null }>;
+  previewSnapshot?: Record<string, any> | null;
+  quoteSnapshot?: Record<string, any> | null;
+  quoteToken?: string;
+  borrowerDecision?: Record<string, any> | null;
+  agreementEvidence?: Array<Record<string, any>>;
+  paymentId?: string | null;
+  myVote?: string | null;
+  myPlatformFee?: number;
+  failureCode?: string | null;
+  failureMessageSafe?: string | null;
+  completedAt?: string | null;
+  createdAt?: string;
+};
+
 export type ApiInvestmentTransfer = {
   id: string;
   exitRequestId: string;
@@ -1220,6 +1280,13 @@ export const financeApi = {
   startSmartCaAuthorization: () => request<ApiSmartCaAuthorization>('/api/v1/borrower/smart-ca/authorization', {
     method: 'POST',
   }),
+  checkSmartCaCertificate: (loanId: string, citizenId: string) => request<{
+    available: boolean;
+    signingReadiness: string;
+    blocker: string;
+  }>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/certificate`, {
+    method: 'POST', body: JSON.stringify({ citizenId }),
+  }),
   disconnectSmartCa: () => request<ApiSmartCaConnection>('/api/v1/borrower/smart-ca/connection', {
     method: 'DELETE',
   }),
@@ -1305,6 +1372,37 @@ export const financeApi = {
     return request<ApiPaginatedInvestments>(`/api/v1/investor/investments?${search.toString()}`);
   },
   investmentSummary: () => request<ApiInvestmentSummary>('/api/v1/investor/investments/summary'),
+  investorSettlementPreview: (investmentId: string) => request<ApiInvestorSettlementPreview>(
+    `/api/v1/investor/investments/${encodeURIComponent(investmentId)}/settlement-request-preview`,
+  ),
+  createInvestorSettlementRequest: (investmentId: string, input: { transactionPin: string; smartOtp: string }) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/investor/investments/${encodeURIComponent(investmentId)}/settlement-requests`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  investorSettlementRequests: () => request<ApiInvestorSettlementRequest[]>('/api/v1/investor/settlement-requests'),
+  investorSettlementRequest: (requestId: string) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/investor/settlement-requests/${encodeURIComponent(requestId)}`,
+  ),
+  voteInvestorSettlement: (requestId: string, input: { decision: 'APPROVE' | 'REJECT'; transactionPin: string; smartOtp: string }) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/investor/settlement-requests/${encodeURIComponent(requestId)}/vote`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  cancelInvestorSettlement: (requestId: string) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/investor/settlement-requests/${encodeURIComponent(requestId)}/cancel`,
+    { method: 'POST' },
+  ),
+  borrowerInvestorSettlementRequests: () => request<ApiInvestorSettlementRequest[]>('/api/v1/borrower/settlement-requests'),
+  borrowerInvestorSettlementRequest: (requestId: string) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/borrower/settlement-requests/${encodeURIComponent(requestId)}`,
+  ),
+  acceptInvestorSettlement: (requestId: string, input: { quoteId: string; quoteToken: string; transactionPin: string; smartOtp: string }) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/borrower/settlement-requests/${encodeURIComponent(requestId)}/accept`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  rejectInvestorSettlement: (requestId: string, input: { transactionPin: string; smartOtp: string }) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/borrower/settlement-requests/${encodeURIComponent(requestId)}/reject`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
   investmentExitPreview: (investmentId: string) => request<{
     accruedInterestHandling: 'WAIVED_TO_BUYER';
     annualInterestRate: string | null;

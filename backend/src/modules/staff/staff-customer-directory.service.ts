@@ -3,10 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
-import {
-  P2P_CREDIT_BANDS,
-  getMaxLoanAmountForCreditScore,
-} from '@modules/credit-score/policies/credit-score.policy';
+import { CreditScoreService } from '@modules/credit-score/credit-score.service';
+import type { P2pCreditBand } from '@modules/credit-score/policies/credit-score.policy';
+import { BorrowingCapacityService } from '@modules/loan/borrowing-capacity.service';
 import { User } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile } from '@modules/borrower/schemas/borrower-profile.schema';
 import { InvestorProfile } from '@modules/investor/schemas/investor-profile.schema';
@@ -17,6 +16,7 @@ import { PRIMARY_COMMITTED_FILTER, PRIMARY_VOLUME_CONDITION } from '@modules/inv
 import { FineractClientMapping } from '@modules/fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '@modules/fineract/schemas/savings-account.schema';
 import type { StaffCustomerDirectoryQueryDto } from './dto/staff-customer-directory.dto';
+import { maskContact } from './expansion/expansion.rules';
 
 const ACTIVE_LOAN_STATUSES = [
   'FUNDING',
@@ -53,6 +53,8 @@ function escapeRegex(value: string): string {
 @Injectable()
 export class StaffCustomerDirectoryService {
   constructor(
+    private readonly creditScoreService: CreditScoreService,
+    private readonly capacityService: BorrowingCapacityService,
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(BorrowerProfile.name)
     private readonly borrowerProfiles: Model<BorrowerProfile>,
@@ -91,6 +93,7 @@ export class StaffCustomerDirectoryService {
     kind: CustomerKind,
     query: StaffCustomerDirectoryQueryDto,
   ) {
+    const bands = kind === 'borrower' ? await this.creditScoreService.getActiveBands() : [];
     const page = Math.max(1, Number(query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 7)));
     const profileCollection =
@@ -131,7 +134,7 @@ export class StaffCustomerDirectoryService {
       pipeline.push({ $match: { resolvedEkycStatus: query.ekycStatus } });
     }
     if (kind === 'borrower' && query.creditRating) {
-      const band = P2P_CREDIT_BANDS.find(
+      const band = bands.find(
         (item) => item.rating === query.creditRating,
       );
       if (band) {
@@ -296,7 +299,7 @@ export class StaffCustomerDirectoryService {
       (facet.total as Array<{ value?: number }>)[0]?.value ?? 0,
     );
     const items = (facet.items as Record<string, unknown>[]).map((item) =>
-      this.mapListItem(kind, item),
+      this.mapListItem(kind, item, bands),
     );
     return {
       items,
@@ -307,10 +310,10 @@ export class StaffCustomerDirectoryService {
     };
   }
 
-  private mapListItem(kind: CustomerKind, item: Record<string, unknown>) {
+  private mapListItem(kind: CustomerKind, item: Record<string, unknown>, bands: readonly P2pCreditBand[]) {
     if (kind === 'borrower') {
       const creditScore = toNumber(item.creditScore);
-      const band = P2P_CREDIT_BANDS.find(
+      const band = bands.find(
         (candidate) =>
           creditScore != null &&
           creditScore >= candidate.minimumScore &&
@@ -319,12 +322,12 @@ export class StaffCustomerDirectoryService {
       return {
         id: String(item.id),
         fullName: String(item.fullName ?? ''),
-        phoneNumber: (item.phoneNumber as string | null) ?? null,
-        email: (item.email as string | null) ?? null,
+        phoneNumber: maskContact(item.phoneNumber),
+        email: maskContact(item.email),
         ekycStatus: String(item.ekycStatus ?? 'NOT_STARTED'),
         creditScore,
         creditRating: band?.rating ?? null,
-        creditLimit: getMaxLoanAmountForCreditScore(creditScore),
+        creditLimit: band?.maxLoanAmount ?? null,
         debtGroup: toNumber(item.debtGroup),
         loanCount: Number(item.loanCount ?? 0),
         activeLoanCount: Number(item.activeLoanCount ?? 0),
@@ -338,8 +341,8 @@ export class StaffCustomerDirectoryService {
     return {
       id: String(item.id),
       fullName: String(item.fullName ?? ''),
-      phoneNumber: (item.phoneNumber as string | null) ?? null,
-      email: (item.email as string | null) ?? null,
+      phoneNumber: maskContact(item.phoneNumber),
+      email: maskContact(item.email),
       ekycStatus: String(item.ekycStatus ?? 'NOT_STARTED'),
       investmentCount: Number(item.investmentCount ?? 0),
       activeInvestmentCount: Number(item.activeInvestmentCount ?? 0),
@@ -470,6 +473,8 @@ export class StaffCustomerDirectoryService {
       .lean()
       .exec();
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND);
+    user.phoneNumber = maskContact(user.phoneNumber) ?? '';
+    user.email = maskContact(user.email);
 
     const [profile, ekyc, fineractClient, savingsAccounts] = await Promise.all([
       kind === 'borrower'
@@ -545,13 +550,12 @@ export class StaffCustomerDirectoryService {
           ])
           .exec(),
       ]);
-      const score = toNumber(borrowerProfile?.creditScore);
-      const band = P2P_CREDIT_BANDS.find(
-        (candidate) =>
-          score != null &&
-          score >= candidate.minimumScore &&
-          score <= candidate.maximumScore,
-      );
+      const creditProfile = await this.creditScoreService.getCreditProfile(userId);
+      // Operational capacity reads reconcile reservations and persist core balances.
+      // Directory GET must not trigger those writes; no authoritative read snapshot exists.
+      const capacity = null;
+      const score = creditProfile.score;
+      const band = creditProfile.band;
       return {
         user,
         profile: borrowerProfile
@@ -565,10 +569,11 @@ export class StaffCustomerDirectoryService {
         credit: {
           score,
           rating: band?.rating ?? null,
-          creditLimit: getMaxLoanAmountForCreditScore(score),
+          creditLimit: band?.maxLoanAmount ?? null,
           debtGroup: borrowerProfile?.debtGroup ?? null,
           updatedAt: borrowerProfile?.creditScoreUpdatedAt ?? null,
         },
+        capacity,
         loanSummary: {
           totalCount: Number(loanSummary[0]?.totalCount ?? 0),
           activeCount: Number(loanSummary[0]?.activeCount ?? 0),

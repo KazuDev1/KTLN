@@ -18,10 +18,10 @@ const read = (locale, name) =>
       "utf8",
     ),
   );
-test("admin settings distinguish overdue interest and internal default in both languages", () => {
+test("admin settings distinguish penalty charges and internal default in both languages", () => {
   for (const locale of ["vi", "en"]) {
     const { overdue, funding } = read(locale, "settings");
-    assert(!/phí phạt|penalty fee/i.test(JSON.stringify(overdue)));
+    assert.match(JSON.stringify(overdue), /phí phạt|penalty/i);
     assert.match(
       overdue.defaultAfterHelp,
       /chính sách hệ thống|internal system policy/,
@@ -40,7 +40,7 @@ test("payment components have distinct labels and historical aggregates are uncl
     assert.match(b.penalty, /chưa phân loại|Unclassified/);
     assert.match(
       b.earlySettlementFee,
-      /Phí trả nợ trước hạn|Early Settlement Fee/,
+      /Phí tất toán sớm|Early Settlement Fee/,
     );
   }
 });

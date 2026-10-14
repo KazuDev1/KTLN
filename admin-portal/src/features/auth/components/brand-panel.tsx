@@ -75,6 +75,7 @@ export function BrandPanel() {
             </div>
 
             <FinanceHeroIllustration />
+            <p className="text-xs text-slate-400">{tAuth("illustrationHint")}</p>
 
             <div className="grid w-full items-stretch grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {features.map((feature) => (
@@ -153,7 +154,7 @@ function FinanceHeroIllustration() {
           <span className="text-xs lg:text-[13px] text-slate-400">{tAuth("loanVolume")}</span>
           <WalletCards className="h-4.5 w-4.5 text-primary" />
         </div>
-        <p className="mt-3 text-2xl lg:text-3xl font-semibold text-white">$8.4M</p>
+        <p className="mt-3 text-2xl lg:text-3xl font-semibold text-white">—</p>
         <div className="mt-3 h-1.5 rounded-full bg-white/10">
           <div className="h-1.5 w-2/3 rounded-full bg-primary/80 shadow-[0_0_22px_rgba(167,139,250,0.55)]" />
         </div>
@@ -165,7 +166,7 @@ function FinanceHeroIllustration() {
           {tAuth("riskShield")}
         </div>
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[var(--radius-lg)] border border-primary/25 bg-primary/10 shadow-[inset_0_1px_20px_rgba(255,255,255,0.08),0_14px_42px_rgba(124,58,237,0.18)] lg:h-18 lg:w-18">
-          <span className="text-xl lg:text-2xl font-semibold text-white">92</span>
+          <span className="text-xl lg:text-2xl font-semibold text-white">—</span>
         </div>
       </div>
 

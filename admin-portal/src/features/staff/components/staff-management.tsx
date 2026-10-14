@@ -1,4 +1,5 @@
 "use client";
+import { formatDate } from "@/lib/business-format";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
@@ -40,13 +41,7 @@ const initialForm = {
 
 const PAGE_SIZE = 10;
 
-function formatDate(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(value),
-      )
-    : "—";
-}
+
 
 export function StaffManagement() {
   const t = useTranslations("staff");

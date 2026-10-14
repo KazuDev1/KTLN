@@ -35,6 +35,8 @@
     "reset": "Reset"
   },
   "status": {
+    "DUE": "Due today",
+    "UPCOMING": "Upcoming",
     "PENDING_SIGNATURE": "Waiting for borrower signature",
     "FUNDING": "Funding",
     "FUNDED": "Awaiting disbursement",
@@ -111,7 +113,7 @@
     "borrowerSavingsAccountExists": "Borrower savings account ready",
     "readyForDisbursement": "Ready for disbursement",
     "manualApprovalRequired": "This loan is above the automatic threshold and requires staff approval.",
-    "disbursementAwaitingGuards": "The disbursement button appears when the loan is FUNDED and all six safety gates pass.",
+    "disbursementAwaitingGuards": "The loan disburses automatically once all guards pass. Review guard and failure details above.",
     "autoApproved": "Automatically approved for disbursement",
     "disbursementProcessing": "Disbursement is processing.",
     "disbursementCompleted": "Disbursement completed.",

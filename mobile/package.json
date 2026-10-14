@@ -57,7 +57,9 @@
   },
   "scripts": {
     "test:early-settlement": "node --experimental-strip-types --test scripts/early-settlement.test.mjs",
+    "test:investor-settlement": "node --experimental-strip-types --test scripts/investor-settlement.test.mjs",
     "test:investor-exit": "node --experimental-strip-types --test scripts/investor-exit.test.mjs",
+    "test:transaction-auth": "node --experimental-strip-types --test scripts/transaction-auth-modal.test.mjs",
     "start": "expo start --go",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",

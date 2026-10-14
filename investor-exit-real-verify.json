@@ -1,0 +1,3207 @@
+{
+  "testData": {
+    "sellerId": "usr_01m1v61h0q8sc64zz3h69e145q",
+    "buyerId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+    "buyerAccountId": "6",
+    "buyerBalance": 30000000,
+    "buyerEkyc": "LOCAL_DEVELOPMENT_SEED"
+  },
+  "baselines": {
+    "DEMO-NORMAL": {
+      "buyer": 30000000,
+      "seller": 25000000,
+      "custody": 98653333,
+      "providerLoan": {
+        "id": 29,
+        "summary": {
+          "currency": {
+            "code": "VND",
+            "name": "Vietnamese Dong",
+            "decimalPlaces": 0,
+            "inMultiplesOf": 1,
+            "nameCode": "currency.VND",
+            "displayLabel": "Vietnamese Dong [VND]"
+          },
+          "totalPrincipal": 10000000,
+          "totalCapitalizedIncome": 0,
+          "totalCapitalizedIncomeAdjustment": 0,
+          "principalDisbursed": 10000000,
+          "principalAdjustments": 0,
+          "principalPaid": 0,
+          "principalWrittenOff": 0,
+          "principalOutstanding": 10000000,
+          "principalOverdue": 0,
+          "interestCharged": 797053,
+          "interestPaid": 0,
+          "interestWaived": 0,
+          "interestWrittenOff": 0,
+          "interestOutstanding": 797053,
+          "interestOverdue": 0,
+          "feeChargesCharged": 0,
+          "feeAdjustments": 0,
+          "feeChargesDueAtDisbursementCharged": 0,
+          "feeChargesPaid": 0,
+          "feeChargesWaived": 0,
+          "feeChargesWrittenOff": 0,
+          "feeChargesOutstanding": 0,
+          "feeChargesOverdue": 0,
+          "penaltyChargesCharged": 0,
+          "penaltyAdjustments": 0,
+          "penaltyChargesPaid": 0,
+          "penaltyChargesWaived": 0,
+          "penaltyChargesWrittenOff": 0,
+          "penaltyChargesOutstanding": 0,
+          "penaltyChargesOverdue": 0,
+          "totalExpectedRepayment": 10797053,
+          "totalRepayment": 0,
+          "totalExpectedCostOfLoan": 797053,
+          "totalCostOfLoan": 0,
+          "totalWaived": 0,
+          "totalWrittenOff": 0,
+          "totalOutstanding": 10797053,
+          "totalOverdue": 0,
+          "totalRecovered": 0,
+          "totalMerchantRefund": 0,
+          "totalMerchantRefundReversed": 0,
+          "totalPayoutRefund": 0,
+          "totalPayoutRefundReversed": 0,
+          "totalGoodwillCredit": 0,
+          "totalGoodwillCreditReversed": 0,
+          "totalChargeAdjustment": 0,
+          "totalChargeAdjustmentReversed": 0,
+          "totalChargeback": 0,
+          "totalCreditBalanceRefund": 0,
+          "totalCreditBalanceRefundReversed": 0,
+          "totalRepaymentTransaction": 0,
+          "totalRepaymentTransactionReversed": 0,
+          "totalInterestPaymentWaiver": 0,
+          "totalInterestRefund": 0,
+          "totalUnpaidPayableDueInterest": 0,
+          "totalUnpaidPayableNotDueInterest": 28000
+        },
+        "repaymentSchedule": {
+          "currency": {
+            "code": "VND",
+            "name": "Vietnamese Dong",
+            "decimalPlaces": 0,
+            "inMultiplesOf": 1,
+            "nameCode": "currency.VND",
+            "displayLabel": "Vietnamese Dong [VND]"
+          },
+          "loanTermInDays": 365,
+          "totalPrincipalDisbursed": 10000000,
+          "totalPrincipalExpected": 10000000,
+          "totalPrincipalPaid": 0,
+          "totalInterestCharged": 797053,
+          "totalFeeChargesCharged": 0,
+          "totalPenaltyChargesCharged": 0,
+          "totalWaived": 0,
+          "totalWrittenOff": 0,
+          "totalRepaymentExpected": 10797053,
+          "totalRepayment": 0,
+          "totalPaidInAdvance": 0,
+          "totalPaidLate": 0,
+          "totalOutstanding": 10797053,
+          "totalCredits": 0,
+          "periods": [
+            {
+              "dueDate": [
+                2026,
+                9,
+                26
+              ],
+              "principalDisbursed": 10000000,
+              "principalLoanBalanceOutstanding": 10000000,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "totalOriginalDueForPeriod": 0,
+              "totalDueForPeriod": 0,
+              "totalPaidForPeriod": 0,
+              "totalActualCostOfLoanForPeriod": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 1,
+              "fromDate": [
+                2026,
+                9,
+                26
+              ],
+              "dueDate": [
+                2026,
+                10,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 30,
+              "principalOriginalDue": 779754,
+              "principalDue": 779754,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 779754,
+              "principalLoanBalanceOutstanding": 9220246,
+              "interestOriginalDue": 120000,
+              "interestDue": 120000,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 120000,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 120000,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 2,
+              "fromDate": [
+                2026,
+                10,
+                26
+              ],
+              "dueDate": [
+                2026,
+                11,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 789111,
+              "principalDue": 789111,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 789111,
+              "principalLoanBalanceOutstanding": 8431135,
+              "interestOriginalDue": 110643,
+              "interestDue": 110643,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 110643,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 110643,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 3,
+              "fromDate": [
+                2026,
+                11,
+                26
+              ],
+              "dueDate": [
+                2026,
+                12,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 30,
+              "principalOriginalDue": 798580,
+              "principalDue": 798580,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 798580,
+              "principalLoanBalanceOutstanding": 7632555,
+              "interestOriginalDue": 101174,
+              "interestDue": 101174,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 101174,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 101174,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 4,
+              "fromDate": [
+                2026,
+                12,
+                26
+              ],
+              "dueDate": [
+                2027,
+                1,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 808163,
+              "principalDue": 808163,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 808163,
+              "principalLoanBalanceOutstanding": 6824392,
+              "interestOriginalDue": 91591,
+              "interestDue": 91591,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 91591,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 91591,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 5,
+              "fromDate": [
+                2027,
+                1,
+                26
+              ],
+              "dueDate": [
+                2027,
+                2,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 817861,
+              "principalDue": 817861,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 817861,
+              "principalLoanBalanceOutstanding": 6006531,
+              "interestOriginalDue": 81893,
+              "interestDue": 81893,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 81893,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 81893,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 6,
+              "fromDate": [
+                2027,
+                2,
+                26
+              ],
+              "dueDate": [
+                2027,
+                3,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 28,
+              "principalOriginalDue": 827676,
+              "principalDue": 827676,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 827676,
+              "principalLoanBalanceOutstanding": 5178855,
+              "interestOriginalDue": 72078,
+              "interestDue": 72078,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 72078,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 72078,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 7,
+              "fromDate": [
+                2027,
+                3,
+                26
+              ],
+              "dueDate": [
+                2027,
+                4,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 837608,
+              "principalDue": 837608,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 837608,
+              "principalLoanBalanceOutstanding": 4341247,
+              "interestOriginalDue": 62146,
+              "interestDue": 62146,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 62146,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 62146,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 8,
+              "fromDate": [
+                2027,
+                4,
+                26
+              ],
+              "dueDate": [
+                2027,
+                5,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 30,
+              "principalOriginalDue": 847659,
+              "principalDue": 847659,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 847659,
+              "principalLoanBalanceOutstanding": 3493588,
+              "interestOriginalDue": 52095,
+              "interestDue": 52095,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 52095,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 52095,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 9,
+              "fromDate": [
+                2027,
+                5,
+                26
+              ],
+              "dueDate": [
+                2027,
+                6,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 857831,
+              "principalDue": 857831,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 857831,
+              "principalLoanBalanceOutstanding": 2635757,
+              "interestOriginalDue": 41923,
+              "interestDue": 41923,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 41923,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 41923,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 10,
+              "fromDate": [
+                2027,
+                6,
+                26
+              ],
+              "dueDate": [
+                2027,
+                7,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 30,
+              "principalOriginalDue": 868125,
+              "principalDue": 868125,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 868125,
+              "principalLoanBalanceOutstanding": 1767632,
+              "interestOriginalDue": 31629,
+              "interestDue": 31629,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 31629,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 31629,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 11,
+              "fromDate": [
+                2027,
+                7,
+                26
+              ],
+              "dueDate": [
+                2027,
+                8,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 878542,
+              "principalDue": 878542,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 878542,
+              "principalLoanBalanceOutstanding": 889090,
+              "interestOriginalDue": 21212,
+              "interestDue": 21212,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 21212,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 21212,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 12,
+              "fromDate": [
+                2027,
+                8,
+                26
+              ],
+              "dueDate": [
+                2027,
+                9,
+                26
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 889090,
+              "principalDue": 889090,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 889090,
+              "principalLoanBalanceOutstanding": 0,
+              "interestOriginalDue": 10669,
+              "interestDue": 10669,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 10669,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899759,
+              "totalDueForPeriod": 899759,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899759,
+              "totalActualCostOfLoanForPeriod": 10669,
+              "totalInstallmentAmountForPeriod": 899759,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            }
+          ]
+        },
+        "transactions": [
+          {
+            "id": 169,
+            "loanId": 29,
+            "externalLoanId": "p2p-demo-monthly-v4-actual-balance-loan_26ypswqrwk3z1s0b51jf5qwhbh-28fc15c5688a91a7aa37",
+            "officeId": 1,
+            "officeName": "Head Office",
+            "type": {
+              "id": 1,
+              "code": "loanTransactionType.disbursement",
+              "value": "Disbursement",
+              "disbursement": true,
+              "repaymentAtDisbursement": false,
+              "repayment": false,
+              "merchantIssuedRefund": false,
+              "payoutRefund": false,
+              "goodwillCredit": false,
+              "interestPaymentWaiver": false,
+              "chargeRefund": false,
+              "contra": false,
+              "waiveInterest": false,
+              "waiveCharges": false,
+              "accrual": false,
+              "writeOff": false,
+              "recoveryRepayment": false,
+              "initiateTransfer": false,
+              "approveTransfer": false,
+              "withdrawTransfer": false,
+              "rejectTransfer": false,
+              "chargePayment": false,
+              "refund": false,
+              "refundForActiveLoans": false,
+              "creditBalanceRefund": false,
+              "chargeAdjustment": false,
+              "chargeback": false,
+              "chargeoff": false,
+              "downPayment": false,
+              "reAge": false,
+              "reAmortize": false,
+              "accrualActivity": false,
+              "interestRefund": false,
+              "accrualAdjustment": false,
+              "capitalizedIncome": false,
+              "capitalizedIncomeAmortization": false,
+              "capitalizedIncomeAdjustment": false,
+              "capitalizedIncomeAmortizationAdjustment": false,
+              "contractTermination": false,
+              "buyDownFee": false,
+              "buyDownFeeAdjustment": false,
+              "buyDownFeeAmortization": false,
+              "buyDownFeeAmortizationAdjustment": false
+            },
+            "date": [
+              2026,
+              9,
+              26
+            ],
+            "currency": {
+              "code": "VND",
+              "name": "Vietnamese Dong",
+              "decimalPlaces": 0,
+              "inMultiplesOf": 1,
+              "nameCode": "currency.VND",
+              "displayLabel": "Vietnamese Dong [VND]"
+            },
+            "amount": 10000000,
+            "netDisbursalAmount": 10000000,
+            "principalPortion": 0,
+            "interestPortion": 0,
+            "feeChargesPortion": 0,
+            "penaltyChargesPortion": 0,
+            "overpaymentPortion": 0,
+            "unrecognizedIncomePortion": 0,
+            "externalId": "loan-disbursement:monthly-v4-actual-balance:loan_26ypswqrwk3z1s0b51jf5qwhbh:28fc15c5688a91a7aa37",
+            "outstandingLoanBalance": 10000000,
+            "submittedOnDate": [
+              2026,
+              9,
+              30
+            ],
+            "manuallyReversed": false,
+            "loanChargePaidByList": [],
+            "transactionRelations": []
+          },
+          {
+            "id": 170,
+            "loanId": 29,
+            "externalLoanId": "p2p-demo-monthly-v4-actual-balance-loan_26ypswqrwk3z1s0b51jf5qwhbh-28fc15c5688a91a7aa37",
+            "officeId": 1,
+            "officeName": "Head Office",
+            "type": {
+              "id": 10,
+              "code": "loanTransactionType.accrual",
+              "value": "Accrual",
+              "disbursement": false,
+              "repaymentAtDisbursement": false,
+              "repayment": false,
+              "merchantIssuedRefund": false,
+              "payoutRefund": false,
+              "goodwillCredit": false,
+              "interestPaymentWaiver": false,
+              "chargeRefund": false,
+              "contra": false,
+              "waiveInterest": false,
+              "waiveCharges": false,
+              "accrual": true,
+              "writeOff": false,
+              "recoveryRepayment": false,
+              "initiateTransfer": false,
+              "approveTransfer": false,
+              "withdrawTransfer": false,
+              "rejectTransfer": false,
+              "chargePayment": false,
+              "refund": false,
+              "refundForActiveLoans": false,
+              "creditBalanceRefund": false,
+              "chargeAdjustment": false,
+              "chargeback": false,
+              "chargeoff": false,
+              "downPayment": false,
+              "reAge": false,
+              "reAmortize": false,
+              "accrualActivity": false,
+              "interestRefund": false,
+              "accrualAdjustment": false,
+              "capitalizedIncome": false,
+              "capitalizedIncomeAmortization": false,
+              "capitalizedIncomeAdjustment": false,
+              "capitalizedIncomeAmortizationAdjustment": false,
+              "contractTermination": false,
+              "buyDownFee": false,
+              "buyDownFeeAdjustment": false,
+              "buyDownFeeAmortization": false,
+              "buyDownFeeAmortizationAdjustment": false
+            },
+            "date": [
+              2026,
+              9,
+              26
+            ],
+            "currency": {
+              "code": "VND",
+              "name": "Vietnamese Dong",
+              "decimalPlaces": 0,
+              "inMultiplesOf": 1,
+              "nameCode": "currency.VND",
+              "displayLabel": "Vietnamese Dong [VND]"
+            },
+            "amount": 797053,
+            "netDisbursalAmount": 10000000,
+            "principalPortion": 0,
+            "interestPortion": 797053,
+            "feeChargesPortion": 0,
+            "penaltyChargesPortion": 0,
+            "overpaymentPortion": 0,
+            "unrecognizedIncomePortion": 0,
+            "outstandingLoanBalance": 0,
+            "submittedOnDate": [
+              2026,
+              9,
+              30
+            ],
+            "manuallyReversed": false,
+            "loanChargePaidByList": [],
+            "transactionRelations": []
+          }
+        ],
+        "annualInterestRate": 14.4,
+        "timeline": {
+          "submittedOnDate": [
+            2026,
+            9,
+            26
+          ],
+          "submittedByUsername": "mifos",
+          "submittedByFirstname": "App",
+          "submittedByLastname": "Administrator",
+          "approvedOnDate": [
+            2026,
+            9,
+            26
+          ],
+          "approvedByUsername": "mifos",
+          "approvedByFirstname": "App",
+          "approvedByLastname": "Administrator",
+          "expectedDisbursementDate": [
+            2026,
+            9,
+            26
+          ],
+          "actualDisbursementDate": [
+            2026,
+            9,
+            26
+          ],
+          "disbursedByUsername": "mifos",
+          "disbursedByFirstname": "App",
+          "disbursedByLastname": "Administrator",
+          "actualMaturityDate": [
+            2027,
+            9,
+            26
+          ],
+          "expectedMaturityDate": [
+            2027,
+            9,
+            26
+          ]
+        }
+      },
+      "investment": {
+        "id": "investment_demo_loan_26ypswqrwk3z1s0b51jf5qwhbh",
+        "investorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+        "loanId": "loan_26ypswqrwk3z1s0b51jf5qwhbh",
+        "status": "ACTIVE",
+        "amount": {
+          "$numberDecimal": "10000000.00"
+        },
+        "principalReturned": {
+          "$numberDecimal": "0.00"
+        },
+        "interestReceived": {
+          "$numberDecimal": "0.00"
+        },
+        "refundedAmount": {
+          "$numberDecimal": "0.00"
+        },
+        "autoInvestConfigId": null,
+        "sourceSavingsAccountId": "3"
+      },
+      "loan": {
+        "id": "loan_26ypswqrwk3z1s0b51jf5qwhbh",
+        "referenceCode": "LN-260929-ACTVEX",
+        "borrowerId": "usr_01m1v61gvt6bgy54a50n3hx7z4",
+        "status": "ACTIVE",
+        "amount": {
+          "$numberDecimal": "10000000.00"
+        },
+        "outstandingPrincipal": {
+          "$numberDecimal": "10000000.00"
+        },
+        "fundedAmount": {
+          "$numberDecimal": "10000000.00"
+        },
+        "annualInterestRate": {
+          "$numberDecimal": "14.4000"
+        },
+        "termMonths": 12,
+        "actualDisbursementDate": "2026-09-26T00:00:00.000Z",
+        "expectedDisbursementDate": "2026-09-26T00:00:00.000Z",
+        "fineractLoanId": "29"
+      }
+    },
+    "DEMO-EARLY-PAYOFF-3D": {
+      "buyer": 20899754,
+      "seller": 35000000,
+      "custody": 98653333,
+      "providerLoan": {
+        "id": 31,
+        "summary": {
+          "currency": {
+            "code": "VND",
+            "name": "Vietnamese Dong",
+            "decimalPlaces": 0,
+            "inMultiplesOf": 1,
+            "nameCode": "currency.VND",
+            "displayLabel": "Vietnamese Dong [VND]"
+          },
+          "totalPrincipal": 10000000,
+          "totalCapitalizedIncome": 0,
+          "totalCapitalizedIncomeAdjustment": 0,
+          "principalDisbursed": 10000000,
+          "principalAdjustments": 0,
+          "principalPaid": 0,
+          "principalWrittenOff": 0,
+          "principalOutstanding": 10000000,
+          "principalOverdue": 0,
+          "interestCharged": 797053,
+          "interestPaid": 0,
+          "interestWaived": 0,
+          "interestWrittenOff": 0,
+          "interestOutstanding": 797053,
+          "interestOverdue": 0,
+          "feeChargesCharged": 0,
+          "feeAdjustments": 0,
+          "feeChargesDueAtDisbursementCharged": 0,
+          "feeChargesPaid": 0,
+          "feeChargesWaived": 0,
+          "feeChargesWrittenOff": 0,
+          "feeChargesOutstanding": 0,
+          "feeChargesOverdue": 0,
+          "penaltyChargesCharged": 0,
+          "penaltyAdjustments": 0,
+          "penaltyChargesPaid": 0,
+          "penaltyChargesWaived": 0,
+          "penaltyChargesWrittenOff": 0,
+          "penaltyChargesOutstanding": 0,
+          "penaltyChargesOverdue": 0,
+          "totalExpectedRepayment": 10797053,
+          "totalRepayment": 0,
+          "totalExpectedCostOfLoan": 797053,
+          "totalCostOfLoan": 0,
+          "totalWaived": 0,
+          "totalWrittenOff": 0,
+          "totalOutstanding": 10797053,
+          "totalOverdue": 0,
+          "totalRecovered": 0,
+          "totalMerchantRefund": 0,
+          "totalMerchantRefundReversed": 0,
+          "totalPayoutRefund": 0,
+          "totalPayoutRefundReversed": 0,
+          "totalGoodwillCredit": 0,
+          "totalGoodwillCreditReversed": 0,
+          "totalChargeAdjustment": 0,
+          "totalChargeAdjustmentReversed": 0,
+          "totalChargeback": 0,
+          "totalCreditBalanceRefund": 0,
+          "totalCreditBalanceRefundReversed": 0,
+          "totalRepaymentTransaction": 0,
+          "totalRepaymentTransactionReversed": 0,
+          "totalInterestPaymentWaiver": 0,
+          "totalInterestRefund": 0,
+          "totalUnpaidPayableDueInterest": 0,
+          "totalUnpaidPayableNotDueInterest": 52000
+        },
+        "repaymentSchedule": {
+          "currency": {
+            "code": "VND",
+            "name": "Vietnamese Dong",
+            "decimalPlaces": 0,
+            "inMultiplesOf": 1,
+            "nameCode": "currency.VND",
+            "displayLabel": "Vietnamese Dong [VND]"
+          },
+          "loanTermInDays": 365,
+          "totalPrincipalDisbursed": 10000000,
+          "totalPrincipalExpected": 10000000,
+          "totalPrincipalPaid": 0,
+          "totalInterestCharged": 797053,
+          "totalFeeChargesCharged": 0,
+          "totalPenaltyChargesCharged": 0,
+          "totalWaived": 0,
+          "totalWrittenOff": 0,
+          "totalRepaymentExpected": 10797053,
+          "totalRepayment": 0,
+          "totalPaidInAdvance": 0,
+          "totalPaidLate": 0,
+          "totalOutstanding": 10797053,
+          "totalCredits": 0,
+          "periods": [
+            {
+              "dueDate": [
+                2026,
+                9,
+                20
+              ],
+              "principalDisbursed": 10000000,
+              "principalLoanBalanceOutstanding": 10000000,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "totalOriginalDueForPeriod": 0,
+              "totalDueForPeriod": 0,
+              "totalPaidForPeriod": 0,
+              "totalActualCostOfLoanForPeriod": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 1,
+              "fromDate": [
+                2026,
+                9,
+                20
+              ],
+              "dueDate": [
+                2026,
+                10,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 30,
+              "principalOriginalDue": 779754,
+              "principalDue": 779754,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 779754,
+              "principalLoanBalanceOutstanding": 9220246,
+              "interestOriginalDue": 120000,
+              "interestDue": 120000,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 120000,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 120000,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 2,
+              "fromDate": [
+                2026,
+                10,
+                20
+              ],
+              "dueDate": [
+                2026,
+                11,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 789111,
+              "principalDue": 789111,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 789111,
+              "principalLoanBalanceOutstanding": 8431135,
+              "interestOriginalDue": 110643,
+              "interestDue": 110643,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 110643,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 110643,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 3,
+              "fromDate": [
+                2026,
+                11,
+                20
+              ],
+              "dueDate": [
+                2026,
+                12,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 30,
+              "principalOriginalDue": 798580,
+              "principalDue": 798580,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 798580,
+              "principalLoanBalanceOutstanding": 7632555,
+              "interestOriginalDue": 101174,
+              "interestDue": 101174,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 101174,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 101174,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 4,
+              "fromDate": [
+                2026,
+                12,
+                20
+              ],
+              "dueDate": [
+                2027,
+                1,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 808163,
+              "principalDue": 808163,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 808163,
+              "principalLoanBalanceOutstanding": 6824392,
+              "interestOriginalDue": 91591,
+              "interestDue": 91591,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 91591,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 91591,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 5,
+              "fromDate": [
+                2027,
+                1,
+                20
+              ],
+              "dueDate": [
+                2027,
+                2,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 817861,
+              "principalDue": 817861,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 817861,
+              "principalLoanBalanceOutstanding": 6006531,
+              "interestOriginalDue": 81893,
+              "interestDue": 81893,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 81893,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 81893,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 6,
+              "fromDate": [
+                2027,
+                2,
+                20
+              ],
+              "dueDate": [
+                2027,
+                3,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 28,
+              "principalOriginalDue": 827676,
+              "principalDue": 827676,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 827676,
+              "principalLoanBalanceOutstanding": 5178855,
+              "interestOriginalDue": 72078,
+              "interestDue": 72078,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 72078,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 72078,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 7,
+              "fromDate": [
+                2027,
+                3,
+                20
+              ],
+              "dueDate": [
+                2027,
+                4,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 837608,
+              "principalDue": 837608,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 837608,
+              "principalLoanBalanceOutstanding": 4341247,
+              "interestOriginalDue": 62146,
+              "interestDue": 62146,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 62146,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 62146,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 8,
+              "fromDate": [
+                2027,
+                4,
+                20
+              ],
+              "dueDate": [
+                2027,
+                5,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 30,
+              "principalOriginalDue": 847659,
+              "principalDue": 847659,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 847659,
+              "principalLoanBalanceOutstanding": 3493588,
+              "interestOriginalDue": 52095,
+              "interestDue": 52095,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 52095,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 52095,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 9,
+              "fromDate": [
+                2027,
+                5,
+                20
+              ],
+              "dueDate": [
+                2027,
+                6,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 857831,
+              "principalDue": 857831,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 857831,
+              "principalLoanBalanceOutstanding": 2635757,
+              "interestOriginalDue": 41923,
+              "interestDue": 41923,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 41923,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 41923,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 10,
+              "fromDate": [
+                2027,
+                6,
+                20
+              ],
+              "dueDate": [
+                2027,
+                7,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 30,
+              "principalOriginalDue": 868125,
+              "principalDue": 868125,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 868125,
+              "principalLoanBalanceOutstanding": 1767632,
+              "interestOriginalDue": 31629,
+              "interestDue": 31629,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 31629,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 31629,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 11,
+              "fromDate": [
+                2027,
+                7,
+                20
+              ],
+              "dueDate": [
+                2027,
+                8,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 878542,
+              "principalDue": 878542,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 878542,
+              "principalLoanBalanceOutstanding": 889090,
+              "interestOriginalDue": 21212,
+              "interestDue": 21212,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 21212,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899754,
+              "totalDueForPeriod": 899754,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899754,
+              "totalActualCostOfLoanForPeriod": 21212,
+              "totalInstallmentAmountForPeriod": 899754,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            },
+            {
+              "period": 12,
+              "fromDate": [
+                2027,
+                8,
+                20
+              ],
+              "dueDate": [
+                2027,
+                9,
+                20
+              ],
+              "complete": false,
+              "daysInPeriod": 31,
+              "principalOriginalDue": 889090,
+              "principalDue": 889090,
+              "principalPaid": 0,
+              "principalWrittenOff": 0,
+              "principalOutstanding": 889090,
+              "principalLoanBalanceOutstanding": 0,
+              "interestOriginalDue": 10669,
+              "interestDue": 10669,
+              "interestPaid": 0,
+              "interestWaived": 0,
+              "interestWrittenOff": 0,
+              "interestOutstanding": 10669,
+              "feeChargesDue": 0,
+              "feeChargesPaid": 0,
+              "feeChargesWaived": 0,
+              "feeChargesWrittenOff": 0,
+              "feeChargesOutstanding": 0,
+              "penaltyChargesDue": 0,
+              "penaltyChargesPaid": 0,
+              "penaltyChargesWaived": 0,
+              "penaltyChargesWrittenOff": 0,
+              "penaltyChargesOutstanding": 0,
+              "totalOriginalDueForPeriod": 899759,
+              "totalDueForPeriod": 899759,
+              "totalPaidForPeriod": 0,
+              "totalPaidInAdvanceForPeriod": 0,
+              "totalPaidLateForPeriod": 0,
+              "totalWaivedForPeriod": 0,
+              "totalWrittenOffForPeriod": 0,
+              "totalOutstandingForPeriod": 899759,
+              "totalActualCostOfLoanForPeriod": 10669,
+              "totalInstallmentAmountForPeriod": 899759,
+              "totalCredits": 0,
+              "totalAccruedInterest": 0,
+              "downPaymentPeriod": false
+            }
+          ]
+        },
+        "transactions": [
+          {
+            "id": 176,
+            "loanId": 31,
+            "externalLoanId": "p2p-demo-monthly-v4-actual-balance-loan_7ea0e67vys07ggpw6kajctnhdm-0331fabcd95a432237ad",
+            "officeId": 1,
+            "officeName": "Head Office",
+            "type": {
+              "id": 1,
+              "code": "loanTransactionType.disbursement",
+              "value": "Disbursement",
+              "disbursement": true,
+              "repaymentAtDisbursement": false,
+              "repayment": false,
+              "merchantIssuedRefund": false,
+              "payoutRefund": false,
+              "goodwillCredit": false,
+              "interestPaymentWaiver": false,
+              "chargeRefund": false,
+              "contra": false,
+              "waiveInterest": false,
+              "waiveCharges": false,
+              "accrual": false,
+              "writeOff": false,
+              "recoveryRepayment": false,
+              "initiateTransfer": false,
+              "approveTransfer": false,
+              "withdrawTransfer": false,
+              "rejectTransfer": false,
+              "chargePayment": false,
+              "refund": false,
+              "refundForActiveLoans": false,
+              "creditBalanceRefund": false,
+              "chargeAdjustment": false,
+              "chargeback": false,
+              "chargeoff": false,
+              "downPayment": false,
+              "reAge": false,
+              "reAmortize": false,
+              "accrualActivity": false,
+              "interestRefund": false,
+              "accrualAdjustment": false,
+              "capitalizedIncome": false,
+              "capitalizedIncomeAmortization": false,
+              "capitalizedIncomeAdjustment": false,
+              "capitalizedIncomeAmortizationAdjustment": false,
+              "contractTermination": false,
+              "buyDownFee": false,
+              "buyDownFeeAdjustment": false,
+              "buyDownFeeAmortization": false,
+              "buyDownFeeAmortizationAdjustment": false
+            },
+            "date": [
+              2026,
+              9,
+              20
+            ],
+            "currency": {
+              "code": "VND",
+              "name": "Vietnamese Dong",
+              "decimalPlaces": 0,
+              "inMultiplesOf": 1,
+              "nameCode": "currency.VND",
+              "displayLabel": "Vietnamese Dong [VND]"
+            },
+            "amount": 10000000,
+            "netDisbursalAmount": 10000000,
+            "principalPortion": 0,
+            "interestPortion": 0,
+            "feeChargesPortion": 0,
+            "penaltyChargesPortion": 0,
+            "overpaymentPortion": 0,
+            "unrecognizedIncomePortion": 0,
+            "externalId": "loan-disbursement:monthly-v4-actual-balance:loan_7ea0e67vys07ggpw6kajctnhdm:0331fabcd95a432237ad",
+            "outstandingLoanBalance": 10000000,
+            "submittedOnDate": [
+              2026,
+              9,
+              30
+            ],
+            "manuallyReversed": false,
+            "loanChargePaidByList": [],
+            "transactionRelations": []
+          },
+          {
+            "id": 177,
+            "loanId": 31,
+            "externalLoanId": "p2p-demo-monthly-v4-actual-balance-loan_7ea0e67vys07ggpw6kajctnhdm-0331fabcd95a432237ad",
+            "officeId": 1,
+            "officeName": "Head Office",
+            "type": {
+              "id": 10,
+              "code": "loanTransactionType.accrual",
+              "value": "Accrual",
+              "disbursement": false,
+              "repaymentAtDisbursement": false,
+              "repayment": false,
+              "merchantIssuedRefund": false,
+              "payoutRefund": false,
+              "goodwillCredit": false,
+              "interestPaymentWaiver": false,
+              "chargeRefund": false,
+              "contra": false,
+              "waiveInterest": false,
+              "waiveCharges": false,
+              "accrual": true,
+              "writeOff": false,
+              "recoveryRepayment": false,
+              "initiateTransfer": false,
+              "approveTransfer": false,
+              "withdrawTransfer": false,
+              "rejectTransfer": false,
+              "chargePayment": false,
+              "refund": false,
+              "refundForActiveLoans": false,
+              "creditBalanceRefund": false,
+              "chargeAdjustment": false,
+              "chargeback": false,
+              "chargeoff": false,
+              "downPayment": false,
+              "reAge": false,
+              "reAmortize": false,
+              "accrualActivity": false,
+              "interestRefund": false,
+              "accrualAdjustment": false,
+              "capitalizedIncome": false,
+              "capitalizedIncomeAmortization": false,
+              "capitalizedIncomeAdjustment": false,
+              "capitalizedIncomeAmortizationAdjustment": false,
+              "contractTermination": false,
+              "buyDownFee": false,
+              "buyDownFeeAdjustment": false,
+              "buyDownFeeAmortization": false,
+              "buyDownFeeAmortizationAdjustment": false
+            },
+            "date": [
+              2026,
+              9,
+              20
+            ],
+            "currency": {
+              "code": "VND",
+              "name": "Vietnamese Dong",
+              "decimalPlaces": 0,
+              "inMultiplesOf": 1,
+              "nameCode": "currency.VND",
+              "displayLabel": "Vietnamese Dong [VND]"
+            },
+            "amount": 797053,
+            "netDisbursalAmount": 10000000,
+            "principalPortion": 0,
+            "interestPortion": 797053,
+            "feeChargesPortion": 0,
+            "penaltyChargesPortion": 0,
+            "overpaymentPortion": 0,
+            "unrecognizedIncomePortion": 0,
+            "outstandingLoanBalance": 0,
+            "submittedOnDate": [
+              2026,
+              9,
+              30
+            ],
+            "manuallyReversed": false,
+            "loanChargePaidByList": [],
+            "transactionRelations": []
+          }
+        ],
+        "annualInterestRate": 14.4,
+        "timeline": {
+          "submittedOnDate": [
+            2026,
+            9,
+            20
+          ],
+          "submittedByUsername": "mifos",
+          "submittedByFirstname": "App",
+          "submittedByLastname": "Administrator",
+          "approvedOnDate": [
+            2026,
+            9,
+            20
+          ],
+          "approvedByUsername": "mifos",
+          "approvedByFirstname": "App",
+          "approvedByLastname": "Administrator",
+          "expectedDisbursementDate": [
+            2026,
+            9,
+            20
+          ],
+          "actualDisbursementDate": [
+            2026,
+            9,
+            20
+          ],
+          "disbursedByUsername": "mifos",
+          "disbursedByFirstname": "App",
+          "disbursedByLastname": "Administrator",
+          "actualMaturityDate": [
+            2027,
+            9,
+            20
+          ],
+          "expectedMaturityDate": [
+            2027,
+            9,
+            20
+          ]
+        }
+      },
+      "investment": {
+        "id": "investment_demo_loan_7ea0e67vys07ggpw6kajctnhdm",
+        "investorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+        "loanId": "loan_7ea0e67vys07ggpw6kajctnhdm",
+        "status": "ACTIVE",
+        "amount": {
+          "$numberDecimal": "10000000.00"
+        },
+        "principalReturned": {
+          "$numberDecimal": "0.00"
+        },
+        "interestReceived": {
+          "$numberDecimal": "0.00"
+        },
+        "refundedAmount": {
+          "$numberDecimal": "0.00"
+        },
+        "autoInvestConfigId": null,
+        "sourceSavingsAccountId": "3"
+      },
+      "loan": {
+        "id": "loan_7ea0e67vys07ggpw6kajctnhdm",
+        "referenceCode": "LN-260929-PAYOFF",
+        "borrowerId": "usr_01m1v61gvt6bgy54a50n3hx7z4",
+        "status": "ACTIVE",
+        "amount": {
+          "$numberDecimal": "10000000.00"
+        },
+        "outstandingPrincipal": {
+          "$numberDecimal": "10000000.00"
+        },
+        "fundedAmount": {
+          "$numberDecimal": "10000000.00"
+        },
+        "annualInterestRate": {
+          "$numberDecimal": "14.4000"
+        },
+        "termMonths": 12,
+        "actualDisbursementDate": "2026-09-20T00:00:00.000Z",
+        "expectedDisbursementDate": "2026-09-20T00:00:00.000Z",
+        "fineractLoanId": "31"
+      }
+    }
+  },
+  "transfers": {
+    "DEMO-NORMAL": {
+      "loanId": "loan_26ypswqrwk3z1s0b51jf5qwhbh",
+      "investmentId": "investment_demo_loan_26ypswqrwk3z1s0b51jf5qwhbh",
+      "exitId": "exit_01m40yjgsq9em6sxj0pnpcevc7",
+      "transferId": "xfer_01m40ymj0m20j0gqetkhe8etcs",
+      "status": "COMPLETED",
+      "price": 10000000,
+      "before": {
+        "buyer": 30000000,
+        "seller": 25000000,
+        "custody": 98653333
+      },
+      "after": {
+        "buyer": 20000000,
+        "seller": 35000000,
+        "custody": 98653333
+      },
+      "sellerStatus": "TRANSFERRED",
+      "buyerStatus": "ACTIVE",
+      "buyerInvestmentId": "inv_01m40ymn81477tjn7vc9qznx8f",
+      "movements": [
+        {
+          "id": "movement_01m40ymj3p9v89q0rm86dhqzqv",
+          "key": "INVESTMENT_TRANSFER:exit_01m40yjgsq9em6sxj0pnpcevc7:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+          "status": "COMPLETED",
+          "amount": 10000000,
+          "providerId": "1090"
+        },
+        {
+          "id": "movement_01m40ymkkr7xg3f7cmnbwbmhz0",
+          "key": "INVESTMENT_TRANSFER:exit_01m40yjgsq9em6sxj0pnpcevc7:usr_01m40gmk78mxsqv6wychxd3z0g:PAYOUT",
+          "status": "COMPLETED",
+          "amount": 10000000,
+          "providerId": "1091"
+        }
+      ],
+      "effectiveAt": "2026-10-03T13:18:16.817Z",
+      "agreement": {
+        "agreementType": "INVESTMENT_TRANSFER_AGREEMENT",
+        "agreementVersion": "INVESTMENT_TRANSFER_MVP_V1",
+        "accruedInterestHandling": "WAIVED_TO_BUYER",
+        "sellerAccruedInterestCompensation": 0,
+        "sellerWaiverAccepted": true,
+        "interestRule": "UNPAID_UNALLOCATED_INTEREST_INCLUDING_PRE_TRANSFER_ACCRUAL_PASSES_TO_BUYER",
+        "sellerEntitlementBeforeCutoff": "PERSISTED_HISTORICAL_ALLOCATIONS_REMAIN_PAYABLE_TO_SELLER",
+        "buyerEntitlementAfterCutoff": "PRINCIPAL_AND_ENTIRE_INTEREST_OF_NEW_ALLOCATIONS",
+        "borrowerObligationChanged": false,
+        "currency": "VND",
+        "effectiveAt": "2026-10-03T13:18:16.817Z",
+        "exitRequestId": "exit_01m40yjgsq9em6sxj0pnpcevc7",
+        "fromInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+        "futureRepaymentOwnerInvestorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+        "historicalPayoutOwnerInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+        "investmentId": "investment_demo_loan_26ypswqrwk3z1s0b51jf5qwhbh",
+        "loanId": "loan_26ypswqrwk3z1s0b51jf5qwhbh",
+        "loanReferenceCode": "LN-260929-ACTVEX",
+        "parties": {
+          "buyerInvestorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+          "sellerInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q"
+        },
+        "paymentMovementId": "movement_01m40ymj3p9v89q0rm86dhqzqv",
+        "payoutMovementId": "movement_01m40ymkkr7xg3f7cmnbwbmhz0",
+        "principalTransferred": 10000000,
+        "rightsTransferred": [
+          "FUTURE_PRINCIPAL_REPAYMENTS",
+          "FUTURE_INTEREST_ENTITLEMENT"
+        ],
+        "sellerAcceptance": {
+          "acceptedAt": "2026-10-03T13:17:06.710Z",
+          "securityMethod": "TRANSACTION_PIN_AND_SMART_OTP",
+          "termsHash": "e71e39cfbe8525dde2992935983ad61231eebcd080e8996954b372c7a5863e33",
+          "termsVersion": "INVESTOR_TRANSFER_MVP_V1",
+          "verificationReference": "1e927ab6-0882-4a8f-a0f4-1c282cad820b"
+        },
+        "toInvestorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+        "transferId": "xfer_01m40ymj0m20j0gqetkhe8etcs",
+        "transferPrice": 10000000,
+        "buyerAcceptance": {
+          "acceptedAt": "2026-10-03T13:18:13.306Z",
+          "securityMethod": "TRANSACTION_PIN_AND_SMART_OTP",
+          "termsHash": "6f7bb0cc2784e34d6764dd7b91868b6a50670beec59289b45491fe658bdb3977",
+          "termsVersion": "INVESTOR_TRANSFER_MVP_V1",
+          "verificationReference": "fd04b723-212e-4f90-b30b-78fe855ef386"
+        },
+        "agreementHash": "1ee86c527cc14952fc4d27c15c4cfd05bb7240170f0c7b1a3838b4a41bde86c7"
+      },
+      "invariants": "PASS"
+    },
+    "DEMO-EARLY-PAYOFF-3D": {
+      "loanId": "loan_7ea0e67vys07ggpw6kajctnhdm",
+      "investmentId": "investment_demo_loan_7ea0e67vys07ggpw6kajctnhdm",
+      "exitId": "exit_01m40z6nbfsdgcw58sxkrjfg72",
+      "transferId": "xfer_01m40z6npkentt5wbb2e2rkej7",
+      "status": "COMPLETED",
+      "price": 10000000,
+      "before": {
+        "buyer": 20899754,
+        "seller": 35000000,
+        "custody": 98653333
+      },
+      "after": {
+        "buyer": 10899754,
+        "seller": 45000000,
+        "custody": 98653333
+      },
+      "sellerStatus": "TRANSFERRED",
+      "buyerStatus": "ACTIVE",
+      "buyerInvestmentId": "inv_01m40zdcy6vf3f2b2yj9wney28",
+      "movements": [
+        {
+          "id": "movement_01m40z6nqcb0gwpg4q7mrczkt9",
+          "key": "INVESTMENT_TRANSFER:exit_01m40z6nbfsdgcw58sxkrjfg72:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+          "status": "COMPLETED",
+          "amount": 10000000,
+          "providerId": "1094"
+        },
+        {
+          "id": "movement_01m40z6r18efdzrk3n1r76jzhj",
+          "key": "INVESTMENT_TRANSFER:exit_01m40z6nbfsdgcw58sxkrjfg72:usr_01m40gmk78mxsqv6wychxd3z0g:PAYOUT",
+          "status": "COMPLETED",
+          "amount": 10000000,
+          "providerId": "1095"
+        }
+      ],
+      "effectiveAt": "2026-10-03T13:28:11.538Z",
+      "agreement": {
+        "agreementType": "INVESTMENT_TRANSFER_AGREEMENT",
+        "agreementVersion": "INVESTMENT_TRANSFER_MVP_V1",
+        "accruedInterestHandling": "WAIVED_TO_BUYER",
+        "sellerAccruedInterestCompensation": 0,
+        "sellerWaiverAccepted": true,
+        "interestRule": "UNPAID_UNALLOCATED_INTEREST_INCLUDING_PRE_TRANSFER_ACCRUAL_PASSES_TO_BUYER",
+        "sellerEntitlementBeforeCutoff": "PERSISTED_HISTORICAL_ALLOCATIONS_REMAIN_PAYABLE_TO_SELLER",
+        "buyerEntitlementAfterCutoff": "PRINCIPAL_AND_ENTIRE_INTEREST_OF_NEW_ALLOCATIONS",
+        "borrowerObligationChanged": false,
+        "currency": "VND",
+        "effectiveAt": "2026-10-03T13:28:11.538Z",
+        "exitRequestId": "exit_01m40z6nbfsdgcw58sxkrjfg72",
+        "fromInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+        "futureRepaymentOwnerInvestorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+        "historicalPayoutOwnerInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+        "investmentId": "investment_demo_loan_7ea0e67vys07ggpw6kajctnhdm",
+        "loanId": "loan_7ea0e67vys07ggpw6kajctnhdm",
+        "loanReferenceCode": "LN-260929-PAYOFF",
+        "parties": {
+          "buyerInvestorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+          "sellerInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q"
+        },
+        "paymentMovementId": "movement_01m40z6nqcb0gwpg4q7mrczkt9",
+        "payoutMovementId": "movement_01m40z6r18efdzrk3n1r76jzhj",
+        "principalTransferred": 10000000,
+        "rightsTransferred": [
+          "FUTURE_PRINCIPAL_REPAYMENTS",
+          "FUTURE_INTEREST_ENTITLEMENT"
+        ],
+        "sellerAcceptance": {
+          "acceptedAt": "2026-10-03T13:28:06.716Z",
+          "securityMethod": "TRANSACTION_PIN_AND_SMART_OTP",
+          "termsHash": "b3fbf991293f3e5bbd0e33ae00bd8408972ad927a02a4c20ec45b2135c48cc20",
+          "termsVersion": "INVESTOR_TRANSFER_MVP_V1",
+          "verificationReference": "6b2dcc13-5090-43ab-af05-7a2cd5327e44"
+        },
+        "toInvestorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+        "transferId": "xfer_01m40z6npkentt5wbb2e2rkej7",
+        "transferPrice": 10000000,
+        "buyerAcceptance": {
+          "acceptedAt": "2026-10-03T13:28:06.947Z",
+          "securityMethod": "TRANSACTION_PIN_AND_SMART_OTP",
+          "termsHash": "01ad83739ad3895aee7340385d73855c6bd8e1687daa8dad32463ee3cc8f9806",
+          "termsVersion": "INVESTOR_TRANSFER_MVP_V1",
+          "verificationReference": "6b6972d4-ad1a-4051-942f-3491f55bcb24"
+        },
+        "agreementHash": "720eaf0d71f9cb858694c033de3cdea0ad0efb5d59a38ea03e2ce396d8a4e52e"
+      },
+      "invariants": "PASS"
+    }
+  },
+  "indexes": {
+    "investor_exit_requests": [
+      {
+        "v": 2,
+        "key": {
+          "id": 1
+        },
+        "name": "id_1",
+        "unique": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "investmentId": 1
+        },
+        "name": "unique_active_exit_per_investment",
+        "unique": true,
+        "partialFilterExpression": {
+          "status": {
+            "$in": [
+              "REQUESTED",
+              "LISTED",
+              "MATCHED",
+              "PAYMENT_PENDING",
+              "TRANSFER_PENDING"
+            ]
+          }
+        }
+      }
+    ],
+    "investment_transfers": [
+      {
+        "v": 2,
+        "key": {
+          "id": 1
+        },
+        "name": "id_1",
+        "unique": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "exitRequestId": 1
+        },
+        "name": "exitRequestId_1",
+        "unique": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "idempotencyKey": 1
+        },
+        "name": "idempotencyKey_1",
+        "unique": true
+      }
+    ],
+    "investments": [
+      {
+        "v": 2,
+        "key": {
+          "id": 1
+        },
+        "name": "id_1",
+        "unique": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "referenceCode": 1
+        },
+        "name": "referenceCode_1",
+        "unique": true,
+        "sparse": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "fundingIdempotencyKey": 1
+        },
+        "name": "fundingIdempotencyKey_1",
+        "unique": true,
+        "sparse": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "transferOriginId": 1
+        },
+        "name": "unique_buyer_transfer_origin",
+        "unique": true,
+        "partialFilterExpression": {
+          "transferOriginId": {
+            "$type": "string"
+          }
+        }
+      }
+    ],
+    "financial_movements": [
+      {
+        "v": 2,
+        "key": {
+          "id": 1
+        },
+        "name": "id_1",
+        "unique": true
+      },
+      {
+        "v": 2,
+        "key": {
+          "idempotencyKey": 1
+        },
+        "name": "idempotencyKey_1",
+        "unique": true
+      }
+    ]
+  },
+  "portfolio": {
+    "seller": {
+      "activeInvestments": 8,
+      "activePrincipal": 86220246,
+      "completedInvestments": 3,
+      "interestEarned": 120000,
+      "principalReturned": 779754,
+      "totalInvested": 129000000,
+      "totalReceived": 6899754,
+      "principalReceived": 779754,
+      "interestReceived": 120000,
+      "refundReceived": 6000000,
+      "transferSaleProceeds": 42000000,
+      "earlySettlementCompensation": 0,
+      "totalCashReceived": 48899754,
+      "primaryFundingContributed": 135000000,
+      "secondaryAcquisitionCost": 0
+    },
+    "buyer": {
+      "activeInvestments": 1,
+      "activePrincipal": 9220246,
+      "completedInvestments": 2,
+      "interestEarned": 172000,
+      "principalReturned": 32779754,
+      "totalInvested": 42000000,
+      "totalReceived": 33611754,
+      "principalReceived": 32779754,
+      "interestReceived": 172000,
+      "refundReceived": 0,
+      "transferSaleProceeds": 0,
+      "earlySettlementCompensation": 660000,
+      "totalCashReceived": 33611754,
+      "primaryFundingContributed": 0,
+      "secondaryAcquisitionCost": 42000000
+    }
+  },
+  "repayment": {
+    "before": {
+      "seller": 35000000,
+      "buyer": 20000000,
+      "custody": 98653333
+    },
+    "after": {
+      "seller": 35000000,
+      "buyer": 20899754,
+      "custody": 98653333
+    },
+    "loanId": "loan_26ypswqrwk3z1s0b51jf5qwhbh",
+    "payouts": [
+      {
+        "id": "pay_01m40z5jht2gf2bvbvx3rwc6fs",
+        "investorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+        "investmentId": "inv_01m40ymn81477tjn7vc9qznx8f",
+        "status": "COMPLETED",
+        "amount": 899754,
+        "principal": 779754,
+        "interest": 120000,
+        "compensation": 0
+      }
+    ],
+    "invariants": "PASS",
+    "providerRepaymentCount": 1,
+    "allocationStatus": "COMPLETED",
+    "providerPayout": {
+      "id": 1093,
+      "key": "p2p-financial-movement:repayment:193:investment:inv_01m40ymn81477tjn7vc9qznx8f",
+      "amount": 899754,
+      "count": 1
+    }
+  },
+  "payoffQuote": {
+    "outstandingPrincipal": 10000000,
+    "overdueInterest": 0,
+    "accruedInterest": 52000,
+    "earlySettlementFee": 0,
+    "totalPayoffAmount": 10052000
+  },
+  "payoff": {
+    "before": {
+      "seller": 45000000,
+      "buyer": 10899754,
+      "custody": 98653333
+    },
+    "after": {
+      "seller": 45000000,
+      "buyer": 20951754,
+      "custody": 98653333
+    },
+    "loanId": "loan_7ea0e67vys07ggpw6kajctnhdm",
+    "payouts": [
+      {
+        "id": "pay_01m40zr5xyhgv54zdpwgdrzm6j",
+        "investorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+        "investmentId": "inv_01m40zdcy6vf3f2b2yj9wney28",
+        "status": "COMPLETED",
+        "amount": 10052000,
+        "principal": 10000000,
+        "interest": 52000,
+        "compensation": 0
+      }
+    ],
+    "invariants": "PASS",
+    "providerRepaymentCount": 1,
+    "allocationStatus": "COMPLETED",
+    "providerPayout": {
+      "id": 1097,
+      "key": "p2p-financial-movement:repayment:194:investment:inv_01m40zdcy6vf3f2b2yj9wney28",
+      "amount": 10052000,
+      "count": 1
+    }
+  },
+  "persistence": {
+    "database": "p2p_lending_exit_verify_1791078057805",
+    "evidence": "REAL_MONGO_PROVIDER_ADAPTER",
+    "historical": {
+      "status": "PASS",
+      "sellerHistoricalPayout": 500000,
+      "snapshot": [
+        {
+          "investmentId": "verify_historical_A",
+          "beneficiaryInvestorId": "verify_historical_A",
+          "beneficiarySavingsAccountId": "verify_historical_A",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-04T01:40:59.108Z",
+          "principal": "0",
+          "interest": "500000",
+          "compensation": "0"
+        }
+      ]
+    },
+    "overdue": {
+      "status": "PASS",
+      "buyerDebitCount": 1,
+      "sellerPayoutCount": 1,
+      "custody": 0,
+      "loanStatus": "OVERDUE"
+    },
+    "lost-response": {
+      "status": "PASS",
+      "buyerDebitCount": 1,
+      "sellerPayoutCount": 1,
+      "custody": 0,
+      "loanStatus": "OVERDUE"
+    },
+    "two-buyers": {
+      "status": "PASS",
+      "winnerCount": 1,
+      "providerMovements": 2,
+      "loser": "EXIT_REQUEST_ALREADY_MATCHED"
+    },
+    "cancel-race": {
+      "status": "PASS",
+      "finalStatus": "CANCELLED",
+      "providerMovements": 0
+    },
+    "multi-compensation": {
+      "status": "PASS",
+      "buyerShare": 0.6,
+      "otherInvestorShare": 0.4,
+      "fee": 300000,
+      "buyerCompensation": 180000,
+      "otherCompensation": 120000,
+      "sellerCompensation": 0,
+      "custody": 0
+    }
+  },
+  "uniqueRejectionChecks": [
+    {
+      "collection": "investor_exit_requests",
+      "field": "investmentId",
+      "status": "PASS"
+    },
+    {
+      "collection": "investments",
+      "field": "transferOriginId",
+      "status": "PASS"
+    },
+    {
+      "collection": "investment_transfers",
+      "field": "exitRequestId",
+      "status": "PASS"
+    },
+    {
+      "collection": "investment_transfers",
+      "field": "idempotencyKey",
+      "status": "PASS"
+    },
+    {
+      "collection": "financial_movements",
+      "field": "idempotencyKey",
+      "status": "PASS"
+    }
+  ],
+  "providerReferences": [
+    {
+      "key": "INVESTMENT_TRANSFER:exit_01m40yjgsq9em6sxj0pnpcevc7:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+      "count": 1,
+      "id": 1090,
+      "date": "2026-10-03",
+      "amount": 10000000,
+      "from": 6,
+      "to": 4
+    },
+    {
+      "key": "INVESTMENT_TRANSFER:exit_01m40yjgsq9em6sxj0pnpcevc7:usr_01m40gmk78mxsqv6wychxd3z0g:PAYOUT",
+      "count": 1,
+      "id": 1091,
+      "date": "2026-10-03",
+      "amount": 10000000,
+      "from": 4,
+      "to": 3
+    },
+    {
+      "key": "INVESTMENT_TRANSFER:exit_01m40z6nbfsdgcw58sxkrjfg72:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+      "count": 1,
+      "id": 1094,
+      "date": "2026-10-03",
+      "amount": 10000000,
+      "from": 6,
+      "to": 4
+    },
+    {
+      "key": "INVESTMENT_TRANSFER:exit_01m40z6nbfsdgcw58sxkrjfg72:usr_01m40gmk78mxsqv6wychxd3z0g:PAYOUT",
+      "count": 1,
+      "id": 1095,
+      "date": "2026-10-03",
+      "amount": 10000000,
+      "from": 4,
+      "to": 3
+    }
+  ],
+  "ownership": {
+    "DEMO-NORMAL": {
+      "sellerStatus": "TRANSFERRED",
+      "sellerOutstanding": 0,
+      "buyerStatus": "ACTIVE",
+      "buyerAmount": 10000000,
+      "buyerPrincipalReturned": 779754,
+      "buyerOutstanding": 9220246,
+      "loanOutstanding": 9220246,
+      "difference": 0,
+      "buyerAutoInvestConfigId": null
+    },
+    "DEMO-EARLY-PAYOFF-3D": {
+      "sellerStatus": "TRANSFERRED",
+      "sellerOutstanding": 0,
+      "buyerStatus": "COMPLETED",
+      "buyerAmount": 10000000,
+      "buyerPrincipalReturned": 10000000,
+      "buyerOutstanding": 0,
+      "loanOutstanding": 0,
+      "difference": 0,
+      "buyerAutoInvestConfigId": null
+    }
+  },
+  "apiChecks": [
+    {
+      "path": "/investor/investments/investment_demo_loan_1b3pfbcapa77d62tpx5wggjtvg/exit-preview",
+      "expected": "INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_OVERDUE_LOAN",
+      "status": "PASS"
+    },
+    {
+      "path": "/investor/investments/investment_demo_loan_0tf80e56e6bmbt5ww6b64ry10f/exit-requests",
+      "expected": "PARTIAL_INVESTMENT_EXIT_NOT_SUPPORTED",
+      "status": "PASS"
+    },
+    {
+      "case": "duplicate-confirm",
+      "status": "PASS",
+      "movementCount": 2
+    }
+  ],
+  "restartIndexes": {
+    "activeExit": true,
+    "buyerPosition": true,
+    "transfer": true,
+    "movement": true
+  },
+  "regression": {
+    "backend": {
+      "typecheck": "PASS",
+      "build": "PASS",
+      "tests": {
+        "total": 719,
+        "passed": 717,
+        "failed": 2
+      },
+      "suites": {
+        "total": 77,
+        "passed": 75,
+        "failed": 2
+      },
+      "failedSuites": [
+        {
+          "name": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\backend\\src\\modules\\ekyc\\ekyc.service.liveness.spec.ts",
+          "failedTests": [
+            "EkycService.liveness clears a previous face-verification success before a provider network error"
+          ]
+        },
+        {
+          "name": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\backend\\src\\modules\\staff\\dto\\staff-financial.dto.spec.ts",
+          "failedTests": [
+            "staff financial DTO mappers maps client data without upstream-only fields"
+          ]
+        }
+      ]
+    },
+    "mobile": {
+      "typecheck": "PASS",
+      "tests": {
+        "passed": 13,
+        "total": 13
+      }
+    },
+    "admin": {
+      "typecheck": "PASS",
+      "build": "PASS",
+      "tests": {
+        "passed": 7,
+        "total": 7
+      }
+    },
+    "diffCheck": "PASS",
+    "conflictMarkers": 0
+  },
+  "finalStatus": "INVESTOR EARLY EXIT VERIFIED",
+  "remainingUnverified": [
+    "Visual Mobile",
+    "Visual authenticated Admin",
+    "Injected lost-response fault against actual Fineract (real Mongo/provider adapter verified)"
+  ],
+  "finalGap": {
+    "fixtures": {
+      "A": {
+        "id": "loan_01m428hvwhhe06f0qty1w4j71v",
+        "investmentId": "inv_01m428hvwhdbbcdjsq52xawc68",
+        "amount": 22000000,
+        "stage": "READY",
+        "coreId": "36",
+        "primaryEvidence": "LOCAL_MONGO_FIXTURE_WITH_REAL_FINERACT_LOAN",
+        "exitId": "exit_01m428hx87zzz5z44hfqqv3jnq"
+      },
+      "B": {
+        "id": "loan_01m428hwm7prs1zf9hsx32vrnf",
+        "investmentId": "inv_01m428hwm8eqc1sknd6ndvzwn9",
+        "amount": 22000000,
+        "stage": "READY",
+        "coreId": "37",
+        "primaryEvidence": "LOCAL_MONGO_FIXTURE_WITH_REAL_FINERACT_LOAN",
+        "exitId": "exit_01m428kqk4qpj7apnmfcfdf5b0"
+      },
+      "ERRORS": {
+        "id": "loan_01m428yav6ex1jyt7rtb8k0afn",
+        "investmentId": "inv_01m428yav66zz6h2rbjmrm7dvj",
+        "amount": 10000000,
+        "stage": "READY",
+        "coreId": "38",
+        "primaryEvidence": "LOCAL_MONGO_FIXTURE_WITH_REAL_FINERACT_LOAN",
+        "exitId": "exit_01m4299jkzhh84dq73tb37h4qt"
+      }
+    },
+    "apiChecks": [
+      {
+        "scenario": "Seller=Buyer",
+        "httpStatus": 403,
+        "code": "INVESTMENT_TRANSFER_NOT_ELIGIBLE",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INVESTMENT_TRANSFER_NOT_ELIGIBLE",
+            "message": "This account is not eligible to receive an investment transfer.",
+            "statusCode": 403
+          },
+          "timestamp": "2026-10-04T01:38:00.251Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m428yc0b41v2x9eh11wy4r20/accept"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "IDOR",
+        "httpStatus": 404,
+        "code": "INVESTMENT_EXIT_NOT_FOUND",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INVESTMENT_EXIT_NOT_FOUND",
+            "message": "The investment exit request was not found.",
+            "statusCode": 404
+          },
+          "timestamp": "2026-10-04T01:38:00.264Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m428yc0b41v2x9eh11wy4r20/cancel"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "Staff authorization",
+        "httpStatus": 403,
+        "code": "AUTHORIZATION_FORBIDDEN",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "AUTHORIZATION_FORBIDDEN",
+            "message": "Bạn không có quyền thực hiện thao tác này",
+            "statusCode": 403
+          },
+          "timestamp": "2026-10-04T01:38:00.287Z",
+          "path": "/api/v1/staff/investment-exits/exit_01m428yc0b41v2x9eh11wy4r20/reconcile"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "Duplicate active exit",
+        "httpStatus": 409,
+        "code": "ACTIVE_EXIT_REQUEST_EXISTS",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "ACTIVE_EXIT_REQUEST_EXISTS",
+            "message": "An active exit request already exists for this investment position.",
+            "statusCode": 409
+          },
+          "timestamp": "2026-10-04T01:38:30.295Z",
+          "path": "/api/v1/investor/investments/inv_01m428yav66zz6h2rbjmrm7dvj/exit-requests"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "DEFAULTED",
+        "httpStatus": 409,
+        "code": "INVESTMENT_EXIT_NOT_ELIGIBLE",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INVESTMENT_EXIT_NOT_ELIGIBLE",
+            "message": "This investment position is not eligible for early exit.",
+            "statusCode": 409
+          },
+          "timestamp": "2026-10-04T01:38:30.495Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m428yc0b41v2x9eh11wy4r20/accept"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "DEFAULTED new exit",
+        "httpStatus": 409,
+        "code": "INVESTMENT_EXIT_NOT_ELIGIBLE",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INVESTMENT_EXIT_NOT_ELIGIBLE",
+            "message": "This investment position is not eligible for early exit.",
+            "statusCode": 409
+          },
+          "timestamp": "2026-10-04T01:38:30.513Z",
+          "path": "/api/v1/investor/investments/inv_01m428yav66zz6h2rbjmrm7dvj/exit-preview"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "CLOSED",
+        "httpStatus": 409,
+        "code": "INVESTMENT_EXIT_NOT_ELIGIBLE",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INVESTMENT_EXIT_NOT_ELIGIBLE",
+            "message": "This investment position is not eligible for early exit.",
+            "statusCode": 409
+          },
+          "timestamp": "2026-10-04T01:39:00.461Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m4290z1ntgb2789cpxc5g8eg/accept"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "REPAID new exit",
+        "httpStatus": 409,
+        "code": "INVESTMENT_EXIT_NOT_ELIGIBLE",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INVESTMENT_EXIT_NOT_ELIGIBLE",
+            "message": "This investment position is not eligible for early exit.",
+            "statusCode": 409
+          },
+          "timestamp": "2026-10-04T01:39:00.474Z",
+          "path": "/api/v1/investor/investments/inv_01m428yav66zz6h2rbjmrm7dvj/exit-preview"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "Buyer=Borrower",
+        "httpStatus": 403,
+        "code": "INVESTMENT_TRANSFER_NOT_ELIGIBLE",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INVESTMENT_TRANSFER_NOT_ELIGIBLE",
+            "message": "This account is not eligible to receive an investment transfer.",
+            "statusCode": 403
+          },
+          "timestamp": "2026-10-04T01:39:30.441Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m4291wbp3dxwmtwvab87a7rk/accept"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "Expired listing",
+        "httpStatus": 404,
+        "code": "INVESTMENT_EXIT_NOT_FOUND",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INVESTMENT_EXIT_NOT_FOUND",
+            "message": "The investment exit request was not found.",
+            "statusCode": 404
+          },
+          "timestamp": "2026-10-04T01:40:00.282Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m4291wbp3dxwmtwvab87a7rk/accept"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "Insufficient balance recovery",
+        "httpStatus": 400,
+        "code": "INSUFFICIENT_FUNDS",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INSUFFICIENT_FUNDS",
+            "message": "Insufficient available funds",
+            "statusCode": 400
+          },
+          "timestamp": "2026-10-04T01:41:50.139Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m428kqk4qpj7apnmfcfdf5b0/accept"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "Stale listing",
+        "httpStatus": 409,
+        "code": "EXIT_QUOTE_STALE",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "EXIT_QUOTE_STALE",
+            "message": "The outstanding principal changed. Refresh the listing before confirming.",
+            "statusCode": 409
+          },
+          "timestamp": "2026-10-04T01:45:00.380Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m4299jkzhh84dq73tb37h4qt/accept"
+        },
+        "status": "PASS"
+      },
+      {
+        "scenario": "Insufficient balance",
+        "httpStatus": 400,
+        "code": "INSUFFICIENT_BALANCE",
+        "response": {
+          "success": false,
+          "error": {
+            "code": "INSUFFICIENT_BALANCE",
+            "message": "Số dư khả dụng không đủ để thanh toán khoản vay",
+            "statusCode": 400
+          },
+          "timestamp": "2026-10-04T01:45:56.213Z",
+          "path": "/api/v1/investor/investment-exits/exit_01m429dmytx6zy9ngn7vr9qr4s/accept"
+        },
+        "status": "PASS"
+      }
+    ],
+    "concurrency": {
+      "before": {
+        "buyer": 30000000,
+        "seller": 45000000,
+        "custody": 98653333
+      },
+      "after": {
+        "buyer": 8000000,
+        "seller": 67000000,
+        "custody": 98653333
+      },
+      "results": [
+        {
+          "status": "fulfilled"
+        },
+        {
+          "status": "rejected",
+          "error": "/investor/investment-exits/exit_01m428kqk4qpj7apnmfcfdf5b0/accept HTTP 503 {\"success\":false,\"error\":{\"code\":\"FINERACT_UNAVAILABLE\",\"message\":\"Không thể chuyển tiền trong Fineract: {\\\"developerMessage\\\":\\\"Request was understood but caused a domain rule violation.\\\",\\\"httpStatusCode\\\":\\\"403\\\",\\\"defaultUserMessage\\\":\\\"Errors contain reason for domain rule violation.\\\",\\\"userMessageGlobalisationCode\\\":\\\"validation.msg.domain.rule.violation\\\",\\\"errors\\\":[{\\\"defaultUserMessage\\\":\\\"Insufficient account \",\"statusCode\":503},\"timestamp\":\"2026-10-04T01:31:52.541Z\",\"path\":\"/api/v1/investor/investment-exits/exit_01m428kqk4qpj7apnmfcfdf5b0/accept\"}"
+        }
+      ],
+      "transfers": [
+        {
+          "id": "xfer_01m428ksbn9ze3h4wec2mqahnq",
+          "exitId": "exit_01m428hx87zzz5z44hfqqv3jnq",
+          "status": "COMPLETED",
+          "failureCode": null
+        },
+        {
+          "id": "xfer_01m428ksewrsfv1kx06y2ge9ca",
+          "exitId": "exit_01m428kqk4qpj7apnmfcfdf5b0",
+          "status": "PAYMENT_PENDING",
+          "failureCode": "FINERACT_UNAVAILABLE"
+        }
+      ],
+      "movements": [
+        {
+          "id": "movement_01m428ksh3mspvh188y8q8129t",
+          "key": "INVESTMENT_TRANSFER:exit_01m428hx87zzz5z44hfqqv3jnq:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+          "status": "COMPLETED",
+          "errorCode": null
+        },
+        {
+          "id": "movement_01m428kvy2zkyx7xxvba6k6e4m",
+          "key": "INVESTMENT_TRANSFER:exit_01m428hx87zzz5z44hfqqv3jnq:usr_01m40gmk78mxsqv6wychxd3z0g:PAYOUT",
+          "status": "COMPLETED",
+          "errorCode": null
+        },
+        {
+          "id": "movement_01m428ksh5dqc68xthhq0gtk3q",
+          "key": "INVESTMENT_TRANSFER:exit_01m428kqk4qpj7apnmfcfdf5b0:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+          "status": "FAILED",
+          "errorCode": "FINERACT_UNAVAILABLE"
+        }
+      ],
+      "evidence": "ACTUAL_API_MONGO_FINERACT",
+      "status": "PASS",
+      "loanFinancialDelta": 0
+    },
+    "capacity": {
+      "before": {
+        "eligible": false,
+        "reasons": [
+          "DEFAULTED_LOAN",
+          "SEVERE_DELINQUENCY",
+          "CREDIT_SCORE_INSUFFICIENT"
+        ],
+        "creditScore": 403,
+        "scoreBand": "POOR",
+        "maxLoanAmount": 0,
+        "totalBorrowingLimit": 0,
+        "outstandingExposure": 103220246,
+        "reservedExposure": 10000000,
+        "usedExposure": 113220246,
+        "availableBorrowingLimit": 0,
+        "activeLoanCount": 9,
+        "maxConcurrentLoans": 0,
+        "canBorrow": false,
+        "blockedReason": "DEFAULTED_LOAN"
+      },
+      "after": {
+        "eligible": false,
+        "reasons": [
+          "DEFAULTED_LOAN",
+          "SEVERE_DELINQUENCY",
+          "CREDIT_SCORE_INSUFFICIENT"
+        ],
+        "creditScore": 403,
+        "scoreBand": "POOR",
+        "maxLoanAmount": 0,
+        "totalBorrowingLimit": 0,
+        "outstandingExposure": 103220246,
+        "reservedExposure": 10000000,
+        "usedExposure": 113220246,
+        "availableBorrowingLimit": 0,
+        "activeLoanCount": 9,
+        "maxConcurrentLoans": 0,
+        "canBorrow": false,
+        "blockedReason": "DEFAULTED_LOAN"
+      },
+      "status": "PASS",
+      "releaseTrace": {
+        "evidence": "SOURCE_INSPECTION",
+        "path": "backend/src/modules/investment/investor-exit.service.ts",
+        "borrowerPrincipalRepaymentCalls": 0,
+        "borrowerCapacityReleaseCalls": 0,
+        "borrowerReservationReleaseCalls": 0
+      }
+    },
+    "compensation": {
+      "loanId": "loan_01m428hvwhhe06f0qty1w4j71v",
+      "policySource": "LOAN_SNAPSHOT",
+      "rate": 0.03,
+      "fee": 660000,
+      "before": {
+        "buyer": 8000000,
+        "seller": 67000000,
+        "custody": 98653333
+      },
+      "quote": {
+        "earlySettlementRate": 0.03,
+        "earlySettlementFee": 660000,
+        "remainingDays": 365,
+        "totalTermDays": 365,
+        "remainingTermRatio": 1,
+        "investorEarlySettlementPool": 660000,
+        "platformEarlySettlementShare": 0,
+        "policyVersion": 1,
+        "policySource": "LOAN_SNAPSHOT",
+        "borrowerId": "usr_01m1v61gvt6bgy54a50n3hx7z4",
+        "cutoffAt": "2026-10-04T23:59:59.999Z",
+        "dueUnpaidInterest": 0,
+        "accruedNotDueInterest": 0,
+        "totalInterest": 0,
+        "penaltyFee": 0,
+        "credits": 0,
+        "providerPayoffAmount": 22000000,
+        "totalPayoff": 22660000,
+        "status": "READY",
+        "accruedInterest": 0,
+        "currency": "VND",
+        "lateFees": 0,
+        "loanId": "loan_01m428hvwhhe06f0qty1w4j71v",
+        "otherFees": 0,
+        "outstandingPrincipal": 22000000,
+        "overdueInterest": 0,
+        "totalPayoffAmount": 22660000,
+        "transactionDate": "4 October 2026",
+        "quoteId": "10f4d5f7-2cfe-483e-8a33-1c4952123afb",
+        "expiresAt": "2026-10-04T01:33:54.627Z",
+        "calculatedAt": "2026-10-04T01:31:54.627Z",
+        "validUntil": "2026-10-04T01:33:54.627Z"
+      },
+      "payouts": [
+        {
+          "id": "pay_01m428y8vayay7kckte8nkxfsn",
+          "investorId": "usr_01m40gmk78mxsqv6wychxd3z0g",
+          "status": "COMPLETED",
+          "principal": 22000000,
+          "interest": 0,
+          "compensation": 660000
+        }
+      ],
+      "after": {
+        "buyer": 30660000,
+        "seller": 67000000,
+        "custody": 98653333
+      },
+      "status": "PASS",
+      "recoveryEvidence": "REAL_SERVICE_MONGO_FINERACT",
+      "providerPayouts": [
+        {
+          "paymentId": "pay_01m428y8vayay7kckte8nkxfsn",
+          "providerId": 1101,
+          "count": 1,
+          "amount": 22660000
+        }
+      ]
+    },
+    "testAccountWithdrawal": {
+      "amount": 22660000,
+      "providerId": 2212,
+      "before": 30660000,
+      "after": 8000000
+    },
+    "failedPurchaseResolved": {
+      "status": "PASS",
+      "transferStatus": "FAILED"
+    },
+    "dataHealth": {
+      "duplicates": {
+        "activeExit": [],
+        "buyerPosition": [],
+        "transferExit": [],
+        "transferKey": [],
+        "movementKey": []
+      },
+      "pendingExits": [],
+      "negativeOwnership": [],
+      "secondaryPrimaryKeyViolations": [],
+      "buyerTransferredPrincipalViolations": []
+    },
+    "providerAudit": [
+      {
+        "transferId": "xfer_01m40ymj0m20j0gqetkhe8etcs",
+        "key": "INVESTMENT_TRANSFER:exit_01m40yjgsq9em6sxj0pnpcevc7:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+        "providerId": 1090,
+        "amount": 10000000,
+        "count": 1
+      },
+      {
+        "transferId": "xfer_01m40ymj0m20j0gqetkhe8etcs",
+        "key": "INVESTMENT_TRANSFER:exit_01m40yjgsq9em6sxj0pnpcevc7:usr_01m40gmk78mxsqv6wychxd3z0g:PAYOUT",
+        "providerId": 1091,
+        "amount": 10000000,
+        "count": 1
+      },
+      {
+        "transferId": "xfer_01m40z6npkentt5wbb2e2rkej7",
+        "key": "INVESTMENT_TRANSFER:exit_01m40z6nbfsdgcw58sxkrjfg72:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+        "providerId": 1094,
+        "amount": 10000000,
+        "count": 1
+      },
+      {
+        "transferId": "xfer_01m40z6npkentt5wbb2e2rkej7",
+        "key": "INVESTMENT_TRANSFER:exit_01m40z6nbfsdgcw58sxkrjfg72:usr_01m40gmk78mxsqv6wychxd3z0g:PAYOUT",
+        "providerId": 1095,
+        "amount": 10000000,
+        "count": 1
+      },
+      {
+        "transferId": "xfer_01m428ksbn9ze3h4wec2mqahnq",
+        "key": "INVESTMENT_TRANSFER:exit_01m428hx87zzz5z44hfqqv3jnq:usr_01m40gmk78mxsqv6wychxd3z0g:PAYMENT",
+        "providerId": 1098,
+        "amount": 22000000,
+        "count": 1
+      },
+      {
+        "transferId": "xfer_01m428ksbn9ze3h4wec2mqahnq",
+        "key": "INVESTMENT_TRANSFER:exit_01m428hx87zzz5z44hfqqv3jnq:usr_01m40gmk78mxsqv6wychxd3z0g:PAYOUT",
+        "providerId": 1099,
+        "amount": 22000000,
+        "count": 1
+      }
+    ],
+    "ownershipAudit": [
+      {
+        "loanId": "loan_26ypswqrwk3z1s0b51jf5qwhbh",
+        "loanOutstanding": 9220246,
+        "currentOwnership": 9220246,
+        "difference": 0,
+        "fundedAmount": 10000000
+      },
+      {
+        "loanId": "loan_7ea0e67vys07ggpw6kajctnhdm",
+        "loanOutstanding": 0,
+        "currentOwnership": 0,
+        "difference": 0,
+        "fundedAmount": 10000000
+      },
+      {
+        "loanId": "loan_01m428hvwhhe06f0qty1w4j71v",
+        "loanOutstanding": 0,
+        "currentOwnership": 0,
+        "difference": 0,
+        "fundedAmount": 22000000
+      }
+    ],
+    "custodyFinal": 98653333,
+    "auditStatus": "PASS",
+    "stalePreview": {
+      "annualInterestRate": "14.4000",
+      "accruedInterestHandling": "WAIVED_TO_BUYER",
+      "currency": "VND",
+      "eligiblePrincipal": 9220246,
+      "fee": 0,
+      "interestReceived": 120000,
+      "investmentId": "inv_01m428yav66zz6h2rbjmrm7dvj",
+      "loanId": "loan_01m428yav6ex1jyt7rtb8k0afn",
+      "loanReferenceCode": "GAP-ERRORS-loan_01m428yav6ex1jyt7rtb8k0afn",
+      "maturityDate": "2027-10-04T00:00:00.000Z",
+      "remainingDays": 365,
+      "status": "ELIGIBLE",
+      "termMonths": 12,
+      "transferPrice": 9220246
+    },
+    "apiStatus": "PASS",
+    "normalInsufficient": {
+      "status": "PASS",
+      "noDebit": true,
+      "noPayout": true,
+      "noCustodyDelta": true,
+      "noOwnershipChange": true
+    },
+    "fundingAudit": {
+      "status": "PASS",
+      "staffEvidence": "REAL_MONGO_ACTUAL_STAFF_AGGREGATION_SERVICE",
+      "staffTotalInvested": 129000000,
+      "expectedPrimaryCommittedTotal": 129000000,
+      "buyerPrimaryFunding": 0,
+      "buyerSecondaryAcquisition": 42000000,
+      "loanFundedAmounts": [
+        {
+          "loanId": "loan_26ypswqrwk3z1s0b51jf5qwhbh",
+          "fundedAmount": 10000000
+        },
+        {
+          "loanId": "loan_7ea0e67vys07ggpw6kajctnhdm",
+          "fundedAmount": 10000000
+        },
+        {
+          "loanId": "loan_01m428hvwhhe06f0qty1w4j71v",
+          "fundedAmount": 22000000
+        }
+      ]
+    },
+    "providerBalanceAuthority": {
+      "status": "PASS",
+      "evidence": "ACTUAL_FINERACT_WITH_REAL_HTTP_ADAPTER",
+      "balance": 8000000,
+      "attemptedDebit": 22000000,
+      "result": "INSUFFICIENT_FUNDS",
+      "negativeBalance": false
+    },
+    "regression": {
+      "backend": {
+        "typecheck": "PASS",
+        "build": "PASS",
+        "tests": {
+          "passed": 720,
+          "total": 722,
+          "failed": 2
+        },
+        "suites": {
+          "passed": 75,
+          "total": 77
+        },
+        "failures": [
+          {
+            "suite": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\backend\\src\\modules\\ekyc\\ekyc.service.liveness.spec.ts",
+            "tests": [
+              "EkycService.liveness clears a previous face-verification success before a provider network error"
+            ]
+          },
+          {
+            "suite": "G:\\Workspace\\Study\\HK1_2026_2027\\KLTN\\backend\\src\\modules\\staff\\dto\\staff-financial.dto.spec.ts",
+            "tests": [
+              "staff financial DTO mappers maps client data without upstream-only fields"
+            ]
+          }
+        ]
+      },
+      "mobile": {
+        "typecheck": "PASS",
+        "tests": {
+          "passed": 13,
+          "total": 13
+        }
+      },
+      "admin": {
+        "typecheck": "PASS",
+        "build": "PASS",
+        "tests": {
+          "passed": 7,
+          "total": 7
+        }
+      },
+      "diffCheck": "PASS",
+      "conflictMarkers": 0
+    },
+    "visual": {
+      "mobile": {
+        "status": "UNVERIFIED",
+        "reason": "Computer Use native pipe unavailable"
+      },
+      "admin": {
+        "status": "UNVERIFIED",
+        "reason": "Computer Use native pipe unavailable; no configured staff test credentials",
+        "staffCredentialsConfigured": false
+      }
+    },
+    "remainingUnverified": [
+      "Visual Mobile",
+      "Visual authenticated Admin",
+      "Injected lost-response fault against actual Fineract (real Mongo/provider adapter verified)"
+    ],
+    "finalStatus": "INVESTOR EARLY EXIT VERIFIED",
+    "environment": {
+      "Mongo": "CONNECTED",
+      "Backend": "CONNECTED",
+      "Fineract": "CONNECTED",
+      "branch": "dev",
+      "verifiedAt": "2026-10-04T01:48:15.397Z"
+    }
+  }
+}

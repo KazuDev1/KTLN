@@ -1,6 +1,8 @@
 import { registerAs } from '@nestjs/config';
+import { acceptanceMode } from './admin-acceptance';
 
 export const appConfig = registerAs('app', () => ({
+  acceptanceMode: acceptanceMode(),
   allowAdminDatabaseReset: (() => {
     const environment = process.env.NODE_ENV ?? 'development';
     return (

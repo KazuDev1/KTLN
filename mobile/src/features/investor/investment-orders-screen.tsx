@@ -1,9 +1,8 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Href, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  BriefcaseBusiness,
   ChevronRight,
   Clock3,
   Tag,
@@ -123,6 +122,19 @@ export function InvestmentOrdersScreen() {
   const { locale, t } = useI18n();
   const [currentPage, setCurrentPage] = useState(1);
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
+  const [statusCounts, setStatusCounts] = useState<Partial<Record<FilterTab, number>>>({});
+
+  useEffect(() => {
+    let active = true;
+    const tabs: FilterTab[] = ['ALL', 'CONFIRMED', 'ACTIVE', 'COMPLETED'];
+    void Promise.all(tabs.map(async (status) => {
+      const result = await financeApi.investmentsPage({ page: 1, limit: 1, status: status === 'ALL' ? undefined : status });
+      return [status, result.pagination.totalItems] as const;
+    })).then((counts) => {
+      if (active) setStatusCounts(Object.fromEntries(counts) as Record<FilterTab, number>);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   const resource = useFinanceResource(
     useCallback(
@@ -149,13 +161,78 @@ export function InvestmentOrdersScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style="light" />
 
       {/* Header chuẩn Main Tab */}
       <GradientHeader
         subtitle="Quản lý và theo dõi các lệnh đầu tư"
         title={t('tabs.orders') || 'Khoản đầu tư'}
       />
+
+      {/* Dải bộ lọc trạng thái */}
+      <View style={[styles.filterTabsBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+        <ScrollView contentContainerStyle={styles.filterTabsWrap} horizontal showsHorizontalScrollIndicator={false}>
+          {filterTabs.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                key={tab.key}
+                onPress={() => {
+                  setActiveTab(tab.key);
+                  setCurrentPage(1);
+                }}
+                style={[
+                  styles.filterTabPill,
+                  {
+                    backgroundColor: isActive
+                      ? theme.primary
+                      : theme.input,
+                    borderColor: isActive ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                {!isActive && tab.key !== 'ALL' ? (
+                  <View
+                    style={[
+                      styles.filterStatusDot,
+                      {
+                        backgroundColor:
+                          tab.key === 'CONFIRMED'
+                            ? '#3B82F6'
+                            : tab.key === 'ACTIVE'
+                              ? '#10B981'
+                              : '#6B7280',
+                      },
+                    ]}
+                  />
+                ) : null}
+                <AppText
+                  numberOfLines={1}
+                  style={[
+                    styles.filterTabPillText,
+                    {
+                      color: isActive ? '#FFFFFF' : theme.foreground,
+                      fontWeight: isActive ? '700' : '500',
+                    },
+                  ]}
+                >
+                  {tab.label}{' '}
+                  <AppText
+                    style={{
+                      color: isActive ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
+                      fontWeight: isActive ? '700' : '500',
+                      fontSize: 10.5,
+                    }}
+                  >
+                    ({statusCounts[tab.key] ?? (tab.key === activeTab ? totalCount : '—')})
+                  </AppText>
+                </AppText>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
@@ -173,79 +250,6 @@ export function InvestmentOrdersScreen() {
         showsVerticalScrollIndicator={false}
       >
         <SmoothRefreshHeader refreshing={resource.loading} />
-
-        {/* Thống kê số lượng lệnh */}
-        <View style={styles.sectionHeaderWrap}>
-          <View style={styles.headerTitleRow}>
-            <View
-              style={[
-                styles.iconSquare,
-                { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}15` },
-              ]}
-            >
-              <BriefcaseBusiness color={theme.primary} size={16} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                {t('ui.investor.myOrders')}
-              </AppText>
-              <AppText color="mutedForeground" style={styles.sectionSubtitle}>
-                {t('ui.investor.ordersRecorded', { count: totalCount })}
-              </AppText>
-            </View>
-          </View>
-
-          {/* Dải bộ lọc trạng thái */}
-          <ScrollView
-            contentContainerStyle={styles.filterTabsWrap}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-          >
-            {filterTabs.map((tab) => {
-              const isActive = activeTab === tab.key;
-              return (
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  key={tab.key}
-                  onPress={() => {
-                    setActiveTab(tab.key);
-                    setCurrentPage(1);
-                  }}
-                  style={[
-                    styles.filterTabPill,
-                    {
-                      backgroundColor: isActive
-                        ? theme.primary
-                        : isDark
-                          ? 'rgba(255, 255, 255, 0.05)'
-                          : '#F3F4F6',
-                      borderColor: isActive
-                        ? theme.primary
-                        : isDark
-                          ? 'rgba(255, 255, 255, 0.08)'
-                          : '#E5E7EB',
-                    },
-                  ]}
-                >
-                  <AppText
-                    numberOfLines={1}
-                    style={[
-                      styles.filterTabPillText,
-                      {
-                        color: isActive ? '#FFFFFF' : theme.mutedForeground,
-                        fontWeight: isActive ? '700' : '500',
-                      },
-                    ]}
-                  >
-                    {tab.label}
-                  </AppText>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          <View style={[styles.headerHairline, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]} />
-        </View>
 
         {resource.loading && !resource.data ? <LoadingState label={t('ui.investor.loadingOrders')} /> : null}
         {resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : null}
@@ -430,47 +434,34 @@ const styles = StyleSheet.create({
     paddingTop: 0,
   },
 
-  /* Tiêu đề phân mục chuẩn phẳng */
-  sectionHeaderWrap: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    width: '100%',
-  },
-  headerTitleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 9,
-    marginBottom: 8,
-  },
-  iconSquare: {
-    alignItems: 'center',
-    borderRadius: 8,
-    height: 30,
-    justifyContent: 'center',
-    width: 30,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  sectionSubtitle: {
-    fontSize: 10,
-    marginTop: 1,
-  },
+  /* Dải bộ lọc trạng thái */
   filterTabsWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingBottom: 8,
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  filterTabsBar: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
   },
   filterTabPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4.5,
-    borderRadius: 14,
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexShrink: 0,
+    paddingHorizontal: 12,
+    paddingVertical: 5.5,
+    borderRadius: 16,
     borderWidth: 1,
   },
   filterTabPillText: {
-    fontSize: 10.5,
+    fontSize: 11,
+  },
+  filterStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
   },
   headerHairline: {
     height: StyleSheet.hairlineWidth,

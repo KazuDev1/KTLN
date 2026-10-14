@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/features/auth/auth-context";
 import { useTranslations } from "next-intl";
 import { useState, useEffect, useCallback } from "react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -33,6 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export function SettingsLayout() {
+  const { hasPermission } = useAuth();
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
 
@@ -146,6 +148,8 @@ export function SettingsLayout() {
         return null;
     }
   };
+
+  if (!hasPermission("SYSTEM_CONFIG_MANAGE")) return <PageContainer><p>Bạn không có quyền quản lý cấu hình.</p></PageContainer>;
 
   return (
     <PageContainer className="max-w-7xl gap-5">

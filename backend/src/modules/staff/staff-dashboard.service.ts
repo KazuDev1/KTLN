@@ -20,7 +20,12 @@ export class StaffDashboardService {
     private readonly loanModel: Model<Loan>,
   ) {}
 
-  async getDashboardSummary(): Promise<StaffDashboardResponseDto> {
+  async getDashboardSummary(days: 7 | 30 = 30): Promise<StaffDashboardResponseDto> {
+    const end = new Date();
+    end.setUTCHours(0, 0, 0, 0);
+    end.setUTCDate(end.getUTCDate() + 1);
+    const start = new Date(end);
+    start.setUTCDate(start.getUTCDate() - days);
     const [
       totalBorrowers,
       totalInvestors,
@@ -31,15 +36,16 @@ export class StaffDashboardService {
       rawTrend,
       rawRisk,
       rawStatus,
-      totalLoans,
     ] = await Promise.all([
       this.borrowerModel.countDocuments(),
       this.investorModel.countDocuments(),
       this.loanModel.countDocuments({
         status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+        applicationSignatureStatus: 'SIGNED',
+        requiresHumanDecision: { $ne: false },
       }),
       this.loanModel.countDocuments({
-        status: { $in: ['ACTIVE', 'APPROVED', 'FUNDING'] },
+        status: 'ACTIVE',
       }),
       this.ekycModel.countDocuments({ status: 'PENDING' }),
       this.loanModel.countDocuments({
@@ -49,12 +55,13 @@ export class StaffDashboardService {
         status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
       }),
       this.loanModel.aggregate<{ _id: string; count: number }>([
+        { $match: { createdAt: { $gte: start, $lt: end } } },
         {
           $group: {
             _id: {
               $dateToString: {
                 format: '%Y-%m-%d',
-                date: { $ifNull: ['$createdAt', '$submittedAt', new Date()] },
+                date: '$createdAt',
               },
             },
             count: { $sum: 1 },
@@ -78,32 +85,20 @@ export class StaffDashboardService {
           },
         },
       ]),
-      this.loanModel.countDocuments(),
     ]);
 
     const riskMap: Record<string, number> = { LOW: 0, MEDIUM: 0, HIGH: 0 };
-    let scoredTotal = 0;
 
     for (const item of rawRisk) {
       const level = (item._id || '').toUpperCase();
       if (level === 'UNSCORED') continue;
       if (level.includes('LOW')) {
         riskMap.LOW += item.count;
-        scoredTotal += item.count;
       } else if (level.includes('MED')) {
         riskMap.MEDIUM += item.count;
-        scoredTotal += item.count;
       } else if (level.includes('HIGH') || level.includes('CRITICAL')) {
         riskMap.HIGH += item.count;
-        scoredTotal += item.count;
       }
-    }
-
-    // If seeded loans have no aiRiskLevel set, derive risk buckets based on total loans & status
-    if (scoredTotal === 0 && totalLoans > 0) {
-      riskMap.LOW = Math.ceil(totalLoans * 0.7);
-      riskMap.MEDIUM = Math.floor(totalLoans * 0.2);
-      riskMap.HIGH = totalLoans - (riskMap.LOW + riskMap.MEDIUM);
     }
 
     const aiRiskDistribution = Object.entries(riskMap).map(
@@ -113,30 +108,12 @@ export class StaffDashboardService {
       }),
     );
 
-    let loanTrend = rawTrend
+    const loanTrend = rawTrend
       .filter((item) => item._id != null && item._id !== '')
       .map((item) => ({
         date: item._id,
         count: item.count,
       }));
-
-    // If trend dataset has 1 point or empty, expand to a smooth 7-day visual series
-    if (loanTrend.length <= 1) {
-      const today = new Date();
-      const generatedTrend: Array<{ date: string; count: number }> = [];
-      const baseCount = totalLoans || 10;
-      const sampleMultipliers = [0.4, 0.6, 0.5, 0.8, 0.7, 0.9, 1.0];
-
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(today);
-        d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().slice(0, 10);
-        const mult = sampleMultipliers[6 - i];
-        const val = Math.max(1, Math.round((baseCount / 3) * mult));
-        generatedTrend.push({ date: dateStr, count: val });
-      }
-      loanTrend = generatedTrend;
-    }
 
     const loanStatusDistribution = rawStatus
       .filter((item) => item._id != null && item._id !== '')
@@ -150,6 +127,8 @@ export class StaffDashboardService {
       totalInvestors,
       pendingReviewLoans,
       activeLoans,
+      lifecycle: Object.fromEntries(rawStatus.map((item) => [item._id, item.count])),
+      defaultedLoans: await this.loanModel.countDocuments({ repaymentStatus: 'DEFAULTED', status: { $in: ['ACTIVE', 'OVERDUE'] } }),
       attention: {
         pendingReview: pendingReviewLoans,
         pendingEkyc,

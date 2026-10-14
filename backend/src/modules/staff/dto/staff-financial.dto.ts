@@ -16,6 +16,18 @@ export interface StaffClientDto {
 }
 
 export interface StaffLoanProductDto {
+  principal?: number;
+  numberOfRepayments?: number;
+  minNumberOfRepayments?: number;
+  maxNumberOfRepayments?: number;
+  repaymentEvery?: number;
+  repaymentFrequency?: string;
+  interestRatePerPeriod?: number;
+  minInterestRatePerPeriod?: number;
+  maxInterestRatePerPeriod?: number;
+  interestRateFrequency?: string;
+  interestType?: string;
+  amortizationType?: string;
   id: number;
   name: string;
   shortName: string;
@@ -70,6 +82,18 @@ export function mapStaffLoanProduct(
 ): StaffLoanProductDto {
   return {
     currencyCode: product.currency?.code,
+    principal: product.principal,
+    numberOfRepayments: product.numberOfRepayments,
+    minNumberOfRepayments: product.minNumberOfRepayments,
+    maxNumberOfRepayments: product.maxNumberOfRepayments,
+    repaymentEvery: product.repaymentEvery,
+    repaymentFrequency: product.repaymentFrequencyType?.value,
+    interestRatePerPeriod: product.interestRatePerPeriod,
+    minInterestRatePerPeriod: product.minInterestRatePerPeriod,
+    maxInterestRatePerPeriod: product.maxInterestRatePerPeriod,
+    interestRateFrequency: product.interestRateFrequencyType?.value,
+    interestType: product.interestType?.value,
+    amortizationType: product.amortizationType?.value,
     id: product.id,
     maxPrincipal: product.maxPrincipal,
     minPrincipal: product.minPrincipal,

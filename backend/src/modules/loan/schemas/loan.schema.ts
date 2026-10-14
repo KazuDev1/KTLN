@@ -126,6 +126,13 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   repaymentOperationAt!: Date | null;
 
+  /** Prevents two live investor-initiated early settlement proposals for one loan. */
+  @Prop({ default: null, index: true, type: String })
+  investorSettlementRequestId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  investorSettlementRequestAt!: Date | null;
+
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   annualInterestRate!: Types.Decimal128;
 
@@ -149,6 +156,10 @@ export class Loan extends PublicDocument {
   /** Authoritative date returned by Fineract after real disbursement. */
   @Prop({ default: null, type: Date })
   actualDisbursementDate!: Date | null;
+
+  /** Frozen at initial disbursement; servicing maturity must never replace it. */
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  originalTermSnapshot!: import('../loan-original-term').OriginalTermSnapshot | null;
 
   @Prop({ default: null, type: String })
   receivingAccountId!: string | null;

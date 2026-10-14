@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/features/auth/auth-context";
 import { SectionCard } from "@/components/cards/section-card";
@@ -73,6 +73,8 @@ function withoutDerivedThresholds<T extends object>(value: T): Omit<T, "penaltyS
 export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const t = useTranslations("settings");
   const { accessToken } = useAuth();
+  const saveLock = useRef(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [value, setValue] = useState<OverdueSettings | null>(null);
   const [saved, setSaved] = useState<OverdueSettings | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -103,7 +105,7 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
         if (!cancelled) setError(caught.message || t("overdue.loadError"));
       });
     return () => { cancelled = true; };
-  }, [accessToken, t]);
+  }, [accessToken, t, loadAttempt]);
 
   const updatePolicy = <K extends keyof OverdueSettings>(field: K, next: OverdueSettings[K]) => {
     setValue((current) => {
@@ -166,7 +168,8 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
   };
 
   const save = async () => {
-    if (!accessToken || !value) return;
+    if (!accessToken || !value || !saved || saveLock.current) return;
+    saveLock.current = true;
     setIsSaving(true);
     setError(null);
     try {
@@ -190,6 +193,7 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
       setError(message);
       appToast.error({ title: message });
     } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
@@ -197,6 +201,7 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
   if (!value) {
     return <SectionCard title={t("overdue.title")}>
       <p className="text-sm text-muted-foreground">{error ?? t("overdue.loading")}</p>
+    {error && <Button variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Thử lại</Button>}
     </SectionCard>;
   }
 
@@ -206,6 +211,7 @@ export function OverdueSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
   return <div className="space-y-5">
     <SectionCard title={t("overdue.title")} description={t("overdue.description")}>
       <div className="space-y-5">
+        <p className="text-sm text-muted-foreground">Mặc định dừng lãi thường và phí phạt khi chuyển DEFAULTED. Tắt một cờ sẽ cho phép thành phần tương ứng tiếp tục phát sinh sau ngưỡng nợ xấu; việc thu hồi nghĩa vụ đã phát sinh vẫn tiếp tục.</p>
         <label className="flex items-start gap-3 text-sm">
           <input
             type="checkbox"

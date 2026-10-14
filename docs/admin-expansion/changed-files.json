@@ -1,0 +1,1028 @@
+[
+  {
+    "path": "admin-portal/package.json",
+    "gitStatus": " M",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "5DEE38026F684CE1C90720AB868E5775E3C70C479688576A6ED7299837CA9861"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/dashboard/page.tsx",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "6A9FBDE2BE44708CC7B2C6E2742E7E2EF31D5983B5F8C203BB5C53DB37C603F9"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/loan-applications/page.tsx",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "FD71B4BF3152E9384FC2F9FDC8F60BA96001B066329F2ED6AAB21E779C5FEC0A"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/payments/page.tsx",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "65C959AB4F748143239DDBF466B42D03AFCE5436499464A48A4F1DA823F641DD"
+  },
+  {
+    "path": "admin-portal/src/components/layout/top-header.tsx",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "9C56B13505FCBEF16605AAC17CD0525AEAA37F483300448FE30996CC277E7E4F"
+  },
+  {
+    "path": "admin-portal/src/config/navigation.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "1B7BC9C6E724B189B0BB65A080312531A71E7BCF4EE34E5BFD099E29D7774893"
+  },
+  {
+    "path": "admin-portal/src/features/auth/components/brand-panel.tsx",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "405A8392022E9325CE1A8272692086BCA734C55C258EDA821B0801426F6C08E0"
+  },
+  {
+    "path": "admin-portal/src/features/customer-directory/components/customer-detail-page.tsx",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "74A0F502F0A5926ECF8C116A5FB47A3226FF0B720D7D14BE5357B02604E5CE9E"
+  },
+  {
+    "path": "admin-portal/src/features/fineract/components/fineract-resource-page.tsx",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "9786231E76B5965CD54ABB5F1D768CA7414F68FD0A6D9185E009F85E27CFA773"
+  },
+  {
+    "path": "admin-portal/src/features/loans/components/loan-review-detail.tsx",
+    "gitStatus": " M",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "5A191520AF217BB2CBBB02BF9C333501D2419A851BB32602079929CCA6BFD573"
+  },
+  {
+    "path": "admin-portal/src/features/loans/components/loan-review-list.tsx",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "439F1A13FD571FA414B8824DAF4BB5F894B1E1740FA768ACBB5B7F18A79711F6"
+  },
+  {
+    "path": "admin-portal/src/features/loans/services/loan-review-api.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "3A69E9879AB2788BF360A0F0F1EFB281CF71112123655A27AAD8016EE61907AF"
+  },
+  {
+    "path": "admin-portal/src/features/loans/types.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "05C5CFC8A8D35A18B6109ECEE80D61DB49B7EB83432B7045E4F9CA72E2EABF9C"
+  },
+  {
+    "path": "admin-portal/src/features/oversight/components/payments-page.tsx",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "208139DB66833B30039A84A0D0427784013DA8A4E9901F510708D11CD0932F4C"
+  },
+  {
+    "path": "admin-portal/src/features/oversight/components/roles-page.tsx",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "0E65A94F8E3855BA1396F46E5B0AABF965A4A00547BC06CE9DB2FE6AE2B0D0FE"
+  },
+  {
+    "path": "admin-portal/src/i18n/messages/en/auth.json",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "0CB66A78D5F5674BED991AFE351CCFD199551921C709FF3974331BC5FE9B6C55"
+  },
+  {
+    "path": "admin-portal/src/i18n/messages/en/loan-review.json",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "330D87AE4F77275864595E8FAE62821042917D00C23AF9FDC4EABC947A0CE148"
+  },
+  {
+    "path": "admin-portal/src/i18n/messages/en/sidebar.json",
+    "gitStatus": " M",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "385834F1D0021365D223D01E0365C0F45F29B3A1E0CD149E0E5ACC6262A84985"
+  },
+  {
+    "path": "admin-portal/src/i18n/messages/vi/auth.json",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "B6FC76A45E09E95DA8423235D844F9652F7C2530A10B5A2A7088A1CAC99877F7"
+  },
+  {
+    "path": "admin-portal/src/i18n/messages/vi/loan-review.json",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "8AE291D30DBA7430CC807B2013A4FFC8FD7881445317C37929262D171DC7EB1E"
+  },
+  {
+    "path": "admin-portal/src/i18n/messages/vi/sidebar.json",
+    "gitStatus": " M",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "6E8A5627449FF99C0353D0E664E513FFDDA2D380FC2E704B1BBA9A87A8E4DCF0"
+  },
+  {
+    "path": "admin-portal/src/i18n/request.ts",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "EB1518B2782D35E71C2056954FE6CE3E01F8DE2951573299D22B4775AFB6F71F"
+  },
+  {
+    "path": "admin-portal/src/types/auth.ts",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "1FA5ACC36F2DD8B255E2C3A68F52F12450555E35324443FFB90F215438A3E231"
+  },
+  {
+    "path": "backend/.env.example",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "AA15FDAF418608D6CE1677F20864E1AFCA8D7214A1050B323A37FB62C2886D1B"
+  },
+  {
+    "path": "backend/package.json",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "0C088246466109AA57472C9274FCB53C23A038ABE097EA15D02F422B8AC4F24F"
+  },
+  {
+    "path": "backend/src/app.module.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "75A68FF119B478D8FE5024E6533E6F86CD2BBBCA9EB9EF2027B5EEFDC352A5D4"
+  },
+  {
+    "path": "backend/src/common/constants/error-code.constant.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "CBFC37888BFDA86FAB4EE8B04A06772BA8CC1345DC656CE870925B9A957D1742"
+  },
+  {
+    "path": "backend/src/common/constants/permission.constant.ts",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "B0137B3338D9E46D214C0B45D2E6BBECD3A1CBC84C19EBC7860297E23241CA8D"
+  },
+  {
+    "path": "backend/src/config/app.config.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "17D5C6F90636356E01C996695ECF6D94DE63B40C9624DC1BDC92CE924E8B47DC"
+  },
+  {
+    "path": "backend/src/config/env.validation.spec.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "A57646E1DF04E8A75FBF5DD4BCF9CA96F5508576A76FC8F53CD2C219F013085C"
+  },
+  {
+    "path": "backend/src/config/env.validation.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "D431D17439A4E9FDAB71AD9D4EE85AD5A7D828F98D97F751E74162E8B4FE821A"
+  },
+  {
+    "path": "backend/src/integrations/http-adapters.service.ts",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "F110349350D0EB5DD03A25E80A391985B7A1FF6E42C23FDEB1191D83C1B62498"
+  },
+  {
+    "path": "backend/src/integrations/integration.types.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "1EA495667EFD3E3198E821C219BBAF4C7BB44A274F1490DD2FE0512FF9E70FCF"
+  },
+  {
+    "path": "backend/src/integrations/integrations.module.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "BCC0325AE0A6DA6057B89CA30A894C12F2C6CF1FC557D7B485CCD8F9C32ED78C"
+  },
+  {
+    "path": "backend/src/integrations/mock-smart-ca-signing.provider.spec.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "FF63104F2B0A399E02C96749A59F55211F702A44BE9522735F22969BBA7D905C"
+  },
+  {
+    "path": "backend/src/integrations/smart-ca-signing.provider.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "607F118B85F2913D5075DE2EE739CB6EF4BFA1D2D861F36F5965D66D13944453"
+  },
+  {
+    "path": "backend/src/modules/auto-invest/auto-invest-worker.service.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "327084C4E69F3918E1EFB52519717F37C365C87AA802B75FF1D2DD0EA380BB8D"
+  },
+  {
+    "path": "backend/src/modules/contract/contract.controller.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "07AEDB61FA69DE2FD2D330C4E3B92D45BE482AAAACBD521C94FBC19BF8DA8F65"
+  },
+  {
+    "path": "backend/src/modules/contract/contract.service.spec.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "22A7AE04A0CB3B3A8D002759ACB4FA570D332D8DB1C2845A7A264AE83F4D9CD6"
+  },
+  {
+    "path": "backend/src/modules/contract/contract.service.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "6E6C2A830BDE4B93B0497F21A739A592059805CF02C200FC047597AECB7434B6"
+  },
+  {
+    "path": "backend/src/modules/contract/schemas/smart-ca-signing-transaction.schema.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "D393852D343BA7DFDD57EA978E29617757646FDD15069551FB26D89DCEA932BF"
+  },
+  {
+    "path": "backend/src/modules/loan/credit-scoring-recovery.service.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "8046695BC0C49E5F273AF63A20D72B67595E7FB0B90FFE5E5E93C73AD306881A"
+  },
+  {
+    "path": "backend/src/modules/loan/dto/staff-loan-review.dto.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "85875AE354BD5D5E000476567D6EC7558DA675388D5C1FE2DDC375347E4E75B8"
+  },
+  {
+    "path": "backend/src/modules/loan/funding-lifecycle.service.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "C64D46A65BAFA76FC9D2AB79804E26C8BB1F403D4C54333F001F3BA369F7AF2F"
+  },
+  {
+    "path": "backend/src/modules/loan/loan-servicing-sync.service.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "D4E041D61405ACB22121F2175D7BCEF0C4B1E3BEF28FEC6AC32BE23DBAC6EA60"
+  },
+  {
+    "path": "backend/src/modules/loan/loan.service.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "50155ED625293758B44644E89F445BCD6B4176D07C45CFF7D45CEC6C01CE2F65"
+  },
+  {
+    "path": "backend/src/modules/staff/constants/staff.constants.ts",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "28B87F53CEC09952552D51F4B56D7A2AB27A0CF0583A6D453DDE93866DC4F4E8"
+  },
+  {
+    "path": "backend/src/modules/staff/dto/staff-financial.dto.ts",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "E2C411951C8F19B1D7250FFF7684BA1E46F7FF9E86EAB3890D1928A3DC0AFAF3"
+  },
+  {
+    "path": "backend/src/modules/staff/staff-customer-directory.service.ts",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "F74E4ADD3F60830114991A0F9948888C6EC5E807A55C23912D9D5D04C0B2C048"
+  },
+  {
+    "path": "backend/src/modules/staff/staff-roles.service.ts",
+    "gitStatus": " M",
+    "category": "TRACKED_MODIFIED_THIS_IMPLEMENTATION",
+    "sha256": "68FFEF7234F57341569D4F2E74ADECB0B47F1A8791A564A6A1E28C651E075209"
+  },
+  {
+    "path": "backend/src/modules/staff/staff.module.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "E266C9A06F79A0F03260D7366B48CC2294F5066853DDB564F918A24563567E61"
+  },
+  {
+    "path": "docs/loan-lifecycle/20-smartca-signature.md",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "39187CE8C90ED129FC2B95E4D1CE21C6961572F1E948F97A54D4CDADA914A4FD"
+  },
+  {
+    "path": "mobile/src/features/finance/api/finance.api.ts",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "43C09D205FB7287A4CA1D34888407C2EB64993E76C74831968FBDEBCED4C63D7"
+  },
+  {
+    "path": "mobile/src/features/finance/components/loan-application-review-screen.tsx",
+    "gitStatus": " M",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "C442A46D8F14F55337A4E0FD9A6CC79204A0D5DE8B608F7EB7BFF239D85C7E63"
+  },
+  {
+    "path": "admin-portal/scripts/analytics.test.mjs",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "009BCFC31F08DC2768884973A1383F2A45F7FC7BC6F19BE98255D90FE94A19B6"
+  },
+  {
+    "path": "admin-portal/scripts/workspace.test.mjs",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "260FC78DA24F4D9824EDACE729B374B0377822A4111C757438AD8EC0E53EDBED"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/blockchain/page.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "CABE27143BA2B54364DBA6F47B9BEDAE1CF16E555ECB87010297CE16528D556E"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/documents/page.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "807F32D3FDC9BA18B487B4F785EC57AD8958A82650E3D1F88F3C3187566F860A"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/fineract/loan-products/[id]/page.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "6FC9C1DC6F1B0767B5ABFE8E1CECFF07B13AF480F4F220B1B61EDE0AD0559229"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/fineract/savings-products/[id]/page.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "DF882AA0045C7548CE9F98F88046437EC25574E23EBEFB8FFE5EAD3483BDA505"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/jobs/page.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "C6E8FF7642EDE69B392AFD6D07A9E6EB62FCCDEB6B898C7473159EFA14DC8FCC"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/notifications/page.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "553C69A84E23FAC05AC11DAF35A481DCAD0D795FADA7B1E5A8DEEAE0495C415B"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/policy-history/page.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "1728832E08C37FCADB6F40783B9E4969FE9A10BD9DC2A999C238BEE1AEF5DE88"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/reports/page.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "5196438557EFDE7D775A828CFE1FF3447D3061F459625C846CDD95F47933973E"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/support/[id]/page.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "A96D5BFF30BB455CE58D2F95B90E35FCBEA8DF3FBAE0E03ED38D084999DECEB8"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/support/page.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "8289F226E1CD7E1D0B0009BB08C70FE34FA4F3CA4354EDBBFB7C76C6E2E9EBB6"
+  },
+  {
+    "path": "admin-portal/src/app/(protected)/sync-drift/page.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "D9B613BB2336DD80AC043A6D00596EE6874A9C8519CB1A1D27EA3DB803255384"
+  },
+  {
+    "path": "admin-portal/src/features/analytics/analytics-api.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "DE4EBD81AFC088BB0787E729AF477C793E5BE2EEE70CEAF8522C562EA4B14D07"
+  },
+  {
+    "path": "admin-portal/src/features/analytics/analytics-chart.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "18553FD88FEB21797A9334187BAF9690741BA8C85DBE101082F0C8B8454250EB"
+  },
+  {
+    "path": "admin-portal/src/features/analytics/analytics-format.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "857C0E5E30D42CA1395D9A088FF48C6B3A3B692A4EB68B4DD76BE90ECE199E39"
+  },
+  {
+    "path": "admin-portal/src/features/analytics/dashboard-overview.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "D1E01673BC42D2A855C9019C8BC92A8D048B67374F29B60BF824F4C8DE968CD0"
+  },
+  {
+    "path": "admin-portal/src/features/analytics/monitoring-panel.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "2C611FDC0674AB07FF7FA1C219F0D71639DC11D422CF3905908BA2DB68C68915"
+  },
+  {
+    "path": "admin-portal/src/features/analytics/period-filter.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "F5B7CFAD5953BDC7B86EF24A7EC8F2CB7DC110B50207443C0254EEE5AD5296EF"
+  },
+  {
+    "path": "admin-portal/src/features/analytics/priority-queue.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "171BD08FC539A3D4222329809345A45579B9ED7E61DCF21AC461F0736B529D28"
+  },
+  {
+    "path": "admin-portal/src/features/analytics/reports-panel.tsx",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "AC293B8DE07757E7023E2B5E850FF7C067CAE078919040764587655B1F3B3C05"
+  },
+  {
+    "path": "admin-portal/src/features/workspace/notification-bell.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "106D186E5700355B72EE76F49FF7386D38433CDC84A329676717C8C9AB5EC1FF"
+  },
+  {
+    "path": "admin-portal/src/features/workspace/permission-matrix.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "FBA746E5F46519C3D4A9948FB0BB8ACD2A8FD06FC074309145CDCF013CEFF8F4"
+  },
+  {
+    "path": "admin-portal/src/features/workspace/product-detail.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "6241821695F567C673D03855FCFF21655CE11C809FEBBD7C7D5DFD942430815C"
+  },
+  {
+    "path": "admin-portal/src/features/workspace/workspace-api.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "8FECFEB9BC373F1840A34C2012815B11B99BA96C306C0F1CD5575139A1A5AD2F"
+  },
+  {
+    "path": "admin-portal/src/features/workspace/workspace-model.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "5B9692595555E7714E1975DE981B2FF9EE11FEDF781BC8D22F7E4C09CCEE533E"
+  },
+  {
+    "path": "admin-portal/src/features/workspace/workspace-pages.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "7870721114EF812B971053EB3F5B7ADC3AB25A156E9EFDFD87B8E29C00652E78"
+  },
+  {
+    "path": "admin-portal/src/features/workspace/workspace-panel.tsx",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "0D35F55E514B38D8D7078EAD83F5187779B403DE64F4DE6D491349FEE2625F6B"
+  },
+  {
+    "path": "admin-portal/src/i18n/messages/en/workspace.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "A58D89E1814F205162F6298836ACE82AB7BF6B07CD0AC365D1B3FE252865E74B"
+  },
+  {
+    "path": "admin-portal/src/i18n/messages/vi/workspace.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "052A6B9304E56DD6781AC6E673923F3A5ACD112BD9ED9E4A4BB0D883FE755702"
+  },
+  {
+    "path": "api_smartCA/CONFIRM_SIGN_TH_postman_collection.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "028CAB7E3AEC99419C7AEB3A7DD3FAAFF31050FF386DE80C1510F83CA110EA3D"
+  },
+  {
+    "path": "api_smartCA/GET_ACCESS_TOKEN_postman_collection.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "C40AD541ADA1E5150C69353165E239E26ED58A52CABACC9C0FEEB43C2F0DE432"
+  },
+  {
+    "path": "api_smartCA/GET_CERTIFICATE_postman_collection.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "0B00165AC594D05A913361EFFA5EBBA7FEE9A3E5498B00DF1B3682EB1D98E579"
+  },
+  {
+    "path": "api_smartCA/GET_TRANSACTION_STATIS_postman_collection.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "EE0396A3F26F8C321E0DF05312E3C26890000A4A43D534C11CAB85E16A76CCDA"
+  },
+  {
+    "path": "api_smartCA/REGISTER_CTS_postman_collection.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "E205B16BA5C64D0703FED0FF8A3C0CAB02AD10F00ED7FF2B27C156F8265FF00E"
+  },
+  {
+    "path": "api_smartCA/SEND_SIGN_TH_postman_collection.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "34811E80D207320B3AF2EC3D33D967036FE3E5423C6DF78CD0114497E4BD7024"
+  },
+  {
+    "path": "api_smartCA/SEND_SIGN_postman_collection.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "5D9EE1BA4437C80017E580E0BD360129FA85ACD0B15E269E7C47F19E9E626885"
+  },
+  {
+    "path": "backend/scripts/audit-admin-financial-sources.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "65F7B14BCBEC558948FF2248EDF4FA08725E440D051488DBE858C392D46B8A8E"
+  },
+  {
+    "path": "backend/scripts/check-smart-ca-sandbox.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "1385C4BAB54ABE39AAA7F077A0AC5F713D3620E57B1BCD84818D8F7357C31143"
+  },
+  {
+    "path": "backend/scripts/compare-admin-analytics-lint.cjs",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "76A49F40AEB789B8511E90B614CF5628739E9A08584A44617B3C97A0F23353A5"
+  },
+  {
+    "path": "backend/scripts/lib/load-backend-env.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "53D6368C057C4FE4470A7E41CD55C1E5D0940A086660DFE25831B10227428300"
+  },
+  {
+    "path": "backend/scripts/migrate-admin-analytics-indexes.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "E81538A0C2D57531AA558DFA2AEF9482AEC2CCF29DA6A8A5F519F79D3F92D594"
+  },
+  {
+    "path": "backend/scripts/migrate-smart-ca-retention.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "57403E502F0A094507CD5AEB1F79477EE940E53C741DE7F25C0629D1164E63AC"
+  },
+  {
+    "path": "backend/scripts/overdue-test-scenarios.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "B1B50A9CCD8321E5EC0A4840BE74F3D636414DDD57EE62C3D4DA7794FD632B5E"
+  },
+  {
+    "path": "backend/scripts/serve-admin-analytics-ui-test.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "5D052252E2B54D423B300D222EC966DF430484C2FC9B5E08F0336EF70643C5CC"
+  },
+  {
+    "path": "backend/scripts/test-smart-ca-database.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "AE10670273AC19D78CDADC1D24368B5BD3270DB1F8FF5B7BFCB31865165A9CAB"
+  },
+  {
+    "path": "backend/scripts/verify-admin-analytics.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "34B088DAEA25F7D2B79E0398B5E7CF98B93113F3639C0C37BC5A6BCCEB6CDC67"
+  },
+  {
+    "path": "backend/scripts/verify-admin-workspace-environment.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "C9FE69A7697F35A1DBF4A3B9FC631B0308434588741D665C416D583D81A54644"
+  },
+  {
+    "path": "backend/src/integrations/smart-ca-configuration.spec.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "9E910575C2A8DA1FF31147FCC491E63439595A0BDA684FB9BEFBD4C9001ECE73"
+  },
+  {
+    "path": "backend/src/integrations/smart-ca-web-api.client.spec.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "9B8BE1F561BF9FF88BEE33343DB1F289949F0DA7362E4CA69E68F64D7871AEF6"
+  },
+  {
+    "path": "backend/src/integrations/smart-ca-web-api.client.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "523246F15CD56646490684DC5DBF9F3F0BB32F5E080E42B663E6CC9D73F6B64E"
+  },
+  {
+    "path": "backend/src/modules/contract/dto/check-smart-ca-certificate.dto.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "C69E8DE3A72D3A74133F0FFCE70E33092960A9698C0CCC548CD989C80B7103D8"
+  },
+  {
+    "path": "backend/src/modules/job-monitor/job-monitor.module.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "D4A6F1479A2C9C055E9D3E5BE458D86403E49903EB1AEB2ED96705BDA8B6B0A5"
+  },
+  {
+    "path": "backend/src/modules/job-monitor/job-monitor.service.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "CE2935BAA649B82216F6CC5C6E5763CC06DB2265E7B4C3B7C993DBB1A03268E1"
+  },
+  {
+    "path": "backend/src/modules/loan/loan-installment-display.spec.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "D806195A5E611D3DDC2F28F0B1216AF53C132209A29BBB6A8164BD9D03057339"
+  },
+  {
+    "path": "backend/src/modules/loan/loan-installment-display.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "D9F4298695C3749BBA887E5A2A1EB6E450E2C37CBEC6EBD7D3E3F51F65610C1A"
+  },
+  {
+    "path": "backend/src/modules/staff/analytics/analytics-http.spec.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "3194EA8D9E650C0E5DC0D8544E91FCC8E59C9AC4B3E5EDA6C52F9B4CA03FE7D3"
+  },
+  {
+    "path": "backend/src/modules/staff/analytics/analytics-query.dto.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "4CF03B8BF0770B74E715B377EDBE71D782742BF93286F7975D9602A80025B5C7"
+  },
+  {
+    "path": "backend/src/modules/staff/analytics/analytics.spec.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "82607146FCE8A0172CEDBCC4613EA60443514C343C623369CB40EE091AF15061"
+  },
+  {
+    "path": "backend/src/modules/staff/analytics/analytics.types.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "E213BD0D81027DEF5054EC00DA5D4A855D0F8CF1915F944C668C33F64910151F"
+  },
+  {
+    "path": "backend/src/modules/staff/analytics/staff-analytics.controller.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "95373974E61C9DCE0F9A282B50A83183C7D9F66A78E910F460723C2E37F1257A"
+  },
+  {
+    "path": "backend/src/modules/staff/analytics/staff-analytics.service.ts",
+    "gitStatus": "??",
+    "category": "BASELINE_EXTENDED",
+    "sha256": "15657B21895C333B04A4FF2201E638E30E58EB55979DCDEE7AFC1F3E3A1747F9"
+  },
+  {
+    "path": "backend/src/modules/staff/expansion/directory-readonly.spec.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "026AC77013F48187D43BD034587FAF955EC0EACC2FD98C825F68F24D315C78C8"
+  },
+  {
+    "path": "backend/src/modules/staff/expansion/expansion.controller.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "38043E2079619F7C7D25F74E57292514A0BA7997D3F83664D16B837169B01DD1"
+  },
+  {
+    "path": "backend/src/modules/staff/expansion/expansion.dto.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "3CB1D6447E63B30974254CEBE357DB5BD7E54028656A6EB28DCA313EEFD50B1F"
+  },
+  {
+    "path": "backend/src/modules/staff/expansion/expansion.integration.spec.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "14FBFFA05109279E09025AF8C5697C4EC3897780F98A7DC828F24E4EEC109CEE"
+  },
+  {
+    "path": "backend/src/modules/staff/expansion/expansion.rules.spec.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "B470F54BA1149CB4A98ECF42E8AE9F81F65AADF1CE29C198EAE9AAA2188F778D"
+  },
+  {
+    "path": "backend/src/modules/staff/expansion/expansion.rules.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "F3B26CEED5DC88F8669E1E70FD6167A9B763E072CD8AFEEE89B09FFC7D7F1359"
+  },
+  {
+    "path": "backend/src/modules/staff/expansion/expansion.service.ts",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "1D9DC920C8D45A87FAEDF4A014E2C6EBCCC75D4649AC74E2F00188AABD140918"
+  },
+  {
+    "path": "docs/admin-analytics/acceptance-local-verification.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "270B12821B67BD6A7EA62D4296E4F7FB6D6746BD418EF149575EE40910D971FE"
+  },
+  {
+    "path": "docs/admin-analytics/acceptance-login.png",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "9CC89CEA4AB8EF1501043E82046131E8111325A8CDB689DB06995E31FBEBBF1B"
+  },
+  {
+    "path": "docs/admin-analytics/backend-existing-lint.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "CFAA2647324B98715C7CDB2D8BB5D451482B53B6BC5CF8F8B3F8527C6485379F"
+  },
+  {
+    "path": "docs/admin-analytics/backend-lint.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "E3BF9EC06AD552C1C2B4F1A0D15175D4A019F895C41647A26A8E0512B3FF7842"
+  },
+  {
+    "path": "docs/admin-analytics/changed-files.txt",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "87FF82ABC50D5F83589F7DEB95A958BFF9525038DA11EE06D193D5D7B370B33A"
+  },
+  {
+    "path": "docs/admin-analytics/dashboard-ui-test.jpg",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "EF8E06CC52478C885C086C2B608D85365CDDA78361995DCD60C0F58C20648747"
+  },
+  {
+    "path": "docs/admin-analytics/final-financial-audit.md",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "6009CD5B40B149EC17427CF11C04C7E7BD63D1ED316C50EE508352CFF45A5E31"
+  },
+  {
+    "path": "docs/admin-analytics/final-financial-source-audit.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "69CCECEB630C1908A7375C48C3B399A5CCF0884A46ED899F62402D3D0396C1FB"
+  },
+  {
+    "path": "docs/admin-analytics/final-git-safety.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "CFA4B57C363B767F5DBDE6548F72DFB72C596207B892E358A74277B61374ECF0"
+  },
+  {
+    "path": "docs/admin-analytics/final-verification.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "05709E834CCE0C5F1AD5148C0679EC8C7C9F7D177C95C7C2E7B9DE9F65D1860C"
+  },
+  {
+    "path": "docs/admin-analytics/git-safety.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "201B3C86C9C957773388EB60B625773CF5DEFA4691CE00055FD1469AB14DFCF7"
+  },
+  {
+    "path": "docs/admin-analytics/implementation-report.md",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "988E1718AB487B11167759C39D0140EE81C3E3A447038FA01E00F020E8B5F91F"
+  },
+  {
+    "path": "docs/admin-analytics/lint-baseline-comparison.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "00C4088B87D2E8A266FA1DFB1FF74A6C6198BB0DD1B36C1E3B47FFAA9ABAAB1E"
+  },
+  {
+    "path": "docs/admin-analytics/real-environment-acceptance.md",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "F51C3C90D832A6592FF8D5CEB9ECF91B8E7701BF2F830B66809321D0906488B4"
+  },
+  {
+    "path": "docs/admin-analytics/real-staff-auth-blocked.jpg",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "6E092131880F1906EB4BA83CB28ED5FB087DB12530F4800BA51BEAC4DD98FA6E"
+  },
+  {
+    "path": "docs/admin-analytics/verification.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "2F628AE4BD838AF48F509658B0E1CE21E976F479EA99234E6809E69CB52AADB4"
+  },
+  {
+    "path": "docs/admin-expansion/adapter-lint.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "3A0AE82ABC3DFBDC257ED6F1B0BD0374BDE0C0F8A31A60597A0536D6DD9EC0FF"
+  },
+  {
+    "path": "docs/admin-expansion/backend-tests.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "84D11F51EAA8934F6095C7414F90EBC0327AA3924F1B25AF0FEA13E6CAE73F04"
+  },
+  {
+    "path": "docs/admin-expansion/baseline-files.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "D3EBAB3E7EB353D921F652D6FE930C23C743F17584BCDC73256F1AFC42DDBC04"
+  },
+  {
+    "path": "docs/admin-expansion/browser-smoke.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "C61D1708D9D905C1F4CAE5983D210AC41A68040268115137076AD4BB505D5F79"
+  },
+  {
+    "path": "docs/admin-expansion/changed-files.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": null
+  },
+  {
+    "path": "docs/admin-expansion/environment.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "FA11B6DEAEC774EF20CFFBA40ABFA2BE1CCCEF28B4891E099C10F8337B8273AB"
+  },
+  {
+    "path": "docs/admin-expansion/git-safety.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "24F76D4BF754DDF3B4AC0F6C6AC7277A9CC526BBA3680ACFE5842A40C166611A"
+  },
+  {
+    "path": "docs/admin-expansion/impacted-admin-lint.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "C1565F848340596D79010D29D35ACE73AF4A1012C774F4575BB67397F9BF0A2D"
+  },
+  {
+    "path": "docs/admin-expansion/impacted-backend-lint.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "CB4C310D90E22B5C4928FE2E552069017D089FD7479BD61C059A2205B31F5C9E"
+  },
+  {
+    "path": "docs/admin-expansion/implementation-report.md",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "4ACD59D820A6D45FC68F7E49349488D4EEF9F754F6F6BA09F35CCF94586F5380"
+  },
+  {
+    "path": "docs/admin-expansion/index-plan.md",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "A08083F95F4BFF17896106E92AF892EDB69D97E5272A05DEA17E1807002691A0"
+  },
+  {
+    "path": "docs/admin-expansion/isolated-test-databases.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "EDA7CFDDA06288192B7EE611BC1DA17EF54EC3AA1B498F0342840C7E150C8529"
+  },
+  {
+    "path": "docs/admin-expansion/legacy-lint-comparison.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "703A4F3A2B30CED8F4D52022DAD2D9BD358CFCC8E7E11D3459ACBC23EC5E7815"
+  },
+  {
+    "path": "docs/admin-expansion/local-integrity.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "F5BE28483EC05BECD389F73E5540A9B864B6191157FDCE20C5A75535BC5C9E09"
+  },
+  {
+    "path": "docs/admin-expansion/login-desktop.png",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "79C31AB2594E0073A4D9BD2E2E1A50B507851E1D696C3D4AB18A20CB6653A0A6"
+  },
+  {
+    "path": "docs/admin-expansion/login-tablet.png",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "04E565DC4B28D4E857B2F486604B0E2E25AB65979B481EE4749B42D32F4296BC"
+  },
+  {
+    "path": "docs/admin-expansion/manual-acceptance.md",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "87CBD9908711C21AB6698B5E28737888B52A3DECAF53BCE6D1CD4E3F5C345E8D"
+  },
+  {
+    "path": "docs/admin-expansion/verification-summary.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "6411DFA04FB00904FB445A8B29A23E69D59C58A2C12CE0086C8781072EFAB712"
+  },
+  {
+    "path": "docs/admin-expansion/workspace-tests.json",
+    "gitStatus": "??",
+    "category": "NEW_THIS_IMPLEMENTATION",
+    "sha256": "DA87ACBCE88C24E8F201D7921C46A125F8794F681F73163CEDCE932BEF6A3ABF"
+  },
+  {
+    "path": "docs/loan-lifecycle/28-smartca-sandbox-implementation.md",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "789CB098E7D77763054679D2CBE50F759D98A249BD7D49FE5E9FC2F1D22374F9"
+  },
+  {
+    "path": "docs/loan-lifecycle/29-smartca-real-sandbox-verification.md",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "08DA6F743A5220B1047919AF284CB0C61DDC77925F8AA4F4645FB33A53A2F3B7"
+  },
+  {
+    "path": "docs/terminology-audit.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "B81FD95499E1CEA1A7D980161FAFE767869DD719308C53A07DFBED38332733FD"
+  },
+  {
+    "path": "investor-exit-final-gap-regression.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "D95194673D92102E38C12C023BFFEEC82C25F268413A8C5D9A5168B78634AFA2"
+  },
+  {
+    "path": "investor-exit-real-regression.tmp.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "02DFE3CB789B1D2598DA257A488AD3716A4D73E24A573E085BD3A3D3AE7A69C5"
+  },
+  {
+    "path": "investor-exit-real-verify.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "47B5E24DB151C042B7C55A5E64AEA57B66AD37AD6D8DB4EEB8EA65576AAFFF9C"
+  },
+  {
+    "path": "loan-history-api-verification.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "A289A51918F3255471573C3B63BB6439FAEAF497553165DD16EC07CE4403F851"
+  },
+  {
+    "path": "local-reset-fineract-schema-audit.txt",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "0CC618130A8D768ADF1849EE7B11FBB66952ECF6421A943D7B2E1B6C5C270CC9"
+  },
+  {
+    "path": "local-reset-fineract-tables-audit.txt",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "7438BE59734CB8E9D0FC4A6E4EB2960FFFDB4CA8E3F3FF00A9EB39E4714C99B5"
+  },
+  {
+    "path": "local-test-data-reset-result.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "64624D6990611586E0359A01A2E53C75731B884CB963F9417BDFCBFF7EBBC454"
+  },
+  {
+    "path": "local-test-data-reset-result.md",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "2320185F82CD2D13BDCF05F5151D52D88074060312FC6CCEC3A22E900A5779E4"
+  },
+  {
+    "path": "overdue-scenarios-backend-regression.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "EA72F314A709A2C2EFAC38F57452759081FE06BC3D3DBF3F356FA155ACF015B3"
+  },
+  {
+    "path": "terminology-backend-regression.json",
+    "gitStatus": "??",
+    "category": "BASELINE_UNCHANGED",
+    "sha256": "EF942973AA1B350231ED77F201B23EA71AEDB75D06A6E45A479A39822E5E5769"
+  }
+]
