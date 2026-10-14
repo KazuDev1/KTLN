@@ -746,6 +746,30 @@ export class ContractService {
     return this.toSmartCaTransactionResponse(reconciled);
   }
 
+  async getCurrentSmartCaSigningTransaction(userId: string, loanId: string) {
+    const loan = await this.findOwnedLoan(userId, loanId);
+    const contract = await this.findCurrentApplicationContract(loan);
+    const transaction = await this.smartCaTransactions
+      .findOne({
+        borrowerId: userId,
+        contractHash: contract.documentHash,
+        contractId: contract.id,
+        contractVersion: contract.version,
+        loanId: loan.id,
+        status: {
+          $in: ['CREATED', 'PENDING_USER_CONFIRMATION', 'SIGNED'],
+        },
+      })
+      .sort({ createdAt: -1 })
+      .exec();
+    if (!transaction) return null;
+    this.assertSmartCaContractBinding(transaction, loan, contract);
+    await this.expireSmartCaTransaction(transaction);
+    const reconciled = await this.pollSmartCaTransaction(transaction);
+    await this.verifyStoredSmartCaDocument(reconciled);
+    return this.toSmartCaTransactionResponse(reconciled);
+  }
+
   async reconcileSmartCaTransaction(
     userId: string,
     loanId: string,
@@ -2430,8 +2454,12 @@ export class ContractService {
     const transaction = await this.smartCaTransactions
       .findOne({
         borrowerId: userId,
-        id: transactionId,
         loanId,
+        $or: [
+          { id: transactionId },
+          { refTranId: transactionId },
+          { providerTransactionId: transactionId },
+        ],
       })
       .exec();
     if (!transaction)
@@ -2855,8 +2883,15 @@ export class ContractService {
   }
 
   private toSmartCaTransactionResponse(transaction: SmartCaSigningTransaction) {
+    const transactionId =
+      transaction.id ||
+      transaction.refTranId ||
+      transaction.providerTransactionId;
+    if (!transactionId) {
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
+    }
     return {
-      transactionId: transaction.id,
+      transactionId,
       providerTransactionId: transaction.providerTransactionId ?? null,
       provider: transaction.provider,
       environment: transaction.environment,

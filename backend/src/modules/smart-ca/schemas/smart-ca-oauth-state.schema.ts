@@ -23,7 +23,7 @@ export class SmartCaOAuthState extends PublicDocument {
   @Prop({ default: null, type: String })
   redirectTarget!: string | null;
 
-  @Prop({ index: true, required: true, type: Date })
+  @Prop({ required: true, type: Date })
   expiresAt!: Date;
 
   @Prop({ default: null, index: true, type: Date })

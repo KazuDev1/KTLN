@@ -321,6 +321,40 @@ export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallmen
   status: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
 };
 
+export type ApiSmartCaConnection = {
+  connected: boolean;
+  connectedAt?: string;
+  defaultCredentialId?: string | null;
+  scope?: string;
+  status: 'NOT_CONNECTED' | 'ACTIVE' | 'REAUTH_REQUIRED';
+};
+
+export type ApiSmartCaAuthorization = {
+  authorizationUrl: string;
+  expiresAt: string;
+  method: 'GET';
+};
+
+export type ApiSmartCaCredential = {
+  authMode: string | null;
+  certificate: {
+    issuer: string | null;
+    serialNumber: string | null;
+    status: string | null;
+    subject: string | null;
+    validFrom: string | null;
+    validTo: string | null;
+  };
+  credentialId: string;
+  key: {
+    algorithms: string[];
+    length: number | null;
+    status: string | null;
+  };
+  scal: string | null;
+  status: string | null;
+};
+
 export type ApiRescheduleEligibility = {
   eligible: boolean;
   blockedReason: 'OPEN_REQUEST_EXISTS' | 'DISBURSEMENT_DATE_UNAVAILABLE' | 'NO_UNPAID_INSTALLMENT' | 'OVERDUE_LIMIT_EXCEEDED' | 'MAX_TERM_EXCEEDED' | null;
@@ -1005,6 +1039,59 @@ export class FinanceApiError extends Error {
   }
 }
 
+function unwrapSmartCaResponse(response: unknown): unknown {
+  let candidate = response;
+  const visited = new Set<object>();
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (!candidate || typeof candidate !== 'object') return candidate;
+    if (visited.has(candidate)) return candidate;
+    visited.add(candidate);
+    const record = candidate as Record<string, unknown>;
+    if (
+      typeof record.status === 'string' ||
+      typeof record.transactionId === 'string' ||
+      typeof record.refTranId === 'string' ||
+      typeof record.providerTransactionId === 'string'
+    ) {
+      return candidate;
+    }
+    if (!Object.prototype.hasOwnProperty.call(record, 'data')) return candidate;
+    candidate = record.data;
+  }
+  return candidate;
+}
+
+function normalizeSmartCaTransaction(
+  response: ApiSmartCaSigningTransaction | { data?: unknown },
+): ApiSmartCaSigningTransaction {
+  const candidate = unwrapSmartCaResponse(response);
+  const transaction = candidate as ApiSmartCaSigningTransaction & {
+    _id?: unknown;
+    id?: unknown;
+  };
+  const transactionId = [
+    transaction.transactionId,
+    transaction.id,
+    transaction._id,
+    transaction.refTranId,
+    transaction.providerTransactionId,
+  ].find((value): value is string => typeof value === 'string' && value.length > 0);
+  if (!transactionId) {
+    console.warn('[smartca] transaction response has no identifier', {
+      keys: candidate && typeof candidate === 'object' ? Object.keys(candidate) : [],
+      status: transaction?.status ?? null,
+    });
+  }
+  return { ...transaction, transactionId: transactionId ?? '' };
+}
+
+function normalizeOptionalSmartCaTransaction(
+  response: ApiSmartCaSigningTransaction | { data?: unknown } | null,
+): ApiSmartCaSigningTransaction | null {
+  const candidate = unwrapSmartCaResponse(response);
+  return candidate === null ? null : normalizeSmartCaTransaction(candidate as ApiSmartCaSigningTransaction);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedRequest(path, init);
   const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
@@ -1128,11 +1215,20 @@ export const financeApi = {
   createSmartCaSigningTransaction: (loanId: string, contractId: string, credentialId?: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {
     body: JSON.stringify({ contractId, credentialId }),
     method: 'POST',
-  }),
-  getSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`),
-  confirmSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}/confirm`, {
+  }).then(normalizeSmartCaTransaction),
+  smartCaConnection: () => request<ApiSmartCaConnection>('/api/v1/borrower/smart-ca/connection'),
+  startSmartCaAuthorization: () => request<ApiSmartCaAuthorization>('/api/v1/borrower/smart-ca/authorization', {
     method: 'POST',
   }),
+  disconnectSmartCa: () => request<ApiSmartCaConnection>('/api/v1/borrower/smart-ca/connection', {
+    method: 'DELETE',
+  }),
+  smartCaCredentials: () => request<ApiSmartCaCredential[]>('/api/v1/borrower/smart-ca/credentials'),
+  getCurrentSmartCaSigningTransaction: (loanId: string) => request<ApiSmartCaSigningTransaction | null>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/current-transaction`).then(normalizeOptionalSmartCaTransaction),
+  getSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`).then(normalizeSmartCaTransaction),
+  confirmSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}/confirm`, {
+    method: 'POST',
+  }).then(normalizeSmartCaTransaction),
   signLoanApplicationContract: (
     loanId: string,
     contractId: string,
@@ -1315,9 +1411,16 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'INVESTMENT_EXIT_BLOCKED_BY_PENDING_PAYOUT') return 'Khoản chi trả gốc hoặc lãi trước đó chưa hoàn tất. Vui lòng chờ đối soát trước khi chuyển nhượng.';
     if (error.code === 'INVESTMENT_TRANSFER_IN_PROGRESS') return 'Chuyển nhượng đang được xử lý hoặc đối soát. Vui lòng thử lại sau.';
     if (error.code === 'SMART_CA_TRANSACTION_NOT_FOUND') return 'SmartCA signing transaction was not found.';
-    if (error.code === 'SMART_CA_TRANSACTION_EXPIRED') return 'SmartCA signing transaction has expired. Start again.';
-    if (error.code === 'SMART_CA_TRANSACTION_NOT_SIGNED') return 'Confirm the SmartCA signing transaction first.';
-    if (error.code === 'SMART_CA_CONTRACT_MISMATCH') return 'The SmartCA transaction does not match the current contract.';
+    if (error.code === 'SMART_CA_CONNECTION_REQUIRED') return 'Bạn cần liên kết lại tài khoản VNPT SmartCA.';
+    if (error.code === 'SMART_CA_OAUTH_STATE_INVALID') return 'Phiên liên kết SmartCA đã hết hạn. Vui lòng liên kết lại.';
+    if (error.code === 'SMART_CA_OAUTH_FAILED') return 'Không thể hoàn tất liên kết SmartCA. Vui lòng thử lại.';
+    if (error.code === 'SMART_CA_CREDENTIAL_INVALID') return 'Chứng thư SmartCA đã chọn không còn hợp lệ.';
+    if (error.code === 'SMART_CA_CREDENTIAL_SELECTION_REQUIRED') return 'Vui lòng chọn một chứng thư SmartCA để ký.';
+    if (error.code === 'SMART_CA_TRANSACTION_EXPIRED') return 'Giao dịch SmartCA đã hết hạn. Vui lòng tạo giao dịch mới.';
+    if (error.code === 'SMART_CA_TRANSACTION_NOT_SIGNED') return 'Giao dịch chưa được xác nhận trên ứng dụng VNPT SmartCA.';
+    if (error.code === 'SMART_CA_CONTRACT_MISMATCH') return 'Hợp đồng đã thay đổi. Vui lòng tải lại và tạo giao dịch ký mới.';
+    if (error.code === 'SMART_CA_PROVIDER_UNAVAILABLE') return 'VNPT SmartCA đang tạm thời không khả dụng. Vui lòng thử lại sau.';
+    if (error.code === 'SMART_CA_PROVIDER_REJECTED') return 'Yêu cầu ký đã bị từ chối trên VNPT SmartCA.';
     if (error.code === 'SMART_CA_PROVIDER_UNAVAILABLE' || error.code === 'SMART_CA_NOT_CONFIGURED') return 'SmartCA is temporarily unavailable.';
     if (error.code === 'BANK_NOT_SUPPORTED') return 'Ngân hàng mô phỏng này chưa được hỗ trợ.';
     if (error.code === 'BANK_SAVINGS_PRODUCT_NOT_FOUND') return 'Tài khoản HD Bank mô phỏng chưa sẵn sàng. Vui lòng thử lại sau.';

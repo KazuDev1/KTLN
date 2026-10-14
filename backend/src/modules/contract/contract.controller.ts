@@ -119,6 +119,22 @@ export class ContractController {
     );
   }
 
+  @Get(':loanId/application-contract/smart-ca/current-transaction')
+  @Roles(P2pRole.BORROWER)
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'smartca-current-transaction',
+    limit: 30,
+    ttlSeconds: 60,
+  })
+  getCurrentSmartCaSigningTransaction(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+  ) {
+    this.assertLoanId(loanId);
+    return this.service.getCurrentSmartCaSigningTransaction(user.id, loanId);
+  }
+
   @Post(
     ':loanId/application-contract/smart-ca/transactions/:transactionId/confirm',
   )
