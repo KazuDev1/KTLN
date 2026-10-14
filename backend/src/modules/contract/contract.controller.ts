@@ -99,21 +99,6 @@ export class ContractController {
     );
   }
 
-  // @Post(':loanId/application-contract/smart-ca/certificate')
-  // @Roles(P2pRole.BORROWER)
-  // checkSmartCaCertificate(
-  //   @CurrentUser() user: AuthenticatedUser,
-  //   @Param('loanId') loanId: string,
-  //   @Body() input: CheckSmartCaCertificateDto,
-  // ) {
-  //   this.assertLoanId(loanId);
-  //   return this.service.checkSmartCaCertificate(
-  //     user.id,
-  //     loanId,
-  //     input.citizenId,
-  //   );
-  // }
-
   @Post(':loanId/application-contract/smart-ca/certificate')
   @Roles(P2pRole.BORROWER)
   checkSmartCaCertificate(
