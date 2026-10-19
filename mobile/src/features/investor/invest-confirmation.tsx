@@ -179,7 +179,7 @@ export function InvestConfirmationScreen() {
     return connection;
   }, []);
 
-  const initializeSmartCa = async (credentialId?: string) => {
+  const initializeSmartCa = useCallback(async (credentialId?: string) => {
     if (!loanId || smartCaActionLockRef.current) return;
     smartCaActionLockRef.current = true;
     setSmartCaActionInProgress(true);
@@ -208,7 +208,7 @@ export function InvestConfirmationScreen() {
       smartCaActionLockRef.current = false;
       setSmartCaActionInProgress(false);
     }
-  };
+  }, [loadSmartCaConnection, loanId, selectedCredentialId]);
 
   const handleExecuteSmartCaInvestment = async (tx?: ApiSmartCaSigningTransaction) => {
     if (submitting) return;
@@ -286,11 +286,22 @@ export function InvestConfirmationScreen() {
     try {
       const authorization = await financeApi.startSmartCaAuthorization();
       await WebBrowser.openBrowserAsync(authorization.authorizationUrl);
-      const connection = await loadSmartCaConnection();
+
+      // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
+      let connection = await loadSmartCaConnection();
+      if (!connection.connected) {
+        for (let i = 0; i < 4; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          connection = await loadSmartCaConnection();
+          if (connection.connected) break;
+        }
+      }
+
       if (!connection.connected) {
         setErrorMessage(t('finance.loanApplicationReview.smartCaLinkIncomplete'));
         return;
       }
+      setErrorMessage(null);
       smartCaActionLockRef.current = false;
       setSmartCaActionInProgress(false);
       await initializeSmartCa();
@@ -346,23 +357,47 @@ export function InvestConfirmationScreen() {
   };
 
   useEffect(() => {
-    if (
-      !signatureModalVisible ||
-      signatureMethod !== 'SMART_CA' ||
-      !smartCaTransaction ||
-      SMART_CA_TERMINAL_STATUSES.has(smartCaTransaction.status)
-    ) return;
-    const interval = setInterval(() => {
-      if (AppState.currentState === 'active') void refreshSmartCaTransaction();
-    }, 5_000);
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refreshSmartCaTransaction();
-    });
-    return () => {
-      clearInterval(interval);
-      subscription.remove();
-    };
-  }, [refreshSmartCaTransaction, signatureModalVisible, signatureMethod, smartCaTransaction]);
+    if (!signatureModalVisible || signatureMethod !== 'SMART_CA') return;
+
+    if (smartCaTransaction && !SMART_CA_TERMINAL_STATUSES.has(smartCaTransaction.status)) {
+      const interval = setInterval(() => {
+        if (AppState.currentState === 'active') void refreshSmartCaTransaction();
+      }, 5_000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refreshSmartCaTransaction();
+      });
+      return () => {
+        clearInterval(interval);
+        subscription.remove();
+      };
+    }
+
+    if (!smartCaTransaction) {
+      const subscription = AppState.addEventListener('change', async (state) => {
+        if (state === 'active' && !smartCaActionLockRef.current) {
+          try {
+            const conn = await loadSmartCaConnection();
+            if (conn.connected && conn.status === 'ACTIVE') {
+              setErrorMessage(null);
+              void initializeSmartCa();
+            }
+          } catch {
+            // ignore background error
+          }
+        }
+      });
+      return () => {
+        subscription.remove();
+      };
+    }
+  }, [
+    initializeSmartCa,
+    loadSmartCaConnection,
+    refreshSmartCaTransaction,
+    signatureModalVisible,
+    signatureMethod,
+    smartCaTransaction,
+  ]);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
