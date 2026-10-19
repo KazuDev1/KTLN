@@ -1,6 +1,27 @@
 import type { NextConfig } from "next";
 
 const apiOrigin = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
+const minioImageOriginValue = process.env.MINIO_IMAGE_ORIGIN?.trim();
+let minioImageOrigin: string | undefined;
+
+if (minioImageOriginValue) {
+  let parsedOrigin: URL;
+  try {
+    parsedOrigin = new URL(minioImageOriginValue);
+  } catch {
+    throw new Error("MINIO_IMAGE_ORIGIN must be an exact HTTP(S) origin.");
+  }
+
+  if (
+    (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") ||
+    parsedOrigin.origin !== minioImageOriginValue
+  ) {
+    throw new Error("MINIO_IMAGE_ORIGIN must be an exact HTTP(S) origin.");
+  }
+
+  minioImageOrigin = parsedOrigin.origin;
+}
+
 const isProduction = process.env.NODE_ENV === "production";
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -8,7 +29,10 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "img-src 'self' data: blob:",
+  [
+    "img-src 'self' data: blob:",
+    ...(minioImageOrigin ? [minioImageOrigin] : []),
+  ].join(" "),
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
   `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}`,

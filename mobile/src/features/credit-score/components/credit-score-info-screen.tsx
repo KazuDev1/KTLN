@@ -1,11 +1,11 @@
 import { ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { BarChart2, Info } from 'lucide-react-native';
+import { BarChart2, Info, X } from 'lucide-react-native';
 import { AppText } from '@/components/ui/app-text';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n';
 import { useCreditScore } from '../api/credit-score.api';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { useRouter } from 'expo-router';
 import { formatVnd } from '@/features/finance/utils/formatters';
 
@@ -22,8 +22,8 @@ export function CreditScoreInfoScreen() {
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar style="light" />
       <GradientHeader 
-        onBack={() => router.back()} 
-        subtitle="Hiểu rõ về cách thức hoạt động của điểm tín dụng" 
+        onRightPress={() => router.back()} 
+        rightIcon={X}
         title="Ý nghĩa điểm tín dụng" 
       />
 

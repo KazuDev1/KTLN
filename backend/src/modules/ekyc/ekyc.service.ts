@@ -210,7 +210,7 @@ export class EkycService {
           permanentAddress: result.permanentAddress,
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
 
     if (!profile) throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
@@ -249,7 +249,7 @@ export class EkycService {
           issuePlace: result.issuePlace,
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
 
     if (!profile) throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);

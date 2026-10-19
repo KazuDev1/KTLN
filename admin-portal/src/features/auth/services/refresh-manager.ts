@@ -2,7 +2,6 @@ import type { AuthSession } from "@/types/auth";
 import { refreshAdminSession } from "./auth-api";
 import {
   clearAuthSession,
-  getAuthSession,
   getAuthSessionRevision,
   setAuthSession,
 } from "./auth-session";

@@ -4,6 +4,7 @@ import { createConnection } from 'mongoose';
 const INDEX_NAME = 'borrowerId_1_draftCreationFingerprint_1';
 const ACTIVE_STATUSES = [
   'DRAFT',
+  'PENDING_SIGNATURE',
   'SUBMITTED',
   'CREDIT_ASSESSMENT',
   'APPROVED',

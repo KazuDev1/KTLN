@@ -20,6 +20,7 @@ package org.apache.fineract.portfolio.loanaccount.service;
 
 import jakarta.persistence.FlushModeType;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +40,7 @@ import org.apache.fineract.portfolio.loanaccount.domain.LoanTransaction;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransactionComparator;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransactionRepository;
 import org.apache.fineract.portfolio.loanproduct.domain.CreditAllocationTransactionType;
+import org.apache.fineract.portfolio.loanproduct.domain.LoanProductRelatedDetail;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -302,8 +304,7 @@ public class LoanBalanceService {
         Money feeAccountedForCurrentPeriod = Money.zero(loan.getCurrency());
         int totalPeriodDays = DateUtils.getExactDifferenceInDays(installment.getFromDate(), installment.getDueDate());
         int tillDays = DateUtils.getExactDifferenceInDays(installment.getFromDate(), paymentDate);
-        Money interestForCurrentPeriod = Money.of(loan.getCurrency(), BigDecimal.valueOf(
-                calculateInterestForDays(totalPeriodDays, installment.getInterestCharged(loan.getCurrency()).getAmount(), tillDays)));
+        Money interestForCurrentPeriod = calculateInterestForCurrentPeriod(loan, installment, totalPeriodDays, tillDays);
         Money interestAccountedForCurrentPeriod = installment.getInterestWaived(loan.getCurrency())
                 .plus(installment.getInterestPaid(loan.getCurrency()));
         for (LoanCharge loanCharge : loan.getLoanCharges()) {
@@ -348,6 +349,43 @@ public class LoanBalanceService {
             return 0;
         }
         return interest.doubleValue() / daysInPeriod * days;
+    }
+
+    /**
+     * Partial-period normal interest must follow the provider's actual principal
+     * balance. A missed scheduled principal installment is not a principal
+     * payment, so the balance must not be reduced merely because the schedule
+     * crossed its due date.
+     */
+    private Money calculateInterestForCurrentPeriod(final Loan loan, final LoanRepaymentScheduleInstallment installment,
+            final int totalPeriodDays, final int tillDays) {
+        final MonetaryCurrency currency = loan.getCurrency();
+        final Money scheduledInterest = installment.getInterestCharged(currency);
+        if (totalPeriodDays <= 0 || tillDays <= 0) {
+            return Money.zero(currency);
+        }
+
+        final LoanProductRelatedDetail repaymentDetail = loan.getLoanRepaymentScheduleDetail();
+        if (repaymentDetail.getInterestMethod() == null || !repaymentDetail.getInterestMethod().isDecliningBalance()
+                || repaymentDetail.getInterestCalculationPeriodMethod() == null
+                || !repaymentDetail.getInterestCalculationPeriodMethod().isSameAsRepaymentPeriod()) {
+            return Money.of(currency, BigDecimal.valueOf(
+                    calculateInterestForDays(totalPeriodDays, scheduledInterest.getAmount(), tillDays)));
+        }
+
+        final BigDecimal actualOutstandingPrincipal = loan.getSummary().getTotalPrincipalOutstanding();
+        final BigDecimal ratePerPeriod = repaymentDetail.getNominalInterestRatePerPeriod();
+        if (actualOutstandingPrincipal == null || actualOutstandingPrincipal.signum() < 0 || ratePerPeriod == null
+                || ratePerPeriod.signum() < 0) {
+            return Money.of(currency, BigDecimal.valueOf(
+                    calculateInterestForDays(totalPeriodDays, scheduledInterest.getAmount(), tillDays)));
+        }
+
+        final BigDecimal interestForPeriod = actualOutstandingPrincipal.multiply(ratePerPeriod)
+                .divide(BigDecimal.valueOf(100), 12, RoundingMode.HALF_UP);
+        final BigDecimal interestForElapsedDays = interestForPeriod.multiply(BigDecimal.valueOf(tillDays))
+                .divide(BigDecimal.valueOf(totalPeriodDays), 12, RoundingMode.HALF_UP);
+        return Money.of(currency, interestForElapsedDays);
     }
 
 }

@@ -1,6 +1,17 @@
 import { registerAs } from '@nestjs/config';
+import { acceptanceMode } from './admin-acceptance';
 
 export const appConfig = registerAs('app', () => ({
+  acceptanceMode: acceptanceMode(),
+  allowAdminDatabaseReset: (() => {
+    const environment = process.env.NODE_ENV ?? 'development';
+    return (
+      environment !== 'production' &&
+      (environment === 'development' ||
+        environment === 'test' ||
+        process.env.ALLOW_ADMIN_DATABASE_RESET === 'true')
+    );
+  })(),
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
   docsEnabled:
     (process.env.SWAGGER_ENABLED ??
@@ -15,6 +26,9 @@ export const authConfig = registerAs('auth', () => ({
   passwordResetOtpDeliveryApiKey:
     process.env.PASSWORD_RESET_OTP_DELIVERY_API_KEY,
   passwordResetOtpDeliveryUrl: process.env.PASSWORD_RESET_OTP_DELIVERY_URL,
+  registrationTestOtpEnabled:
+    process.env.ENABLE_TEST_REGISTRATION_OTP === 'true',
+  registrationTestOtpValue: process.env.TEST_REGISTRATION_OTP,
   staffRefreshCookieDomain: process.env.AUTH_STAFF_REFRESH_COOKIE_DOMAIN,
   staffRefreshCookieName:
     process.env.AUTH_STAFF_REFRESH_COOKIE_NAME ?? 'p2p_staff_refresh',
@@ -43,12 +57,19 @@ export const integrationsConfig = registerAs('integrations', () => ({
   ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
   ekycWebhookSecret: process.env.EKYC_WEBHOOK_SECRET,
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
+  fineractAuthMode: process.env.FINERACT_AUTH_MODE ?? 'basic',
+  fineractOverdueChargeId: process.env.FINERACT_OVERDUE_CHARGE_ID,
+  fineractPlatformFeeChargeId: process.env.FINERACT_PLATFORM_FEE_CHARGE_ID,
+  fineractPlatformRevenueSavingsAccountId:
+    process.env.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID,
   fineractSettlementClientId: process.env.FINERACT_SETTLEMENT_CLIENT_ID,
   fineractSettlementSavingsAccountId:
     process.env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
   devDefaultSavingsBalance: process.env.DEV_DEFAULT_SAVINGS_BALANCE,
   identityProvider: process.env.IDENTITY_PROVIDER,
   smartCaBaseUrl: process.env.SMART_CA_BASE_URL,
+  smartCaEnabled: process.env.SMART_CA_ENABLED === 'true',
+  smartCaTokenUrl: process.env.SMART_CA_TOKEN_URL,
   smartCaCallbackUrl: process.env.SMART_CA_CALLBACK_URL,
   smartCaClientId: process.env.SMART_CA_CLIENT_ID,
   smartCaClientSecret: process.env.SMART_CA_CLIENT_SECRET,

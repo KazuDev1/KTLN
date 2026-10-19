@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   AppState,
   Pressable,
@@ -10,31 +9,23 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  Check,
-  Copy,
-  Info,
-  KeyRound,
-  Lock,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Smartphone,
-  Zap,
-} from 'lucide-react-native';
-import * as OTPAuth from 'otpauth';
+import { Check, Copy, Lock, ShieldCheck, Smartphone, X, Zap } from 'lucide-react-native';
 
+import { GradientHeader } from '@/components/navigation/app-header';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { useToast } from '@/components/ui/toast';
-import { accountSecurityApi, type SecurityStatusResponse } from '@/features/auth/api/account-security.api';
-import { smartOtpStorage, type SmartOtpCredentialLocalData } from '@/features/auth/services/smart-otp-storage';
+import { accountSecurityApi } from '@/features/auth/api/account-security.api';
+import {
+  smartOtpStorage,
+  type SmartOtpCredentialLocalData,
+} from '@/features/auth/services/smart-otp-storage';
+import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { GradientHeader } from '@/components/navigation/app-header';
-import { useAppTheme } from '@/theme/theme-provider';
 import { useTheme } from '@/hooks/use-theme';
-import { iconSizes, typography } from '@/theme/tokens';
+import { useAppTheme } from '@/theme/theme-provider';
+import { typography } from '@/theme/tokens';
 
 function SmartOtpSkeleton() {
   const theme = useTheme();
@@ -43,8 +34,16 @@ function SmartOtpSkeleton() {
   useEffect(() => {
     const pulse = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0.3, duration: 600, useNativeDriver: true }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 600,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.3,
+          duration: 600,
+          useNativeDriver: true,
+        }),
       ]),
     );
     pulse.start();
@@ -53,50 +52,61 @@ function SmartOtpSkeleton() {
 
   return (
     <ScrollView
-      contentContainerStyle={{
-        paddingHorizontal: 16,
-        paddingTop: 14,
-        paddingBottom: 32,
-        alignItems: 'center',
-      }}
+      contentContainerStyle={styles.skeletonContent}
       showsVerticalScrollIndicator={false}
     >
-      <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
-        <View style={{ width: '100%' }}>
-          <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
-            <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 12 }}>
-              <Animated.View style={{ height: 32, width: 32, borderRadius: 8, backgroundColor: theme.border, opacity: pulseAnim }} />
-              <View style={{ flex: 1, gap: 4 }}>
-                <Animated.View style={{ height: 16, width: 120, borderRadius: 4, backgroundColor: theme.border, opacity: pulseAnim }} />
-                <Animated.View style={{ height: 12, width: 180, borderRadius: 4, backgroundColor: theme.border, opacity: pulseAnim }} />
-              </View>
+      <View style={styles.contentColumn}>
+        <View style={styles.skeletonHeader}>
+          <View style={styles.skeletonTitleRow}>
+            <Animated.View
+              style={[styles.skeletonIcon, { backgroundColor: theme.border, opacity: pulseAnim }]}
+            />
+            <View style={styles.skeletonTitleText}>
+              <Animated.View
+                style={[styles.skeletonLine, styles.skeletonLineShort, { backgroundColor: theme.border, opacity: pulseAnim }]}
+              />
+              <Animated.View
+                style={[styles.skeletonLine, styles.skeletonLineLong, { backgroundColor: theme.border, opacity: pulseAnim }]}
+              />
             </View>
-            <Animated.View style={{ height: 22, width: 84, borderRadius: 12, backgroundColor: theme.border, opacity: pulseAnim }} />
           </View>
-
-          <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 16 }} />
-
-          <View style={{ alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-            <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center' }}>
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Animated.View
-                  key={i}
-                  style={{
-                    backgroundColor: theme.border,
-                    borderRadius: 10,
-                    height: 50,
-                    opacity: pulseAnim,
-                    width: 42,
-                  }}
-                />
-              ))}
-            </View>
-            <Animated.View style={{ backgroundColor: theme.border, borderRadius: 6, height: 14, opacity: pulseAnim, width: 160 }} />
+          <Animated.View
+            style={[styles.skeletonBadge, { backgroundColor: theme.border, opacity: pulseAnim }]}
+          />
+        </View>
+        <View style={[styles.divider, { borderBottomColor: theme.border }]} />
+        <View style={styles.skeletonOtp}>
+          <View style={styles.skeletonDigits}>
+            {[0, 1, 2, 3, 4, 5].map((index) => (
+              <Animated.View
+                key={index}
+                style={[styles.skeletonDigit, { backgroundColor: theme.border, opacity: pulseAnim }]}
+              />
+            ))}
           </View>
+          <Animated.View
+            style={[styles.skeletonLine, styles.skeletonLineMedium, { backgroundColor: theme.border, opacity: pulseAnim }]}
+          />
         </View>
       </View>
     </ScrollView>
   );
+}
+
+type SmartOtpStatus = 'NOT_ACTIVATED' | 'ACTIVE';
+
+function toLocalCredential(response: {
+  secret: string;
+  algorithm: string;
+  digits: number;
+  period: number;
+}): SmartOtpCredentialLocalData {
+  return {
+    algorithm: response.algorithm,
+    digits: response.digits,
+    period: response.period,
+    secret: response.secret,
+  };
 }
 
 export function SmartOtpScreen() {
@@ -104,184 +114,130 @@ export function SmartOtpScreen() {
   const theme = useTheme();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
-  const dashedBorderColor = isDark ? '#4B5563' : '#9CA3AF';
   const toast = useToast();
   const userId = useAuthStore((state) => state.currentUser?.id);
+  const syncInFlight = useRef(false);
 
   const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState<SecurityStatusResponse['smartOtpStatus']>('NOT_CONFIGURED');
+  const [status, setStatus] = useState<SmartOtpStatus>('NOT_ACTIVATED');
   const [localSecret, setLocalSecret] = useState<SmartOtpCredentialLocalData | null>(null);
-
   const [activationError, setActivationError] = useState<string>();
   const [isActivating, setIsActivating] = useState(false);
-  const [isConfirming, setIsConfirming] = useState(false);
-  const [isDisabling, setIsDisabling] = useState(false);
   const [copied, setCopied] = useState(false);
-
   const [currentOtp, setCurrentOtp] = useState('');
   const [remainingTime, setRemainingTime] = useState(30);
 
-  const fetchStatus = useCallback(async () => {
-    if (!userId) {
+  const syncStatus = useCallback(async () => {
+    if (!userId || syncInFlight.current) {
       setLoading(false);
       return;
     }
+
+    syncInFlight.current = true;
+    setLoading(true);
     try {
       const apiStatus = await accountSecurityApi.getStatus();
-      setStatus(apiStatus.smartOtpStatus);
-      const secret = await smartOtpStorage.getSmartOtpSecret(userId);
-      setLocalSecret(secret);
-    } catch {
-      setActivationError('Không thể tải trạng thái Smart OTP. Vui lòng thử lại.');
+      if (!apiStatus.enabled) {
+        await smartOtpStorage.removeSmartOtpSecret(userId);
+        setLocalSecret(null);
+        setStatus('NOT_ACTIVATED');
+        return;
+      }
+
+      let credential = await smartOtpStorage.getSmartOtpSecret(userId);
+      if (!credential) {
+        // The backend is idempotent: this restores the same account-owned
+        // credential instead of creating or rotating a new one.
+        const restored = await accountSecurityApi.activateSmartOtp();
+        credential = toLocalCredential(restored);
+        await smartOtpStorage.saveSmartOtpSecret(userId, credential);
+      }
+
+      setLocalSecret(credential);
+      setStatus('ACTIVE');
+      setActivationError(undefined);
+    } catch (error) {
+      setActivationError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể tải trạng thái Smart OTP. Vui lòng thử lại.',
+      );
     } finally {
+      syncInFlight.current = false;
       setLoading(false);
     }
   }, [userId]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
-      void fetchStatus();
+      void syncStatus();
     }, 0);
     return () => clearTimeout(timeout);
-  }, [fetchStatus]);
-
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (localSecret && (status === 'ACTIVE' || status === 'PENDING')) {
-      const updateTotp = () => {
-        const totp = new OTPAuth.TOTP({
-          algorithm: localSecret.algorithm || 'SHA1',
-          digits: localSecret.digits || 6,
-          period: localSecret.period || 30,
-          secret: OTPAuth.Secret.fromBase32(localSecret.secret),
-        });
-        setCurrentOtp(totp.generate());
-        const epoch = Math.floor(Date.now() / 1000);
-        setRemainingTime((localSecret.period || 30) - (epoch % (localSecret.period || 30)));
-      };
-
-      updateTotp();
-      interval = setInterval(updateTotp, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [localSecret, status]);
+  }, [syncStatus]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextAppState) => {
-      if (nextAppState === 'active') {
-        fetchStatus();
-      }
+      if (nextAppState === 'active') void syncStatus();
     });
     return () => subscription.remove();
-  }, [fetchStatus]);
+  }, [syncStatus]);
+
+  useEffect(() => {
+    if (!localSecret || status !== 'ACTIVE') {
+      return undefined;
+    }
+
+    const period = localSecret.period || 30;
+    const updateTotp = () => {
+      setCurrentOtp(generateSmartOtp(localSecret));
+      const epoch = Math.floor(Date.now() / 1000);
+      setRemainingTime(period - (epoch % period));
+    };
+
+    updateTotp();
+    const interval = setInterval(updateTotp, 1000);
+    return () => clearInterval(interval);
+  }, [localSecret, status]);
 
   const handleActivate = async () => {
+    if (!userId || isActivating) return;
     setIsActivating(true);
     setActivationError(undefined);
     try {
-      const res = await accountSecurityApi.activateSmartOtp();
-      const newSecretData = {
-        activationId: res.activationId,
-        secret: res.secret,
-        algorithm: res.algorithm,
-        digits: res.digits,
-        period: res.period,
-      };
-      if (!userId) throw new Error('Phiên đăng nhập đã hết hạn.');
-      await smartOtpStorage.saveSmartOtpSecret(userId, newSecretData);
-      setLocalSecret(newSecretData);
-      setStatus('PENDING');
-    } catch (err) {
-      setActivationError(err instanceof Error ? err.message : 'Lỗi khi kích hoạt Smart OTP');
+      const response = await accountSecurityApi.activateSmartOtp();
+      const credential = toLocalCredential(response);
+      await smartOtpStorage.saveSmartOtpSecret(userId, credential);
+      setLocalSecret(credential);
+      setStatus('ACTIVE');
+      toast.showSuccess({ message: 'Smart OTP đã được kích hoạt thành công.' });
+    } catch (error) {
+      setActivationError(
+        error instanceof Error ? error.message : 'Lỗi khi kích hoạt Smart OTP.',
+      );
     } finally {
       setIsActivating(false);
     }
   };
 
-  const handleConfirm = async () => {
-    if (!currentOtp || !localSecret?.activationId) return;
-    setIsConfirming(true);
-    setActivationError(undefined);
-    try {
-      await accountSecurityApi.confirmSmartOtpActivation(localSecret.activationId, currentOtp);
-      setStatus('ACTIVE');
-      toast.showSuccess({ message: 'Smart OTP đã được kích hoạt thành công!' });
-    } catch (err) {
-      setActivationError(err instanceof Error ? err.message : 'Mã OTP không hợp lệ hoặc đã hết hạn.');
-    } finally {
-      setIsConfirming(false);
-    }
-  };
-
   const handleCopyOtp = () => {
-    if (!currentOtp) return;
+    if (!visibleOtp) return;
     setCopied(true);
-    toast.showSuccess({ message: 'Đã sao chép mã Smart OTP!' });
+    toast.showSuccess({ message: 'Đã sao chép mã Smart OTP.' });
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleDisable = async () => {
-    Alert.alert(
-      'Tắt Smart OTP',
-      'Bạn có chắc chắn muốn tắt Smart OTP? Bạn sẽ phải kích hoạt lại nếu muốn sử dụng cho giao dịch sau.',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Tắt ngay',
-          style: 'destructive',
-          onPress: async () => {
-            setIsDisabling(true);
-            try {
-              await accountSecurityApi.disableSmartOtp();
-              if (userId) await smartOtpStorage.removeSmartOtpSecret(userId);
-              setLocalSecret(null);
-              setStatus('NOT_CONFIGURED');
-              toast.showSuccess({ message: 'Đã tắt Smart OTP.' });
-            } catch (err) {
-              Alert.alert('Lỗi', err instanceof Error ? err.message : 'Không thể tắt Smart OTP lúc này.');
-            } finally {
-              setIsDisabling(false);
-            }
-          },
-        },
-      ],
-    );
-  };
-
-  const handleReset = async () => {
-    if (!userId) return;
-    setIsDisabling(true);
-    setActivationError(undefined);
-    try {
-      await accountSecurityApi.disableSmartOtp();
-      await smartOtpStorage.removeSmartOtpSecret(userId);
-      setLocalSecret(null);
-      setStatus('NOT_CONFIGURED');
-      const res = await accountSecurityApi.activateSmartOtp();
-      const newSecretData = {
-        activationId: res.activationId,
-        secret: res.secret,
-        algorithm: res.algorithm,
-        digits: res.digits,
-        period: res.period,
-      };
-      await smartOtpStorage.saveSmartOtpSecret(userId, newSecretData);
-      setLocalSecret(newSecretData);
-      setStatus('PENDING');
-    } catch (err) {
-      setActivationError(err instanceof Error ? err.message : 'Không thể thiết lập lại Smart OTP.');
-    } finally {
-      setIsDisabling(false);
-    }
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/settings/security');
   };
 
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <View style={[styles.screen, { backgroundColor: theme.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
-          subtitle="Bảo vệ giao dịch an toàn tuyệt đối"
+          rightIcon={X}
+          onRightPress={goBack}
           title="Smart OTP"
         />
         <SmartOtpSkeleton />
@@ -289,532 +245,316 @@ export function SmartOtpScreen() {
     );
   }
 
-  if (status === 'ACTIVE' && !localSecret) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <GradientHeader
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
-          subtitle="Quản lý phương thức xác thực"
-          title="Smart OTP"
-        />
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-          paddingTop: 14,
-          paddingBottom: 32,
-            alignItems: 'center',
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
-            <View style={{ width: '100%', alignItems: 'center', paddingVertical: 16, gap: 12 }}>
-              <View style={{ backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2', borderRadius: 12, padding: 12 }}>
-                <ShieldAlert color={theme.destructive} size={36} />
-              </View>
-              <AppText style={{ textAlign: 'center', fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
-                Cần thiết lập lại Smart OTP
-              </AppText>
-              <AppText color="mutedForeground" style={{ textAlign: 'center', fontSize: typography.fontSize.sm, lineHeight: 20, maxWidth: 360 }} variant="caption">
-                Smart OTP đang được bật trên hệ thống nhưng khóa xác thực cục bộ không có trên thiết bị này. Vui lòng ấn nút bên dưới để thiết lập lại.
-              </AppText>
-
-              <AppButton
-                loading={isDisabling}
-                onPress={() => void handleReset()}
-                style={{ width: '100%', marginTop: 8 }}
-              >
-                <View
-                  style={{
-                    alignItems: 'center',
-                    flexDirection: 'row',
-                    justifyContent: 'center',
-                    gap: 8,
-                  }}
-                >
-                  <AppText style={{ color: '#FFFFFF', fontWeight: '600', fontSize: typography.fontSize.base }} variant="bodyStrong">
-                    Thiết lập lại Smart OTP
-                  </AppText>
-                  <RefreshCw color="#FFFFFF" size={iconSizes.lg} />
-                </View>
-              </AppButton>
-            </View>
-          </View>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  if (status === 'NOT_CONFIGURED' || status === 'DISABLED' || (!localSecret?.activationId && status === 'PENDING')) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <GradientHeader
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
-          subtitle="Bảo vệ giao dịch an toàn tuyệt đối"
-          title="Smart OTP"
-        />
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-          paddingTop: 14,
-          paddingBottom: 32,
-            alignItems: 'center',
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
-            <View style={{ width: '100%' }}>
-              <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
-                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                  <View
-                    style={{
-                      alignItems: 'center',
-                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
-                      borderRadius: 8,
-                      height: 32,
-                      justifyContent: 'center',
-                      marginRight: 9,
-                      width: 32,
-                    }}
-                  >
-                    <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                      Kích hoạt Smart OTP
-                    </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
-                      Phương thức xác thực giao dịch cao cấp
-                    </AppText>
-                  </View>
-                </View>
-
-                <View
-                  style={{
-                    backgroundColor: isDark ? 'rgba(156, 163, 175, 0.15)' : '#F3F4F6',
-                    borderColor: isDark ? '#4B5563' : '#9CA3AF',
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    paddingHorizontal: 8,
-                    paddingVertical: 2.5,
-                  }}
-                >
-                  <AppText style={{ color: isDark ? '#9CA3AF' : '#6B7280', fontSize: 10.5, fontWeight: '600' }} variant="caption">
-                    Chưa kích hoạt
-                  </AppText>
-                </View>
-              </View>
-
-              <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 2 }} />
-
-              <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
-                <Zap color="#2563EB" size={14} />
-                <AppText color="foreground" style={{ fontSize: 11, flex: 1 }} variant="body">
-                  Tạo mã OTP tức thì, không phụ thuộc sóng di động SMS
-                </AppText>
-              </View>
-              <View style={{ borderBottomWidth: 1, borderBottomColor: dashedBorderColor, borderStyle: 'dashed' }} />
-
-              <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
-                <Lock color={theme.success} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11, flex: 1 }} variant="body">
-                  Mã hóa chuẩn cao cấp TOTP RFC 6238 bảo mật cao
-                </AppText>
-              </View>
-              <View style={{ borderBottomWidth: 1, borderBottomColor: dashedBorderColor, borderStyle: 'dashed' }} />
-
-              <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
-                <Smartphone color="#2563EB" size={14} />
-                <AppText color="foreground" style={{ fontSize: 11, flex: 1 }} variant="body">
-                  Khóa xác thực gắn liền duy nhất với thiết bị chính chủ
-                </AppText>
-              </View>
-            </View>
-
-            <ErrorMessage message={activationError} />
-
-            <AppButton
-              disabled={isActivating}
-              loading={isActivating}
-              onPress={() => void handleActivate()}
-              style={{
-                borderRadius: 14,
-                minHeight: 48,
-                width: '100%',
-                marginTop: 4,
-              }}
-              textStyle={{ fontSize: typography.fontSize.sm, fontWeight: '700' }}
-            >
-              Kích hoạt Smart OTP ngay
-            </AppButton>
-
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 4, marginTop: 4 }}>
-              <Info color={theme.mutedForeground} size={15} style={{ marginTop: 2 }} />
-              <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, flex: 1, lineHeight: 17 }} variant="caption">
-                Thông tin xác thực được mã hóa an toàn và chỉ lưu trữ trên bộ nhớ bảo mật thiết bị của bạn.
-              </AppText>
-            </View>
-          </View>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  if (status === 'PENDING' && localSecret?.activationId) {
-    const digits = currentOtp ? currentOtp.split('') : ['-', '-', '-', '-', '-', '-'];
-    const period = localSecret.period || 30;
-    const progressPercent = (remainingTime / period) * 100;
-
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <GradientHeader
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
-          subtitle="Bước cuối: Xác nhận kích hoạt"
-          title="Smart OTP"
-        />
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-          paddingTop: 14,
-          paddingBottom: 32,
-            alignItems: 'center',
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
-            <View style={{ width: '100%' }}>
-              <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
-                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                  <View
-                    style={{
-                      alignItems: 'center',
-                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
-                      borderRadius: 8,
-                      height: 32,
-                      justifyContent: 'center',
-                      marginRight: 9,
-                      width: 32,
-                    }}
-                  >
-                    <KeyRound color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                      Mã OTP Xác nhận
-                    </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
-                      Nhập mã bên dưới để kích hoạt Smart OTP
-                    </AppText>
-                  </View>
-                </View>
-
-                <View
-                  style={{
-                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
-                    borderColor: '#F59E0B',
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    paddingHorizontal: 8,
-                    paddingVertical: 2.5,
-                  }}
-                >
-                  <AppText style={{ color: '#F59E0B', fontSize: 10.5, fontWeight: '600' }} variant="caption">
-                    Đang chờ duyệt
-                  </AppText>
-                </View>
-              </View>
-
-              <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 12 }} />
-
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: 8 }}>
-                {digits.map((digit, idx) => (
-                  <React.Fragment key={idx}>
-                    <View
-                      style={{
-                        width: 42,
-                        height: 52,
-                        borderRadius: 10,
-                        borderWidth: 1,
-                        borderColor: `${theme.primary}50`,
-                        backgroundColor: theme.background,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginHorizontal: 3,
-                      }}
-                    >
-                      <AppText style={{ fontSize: 24, fontWeight: '800', color: theme.primary }}>{digit}</AppText>
-                    </View>
-                    {idx === 2 ? <View style={{ width: 6, height: 2, backgroundColor: theme.border, marginHorizontal: 3 }} /> : null}
-                  </React.Fragment>
-                ))}
-              </View>
-
-              <View style={{ width: '100%', marginTop: 14, gap: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
-                    Mã tự đổi sau
-                  </AppText>
-                  <AppText style={{ color: theme.primary, fontSize: typography.fontSize.xs, fontWeight: '700' }}>
-                    {remainingTime}s
-                  </AppText>
-                </View>
-                <View style={{ height: 6, width: '100%', backgroundColor: theme.border, borderRadius: 3, overflow: 'hidden' }}>
-                  <View style={{ height: '100%', width: `${progressPercent}%`, backgroundColor: theme.primary, borderRadius: 3 }} />
-                </View>
-              </View>
-            </View>
-
-            <ErrorMessage message={activationError} />
-
-            <AppButton
-              disabled={isConfirming}
-              loading={isConfirming}
-              onPress={() => void handleConfirm()}
-              style={{ borderRadius: 14, minHeight: 48, width: '100%', marginTop: 4 }}
-              textStyle={{ fontSize: typography.fontSize.sm, fontWeight: '700' }}
-            >
-              Xác nhận kích hoạt
-            </AppButton>
-          </View>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  const otpDigits = currentOtp ? currentOtp.split('') : ['-', '-', '-', '-', '-', '-'];
-  const period = localSecret?.period || 30;
-  const progressPercent = (remainingTime / period) * 100;
+  const visibleOtp = status === 'ACTIVE' && localSecret ? currentOtp : '';
+  const otpDigits = visibleOtp.split('');
+  const progressPercent = Math.max(0, Math.min(100, (remainingTime / 30) * 100));
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
-        subtitle="Mã xác thực giao dịch an toàn"
+        rightIcon={X}
+        onRightPress={goBack}
         title="Smart OTP"
       />
+
       <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 14,
-          paddingBottom: 32,
-          alignItems: 'center',
-        }}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 520, gap: 10 }}>
-          <View style={{ width: '100%' }}>
-            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
-              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                <View
-                  style={{
-                    alignItems: 'center',
-                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
-                    borderRadius: 8,
-                    height: 32,
-                    justifyContent: 'center',
-                    marginRight: 9,
-                    width: 32,
-                  }}
+        <View style={styles.contentColumn}>
+          <View style={styles.titleRow}>
+            <View style={[styles.titleIcon, { backgroundColor: `${theme.primary}18` }]}>
+              <ShieldCheck color={theme.primary} size={18} />
+            </View>
+            <View style={styles.titleText}>
+              <AppText style={styles.title} variant="bodyStrong">
+                Smart OTP
+              </AppText>
+              <AppText color="mutedForeground" style={styles.subtitle} variant="caption">
+                Mã xác thực bảo mật cho giao dịch
+              </AppText>
+            </View>
+            <View
+              style={[
+                styles.statusBadge,
+                {
+                  backgroundColor: status === 'ACTIVE' ? `${theme.success}18` : `${theme.border}55`,
+                  borderColor: status === 'ACTIVE' ? `${theme.success}55` : theme.border,
+                },
+              ]}
+            >
+              <AppText
+                style={{
+                  color: status === 'ACTIVE' ? theme.success : theme.mutedForeground,
+                  fontSize: 11,
+                  fontWeight: '700',
+                }}
+                variant="caption"
+              >
+                {status === 'ACTIVE' ? 'Đã kích hoạt' : 'Chưa kích hoạt'}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={[styles.divider, { borderBottomColor: theme.border }]} />
+          <ErrorMessage message={activationError} />
+
+          {status === 'NOT_ACTIVATED' ? (
+            <View style={styles.notActivatedBlock}>
+              <View style={[styles.largeIcon, { backgroundColor: `${theme.primary}15` }]}>
+                <ShieldCheck color={theme.primary} size={42} />
+              </View>
+              <AppText style={styles.heading} variant="bodyStrong">
+                Kích hoạt Smart OTP
+              </AppText>
+              <AppText color="mutedForeground" style={styles.centerDescription} variant="caption">
+                Tạo mã OTP 6 chữ số tự động để xác thực các giao dịch quan trọng.
+                Smart OTP được tạo một lần và gắn cố định với tài khoản của bạn.
+              </AppText>
+              <AppButton
+                disabled={isActivating}
+                loading={isActivating}
+                onPress={() => void handleActivate()}
+                style={styles.fullButton}
+              >
+                Kích hoạt Smart OTP
+              </AppButton>
+            </View>
+          ) : (
+            <View style={styles.activeBlock}>
+              <View style={styles.otpHeaderRow}>
+                <View>
+                  <AppText style={styles.heading} variant="bodyStrong">
+                    Mã Smart OTP hiện tại
+                  </AppText>
+                  <AppText color="mutedForeground" style={styles.otpHint} variant="caption">
+                    Mã tự động thay đổi sau mỗi 30 giây
+                  </AppText>
+                </View>
+                <Pressable
+                  accessibilityLabel="Sao chép mã Smart OTP"
+                  disabled={!visibleOtp}
+                  onPress={handleCopyOtp}
+                  style={({ pressed }) => [
+                    styles.copyButton,
+                    {
+                      backgroundColor: `${theme.primary}12`,
+                      borderColor: `${theme.primary}35`,
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ]}
                 >
-                  <ShieldCheck color="#10B981" size={16} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                    Smart OTP
+                  {copied ? <Check color={theme.success} size={14} /> : <Copy color={theme.primary} size={14} />}
+                  <AppText
+                    style={{
+                      color: copied ? theme.success : theme.primary,
+                      fontSize: typography.fontSize.xs,
+                      fontWeight: '600',
+                    }}
+                    variant="caption"
+                  >
+                    {copied ? 'Đã sao chép' : 'Sao chép'}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
-                    Mã xác thực 6 chữ số
-                  </AppText>
-                </View>
+                </Pressable>
               </View>
 
               <View
-                style={{
-                  backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
-                  borderColor: '#10B981',
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  paddingHorizontal: 8,
-                  paddingVertical: 2.5,
-                }}
+                style={[
+                  styles.otpCard,
+                  { backgroundColor: `${theme.primary}0B`, borderColor: `${theme.primary}20` },
+                ]}
               >
-                <AppText style={{ color: '#10B981', fontSize: 10.5, fontWeight: '600' }} variant="caption">
-                  Đã kích hoạt
-                </AppText>
-              </View>
-            </View>
+                <View style={styles.otpDigitsRow}>
+                  {(otpDigits.length === 6 ? otpDigits : ['–', '–', '–', '–', '–', '–']).map((digit, index) => (
+                    <React.Fragment key={`${digit}-${index}`}>
+                      <View
+                        style={[
+                          styles.otpDigit,
+                          { backgroundColor: theme.background, borderColor: `${theme.primary}45` },
+                        ]}
+                      >
+                        <AppText style={[styles.otpDigitText, { color: theme.primary }]}>
+                          {digit}
+                        </AppText>
+                      </View>
+                      {index === 2 ? <View style={[styles.otpSeparator, { backgroundColor: theme.border }]} /> : null}
+                    </React.Fragment>
+                  ))}
+                </View>
 
-            <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 10 }} />
-
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
-                MÃ XÁC THỰC HIỆN TẠI
-              </AppText>
-              <Pressable
-                accessibilityLabel="Sao chép mã Smart OTP"
-                hitSlop={8}
-                onPress={handleCopyOtp}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  backgroundColor: `${theme.primary}12`,
-                  borderColor: `${theme.primary}30`,
-                  borderWidth: 1,
-                  paddingHorizontal: 10,
-                  paddingVertical: 4,
-                  borderRadius: 12,
-                  opacity: pressed ? 0.75 : 1,
-                })}
-              >
-                {copied ? (
-                  <>
-                    <Check color={theme.success} size={14} />
-                    <AppText style={{ color: theme.success, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
-                      Đã sao chép
+                <View style={styles.timerBlock}>
+                  <View style={styles.timerLabelRow}>
+                    <AppText color="mutedForeground" style={styles.timerLabel} variant="caption">
+                      Tự động đổi mã sau
                     </AppText>
-                  </>
-                ) : (
-                  <>
-                    <Copy color={theme.primary} size={14} />
-                    <AppText style={{ color: theme.primary, fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
-                      Sao chép
+                    <AppText style={{ color: theme.primary, fontSize: typography.fontSize.xs, fontWeight: '700' }}>
+                      {remainingTime}s
                     </AppText>
-                  </>
-                )}
-              </Pressable>
-            </View>
-
-            <View
-              style={{
-                backgroundColor: `${theme.primary}0B`,
-                borderColor: `${theme.primary}20`,
-                borderRadius: 14,
-                borderWidth: 1,
-                paddingVertical: 14,
-                paddingHorizontal: 8,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 14,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-                {otpDigits.map((digit, idx) => (
-                  <React.Fragment key={idx}>
-                    <View
-                      style={{
-                        width: 42,
-                        height: 52,
-                        borderRadius: 10,
-                        borderWidth: 1,
-                        borderColor: `${theme.primary}45`,
-                        backgroundColor: theme.background,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginHorizontal: 3,
-                      }}
-                    >
-                      <AppText style={{ fontSize: 24, fontWeight: '800', color: theme.primary }}>{digit}</AppText>
-                    </View>
-                    {idx === 2 ? <View style={{ width: 6, height: 2, backgroundColor: theme.border, marginHorizontal: 3 }} /> : null}
-                  </React.Fragment>
-                ))}
-              </View>
-
-              <View style={{ width: '100%', marginTop: 14, paddingHorizontal: 4, gap: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
-                    Tự động đổi mã sau
-                  </AppText>
-                  <AppText style={{ color: theme.primary, fontSize: typography.fontSize.xs, fontWeight: '700' }}>
-                    {remainingTime}s
-                  </AppText>
-                </View>
-                <View style={{ height: 5, width: '100%', backgroundColor: theme.border, borderRadius: 3, overflow: 'hidden' }}>
-                  <View style={{ height: '100%', width: `${progressPercent}%`, backgroundColor: theme.primary, borderRadius: 3 }} />
+                  </View>
+                  <View style={[styles.progressTrack, { backgroundColor: theme.border }]}>
+                    <View style={[styles.progressFill, { backgroundColor: theme.primary, width: `${progressPercent}%` }]} />
+                  </View>
                 </View>
               </View>
-            </View>
-          </View>
 
-          <View style={{ width: '100%', marginTop: 8 }}>
-            <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
-              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-                <View
-                  style={{
-                    alignItems: 'center',
-                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
-                    borderRadius: 8,
-                    height: 32,
-                    justifyContent: 'center',
-                    marginRight: 9,
-                    width: 32,
-                  }}
-                >
-                  <Lock color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
-                    Thông tin bảo mật
-                  </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
-                    Khóa mã hóa TOTP RFC 6238
-                  </AppText>
-                </View>
+              <View style={styles.infoList}>
+                <InfoRow color="#2563EB" icon={<Zap color="#2563EB" size={14} />} text="Tạo mã trực tiếp, không phụ thuộc SMS" theme={theme} />
+                <InfoRow color={theme.success} icon={<Lock color={theme.success} size={14} />} text="Mã hóa secret theo chuẩn TOTP RFC 6238" theme={theme} />
+                <InfoRow color="#2563EB" icon={<Smartphone color="#2563EB" size={14} />} text="Credential thuộc về tài khoản và được lưu an toàn trên thiết bị" theme={theme} />
               </View>
             </View>
-
-            <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 2 }} />
-
-            <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
-              <Zap color="#2563EB" size={14} />
-              <AppText color="mutedForeground" style={{ fontSize: 11, flex: 1 }} variant="body">
-                Tự động sinh mã trực tiếp trên thiết bị này
-              </AppText>
-            </View>
-            <View style={{ borderBottomWidth: 1, borderBottomColor: dashedBorderColor, borderStyle: 'dashed' }} />
-
-            <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
-              <ShieldCheck color={theme.success} size={14} />
-              <AppText color="mutedForeground" style={{ fontSize: 11, flex: 1 }} variant="body">
-                Bảo vệ 100% các giao dịch Chuyển tiền & Đầu tư
-              </AppText>
-            </View>
-            <View style={{ borderBottomWidth: 1, borderBottomColor: dashedBorderColor, borderStyle: 'dashed' }} />
-
-            <View style={{ paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
-              <Smartphone color="#2563EB" size={14} />
-              <AppText color="mutedForeground" style={{ fontSize: 11, flex: 1 }} variant="body">
-                Khóa xác thực được mã hóa an toàn trên thiết bị chính chủ
-              </AppText>
-            </View>
-          </View>
-
-          <AppButton
-            disabled={isDisabling}
-            loading={isDisabling}
-            onPress={() => void handleDisable()}
-            style={{ width: '100%', marginTop: 4 }}
-          >
-            <View
-              style={{
-                alignItems: 'center',
-                flexDirection: 'row',
-                justifyContent: 'center',
-                gap: 8,
-              }}
-            >
-              <AppText style={{ color: '#FFFFFF', fontWeight: '600', fontSize: typography.fontSize.base }} variant="bodyStrong">
-                Tắt Smart OTP
-              </AppText>
-              <ShieldAlert color="#FFFFFF" size={iconSizes.lg} />
-            </View>
-          </AppButton>
+          )}
         </View>
       </ScrollView>
     </View>
   );
 }
+
+function InfoRow({
+  color,
+  icon,
+  text,
+  theme,
+}: {
+  color: string;
+  icon: React.ReactNode;
+  text: string;
+  theme: ReturnType<typeof useTheme>;
+}) {
+  return (
+    <View style={[styles.infoRow, { borderBottomColor: theme.border }]}>
+      <View style={{ width: 20, alignItems: 'center' }}>{icon}</View>
+      <AppText color="mutedForeground" style={{ color, flex: 1, fontSize: 11 }} variant="body">
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  scrollContent: {
+    alignItems: 'center',
+    paddingBottom: 32,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+  },
+  contentColumn: { width: '100%', maxWidth: 520 },
+  titleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginBottom: 12,
+  },
+  titleIcon: {
+    alignItems: 'center',
+    borderRadius: 9,
+    height: 36,
+    justifyContent: 'center',
+    marginRight: 10,
+    width: 36,
+  },
+  titleText: { flex: 1 },
+  title: { fontSize: 14, fontWeight: '700' },
+  subtitle: { fontSize: 10, marginTop: 2 },
+  statusBadge: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 16 },
+  notActivatedBlock: { alignItems: 'center', paddingVertical: 24 },
+  largeIcon: {
+    alignItems: 'center',
+    borderRadius: 18,
+    height: 76,
+    justifyContent: 'center',
+    marginBottom: 14,
+    width: 76,
+  },
+  heading: { fontSize: typography.fontSize.base, fontWeight: '700' },
+  centerDescription: {
+    fontSize: typography.fontSize.sm,
+    lineHeight: 21,
+    marginTop: 8,
+    maxWidth: 380,
+    textAlign: 'center',
+  },
+  fullButton: { marginTop: 22, width: '100%' },
+  activeBlock: { paddingTop: 2 },
+  otpHeaderRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  otpHint: { fontSize: 10, marginTop: 2 },
+  copyButton: {
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  otpCard: {
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 18,
+    paddingHorizontal: 8,
+    paddingVertical: 16,
+  },
+  otpDigitsRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center' },
+  otpDigit: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    height: 52,
+    justifyContent: 'center',
+    marginHorizontal: 3,
+    width: 42,
+  },
+  otpDigitText: { fontSize: 24, fontWeight: '800' },
+  otpSeparator: { height: 2, marginHorizontal: 3, width: 6 },
+  timerBlock: { gap: 6, marginTop: 14, paddingHorizontal: 4, width: '100%' },
+  timerLabelRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  timerLabel: { fontSize: typography.fontSize.xs },
+  progressTrack: { borderRadius: 3, height: 5, overflow: 'hidden', width: '100%' },
+  progressFill: { borderRadius: 3, height: '100%' },
+  infoList: { width: '100%' },
+  infoRow: {
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
+    flexDirection: 'row',
+    gap: 10,
+    minHeight: 40,
+    paddingVertical: 8,
+  },
+  skeletonContent: {
+    alignItems: 'center',
+    paddingBottom: 32,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+  },
+  skeletonHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  skeletonTitleRow: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12 },
+  skeletonIcon: { borderRadius: 8, height: 32, width: 32 },
+  skeletonTitleText: { flex: 1, gap: 4 },
+  skeletonLine: { borderRadius: 4, height: 12 },
+  skeletonLineShort: { width: 120 },
+  skeletonLineLong: { width: 180 },
+  skeletonLineMedium: { width: 160 },
+  skeletonBadge: { borderRadius: 12, height: 22, width: 84 },
+  skeletonOtp: { alignItems: 'center', gap: 12, paddingVertical: 10 },
+  skeletonDigits: { flexDirection: 'row', gap: 6, justifyContent: 'center' },
+  skeletonDigit: { borderRadius: 10, height: 50, width: 42 },
+});

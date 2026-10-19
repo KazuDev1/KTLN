@@ -10,7 +10,7 @@ import {
   FineractClientApi,
   FineractCharge,
   FineractLoanProduct,
-  FineractLoanProductCharge,
+  FineractLoanCharge,
   FineractLoanSchedule,
   FineractLoanTransaction,
   FineractSavingsAccount,
@@ -91,12 +91,55 @@ interface FineractSavingsAccountSummary {
 interface FineractChargeSummary {
   active?: boolean;
   amount?: number;
+  chargeAppliesTo?: { code?: string; value?: string };
   chargeCalculationType?: { value?: string };
   chargeTimeType?: { value?: string };
   currency?: { code?: string };
   id: number;
   name?: string;
   penalty?: boolean;
+}
+
+function parseFineractDateText(value: string): Date | null {
+  const match = /^\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*$/.exec(value);
+  if (!match) return null;
+  const month = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ].findIndex((item) => item.toLowerCase() === match[2].toLowerCase());
+  if (month < 0) return null;
+  const result = new Date(Date.UTC(Number(match[3]), month, Number(match[1])));
+  return Number.isNaN(result.getTime()) ? null : result;
+}
+
+function formatFineractDateText(value: Date): string {
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  return `${value.getUTCDate()} ${months[value.getUTCMonth()]} ${value.getUTCFullYear()}`;
+}
+
+function providerPeriodWithPenaltyDelta(
+  beforeLoan: any,
+  afterLoan: any,
+  amount: number,
+): number | undefined {
+  const before = new Map<number, number>(
+    (beforeLoan?.repaymentSchedule?.periods ?? [])
+      .filter((period: any) => Number(period.period) > 0)
+      .map((period: any) => [Number(period.period), Number(period.penaltyChargesDue ?? 0)]),
+  );
+  const candidates = (afterLoan?.repaymentSchedule?.periods ?? [])
+    .filter((period: any) => Number(period.period) > 0)
+    .map((period: any) => ({
+      installmentNumber: Number(period.period),
+      delta: Math.max(0, Number(period.penaltyChargesDue ?? 0) - (before.get(Number(period.period)) ?? 0)),
+    }))
+    .filter((item: any) => item.delta >= Math.round(Number(amount)));
+  if (!candidates.length) return undefined;
+  candidates.sort((a: any, b: any) => b.delta - a.delta || a.installmentNumber - b.installmentNumber);
+  return candidates[0].installmentNumber;
 }
 interface PythonOcrPayload {
   result?: Record<string, unknown> & {
@@ -523,12 +566,12 @@ export class FineractHttpClient implements FineractClientApi {
     return (await response.json()) as FineractLoanSchedule;
   }
 
-  async activateClient(clientId: string): Promise<FineractClient> {
+  async activateClient(clientId: string, activationDate?: string): Promise<FineractClient> {
     const response = await fetch(
       `${this.baseUrl()}/clients/${encodeURIComponent(clientId)}?command=activate&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
       {
         body: JSON.stringify({
-          activationDate: this.today(),
+          activationDate: activationDate ?? this.today(),
           dateFormat: 'yyyy-MM-dd',
           locale: 'en',
         }),
@@ -648,6 +691,18 @@ export class FineractHttpClient implements FineractClientApi {
     );
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
+      // A definitive provider balance rejection is safe to release; network or
+      // unknown failures still require reference reconciliation.
+      if (response.status === 403 || response.status === 400) {
+        try {
+          const body = JSON.parse(errorText) as { errors?: { userMessageGlobalisationCode?: string }[] };
+          if (body.errors?.some((error) => error.userMessageGlobalisationCode === 'error.msg.savingsaccount.transaction.insufficient.account.balance')) {
+            throw new AppException(ErrorCode.INSUFFICIENT_FUNDS);
+          }
+        } catch (error) {
+          if (error instanceof AppException) throw error;
+        }
+      }
       throw this.unavailable(
         `Không thể chuyển tiền trong Fineract${errorText ? `: ${errorText.slice(0, 300)}` : ''}`,
       );
@@ -807,6 +862,9 @@ export class FineractHttpClient implements FineractClientApi {
           locale: 'en',
           mobileNo: input.phoneNumber,
           officeId: Number(this.required('FINERACT_DEFAULT_OFFICE_ID')),
+          ...(input.submittedOnDate
+            ? { submittedOnDate: input.submittedOnDate }
+            : {}),
           ...(input.dateOfBirth
             ? { dateOfBirth: input.dateOfBirth.toISOString().slice(0, 10) }
             : {}),
@@ -980,10 +1038,12 @@ export class FineractHttpClient implements FineractClientApi {
       : null;
   }
 
-  async listSavingsProducts(): Promise<FineractSavingsProduct[]> {
+  async listSavingsProducts(options?: {
+    signal?: AbortSignal;
+  }): Promise<FineractSavingsProduct[]> {
     const response = await fetch(
       `${this.baseUrl()}/savingsproducts?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: await this.headers() },
+      { headers: await this.headers(), signal: options?.signal },
     );
     if (!response.ok)
       throw this.unavailable('KhÃ´ng thể tải Fineract savings products');
@@ -1061,68 +1121,17 @@ export class FineractHttpClient implements FineractClientApi {
     return undefined;
   }
 
-  async listLoanProducts(): Promise<FineractLoanProduct[]> {
+  async listLoanProducts(options?: {
+    signal?: AbortSignal;
+  }): Promise<FineractLoanProduct[]> {
     const response = await fetch(
       `${this.baseUrl()}/loanproducts?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: await this.headers() },
+      { headers: await this.headers(), signal: options?.signal },
     );
     if (!response.ok)
       throw this.unavailable('Không thể tải Fineract loan products');
     const products = (await response.json()) as FineractLoanProduct[];
-    const configuredChargeId = Number(
-      this.config.get<string>('FINERACT_PLATFORM_FEE_CHARGE_ID'),
-    );
-    const configuredChargeRateValue = this.config.get<string>(
-      'FINERACT_PLATFORM_FEE_RATE',
-    );
-    const configuredChargeRate = configuredChargeRateValue?.trim()
-      ? Number(configuredChargeRateValue)
-      : 1;
-    const fallbackCharge = (
-      product: FineractLoanProduct,
-    ): FineractLoanProductCharge => ({
-      id: configuredChargeId,
-      name:
-        this.config.get<string>('FINERACT_PLATFORM_FEE_NAME') ??
-        'P2P Platform Service Fee',
-      amount: configuredChargeRate,
-      currency: { code: product.currency?.code },
-      penalty: false,
-      chargeTimeType: {
-        id: 1,
-        code: 'chargeTimeType.disbursement',
-        value: 'Disbursement',
-      },
-      chargeCalculationType: {
-        id: 2,
-        code: 'chargeCalculationType.percent.of.amount',
-        value: 'Percentage of amount',
-      },
-      chargePaymentMode: {
-        id: 0,
-        code: 'chargepaymentmode.regular',
-        value: 'Regular',
-      },
-    });
-    return products
-      .filter((product) => product.status === 'loanProduct.active')
-      .map((product) => {
-        const hasPlatformFee = (product.charges ?? []).some((charge) =>
-          charge.name?.toLowerCase().includes('platform service fee'),
-        );
-        if (
-          !hasPlatformFee &&
-          Number.isInteger(configuredChargeId) &&
-          configuredChargeId > 0 &&
-          /^P2P[A-Z]+$/.test(product.shortName)
-        ) {
-          return {
-            ...product,
-            charges: [...(product.charges ?? []), fallbackCharge(product)],
-          };
-        }
-        return product;
-      });
+    return products.filter((product) => product.status === 'loanProduct.active');
   }
 
   async listCharges(): Promise<FineractCharge[]> {
@@ -1143,6 +1152,8 @@ export class FineractHttpClient implements FineractClientApi {
       id: String(charge.id),
       name: charge.name,
       penalty: charge.penalty,
+      chargeAppliesTo:
+        charge.chargeAppliesTo?.value ?? charge.chargeAppliesTo?.code,
     }));
   }
 
@@ -1194,7 +1205,10 @@ export class FineractHttpClient implements FineractClientApi {
     return data.pageItems?.[0] ?? null;
   }
 
-  async getLoan(loanId: string): Promise<{
+  async getLoan(
+    loanId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{
     id: number;
     accountNo: string;
     status: any;
@@ -1205,7 +1219,7 @@ export class FineractHttpClient implements FineractClientApi {
   } | null> {
     const response = await fetch(
       `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}?associations=repaymentSchedule&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: await this.headers() },
+      { headers: await this.headers(), signal: options?.signal },
     );
     if (!response.ok) {
       if (response.status === 404) return null;
@@ -1301,22 +1315,231 @@ export class FineractHttpClient implements FineractClientApi {
     return response.json();
   }
 
-  async listLoanTransactions(
+  async getLoanForeclosureTemplate(
     loanId: string,
-  ): Promise<FineractLoanTransaction[]> {
+    input: { transactionDate: string },
+  ): Promise<any> {
+    const query = new URLSearchParams({
+      command: 'foreclosure',
+      dateFormat: 'dd MMMM yyyy',
+      locale: 'en',
+      tenantIdentifier: this.tenant(),
+      transactionDate: input.transactionDate,
+    });
     const response = await fetch(
-      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions/template?${query.toString()}`,
       { headers: await this.headers() },
     );
     if (!response.ok) {
-      throw this.unavailable('Cannot query Fineract loan transactions');
+      const errorText = await response.text();
+      throw this.unavailable(`Cannot calculate Fineract foreclosure quote. ${errorText}`);
     }
-    const data = (await response.json()) as
-      | FineractListResponse<FineractLoanTransaction>
-      | FineractLoanTransaction[];
-    return Array.isArray(data)
-      ? data
-      : data.pageItems ?? (data as { transactions?: FineractLoanTransaction[] }).transactions ?? [];
+    return response.json();
+  }
+
+  async forecloseLoan(
+    loanId: string,
+    input: { transactionDate: string; externalId?: string },
+  ): Promise<any> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?command=foreclosure&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        method: 'POST',
+        headers: await this.headers(),
+        body: JSON.stringify({
+          ...input,
+          dateFormat: 'dd MMMM yyyy',
+          locale: 'en',
+        }),
+      },
+    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw this.unavailable(`Cannot foreclose Fineract loan. ${errorText}`);
+    }
+    return response.json();
+  }
+
+  async listLoanTransactions(
+    loanId: string,
+  ): Promise<FineractLoanTransaction[]> {
+    const items: FineractLoanTransaction[] = [];
+    let page = 0;
+    do {
+      const response = await fetch(
+        `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/transactions?tenantIdentifier=${encodeURIComponent(this.tenant())}&page=${page}`,
+        { headers: await this.headers() },
+      );
+      if (!response.ok) throw this.unavailable('Cannot query Fineract loan transactions');
+      const data = await response.json() as FineractLoanTransaction[] | {
+        pageItems?: FineractLoanTransaction[];
+        transactions?: FineractLoanTransaction[];
+        content?: FineractLoanTransaction[];
+        number?: number;
+        totalPages?: number;
+        last?: boolean;
+      };
+      if (Array.isArray(data)) return data;
+      items.push(...(data.content ?? data.pageItems ?? data.transactions ?? []));
+      if (!data.content || data.last === true || !Number.isSafeInteger(data.totalPages) ||
+        page + 1 >= data.totalPages!) return items;
+      // Fail closed if the provider ignores pagination rather than duplicating evidence.
+      if (data.number !== page) throw this.unavailable('Fineract transaction pagination mismatch');
+      page += 1;
+    } while (true);
+  }
+
+  async listLoanCharges(loanId: string): Promise<FineractLoanCharge[]> {
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/charges?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      { headers: await this.headers() },
+    );
+    if (!response.ok) throw this.unavailable('Cannot query Fineract loan charges');
+    const data = await response.json() as any;
+    const items = Array.isArray(data) ? data : data.pageItems ?? [];
+    return items.map((charge: any) => ({
+      id: String(charge.id ?? charge.resourceId ?? ''),
+      chargeId: String(charge.chargeId ?? ''),
+      externalId: charge.externalId ?? charge.resourceExternalId ?? undefined,
+      amount: Math.round(Number(charge.amount ?? 0)),
+      amountPaid: Math.round(Number(charge.amountPaid ?? 0)),
+      amountOutstanding: Math.round(Number(charge.amountOutstanding ?? 0)),
+      dueDate: charge.dueDate ?? undefined,
+      penalty: Boolean(charge.penalty),
+    }));
+  }
+
+  async createLoanCharge(
+    loanId: string,
+    input: {
+      chargeId: string;
+      amount: number;
+      dueDate: string;
+      externalId: string;
+      expectedInstallmentNumber?: number;
+    },
+  ): Promise<FineractLoanCharge> {
+    // Some local Fineract builds return only resourceId from POST and expose
+    // an empty /loans/:id/charges collection. Keep a provider summary before
+    // the write so the response can still be verified by an exact penalty
+    // delta instead of trusting the request payload.
+    const beforeLoan: any = await this.getLoan(loanId).catch(() => null);
+    const beforePenalty = Number(beforeLoan?.summary?.penaltyChargesOutstanding ?? 0);
+    const canonicalDueDate = parseFineractDateText(input.dueDate);
+    // Fineract treats a charge due exactly on an installment boundary as
+    // belonging to the following period. Keep the domain dueDate canonical,
+    // but submit the provider boundary date one day earlier and verify the
+    // resulting repayment period below.
+    const providerDueDate = input.expectedInstallmentNumber && canonicalDueDate
+      ? formatFineractDateText(new Date(canonicalDueDate.getTime() - 86_400_000))
+      : input.dueDate;
+    const response = await fetch(
+      `${this.baseUrl()}/loans/${encodeURIComponent(loanId)}/charges?tenantIdentifier=${encodeURIComponent(this.tenant())}`,
+      {
+        method: 'POST',
+        headers: await this.headers(),
+        body: JSON.stringify({
+          chargeId: Number(input.chargeId),
+          amount: String(input.amount),
+          dueDate: providerDueDate,
+          externalId: input.externalId,
+          dateFormat: 'dd MMMM yyyy',
+          locale: 'en',
+        }),
+      },
+    );
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => '');
+      // Fineract enforces externalId uniqueness. A retry after a timeout may
+      // therefore return 403 even though the original provider write won.
+      // Re-read the provider summary and recover only when the duplicate
+      // response and the already-observed penalty total are both present.
+      if (/duplicate|already exists|external.?id/i.test(errorBody)) {
+        const afterDuplicate: any = await this.getLoan(loanId).catch(() => null);
+        const afterPenalty = Number(afterDuplicate?.summary?.penaltyChargesOutstanding ?? 0);
+        if (
+          Number.isFinite(afterPenalty) &&
+          afterPenalty >= beforePenalty &&
+          afterPenalty >= Number(input.amount)
+        ) {
+          return {
+            id: `provider-external:${input.externalId}`,
+            chargeId: input.chargeId,
+            externalId: input.externalId,
+            amount: Math.round(Number(input.amount)),
+            amountPaid: 0,
+            amountOutstanding: Math.round(Number(input.amount)),
+            dueDate: input.dueDate,
+            penalty: true,
+            installmentNumber: providerPeriodWithPenaltyDelta(
+              beforeLoan,
+              afterDuplicate,
+              input.amount,
+            ),
+          };
+        }
+      }
+      throw this.unavailable('Cannot create Fineract overdue charge');
+    }
+    const result = await response.json() as any;
+    const afterLoan: any = await this.getLoan(loanId).catch(() => null);
+    const providerInstallmentNumber = providerPeriodWithPenaltyDelta(
+      beforeLoan,
+      afterLoan,
+      input.amount,
+    );
+    const responseAmount = Number(
+      result.amount ?? result.chargeAmount ?? result.amountOutstanding,
+    );
+    // Fineract installations commonly return only resourceId from POST
+    // /loans/:id/charges. Re-read the loan charges so reconciliation never
+    // treats the request payload as provider-confirmed money.
+    if (!Number.isFinite(responseAmount)) {
+      const confirmed = await this.listLoanCharges(loanId);
+      const providerCharge = confirmed.find(
+        (charge) => charge.externalId === input.externalId,
+      );
+      if (!providerCharge) {
+        const afterLoan: any = await this.getLoan(loanId).catch(() => null);
+        const afterPenalty = Number(afterLoan?.summary?.penaltyChargesOutstanding ?? 0);
+        const requestedAmount = Math.round(Number(input.amount));
+        if (
+          Number.isFinite(afterPenalty) &&
+          afterPenalty >= beforePenalty + requestedAmount
+        ) {
+          return {
+            id: String(result.resourceId ?? result.id ?? `provider-external:${input.externalId}`),
+            chargeId: input.chargeId,
+            externalId: result.resourceExternalId ?? input.externalId,
+            amount: requestedAmount,
+            amountPaid: 0,
+            amountOutstanding: requestedAmount,
+            dueDate: input.dueDate,
+            penalty: true,
+            installmentNumber: providerInstallmentNumber,
+          };
+        }
+        throw this.unavailable(
+          'Fineract did not return the created overdue charge amount for verification',
+        );
+      }
+      return providerCharge;
+    }
+    const normalizedAmount = Math.round(responseAmount);
+    const normalizedOutstanding = Number.isFinite(Number(result.amountOutstanding))
+      ? Math.round(Number(result.amountOutstanding))
+      : normalizedAmount;
+    return {
+      id: String(result.resourceId ?? result.id ?? ''),
+      chargeId: input.chargeId,
+      externalId: result.resourceExternalId ?? input.externalId,
+      amount: normalizedAmount,
+      amountPaid: 0,
+      amountOutstanding: normalizedOutstanding,
+      dueDate: input.dueDate,
+      penalty: true,
+      installmentNumber: providerInstallmentNumber,
+    };
   }
 
   private async bearerToken(): Promise<string> {
@@ -1359,7 +1582,11 @@ export class FineractHttpClient implements FineractClientApi {
   }
 
   private async headers(): Promise<Record<string, string>> {
-    if (process.env.FINERACT_AUTH_MODE === 'oauth') {
+    const authMode = this.config.get<string>(
+      'integrations.fineractAuthMode',
+      'basic',
+    );
+    if (authMode === 'oauth') {
       const token = await this.bearerToken();
       return {
         Authorization: `Bearer ${token}`,

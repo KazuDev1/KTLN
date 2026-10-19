@@ -3,18 +3,20 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Permission } from '@common/constants/permission.constant';
 import { P2pRole } from '@common/constants/role.constant';
-import {
-  STAFF_ROLES,
-  staffPermissions,
-  type StaffRole,
-} from './constants/staff.constants';
+import { STAFF_ROLES, type StaffRole } from './constants/staff.constants';
 import { StaffUser } from './schemas/staff-user.schema';
+import {
+  StaffAuthorizationService,
+  ADMIN_PROTECTED_PERMISSIONS,
+  ADMIN_ONLY_PERMISSIONS,
+} from '@modules/auth/staff-authorization.service';
+import { STAFF_PERMISSION_MATRIX } from './constants/staff-permission-matrix';
 
 const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   ADMIN:
-    'Full platform administration: staff accounts, system configuration, financial data and reviews.',
+    'Administrator staff role. Permissions are stored per role; critical administration permissions remain protected.',
   EMPLOYEE:
-    'Operational access: customer directories, loan and eKYC reviews, read-only financial data.',
+    'Operational staff role. Permissions are stored per role; business-state checks and ADMIN-only boundaries remain enforced.',
 };
 
 const P2P_ROLE_DESCRIPTIONS: Record<string, string> = {
@@ -24,14 +26,27 @@ const P2P_ROLE_DESCRIPTIONS: Record<string, string> = {
 };
 
 const PERMISSION_DESCRIPTIONS: Record<string, string> = {
-  USER_CREATE: 'Create staff accounts',
-  USER_READ: 'View staff accounts',
-  USER_UPDATE: 'Edit staff accounts',
-  USER_MANAGE: 'Manage roles and account status',
-  FINANCIAL_DATA_READ: 'View Fineract financial data',
-  SYSTEM_CONFIG_MANAGE: 'Manage storage and system audit configuration',
+  SUPPORT_MANAGE: 'Manage support cases without financial actions',
+  USER_CREATE:
+    'Create staff accounts; the endpoint also requires the ADMIN role.',
+  USER_READ: 'Read staff accounts; the endpoint also requires the ADMIN role.',
+  USER_UPDATE:
+    'Change staff roles and account status; the endpoints also require the ADMIN role.',
+  USER_MANAGE:
+    'Read and update staff role permissions; ADMIN role and grantor authority checks are also required.',
+  FINANCIAL_DATA_READ:
+    'Read staff financial data, analytics, and reports protected by this permission.',
+  SYSTEM_CONFIG_MANAGE:
+    'Manage staff-facing system settings, storage, and analytics configuration protected by this permission.',
   DISBURSEMENT_APPROVE: 'Approve manual loan disbursements',
   DISBURSEMENT_RETRY: 'Retry failed loan disbursements',
+  FINANCIAL_ORCHESTRATION:
+    'Run financial orchestration actions protected by this permission.',
+  FUNDING_RETRY: 'Retry funding processing protected by this permission.',
+  FUNDING_REFUND_RETRY: 'Retry failed funding refund batches',
+  INVESTMENT_REFUND: 'Process investment refunds protected by this permission.',
+  INVESTOR_RETURN_RECONCILE:
+    'Reconcile investor returns protected by this permission.',
 };
 
 @Injectable()
@@ -39,6 +54,7 @@ export class StaffRolesService {
   constructor(
     @InjectModel(StaffUser.name)
     private readonly staffUsers: Model<StaffUser>,
+    private readonly authorization: StaffAuthorizationService,
   ) {}
 
   async getRoleCatalog() {
@@ -57,18 +73,32 @@ export class StaffRolesService {
       .exec();
     const byRole = new Map(counts.map((row) => [row._id, row]));
 
-    const roles = STAFF_ROLES.map((role) => {
-      const row = byRole.get(role);
-      return {
-        code: role,
-        description: ROLE_DESCRIPTIONS[role],
-        permissions: staffPermissions(role),
-        staffCount: row?.total ?? 0,
-        activeStaffCount: row?.active ?? 0,
-      };
-    });
+    const roles = await Promise.all(
+      STAFF_ROLES.map(async (role) => {
+        const row = byRole.get(role);
+        const policy = await this.authorization.policy(role);
+        return {
+          code: role,
+          description: ROLE_DESCRIPTIONS[role],
+          ...policy,
+          lockedPermissions:
+            role === 'ADMIN'
+              ? ADMIN_PROTECTED_PERMISSIONS
+              : ADMIN_ONLY_PERMISSIONS,
+          staffCount: row?.total ?? 0,
+          activeStaffCount: row?.active ?? 0,
+        };
+      }),
+    );
 
     return {
+      matrix: STAFF_PERMISSION_MATRIX,
+      specialPermissions: Object.values(Permission).filter(
+        (key) =>
+          !STAFF_PERMISSION_MATRIX.some((row) =>
+            Object.values(row.actions).includes(key),
+          ),
+      ),
       roles,
       permissions: Object.values(Permission).map((permission) => ({
         code: permission,

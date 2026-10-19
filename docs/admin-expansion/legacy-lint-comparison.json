@@ -1,0 +1,23 @@
+[
+  {
+    "file": "src/integrations/http-adapters.service.ts",
+    "headErrors": 139,
+    "currentErrors": 142,
+    "headWarnings": 1,
+    "currentWarnings": 1
+  },
+  {
+    "file": "src/integrations/integration.types.ts",
+    "headErrors": 1,
+    "currentErrors": 4,
+    "headWarnings": 0,
+    "currentWarnings": 0
+  },
+  {
+    "file": "src/modules/staff/staff-customer-directory.service.ts",
+    "headErrors": 80,
+    "currentErrors": 80,
+    "headWarnings": 2,
+    "currentWarnings": 2
+  }
+]

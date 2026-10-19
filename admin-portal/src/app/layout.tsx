@@ -7,8 +7,8 @@ import { I18nProvider } from "@/i18n/provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  description: "Admin portal foundation for a P2P lending platform.",
-  title: "P2P Lending Admin",
+  description: "Cổng quản trị nền tảng cho vay ngang hàng P2P.",
+  title: "Quản trị P2P Lending",
 };
 
 export default function RootLayout({

@@ -1,0 +1,51 @@
+{
+  "info": {
+    "name": "GET_TRANSACTION_STATIS - Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://rmgateway.vnptit.vn/sca/sp769",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "API Tra cứu trạng thái giao dịch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/v1/signatures/sign/{{transaction_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "v1",
+            "signatures",
+            "sign",
+            "{{transaction_id}}",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

@@ -1,35 +1,45 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AppException } from '@common/exceptions/app.exception';
-import {
-  assertValidTestRegistrationOtp,
-  DEFAULT_REGISTRATION_TEST_OTP,
-} from './registration-otp.policy';
+import { ErrorCode } from '@common/constants/error-code.constant';
+import { assertValidTestRegistrationOtp } from './registration-otp.policy';
 
 describe('customer registration test OTP policy', () => {
-  it('accepts the default OTP outside production', () => {
+  it('accepts only the configured test code when explicitly enabled, including NODE_ENV=production', () => {
     expect(() =>
       assertValidTestRegistrationOtp({
-        environment: 'development',
-        providedOtp: DEFAULT_REGISTRATION_TEST_OTP,
+        enabled: true,
+        expectedOtp: '123456',
+        providedOtp: '123456',
       }),
     ).not.toThrow();
   });
 
-  it('rejects an incorrect OTP', () => {
+  it('rejects a different code even when the test code is enabled', () => {
     expect(() =>
       assertValidTestRegistrationOtp({
-        environment: 'development',
-        providedOtp: '000000',
+        enabled: true,
+        expectedOtp: '123456',
+        providedOtp: '111111',
       }),
-    ).toThrow(AppException);
+    ).toThrow(new AppException(ErrorCode.INVALID_OTP));
   });
 
-  it('is disabled in production even when the OTP is correct', () => {
+  it('does not bypass OTP when the explicit feature flag is disabled', () => {
     expect(() =>
       assertValidTestRegistrationOtp({
-        environment: 'production',
-        providedOtp: DEFAULT_REGISTRATION_TEST_OTP,
+        enabled: false,
+        expectedOtp: '123456',
+        providedOtp: '123456',
       }),
-    ).toThrow(AppException);
+    ).toThrow(new AppException(ErrorCode.TEST_OTP_DISABLED));
+  });
+
+  it('rejects an enabled flag without a configured six-digit code', () => {
+    expect(() =>
+      assertValidTestRegistrationOtp({
+        enabled: true,
+        expectedOtp: '',
+        providedOtp: '123456',
+      }),
+    ).toThrow(new AppException(ErrorCode.INVALID_OTP));
   });
 });

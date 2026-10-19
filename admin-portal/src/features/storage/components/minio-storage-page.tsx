@@ -1,21 +1,53 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ExternalLink, FolderOpen, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  Database,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  File,
+  FileText,
+  Files,
+  Folder,
+  FolderOpen,
+  HardDrive,
+  Image as ImageIcon,
+  LayoutGrid,
+  List,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CopyableId } from "@/components/ui/copyable-id";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
+import { formatDate } from "@/lib/business-format";
+import { displayError } from "@/lib/display-error";
+import { cn } from "@/lib/utils";
 import { getMinioBuckets } from "../services/storage-api";
 import type { MinioStorageBucket, MinioStorageObject } from "../types";
 
+type FileTypeCategory = "all" | "image" | "pdf" | "other";
+
 function formatBytes(bytes: number) {
+  if (bytes == null || isNaN(bytes)) return "—";
   if (bytes < 1024) return `${bytes} B`;
   const units = ["B", "KB", "MB", "GB", "TB"];
   let value = bytes;
@@ -27,117 +59,600 @@ function formatBytes(bytes: number) {
   return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
 }
 
-function formatDateTime(value: string | null) {
-  if (!value) return "—";
-  return new Date(value).toLocaleString();
-}
-
 function fileName(key: string) {
   const parts = key.split("/");
   return parts[parts.length - 1] || key;
 }
 
-function ObjectTile({ object }: { object: MinioStorageObject }) {
+function fileParentPath(key: string) {
+  const parts = key.split("/");
+  if (parts.length <= 1) return "";
+  return parts.slice(0, -1).join("/") + "/";
+}
+
+function getFileType(object: MinioStorageObject): "image" | "pdf" | "other" {
+  if (object.isImage || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(object.key)) {
+    return "image";
+  }
+  if (/\.pdf$/i.test(object.key)) {
+    return "pdf";
+  }
+  return "other";
+}
+
+function getFileExtensionLabel(key: string): string {
+  const ext = key.split(".").pop()?.toUpperCase();
+  if (!ext || ext === key.toUpperCase()) return "TỆP";
+  return ext;
+}
+
+interface StorageDisplayInfo {
+  title: string;
+  badgeText?: string;
+  shortId: string;
+  fullFileName: string;
+  parentPath: string;
+  shortPath: string;
+}
+
+function getStorageDisplayInfo(key: string): StorageDisplayInfo {
+  const parts = key.split("/");
+  const fullFileName = parts[parts.length - 1] || key;
+  const parentParts = parts.slice(0, -1);
+  const parentPath = parentParts.length > 0 ? parentParts.join("/") + "/" : "";
+
+  const dotIdx = fullFileName.lastIndexOf(".");
+  const baseName = dotIdx > 0 ? fullFileName.slice(0, dotIdx) : fullFileName;
+  const ext = dotIdx > 0 ? fullFileName.slice(dotIdx).toLowerCase() : "";
+
+  // UUID pattern (with hyphens) or pure hex hash (MD5, SHA1, SHA256 >= 12 hex chars)
+  const uuidRegex = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const hexHashRegex = /^[0-9a-f]{12,64}$/i;
+  const uuidMatch = baseName.match(uuidRegex);
+  const isHexHash = hexHashRegex.test(baseName);
+
+  const lowerKey = key.toLowerCase();
+
+  let title = "";
+  let badgeText: string | undefined;
+  let prefixTag = "";
+
+  // Detect contract version if present, e.g. /v1/, /v2/
+  const versionMatch = key.match(/\/v(\d+)(\/|$)/i);
+  const versionNum = versionMatch ? versionMatch[1] : "";
+  const versionLabel = versionNum ? ` (v${versionNum})` : "";
+  const versionBadge = versionNum ? ` v${versionNum}` : "";
+
+  // 1. Signature
+  if (
+    lowerKey.includes("/signatures/") ||
+    lowerKey.includes("signature") ||
+    lowerKey.includes("chu-ky")
+  ) {
+    title = `Chữ ký điện tử${versionLabel}`;
+    badgeText = "Chữ ký";
+    prefixTag = "sign";
+  }
+  // 2. Contract (PDF or in contracts path)
+  else if (
+    lowerKey.includes("/contracts/") ||
+    lowerKey.includes("contract") ||
+    lowerKey.includes("hop-dong") ||
+    lowerKey.includes("/application/") ||
+    lowerKey.includes("/disbursement/") ||
+    (ext === ".pdf" && (lowerKey.includes("/loans/") || lowerKey.includes("loan")))
+  ) {
+    if (lowerKey.includes("disbursement") || lowerKey.includes("giai-ngan")) {
+      title = `HĐ giải ngân${versionLabel}`;
+      badgeText = `HĐGN${versionBadge}`;
+    } else {
+      title = `Hợp đồng vay vốn${versionLabel}`;
+      badgeText = `Hợp đồng${versionBadge}`;
+    }
+    prefixTag = "contract";
+  }
+  // 3. eKYC documents
+  else if (lowerKey.includes("front") || lowerKey.includes("mat-truoc")) {
+    title = "Mặt trước CCCD";
+    badgeText = "Mặt trước";
+    prefixTag = "front";
+  } else if (lowerKey.includes("back") || lowerKey.includes("mat-sau")) {
+    title = "Mặt sau CCCD";
+    badgeText = "Mặt sau";
+    prefixTag = "back";
+  } else if (lowerKey.includes("selfie") || lowerKey.includes("chan-dung")) {
+    title = "Ảnh chân dung (Selfie)";
+    badgeText = "Selfie";
+    prefixTag = "selfie";
+  }
+  // 4. Supporting documents / attachments
+  else if (
+    lowerKey.includes("supporting") ||
+    lowerKey.includes("tai-lieu") ||
+    lowerKey.includes("/documents/")
+  ) {
+    title = "Tài liệu bổ sung";
+    badgeText = "Tài liệu";
+    prefixTag = "doc";
+  }
+  // 5. Avatars
+  else if (lowerKey.includes("avatar")) {
+    title = "Ảnh đại diện";
+    badgeText = "Avatar";
+    prefixTag = "avatar";
+  }
+
+  // 6. Generate a short, clean ID
+  let shortId = "";
+  if (uuidMatch) {
+    const shortUuid = uuidMatch[0].slice(-6);
+    shortId = prefixTag ? `${prefixTag}-…${shortUuid}${ext}` : `…${shortUuid}${ext}`;
+  } else if (isHexHash) {
+    const shortHex = baseName.slice(-6);
+    shortId = prefixTag ? `${prefixTag}-…${shortHex}${ext}` : `…${shortHex}${ext}`;
+  } else if (baseName.length > 18) {
+    shortId = `${baseName.slice(0, 8)}…${baseName.slice(-4)}${ext}`;
+  } else {
+    shortId = fullFileName;
+  }
+
+  // 7. Fallback title for any unclassified file
+  if (!title) {
+    if (ext === ".pdf") {
+      title = "Tài liệu hợp đồng PDF";
+      badgeText = "PDF";
+    } else if (ext === ".png" || ext === ".jpg" || ext === ".jpeg" || ext === ".webp") {
+      title = "Hình ảnh đính kèm";
+      badgeText = ext.replace(".", "").toUpperCase();
+    } else if (isHexHash || uuidMatch) {
+      title = `Tệp ${ext.replace(".", "").toUpperCase() || "dữ liệu"}`;
+    } else {
+      title = baseName.charAt(0).toUpperCase() + baseName.slice(1);
+    }
+  }
+
+  // 8. Short path for table and copy
+  let shortPath = key;
+  if (parentParts.length > 0) {
+    const folderName = parentParts[0];
+    const lastFolder = parentParts[parentParts.length - 1];
+    const lastFolderShort = lastFolder.length > 10 ? `…${lastFolder.slice(-6)}` : lastFolder;
+    if (parentParts.length === 1) {
+      shortPath = `${folderName}/${shortId}`;
+    } else {
+      shortPath = `${folderName}/…/${lastFolderShort}/${shortId}`;
+    }
+  }
+
+  return {
+    title,
+    badgeText,
+    shortId,
+    fullFileName,
+    parentPath,
+    shortPath,
+  };
+}
+
+function StorageLoadingSkeleton() {
   return (
-    <a
-      className="group overflow-hidden rounded-lg border border-border-subtle bg-card transition hover:border-primary"
-      href={object.viewUrl ?? "#"}
-      rel="noreferrer"
-      target="_blank"
-    >
-      {object.isImage && object.viewUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          alt={fileName(object.key)}
-          className="h-36 w-full object-cover"
-          loading="lazy"
-          src={object.viewUrl}
-        />
-      ) : (
-        <div className="flex h-36 w-full items-center justify-center bg-muted/40 text-muted-foreground">
-          <FolderOpen className="h-8 w-8" />
-        </div>
-      )}
-      <div className="space-y-1 p-2">
-        <p className="truncate text-xs font-medium" title={object.key}>
-          {fileName(object.key)}
-        </p>
-        <p className="text-[11px] text-muted-foreground">
-          {formatBytes(object.sizeBytes)} · {formatDateTime(object.lastModified)}
-        </p>
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Skeleton className="h-18 w-full rounded-lg" />
+        <Skeleton className="h-18 w-full rounded-lg" />
+        <Skeleton className="h-18 w-full rounded-lg" />
       </div>
-    </a>
+      <div className="flex gap-2">
+        <Skeleton className="h-9 w-36 rounded-lg" />
+        <Skeleton className="h-9 w-44 rounded-lg" />
+        <Skeleton className="h-9 w-40 rounded-lg" />
+      </div>
+      <Card className="border shadow-2xs">
+        <CardContent className="space-y-4 p-4">
+          <Skeleton className="h-9 w-full max-w-sm rounded-lg" />
+          <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton className="h-44 w-full rounded-lg" key={i} />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
-function BucketSection({ bucket, t }: { bucket: MinioStorageBucket; t: ReturnType<typeof useTranslations> }) {
-  const images = bucket.objects.filter((object) => object.isImage);
-  const others = bucket.objects.filter((object) => !object.isImage);
+function ObjectGridTile({
+  object,
+  onPreview,
+  hideLongIds = true,
+}: {
+  object: MinioStorageObject;
+  onPreview: () => void;
+  hideLongIds?: boolean;
+}) {
+  const isImage = getFileType(object) === "image";
+  const isPdf = getFileType(object) === "pdf";
+  const name = fileName(object.key);
+  const parent = fileParentPath(object.key);
+  const displayInfo = getStorageDisplayInfo(object.key);
+  const [imgError, setImgError] = useState(false);
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (isImage && object.viewUrl && !imgError) {
+      e.preventDefault();
+      onPreview();
+    } else if (object.viewUrl) {
+      window.open(object.viewUrl, "_blank", "noopener,noreferrer");
+    }
+  };
 
   return (
-    <Card>
-      <CardContent className="pt-4">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold">{bucket.name}</h2>
-          <Badge variant="outline">{t("objectCount", { count: bucket.objectCount })}</Badge>
-          <Badge variant="outline">
-            {t("totalSize")}: {formatBytes(bucket.totalSizeBytes)}
+    <div
+      className="group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xs transition-all duration-150 hover:border-primary/50 hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+      onClick={handleClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleClick(e as unknown as React.MouseEvent);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
+      <div className="relative flex h-32 w-full items-center justify-center overflow-hidden border-b border-border/50 bg-muted/20 p-2 sm:h-36">
+        {isImage && object.viewUrl && !imgError ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              alt={displayInfo.title}
+              className="max-h-full max-w-full rounded object-contain transition-transform duration-200 group-hover:scale-105"
+              loading="lazy"
+              onError={() => setImgError(true)}
+              src={object.viewUrl}
+            />
+            <div className="absolute inset-0 flex items-center justify-center bg-background/50 opacity-0 transition-opacity group-hover:opacity-100">
+              <div className="rounded-full bg-background/90 p-2 shadow-xs">
+                <Eye className="h-4 w-4 text-primary" />
+              </div>
+            </div>
+          </>
+        ) : isPdf ? (
+          <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground transition-colors group-hover:text-rose-500">
+            <FileText className="h-10 w-10 text-rose-500/80 transition-transform group-hover:scale-110" />
+            <Badge className="border-rose-500/30 bg-rose-500/10 text-[10px] font-semibold text-rose-500" variant="outline">
+              PDF
+            </Badge>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground transition-colors group-hover:text-primary">
+            <File className="h-10 w-10 text-muted-foreground/70 transition-transform group-hover:scale-110" />
+            <Badge className="text-[10px] font-semibold" variant="outline">
+              {getFileExtensionLabel(object.key)}
+            </Badge>
+          </div>
+        )}
+
+        <div className="absolute top-1.5 right-1.5">
+          <Badge
+            className="border-border bg-background/85 px-1.5 py-0 font-mono text-[9px] font-normal backdrop-blur-xs"
+            variant="outline"
+          >
+            {formatBytes(object.sizeBytes)}
           </Badge>
-          <span className="ml-auto text-xs text-muted-foreground">
-            {formatDateTime(bucket.creationDate)}
-          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col justify-between space-y-1.5 p-2.5">
+        <div className="space-y-0.5">
+          {hideLongIds ? (
+            <>
+              <div className="flex items-center justify-between gap-1">
+                <p
+                  className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary"
+                  title={object.key}
+                >
+                  {displayInfo.title}
+                </p>
+                {displayInfo.badgeText ? (
+                  <Badge className="shrink-0 px-1 py-0 text-[9px] font-normal text-muted-foreground" variant="outline">
+                    {displayInfo.badgeText}
+                  </Badge>
+                ) : null}
+              </div>
+              <p
+                className="truncate font-mono text-[10px] text-muted-foreground/75"
+                title={displayInfo.fullFileName}
+              >
+                {displayInfo.shortId}
+              </p>
+            </>
+          ) : (
+            <>
+              <p
+                className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary"
+                title={object.key}
+              >
+                {name}
+              </p>
+              {parent ? (
+                <p className="truncate font-mono text-[10px] text-muted-foreground/70" title={parent}>
+                  {parent}
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
 
-        {bucket.objects.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("empty")}</p>
-        ) : (
-          <div className="space-y-4">
-            {images.length > 0 ? (
-              <section className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t("images")}
-                </h3>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                  {images.map((object) => (
-                    <ObjectTile key={object.key} object={object} />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-            {others.length > 0 ? (
-              <section className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t("otherFiles")}
-                </h3>
-                <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
-                  {others.map((object) => (
-                    <li className="flex items-center gap-3 px-3 py-2 text-sm" key={object.key}>
-                      <span className="min-w-0 flex-1 truncate" title={object.key}>
-                        {object.key}
-                      </span>
-                      <span className="whitespace-nowrap text-xs text-muted-foreground">
-                        {formatBytes(object.sizeBytes)}
-                      </span>
-                      {object.viewUrl ? (
+        <div className="flex items-center justify-between border-t border-border/40 pt-1.5 text-[10px] text-muted-foreground">
+          <span>{formatDate(object.lastModified)}</span>
+          <span className="flex items-center gap-0.5 font-medium text-primary group-hover:underline">
+            {isImage ? "Xem" : "Mở"}
+            <ExternalLink className="h-2.5 w-2.5" />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ObjectTableList({
+  objects,
+  onPreview,
+  hideLongIds = true,
+}: {
+  objects: MinioStorageObject[];
+  onPreview: (obj: MinioStorageObject) => void;
+  hideLongIds?: boolean;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border shadow-2xs scrollbar-thin">
+      <table className="w-full min-w-[760px] border-collapse text-sm">
+        <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/45 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <tr>
+            <th className="w-12 px-4 py-3 text-center">STT</th>
+            <th className="px-4 py-3">Tên tệp & Đường dẫn</th>
+            <th className="whitespace-nowrap px-4 py-3">Loại</th>
+            <th className="whitespace-nowrap px-4 py-3">Dung lượng</th>
+            <th className="whitespace-nowrap px-4 py-3">Ngày lưu</th>
+            <th className="min-w-[120px] whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {objects.map((obj, index) => {
+            const isImage = getFileType(obj) === "image";
+            const isPdf = getFileType(obj) === "pdf";
+            const name = fileName(obj.key);
+            const displayInfo = getStorageDisplayInfo(obj.key);
+
+            return (
+              <tr
+                className="transition-colors duration-150 hover:bg-primary-soft/25"
+                key={obj.key}
+              >
+                <td className="px-4 py-3 text-center font-mono text-xs font-medium text-muted-foreground">
+                  {index + 1}
+                </td>
+                <td className="max-w-[340px] px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    {isImage ? (
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
+                        <ImageIcon className="h-3.5 w-3.5" />
+                      </div>
+                    ) : isPdf ? (
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-rose-500/10 text-rose-500">
+                        <FileText className="h-3.5 w-3.5" />
+                      </div>
+                    ) : (
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
+                        <File className="h-3.5 w-3.5" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      {hideLongIds ? (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-xs font-semibold text-foreground" title={obj.key}>
+                              {displayInfo.title}
+                            </p>
+                            {displayInfo.badgeText ? (
+                              <Badge className="px-1.5 py-0 text-[10px] font-normal" variant="outline">
+                                {displayInfo.badgeText}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <div className="mt-0.5">
+                            <CopyableId
+                              copyText={obj.key}
+                              id={displayInfo.shortId}
+                              label="đường dẫn tệp"
+                              maxLength={24}
+                              prefixLength={12}
+                              suffixLength={8}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="truncate text-xs font-semibold text-foreground" title={obj.key}>
+                            {name}
+                          </p>
+                          <div className="mt-0.5">
+                            <CopyableId
+                              id={obj.key}
+                              label="đường dẫn tệp"
+                              maxLength={32}
+                              prefixLength={14}
+                              suffixLength={12}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </td>
+                <td className="whitespace-nowrap px-4 py-3">
+                  {isImage ? (
+                    <Badge className="border-primary/30 bg-primary/10 text-[11px] text-primary" variant="outline">
+                      Ảnh ({getFileExtensionLabel(obj.key)})
+                    </Badge>
+                  ) : isPdf ? (
+                    <Badge className="border-rose-500/30 bg-rose-500/10 text-[11px] text-rose-500" variant="outline">
+                      PDF
+                    </Badge>
+                  ) : (
+                    <Badge className="text-[11px]" variant="outline">
+                      {getFileExtensionLabel(obj.key)}
+                    </Badge>
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-foreground">
+                  {formatBytes(obj.sizeBytes)}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                  {formatDate(obj.lastModified)}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    {isImage && obj.viewUrl ? (
+                      <Button
+                        className="h-7.5 gap-1 px-2.5 text-xs font-medium hover:bg-primary/10 hover:text-primary"
+                        onClick={() => onPreview(obj)}
+                        size="sm"
+                        variant="outline"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Xem trước
+                      </Button>
+                    ) : null}
+                    {obj.viewUrl ? (
+                      <Button
+                        asChild
+                        className="group/btn h-7.5 gap-1 px-2.5 text-xs font-medium shadow-2xs hover:bg-primary/10 hover:text-primary"
+                        size="sm"
+                        variant="outline"
+                      >
                         <a
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                          href={object.viewUrl}
+                          className="inline-flex items-center gap-1"
+                          href={obj.viewUrl}
                           rel="noreferrer"
                           target="_blank"
                         >
-                          <ExternalLink className="h-3 w-3" />
-                          {t("openFile")}
+                          <span>Mở</span>
+                          <ExternalLink className="h-3 w-3 text-muted-foreground group-hover/btn:text-primary" />
                         </a>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </section>
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground/60">—</span>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ImagePreviewDialog({
+  object,
+  onClose,
+}: {
+  object: MinioStorageObject;
+  onClose: () => void;
+}) {
+  const displayInfo = getStorageDisplayInfo(object.key);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  return (
+    <Dialog onOpenChange={(open) => { if (!open) onClose(); }} open>
+      <DialogContent className="max-h-[92vh] max-w-3xl space-y-4 overflow-y-auto p-5 scrollbar-thin">
+        <div className="space-y-1 pr-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <DialogTitle className="truncate text-base font-semibold" title={object.key}>
+              {displayInfo.title}
+            </DialogTitle>
+            {displayInfo.badgeText ? (
+              <Badge className="border-primary/30 bg-primary/10 text-xs text-primary" variant="outline">
+                {displayInfo.badgeText}
+              </Badge>
             ) : null}
           </div>
-        )}
-      </CardContent>
-    </Card>
+          <DialogDescription className="flex items-center gap-2 pt-0.5 text-xs text-muted-foreground">
+            <span>Đường dẫn tệp:</span>
+            <CopyableId id={object.key} label="đường dẫn tệp" maxLength={38} prefixLength={16} suffixLength={12} />
+          </DialogDescription>
+        </div>
+
+        <div className="relative flex min-h-[240px] max-h-[58vh] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/20 p-3">
+          {object.viewUrl && !loadFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              alt={displayInfo.title}
+              className="max-h-[54vh] max-w-full rounded object-contain shadow-xs"
+              onError={() => setLoadFailed(true)}
+              src={object.viewUrl}
+            />
+          ) : (
+            <div className="space-y-2 p-8 text-center text-muted-foreground">
+              <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
+              <p className="text-sm font-medium">Không thể hiển thị bản xem trước ảnh</p>
+              <p className="max-w-sm text-xs text-muted-foreground">
+                Đường dẫn xem trước có thể đã hết hạn hoặc định dạng ảnh không được trình duyệt hỗ trợ trực tiếp.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/70 bg-card p-3 text-xs sm:grid-cols-4">
+          <div>
+            <span className="block text-[11px] text-muted-foreground">Định dạng</span>
+            <Badge className="mt-0.5 border-primary/30 bg-primary/10 text-xs text-primary" variant="outline">
+              Ảnh {getFileExtensionLabel(object.key)}
+            </Badge>
+          </div>
+          <div>
+            <span className="block text-[11px] text-muted-foreground">Dung lượng</span>
+            <span className="mt-0.5 block font-mono text-xs font-medium text-foreground">
+              {formatBytes(object.sizeBytes)}
+            </span>
+          </div>
+          <div>
+            <span className="block text-[11px] text-muted-foreground">Ngày lưu</span>
+            <span className="mt-0.5 block text-xs text-foreground">
+              {formatDate(object.lastModified)}
+            </span>
+          </div>
+          <div>
+            <span className="block text-[11px] text-muted-foreground">Tên tệp gốc</span>
+            <div className="mt-0.5">
+              <CopyableId
+                id={displayInfo.fullFileName}
+                label="tên tệp gốc"
+                maxLength={18}
+                prefixLength={8}
+                suffixLength={6}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+          {object.viewUrl ? (
+            <Button asChild className="h-9 gap-1.5 text-xs font-medium" size="sm" variant="outline">
+              <a href={object.viewUrl} rel="noreferrer" target="_blank">
+                Mở trong tab mới
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </Button>
+          ) : null}
+          <Button className="h-9 px-4 text-xs font-medium" onClick={onClose} size="sm" variant="default">
+            Đóng
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -148,16 +663,28 @@ export function MinioStoragePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [selectedBucketName, setSelectedBucketName] = useState<string>("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterType, setFilterType] = useState<FileTypeCategory>("all");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [hideLongIds, setHideLongIds] = useState(true);
+  const [previewObject, setPreviewObject] = useState<MinioStorageObject | null>(null);
+
   const load = useCallback(async () => {
     if (!accessToken) return;
     setLoading(true);
     setError(null);
     try {
-      setBuckets(await getMinioBuckets(accessToken));
+      const data = await getMinioBuckets(accessToken);
+      setBuckets(data);
+      setSelectedBucketName((prev) => {
+        if (prev && data.some((b) => b.name === prev)) return prev;
+        return data[0]?.name ?? "";
+      });
     } catch (caught) {
       const message =
         caught instanceof Error
-          ? caught.message
+          ? displayError(caught.message)
           : typeof caught === "object" && caught !== null && "message" in caught && typeof caught.message === "string"
             ? caught.message
             : t("loadError");
@@ -172,12 +699,65 @@ export function MinioStoragePage() {
     void load();
   }, [load]);
 
+  const selectedBucket = useMemo(() => {
+    if (!buckets.length) return null;
+    return buckets.find((b) => b.name === selectedBucketName) ?? buckets[0] ?? null;
+  }, [buckets, selectedBucketName]);
+
+  const { totalObjects, totalBytes } = useMemo(() => {
+    let objects = 0;
+    let bytes = 0;
+    for (const b of buckets) {
+      objects += b.objectCount ?? b.objects.length;
+      bytes += b.totalSizeBytes ?? b.objects.reduce((s, o) => s + (o.sizeBytes ?? 0), 0);
+    }
+    return { totalObjects: objects, totalBytes: bytes };
+  }, [buckets]);
+
+  const typeCounts = useMemo(() => {
+    if (!selectedBucket) return { all: 0, image: 0, pdf: 0, other: 0 };
+    let image = 0;
+    let pdf = 0;
+    let other = 0;
+    for (const obj of selectedBucket.objects) {
+      const cat = getFileType(obj);
+      if (cat === "image") image++;
+      else if (cat === "pdf") pdf++;
+      else other++;
+    }
+    return { all: selectedBucket.objects.length, image, pdf, other };
+  }, [selectedBucket]);
+
+  const filteredObjects = useMemo(() => {
+    if (!selectedBucket) return [];
+    return selectedBucket.objects.filter((obj) => {
+      if (filterType !== "all" && getFileType(obj) !== filterType) return false;
+      if (searchTerm.trim()) {
+        const query = searchTerm.trim().toLowerCase();
+        const info = getStorageDisplayInfo(obj.key);
+        return (
+          obj.key.toLowerCase().includes(query) ||
+          info.title.toLowerCase().includes(query) ||
+          info.shortId.toLowerCase().includes(query) ||
+          (info.badgeText && info.badgeText.toLowerCase().includes(query))
+        );
+      }
+      return true;
+    });
+  }, [selectedBucket, filterType, searchTerm]);
+
   return (
-    <PageContainer>
+    <PageContainer className="space-y-4 pb-12">
       <PageHeader
         actions={
-          <Button className="h-10 rounded-[12px] px-4" disabled={loading} onClick={() => void load()} size="sm" variant="outline">
-            <RefreshCw className={`h-[22px] w-[22px] ${loading ? "animate-spin" : ""}`} />
+          <Button
+            className="h-9 gap-1.5 px-3 text-xs font-medium"
+            disabled={loading}
+            onClick={() => void load()}
+            size="sm"
+            variant="outline"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
             {t("refresh")}
           </Button>
         }
@@ -186,18 +766,276 @@ export function MinioStoragePage() {
         title={t("title")}
       />
 
-      {loading ? (
-        <Card><CardContent className="space-y-3 pt-4"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /></CardContent></Card>
-      ) : error ? (
+      {loading && buckets.length === 0 ? (
+        <StorageLoadingSkeleton />
+      ) : error && buckets.length === 0 ? (
         <ErrorState message={error} onAction={() => void load()} />
       ) : buckets.length === 0 ? (
         <EmptyState message={t("empty")} title={t("title")} />
       ) : (
-        <div className="space-y-4">
-          {buckets.map((bucket) => (
-            <BucketSection bucket={bucket} key={bucket.name} t={t} />
-          ))}
-        </div>
+        <>
+          {/* B. Compact Storage Overview */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <HardDrive className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("totalBuckets")}
+                </p>
+                <p className="tabular-nums text-lg font-bold text-foreground">
+                  {loading ? "—" : buckets.length}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-info/10 text-info">
+                <Files className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("totalObjects")}
+                </p>
+                <p className="tabular-nums text-lg font-bold text-foreground">
+                  {loading ? "—" : totalObjects.toLocaleString("vi-VN")}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-success/10 text-success">
+                <Database className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("usedCapacity")}
+                </p>
+                <p className="tabular-nums text-lg font-bold text-foreground">
+                  {loading ? "—" : formatBytes(totalBytes)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* C. Bucket Navigation */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t("bucketList")} ({buckets.length})
+              </p>
+              {selectedBucket ? (
+                <span className="text-[11px] text-muted-foreground">
+                  {formatDate(selectedBucket.creationDate)} · Dung lượng: {formatBytes(selectedBucket.totalSizeBytes)}
+                </span>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2" role="tablist">
+              {buckets.map((b) => {
+                const isSelected = b.name === selectedBucketName;
+                return (
+                  <button
+                    aria-selected={isSelected}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-all duration-150",
+                      isSelected
+                        ? "border-primary bg-primary/10 font-semibold text-primary shadow-2xs ring-1 ring-primary/30"
+                        : "border-border bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                    )}
+                    key={b.name}
+                    onClick={() => {
+                      setSelectedBucketName(b.name);
+                    }}
+                    role="tab"
+                    type="button"
+                  >
+                    <Folder className={cn("h-4 w-4", isSelected ? "fill-primary/20 text-primary" : "text-muted-foreground")} />
+                    <span className="font-mono text-xs">{b.name}</span>
+                    <Badge
+                      className={cn(
+                        "ml-1 px-1.5 py-0 text-[10px] font-semibold",
+                        isSelected ? "border-primary/40 bg-primary/20 text-primary" : "border-border bg-muted/50 text-muted-foreground",
+                      )}
+                      variant="outline"
+                    >
+                      {b.objectCount ?? b.objects.length} tệp
+                    </Badge>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* D. Main Content Area for Selected Bucket */}
+          {selectedBucket ? (
+            <Card className="border shadow-2xs">
+              <CardHeader className="space-y-3 border-b border-border/80 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative max-w-sm flex-1">
+                    <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      className="h-9 pl-8 text-xs placeholder:text-muted-foreground"
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder={t("searchPlaceholder")}
+                      value={searchTerm}
+                    />
+                    {searchTerm ? (
+                      <button
+                        className="absolute top-2.5 right-2.5 text-muted-foreground hover:text-foreground"
+                        onClick={() => setSearchTerm("")}
+                        type="button"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center rounded-lg border border-border bg-muted/20 p-0.5">
+                      {(["all", "image", "pdf", "other"] as const).map((cat) => (
+                        <button
+                          className={cn(
+                            "rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer",
+                            filterType === cat
+                              ? "bg-card font-semibold text-foreground shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                          key={cat}
+                          onClick={() => setFilterType(cat)}
+                          type="button"
+                        >
+                          {cat === "all" ? t("all") : cat === "image" ? t("images") : cat === "pdf" ? t("pdf") : t("otherFiles")}
+                          <span className="ml-1 text-[11px] opacity-70">
+                            ({typeCounts[cat]})
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <Button
+                      aria-label={hideLongIds ? t("showFullIds") : t("hideLongIds")}
+                      className={cn(
+                        "h-7.5 gap-1.5 px-2.5 text-xs font-medium cursor-pointer transition-colors",
+                        hideLongIds
+                          ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => setHideLongIds((prev) => !prev)}
+                      size="sm"
+                      title={hideLongIds ? t("showFullIds") : t("hideLongIds")}
+                      variant="outline"
+                    >
+                      {hideLongIds ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      <span>{hideLongIds ? t("idShortened") : t("idFull")}</span>
+                    </Button>
+
+                    <div className="flex items-center rounded-lg border border-border bg-muted/20 p-0.5">
+                      <button
+                        aria-label="Xem dạng lưới"
+                        className={cn(
+                          "rounded-md p-1.5 text-xs transition-colors cursor-pointer",
+                          viewMode === "grid" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground",
+                        )}
+                        onClick={() => setViewMode("grid")}
+                        title="Xem dạng lưới"
+                        type="button"
+                      >
+                        <LayoutGrid className="h-4 w-4" />
+                      </button>
+                      <button
+                        aria-label="Xem dạng danh sách"
+                        className={cn(
+                          "rounded-md p-1.5 text-xs transition-colors cursor-pointer",
+                          viewMode === "list" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground",
+                        )}
+                        onClick={() => setViewMode("list")}
+                        title="Xem dạng danh sách"
+                        type="button"
+                      >
+                        <List className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
+                  <span>
+                    Hiển thị <span className="font-semibold text-foreground">{filteredObjects.length}</span> / {selectedBucket.objects.length} tệp
+                    {searchTerm ? <> khớp với &quot;<span className="font-medium text-foreground">{searchTerm}</span>&quot;</> : null}
+                  </span>
+                  {searchTerm || filterType !== "all" ? (
+                    <button
+                      className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                      onClick={() => {
+                        setSearchTerm("");
+                        setFilterType("all");
+                      }}
+                      type="button"
+                    >
+                      {t("clearFilter")}
+                    </button>
+                  ) : null}
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-4">
+                {selectedBucket.objects.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-border p-10 text-center">
+                    <FolderOpen className="mx-auto mb-2 h-10 w-10 text-muted-foreground/40" />
+                    <p className="text-sm font-semibold text-foreground">{t("emptyBucket")}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Bucket <code className="font-mono text-xs">{selectedBucket.name}</code> đang trống.
+                    </p>
+                  </div>
+                ) : filteredObjects.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-border p-10 text-center">
+                    <Search className="mx-auto mb-2 h-10 w-10 text-muted-foreground/40" />
+                    <p className="text-sm font-semibold text-foreground">{t("noMatch")}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Thử thay đổi từ khóa tìm kiếm hoặc chọn loại tệp khác.
+                    </p>
+                    <Button
+                      className="mt-3 text-xs"
+                      onClick={() => {
+                        setSearchTerm("");
+                        setFilterType("all");
+                      }}
+                      size="sm"
+                      variant="outline"
+                    >
+                      {t("clearFilter")}
+                    </Button>
+                  </div>
+                ) : viewMode === "grid" ? (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    {filteredObjects.map((obj) => (
+                      <ObjectGridTile
+                        hideLongIds={hideLongIds}
+                        key={obj.key}
+                        object={obj}
+                        onPreview={() => setPreviewObject(obj)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <ObjectTableList
+                    hideLongIds={hideLongIds}
+                    objects={filteredObjects}
+                    onPreview={(obj) => setPreviewObject(obj)}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {previewObject ? (
+            <ImagePreviewDialog
+              object={previewObject}
+              onClose={() => setPreviewObject(null)}
+            />
+          ) : null}
+        </>
       )}
     </PageContainer>
   );

@@ -1,8 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { DEFAULT_EARLY_SETTLEMENT_POLICY, normalizeEarlySettlementPolicy } from '@modules/loan/early-settlement.policy';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
+import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
+import {
+  DEFAULT_PLATFORM_FEE_POLICY,
+  normalizePlatformFeePolicy,
+  type PlatformFeePolicy,
+} from '@modules/loan/platform-fee-policy';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import {
   DEFAULT_ASSISTED_REVIEW_THRESHOLD,
@@ -11,6 +18,8 @@ import {
   DEFAULT_MAX_AUTO_APPROVAL_AMOUNT,
   DEFAULT_AUTO_DISBURSEMENT_ENABLED,
   DEFAULT_AUTO_DISBURSEMENT_THRESHOLD,
+  DEFAULT_FUNDING_DURATION_DAYS,
+  DEFAULT_ALLOW_FUNDING_EXTENSION,
   SystemSetting,
   SETTINGS_SECTIONS,
   type SettingsSection,
@@ -130,13 +139,105 @@ export class SystemSettingsService {
     };
   }
 
+  private normalizeFundingValue(value: Record<string, unknown>) {
+    const duration = this.parseThreshold(value.fundingDurationDays);
+    if (duration === null || !Number.isInteger(duration) || duration < 1 || duration > 365) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: 'fundingDurationDays must be an integer from 1 to 365',
+      });
+    }
+    return {
+      fundingDurationDays: duration,
+      allowFundingExtension: this.parseBoolean(
+        value.allowFundingExtension,
+        DEFAULT_ALLOW_FUNDING_EXTENSION,
+      ),
+    };
+  }
+
+  private normalizeCreditScoreLimitsValue(value: Record<string, unknown>) {
+    if (!Array.isArray(value.bands) || value.bands.length !== P2P_CREDIT_BANDS.length) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: `bands must contain exactly ${P2P_CREDIT_BANDS.length} score bands`,
+      });
+    }
+    const bands = value.bands.map((candidate: any, index) => {
+      const min = Number(candidate?.minimumScore);
+      const max = Number(candidate?.maximumScore);
+      const maxLoanAmount = Number(candidate?.maxLoanAmount);
+      const totalBorrowingLimit = Number(candidate?.totalBorrowingLimit);
+      const maxConcurrentLoans = Number(candidate?.maxConcurrentLoans);
+      const definition = P2P_CREDIT_BANDS[index];
+      if (
+        !Number.isInteger(min) ||
+        !Number.isInteger(max) ||
+        min < 0 ||
+        max > 1000 ||
+        min > max ||
+        !Number.isFinite(maxLoanAmount) ||
+        maxLoanAmount < 0 ||
+        !Number.isFinite(totalBorrowingLimit) ||
+        totalBorrowingLimit < 0 ||
+        !Number.isInteger(maxConcurrentLoans) ||
+        maxConcurrentLoans < 0
+      ) {
+        throw new AppException(ErrorCode.VALIDATION_ERROR, {
+          message: `Invalid credit-score limit values for ${definition.rating}`,
+        });
+      }
+      return {
+        ...definition,
+        minimumScore: min,
+        maximumScore: max,
+        maxLoanAmount,
+        totalBorrowingLimit,
+        maxConcurrentLoans,
+      };
+    });
+    const sorted = [...bands].sort((a, b) => a.minimumScore - b.minimumScore);
+    for (let index = 1; index < sorted.length; index += 1) {
+      if (sorted[index].minimumScore <= sorted[index - 1].maximumScore) {
+        throw new AppException(ErrorCode.VALIDATION_ERROR, {
+          message: 'Credit-score bands must not overlap',
+        });
+      }
+    }
+    return { bands };
+  }
+
   async getSection(section: string) {
     const normalized = this.assertSection(section);
     const record = await this.settings.findOne({ section: normalized }).exec();
+    if (normalized === 'funding') {
+      const duration = this.parseThreshold(record?.value?.fundingDurationDays);
+      return {
+        section: 'funding',
+        value: {
+          fundingDurationDays:
+            duration !== null && Number.isInteger(duration) && duration >= 1 && duration <= 365
+              ? duration
+              : DEFAULT_FUNDING_DURATION_DAYS,
+          allowFundingExtension: this.parseBoolean(
+            record?.value?.allowFundingExtension,
+            DEFAULT_ALLOW_FUNDING_EXTENSION,
+          ),
+        },
+        updatedAt: record?.updatedAt ?? null,
+        updatedBy: record?.updatedBy ?? null,
+      };
+    }
     if (normalized !== 'loan-risk' && normalized !== 'disbursement') {
       return {
         section: normalized,
-        value: record?.value ?? {},
+        value:
+          record?.value ??
+          (normalized === 'credit-score-limits'
+            ? { bands: P2P_CREDIT_BANDS }
+            : normalized === 'platform-fee-policy'
+              ? DEFAULT_PLATFORM_FEE_POLICY
+            : normalized === 'early-settlement-policy'
+              ? DEFAULT_EARLY_SETTLEMENT_POLICY
+            : {}),
         updatedAt: record?.updatedAt ?? null,
         updatedBy: record?.updatedBy ?? null,
       };
@@ -213,17 +314,32 @@ export class SystemSettingsService {
         message: 'Settings value must be a JSON object',
       });
     }
+    const previousPlatformPolicy =
+      (normalized === 'platform-fee-policy' || normalized === 'early-settlement-policy')
+        ? await this.settings.findOne({ section: normalized }).exec()
+        : null;
     const normalizedValue =
-      normalized === 'loan-risk'
+      normalized === 'early-settlement-policy'
+        ? normalizeEarlySettlementPolicy(value, Number(previousPlatformPolicy?.value?.policyVersion ?? DEFAULT_EARLY_SETTLEMENT_POLICY.policyVersion))
+        : normalized === 'loan-risk'
         ? this.normalizeLoanRiskValue(value)
         : normalized === 'disbursement'
           ? this.normalizeDisbursementValue(value)
+          : normalized === 'credit-score-limits'
+            ? this.normalizeCreditScoreLimitsValue(value)
+            : normalized === 'platform-fee-policy'
+              ? normalizePlatformFeePolicy(
+                  value,
+                  previousPlatformPolicy?.value as unknown as PlatformFeePolicy | undefined,
+                )
+          : normalized === 'funding'
+            ? this.normalizeFundingValue(value)
           : value;
     const record = await this.settings
       .findOneAndUpdate(
         { section: normalized },
         { $set: { value: normalizedValue, updatedBy: staffId } },
-        { new: true, upsert: true, setDefaultsOnInsert: true },
+        { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true },
       )
       .exec();
 
@@ -244,14 +360,24 @@ export class SystemSettingsService {
     };
   }
 
+  async getFundingPolicy() {
+    const section = await this.getSection('funding');
+    return section.value as {
+      fundingDurationDays: number;
+      allowFundingExtension: boolean;
+    };
+  }
+
   async getAutoApprovalThreshold(): Promise<number> {
     const section = await this.getSection('loan-risk');
-    return Number(section.value.autoApprovalThreshold);
+    return Number(
+      (section.value as Record<string, unknown>).autoApprovalThreshold,
+    );
   }
 
   async getLoanRiskPolicy() {
     const section = await this.getSection('loan-risk');
-    const value = section.value;
+    const value = section.value as Record<string, unknown>;
     return {
       autoApprovalEnabled: value.autoApprovalEnabled === true,
       autoApprovalThreshold: Number(value.autoApprovalThreshold),

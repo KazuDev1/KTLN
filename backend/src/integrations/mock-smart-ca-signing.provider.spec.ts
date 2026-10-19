@@ -47,9 +47,18 @@ describe('MockSmartCaSigningProvider', () => {
   });
 
   it('fails closed until the real VNPT contract and credentials are configured', async () => {
-    const provider = new VnptSmartCaSigningProvider({
-      get: jest.fn().mockReturnValue('development'),
-    } as any);
+    const provider = new VnptSmartCaSigningProvider(
+      {
+        get: jest.fn().mockReturnValue('development'),
+      } as any,
+      {
+        connectivity: jest
+          .fn()
+          .mockRejectedValue(
+            new AppException(ErrorCode.SMART_CA_NOT_CONFIGURED),
+          ),
+      } as any,
+    );
     await expect(
       provider.createSigningTransaction(input),
     ).rejects.toMatchObject({ code: ErrorCode.SMART_CA_NOT_CONFIGURED });

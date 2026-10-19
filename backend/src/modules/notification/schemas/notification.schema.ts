@@ -33,8 +33,15 @@ export class Notification extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   readAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  deduplicationKey!: string | null;
 }
 export const NotificationSchema = configureSchema(
   SchemaFactory.createForClass(Notification),
 );
 NotificationSchema.index({ userId: 1, readAt: 1, createdAt: -1 });
+NotificationSchema.index(
+  { deduplicationKey: 1 },
+  { unique: true, partialFilterExpression: { deduplicationKey: { $type: 'string' } } },
+);

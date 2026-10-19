@@ -11,6 +11,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { Permission } from '@common/constants/permission.constant';
+import { Permissions } from '@common/decorators/permissions.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { P2pRole, Role } from '@common/constants/role.constant';
 import { StaffOnly } from '@common/decorators/staff-only.decorator';
@@ -74,6 +76,7 @@ export class LoanSupportingDocumentController {
 @ApiBearerAuth()
 @ApiTags('Staff loan supporting documents')
 @StaffOnly()
+@Permissions(Permission.FINANCIAL_DATA_READ)
 @Controller({ path: 'staff/loans', version: '1' })
 export class StaffLoanSupportingDocumentController {
   constructor(private readonly service: LoanSupportingDocumentService) {}

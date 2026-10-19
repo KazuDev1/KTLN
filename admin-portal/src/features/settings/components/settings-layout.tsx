@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/features/auth/auth-context";
 import { useTranslations } from "next-intl";
 import { useState, useEffect, useCallback } from "react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -18,6 +19,11 @@ import { StorageSection } from "../sections/storage-section";
 import { SystemSection } from "../sections/system-section";
 import { AboutSection } from "../sections/about-section";
 import { DangerZoneSection } from "../sections/danger-zone-section";
+import { OverdueSection } from "../sections/overdue-section";
+import { CreditScoreLimitsSection } from "../sections/credit-score-limits-section";
+import { PlatformFeeSection } from "../sections/platform-fee-section";
+import { EarlySettlementSection } from "../sections/early-settlement-section";
+import { FundingSection } from "../sections/funding-section";
 import {
   Dialog,
   DialogClose,
@@ -28,6 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export function SettingsLayout() {
+  const { hasPermission } = useAuth();
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
 
@@ -69,6 +76,11 @@ export function SettingsLayout() {
   const handleNotificationsDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("notifications", isDirty), [handleDirtyChange]);
   const handleAppearanceDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("appearance", isDirty), [handleDirtyChange]);
   const handleLocalizationDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("localization", isDirty), [handleDirtyChange]);
+  const handleOverdueDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("overdue", isDirty), [handleDirtyChange]);
+  const handleCreditScoreLimitsDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("creditScoreLimits", isDirty), [handleDirtyChange]);
+  const handlePlatformFeeDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("platformFee", isDirty), [handleDirtyChange]);
+  const handleEarlySettlementDirtyChange = useCallback((dirty: boolean) => handleDirtyChange("earlySettlement", dirty), [handleDirtyChange]);
+  const handleFundingDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("funding", isDirty), [handleDirtyChange]);
 
   const handleSectionClick = (id: SectionId) => {
     // If the active section is dirty, warn the user before switching
@@ -102,6 +114,16 @@ export function SettingsLayout() {
         return <AuthenticationSection onDirtyChange={handleAuthDirtyChange} />;
       case "notifications":
         return <NotificationsSection onDirtyChange={handleNotificationsDirtyChange} />;
+      case "overdue":
+        return <OverdueSection onDirtyChange={handleOverdueDirtyChange} />;
+      case "creditScoreLimits":
+        return <CreditScoreLimitsSection onDirtyChange={handleCreditScoreLimitsDirtyChange} />;
+      case "platformFee":
+        return <PlatformFeeSection onDirtyChange={handlePlatformFeeDirtyChange} />;
+      case "earlySettlement":
+        return <EarlySettlementSection onDirtyChange={handleEarlySettlementDirtyChange} />;
+      case "funding":
+        return <FundingSection onDirtyChange={handleFundingDirtyChange} />;
       case "appearance":
         return <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />;
       case "localization":
@@ -126,6 +148,8 @@ export function SettingsLayout() {
         return null;
     }
   };
+
+  if (!hasPermission("SYSTEM_CONFIG_MANAGE")) return <PageContainer><p>Bạn không có quyền quản lý cấu hình.</p></PageContainer>;
 
   return (
     <PageContainer className="max-w-7xl gap-5">

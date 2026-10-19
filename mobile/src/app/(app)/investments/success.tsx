@@ -1,2 +1,2 @@
-import { InvestmentSuccessScreen } from '@/features/investor/components/investment-screens';
+import { InvestmentSuccessScreen } from '@/features/investor/investment-screens';
 export default function InvestmentSuccessRoute() { return <InvestmentSuccessScreen />; }

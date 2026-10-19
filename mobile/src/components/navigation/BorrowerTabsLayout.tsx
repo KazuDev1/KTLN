@@ -93,7 +93,7 @@ function RegularTabButton({
 }
 
 function BorrowerTabBar({ state, descriptors, navigation, insets }: any) {
-  const { theme } = useAppTheme();
+  const { isDark, theme } = useAppTheme();
   const bottomInset = insets?.bottom > 0 ? insets.bottom : (Platform.OS === 'android' ? 10 : 8);
   const tabContentHeight = 61;
   const totalHeight = tabContentHeight + bottomInset;
@@ -107,8 +107,8 @@ function BorrowerTabBar({ state, descriptors, navigation, insets }: any) {
     <View
       style={{
         backgroundColor: theme.surface,
-        borderTopColor: theme.border,
-        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: isDark ? '#374151' : '#CBD5E1',
+        borderTopWidth: 1,
         height: totalHeight,
         paddingBottom: bottomInset,
       }}

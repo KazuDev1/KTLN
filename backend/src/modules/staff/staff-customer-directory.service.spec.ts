@@ -1,3 +1,6 @@
+import { CreditScoreService } from '@modules/credit-score/credit-score.service';
+import { BorrowingCapacityService } from '@modules/loan/borrowing-capacity.service';
+import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
 import { Model } from 'mongoose';
 import { BorrowerProfile } from '@modules/borrower/schemas/borrower-profile.schema';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
@@ -31,7 +34,7 @@ describe('StaffCustomerDirectoryService', () => {
               {
                 id: 'borrower-1',
                 fullName: 'Borrower',
-                creditScore: 500,
+                creditScore: 520,
                 status: 'ACTIVE',
                 ekycStatus: 'NOT_STARTED',
               },
@@ -49,6 +52,8 @@ describe('StaffCustomerDirectoryService', () => {
       distinct: jest.fn(() => query([])),
     } as unknown as Model<Loan>;
     const service = new StaffCustomerDirectoryService(
+      { getActiveBands: async () => P2P_CREDIT_BANDS.map((band) => band.rating === 'FAIR' ? { ...band, minimumScore: 510, maximumScore: 530, maxLoanAmount: 99000000 } : band) } as unknown as CreditScoreService,
+      {} as BorrowingCapacityService,
       users,
       model<BorrowerProfile>(),
       model<InvestorProfile>(),
@@ -62,6 +67,7 @@ describe('StaffCustomerDirectoryService', () => {
     const input = Object.assign(new StaffCustomerDirectoryQueryDto(), {
       page: 2,
       limit: 7,
+      creditRating: 'FAIR',
     });
     const result = await service.listBorrowers(input);
     const pipeline = aggregate.mock.calls[0][0] as Array<
@@ -71,6 +77,11 @@ describe('StaffCustomerDirectoryService', () => {
       $facet: { items: Array<Record<string, unknown>> };
     };
 
+    expect(result.items[0]).toMatchObject({ creditRating: 'FAIR', creditLimit: 99000000 });
+    const ratingIndex = pipeline.findIndex((stage) => JSON.stringify(stage).includes('510'));
+    const paginationIndex = pipeline.findIndex((stage) => stage.$facet);
+    expect(ratingIndex).toBeGreaterThanOrEqual(0);
+    expect(ratingIndex).toBeLessThan(paginationIndex);
     expect(result.page).toBe(2);
     expect(result.limit).toBe(7);
     expect(result.total).toBe(11);
@@ -95,6 +106,8 @@ describe('StaffCustomerDirectoryService', () => {
       aggregate: jest.fn(() => query([{ _id: null, total: '1250000' }])),
     } as unknown as Model<Investment>;
     const service = new StaffCustomerDirectoryService(
+      { getActiveBands: async () => P2P_CREDIT_BANDS } as unknown as CreditScoreService,
+      {} as BorrowingCapacityService,
       users,
       model<BorrowerProfile>(),
       model<InvestorProfile>(),
@@ -113,7 +126,8 @@ describe('StaffCustomerDirectoryService', () => {
     expect(investments.aggregate).toHaveBeenCalledWith([
       {
         $match: {
-          status: { $in: ['PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED'] },
+          transferOriginId: null,
+          status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'] },
         },
       },
       { $group: { _id: null, total: { $sum: '$amount' } } },

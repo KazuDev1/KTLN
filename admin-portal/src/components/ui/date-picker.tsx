@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { format, parse } from "date-fns";
+import { vi } from "date-fns/locale";
 import { Calendar as CalendarIcon, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -19,6 +20,9 @@ interface DatePickerProps {
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  minDate?: string;
+  maxDate?: string;
+  "aria-label"?: string;
 }
 
 export function AdminDatePicker({
@@ -27,12 +31,29 @@ export function AdminDatePicker({
   placeholder = "Chọn ngày",
   className,
   disabled = false,
+  minDate,
+  maxDate,
+  "aria-label": ariaLabel,
 }: DatePickerProps) {
+  const [open, setOpen] = React.useState(false);
+
   const date = React.useMemo(() => {
     if (!value) return undefined;
     const parsed = parse(value, "yyyy-MM-dd", new Date());
     return isNaN(parsed.getTime()) ? undefined : parsed;
   }, [value]);
+
+  const fromDate = React.useMemo(() => {
+    if (!minDate) return undefined;
+    const parsed = parse(minDate, "yyyy-MM-dd", new Date());
+    return isNaN(parsed.getTime()) ? undefined : parsed;
+  }, [minDate]);
+
+  const toDate = React.useMemo(() => {
+    if (!maxDate) return undefined;
+    const parsed = parse(maxDate, "yyyy-MM-dd", new Date());
+    return isNaN(parsed.getTime()) ? undefined : parsed;
+  }, [maxDate]);
 
   const handleSelect = (newDate: Date | undefined) => {
     if (!onChange) return;
@@ -41,6 +62,7 @@ export function AdminDatePicker({
     } else {
       onChange(format(newDate, "yyyy-MM-dd"));
     }
+    setOpen(false);
   };
 
   const handleClear = (e: React.MouseEvent) => {
@@ -50,12 +72,20 @@ export function AdminDatePicker({
     }
   };
 
+  const disabledMatchers = React.useMemo(() => {
+    const matchers = [];
+    if (fromDate) matchers.push({ before: fromDate });
+    if (toDate) matchers.push({ after: toDate });
+    return matchers.length > 0 ? matchers : undefined;
+  }, [fromDate, toDate]);
+
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant={"outline"}
           disabled={disabled}
+          aria-label={ariaLabel}
           className={cn(
             "w-full justify-between text-left font-normal bg-card px-3 hover:bg-primary-soft/45 hover:text-foreground",
             !date && "text-muted-foreground",
@@ -81,6 +111,10 @@ export function AdminDatePicker({
           mode="single"
           selected={date}
           onSelect={handleSelect}
+          fromDate={fromDate}
+          toDate={toDate}
+          disabled={disabledMatchers}
+          locale={vi}
           initialFocus
         />
       </PopoverContent>

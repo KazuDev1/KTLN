@@ -1,4 +1,6 @@
 "use client";
+import { CREDIT_RATINGS } from "@/lib/credit-ratings";
+import { formatDate, formatMoney } from "@/lib/business-format";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -19,12 +21,13 @@ import {
 import { appToast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
+import { TableSkeleton } from "@/components/feedback/skeleton-presets";
 import { PageContainer } from "@/components/layout/page-container";
 import { SummaryCard } from "@/components/cards/summary-card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AdminDatePicker } from "@/components/ui/date-picker";
 import {
@@ -52,16 +55,11 @@ import type {
 } from "../types";
 
 const PAGE_SIZE = 10;
-const money = new Intl.NumberFormat("vi-VN");
 type DirectoryResponse = CustomerListResponse<BorrowerListItem, BorrowerSummary> | CustomerListResponse<InvestorListItem, InvestorSummary>;
 
-function formatDate(value: string | null) {
-  return value ? new Date(value).toLocaleDateString() : "—";
-}
 
-function formatMoney(value: number) {
-  return `${money.format(value)} ₫`;
-}
+
+
 
 function badgeClass(value: string | null, kind: "status" | "ekyc" | "credit" = "status") {
   if (kind === "ekyc") {
@@ -126,7 +124,7 @@ function buildExportRows(kind: CustomerKind, items: (BorrowerListItem | Investor
         b.creditLimit ?? 0,
         b.loanCount ?? 0,
         b.activeLoanCount ?? 0,
-        b.createdAt ? new Date(b.createdAt).toLocaleDateString("vi-VN") : "",
+        b.createdAt ? formatDate(b.createdAt) : "",
         b.status ?? "",
       ];
     });
@@ -143,7 +141,7 @@ function buildExportRows(kind: CustomerKind, items: (BorrowerListItem | Investor
       inv.investmentCount ?? 0,
       inv.totalInvestedAmount ?? 0,
       inv.activeInvestmentCount ?? 0,
-      inv.createdAt ? new Date(inv.createdAt).toLocaleDateString("vi-VN") : "",
+      inv.createdAt ? formatDate(inv.createdAt) : "",
       inv.status ?? "",
     ];
   });
@@ -164,21 +162,6 @@ function handleExportDirectory(kind: CustomerKind, items: (BorrowerListItem | In
     title: "Xuất file Excel thành công",
     description: `Đã lưu file ${filename}.xlsx (${items.length} bản ghi).`,
   });
-}
-
-function TableSkeleton({ kind }: { kind: CustomerKind }) {
-  const cells = kind === "borrower" ? 9 : 9;
-  return (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex-1 space-y-3 overflow-hidden p-4">
-        {Array.from({ length: PAGE_SIZE }).map((_, row) => (
-          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))` }} key={row}>
-            {Array.from({ length: cells }).map((__, cell) => <Skeleton className="h-8" key={cell} />)}
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
 }
 
 export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
@@ -230,24 +213,24 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
   const page = data?.page ?? query.page;
   const statusOptions = ["ACTIVE", "PENDING_REGISTRATION", "SUSPENDED", "LOCKED", "DISABLED"];
   const ekycOptions = ["NOT_STARTED", "IN_PROGRESS", "SUBMITTED", "UNDER_REVIEW", "NEEDS_UPDATE", "PENDING", "APPROVED", "REJECTED", "EXPIRED", "MANUAL_REVIEW"];
-  const creditOptions = ["POOR", "BELOW_AVERAGE", "FAIR", "AVERAGE", "GOOD", "VERY_GOOD", "EXCELLENT"];
+  const creditOptions = CREDIT_RATINGS;
 
   const summaryCards = useMemo(() => {
     if (kind === "borrower") {
       const summary = data?.summary as BorrowerSummary | undefined;
       return [
-        { icon: Users, label: t("borrower.summary.total"), value: summary?.totalBorrowers ?? 0, className: "border-l-4 border-l-primary bg-primary/5" },
-        { icon: ShieldCheck, label: t("borrower.summary.approved"), value: summary?.ekycApproved ?? 0, className: "border-l-4 border-l-success bg-success/5" },
-        { icon: Filter, label: t("borrower.summary.incomplete"), value: summary?.ekycIncomplete ?? 0, className: "border-l-4 border-l-warning bg-warning/5" },
-        { icon: BriefcaseBusiness, label: t("borrower.summary.activeLoans"), value: summary?.activeBorrowers ?? 0, className: "border-l-4 border-l-info bg-info/5" },
+        { icon: Users, label: t("borrower.summary.total"), value: summary?.totalBorrowers ?? "—", className: "border-l-4 border-l-primary bg-primary/5" },
+        { icon: ShieldCheck, label: t("borrower.summary.approved"), value: summary?.ekycApproved ?? "—", className: "border-l-4 border-l-success bg-success/5" },
+        { icon: Filter, label: t("borrower.summary.incomplete"), value: summary?.ekycIncomplete ?? "—", className: "border-l-4 border-l-warning bg-warning/5" },
+        { icon: BriefcaseBusiness, label: t("borrower.summary.activeLoans"), value: summary?.activeBorrowers ?? "—", className: "border-l-4 border-l-info bg-info/5" },
       ];
     }
     const summary = data?.summary as InvestorSummary | undefined;
     return [
-      { icon: PiggyBank, label: t("investor.summary.total"), value: summary?.totalInvestors ?? 0, className: "border-l-4 border-l-primary bg-primary/5" },
-      { icon: ShieldCheck, label: t("investor.summary.approved"), value: summary?.ekycApproved ?? 0, className: "border-l-4 border-l-success bg-success/5" },
-      { icon: Users, label: t("investor.summary.active"), value: summary?.activeAccounts ?? 0, className: "border-l-4 border-l-info bg-info/5" },
-      { icon: CircleDollarSign, label: t("investor.summary.totalValue"), value: formatMoney(summary?.totalInvestedAmount ?? 0), className: "border-l-4 border-l-warning bg-warning/5" },
+      { icon: PiggyBank, label: t("investor.summary.total"), value: summary?.totalInvestors ?? "—", className: "border-l-4 border-l-primary bg-primary/5" },
+      { icon: ShieldCheck, label: t("investor.summary.approved"), value: summary?.ekycApproved ?? "—", className: "border-l-4 border-l-success bg-success/5" },
+      { icon: Users, label: t("investor.summary.active"), value: summary?.activeAccounts ?? "—", className: "border-l-4 border-l-info bg-info/5" },
+      { icon: CircleDollarSign, label: t("investor.summary.totalValue"), value: formatMoney(summary?.totalInvestedAmount), className: "border-l-4 border-l-warning bg-warning/5" },
     ];
   }, [data?.summary, kind, t]);
 
@@ -370,7 +353,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
       {error ? <ErrorState message={error} onAction={() => void load()} /> : null}
 
       {loading ? (
-        <TableSkeleton kind={kind} />
+        <TableSkeleton rows={PAGE_SIZE} />
       ) : data && data.items.length > 0 ? (
         <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
           <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
@@ -403,8 +386,21 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                 {data.items.map((item: BorrowerListItem | InvestorListItem, index: number) => (
                   <tr className="transition-colors hover:bg-primary-soft/25" key={item.id}>
                     <td className="px-4 py-3 text-center font-mono text-xs text-muted-foreground font-medium">{(page - 1) * PAGE_SIZE + index + 1}</td>
-                    <td className="px-4 py-3"><div className="font-medium text-foreground">{item.fullName}</div><div className="mt-0.5 max-w-[180px] truncate text-[13px] text-muted-foreground">{item.id}</div></td>
-                    <td className="px-4 py-3"><div>{item.phoneNumber || "—"}</div><div className="max-w-[180px] truncate text-[13px] text-muted-foreground">{item.email || "—"}</div></td>
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}
+                        className="font-semibold text-foreground hover:text-primary hover:underline transition-colors block"
+                        title={`Họ tên: ${item.fullName}\nMã kỹ thuật: ${item.id}`}
+                      >
+                        {item.fullName}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-foreground select-all">{item.phoneNumber || "—"}</div>
+                      <div className="max-w-[200px] truncate text-xs text-muted-foreground select-all" title={item.email || ""}>
+                        {item.email || "—"}
+                      </div>
+                    </td>
                     <td className="px-4 py-3"><Badge className={badgeClass(item.ekycStatus, "ekyc")}>{t(`ekyc.${item.ekycStatus}`)}</Badge></td>
                     {kind === "borrower" && "creditScore" in item ? (
                       <>

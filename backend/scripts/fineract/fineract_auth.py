@@ -1,16 +1,17 @@
 """
-fineract_auth.py - OAuth2 Bearer Token helper for Fineract seed scripts.
+Shared Basic/OAuth authentication helper for Fineract seed scripts.
 
-Fineract is configured with FINERACT_SECURITY_BASICAUTH_ENABLED=false and
-FINERACT_SECURITY_OAUTH_ENABLED=true, so every API call must carry a
-Bearer token issued by the Keycloak 'fineract' realm.
+FINERACT_AUTH_MODE follows Backend's setting and defaults to Basic. Configure
+OAuth only when the target Fineract instance requires a Keycloak Bearer token.
 
 Environment variables read (from backend/.env via dotenv):
+  FINERACT_AUTH_MODE          "basic" (default) or "oauth"
   KEYCLOAK_BASE_URL          e.g. http://127.0.0.1:9002
   FINERACT_KEYCLOAK_REALM    override realm name (default: "fineract")
   FINERACT_KEYCLOAK_CLIENT_ID override client_id (default: "community-app")
 """
 
+import base64
 import os
 import requests
 
@@ -38,10 +39,18 @@ def get_bearer_token(username: str, password: str) -> str:
 
 
 def fineract_headers(tenant: str, username: str, password: str) -> dict:
-    """Return HTTP headers with a valid Bearer token for Fineract API calls."""
-    token = get_bearer_token(username, password)
-    return {
+    """Return headers using Backend's auth mode (Basic by default)."""
+    headers = {
         'Fineract-Platform-TenantId': tenant,
         'Content-Type': 'application/json',
-        'Authorization': f'Bearer {token}',
     }
+    mode = os.getenv('FINERACT_AUTH_MODE', 'basic').strip().lower()
+    if mode == 'oauth':
+        token = get_bearer_token(username, password)
+        headers['Authorization'] = f'Bearer {token}'
+    elif mode == 'basic':
+        token = base64.b64encode(f'{username}:{password}'.encode()).decode()
+        headers['Authorization'] = f'Basic {token}'
+    else:
+        raise ValueError('FINERACT_AUTH_MODE must be either "basic" or "oauth"')
+    return headers

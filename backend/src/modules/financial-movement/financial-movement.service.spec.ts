@@ -24,7 +24,11 @@ describe('FinancialMovementService', () => {
       .fn()
       .mockReturnValueOnce(query(movement))
       .mockReturnValueOnce(query(completed));
-    model.updateOne = jest.fn().mockResolvedValue({ acknowledged: true });
+    // Production Mongoose updateOne is a query: supports both await and exec().
+    model.updateOne = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ acknowledged: true }),
+      then: (resolve: any) => Promise.resolve({ acknowledged: true }).then(resolve),
+    });
 
     const fineract: any = {
       findSavingsTransfer: jest.fn().mockResolvedValue(null),

@@ -67,9 +67,15 @@ export class LoanSupportingDocumentService {
     borrowerId: string,
     file: Express.Multer.File | undefined,
   ): Promise<LoanSupportingDocumentView> {
-    const loan = await this.assertBorrowerAccess(loanId, borrowerId);
-    this.assertMutable(loan);
-    this.validateFile(file);
+    let documentId = 'none';
+    try {
+      const loan = await this.assertBorrowerAccess(loanId, borrowerId);
+      this.assertMutable(loan);
+      this.validateFile(file);
+    } catch (error) {
+      this.logUploadEvent(loanId, documentId, 'validation', 'failure', error);
+      throw error;
+    }
 
     const buffer = file.buffer;
     const sha256 = createHash('sha256').update(buffer).digest('hex');
@@ -83,22 +89,32 @@ export class LoanSupportingDocumentService {
       .countDocuments({ loanId, borrowerId, status: DOCUMENT_STATUS })
       .exec();
     if (activeCount >= this.maxFiles) {
-      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_LIMIT_EXCEEDED);
+      const error = new AppException(
+        ErrorCode.LOAN_SUPPORTING_DOCUMENT_LIMIT_EXCEEDED,
+      );
+      this.logUploadEvent(loanId, documentId, 'validation', 'failure', error);
+      throw error;
     }
 
-    const documentId = randomUUID();
+    documentId = randomUUID();
     const extension = ALLOWED_TYPES.get(file.mimetype)!;
     const objectKey = `loans/${loanId}/supporting-documents/${documentId}/${sha256}.${extension}`;
 
-    await this.storage.uploadLoanSupportingDocument({
-      body: buffer,
-      documentId,
-      loanId,
-      mimeType: file.mimetype,
-      objectKey,
-      originalFileName: file.originalname,
-      sha256,
-    });
+    try {
+      await this.storage.uploadLoanSupportingDocument({
+        body: buffer,
+        documentId,
+        loanId,
+        mimeType: file.mimetype,
+        objectKey,
+        originalFileName: file.originalname,
+        sha256,
+      });
+      this.logUploadEvent(loanId, documentId, 'storage', 'success');
+    } catch (error) {
+      this.logUploadEvent(loanId, documentId, 'storage', 'failure', error);
+      throw error;
+    }
 
     let document: LoanSupportingDocument;
     try {
@@ -118,7 +134,18 @@ export class LoanSupportingDocumentService {
         deletedAt: null,
       });
     } catch (error) {
-      await this.storage.deleteLoanSupportingDocument(objectKey);
+      this.logUploadEvent(loanId, documentId, 'database', 'failure', error);
+      const compensated =
+        await this.storage.deleteLoanSupportingDocument(objectKey);
+      if (!compensated) {
+        this.logUploadEvent(
+          loanId,
+          documentId,
+          'compensation',
+          'failure',
+          error,
+        );
+      }
       if (
         typeof error === 'object' &&
         error !== null &&
@@ -133,6 +160,8 @@ export class LoanSupportingDocumentService {
       throw error;
     }
 
+    this.logUploadEvent(loanId, documentId, 'database', 'success');
+
     await this.writeAudit(
       'LOAN_SUPPORTING_DOCUMENT_UPLOADED',
       borrowerId,
@@ -144,6 +173,26 @@ export class LoanSupportingDocumentService {
       },
     );
     return this.toView(document);
+  }
+
+  private logUploadEvent(
+    loanId: string,
+    documentId: string,
+    stage: 'validation' | 'storage' | 'database' | 'compensation',
+    status: 'success' | 'failure',
+    error?: unknown,
+  ) {
+    const errorCode =
+      error instanceof AppException
+        ? error.code
+        : error
+          ? 'UNKNOWN'
+          : undefined;
+    const message =
+      `[LOAN_DOCUMENT_UPLOAD] loanId=${loanId} documentId=${documentId} ` +
+      `stage=${stage} status=${status}${errorCode ? ` errorCode=${errorCode}` : ''}`;
+    if (status === 'failure') this.logger.warn(message);
+    else this.logger.debug(message);
   }
 
   async listForBorrower(
@@ -239,7 +288,7 @@ export class LoanSupportingDocumentService {
     loan: Pick<Loan, 'status' | 'applicationSignatureStatus'>,
   ) {
     if (
-      !['DRAFT', 'SUBMITTED'].includes(loan.status) ||
+      !['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status) ||
       loan.applicationSignatureStatus === 'SIGNED'
     ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_STATE_INVALID);

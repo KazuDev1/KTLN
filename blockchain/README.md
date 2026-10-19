@@ -114,19 +114,53 @@ quả transaction.
 | Transfer và audit | `POST /api/v1/transfer`, `POST /api/v1/audit` |
 | Penalty | `POST /api/v1/penalties/apply`, `GET /api/v1/penalties` và các endpoint truy vấn theo loan/borrower/history |
 
-Chạy hai instance tách biệt theo identity:
+Chạy hai instance tách biệt theo identity và bearer token riêng. Mỗi API ngoài
+`GET /health` cần header `Authorization: Bearer <token>`; Backend chỉ giữ token
+của instance Platform. Token phải dài tối thiểu 32 ký tự, lấy từ secret manager
+hoặc biến môi trường, không ghi vào Git:
 
 ```bash
 # Thao tác Platform
 cd gateway
-FABRIC_GATEWAY_ORG=PlatformOrgMSP PORT=8088 npm run serve
+GATEWAY_AUTH_TOKEN="$PLATFORM_GATEWAY_TOKEN" FABRIC_GATEWAY_ORG=PlatformOrgMSP PORT=8088 npm run serve
 
 # Quản trị và penalty của Auditor
-FABRIC_GATEWAY_ORG=AuditorOrgMSP PORT=8089 npm run serve
+GATEWAY_AUTH_TOKEN="$AUDITOR_GATEWAY_TOKEN" FABRIC_GATEWAY_ORG=AuditorOrgMSP PORT=8089 npm run serve
 ```
 
-Không public instance Auditor ra Internet. Nó phải nằm sau authentication và
-authorization của backend/platform.
+REST Gateway bind `127.0.0.1`; thiếu token cấu hình sẽ fail-closed và request
+thiếu/sai token nhận `401`. Route ghi tiếp tục bị giới hạn theo identity của
+từng instance. Backend dùng `BLOCKCHAIN_GATEWAY_AUTH_TOKEN` có cùng giá trị với
+token Platform; token Auditor phải riêng. Gateway và Backend hiện kết nối qua
+loopback HTTP trên cùng host. Nếu đưa chúng qua host/network boundary, cần TLS
+và mạng riêng được bảo vệ.
+
+Cấu hình local Compose publish peer, orderer và CouchDB trên `127.0.0.1`; các
+container vẫn giao tiếp qua Docker network nội bộ. Compose yêu cầu
+`P2P_COUCHDB_PASSWORD` từ environment hoặc file `.env` trong thư mục
+`network/compose`; chuẩn bị local config bằng lệnh sau rồi thay placeholder
+trong file local:
+
+```bash
+cp network/compose/.env.example network/compose/.env
+```
+
+Khi dùng volume cũ, cấu hình phải khớp password đã thiết lập cho CouchDB của
+volume đó.
+Production topology và cách cấp secret production chưa được xác minh.
+
+Chaincode kiểm tra MSP tại contract boundary: các thao tác Platform hiện được
+consumer xác nhận (`CreateLoan`, `CreateLoanV2`, `RecordLoanApplicationSubmitted`,
+`Transfer`, `RepayLoan`) chỉ nhận `PlatformOrgMSP`; governance, approval, audit
+và penalty giữ quyền `AuditorOrgMSP`. Các hàm lifecycle cũ
+(`UpdateLoanStatus`, `RecordFunding`, `RecordDisbursement`, `RecordRepayment`,
+`SettleLoan`) cho phép cả hai MSP cấu hình. CLI legacy hiện gọi
+`UpdateLoanStatus` bằng identity Platform để đặt trạng thái `APPROVED`, nên
+Platform vẫn có thể bỏ qua transaction `ApproveLoan` chỉ dành cho Auditor khi
+gọi trực tiếp Fabric. REST Gateway không expose `UpdateLoanStatus`. Thu hẹp
+quyền theo từng transition sẽ đổi hành vi CLI legacy và cần quyết định chính
+sách riêng. MSP khác bị từ chối ở các hàm lifecycle này; các hàm đọc hiện giữ
+nguyên hành vi.
 
 ## Chạy và kiểm tra local
 

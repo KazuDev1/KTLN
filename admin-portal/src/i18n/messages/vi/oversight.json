@@ -13,7 +13,7 @@
     "error": "Không tải được danh sách đầu tư. Vui lòng thử lại.",
     "empty": "Không có lượt đầu tư nào khớp bộ lọc.",
     "kpis": {
-      "committedAmount": "Vốn đã cam kết",
+      "committedAmount": "Vốn huy động gốc lịch sử",
       "activeLoanCount": "Khoản vay đang nhận vốn",
       "total": "Lượt đầu tư khớp bộ lọc"
     },
@@ -24,7 +24,7 @@
       "amount": "Số tiền",
       "fundingProgress": "Tiến độ gọi vốn",
       "status": "Trạng thái",
-      "blockchain": "Tx blockchain"
+      "blockchain": "Giao dịch blockchain"
     },
     "filters": {
       "search": "Tìm nhà đầu tư, khoản vay, tx…",
@@ -37,7 +37,11 @@
       "ACTIVE": "Đang hoạt động",
       "COMPLETED": "Hoàn tất",
       "CANCELLED": "Đã hủy",
-      "FAILED": "Thất bại"
+      "FAILED": "Thất bại",
+      "TRANSFERRED": "Đã chuyển nhượng",
+      "REFUND_PENDING": "Đang hoàn tiền",
+      "REFUND_RECONCILIATION": "Cần đối soát hoàn tiền",
+      "REFUNDED": "Đã hoàn tiền"
     }
   },
   "contracts": {
@@ -58,7 +62,7 @@
       "version": "Phiên bản",
       "status": "Trạng thái",
       "signature": "Chữ ký",
-      "smartCa": "Tx SmartCA"
+      "smartCa": "Giao dịch SmartCA"
     },
     "filters": {
       "search": "Tìm người vay, khoản vay, tx…",
@@ -83,9 +87,17 @@
     }
   },
   "payments": {
-    "retryError": "Khong the thu lai khoan tra ve nha dau tu.",
-    "retry": "Thu lai",
-    "reconcile": "Doi soat",
+    "retryError": "Không thể thử lại chi trả nhà đầu tư.",
+    "retry": "Thử lại",
+    "reconcile": "Đối soát",
+    "confirmRetry": "Xác nhận thử lại phân bổ",
+    "confirmReconcile": "Xác nhận đối soát phân bổ",
+    "actionDescription": "Thao tác sẽ được ghi audit cùng lý do và người thực hiện.",
+    "actionReasonLabel": "Lý do thao tác",
+    "actionReasonPlaceholder": "Nhập lý do (tối thiểu 5 ký tự)",
+    "actionReasonMinLength": "Lý do phải có ít nhất 5 ký tự.",
+    "cancel": "Hủy",
+    "processing": "Đang xử lý...",
     "title": "Thanh toán",
     "description": "Trả nợ, chuyển tiền góp vốn và tất toán trên toàn hệ thống.",
     "error": "Không tải được danh sách thanh toán. Vui lòng thử lại.",
@@ -96,7 +108,7 @@
       "total": "Thanh toán khớp bộ lọc"
     },
     "columns": {
-      "actions": "Thao tac",
+      "actions": "Thao tác",
       "createdAt": "Thời điểm",
       "payer": "Người trả",
       "loan": "Khoản vay",
@@ -124,19 +136,37 @@
       "REPAYMENT": "Trả nợ",
       "INVESTMENT_FUNDING": "Góp vốn đầu tư",
       "INVESTOR_RETURN": "Lợi nhuận nhà đầu tư",
-      "PENALTY": "Phạt",
+      "PENALTY": "Khoản thu quá hạn (loại cũ)",
       "SETTLEMENT": "Tất toán"
     },
     "breakdown": {
       "principal": "Gốc",
       "interest": "Lãi",
-      "penalty": "Phạt"
+      "penalty": "Khoản quá hạn chưa phân loại",
+      "overduePrincipalInterest": "Lãi trên dư nợ gốc quá hạn",
+      "lateInterestOnUnpaidInterest": "Phí chậm trả trên phần lãi chưa thanh toán trên tiền lãi",
+      "violationPenalty": "Phạt vi phạm khác",
+      "earlySettlementFee": "Phí tất toán sớm"
     }
   },
   "roles": {
     "title": "Vai trò & quyền hạn",
-    "description": "Danh mục vai trò nhân viên kèm ma trận quyền được backend kiểm soát.",
+    "description": "Danh mục vai trò nhân viên kèm ma trận quyền được máy chủ kiểm soát.",
     "error": "Không tải được danh mục vai trò. Vui lòng thử lại.",
+    "notAllowed": "Chỉ quản trị viên mới có thể xem danh mục vai trò nhân viên.",
+    "baselineMismatch": "Danh mục API khác ma trận cố định ADMIN/EMPLOYEE. Hãy xem quyền thực tế bên dưới và xin phê duyệt trước khi thay đổi quyền nhân viên.",
+    "roleOnlyTitle": "Quyền bổ sung được kiểm tra bằng role guard",
+    "roleOnly": {
+      "ADMIN": "Vai trò này đáp ứng các endpoint kiểm tra trực tiếp ADMIN, bao gồm quản lý tài khoản nhân viên. Các luồng xét duyệt được bảo vệ bằng role vẫn giữ nguyên điều kiện trạng thái nghiệp vụ.",
+      "EMPLOYEE": "Bao gồm danh bạ khách hàng, xét duyệt eKYC, rà soát và quyết định hồ sơ vay, mở gọi vốn và xem giấy tờ hỗ trợ khoản vay. Các điều kiện trạng thái nghiệp vụ vẫn được áp dụng."
+    },
+    "permissionGroups": {
+      "staffManagement": "Danh mục người dùng và nhân sự",
+      "support": "Hỗ trợ",
+      "financialRead": "Dữ liệu tài chính",
+      "financialOperations": "Thao tác tài chính",
+      "systemConfiguration": "Cấu hình hệ thống"
+    },
     "p2pTitle": "Vai trò phía khách hàng",
     "p2pDescription": "Vai trò gán cho người dùng ứng dụng di động; không có quyền nhân viên.",
     "manageTitle": "Phân vai",

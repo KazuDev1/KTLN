@@ -30,7 +30,7 @@ export class PasswordResetOtp extends PublicDocument {
   @Prop({ default: 0, type: Number })
   failedAttempts!: number;
 
-  @Prop({ index: true, required: true, type: Date })
+  @Prop({ required: true, type: Date })
   expiresAt!: Date;
 
   @Prop({ default: null, type: Date })

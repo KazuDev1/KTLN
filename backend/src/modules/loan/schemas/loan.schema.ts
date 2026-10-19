@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 import { LOAN_STATUSES } from '@infra/database/schemas/database.enums';
 import type { LoanStatus } from '@infra/database/schemas/database.enums';
+import type { OverdueConfiguration, OverdueRepaymentStatus } from '@modules/system-settings/overdue-policy.types';
 import {
   PublicDocument,
   configureSchema,
@@ -35,6 +36,7 @@ import {
 /** Statuses for which a final application fingerprint remains idempotent. */
 export const LOAN_ACTIVE_APPLICATION_STATUSES = [
   'DRAFT',
+  'PENDING_SIGNATURE',
   'SUBMITTED',
   'CREDIT_ASSESSMENT',
   'APPROVED',
@@ -43,6 +45,33 @@ export const LOAN_ACTIVE_APPLICATION_STATUSES = [
   'ACTIVE',
   'OVERDUE',
 ] as const;
+
+export const LOAN_REPAYMENT_TYPES = ['BULLET', 'INSTALLMENT'] as const;
+export type LoanRepaymentType = (typeof LOAN_REPAYMENT_TYPES)[number];
+
+export const LOAN_OVERDUE_TYPES = [
+  'INSTALLMENT_OVERDUE',
+  'LOAN_MATURITY_OVERDUE',
+  'DEFAULTED',
+] as const;
+export type LoanOverdueType = (typeof LOAN_OVERDUE_TYPES)[number];
+
+export interface DefaultDebtSnapshot {
+  defaultedAt: Date;
+  dpdAtDefault?: number;
+  principalOutstanding: number;
+  normalInterestOutstanding: number;
+  overdueInterestOutstanding: number;
+  penaltyOutstanding: number;
+  unpaidFees: number;
+  /** Canonical borrower-facing components; legacy fields remain for compatibility. */
+  interestOutstanding?: number;
+  accumulatedPenaltyUntilDefault?: number;
+  feeOutstanding?: number;
+  totalOutstanding?: number;
+  totalDebtAtDefault: number;
+  policyRevision?: number;
+}
 
 @Schema({ collection: 'loans', timestamps: true })
 export class Loan extends PublicDocument {
@@ -62,6 +91,10 @@ export class Loan extends PublicDocument {
     unique: true,
   })
   referenceCode!: string | null;
+
+  /** Optional seed/demo classification kept separate from the public loan number. */
+  @Prop({ default: null, index: true, type: String })
+  demoCase!: string | null;
 
   @Prop({ index: true, required: true })
   borrowerId!: string;
@@ -85,11 +118,33 @@ export class Loan extends PublicDocument {
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   outstandingPrincipal!: Types.Decimal128;
 
+  /** Atomic borrower repayment/payoff operation lease; Fineract remains the financial source of truth. */
+  @Prop({ default: null, index: true, type: String })
+  repaymentOperationKey!: string | null;
+
+  @Prop({ default: null, type: Date })
+  repaymentOperationAt!: Date | null;
+
+  /** Prevents two live investor-initiated early settlement proposals for one loan. */
+  @Prop({ default: null, index: true, type: String })
+  investorSettlementRequestId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  investorSettlementRequestAt!: Date | null;
+
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   annualInterestRate!: Types.Decimal128;
 
   @Prop({ required: true })
   termMonths!: number;
+
+  /** Product-derived repayment mode. It is immutable once the loan is ACTIVE. */
+  @Prop({
+    default: 'INSTALLMENT',
+    enum: LOAN_REPAYMENT_TYPES,
+    type: String,
+  })
+  repaymentType!: LoanRepaymentType;
 
   @Prop({ required: true, type: Number })
   loanProductId!: number;
@@ -100,6 +155,10 @@ export class Loan extends PublicDocument {
   /** Authoritative date returned by Fineract after real disbursement. */
   @Prop({ default: null, type: Date })
   actualDisbursementDate!: Date | null;
+
+  /** Frozen at initial disbursement; servicing maturity must never replace it. */
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  originalTermSnapshot!: import('../loan-original-term').OriginalTermSnapshot | null;
 
   @Prop({ default: null, type: String })
   receivingAccountId!: string | null;
@@ -118,6 +177,43 @@ export class Loan extends PublicDocument {
     type: String,
   })
   status!: LoanStatus;
+
+  /** Collections status is independent of Fineract's canonical loan lifecycle. */
+  @Prop({ default: null, index: true, type: String })
+  repaymentStatus!: OverdueRepaymentStatus | null;
+
+  /** Collections semantic, kept separate from the risk tier status above. */
+  @Prop({ default: null, enum: [...LOAN_OVERDUE_TYPES, null], index: true, type: String })
+  overdueType!: LoanOverdueType | null;
+
+  /** Immutable transition marker for the first DEFAULTED observation. */
+  @Prop({ default: null, index: true, type: Date })
+  defaultedAt!: Date | null;
+
+  /** Debt frozen at default; Fineract remains authoritative for live payoff. */
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  defaultDebtSnapshot!: DefaultDebtSnapshot | null;
+
+  @Prop({ default: 0, type: Number })
+  overdueDays!: number;
+
+  @Prop({ default: null, type: String })
+  overdueTierId!: string | null;
+
+  @Prop({ default: null, type: String })
+  penaltyRuleVersion!: string | null;
+
+  @Prop({ default: null, type: String })
+  legalPolicyVersion!: string | null;
+
+  @Prop({ default: null, type: String })
+  creditPenaltyRuleVersion!: string | null;
+
+  @Prop({ default: null, type: Date })
+  overdueAccrualEffectiveAt!: Date | null;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  overduePolicySnapshot!: OverdueConfiguration | null;
 
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;
@@ -176,6 +272,58 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   approvedAt!: Date | null;
 
+  /** Deadline snapshot captured when this loan first enters FUNDING. */
+  @Prop({ default: null, type: Date, index: true })
+  fundingStartedAt!: Date | null;
+
+  /** Timestamp at which the loan reached 100% funding. */
+  @Prop({ default: null, type: Date, index: true })
+  fundedAt!: Date | null;
+
+  @Prop({ default: null, type: Date, index: true })
+  fundingExpiresAt!: Date | null;
+
+  @Prop({ default: 30, min: 1, max: 365, type: Number })
+  fundingDurationDays!: number;
+
+  @Prop({ default: null, enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'], type: String })
+  cancellationReason!: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+
+  @Prop({ default: null, type: Date })
+  cancelledAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  cancelledBy!: string | null;
+
+  @Prop({ default: null, type: String })
+  cancellationNote!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  refundBatchId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  refundStartedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  fundingThreeDayNoticeSentAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  fundingOneDayNoticeSentAt!: Date | null;
+
+  @Prop({ default: [], type: [SchemaTypes.Mixed] })
+  fundingExtensionHistory!: Array<{
+    oldExpiresAt: Date;
+    additionalDays: number;
+    newExpiresAt: Date;
+    staffId: string;
+    reason: string;
+    createdAt: Date;
+  }>;
+
+  /** Last time the auto-invest worker evaluated this funding loan. */
+  @Prop({ default: null, index: true, type: Date })
+  autoInvestLastScannedAt!: Date | null;
+
   @Prop({ default: null, type: String })
   approvedBy!: string | null;
 
@@ -227,7 +375,12 @@ export class Loan extends PublicDocument {
   })
   disbursementApprovalStatus!: DisbursementApprovalStatus | null;
 
-  @Prop({ default: null, enum: DISBURSEMENT_STATUSES, index: true, type: String })
+  @Prop({
+    default: null,
+    enum: DISBURSEMENT_STATUSES,
+    index: true,
+    type: String,
+  })
   disbursementStatus!: DisbursementStatus | null;
 
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
@@ -254,6 +407,10 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: Date })
   disbursedAt!: Date | null;
 
+  /** Timestamp at which the funded loan became active after payout. */
+  @Prop({ default: null, type: Date })
+  activatedAt!: Date | null;
+
   /** Safe category/code only; provider error details never enter this field. */
   @Prop({ default: null, type: String })
   disbursementFailureCode!: string | null;
@@ -263,7 +420,13 @@ export class Loan extends PublicDocument {
 
   @Prop({
     default: null,
-    enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'RECONCILIATION_REQUIRED'],
+    enum: [
+      'PENDING',
+      'PROCESSING',
+      'COMPLETED',
+      'FAILED',
+      'RECONCILIATION_REQUIRED',
+    ],
     index: true,
     type: String,
   })
@@ -292,6 +455,33 @@ export class Loan extends PublicDocument {
     type: SchemaTypes.Decimal128,
   })
   acceptedPlatformFee!: Types.Decimal128;
+
+  @Prop({ default: null, type: Number })
+  platformFeePolicyVersion!: number | null;
+
+  @Prop({ type: SchemaTypes.Mixed, default: null })
+  earlySettlementPolicySnapshot!: import('../early-settlement.policy').EarlySettlementPolicySnapshot | null;
+
+  @Prop({ default: null, type: String })
+  platformFeeTierId!: string | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  platformFeePercentage!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  platformFeeFixedAmount!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  platformFeeMin!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  platformFeeMax!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  grossPrincipal!: Types.Decimal128 | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  netDisbursementAmount!: Types.Decimal128 | null;
 
   @Prop({ default: null, type: String })
   productInterestRateFrequencyType!: string;
@@ -338,6 +528,22 @@ export class Loan extends PublicDocument {
   /** Sanitized failure category only; raw provider errors are never persisted. */
   @Prop({ default: null, type: String })
   aiScoringFailureCode!: string | null;
+
+  /** Coarse retry classification used by the recovery worker. */
+  @Prop({ default: null, type: String })
+  aiScoringFailureCategory!: string | null;
+
+  /** Number of scoring attempts for the current assessment. */
+  @Prop({ default: 0, type: Number })
+  aiScoringAttemptCount!: number;
+
+  /** Timestamp of the latest claim, used to recover crashed workers. */
+  @Prop({ default: null, type: Date })
+  aiScoringLastAttemptAt!: Date | null;
+
+  /** Earliest time at which a transient failure may be retried. */
+  @Prop({ default: null, type: Date, index: true })
+  aiScoringNextRetryAt!: Date | null;
 
   /** Safe field-level diagnostics for an incomplete model input. */
   @Prop({ default: [], type: SchemaTypes.Mixed })
@@ -388,9 +594,17 @@ export class Loan extends PublicDocument {
 }
 export const LoanSchema = configureSchema(SchemaFactory.createForClass(Loan));
 LoanSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
+LoanSchema.index({ borrowerId: 1, repaymentStatus: 1, status: 1 });
 LoanSchema.index({ borrowerId: 1, createdAt: -1 });
 LoanSchema.index({ borrowerId: 1, actualDisbursementDate: 1 });
 LoanSchema.index({ status: 1, createdAt: -1 });
+LoanSchema.index({ status: 1, autoInvestLastScannedAt: 1, id: 1 });
+LoanSchema.index({
+  status: 1,
+  aiScoringStatus: 1,
+  aiScoringNextRetryAt: 1,
+  aiScoringAttemptCount: 1,
+});
 LoanSchema.index(
   { fineractLoanId: 1 },
   {

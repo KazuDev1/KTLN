@@ -16,7 +16,7 @@
       "total": "Tổng nhà đầu tư",
       "approved": "Đã xác thực eKYC",
       "active": "Tài khoản đang hoạt động",
-      "totalValue": "Tổng giá trị đầu tư"
+      "totalValue": "Vốn huy động gốc lịch sử"
     }
   },
   "filters": {
@@ -39,7 +39,7 @@
     "limit": "Hạn mức",
     "loans": "Khoản vay",
     "investments": "Khoản đầu tư",
-    "totalInvested": "Tổng đã đầu tư",
+    "totalInvested": "Vốn huy động gốc",
     "activePortfolio": "Danh mục đang hoạt động",
     "joined": "Ngày tham gia",
     "status": "Trạng thái",
@@ -85,7 +85,11 @@
     "REPAID": "Đã trả",
     "SETTLED": "Đã tất toán",
     "REJECTED": "Từ chối",
-    "CANCELLED": "Đã hủy"
+    "CANCELLED": "Đã hủy",
+    "DEFAULTED": "Nợ xấu theo chính sách hệ thống",
+    "DELINQUENT": "Quá hạn cần theo dõi",
+    "SERIOUS_DELINQUENT": "Quá hạn nghiêm trọng",
+    "CRITICAL": "Quá hạn rất nghiêm trọng"
   },
   "investmentStatus": {
     "PENDING": "Đang chờ",
@@ -121,7 +125,7 @@
     "credit": "Hồ sơ tín dụng",
     "loans": "Hoạt động khoản vay",
     "investments": "Hoạt động đầu tư",
-    "fineract": "Mapping Fineract",
+    "fineract": "Liên kết Fineract",
     "fullName": "Họ và tên",
     "phone": "Số điện thoại",
     "email": "Email",
@@ -154,7 +158,7 @@
     "loanStatus": "Trạng thái khoản vay",
     "investmentCount": "Tổng khoản đầu tư",
     "activeInvestmentCount": "Khoản đầu tư đang hoạt động",
-    "totalInvestmentAmount": "Tổng đã đầu tư",
+    "totalInvestmentAmount": "Vốn huy động gốc lịch sử",
     "investmentId": "Mã khoản đầu tư",
     "investmentStatus": "Trạng thái đầu tư",
     "riskTolerance": "Khẩu vị rủi ro",
@@ -162,7 +166,7 @@
     "investorTier": "Hạng đầu tư",
     "bankName": "Ngân hàng",
     "bankVerifiedAt": "Thời điểm xác thực ngân hàng",
-    "clientId": "Fineract Client ID",
+    "clientId": "Mã khách hàng Fineract",
     "clientStatus": "Trạng thái Client",
     "syncStatus": "Trạng thái đồng bộ",
     "accountNo": "Số tài khoản",
@@ -171,7 +175,7 @@
     "default": "Mặc định",
     "viewDetails": "Xem chi tiết",
     "viewList": "Xem danh sách",
-    "accountDetailsDescription": "Thông tin tài khoản, hồ sơ và liên kết core banking.",
+    "accountDetailsDescription": "Thông tin tài khoản, hồ sơ và liên kết hệ thống lõi banking.",
     "creditDetailsDescription": "Thông tin tín dụng chi tiết của người vay.",
     "ekycDetailsDescription": "Chi tiết xác minh danh tính và các mốc thời gian.",
     "loanDetailsDescription": "Các khoản vay gần đây của người vay.",
@@ -215,5 +219,25 @@
     "noData": "Chưa có dữ liệu",
     "back": "Quay lại",
     "refresh": "Làm mới"
+  },
+  "fineractStatus": {
+    "PENDING": "Đang chờ duyệt",
+    "SUBMITTED_AND_PENDING_APPROVAL": "Đã gửi, chờ duyệt",
+    "APPROVED": "Đã duyệt",
+    "ACTIVE": "Đang hoạt động",
+    "CLOSED": "Đã đóng",
+    "REJECTED": "Bị từ chối",
+    "WITHDRAWN_BY_CLIENT": "Khách hàng đã rút yêu cầu",
+    "TRANSFER_IN_PROGRESS": "Đang chuyển tài khoản",
+    "TRANSFER_ON_HOLD": "Tạm giữ chuyển tài khoản",
+    "TRANSFER_REJECTED": "Chuyển tài khoản bị từ chối",
+    "PREMATURE_CLOSURE": "Đóng trước hạn"
+  },
+  "syncStatus": {
+    "PENDING": "Đang chờ đồng bộ",
+    "SYNCED": "Đã đồng bộ",
+    "SUCCESS": "Đồng bộ thành công",
+    "FAILED": "Đồng bộ thất bại",
+    "NOT_REQUIRED": "Không cần đồng bộ"
   }
 }

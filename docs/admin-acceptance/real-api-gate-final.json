@@ -1,0 +1,24 @@
+{
+  "mode": "read-only",
+  "realStaffLogin": "BLOCKED",
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/api/v1/staff/analytics/overview",
+      "status": 401,
+      "cors": "http://localhost:3001"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/staff/workspace/support",
+      "status": 403,
+      "cors": "http://localhost:3001"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/staff/loans/acceptance-check/approve",
+      "status": 403,
+      "cors": "http://localhost:3001"
+    }
+  ]
+}

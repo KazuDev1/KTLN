@@ -39,6 +39,10 @@ export class CreateInvestmentDto {
 
   @IsOptional()
   @IsString()
+  signatureData?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(160)
   idempotencyKey?: string;
 }

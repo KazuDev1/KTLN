@@ -1,10 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Animated, Image, Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Animated,
+  Image,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { CreditCard, Eye, EyeOff, Info } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  CreditCard,
+  Eye,
+  EyeOff,
+  Landmark,
+  ShieldCheck,
+} from 'lucide-react-native';
 
-import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { GradientHeader } from '@/components/navigation/app-header';
@@ -12,368 +28,28 @@ import { apiErrorMessage, financeApi, useFinanceResource, type ApiBankAccount } 
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useTheme } from '@/hooks/use-theme';
-import { typography } from '@/theme/tokens';
-
-function accountStatusLabel(status: string, activeLabel: string) {
-  return status.toUpperCase() === 'ACTIVE' ? activeLabel : status;
-}
-
-function AccountRow({
-  label,
-  value,
-  isLast,
-  isLoading,
-  pulseAnim,
-}: {
-  label: string;
-  value: string;
-  isLast?: boolean;
-  isLoading?: boolean;
-  pulseAnim?: Animated.Value;
-}) {
-  const theme = useTheme();
-  const isAccountNoRow = label.toLowerCase().includes('tài khoản') || label.toLowerCase().includes('account');
-  return (
-    <View>
-      <View
-        style={{
-          alignItems: 'center',
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          paddingVertical: 10,
-        }}
-      >
-        <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="body">
-          {label}
-        </AppText>
-        {isLoading && isAccountNoRow ? (
-          <Animated.View
-            style={{
-              backgroundColor: theme.border,
-              borderRadius: 6,
-              height: 16,
-              marginLeft: 16,
-              opacity: pulseAnim,
-              width: 120,
-            }}
-          />
-        ) : (
-          <AppText
-            style={{
-              color: theme.foreground,
-              fontSize: typography.fontSize.sm,
-              fontWeight: '600',
-              flex: 1,
-              textAlign: 'right',
-              marginLeft: 16,
-            }}
-            numberOfLines={1}
-            variant="bodyStrong"
-          >
-            {value}
-          </AppText>
-        )}
-      </View>
-      {!isLast ? (
-        <View
-          style={{
-            borderBottomWidth: 1,
-            borderBottomColor: theme.border,
-            borderStyle: 'dashed',
-          }}
-        />
-      ) : null}
-    </View>
-  );
-}
+import { useAppTheme } from '@/theme/theme-provider';
 
 function getMaskedAccountNo(account: ApiBankAccount): string {
   const raw = account.accountNoMasked || '';
-  const cleaned = raw.replace(/^[•*\s]+/, '').trim();
-  if (raw.length > 0) {
-    return raw;
-  }
   return raw || '—';
-}
-
-function LinkedAccountCard({
-  account,
-  showBalance,
-  onToggleBalance,
-  isLoading,
-  pulseAnim,
-}: {
-  account: ApiBankAccount;
-  showBalance: boolean;
-  onToggleBalance: () => void;
-  isLoading?: boolean;
-  pulseAnim?: Animated.Value;
-}) {
-  const theme = useTheme();
-  const { locale, t } = useI18n();
-  const statusLabel = accountStatusLabel(account.status, t('banking.active'));
-  const isAccountActive = account.status.toUpperCase() === 'ACTIVE';
-  const accountDisplayNo = getMaskedAccountNo(account);
-
-  const rows = [
-    { label: t('banking.bank'), value: account.bankName },
-    { label: t('banking.accountType'), value: t('banking.paymentAccount') },
-    { label: t('banking.accountNumber'), value: accountDisplayNo },
-    { label: t('banking.currency'), value: account.currency },
-    { label: t('banking.status'), value: statusLabel },
-    { label: t('banking.defaultAccount'), value: account.isDefault ? t('banking.yes') : t('banking.no') },
-  ];
-
-  return (
-    <View style={{ width: '100%', gap: 12 }}>
-      <View
-        style={{
-          backgroundColor: theme.input,
-          borderColor: theme.border,
-          borderRadius: 16,
-          borderWidth: 1,
-          paddingHorizontal: 12,
-          paddingTop: 12,
-          paddingBottom: 14,
-          width: '100%',
-        }}
-      >
-        <View
-          style={{
-            alignItems: 'center',
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            marginBottom: 14,
-          }}
-        >
-          <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, minWidth: 0, gap: 12 }}>
-            <View
-              style={{
-                alignItems: 'center',
-                backgroundColor: '#FFFFFF',
-                borderColor: theme.border,
-                borderRadius: 14,
-                borderWidth: 1,
-                height: 48,
-                justifyContent: 'center',
-                overflow: 'hidden',
-                paddingHorizontal: 4,
-                paddingVertical: 4,
-                width: 48,
-              }}
-            >
-              <Image
-                accessibilityLabel={`${account.bankName} logo`}
-                resizeMode="contain"
-                source={require('../../../../assets/images/hdbank-logo.png')}
-                style={{ height: 32, width: 40 }}
-              />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
-                {account.bankName}
-              </AppText>
-              <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, marginTop: 1 }} variant="caption">
-                {t('banking.paymentAccount')}
-              </AppText>
-            </View>
-          </View>
-
-          {isLoading ? (
-            <Animated.View
-              style={{
-                backgroundColor: theme.border,
-                borderRadius: 12,
-                height: 22,
-                opacity: pulseAnim,
-                width: 72,
-              }}
-            />
-          ) : (
-            <View
-              style={{
-                alignItems: 'center',
-                backgroundColor: isAccountActive ? `${theme.success}14` : `${theme.warning}14`,
-                borderColor: isAccountActive ? `${theme.success}35` : `${theme.warning}35`,
-                borderRadius: 20,
-                borderWidth: 1,
-                flexDirection: 'row',
-                gap: 5,
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-              }}
-            >
-              <View
-                style={{
-                  backgroundColor: isAccountActive ? theme.success : theme.warning,
-                  borderRadius: 999,
-                  height: 6,
-                  width: 6,
-                }}
-              />
-              <AppText
-                style={{
-                  color: isAccountActive ? theme.success : theme.warning,
-                  fontSize: typography.fontSize.xs,
-                  fontWeight: '600',
-                }}
-                variant="caption"
-              >
-                {statusLabel}
-              </AppText>
-            </View>
-          )}
-        </View>
-
-        <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 12 }} />
-
-        <View
-          style={{
-            backgroundColor: `${theme.primary}0D`,
-            borderColor: `${theme.primary}25`,
-            borderRadius: 14,
-            borderWidth: 1,
-            padding: 12,
-            gap: 4,
-            marginBottom: 12,
-          }}
-        >
-          <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs, fontWeight: '600' }} variant="caption">
-              {t('banking.availableBalance')}
-            </AppText>
-            <Pressable
-              accessibilityLabel={showBalance ? t('banking.hideBalance') : t('banking.showBalance')}
-              hitSlop={8}
-              onPress={onToggleBalance}
-            >
-              {showBalance ? <Eye color={theme.mutedForeground} size={18} /> : <EyeOff color={theme.mutedForeground} size={18} />}
-            </Pressable>
-          </View>
-          {isLoading ? (
-            <Animated.View
-              style={{
-                backgroundColor: theme.border,
-                borderRadius: 8,
-                height: 30,
-                marginVertical: 4,
-                opacity: pulseAnim,
-                width: 170,
-              }}
-            />
-          ) : (
-            <AppText
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-              numberOfLines={1}
-              style={{ color: theme.primary, fontSize: 24, fontWeight: '800', lineHeight: 30 }}
-            >
-              {showBalance ? formatVnd(account.availableBalance, locale) : '•••••• ₫'}
-            </AppText>
-          )}
-        </View>
-
-        <View style={{ gap: 8 }}>
-          <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
-              {t('banking.accountNumber')}
-            </AppText>
-            {isLoading ? (
-              <Animated.View
-                style={{
-                  backgroundColor: theme.border,
-                  borderRadius: 6,
-                  height: 18,
-                  opacity: pulseAnim,
-                  width: 130,
-                }}
-              />
-            ) : (
-              <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700', letterSpacing: 0.8 }}>
-                {accountDisplayNo}
-              </AppText>
-            )}
-          </View>
-
-          <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
-              {t('banking.currency')}
-            </AppText>
-            <AppText style={{ fontSize: typography.fontSize.sm, fontWeight: '600' }} variant="bodyStrong">
-              {account.currency}
-            </AppText>
-          </View>
-        </View>
-      </View>
-
-      <View
-        style={{
-          backgroundColor: theme.input,
-          borderColor: theme.border,
-          borderRadius: 16,
-          borderWidth: 1,
-          paddingHorizontal: 12,
-          paddingTop: 12,
-          paddingBottom: 4,
-          width: '100%',
-        }}
-      >
-        <View
-          style={{
-            alignItems: 'center',
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            marginBottom: 12,
-          }}
-        >
-          <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1 }}>
-            <View
-              style={{
-                backgroundColor: '#EFF6FF',
-                borderRadius: 10,
-                marginRight: 12,
-                padding: 6,
-              }}
-            >
-              <CreditCard color="#2563EB" size={20} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700' }} variant="bodyStrong">
-                {t('banking.accountInformation')}
-              </AppText>
-              <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm }} variant="caption">
-                Thông tin định danh ngân hàng đã liên kết
-              </AppText>
-            </View>
-          </View>
-        </View>
-
-        <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, marginBottom: 4 }} />
-
-        {rows.map((row, index) => (
-          <AccountRow
-            isLoading={isLoading}
-            isLast={index === rows.length - 1}
-            key={index}
-            label={row.label}
-            pulseAnim={pulseAnim}
-            value={row.value}
-          />
-        ))}
-      </View>
-    </View>
-  );
 }
 
 export function LinkedBankAccountScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { t } = useI18n();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const { locale, t } = useI18n();
+  const insets = useSafeAreaInsets();
+
   const accounts = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
   const banks = useFinanceResource(useCallback(() => financeApi.supportedBanks(), []));
+
   const [linking, setLinking] = useState(false);
   const [showBalance, setShowBalance] = useState(true);
   const [error, setError] = useState<unknown>(null);
+
   const linkedAccounts = accounts.data?.accounts ?? [];
   const bank = banks.data?.find((item) => item.available);
 
@@ -389,6 +65,7 @@ export function LinkedBankAccountScreen() {
     pulse.start();
     return () => pulse.stop();
   }, [pulseAnim]);
+
 
   const submitLink = () => {
     if (!bank || linking) return;
@@ -415,8 +92,11 @@ export function LinkedBankAccountScreen() {
   const hasError = accounts.error || banks.error || error;
   const isDataLoading = accounts.loading || banks.loading;
 
+  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
 
       <GradientHeader
@@ -425,106 +105,782 @@ export function LinkedBankAccountScreen() {
         title={t('banking.title')}
       />
 
-      <View
-        style={{
-          alignItems: 'center',
-          flex: 1,
-          paddingBottom: 16,
-          paddingHorizontal: 8,
-          paddingTop: 10,
-        }}
+      <ScrollView
+        contentContainerStyle={[
+          styles.contentWrap,
+          { paddingBottom: Math.max(insets.bottom + 16, 32) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            colors={[theme.primary]}
+            onRefresh={accounts.reload}
+            refreshing={accounts.loading && !isDataLoading}
+            tintColor={theme.primary}
+          />
+        }
+        showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
-          {hasError ? <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} /> : null}
+        {hasError ? (
+          <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} />
+        ) : null}
 
-          {isDataLoading && !hasError ? <LoadingState /> : null}
+        {isDataLoading && !hasError ? <LoadingState /> : null}
 
-          {!isDataLoading && !hasError && linkedAccounts.length === 0 ? (
+        {/* ==================== TRƯỜNG HỢP 1: ĐÃ CÓ TÀI KHOẢN LIÊN KẾT ==================== */}
+        {!isDataLoading &&
+          !hasError &&
+          linkedAccounts.map((account) => {
+            const isAccountActive = account.status.toUpperCase() === 'ACTIVE';
+            const statusConfig = {
+              bg: isAccountActive
+                ? isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5'
+                : isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
+              border: isAccountActive
+                ? isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0'
+                : isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+              color: isAccountActive ? '#10B981' : '#F59E0B',
+              label: isAccountActive ? t('banking.active') : account.status,
+            };
+            const accountDisplayNo = getMaskedAccountNo(account);
+
+            return (
+              <View key={account.id}>
+                {/* 1. HERO OVERVIEW BANNER (CARD VÀNG AMBER ĐẶC TRƯNG CỦA APP) */}
+                <View
+                  style={[
+                    styles.heroBanner,
+                    {
+                      backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : '#FEF3C7',
+                      borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : '#FDE68A',
+                    },
+                  ]}
+                >
+                  <View style={styles.heroTopRow}>
+                    <View style={styles.heroHeaderLeft}>
+                      <View
+                        style={[
+                          styles.bankLogoWrap,
+                          {
+                            borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Image
+                          accessibilityLabel={`${account.bankName} logo`}
+                          resizeMode="contain"
+                          source={require('../../../../assets/logos/hdbank-logo.png')}
+                          style={styles.bankLogoImg}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                          TÀI KHOẢN THANH TOÁN LIÊN KẾT
+                        </AppText>
+                        <AppText numberOfLines={1} style={[styles.heroSub, { color: theme.foreground }]}>
+                          {account.bankName} (HDBank)
+                        </AppText>
+                      </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.statusBadge,
+                        {
+                          backgroundColor: statusConfig.bg,
+                          borderColor: statusConfig.border,
+                        },
+                      ]}
+                    >
+                      <AppText style={[styles.statusBadgeText, { color: statusConfig.color }]}>
+                        {statusConfig.label}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Big Amount (Số dư khả dụng kèm toggle ẩn/hiện) */}
+                  <View style={styles.amountDisplaySection}>
+                    <View style={styles.amountRow}>
+                      {accounts.loading ? (
+                        <Animated.View
+                          style={{
+                            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
+                            borderRadius: 6,
+                            height: 32,
+                            opacity: pulseAnim,
+                            width: 170,
+                          }}
+                        />
+                      ) : (
+                        <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
+                          {showBalance ? formatVnd(account.availableBalance, locale) : '•••••• ₫'}
+                        </AppText>
+                      )}
+
+                      <TouchableOpacity
+                        accessibilityLabel={showBalance ? t('banking.hideBalance') : t('banking.showBalance')}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => setShowBalance((v) => !v)}
+                        style={[
+                          styles.eyeButton,
+                          {
+                            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
+                          },
+                        ]}
+                      >
+                        {showBalance ? (
+                          <Eye color={theme.foreground} size={16} />
+                        ) : (
+                          <EyeOff color={theme.mutedForeground} size={16} />
+                        )}
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.coreTagRow}>
+                      <ShieldCheck color="#10B981" size={11} />
+                      <AppText style={styles.coreTagText}>
+                        Số dư khả dụng đồng bộ Fineract Core Banking
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Mini KPI metrics strip */}
+                  <View
+                    style={[
+                      styles.metricsStrip,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 255, 255, 0.65)',
+                        borderColor: dividerColor,
+                      },
+                    ]}
+                  >
+                    <View style={styles.metricCol}>
+                      <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                        SỐ TÀI KHOẢN
+                      </AppText>
+                      <AppText numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
+                        {accountDisplayNo}
+                      </AppText>
+                    </View>
+
+                    <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
+
+                    <View style={[styles.metricCol, { alignItems: 'center' }]}>
+                      <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                        TIỀN TỆ
+                      </AppText>
+                      <AppText style={[styles.metricVal, { color: '#10B981' }]}>
+                        {account.currency || 'VND'}
+                      </AppText>
+                    </View>
+
+                    <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
+
+                    <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
+                      <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                        MẶC ĐỊNH
+                      </AppText>
+                      <AppText style={[styles.metricVal, { color: account.isDefault ? theme.primary : theme.mutedForeground }]}>
+                        {account.isDefault ? 'Có' : 'Không'}
+                      </AppText>
+                    </View>
+                  </View>
+                </View>
+
+                {/* 2. CHI TIẾT ĐỊNH DANH TÀI KHOẢN */}
+                <View style={styles.sectionBlock}>
+                  <View style={styles.sectionHeader}>
+                    <View style={styles.sectionHeaderLeft}>
+                      <View
+                        style={[
+                          styles.iconSquare,
+                          {
+                            backgroundColor: isDark
+                              ? 'rgba(59, 130, 246, 0.12)'
+                              : 'rgba(37, 99, 235, 0.10)',
+                          },
+                        ]}
+                      >
+                        <CreditCard color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                          Thông tin tài khoản ngân hàng
+                        </AppText>
+                        <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
+                          Chi tiết định danh và thiết lập giao dịch
+                        </AppText>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.cardBox,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#FFFFFF',
+                        borderColor: dividerColor,
+                      },
+                    ]}
+                  >
+                    <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Ngân hàng:
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                        {account.bankName} (HDBank)
+                      </AppText>
+                    </View>
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                    <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Loại tài khoản:
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                        Tài khoản thanh toán
+                      </AppText>
+                    </View>
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                    <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Số tài khoản:
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                        {accountDisplayNo}
+                      </AppText>
+                    </View>
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                    <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Tiền tệ:
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                        {account.currency || 'VND'} (Việt Nam Đồng)
+                      </AppText>
+                    </View>
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                    <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Trạng thái liên kết:
+                      </AppText>
+                      <View
+                        style={[
+                          styles.statusBadge,
+                          {
+                            backgroundColor: statusConfig.bg,
+                            borderColor: statusConfig.border,
+                            paddingHorizontal: 6,
+                            paddingVertical: 1.5,
+                          },
+                        ]}
+                      >
+                        <AppText style={[styles.statusBadgeText, { color: statusConfig.color, fontSize: 10.5 }]}>
+                          {statusConfig.label}
+                        </AppText>
+                      </View>
+                    </View>
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                    <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Tài khoản mặc định:
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: account.isDefault ? theme.primary : theme.mutedForeground }]}>
+                        {account.isDefault ? 'Có (Ưu tiên giải ngân & nạp rút)' : 'Không'}
+                      </AppText>
+                    </View>
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                    <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Hệ thống kết nối:
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                        Fineract Core Banking v1
+                      </AppText>
+                    </View>
+                  </View>
+                </View>
+
+                {/* 3. CARD BẢO MẬT & MÔ PHỎNG CORE BANKING (XANH DƯƠNG) */}
+                <View
+                  style={[
+                    styles.securityNote,
+                    {
+                      backgroundColor: isDark ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.05)',
+                      borderColor: isDark ? 'rgba(37, 99, 235, 0.25)' : 'rgba(37, 99, 235, 0.20)',
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.iconSquare,
+                      {
+                        backgroundColor: isDark ? 'rgba(37, 99, 235, 0.20)' : 'rgba(37, 99, 235, 0.12)',
+                        height: 24,
+                        width: 24,
+                      },
+                    ]}
+                  >
+                    <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText
+                      style={[
+                        styles.securityTitle,
+                        { color: isDark ? '#93C5FD' : '#1D4ED8' },
+                      ]}
+                    >
+                      {t('banking.simulatedAccount')}
+                    </AppText>
+                    <AppText
+                      style={[
+                        styles.securityText,
+                        { color: isDark ? '#94A3B8' : '#475569' },
+                      ]}
+                    >
+                      {t('banking.simulationDisclaimer')}
+                    </AppText>
+                  </View>
+                </View>
+
+              </View>
+            );
+          })}
+
+        {/* ==================== TRƯỜNG HỢP 2: CHƯA LIÊN KẾT TÀI KHOẢN ==================== */}
+        {!isDataLoading && !hasError && linkedAccounts.length === 0 ? (
+          <View>
+            {/* HERO OVERVIEW BANNER */}
             <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 16,
-                paddingVertical: 20,
-                alignItems: 'center',
-                gap: 12,
-                width: '100%',
-              }}
+              style={[
+                styles.heroBanner,
+                {
+                  backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : '#FEF3C7',
+                  borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : '#FDE68A',
+                },
+              ]}
             >
-              <View style={{ alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 20, height: 104, justifyContent: 'center', width: 104 }}>
-                <Image
-                  accessibilityLabel="HD Bank"
-                  resizeMode="contain"
-                  source={require('../../../../assets/images/hdbank-logo.png')}
-                  style={{ height: 82, width: 94 }}
-                />
+              <View style={styles.heroTopRow}>
+                <View style={styles.heroHeaderLeft}>
+                  <View
+                    style={[
+                      styles.bankLogoWrap,
+                      {
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0',
+                      },
+                    ]}
+                  >
+                    <Image
+                      accessibilityLabel="HD Bank"
+                      resizeMode="contain"
+                      source={require('../../../../assets/logos/hdbank-logo.png')}
+                      style={styles.bankLogoImg}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                      LIÊN KẾT TÀI KHOẢN NGÂN HÀNG
+                    </AppText>
+                    <AppText numberOfLines={1} style={[styles.heroSub, { color: theme.foreground }]}>
+                      HD Bank (HDBank)
+                    </AppText>
+                  </View>
+                </View>
+
+                <View
+                  style={[
+                    styles.statusBadge,
+                    {
+                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+                    },
+                  ]}
+                >
+                  <AppText style={[styles.statusBadgeText, { color: '#F59E0B' }]}>
+                    Chưa liên kết
+                  </AppText>
+                </View>
               </View>
 
-              <View style={{ alignItems: 'center', gap: 4 }}>
-                <AppText style={{ fontSize: typography.fontSize.base, fontWeight: '700', textAlign: 'center' }} variant="bodyStrong">
+              <View style={styles.amountDisplaySection}>
+                <AppText style={[styles.unlinkedTitle, { color: theme.foreground }]}>
                   {t('banking.unlinkedTitle')}
                 </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.sm, textAlign: 'center' }} variant="caption">
+                <AppText style={[styles.unlinkedDesc, { color: theme.mutedForeground }]}>
                   {t('banking.unlinkedDescription')}
                 </AppText>
               </View>
-
-              <AppButton
-                disabled={linking || !bank}
-                loading={linking}
-                onPress={confirmLink}
-                style={{ borderRadius: 14, height: 46, marginTop: 4, width: '100%' }}
-                textStyle={{ fontSize: typography.fontSize.sm, fontWeight: '600' }}
-              >
-                {t('banking.linkBank')}
-              </AppButton>
             </View>
-          ) : null}
 
-          {!isDataLoading &&
-            !hasError &&
-            linkedAccounts.map((account) => (
-              <LinkedAccountCard
-                account={account}
-                key={account.id}
-                onToggleBalance={() => setShowBalance((value) => !value)}
-                showBalance={showBalance}
-              />
-            ))}
-
-          {!hasError && (linkedAccounts.length > 0 || (!accounts.loading && !banks.loading)) ? (
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingVertical: 12,
-                width: '100%',
-              }}
-            >
-              <View style={{ alignItems: 'flex-start', flexDirection: 'row', gap: 10 }}>
-                <View style={{ backgroundColor: '#EFF6FF', borderRadius: 8, padding: 4, marginTop: 2 }}>
-                  <Info color="#2563EB" size={16} />
+            {/* CHI TIẾT NGÂN HÀNG HỖ TRỢ */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionHeaderLeft}>
+                  <View
+                    style={[
+                      styles.iconSquare,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(59, 130, 246, 0.12)'
+                          : 'rgba(37, 99, 235, 0.10)',
+                      },
+                    ]}
+                  >
+                    <Landmark color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                      Ngân hàng liên kết đối tác
+                    </AppText>
+                    <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
+                      Kênh thanh toán phục vụ giải ngân & nạp rút
+                    </AppText>
+                  </View>
                 </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText style={{ fontSize: typography.fontSize.sm, fontWeight: '700' }} variant="bodyStrong">
-                    {t('banking.simulatedAccount')}
+              </View>
+
+              <View
+                style={[
+                  styles.cardBox,
+                  {
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#FFFFFF',
+                    borderColor: dividerColor,
+                  },
+                ]}
+              >
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                    Ngân hàng đối tác:
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: typography.fontSize.xs }} variant="caption">
-                    {t('banking.simulationDisclaimer')}
+                  <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                    HD Bank (Phát triển TP.HCM)
+                  </AppText>
+                </View>
+                <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                    Loại tài khoản:
+                  </AppText>
+                  <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                    Tài khoản thanh toán cá nhân
+                  </AppText>
+                </View>
+                <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                    Trạng thái kết nối:
+                  </AppText>
+                  <AppText style={[styles.detailVal, { color: '#10B981' }]}>
+                    Sẵn sàng kết nối
+                  </AppText>
+                </View>
+                <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                    Chi phí liên kết:
+                  </AppText>
+                  <AppText style={[styles.detailVal, { color: '#10B981' }]}>
+                    Miễn phí 100%
                   </AppText>
                 </View>
               </View>
             </View>
-          ) : null}
 
-          {linking ? <LoadingState label={t('banking.linking')} /> : null}
-        </View>
-      </View>
+            {/* BẢO MẬT & MÔ PHỎNG CORE BANKING */}
+            <View
+              style={[
+                styles.securityNote,
+                {
+                  backgroundColor: isDark ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.05)',
+                  borderColor: isDark ? 'rgba(37, 99, 235, 0.25)' : 'rgba(37, 99, 235, 0.20)',
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconSquare,
+                  {
+                    backgroundColor: isDark ? 'rgba(37, 99, 235, 0.20)' : 'rgba(37, 99, 235, 0.12)',
+                    height: 24,
+                    width: 24,
+                  },
+                ]}
+              >
+                <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppText
+                  style={[
+                    styles.securityTitle,
+                    { color: isDark ? '#93C5FD' : '#1D4ED8' },
+                  ]}
+                >
+                  {t('banking.simulatedAccount')}
+                </AppText>
+                <AppText
+                  style={[
+                    styles.securityText,
+                    { color: isDark ? '#94A3B8' : '#475569' },
+                  ]}
+                >
+                  {t('banking.simulationDisclaimer')}
+                </AppText>
+              </View>
+            </View>
+
+            {/* NÚT LIÊN KẾT NGÂN HÀNG */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              disabled={linking || !bank}
+              onPress={confirmLink}
+              style={[
+                styles.confirmButton,
+                {
+                  backgroundColor: theme.primary,
+                  opacity: linking || !bank ? 0.6 : 1,
+                },
+              ]}
+            >
+              <CreditCard color="#FFFFFF" size={15} />
+              <AppText style={styles.confirmButtonText}>
+                {linking ? t('banking.linking') : t('banking.linkBank')}
+              </AppText>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  contentWrap: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+  },
+
+  // Hero Banner (Khối card vàng hổ phách chuẩn LendMate)
+  heroBanner: {
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+    padding: 12,
+  },
+  heroTopRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  heroHeaderLeft: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  bankLogoWrap: {
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 7,
+    borderWidth: 1,
+    height: 28,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    width: 38,
+  },
+  bankLogoImg: {
+    height: 18,
+    width: 32,
+  },
+  heroSub: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  iconSquare: {
+    alignItems: 'center',
+    borderRadius: 7,
+    height: 26,
+    justifyContent: 'center',
+    width: 26,
+  },
+  microLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  statusBadge: {
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  amountDisplaySection: {
+    marginVertical: 6,
+  },
+  amountRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  bigAmountText: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  eyeButton: {
+    alignItems: 'center',
+    borderRadius: 8,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  coreTagRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+    marginTop: 3,
+  },
+  coreTagText: {
+    color: '#10B981',
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+
+  // KPI Metrics Strip
+  metricsStrip: {
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  metricCol: {
+    flex: 1,
+  },
+  metricVal: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  metricDivider: {
+    marginHorizontal: 8,
+    width: 1,
+  },
+
+  // Sections
+  sectionBlock: {
+    marginBottom: 10,
+  },
+  sectionHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  sectionHeaderLeft: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sectionTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  sectionSubtitle: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+
+  // Card Box (Bảng dữ liệu chuẩn)
+  cardBox: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  detailRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 28,
+    paddingVertical: 3.5,
+  },
+  dashedDivider: {
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
+  },
+  detailKey: {
+    fontSize: 11.5,
+  },
+  detailVal: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'right',
+  },
+
+  // Security Note Card (Xanh dương Fineract)
+  securityNote: {
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+    padding: 10,
+  },
+  securityTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  securityText: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+
+  // Confirm / Action Button
+  confirmButton: {
+    alignItems: 'center',
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 6,
+    height: 48,
+    justifyContent: 'center',
+    width: '100%',
+  },
+  confirmButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  // Unlinked state text
+  unlinkedTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  unlinkedDesc: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 3,
+  },
+});

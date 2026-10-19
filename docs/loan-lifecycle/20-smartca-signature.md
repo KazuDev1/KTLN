@@ -18,9 +18,12 @@ create transaction (PENDING_USER_CONFIRMATION)
   -> loan submit validates the current contract version/hash
 ```
 
-The provider is selected with `SMART_CA_PROVIDER=mock|vnpt`. `vnpt` is a
-fail-closed adapter skeleton until official backend API details and credentials
-are supplied. Provider credentials remain backend configuration and are never
+The provider is selected with `SMART_CA_PROVIDER=mock|vnpt`. `vnpt` now includes
+a documented sp769 sandbox Web API client and borrower certificate preflight.
+Business PDF signing remains fail-closed until signature format, PDF assembly
+and verification are confirmed and implemented. See
+[sandbox implementation report](28-smartca-sandbox-implementation.md).
+Provider credentials remain backend configuration and are never
 sent to Mobile. Mock confirmation is disabled in production.
 
 Smart OTP remains available for unrelated transaction authentication flows such

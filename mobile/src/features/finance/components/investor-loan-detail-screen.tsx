@@ -1,16 +1,11 @@
 import {
-  Activity,
-  Calendar,
-  CheckCircle2,
-  CircleDollarSign,
-  Clock,
   Landmark,
   ShieldCheck,
   UserRound,
   Zap,
 } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,12 +16,18 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finan
 import { ApiLoan, apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
-import { getVietnameseStatus } from './my-loans-screen';
 import { useAppTheme } from '@/theme/theme-provider';
 
 function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void }) {
   const { theme, mode } = useAppTheme();
   const { locale } = useI18n();
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
   const isDark = mode === 'dark';
   const amount = Number(loan.amount);
   const funded = Number(loan.fundedAmount || 0);
@@ -34,6 +35,14 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
   const loanCode = `#${loan.id.slice(-4).toUpperCase()}`;
   const borrowerName = loan.borrowerName || 'Người vay đã thẩm định';
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
+  const remainingMs = loan.fundingExpiresAt ? new Date(loan.fundingExpiresAt).getTime() - now : null;
+  const remainingLabel = remainingMs == null
+    ? null
+    : remainingMs <= 0
+      ? 'Đã hết hạn'
+      : remainingMs >= 86_400_000
+        ? `Còn ${Math.floor(remainingMs / 86_400_000)} ngày`
+        : `Còn ${Math.max(1, Math.floor(remainingMs / 3_600_000))} giờ`;
 
   return (
     <View style={styles.contentWrap}>
@@ -137,6 +146,11 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
               Mục tiêu: {formatVnd(amount, locale)}
             </AppText>
           </View>
+          {loan.status === 'FUNDING' && loan.fundingExpiresAt ? (
+            <AppText style={[styles.fundingSubText, { color: theme.mutedForeground, marginTop: 7 }]}>
+              Hạn gọi vốn: {new Date(loan.fundingExpiresAt).toLocaleDateString('vi-VN')} · {remainingLabel}
+            </AppText>
+          ) : null}
         </View>
 
         {onInvest ? (

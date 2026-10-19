@@ -15,6 +15,26 @@ function baseEnvironment() {
 }
 
 describe('environment validation', () => {
+  it('defaults SmartCA sandbox networking to disabled', () => {
+    const result = validateEnv({ ...baseEnvironment(), SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64') });
+    expect(result.SMART_CA_ENABLED).toBe('false');
+  });
+
+  it('allows the documented token placeholder while Blockchain integration is disabled', () => {
+    const result = validateEnv({
+      ...baseEnvironment(),
+      BLOCKCHAIN_ENABLED: 'false',
+      BLOCKCHAIN_GATEWAY_AUTH_TOKEN: 'REPLACE_ME',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
+    expect(result.BLOCKCHAIN_GATEWAY_AUTH_TOKEN).toBe('REPLACE_ME');
+  });
+
+  it('requires a real provider for explicit SmartCA sandbox opt-in', () => {
+    expect(() => validateEnv({ ...baseEnvironment(), SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'), SMART_CA_ENABLED: 'true' }))
+      .toThrow('SMART_CA_ENABLED=true requires SMART_CA_PROVIDER=vnpt');
+  });
+
   it('requires a real AES-256 key for Smart OTP', () => {
     expect(() => validateEnv(baseEnvironment())).toThrow(
       'SMART_OTP_ENCRYPTION_KEY is required',
@@ -38,6 +58,139 @@ describe('environment validation', () => {
     expect(
       Buffer.from(environment.SMART_OTP_ENCRYPTION_KEY!, 'base64'),
     ).toHaveLength(32);
+  });
+
+  it('accepts the separately gated registration test OTP configuration', () => {
+    const environment = validateEnv({
+      ...baseEnvironment(),
+      ENABLE_TEST_REGISTRATION_OTP: 'true',
+      TEST_REGISTRATION_OTP: '123456',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
+
+    expect(environment.ENABLE_TEST_REGISTRATION_OTP).toBe('true');
+    expect(environment.TEST_REGISTRATION_OTP).toBe('123456');
+  });
+
+  it('defaults Fineract authentication to Basic and validates explicit modes', () => {
+    const basic = validateEnv({
+      ...baseEnvironment(),
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
+    expect(basic.FINERACT_AUTH_MODE).toBe('basic');
+
+    const oauth = validateEnv({
+      ...baseEnvironment(),
+      FINERACT_AUTH_MODE: 'oauth',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
+    expect(oauth.FINERACT_AUTH_MODE).toBe('oauth');
+
+    expect(() =>
+      validateEnv({
+        ...baseEnvironment(),
+        FINERACT_AUTH_MODE: 'bearer',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }),
+    ).toThrow('FINERACT_AUTH_MODE must be either "basic" or "oauth"');
+  });
+
+  it('requires an explicit overdue penalty charge when the Fineract provider is enabled', () => {
+    const fineractEnvironment = {
+      ...baseEnvironment(),
+      FINERACT_PROVIDER: 'fineract',
+      FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID: '100',
+      FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID: '101',
+      FINERACT_PLATFORM_FEE_CHARGE_ID: '1',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    };
+
+    expect(() => validateEnv(fineractEnvironment)).toThrow(
+      'FINERACT_OVERDUE_CHARGE_ID is required when FINERACT_PROVIDER=fineract',
+    );
+
+    expect(
+      validateEnv({
+        ...fineractEnvironment,
+        FINERACT_OVERDUE_CHARGE_ID: '2',
+      }).FINERACT_OVERDUE_CHARGE_ID,
+    ).toBe('2');
+  });
+
+  it('requires a sufficiently long Gateway token when Blockchain integration is enabled', () => {
+    const enabledEnvironment = {
+      ...baseEnvironment(),
+      BLOCKCHAIN_ENABLED: 'true',
+      BLOCKCHAIN_GATEWAY_URL: 'http://localhost:8088',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    };
+
+    expect(() => validateEnv(enabledEnvironment)).toThrow(
+      'BLOCKCHAIN_GATEWAY_AUTH_TOKEN is required when BLOCKCHAIN_ENABLED=true',
+    );
+    expect(() =>
+      validateEnv({
+        ...enabledEnvironment,
+        BLOCKCHAIN_GATEWAY_AUTH_TOKEN: 'too-short',
+      }),
+    ).toThrow('BLOCKCHAIN_GATEWAY_AUTH_TOKEN must be at least 32 characters');
+
+    const configured = validateEnv({
+      ...enabledEnvironment,
+      BLOCKCHAIN_GATEWAY_AUTH_TOKEN:
+        'test-backend-gateway-token-0123456789abcdef',
+    });
+    expect(configured.BLOCKCHAIN_GATEWAY_AUTH_TOKEN).toBe(
+      'test-backend-gateway-token-0123456789abcdef',
+    );
+  });
+
+  it('requires HTTPS for a non-loopback Gateway in staging and production', () => {
+    const loopbackEnvironment = {
+      ...baseEnvironment(),
+      NODE_ENV: 'staging',
+      EKYC_BASE_URL: 'https://ekyc.example.test/api',
+      BLOCKCHAIN_ENABLED: 'true',
+      BLOCKCHAIN_GATEWAY_URL: 'http://localhost:8088',
+      BLOCKCHAIN_GATEWAY_AUTH_TOKEN:
+        'test-backend-gateway-token-0123456789abcdef',
+      CORS_ORIGIN: 'https://admin.example.test',
+      PASSWORD_RESET_OTP_DELIVERY_URL: 'https://otp.example.test/send',
+      PASSWORD_RESET_OTP_DELIVERY_API_KEY: 'test-api-key',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    };
+    expect(validateEnv(loopbackEnvironment).BLOCKCHAIN_GATEWAY_URL).toBe(
+      'http://localhost:8088',
+    );
+
+    expect(() =>
+      validateEnv({
+        ...baseEnvironment(),
+        NODE_ENV: 'staging',
+        EKYC_BASE_URL: 'https://ekyc.example.test/api',
+        BLOCKCHAIN_ENABLED: 'true',
+        BLOCKCHAIN_GATEWAY_URL: 'http://gateway.internal:8088',
+        BLOCKCHAIN_GATEWAY_AUTH_TOKEN:
+          'test-backend-gateway-token-0123456789abcdef',
+        CORS_ORIGIN: 'https://admin.example.test',
+        PASSWORD_RESET_OTP_DELIVERY_URL: 'https://otp.example.test/send',
+        PASSWORD_RESET_OTP_DELIVERY_API_KEY: 'test-api-key',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }),
+    ).toThrow(
+      'BLOCKCHAIN_GATEWAY_URL must use HTTPS outside loopback in staging and production',
+    );
+  });
+
+  it('rejects a test registration OTP configured while its feature flag is off', () => {
+    expect(() =>
+      validateEnv({
+        ...baseEnvironment(),
+        ENABLE_TEST_REGISTRATION_OTP: 'false',
+        TEST_REGISTRATION_OTP: '123456',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }),
+    ).toThrow('TEST_REGISTRATION_OTP requires ENABLE_TEST_REGISTRATION_OTP=true');
   });
 
   it('requires a real HTTP AI service configuration when the HTTP provider is selected', () => {

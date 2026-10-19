@@ -25,9 +25,14 @@ import { ContractService } from '@modules/contract/contract.service';
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { InvestorAcceptance } from './schemas/investor-acceptance.schema';
 import { Payment } from '@modules/payment/schemas/payment.schema';
-import { createHash } from 'crypto';
+import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
+import { createHash, randomUUID } from 'crypto';
 import { generateCanonicalId } from '@common/utils/id-generator';
 import { assertValidInvestmentAmount } from './investment.policy';
+import { FundingLifecycleService } from '@modules/loan/funding-lifecycle.service';
+import { centsToMoney, outstandingOwnershipCents } from './investment-ownership';
+import { isSecondaryTransferPosition, PRIMARY_COMMITTED_FILTER } from './investment-source';
+import { FinancialMovement } from '@modules/financial-movement/schemas/financial-movement.schema';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -37,6 +42,29 @@ const COMMITTED_INVESTMENT_STATUSES = [
   'ACTIVE',
   'COMPLETED',
 ] as const;
+
+const DIRECT_SINGLE_INVESTOR = 'DIRECT_SINGLE_INVESTOR' as const;
+
+function directPayoutMovementKey(loanId: string): string {
+  return `loan-direct-payout:${loanId}`;
+}
+
+export type InvestmentFundingInput = Pick<
+  CreateInvestmentDto,
+  'amount' | 'sourceSavingsAccountId' | 'idempotencyKey'
+> &
+  Partial<
+    Pick<
+      CreateInvestmentDto,
+      'signatureData' | 'signatureMethod' | 'smartOtp' | 'transactionPin'
+    >
+  > & {
+  origin?: 'MANUAL' | 'AUTO_INVEST';
+  autoInvestConfigId?: string;
+  autoInvestExecutionId?: string;
+  mandateId?: string;
+  authorizationMethod?: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
+};
 
 @Injectable()
 export class InvestmentService {
@@ -67,6 +95,11 @@ export class InvestmentService {
     @Optional()
     @Inject(ContractService)
     private readonly contractService?: ContractService,
+    @Optional()
+    @InjectModel(SmartOtpCredential.name)
+    private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
+    @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
+    @Optional() @InjectModel(FinancialMovement.name) private readonly movements?: Model<FinancialMovement>,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
@@ -129,6 +162,20 @@ export class InvestmentService {
           investorEmail: '$investor.email',
           loanId: 1,
           loanStatus: '$loan.status',
+          fundingPercentage: { $convert: { input: { $cond: [
+            { $and: [{ $gt: ['$loan.amount', 0] }, { $ne: [{ $ifNull: ['$loan.fundedAmount', null] }, null] }] },
+            { $multiply: [{ $divide: ['$loan.fundedAmount', '$loan.amount'] }, 100] }, null,
+          ] }, to: 'double', onError: null, onNull: null } },
+          canRefund: { $and: [
+            { $in: ['$loan.status', ['CANCELLED', 'REJECTED']] },
+            { $in: ['$status', ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUND_PENDING', 'REFUND_RECONCILIATION']] },
+          ] },
+          canRetryFunding: { $and: [
+            { $in: ['$status', ['PENDING', 'FAILED']] },
+            { $ne: [{ $ifNull: ['$fundingIdempotencyKey', null] }, null] },
+            { $ne: [{ $ifNull: ['$sourceSavingsAccountId', null] }, null] },
+            { $in: ['$loan.status', ['FUNDING', 'FUNDED']] },
+          ] },
           loanAmount: {
             $convert: { input: '$loan.amount', to: 'double', onError: null },
           },
@@ -172,7 +219,7 @@ export class InvestmentService {
           {
             $match: {
               ...match,
-              status: { $in: [...COMMITTED_INVESTMENT_STATUSES] },
+              ...PRIMARY_COMMITTED_FILTER,
             },
           },
           {
@@ -228,7 +275,7 @@ export class InvestmentService {
     const loans = await this.loans
       .find({ id: { $in: investments.map((item) => item.loanId) } })
       .select(
-        'id referenceCode borrowerId amount fundedAmount outstandingPrincipal termMonths loanProductId annualInterestRate currency purpose status createdAt updatedAt acceptedInterestRatePerPeriod acceptedPlatformFee productInterestRateFrequencyType productAmortizationType productInterestType productRepaymentEvery productRepaymentFrequencyType expectedNumberOfRepayments actualDisbursementDate aiRiskScore aiRiskLevel aiProbabilityOfDefault aiRecommendation acceptedRepaymentPreview -_id',
+        'id referenceCode borrowerId amount fundedAmount fundingStartedAt fundingExpiresAt fundingDurationDays cancellationReason refundBatchId outstandingPrincipal termMonths loanProductId annualInterestRate currency purpose status createdAt updatedAt acceptedInterestRatePerPeriod acceptedPlatformFee productInterestRateFrequencyType productAmortizationType productInterestType productRepaymentEvery productRepaymentFrequencyType expectedNumberOfRepayments actualDisbursementDate aiRiskScore aiRiskLevel aiProbabilityOfDefault aiRecommendation acceptedRepaymentPreview -_id',
       )
       .exec();
     const borrowerIds = [...new Set(loans.map((loan) => loan.borrowerId))];
@@ -270,6 +317,9 @@ export class InvestmentService {
       list.push(repayment);
       returnsByInvestment.set(repayment.investmentId ?? '', list);
     }
+    const saleMovements = this.movements && investments.length
+      ? await this.movements.find({ investmentId: { $in: investments.map((item) => item.id) },
+        toUserId: investorId, type: 'INVESTMENT_TRANSFER_PAYOUT', status: 'COMPLETED' }).exec() : [];
 
     const items = investments.map((investment) => {
       const loan = byId.get(investment.loanId) ?? null;
@@ -287,6 +337,12 @@ export class InvestmentService {
         (total, item) => total + this.money(item.amount),
         0,
       );
+      const refundedAmount = this.money(investment.refundedAmount);
+      const transferredPrincipal = this.money(investment.transferredPrincipal);
+      const sales = saleMovements.filter((movement) => movement.investmentId === investment.id);
+      const transferSaleProceeds = sales.reduce((sum, movement) => sum + this.money(movement.amount), 0);
+      const earlySettlementCompensation = repaymentItems.reduce((sum, item) => sum + this.money(item.earlySettlementFeeAmount), 0);
+      const outstandingCents = outstandingOwnershipCents(investment);
       const loanAmount = this.money(loan?.amount);
       const expectedInterestTotal = this.money(
         loan?.acceptedRepaymentPreview?.totalInterest,
@@ -306,6 +362,21 @@ export class InvestmentService {
       return {
         acceptedAt: investment.acceptedAt,
         amount: investment.amount.toString(),
+        refundedAmount: this.money(investment.refundedAmount),
+        transferredPrincipal,
+        investmentSource: isSecondaryTransferPosition(investment) ? 'SECONDARY_TRANSFER' : 'PRIMARY_FUNDING',
+        primaryFundingContributed: isSecondaryTransferPosition(investment) ? 0 : investedPrincipal,
+        secondaryAcquisitionCost: isSecondaryTransferPosition(investment) ? investedPrincipal : 0,
+        principalReceived: principalReturned,
+        refundReceived: refundedAmount,
+        transferSaleProceeds,
+        earlySettlementCompensation,
+        totalCashReceived: totalReceived + refundedAmount + transferSaleProceeds,
+        transferDate: investment.ownershipEffectiveAt ?? null,
+        refundedAt: investment.refundedAt ?? null,
+        refundMovementId: investment.refundMovementId ?? null,
+        refundBatchId: investment.refundBatchId ?? null,
+        refundReason: investment.refundReason ?? null,
         contractStatus: investment.contractStatus ?? null,
         createdAt: investment.createdAt,
         disbursementDate,
@@ -321,10 +392,7 @@ export class InvestmentService {
         loanOfferVersion: investment.loanOfferVersion,
         loan,
         maturityDate,
-        outstandingPrincipal: Math.max(
-          0,
-          investedPrincipal - principalReturned,
-        ),
+        outstandingPrincipal: outstandingCents > 0n ? centsToMoney(outstandingCents) : 0,
         principalReturned,
         repayments: repaymentItems.map((item) => ({
           borrowerRepaymentId: item.borrowerRepaymentId,
@@ -334,6 +402,7 @@ export class InvestmentService {
           feeAmount: this.money(item.feeAmount),
           id: item.id,
           interestAmount: this.money(item.interestAmount),
+          earlySettlementFeeAmount: this.money(item.earlySettlementFeeAmount),
           penaltyAmount: this.money(item.penaltyAmount),
           principalAmount: this.money(item.principalAmount),
           status: item.status,
@@ -343,7 +412,7 @@ export class InvestmentService {
         signatureMethod: investment.signatureMethod ?? null,
         signedAt: investment.signedAt,
         status: investment.status,
-        totalReceived,
+        totalReceived: totalReceived + refundedAmount,
         updatedAt: investment.updatedAt,
       };
     });
@@ -376,7 +445,7 @@ export class InvestmentService {
         0,
       ),
       completedInvestments: investments.filter(
-        (item) => item.status === 'COMPLETED',
+        (item) => ['COMPLETED', 'TRANSFERRED'].includes(item.status),
       ).length,
       interestEarned: investments.reduce(
         (total, item) => total + item.interestReceived,
@@ -395,6 +464,14 @@ export class InvestmentService {
         (total, item) => total + item.totalReceived,
         0,
       ),
+      principalReceived: investments.reduce((sum, item) => sum + item.principalReceived, 0),
+      interestReceived: investments.reduce((sum, item) => sum + item.interestReceived, 0),
+      refundReceived: investments.reduce((sum, item) => sum + item.refundReceived, 0),
+      transferSaleProceeds: investments.reduce((sum, item) => sum + item.transferSaleProceeds, 0),
+      earlySettlementCompensation: investments.reduce((sum, item) => sum + item.earlySettlementCompensation, 0),
+      totalCashReceived: investments.reduce((sum, item) => sum + item.totalCashReceived, 0),
+      primaryFundingContributed: investments.reduce((sum, item) => sum + item.primaryFundingContributed, 0),
+      secondaryAcquisitionCost: investments.reduce((sum, item) => sum + item.secondaryAcquisitionCost, 0),
     };
   }
 
@@ -413,11 +490,54 @@ export class InvestmentService {
     return result.toISOString();
   }
 
-  async create(investorId: string, loanId: string, input: CreateInvestmentDto) {
+  private async borrowerSavingsAccountId(loan: Loan): Promise<string | null> {
+    if (loan.receivingAccountId) return String(loan.receivingAccountId);
+    if (!this.banking) return null;
+    return (await this.banking.getDefaultBankAccount(loan.borrowerId))?.id ?? null;
+  }
+
+  private async committedInvestmentCount(loanId: string, session?: any) {
+    const model = this.investments as any;
+    if (typeof model.countDocuments !== 'function') return 0;
+    const query = model.countDocuments({
+      loanId,
+      status: { $in: [...COMMITTED_INVESTMENT_STATUSES, 'PENDING'] },
+    });
+    if (session && typeof query.session === 'function') query.session(session);
+    return Number(
+      typeof query.exec === 'function' ? await query.exec() : await query,
+    );
+  }
+
+  async create(
+    investorId: string,
+    loanId: string,
+    input: InvestmentFundingInput,
+    smartOtpVerificationReference?: string,
+  ) {
     if (!this.financialMovements || !this.banking) {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
     assertValidInvestmentAmount(input.amount);
+
+    // ── Security prerequisites guard ────────────────────────────
+    // Backend is the authority: even if mobile is bypassed, this blocks.
+    const investor = await this.users.findOne({ id: investorId }).select('+transactionPinHash ekycStatus').exec();
+    if (!investor) throw new AppException(ErrorCode.USER_NOT_FOUND);
+    if (investor.ekycStatus !== 'APPROVED') throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
+    if (!investor.transactionPinHash) {
+      throw new AppException(ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING, {
+        message: 'Transaction PIN chưa được thiết lập',
+      });
+    }
+    if (this.smartOtpCredentials) {
+      const smartOtpCred = await this.smartOtpCredentials.findOne({ userId: investorId }).select('status').exec();
+      if (!smartOtpCred || smartOtpCred.status !== 'ACTIVE') {
+        throw new AppException(ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING, {
+          message: 'Smart OTP chưa được kích hoạt',
+        });
+      }
+    }
 
     const initialLoan = await this.loans.findOne({ id: loanId }).exec();
     if (!initialLoan) {
@@ -433,11 +553,17 @@ export class InvestmentService {
         message: 'Loan is not open for funding (must be FUNDING)',
       });
     }
+    if (!initialLoan.fundingExpiresAt || initialLoan.fundingExpiresAt <= new Date()) {
+      throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+        message: 'Loan funding deadline has passed or is not configured',
+      });
+    }
 
     // Bind the payment attempt to the exact borrower offer before any money
     // movement. The controller has already verified Smart OTP; this lookup
     // makes the resulting acceptance evidence refer to the offer actually
     // shown to the investor.
+    let signedOffer: Contract | null = null;
     if (this.contracts && this.investorAcceptances) {
       const offer = await this.contracts
         .findOne({
@@ -457,6 +583,7 @@ export class InvestmentService {
       ) {
         throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
       }
+      signedOffer = offer;
     }
 
     let sourceSavingsAccountId = input.sourceSavingsAccountId;
@@ -494,9 +621,13 @@ export class InvestmentService {
         message: 'Investor savings account is not owned by investor',
       });
     }
+    const borrowerAccountId = await this.borrowerSavingsAccountId(initialLoan);
+    // An omitted key is a new investment intent. Reusing a deterministic
+    // investor/loan/amount key would incorrectly merge two intentional
+    // participations by the same investor; clients that retry must send the
+    // same explicit key.
     let idempotencyKey =
-      input.idempotencyKey?.trim() ||
-      `investment-funding:${investorId}:${loanId}:${input.amount}`;
+      input.idempotencyKey?.trim() || `investment-funding:${randomUUID()}`;
     let existing = await this.findByFundingIdempotencyKey(idempotencyKey);
     if (!existing && input.idempotencyKey?.trim()) {
       existing = await this.findRecoverableFunding(
@@ -523,7 +654,7 @@ export class InvestmentService {
         });
       }
       if (
-        ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUNDED'].includes(
+        ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUND_PENDING', 'REFUND_RECONCILIATION', 'REFUNDED'].includes(
           existing.status,
         )
       ) {
@@ -532,24 +663,35 @@ export class InvestmentService {
       if (existing.status === 'FAILED') {
         await this.requeueFailedFunding(existing, sourceSavingsAccountId);
       }
+      const directFunding = existing.fundingPath === DIRECT_SINGLE_INVESTOR;
+      const fundingMovementKey = directFunding
+        ? directPayoutMovementKey(initialLoan.id)
+        : idempotencyKey;
+      const fundingTargetAccountId = directFunding
+        ? borrowerAccountId
+        : this.fineract.getSettlementSavingsAccountId();
+      if (!fundingTargetAccountId) {
+        throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+      }
       await this.financialMovements.createPending({
         amount: Number(existing.amount.toString()),
         currency: initialLoan.currency ?? sourceAccount.currencyCode ?? 'VND',
         fromSavingsAccountId:
           existing.sourceSavingsAccountId ?? sourceSavingsAccountId,
         fromUserId: investorId,
-        idempotencyKey,
+        idempotencyKey: fundingMovementKey,
         investmentId: existing.id,
         loanId: initialLoan.id,
-        toSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
-        toUserId: null,
-        type: 'INVESTMENT_FUNDING',
+        toSavingsAccountId: fundingTargetAccountId,
+        toUserId: directFunding ? initialLoan.borrowerId : null,
+        type: directFunding ? 'BORROWER_DISBURSEMENT' : 'INVESTMENT_FUNDING',
       });
       try {
         const finalized = await this.completeFunding(
           investorId,
           idempotencyKey,
           Number(existing.amount.toString()),
+          smartOtpVerificationReference,
         );
         await this.orchestrateIfFullyFunded(finalized);
         return finalized.investment;
@@ -574,7 +716,25 @@ export class InvestmentService {
       throw new AppException(ErrorCode.INSUFFICIENT_FUNDS);
     }
 
-    await this.transactions.runInTransaction(async (session) => {
+    const signatureRequired = Boolean(
+      input.authorizationMethod !== 'AUTO_INVEST_MANDATE' &&
+        signedOffer &&
+        this.investorAcceptances &&
+        this.contractService,
+    );
+    if (signatureRequired && input.signatureMethod !== 'HANDWRITTEN') {
+      throw new AppException(ErrorCode.SIGNATURE_METHOD_INVALID);
+    }
+    if (signatureRequired && !input.signatureData) {
+      throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+    }
+
+    let uploadedSignature: {
+      signatureHash: string;
+      signatureObjectKey: string;
+    } | null = null;
+    try {
+      await this.transactions.runInTransaction(async (session) => {
       const loan = await this.loans
         .findOne({ id: loanId })
         .session(session)
@@ -588,6 +748,12 @@ export class InvestmentService {
           message: 'Loan is not open for funding (must be FUNDING)',
         });
       }
+      const reserveAt = new Date();
+      if (!loan.fundingExpiresAt || loan.fundingExpiresAt <= reserveAt) {
+        throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+          message: 'Loan funding deadline has passed',
+        });
+      }
 
       const amount = toDecimal128(input.amount);
       const fundedMinor = decimalToScaledInteger(
@@ -598,6 +764,10 @@ export class InvestmentService {
       );
       const amountMinor = decimalToScaledInteger(amount);
       const principalMinor = decimalToScaledInteger(loan.amount);
+      const previousCommittedCount = await this.committedInvestmentCount(
+        loan.id,
+        session,
+      );
 
       if (fundedMinor + reservedMinor + amountMinor > principalMinor) {
         throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED, {
@@ -617,7 +787,7 @@ export class InvestmentService {
       }
 
       const updatedLoan = await this.loans.findOneAndUpdate(
-        this.buildFundingConcurrencyFilter(loan),
+        this.buildFundingConcurrencyFilter(loan, reserveAt),
         {
           $set: {
             reservedFundingAmount: scaledIntegerToDecimal(
@@ -636,16 +806,63 @@ export class InvestmentService {
 
       const investment = new this.investments({
         amount,
+        authorizationMethod: input.authorizationMethod ?? 'SMART_OTP',
+        autoInvestConfigId: input.autoInvestConfigId ?? null,
+        autoInvestExecutionId: input.autoInvestExecutionId ?? null,
+        borrowerId: loan.borrowerId,
         contractStatus: 'ACTIVE',
         fundingIdempotencyKey: idempotencyKey,
+        fundingPath:
+          loan.platformFeePolicyVersion == null &&
+          fundedMinor === 0n &&
+          previousCommittedCount === 0 &&
+          amountMinor === principalMinor &&
+          Boolean(borrowerAccountId)
+            ? DIRECT_SINGLE_INVESTOR
+            : 'CUSTODY',
+        id: generateCanonicalId('inv'),
         investorId,
         loanId: loan.id,
+        mandateId: input.mandateId ?? null,
+        origin: input.origin ?? 'MANUAL',
         sourceSavingsAccountId,
-        signatureMethod: 'SMART_OTP',
+        // Legacy alias; canonical verification evidence lives on InvestorAcceptance.
+        signatureMethod:
+          input.authorizationMethod === 'AUTO_INVEST_MANDATE'
+            ? 'AUTO_INVEST_MANDATE'
+            : 'HANDWRITTEN',
         signedAt: null,
         status: 'PENDING',
       });
       await investment.save({ session });
+
+      if (signatureRequired) {
+        uploadedSignature = await this.contractService!.storeInvestorSignature(
+          loan.id,
+          investment.id,
+          input.signatureData,
+        );
+      }
+
+      // The investor confirms this exact offer before money movement. The
+      // acceptance is unique per investment and binds the handwritten
+      // signature artifact to the Smart OTP transaction evidence.
+      if (signedOffer && this.investorAcceptances) {
+        const acceptance = await this.ensureInvestorAcceptance(
+          investment,
+          loan,
+          signedOffer,
+          session,
+          smartOtpVerificationReference,
+          uploadedSignature,
+        );
+        investment.investorAcceptanceId = acceptance.id;
+        investment.acceptedAt = acceptance.acceptedAt;
+        investment.loanOfferId = acceptance.loanOfferId;
+        investment.loanOfferVersion = acceptance.loanOfferVersion;
+        investment.loanOfferHash = acceptance.loanOfferHash;
+        await investment.save({ session });
+      }
 
       const movement = await this.financialMovements!.createPending(
         {
@@ -653,12 +870,24 @@ export class InvestmentService {
           currency: loan.currency ?? sourceAccount.currencyCode ?? 'VND',
           fromSavingsAccountId: sourceSavingsAccountId,
           fromUserId: investorId,
-          idempotencyKey,
+          idempotencyKey:
+            investment.fundingPath === DIRECT_SINGLE_INVESTOR
+              ? directPayoutMovementKey(loan.id)
+              : idempotencyKey,
           investmentId: investment.id,
           loanId: loan.id,
-          toSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
-          toUserId: null,
-          type: 'INVESTMENT_FUNDING',
+          toSavingsAccountId:
+            investment.fundingPath === DIRECT_SINGLE_INVESTOR
+              ? borrowerAccountId!
+              : this.fineract.getSettlementSavingsAccountId(),
+          toUserId:
+            investment.fundingPath === DIRECT_SINGLE_INVESTOR
+              ? loan.borrowerId
+              : null,
+          type:
+            investment.fundingPath === DIRECT_SINGLE_INVESTOR
+              ? 'BORROWER_DISBURSEMENT'
+              : 'INVESTMENT_FUNDING',
         },
         session,
       );
@@ -684,13 +913,25 @@ export class InvestmentService {
       );
 
       return { investment, movementId: movement.id };
-    });
+      });
+    } catch (error) {
+      const signatureToCleanup = uploadedSignature as {
+        signatureObjectKey: string;
+      } | null;
+      if (signatureToCleanup) {
+        await this.contractService?.deleteStoredSignature(
+          signatureToCleanup.signatureObjectKey,
+        );
+      }
+      throw error;
+    }
 
     try {
       const finalized = await this.completeFunding(
         investorId,
         idempotencyKey,
         input.amount,
+        smartOtpVerificationReference,
       );
       await this.orchestrateIfFullyFunded(finalized);
       return finalized.investment;
@@ -713,6 +954,9 @@ export class InvestmentService {
   }
 
   async refund(investmentId: string, actorUserId: string) {
+    if (this.fundingLifecycle) {
+      return this.fundingLifecycle.refundInvestment(investmentId, actorUserId);
+    }
     if (!this.financialMovements || !this.banking) {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
@@ -802,16 +1046,22 @@ export class InvestmentService {
       .exec();
     if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
     if (
-      ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUNDED'].includes(
+      ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUND_PENDING', 'REFUND_RECONCILIATION', 'REFUNDED'].includes(
         investment.status,
       )
     ) {
       return investment;
     }
     if (
+      !['PENDING', 'FAILED'].includes(investment.status) ||
       !investment.fundingIdempotencyKey ||
       !investment.sourceSavingsAccountId
     ) {
+      throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
+    }
+    const loan = await this.loans.findOne({ id: investment.loanId }).exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (!['FUNDING', 'FUNDED'].includes(loan.status)) {
       throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
     }
     if (investment.status === 'FAILED') {
@@ -820,19 +1070,29 @@ export class InvestmentService {
         investment.sourceSavingsAccountId,
       );
     }
-    const loan = await this.loans.findOne({ id: investment.loanId }).exec();
-    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    const directFunding = investment.fundingPath === DIRECT_SINGLE_INVESTOR;
+    const borrowerAccountId = directFunding
+      ? await this.borrowerSavingsAccountId(loan)
+      : null;
+    if (directFunding && !borrowerAccountId) {
+      throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
+    }
+    const fundingMovementKey = directFunding
+      ? directPayoutMovementKey(loan.id)
+      : investment.fundingIdempotencyKey;
     await this.financialMovements.createPending({
       amount: decimalToSafeNumber(investment.amount),
       currency: loan.currency ?? 'VND',
       fromSavingsAccountId: investment.sourceSavingsAccountId,
       fromUserId: investment.investorId,
-      idempotencyKey: investment.fundingIdempotencyKey,
+      idempotencyKey: fundingMovementKey,
       investmentId: investment.id,
       loanId: loan.id,
-      toSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
-      toUserId: null,
-      type: 'INVESTMENT_FUNDING',
+      toSavingsAccountId: directFunding
+        ? borrowerAccountId!
+        : this.fineract.getSettlementSavingsAccountId(),
+      toUserId: directFunding ? loan.borrowerId : null,
+      type: directFunding ? 'BORROWER_DISBURSEMENT' : 'INVESTMENT_FUNDING',
     });
     try {
       const finalized = await this.completeFunding(
@@ -891,15 +1151,25 @@ export class InvestmentService {
     investorId: string,
     idempotencyKey: string,
     amount: number,
+    smartOtpVerificationReference?: string,
   ) {
-    const transfer = await this.financialMovements!.execute(idempotencyKey);
-    if (!transfer.completed) {
-      throw new AppException(
-        ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
-      );
+    const investment = await this.findByFundingIdempotencyKey(idempotencyKey);
+    if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
+    if (investment.fundingPath !== DIRECT_SINGLE_INVESTOR) {
+      const transfer = await this.financialMovements!.execute(idempotencyKey);
+      if (!transfer.completed) {
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
     }
     try {
-      return await this.finalizeFunding(investorId, idempotencyKey, amount);
+      return await this.finalizeFunding(
+        investorId,
+        idempotencyKey,
+        amount,
+        smartOtpVerificationReference,
+      );
     } catch (error: unknown) {
       // The external transfer is already completed. Do not mark the
       // investment failed or release its reservation; reconciliation/retry
@@ -972,7 +1242,7 @@ export class InvestmentService {
             },
             $inc: { fundedOrchestrationRetryCount: 1 },
           },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
       if (!claimed) return;
@@ -1003,18 +1273,34 @@ export class InvestmentService {
           finalized.loanId,
           actorUserId,
         );
+        const disbursementFailed = [
+          'FAILED',
+          'RECONCILIATION_REQUIRED',
+        ].includes(orchestrated.disbursementStatus ?? '');
         await this.loans
           .updateOne(
             { id: finalized.loanId },
             {
               $set: {
                 fundedOrchestrationStatus:
-                  orchestrated.status === 'ACTIVE' ? 'COMPLETED' : 'PENDING',
+                  orchestrated.status === 'ACTIVE'
+                    ? 'COMPLETED'
+                    : disbursementFailed
+                      ? 'FAILED'
+                      : 'PENDING',
                 fundedOrchestrationStep:
                   orchestrated.status === 'ACTIVE'
                     ? 'ACTIVE'
-                    : 'AWAITING_DISBURSEMENT_APPROVAL',
-                fundedOrchestrationFailureCode: null,
+                    : disbursementFailed
+                      ? 'FAILED'
+                      : ['PENDING', 'PROCESSING'].includes(
+                          orchestrated.disbursementStatus ?? '',
+                        )
+                        ? 'DISBURSING'
+                        : 'WAITING_FOR_GUARDS',
+                fundedOrchestrationFailureCode: disbursementFailed
+                  ? orchestrated.disbursementFailureCode ?? null
+                  : null,
               },
             },
           )
@@ -1076,7 +1362,7 @@ export class InvestmentService {
         throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED);
       }
       const updatedLoan = await this.loans.findOneAndUpdate(
-        this.buildFundingConcurrencyFilter(loan),
+        this.buildFundingConcurrencyFilter(loan, new Date()),
         {
           $set: {
             reservedFundingAmount: scaledIntegerToDecimal(
@@ -1099,6 +1385,7 @@ export class InvestmentService {
     investorId: string,
     idempotencyKey: string,
     amountValue: number,
+    smartOtpVerificationReference?: string,
   ) {
     return this.transactions.runInTransaction(async (session) => {
       const investment = await this.investments
@@ -1156,6 +1443,7 @@ export class InvestmentService {
           loan,
           offer,
           session,
+          smartOtpVerificationReference,
         );
       }
       const fundedMinor = decimalToScaledInteger(loan.fundedAmount);
@@ -1288,6 +1576,11 @@ export class InvestmentService {
     loan: Loan,
     offer: Contract,
     session: any,
+    smartOtpVerificationReference?: string,
+    signature?: {
+      signatureHash: string;
+      signatureObjectKey: string;
+    } | null,
   ): Promise<InvestorAcceptance> {
     const acceptedAt = new Date();
     const acceptanceId = generateCanonicalId('accept');
@@ -1299,6 +1592,7 @@ export class InvestmentService {
             investment,
             offer,
             acceptedAt,
+            signature?.signatureHash,
           ),
           acceptedAt,
           amount: investment.amount,
@@ -1309,12 +1603,21 @@ export class InvestmentService {
           loanOfferHash: offer.documentHash,
           loanOfferId: offer.id,
           loanOfferVersion: offer.version,
-          verificationMethod: 'SMART_OTP',
-          // This is an opaque evidence reference, never the OTP itself.
-          verificationReference: `smart-otp:${investment.id}`,
+          verificationMethod: investment.authorizationMethod ?? 'SMART_OTP',
+              // Opaque evidence reference only; raw credentials are never persisted.
+          verificationReference:
+            investment.authorizationMethod === 'AUTO_INVEST_MANDATE'
+              ? `auto-invest-mandate:${investment.mandateId}`
+              : smartOtpVerificationReference
+              ? `smart-otp:${smartOtpVerificationReference}`
+              : `smart-otp:${investment.id}`,
+          signatureMethod: 'HANDWRITTEN',
+          signatureHash: signature?.signatureHash ?? null,
+          signatureObjectKey: signature?.signatureObjectKey ?? null,
+          signedAt: acceptedAt,
         },
       },
-      { new: true, upsert: true, session, setDefaultsOnInsert: true },
+      { returnDocument: 'after', upsert: true, session, setDefaultsOnInsert: true },
     ).exec();
     if (!acceptance) throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     if (
@@ -1324,9 +1627,14 @@ export class InvestmentService {
       acceptance.loanOfferVersion !== offer.version ||
       acceptance.loanOfferHash !== offer.documentHash ||
       acceptance.amount.toString() !== investment.amount.toString() ||
-      acceptance.verificationMethod !== 'SMART_OTP' ||
+      acceptance.verificationMethod !== (investment.authorizationMethod ?? 'SMART_OTP') ||
       acceptance.acceptanceHash !==
-        this.investorAcceptanceHash(investment, offer, acceptance.acceptedAt)
+        this.investorAcceptanceHash(
+          investment,
+          offer,
+          acceptance.acceptedAt,
+          acceptance.signatureHash ?? undefined,
+        )
     ) {
       throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
@@ -1337,6 +1645,7 @@ export class InvestmentService {
     investment: Investment,
     offer: Contract,
     acceptedAt: Date,
+    signatureHash?: string,
   ): string {
     return createHash('sha256')
       .update(
@@ -1349,18 +1658,24 @@ export class InvestmentService {
           loanOfferVersion: offer.version,
           investmentId: investment.id,
           acceptedAt: acceptedAt.toISOString(),
+          ...(signatureHash ? { signatureHash } : {}),
         }),
       )
       .digest('hex');
   }
 
-  private buildFundingConcurrencyFilter(loan: Loan): Record<string, unknown> {
+  private buildFundingConcurrencyFilter(loan: Loan, reserveBefore?: Date): Record<string, unknown> {
     const reservedFundingAmount = loan.reservedFundingAmount || toDecimal128(0);
     const filter: Record<string, unknown> = {
       id: loan.id,
       fundedAmount: loan.fundedAmount,
       status: 'FUNDING',
     };
+
+    if (reserveBefore) {
+      if (!loan.fundingExpiresAt) return { ...filter, fundingExpiresAt: { $gt: reserveBefore } };
+      filter.fundingExpiresAt = { $gt: reserveBefore };
+    }
 
     if (decimalToScaledInteger(reservedFundingAmount) === 0n) {
       filter.$or = [

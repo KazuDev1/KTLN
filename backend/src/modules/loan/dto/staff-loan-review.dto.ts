@@ -1,3 +1,4 @@
+import { P2P_CREDIT_RATINGS } from '@modules/credit-score/policies/credit-score.policy';
 import { Type, Transform } from 'class-transformer';
 import {
   IsIn,
@@ -13,6 +14,7 @@ import {
 import type { AiInputDiagnostic } from '../loan-ai-input';
 
 export const STAFF_LOAN_REVIEW_STATUSES = [
+  'PENDING_SIGNATURE',
   'SUBMITTED',
   'FUNDING',
   'FUNDED',
@@ -55,6 +57,28 @@ export class StaffLoanReviewQueryDto {
   @IsOptional()
   status?: (typeof STAFF_LOAN_REVIEW_STATUSES)[number];
 
+  @IsIn([
+    'OVERDUE',
+    'DELINQUENT',
+    'SERIOUS_DELINQUENT',
+    'CRITICAL',
+    'DEFAULTED',
+  ])
+  @IsOptional()
+  repaymentStatus?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  reviewReadyOnly?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  overdueOnly?: string;
+
+  @IsIn(['3'])
+  @IsOptional()
+  fundingDeadlineDays?: string;
+
   @IsIn(STAFF_LOAN_REVIEW_SCOPES)
   @IsOptional()
   reviewScope?: (typeof STAFF_LOAN_REVIEW_SCOPES)[number];
@@ -68,7 +92,7 @@ export class StaffLoanReviewQueryDto {
   @IsOptional()
   aiRiskLevel?: string;
 
-  @IsIn(['A', 'B', 'C', 'D', 'E'])
+  @IsIn(P2P_CREDIT_RATINGS)
   @IsOptional()
   creditRating?: string;
 
@@ -120,8 +144,11 @@ export interface StaffLoanReviewListItem {
   termMonths: number;
   purpose: string;
   loanProductId: number;
+  repaymentType: 'BULLET' | 'INSTALLMENT';
   product: { id: number; name: string | null };
   status: string;
+  cancellationReason: string | null;
+  applicationSignatureStatus: 'PENDING' | 'SIGNED';
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
   aiProbabilityOfDefault: number | null;
@@ -149,6 +176,14 @@ export interface StaffLoanDisbursementSummary {
     | 'FAILED'
     | 'RECONCILIATION_REQUIRED'
     | null;
+  operationalStatus:
+    | 'FUNDING'
+    | 'FUNDED'
+    | 'FINALIZING_AGREEMENT'
+    | 'DISBURSING'
+    | 'DISBURSEMENT_FAILED'
+    | 'RECONCILIATION_REQUIRED'
+    | 'ACTIVE';
   amount: number;
   thresholdSnapshot: number | null;
   policyVersion: string | null;
@@ -171,6 +206,9 @@ export interface StaffLoanDisbursementSummary {
     finalAgreementFinalized: boolean;
     borrowerSignatureExists: boolean;
     investorAcceptancesComplete: boolean;
+    committedInvestmentAmount: number;
+    custodyAmount: number;
+    custodyBackingValid: boolean;
     settlementBackingValid: boolean;
     borrowerSavingsAccountExists: boolean;
     ready: boolean;
@@ -178,12 +216,31 @@ export interface StaffLoanDisbursementSummary {
 }
 
 export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
+  funding: Awaited<
+    ReturnType<
+      import('../funding-lifecycle.service').FundingLifecycleService['staffSummary']
+    >
+  > | null;
+  servicing: {
+    source: string;
+    repaymentStatus: string | null;
+    overdueDays: number | null;
+    overdueTier: string | null;
+    defaultedAt: Date | null;
+    overduePrincipal: number | null;
+    unpaidDueInterest: number | null;
+    penaltyOutstanding: number | null;
+    stopNormalInterestAtDefault: boolean | null;
+    stopPenaltyAtDefault: boolean | null;
+  };
+  capacity: import('../borrowing-capacity.service').BorrowingCapacity | null;
   disbursement: StaffLoanDisbursementSummary;
   acceptedTerms: {
     principal: number;
     currency: string | null;
     termMonths: number;
-    annualInterestRate: number;
+    repaymentType: 'BULLET' | 'INSTALLMENT';
+    annualInterestRate: number | null;
     interestRatePerPeriod: number | null;
     repaymentEvery: number | null;
     repaymentFrequencyType: string | null;
@@ -193,7 +250,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     expectedNumberOfRepayments: number | null;
     expectedDisbursementDate: Date | null;
     purpose: string;
-    platformFee: number;
+    platformFee: number | null;
   };
   actualDisbursementDate: Date | null;
   creditProfile: {
@@ -245,6 +302,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     scoredAt: Date | null;
     scoringStatus: string | null;
     scoringFailureCode: string | null;
+    scoringFailureCategory: string | null;
     missingInputs: AiInputDiagnostic[];
     predictedStatus: 0 | 1 | null;
   };
@@ -253,7 +311,7 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
     fingerprint: string | null;
     totalPrincipal: number | null;
     totalInterest: number | null;
-    platformFee: number;
+    platformFee: number | null;
     totalFees: number | null;
     totalCost: number | null;
     totalRepayment: number | null;
@@ -265,6 +323,57 @@ export interface StaffLoanReviewDetail extends StaffLoanReviewListItem {
       total: number;
     }>;
   } | null;
+  repaymentSummary: {
+    source: 'FINERACT' | 'UNAVAILABLE';
+    repaymentType: 'BULLET' | 'INSTALLMENT';
+    totalPrincipal: number;
+    totalInterest: number | null;
+    totalRepayment: number | null;
+    totalPaid: number;
+    principalPaid: number;
+    interestPaid: number;
+    remainingPrincipal: number;
+    remainingTotal: number | null;
+    nextInstallment: {
+      installmentNumber: number;
+      dueDate: string | null;
+      principalDue: number;
+      interestDue: number;
+      totalDue: number;
+    } | null;
+    installments: Array<{
+      installmentNumber: number;
+      dueDate: string | null;
+      principalDue: number;
+      interestDue: number;
+      totalDue: number;
+      totalPaid: number;
+      remainingTotal: number;
+      status: string;
+      displayStatus?: string;
+      feesDue?: number | null;
+      penaltyDue?: number | null;
+    }>;
+    history: Array<{
+      id: string;
+      installmentNumber: number | null;
+      amount: number;
+      principalAmount: number;
+      interestAmount: number;
+      status: string;
+      allocationStatus: string | null;
+      completedAt: Date | null;
+    }>;
+    distributions: Array<{
+      id: string;
+      investmentId: string | null;
+      amount: number;
+      principalAmount: number;
+      interestAmount: number;
+      status: string;
+      completedAt: Date | null;
+    }>;
+  };
   decision: {
     approvedBy: string | null;
     approvedByName: string | null;

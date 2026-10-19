@@ -144,7 +144,7 @@ export function FirebaseOtpScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [successScale] = useState(() => new Animated.Value(0.8));
-  const timerWidthAnim = useRef(new Animated.Value(1)).current;
+  const [timerWidthAnim] = useState(() => new Animated.Value(1));
 
   const purpose = readParam(flow) === 'registration' ? 'registration' : 'login';
   const phoneNumber = purpose === 'registration' ? registrationPhone : readParam(phone);

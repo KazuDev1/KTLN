@@ -11,7 +11,12 @@ import {
 } from "react";
 import { useTranslations } from "next-intl";
 import { appToast } from "@/lib/toast";
-import type { AuthSession, AuthUser, LoginRequest, Permission } from "@/types/auth";
+import type {
+  AuthSession,
+  AuthUser,
+  LoginRequest,
+  Permission,
+} from "@/types/auth";
 import { canAccessAdminPortal, hasPermission } from "./config/admin-access";
 import { getCurrentUser, loginAdmin, logoutAdmin } from "./services/auth-api";
 import { mapAuthError } from "./services/auth-error-mapper";
@@ -72,7 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const unsubscribe = subscribeAuthSession((nextSession) => {
       if (!cancelled) {
-        setSession(nextSession?.user.actorType === "STAFF" ? nextSession : null);
+        setSession(
+          nextSession?.user.actorType === "STAFF" ? nextSession : null,
+        );
       }
     });
 
@@ -98,8 +105,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } catch (caughtError) {
           const status =
-            typeof caughtError === "object" && caughtError !== null &&
-            "status" in caughtError && typeof caughtError.status === "number"
+            typeof caughtError === "object" &&
+            caughtError !== null &&
+            "status" in caughtError &&
+            typeof caughtError.status === "number"
               ? caughtError.status
               : 0;
 
@@ -123,6 +132,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!session?.accessToken) return;
+    let cancelled = false;
+    let pending = false;
+    const syncPermissions = async () => {
+      if (pending) return;
+      const current = browserTokenStorage.get();
+      if (!current) return;
+      pending = true;
+      try {
+        const profile = await getCurrentUser(current.accessToken);
+        if (
+          !cancelled &&
+          browserTokenStorage.get()?.accessToken === current.accessToken
+        ) {
+          publishAuthSession({ ...current, user: profile });
+        }
+      } catch {
+        /* API authorization still uses fresh permissions on every request. */
+      } finally {
+        pending = false;
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "pera-rbac-updated") void syncPermissions();
+    };
+    const sync = () => {
+      void syncPermissions();
+    };
+    const timer = window.setInterval(sync, 30_000);
+    window.addEventListener("focus", sync);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pera:permissions-changed", sync);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pera:permissions-changed", sync);
+    };
+  }, [session?.accessToken]);
 
   const logout = useCallback(() => {
     clearAuthSession();
@@ -196,7 +247,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       accessToken: session?.accessToken ?? null,
       error,
-      hasPermission: (permission) => hasPermission(session?.user ?? null, permission),
+      hasPermission: (permission) =>
+        hasPermission(session?.user ?? null, permission),
       isAuthenticated: Boolean(session),
       isLoading,
       login,

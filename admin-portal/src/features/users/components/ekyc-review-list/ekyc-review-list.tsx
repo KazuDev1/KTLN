@@ -1,4 +1,5 @@
 "use client";
+import { formatDate } from "@/lib/business-format";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -115,10 +116,10 @@ export function EkycReviewList() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("columns.verificationStatus")}</SelectItem>
-              <SelectItem value="PENDING">PENDING</SelectItem>
-              <SelectItem value="UNDER_REVIEW">UNDER_REVIEW</SelectItem>
-              <SelectItem value="APPROVED">APPROVED</SelectItem>
-              <SelectItem value="REJECTED">REJECTED</SelectItem>
+              <SelectItem value="PENDING">Đang chờ xử lý</SelectItem>
+              <SelectItem value="UNDER_REVIEW">Đang xem xét</SelectItem>
+              <SelectItem value="APPROVED">Đã phê duyệt</SelectItem>
+              <SelectItem value="REJECTED">Đã từ chối</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -191,7 +192,7 @@ export function EkycReviewList() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {row.submittedAt ? new Date(row.submittedAt).toLocaleString() : "—"}
+                      {row.submittedAt ? formatDate(row.submittedAt) : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button asChild size="sm" variant="outline">

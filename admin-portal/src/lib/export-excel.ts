@@ -1,3 +1,4 @@
+import { displayText } from "./display-labels";
 import * as XLSX from "xlsx";
 
 export type ExcelRow = (string | number | null | undefined)[];
@@ -8,7 +9,7 @@ function toCell(value: string | number | null | undefined) {
 
 export function exportToExcel(filename: string, headers: string[], rows: ExcelRow[]) {
   if (!rows.length) return;
-  const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows.map((row) => row.map(toCell))]);
+  const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows.map((row) => row.map((value) => typeof value === "string" ? displayText(value) : toCell(value)))]);
   sheet["!cols"] = headers.map((header, index) => ({
     wch: Math.min(
       42,
@@ -19,7 +20,7 @@ export function exportToExcel(filename: string, headers: string[], rows: ExcelRo
     ),
   }));
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, sheet, "Data");
+  XLSX.utils.book_append_sheet(workbook, sheet, "Dữ liệu");
   XLSX.writeFile(workbook, filename.endsWith(".xlsx") ? filename : `${filename}.xlsx`);
 }
 

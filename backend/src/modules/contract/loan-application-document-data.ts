@@ -35,7 +35,10 @@ export type LoanApplicationDocumentData = {
     installmentCount: number;
   };
   repaymentSummary: {
+    earlySettlementPolicy?: import('@modules/loan/early-settlement.policy').EarlySettlementPolicy | null;
     principal: number;
+    grossPrincipal?: number;
+    netDisbursementAmount?: number;
     totalInterest: number;
     platformFee: number;
     totalFees: number;
@@ -58,6 +61,8 @@ export type LoanApplicationDocumentData = {
   signature: {
     status: 'PENDING' | 'ACTIVE';
     method: 'HANDWRITTEN' | 'SMART_CA' | null;
+    /** Resolved only at render time from private object storage. */
+    signatureImage?: Buffer | null;
     signer: string | null;
     signedAt: string | null;
     transactionReference: string | null;
@@ -78,6 +83,7 @@ export type LoanApplicationDocumentData = {
     };
     lenders: Array<{
       acceptanceId: string;
+      investmentId: string;
       investorId: string;
       displayName: string;
       amount: number;
@@ -85,6 +91,8 @@ export type LoanApplicationDocumentData = {
       acceptedAt: string;
       verificationMethod: string;
       verificationReference: string | null;
+      signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
+      signatureImage?: Buffer | null;
     }>;
   };
   integrity: {
@@ -139,6 +147,7 @@ export function buildLoanApplicationDocumentData(
     signature: {
       status: 'PENDING',
       method: null,
+      signatureImage: null,
       signer: null,
       signedAt: null,
       transactionReference: null,

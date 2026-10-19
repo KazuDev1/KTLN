@@ -38,6 +38,7 @@ export interface CreateFineractClientInput {
   externalId: string;
   fullName: string;
   phoneNumber: string;
+  submittedOnDate?: string;
 }
 
 export interface FineractClient {
@@ -158,6 +159,7 @@ export interface FineractCharge {
   currencyCode?: string;
   active?: boolean;
   penalty?: boolean;
+  chargeAppliesTo?: string;
   chargeTimeType?: string;
   chargeCalculationType?: string;
 }
@@ -196,6 +198,19 @@ export interface FineractLoanTransaction {
   transactionDate?: number[] | string;
 }
 
+export interface FineractLoanCharge {
+  id: string;
+  chargeId: string;
+  externalId?: string;
+  amount: number;
+  amountPaid: number;
+  amountOutstanding: number;
+  dueDate?: number[] | string;
+  penalty: boolean;
+  /** Repayment period reported/verified by the provider after posting. */
+  installmentNumber?: number;
+}
+
 export interface FineractLoanSchedule {
   totalPrincipalExpected?: number;
   totalInterestCharged?: number;
@@ -207,7 +222,7 @@ export interface FineractLoanSchedule {
 
 export interface FineractClientApi {
   calculateLoanSchedule(input: any): Promise<FineractLoanSchedule>;
-  activateClient(clientId: string): Promise<FineractClient>;
+  activateClient(clientId: string, activationDate?: string): Promise<FineractClient>;
   createSavingsAccount(input: {
     clientId: string;
     productId: string;
@@ -241,9 +256,13 @@ export interface FineractClientApi {
     clientId: string,
     productId: string,
   ): Promise<FineractSavingsAccount | null>;
-  listSavingsProducts(): Promise<FineractSavingsProduct[]>;
+  listSavingsProducts(options?: {
+    signal?: AbortSignal;
+  }): Promise<FineractSavingsProduct[]>;
   listSavingsAccounts(): Promise<FineractSavingsAccount[]>;
-  listLoanProducts(): Promise<FineractLoanProduct[]>;
+  listLoanProducts(options?: {
+    signal?: AbortSignal;
+  }): Promise<FineractLoanProduct[]>;
   listCharges(): Promise<FineractCharge[]>;
   createLoan(
     input: any,
@@ -254,16 +273,33 @@ export interface FineractClientApi {
     status: any;
     principal?: number;
     timeline?: any;
-    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    summary?: {
+      principalOutstanding?: number;
+      interestOutstanding?: number;
+      feeChargesOutstanding?: number;
+      penaltyChargesOutstanding?: number;
+      totalOutstanding?: number;
+      daysInArrears?: number;
+    };
     repaymentSchedule?: FineractLoanSchedule;
   } | null>;
-  getLoan(loanId: string): Promise<{
+  getLoan(
+    loanId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{
     id: number;
     accountNo: string;
     status: any;
     principal?: number;
     timeline?: any;
-    summary?: { principalOutstanding?: number; daysInArrears?: number };
+    summary?: {
+      principalOutstanding?: number;
+      interestOutstanding?: number;
+      feeChargesOutstanding?: number;
+      penaltyChargesOutstanding?: number;
+      totalOutstanding?: number;
+      daysInArrears?: number;
+    };
     repaymentSchedule?: FineractLoanSchedule;
   } | null>;
   approveLoan(
@@ -290,7 +326,26 @@ export interface FineractClientApi {
       externalId?: string;
     },
   ): Promise<any>;
+  getLoanForeclosureTemplate(
+    loanId: string,
+    input: { transactionDate: string },
+  ): Promise<any>;
+  forecloseLoan(
+    loanId: string,
+    input: { transactionDate: string; externalId?: string },
+  ): Promise<any>;
   listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]>;
+  listLoanCharges(loanId: string): Promise<FineractLoanCharge[]>;
+  createLoanCharge(
+    loanId: string,
+    input: {
+      chargeId: string;
+      amount: number;
+      dueDate: string;
+      externalId: string;
+      expectedInstallmentNumber?: number;
+    },
+  ): Promise<FineractLoanCharge>;
 }
 
 export interface ExtractedEkycData {
@@ -371,6 +426,21 @@ export interface SmartCaSigningTransactionResult {
 export interface SmartCaSigningProvider {
   readonly environment: SmartCaEnvironment;
   readonly name: SmartCaProviderName;
+  checkCertificate?(
+    userId: string,
+    requestId: string,
+  ): Promise<{
+    provider: SmartCaProviderName;
+    environment: SmartCaEnvironment;
+    available: boolean;
+    certificates: {
+      serialNumber: string;
+      validFrom: string | null;
+      validTo: string | null;
+    }[];
+    signingReadiness: string;
+    blocker: string;
+  }>;
   cancelSigningTransaction?(
     providerTransactionId: string,
   ): Promise<SmartCaSigningTransactionResult>;

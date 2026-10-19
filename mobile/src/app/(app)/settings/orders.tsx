@@ -1,5 +1,5 @@
 import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
-import { OrderMatchingScreen } from '@/features/investor/components/order-matching-screen';
+import { OrderMatchingScreen } from '@/features/investor/order-matching-screen';
 
 export default function SettingsOrdersRoute() {
   return (

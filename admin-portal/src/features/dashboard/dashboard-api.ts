@@ -22,6 +22,8 @@ export interface DashboardAttention {
 }
 
 export interface DashboardSummary {
+  lifecycle: Record<string, number>;
+  defaultedLoans: number;
   totalBorrowers: number;
   totalInvestors: number;
   pendingReviewLoans: number;
@@ -32,8 +34,8 @@ export interface DashboardSummary {
   loanStatusDistribution?: LoanStatusPoint[];
 }
 
-export function getDashboardSummary(token: string): Promise<DashboardSummary> {
-  return apiRequest<DashboardSummary>("/api/v1/staff/dashboard/summary", {
+export function getDashboardSummary(token: string, days: 7 | 30 = 30): Promise<DashboardSummary> {
+  return apiRequest<DashboardSummary>(`/api/v1/staff/dashboard/summary?days=${days}`, {
     accessToken: token,
   });
 }

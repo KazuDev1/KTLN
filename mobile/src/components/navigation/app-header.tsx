@@ -10,6 +10,7 @@ import {
 import { ArrowLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -24,6 +25,10 @@ export interface AppHeaderProps {
   onBack?: () => void;
   /** Optional icon component to display on the right */
   rightIcon?: any;
+  /** Optional icon color to display on the right */
+  rightIconColor?: string;
+  /** Optional icon size to display on the right */
+  rightIconSize?: number;
   /** Callback when right icon is pressed */
   onRightPress?: () => void;
   /** Optional custom right-hand action node */
@@ -41,6 +46,8 @@ export function AppHeader({
   subtitle,
   onBack,
   rightIcon: RightIcon,
+  rightIconColor,
+  rightIconSize,
   onRightPress,
   rightAction,
   isAbsolute = false,
@@ -60,7 +67,6 @@ export function AppHeader({
       style={[
         styles.headerBlur,
         {
-          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(248, 250, 252, 0.82)',
           borderBottomColor: isDark ? '#374151' : '#CBD5E1',
           borderBottomWidth: 1,
           paddingTop: Math.max(insets.top, 8) + 4,
@@ -70,6 +76,19 @@ export function AppHeader({
       ]}
       tint={isDark ? 'dark' : 'light'}
     >
+      {/* Nền màu vàng nhạt nhẹ nhàng */}
+      <LinearGradient
+        colors={
+          isDark
+            ? ['rgba(245, 158, 11, 0.12)', 'rgba(15, 23, 42, 0.85)']
+            : ['rgba(254, 240, 138, 0.35)', 'rgba(255, 251, 235, 0.20)', 'rgba(255, 255, 255, 0.65)']
+        }
+        end={{ x: 1, y: 1 }}
+        pointerEvents="none"
+        start={{ x: 0, y: 0 }}
+        style={StyleSheet.absoluteFill}
+      />
+
       <View style={styles.headerRow}>
         <View style={styles.leftGroup}>
           {onBack ? (
@@ -80,7 +99,9 @@ export function AppHeader({
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3F4F6',
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.85)',
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(217, 119, 6, 0.35)',
+                  borderWidth: 1.2,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}
@@ -96,7 +117,10 @@ export function AppHeader({
               </AppText>
             </View>
 
-            <AppText color="mutedForeground" numberOfLines={1} style={styles.subtitleText}>
+            <AppText
+              numberOfLines={1}
+              style={[styles.subtitleText, { color: isDark ? '#E2E8F0' : '#475569' }]}
+            >
               {subtitle || title || ''}
             </AppText>
           </View>
@@ -111,12 +135,14 @@ export function AppHeader({
             style={({ pressed }) => [
               styles.iconBtn,
               {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3F4F6',
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.85)',
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(217, 119, 6, 0.35)',
+                borderWidth: 1.2,
                 opacity: pressed ? 0.7 : 1,
               },
             ]}
           >
-            <RightIcon color={isDark ? '#9CA3AF' : '#4B5563'} size={16} />
+            <RightIcon color={rightIconColor || theme.foreground} size={rightIconSize ?? 18} />
           </Pressable>
         ) : null}
       </View>
@@ -159,8 +185,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   subtitleText: {
-    fontSize: 10.5,
-    marginTop: 1,
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginTop: 1.5,
   },
   iconBtn: {
     alignItems: 'center',

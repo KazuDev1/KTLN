@@ -37,7 +37,7 @@ export function RegistrationTypeScreen() {
       <View style={[styles.headerContainer, { height: headerHeight }]}>
         <ImageBackground
           resizeMode="cover"
-          source={require('@/assets/images/auth-bg.jpg')}
+          source={require('@/assets/backgrounds/auth-bg.jpg')}
           style={StyleSheet.absoluteFill}
         >
           <LinearGradient

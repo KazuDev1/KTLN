@@ -1,3 +1,5 @@
+import { CreditScoreModule } from '@modules/credit-score/credit-score.module';
+import { LoanModule } from '@modules/loan/loan.module';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '@modules/auth/auth.module';
@@ -15,6 +17,10 @@ import { StaffCustomerDirectoryController } from './staff-customer-directory.con
 import { StaffCustomerDirectoryService } from './staff-customer-directory.service';
 import { StaffDashboardController } from './staff-dashboard.controller';
 import { StaffDashboardService } from './staff-dashboard.service';
+import { StaffAnalyticsController } from './analytics/staff-analytics.controller';
+import { StaffAnalyticsService } from './analytics/staff-analytics.service';
+import { ExpansionController } from './expansion/expansion.controller';
+import { ExpansionService } from './expansion/expansion.service';
 import { StaffFinancialController } from './staff-financial.controller';
 import { StaffStorageController } from './staff-storage.controller';
 import { StaffRolesController } from './staff-roles.controller';
@@ -47,9 +53,18 @@ import {
   SavingsAccount,
   SavingsAccountSchema,
 } from '@modules/fineract/schemas/savings-account.schema';
+import {
+  Payment,
+  PaymentSchema,
+} from '@modules/payment/schemas/payment.schema';
+import { StaffGlobalSearchController } from './staff-global-search.controller';
+import { StaffGlobalSearchService } from './staff-global-search.service';
+import { StaffAuthorizationModule } from '@modules/auth/staff-authorization.module';
 
 @Module({
   controllers: [
+    ExpansionController,
+    StaffAnalyticsController,
     StaffAuthController,
     StaffUserController,
     StaffCustomerDirectoryController,
@@ -57,9 +72,13 @@ import {
     StaffFinancialController,
     StaffStorageController,
     StaffRolesController,
+    StaffGlobalSearchController,
   ],
   exports: [StaffAuthService, StaffUserService, StaffRolesService],
   imports: [
+    StaffAuthorizationModule,
+    CreditScoreModule,
+    LoanModule,
     AuthModule,
     DatabaseModule,
     FineractModule,
@@ -75,14 +94,18 @@ import {
       { name: Investment.name, schema: InvestmentSchema },
       { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
       { name: SavingsAccount.name, schema: SavingsAccountSchema },
+      { name: Payment.name, schema: PaymentSchema },
     ]),
   ],
   providers: [
+    ExpansionService,
+    StaffAnalyticsService,
     StaffRolesService,
     StaffAuthService,
     StaffUserService,
     StaffCustomerDirectoryService,
     StaffDashboardService,
+    StaffGlobalSearchService,
   ],
 })
 export class StaffModule {}

@@ -137,6 +137,9 @@ export class Contract extends PublicDocument {
     signedAt: Date;
     verificationMethod: string | null;
     verificationReference: string | null;
+    signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
+    signatureHash?: string | null;
+    signatureObjectKey?: string | null;
   } | null;
 
   /** Acceptance ids are immutable membership of the final lender snapshot. */
@@ -155,6 +158,9 @@ export class Contract extends PublicDocument {
     acceptedAt: Date;
     verificationMethod: string;
     verificationReference: string | null;
+    signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
+    signatureHash?: string | null;
+    signatureObjectKey?: string | null;
   }>;
 
   @Prop({ default: null, type: Date })

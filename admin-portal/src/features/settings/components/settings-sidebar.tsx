@@ -20,6 +20,10 @@ import {
   Info,
   AlertTriangle,
   Search,
+  CalendarClock,
+  SlidersHorizontal,
+  Percent,
+  Timer,
 } from "lucide-react";
 
 export type SectionId =
@@ -36,7 +40,12 @@ export type SectionId =
   | "storage"
   | "system"
   | "about"
-  | "dangerZone";
+  | "dangerZone"
+  | "overdue"
+  | "creditScoreLimits"
+  | "earlySettlement"
+  | "platformFee"
+  | "funding";
 
 interface NavigationItem {
   id: SectionId;
@@ -57,6 +66,7 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
 
   const navigationItems = useMemo<NavigationItem[]>(
     () => [
+      { id: "earlySettlement", titleKey: "navigation.earlySettlement", icon: Percent, keywords: ["early", "settlement", "payoff"] },
       {
         id: "general",
         titleKey: "navigation.general",
@@ -80,6 +90,30 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
         titleKey: "navigation.notifications",
         icon: Bell,
         keywords: ["notifications", "email", "sms", "push", "webhook", "events", "alert", "error", "thông báo", "loan", "ekyc"],
+      },
+      {
+        id: "overdue",
+        titleKey: "navigation.overdue",
+        icon: CalendarClock,
+        keywords: ["overdue", "penalty", "credit score", "defaulted", "quá hạn", "phí phạt"],
+      },
+      {
+        id: "creditScoreLimits",
+        titleKey: "navigation.creditScoreLimits",
+        icon: SlidersHorizontal,
+        keywords: ["credit score", "loan limit", "total exposure", "max concurrent loans", "hạn mức vay", "điểm tín dụng"],
+      },
+      {
+        id: "platformFee",
+        titleKey: "navigation.platformFee",
+        icon: Percent,
+        keywords: ["platform fee", "service fee", "loan fee tiers", "phí nền tảng", "biểu phí"],
+      },
+      {
+        id: "funding",
+        titleKey: "navigation.funding",
+        icon: Timer,
+        keywords: ["funding deadline", "funding duration", "loan expiry", "gọi vốn", "thời hạn gọi vốn"],
       },
       {
         id: "appearance",
@@ -166,7 +200,7 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
           className="pl-9 text-xs"
         />
       </div>
-      <nav className="flex flex-col gap-0.5" aria-label="Settings navigation">
+      <nav className="flex flex-col gap-0.5" aria-label="Điều hướng cài đặt">
         {filteredItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeSection === item.id;
@@ -195,7 +229,7 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
         })}
         {filteredItems.length === 0 && (
           <p className="text-center text-xs text-muted-foreground py-4">
-            No settings found
+            Không tìm thấy cài đặt
           </p>
         )}
       </nav>

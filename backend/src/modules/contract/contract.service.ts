@@ -13,6 +13,7 @@ import {
 import { ObjectStorageService } from '@integrations/object-storage.service';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
+import type { TransactionClient } from '@infra/database/transaction/transaction-manager.service';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
 import { LoanService } from '@modules/loan/loan.service';
@@ -62,10 +63,17 @@ type ApplicationContractResponse = {
 
 type ContractTerms = {
   amount: number;
+  grossPrincipal: number;
+  netDisbursementAmount: number;
   annualInterestRate: number;
   currency: string;
   expectedDisbursementDate: string | null;
   platformFee: number;
+  platformFeeSnapshot: Record<string, unknown>;
+  earlySettlementPolicy?: import('@modules/loan/early-settlement.policy').EarlySettlementPolicy | null;
+  platformFeeBreakdown: Record<string, unknown>;
+  totalFees: number;
+  totalCost: number;
   previewFingerprint: string;
   purpose: string;
   repaymentSchedule: Array<{
@@ -243,7 +251,7 @@ export class ContractService {
             { $group: { _id: '$status', count: { $sum: 1 } } },
           ])
           .exec(),
-        this.contracts.countDocuments({ ...match, status: 'ACTIVE' }).exec(),
+        this.contracts.countDocuments({ ...match, signedAt: { $ne: null } }).exec(),
       ]);
 
     const total = totalDocuments ?? 0;
@@ -371,7 +379,7 @@ export class ContractService {
     loanId: string,
   ): Promise<ApplicationContractResponse> {
     const { identity, loan, terms, documentContext } =
-      await this.loadDraftApplicationContext(userId, loanId);
+      await this.loadApplicationContext(userId, loanId);
     const materialHash = stableHash({
       identity,
       loanId: loan.id,
@@ -398,7 +406,26 @@ export class ContractService {
       ((latest.materialHash === materialHash && latest.status !== 'ACTIVE') ||
         latestHasValidSignature)
     ) {
-      await this.projectApplicationContract(loan, latest);
+      if (latestHasValidSignature) {
+        const projection = await this.transactions.runInTransaction(
+          async (session) => {
+            await this.projectApplicationContract(loan, latest, session);
+            return this.loanService.commitApplicationSubmissionAfterSignature(
+              userId,
+              loan.id,
+              latest,
+              session,
+            );
+          },
+        );
+        await this.loanService.finalizeApplicationSubmissionAfterSignature(
+          loan.id,
+          userId,
+          projection.transitioned,
+        );
+      } else {
+        await this.projectApplicationContract(loan, latest);
+      }
       return this.toApplicationResponse(latest);
     }
 
@@ -487,7 +514,7 @@ export class ContractService {
       // signed representation from the persisted evidence so the viewer can
       // never label an unsigned cached PDF as signed.
       const signedPdf = renderLoanApplicationContractPdf(
-        this.buildApplicationSignedDocumentData(contract),
+        await this.buildApplicationSignedDocumentData(contract),
       );
       return {
         body: signedPdf,
@@ -519,7 +546,7 @@ export class ContractService {
     contractId: string,
   ) {
     const loan = await this.findOwnedLoan(userId, loanId);
-    if (!['DRAFT', 'SUBMITTED'].includes(loan.status))
+    if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     if (loan.currentApplicationContractId !== contractId) {
       throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
@@ -593,6 +620,28 @@ export class ContractService {
     return this.toSmartCaTransactionResponse(transaction);
   }
 
+  async checkSmartCaCertificate(
+    userId: string,
+    loanId: string,
+    citizenId: string,
+  ) {
+    await this.findOwnedLoan(userId, loanId);
+    const profile = await this.ekycProfiles
+      .findOne({ userId, status: 'APPROVED' })
+      .select('+citizenIdHash')
+      .exec();
+    if (
+      !profile?.citizenIdHash ||
+      createHash('sha256').update(citizenId).digest('hex') !== profile.citizenIdHash
+    ) {
+      throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
+    }
+    if (!this.smartCaProvider.checkCertificate) {
+      throw new AppException(ErrorCode.SMART_CA_PROVIDER_UNAVAILABLE);
+    }
+    return this.smartCaProvider.checkCertificate(citizenId, randomUUID());
+  }
+
   async getSmartCaSigningTransaction(
     userId: string,
     loanId: string,
@@ -624,7 +673,7 @@ export class ContractService {
       throw new AppException(ErrorCode.SMART_CA_PROVIDER_UNAVAILABLE);
     }
     const loan = await this.findOwnedLoan(userId, loanId);
-    if (!['DRAFT', 'SUBMITTED'].includes(loan.status))
+    if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     const contract = await this.findCurrentApplicationContract(loan);
     const transaction = await this.findOwnedSmartCaTransaction(
@@ -635,60 +684,32 @@ export class ContractService {
     this.assertSmartCaContractBinding(transaction, loan, contract);
     await this.expireSmartCaTransaction(transaction);
     if (transaction.status === 'SIGNED') {
-      // A provider callback may have committed the transaction before the
-      // contract update completed. Reconcile that durable provider result on
-      // retry instead of returning a permanently unsigned offer.
-      if (contract.status !== 'ACTIVE') {
-        const signedAt = transaction.signedAt ?? new Date();
-        const reconciled = await this.contracts
-          .findOneAndUpdate(
-            {
-              id: contract.id,
-              loanId: loan.id,
-              scope: 'APPLICATION',
-              status: 'PENDING',
-              userId,
-              documentHash: transaction.contractHash,
-              version: transaction.contractVersion,
-            },
-            {
-              $set: {
-                signatureMethod: 'SMART_CA',
-                signedContractHash: transaction.contractHash,
-                signedContractVersion: transaction.contractVersion,
-                signedAt,
-                signedByUserId: userId,
-                smartCaCertificateStatus: transaction.certificateStatus,
-                smartCaProviderTransactionId: transaction.providerTransactionId,
-                smartCaTransactionId: transaction.id,
-                status: 'ACTIVE',
-              },
-            },
-            { new: true },
-          )
-          .exec();
-        if (reconciled) {
-          await this.projectApplicationContract(loan, reconciled);
-          await this.auditLogs.create({
-            action: 'LOAN_APPLICATION_SMART_CA_RECONCILED',
-            actorUserId: userId,
-            result: 'SUCCESS',
-            targetId: reconciled.id,
-            targetType: 'CONTRACT',
-            correlationId: loan.id,
-            metadata: {
-              contractHash: reconciled.documentHash,
-              providerTransactionId: transaction.providerTransactionId,
-              version: reconciled.version,
-            },
-          });
-        } else {
-          const refreshed = await this.findCurrentApplicationContract(loan);
-          if (refreshed.status !== 'ACTIVE') {
-            throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
-          }
-        }
-      }
+      const committed = await this.persistSmartCaSignature(
+        userId,
+        loan,
+        contract,
+        transaction,
+      );
+      await this.auditLogs.create({
+        action: committed.activated
+          ? 'LOAN_APPLICATION_SMART_CA_RECONCILED'
+          : 'LOAN_APPLICATION_SMART_CA_PROJECTION_RECONCILED',
+        actorUserId: userId,
+        result: 'SUCCESS',
+        targetId: committed.signed.id,
+        targetType: 'CONTRACT',
+        correlationId: loan.id,
+        metadata: {
+          contractHash: committed.signed.documentHash,
+          providerTransactionId: transaction.providerTransactionId,
+          version: committed.signed.version,
+        },
+      });
+      await this.loanService.finalizeApplicationSubmissionAfterSignature(
+        loan.id,
+        userId,
+        committed.transitioned,
+      );
       return this.toSmartCaTransactionResponse(transaction);
     }
     if (transaction.status === 'EXPIRED')
@@ -745,59 +766,70 @@ export class ContractService {
       )
       .exec();
 
-    const signed = await this.contracts
-      .findOneAndUpdate(
-        {
-          id: contract.id,
-          loanId: loan.id,
-          scope: 'APPLICATION',
-          status: 'PENDING',
-          userId,
-          documentHash: transaction.contractHash,
-          version: transaction.contractVersion,
-        },
-        {
-          $set: {
-            signatureMethod: 'SMART_CA',
-            signedContractHash: contract.documentHash,
-            signedContractVersion: contract.version,
-            signedAt: transaction.signedAt,
-            signedByUserId: userId,
-            smartCaCertificateStatus: transaction.certificateStatus,
-            smartCaProviderTransactionId: transaction.providerTransactionId,
-            smartCaTransactionId: transaction.id,
-            status: 'ACTIVE',
-          },
-        },
-        { new: true },
-      )
-      .exec();
-    if (!signed) {
-      const refreshed = await this.findCurrentApplicationContract(loan);
-      if (refreshed.status === 'ACTIVE')
-        return this.toSmartCaTransactionResponse(transaction);
-      throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
-    }
-    await this.projectApplicationContract(loan, signed);
+    const committed = await this.persistSmartCaSignature(
+      userId,
+      loan,
+      contract,
+      transaction,
+    );
     await this.auditLogs.create({
       action: 'LOAN_APPLICATION_SMART_CA_SIGNED',
       actorUserId: userId,
       result: 'SUCCESS',
-      targetId: signed.id,
+      targetId: committed.signed.id,
       targetType: 'CONTRACT',
       correlationId: loan.id,
       metadata: {
         providerTransactionId: transaction.providerTransactionId,
-        contractHash: signed.documentHash,
-        version: signed.version,
+        contractHash: committed.signed.documentHash,
+        version: committed.signed.version,
       },
     });
+    await this.loanService.finalizeApplicationSubmissionAfterSignature(
+      loan.id,
+      userId,
+      committed.transitioned,
+    );
     return this.toSmartCaTransactionResponse(transaction);
   }
 
   async getLoanApplicationReview(userId: string, loanId: string) {
     const loan = await this.findOwnedLoan(userId, loanId);
-    const currentContract = await this.findCurrentApplicationContract(loan);
+    let currentContract = await this.contracts
+      .findOne({
+        id: loan.currentApplicationContractId,
+        loanId: loan.id,
+        scope: 'APPLICATION',
+        type: 'LOAN',
+      })
+      .exec();
+
+    if (!currentContract) {
+      const canRecover =
+        ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status) &&
+        loan.applicationSignatureStatus !== 'SIGNED';
+      if (!canRecover) {
+        throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+      }
+
+      // Review is also an entry point for legacy/partially persisted
+      // applications. Reuse the canonical, idempotent generator instead of
+      // turning a recoverable missing contract into a 404.
+      await this.ensureLoanApplicationContract(userId, loanId);
+      const repairedLoan = await this.findOwnedLoan(userId, loanId);
+      currentContract = await this.contracts
+        .findOne({
+          id: repairedLoan.currentApplicationContractId,
+          loanId: repairedLoan.id,
+          scope: 'APPLICATION',
+          type: 'LOAN',
+        })
+        .exec();
+      if (!currentContract) {
+        throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+      }
+    }
+
     const identity = currentContract.identitySnapshot as Record<
       string,
       unknown
@@ -831,32 +863,39 @@ export class ContractService {
     investorId: string,
     loanId: string,
   ): Promise<void> {
-    if (!this.investments || !this.investorAcceptances) {
-      throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
-    }
-    const investment = await this.investments
-      .findOne({
-        investorId,
-        loanId,
-        status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
-      })
-      .select('id investorAcceptanceId')
+    const loan = await this.loans
+      .findOne({ id: loanId })
+      .select('id borrowerId status currentApplicationContractId')
       .lean()
       .exec();
-    if (!investment?.investorAcceptanceId) {
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.borrowerId === investorId) {
       throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
     }
-    const acceptance = await this.investorAcceptances
+    if (loan.status !== 'FUNDING') {
+      throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN);
+    }
+
+    const offer = await this.contracts
       .findOne({
-        id: investment.investorAcceptanceId,
-        investmentId: investment.id,
-        investorId,
+        id: loan.currentApplicationContractId,
         loanId,
+        scope: 'APPLICATION',
+        type: 'LOAN',
+        status: 'ACTIVE',
       })
-      .select('id')
+      .select('id signedAt signedContractHash signedContractVersion documentHash version')
       .lean()
       .exec();
-    if (!acceptance) throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
+    if (
+      !offer ||
+      !offer.signedAt ||
+      !offer.signedContractHash ||
+      offer.signedContractHash !== offer.documentHash ||
+      offer.signedContractVersion !== offer.version
+    ) {
+      throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+    }
   }
 
   async getInvestorLoanApplicationReview(
@@ -945,7 +984,7 @@ export class ContractService {
     }
     if (contract.status === 'ACTIVE') {
       const signedPdf = renderLoanApplicationContractPdf(
-        this.buildApplicationSignedDocumentData(contract),
+        await this.buildApplicationSignedDocumentData(contract),
       );
       return {
         body: signedPdf,
@@ -982,7 +1021,7 @@ export class ContractService {
       throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
     }
     const loan = await this.findOwnedLoan(userId, loanId);
-    if (!['DRAFT', 'SUBMITTED'].includes(loan.status))
+    if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     if (loan.currentApplicationContractId !== contractId) {
       throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
@@ -992,7 +1031,29 @@ export class ContractService {
       throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
     }
     if (contract.status === 'ACTIVE') {
-      await this.projectApplicationContract(loan, contract);
+      if (
+        !contract.signedAt ||
+        contract.signedContractHash !== contract.documentHash ||
+        contract.signedContractVersion !== contract.version
+      ) {
+        throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
+      }
+      const projection = await this.transactions.runInTransaction(
+        async (session) => {
+          await this.projectApplicationContract(loan, contract, session);
+          return this.loanService.commitApplicationSubmissionAfterSignature(
+            userId,
+            loan.id,
+            contract,
+            session,
+          );
+        },
+      );
+      await this.loanService.finalizeApplicationSubmissionAfterSignature(
+        loan.id,
+        userId,
+        projection.transitioned,
+      );
       return this.toApplicationResponse(contract);
     }
     if (contract.status !== 'PENDING') {
@@ -1048,41 +1109,70 @@ export class ContractService {
     }
 
     const signedAt = new Date();
-    const signed = await this.contracts
-      .findOneAndUpdate(
-        {
-          id: contract.id,
-          loanId: loan.id,
-          scope: 'APPLICATION',
-          status: 'PENDING',
-          userId,
-        },
-        {
-          $set: {
-            signatureHash,
-            signatureMethod,
-            signatureObjectKey,
-            signedContractHash: contract.documentHash,
-            signedContractVersion: contract.version,
-            signedAt,
-            signedByUserId: userId,
-            smartCaCertificateStatus,
-            smartCaProviderTransactionId,
-            smartCaTransactionId,
-            status: 'ACTIVE',
+    const committed = await this.transactions.runInTransaction(async (session) => {
+      const signed = await this.contracts
+        .findOneAndUpdate(
+          {
+            id: contract.id,
+            loanId: loan.id,
+            scope: 'APPLICATION',
+            status: 'PENDING',
+            userId,
           },
-        },
-        { new: true },
-      )
-      .exec();
-    if (!signed) {
+          {
+            $set: {
+              signatureHash,
+              signatureMethod,
+              signatureObjectKey,
+              signedContractHash: contract.documentHash,
+              signedContractVersion: contract.version,
+              signedAt,
+              signedByUserId: userId,
+              smartCaCertificateStatus,
+              smartCaProviderTransactionId,
+              smartCaTransactionId,
+              status: 'ACTIVE',
+            },
+          },
+          { returnDocument: 'after', session },
+        )
+        .exec();
+      if (!signed) return null;
+      await this.projectApplicationContract(loan, signed, session);
+      const projection =
+        await this.loanService.commitApplicationSubmissionAfterSignature(
+          userId,
+          loan.id,
+          signed,
+          session,
+        );
+      return { signed, transitioned: projection.transitioned };
+    });
+    if (!committed) {
       const refreshed = await this.findCurrentApplicationContract(loan);
-      if (refreshed.status === 'ACTIVE')
-        return this.toApplicationResponse(refreshed);
-      throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
+      if (refreshed.status !== 'ACTIVE') {
+        throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
+      }
+      const projection = await this.transactions.runInTransaction(
+        async (session) => {
+          await this.projectApplicationContract(loan, refreshed, session);
+          return this.loanService.commitApplicationSubmissionAfterSignature(
+            userId,
+            loan.id,
+            refreshed,
+            session,
+          );
+        },
+      );
+      await this.loanService.finalizeApplicationSubmissionAfterSignature(
+        loan.id,
+        userId,
+        projection.transitioned,
+      );
+      return this.toApplicationResponse(refreshed);
     }
 
-    await this.projectApplicationContract(loan, signed);
+    const { signed, transitioned } = committed;
     await this.auditLogs.create({
       action: 'LOAN_APPLICATION_CONSENT_SIGNED',
       actorUserId: userId,
@@ -1099,7 +1189,41 @@ export class ContractService {
         version: signed.version,
       },
     });
+    await this.loanService.finalizeApplicationSubmissionAfterSignature(
+      loan.id,
+      userId,
+      transitioned,
+    );
     return this.toApplicationResponse(signed);
+  }
+
+  /**
+   * Stores one investor's handwritten signature in the private contract
+   * bucket. The returned values are safe evidence references; the PNG/base64
+   * never enters Mongo or the API response.
+   */
+  async storeInvestorSignature(
+    loanId: string,
+    investmentId: string,
+    signatureData: string | undefined,
+  ): Promise<{ signatureHash: string; signatureObjectKey: string }> {
+    const signatureBody = this.decodeHandwrittenSignature(signatureData);
+    const signatureHash = createHash('sha256').update(signatureBody).digest('hex');
+    const objectKey = `loans/${loanId}/contracts/investments/${investmentId}/signatures/${randomUUID()}.png`;
+    const stored = await this.storage.uploadLoanContractSignature({
+      body: signatureBody,
+      contractId: investmentId,
+      loanId,
+      objectKey,
+      signatureHash,
+      version: 1,
+    });
+    return { signatureHash, signatureObjectKey: stored.objectKey };
+  }
+
+  async deleteStoredSignature(objectKey: string | null | undefined) {
+    if (!objectKey) return;
+    await this.storage.deleteLoanContractSignature(objectKey).catch(() => undefined);
   }
 
   /**
@@ -1181,17 +1305,23 @@ export class ContractService {
         const acceptance = acceptanceByInvestment.get(investment.id);
         return (
           !acceptance ||
+          investment.investorAcceptanceId !== acceptance.id ||
           acceptance.loanOfferId !== offer.id ||
           acceptance.loanOfferVersion !== offer.version ||
           acceptance.loanOfferHash !== offer.documentHash ||
           acceptance.investorId !== investment.investorId ||
           acceptance.amount.toString() !== investment.amount.toString() ||
           acceptance.verificationMethod !== 'SMART_OTP' ||
+          acceptance.signatureMethod !== 'HANDWRITTEN' ||
+          !acceptance.signatureHash ||
+          !acceptance.signatureObjectKey ||
+          !acceptance.signedAt ||
           acceptance.acceptanceHash !==
             this.investorAcceptanceHash(
               investment,
               offer,
               acceptance.acceptedAt,
+              acceptance.signatureHash ?? undefined,
             )
         );
       })
@@ -1228,6 +1358,9 @@ export class ContractService {
         acceptedAt: acceptance.acceptedAt,
         verificationMethod: acceptance.verificationMethod,
         verificationReference: acceptance.verificationReference,
+        signatureMethod: acceptance.signatureMethod ?? null,
+        signatureHash: acceptance.signatureHash ?? null,
+        signatureObjectKey: acceptance.signatureObjectKey ?? null,
       };
     });
     const borrowerAcceptance = {
@@ -1244,8 +1377,11 @@ export class ContractService {
         offer.smartCaProviderTransactionId ??
         offer.smartCaTransactionId ??
         offer.id,
+      signatureMethod: offer.signatureMethod,
+      signatureHash: offer.signatureHash,
+      signatureObjectKey: offer.signatureObjectKey,
     };
-    const documentData = this.buildFinalAgreementDocumentData(
+    const documentData = await this.buildFinalAgreementDocumentData(
       requested,
       offer,
       borrowerAcceptance,
@@ -1506,13 +1642,31 @@ export class ContractService {
   private toFundedContractResponse(contract: Contract) {
     const terms = (contract.termsSnapshot ?? {}) as Record<string, unknown>;
     const borrowerAcceptance = contract.borrowerAcceptance ?? null;
-    const borrowerSignatureMethod =
-      contract.signatureMethod ??
-      (borrowerAcceptance
-        ? borrowerAcceptance.verificationMethod === 'SMART_CA'
-          ? 'SMART_CA'
-          : 'HANDWRITTEN'
-        : null);
+    const publicBorrowerAcceptance = borrowerAcceptance
+      ? (() => {
+          const {
+            signatureHash: _signatureHash,
+            signatureObjectKey: _signatureObjectKey,
+            ...safeAcceptance
+          } = borrowerAcceptance;
+          return safeAcceptance;
+        })()
+      : null;
+    const publicInvestorAcceptances = (contract.investorAcceptancesSnapshot ?? []).map(
+      (acceptance) => {
+        const {
+          signatureHash: _signatureHash,
+          signatureObjectKey: _signatureObjectKey,
+          ...safeAcceptance
+        } = acceptance;
+        return safeAcceptance;
+      },
+    );
+    const borrowerSignatureMethod = borrowerAcceptance
+      ? borrowerAcceptance.verificationMethod === 'SMART_CA'
+        ? 'SMART_CA'
+        : 'HANDWRITTEN'
+      : contract.signatureMethod;
     return {
       id: contract.id,
       contractNumber: contract.referenceCode ?? contract.id,
@@ -1523,17 +1677,19 @@ export class ContractService {
       currency: String(terms.currency ?? 'VND'),
       status: contract.status,
       signatureMethod: borrowerSignatureMethod,
-      signedAt: contract.signedAt ?? borrowerAcceptance?.signedAt ?? null,
-      signedByUserId: contract.signedByUserId ?? contract.userId ?? null,
+      signedAt: borrowerAcceptance?.signedAt ?? contract.signedAt ?? null,
+      signedByUserId: borrowerAcceptance
+        ? contract.userId
+        : contract.signedByUserId ?? contract.userId ?? null,
       documentHash: contract.documentHash,
       finalizedAt: contract.finalizedAt ?? null,
-      borrowerAcceptance,
-      investorAcceptances: contract.investorAcceptancesSnapshot ?? [],
+      borrowerAcceptance: publicBorrowerAcceptance,
+      investorAcceptances: publicInvestorAcceptances,
       createdAt: contract.createdAt,
     };
   }
 
-  private buildFinalAgreementDocumentData(
+  private async buildFinalAgreementDocumentData(
     loan: Loan,
     offer: Contract,
     borrowerAcceptance: NonNullable<Contract['borrowerAcceptance']>,
@@ -1547,10 +1703,13 @@ export class ContractService {
       acceptedAt: Date;
       verificationMethod: string;
       verificationReference: string | null;
+      signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
+      signatureHash?: string | null;
+      signatureObjectKey?: string | null;
     }>,
     finalizedAt: Date,
     finalContractId: string,
-  ): LoanApplicationDocumentData {
+  ): Promise<LoanApplicationDocumentData> {
     const terms = (offer.termsSnapshot ?? {}) as Record<string, any>;
     const identity = (offer.identitySnapshot ?? {}) as Record<string, any>;
     const schedule = Array.isArray(terms.repaymentSchedule)
@@ -1566,7 +1725,9 @@ export class ContractService {
       contractId: finalContractId,
       loanId: loan.id,
       version: 1,
-      generatedAt: offer.generatedAt ?? finalizedAt,
+      // The final agreement is generated at finalization time. The borrower
+      // offer timestamp remains available through borrowerAcceptance.
+      generatedAt: finalizedAt,
       borrower: {
         borrowerId: loan.borrowerId,
         fullName: String(identity.fullName ?? ''),
@@ -1602,10 +1763,15 @@ export class ContractService {
       },
       repaymentSummary: {
         principal: amount,
+        earlySettlementPolicy: (terms.earlySettlementPolicy ?? null) as ContractTerms['earlySettlementPolicy'],
+        grossPrincipal: Number(terms.grossPrincipal ?? amount),
+        netDisbursementAmount: Number(
+          terms.netDisbursementAmount ?? amount - platformFee,
+        ),
         totalInterest,
         platformFee,
-        totalFees: platformFee,
-        totalCost: totalInterest + platformFee,
+        totalFees: Number(terms.totalFees ?? platformFee),
+        totalCost: Number(terms.totalCost ?? totalInterest + platformFee),
         totalRepayment,
       },
       repaymentSchedule: schedule.map(
@@ -1622,6 +1788,11 @@ export class ContractService {
       signature: {
         status: 'ACTIVE',
         method: offer.signatureMethod,
+        signatureImage: offer.signatureObjectKey
+          ? Buffer.from(
+              (await this.storage.readLoanContractSignature(offer.signatureObjectKey)).body,
+            )
+          : null,
         signer: String(identity.fullName ?? loan.borrowerId),
         signedAt: iso(borrowerAcceptance.signedAt),
         transactionReference: borrowerAcceptance.verificationReference,
@@ -1634,10 +1805,19 @@ export class ContractService {
           ...borrowerAcceptance,
           signedAt: borrowerAcceptance.signedAt.toISOString(),
         },
-        lenders: lenders.map((lender) => ({
-          ...lender,
-          acceptedAt: lender.acceptedAt.toISOString(),
-        })),
+        lenders: await Promise.all(
+          lenders.map(async (lender) => ({
+            ...lender,
+            acceptedAt: lender.acceptedAt.toISOString(),
+            signatureImage: lender.signatureObjectKey
+              ? Buffer.from(
+                  (await this.storage.readLoanContractSignature(
+                    lender.signatureObjectKey,
+                  )).body,
+                )
+              : null,
+          })),
+        ),
       },
       integrity: {
         documentHash: null,
@@ -1651,6 +1831,7 @@ export class ContractService {
     investment: Investment,
     offer: Contract,
     acceptedAt: Date,
+    signatureHash?: string,
   ): string {
     return createHash('sha256')
       .update(
@@ -1663,14 +1844,15 @@ export class ContractService {
           loanOfferVersion: offer.version,
           investmentId: investment.id,
           acceptedAt: acceptedAt.toISOString(),
+          ...(signatureHash ? { signatureHash } : {}),
         }),
       )
       .digest('hex');
   }
 
-  private buildApplicationSignedDocumentData(
+  private async buildApplicationSignedDocumentData(
     contract: Contract,
-  ): LoanApplicationDocumentData {
+  ): Promise<LoanApplicationDocumentData> {
     const terms = (contract.termsSnapshot ?? {}) as Record<string, any>;
     const identity = (contract.identitySnapshot ?? {}) as Record<string, any>;
     const schedule = Array.isArray(terms.repaymentSchedule)
@@ -1683,7 +1865,9 @@ export class ContractService {
       contractId: contract.id,
       loanId: contract.loanId ?? '',
       version: contract.version,
-      generatedAt: contract.generatedAt ?? new Date(),
+      // The immutable signed representation is dated at the commit point,
+      // not when the unsigned offer happened to be generated.
+      generatedAt: contract.signedAt ?? contract.generatedAt ?? new Date(),
       borrower: {
         borrowerId: contract.userId,
         fullName: String(identity.fullName ?? contract.userId),
@@ -1713,11 +1897,16 @@ export class ContractService {
         installmentCount: schedule.length,
       },
       repaymentSummary: {
+        earlySettlementPolicy: (terms.earlySettlementPolicy ?? null) as ContractTerms['earlySettlementPolicy'],
         principal: amount,
+        grossPrincipal: Number(terms.grossPrincipal ?? amount),
+        netDisbursementAmount: Number(
+          terms.netDisbursementAmount ?? amount - platformFee,
+        ),
         totalInterest,
         platformFee,
-        totalFees: platformFee,
-        totalCost: totalInterest + platformFee,
+        totalFees: Number(terms.totalFees ?? platformFee),
+        totalCost: Number(terms.totalCost ?? totalInterest + platformFee),
         totalRepayment: Number(
           terms.totalRepayment ?? amount + totalInterest + platformFee,
         ),
@@ -1736,6 +1925,11 @@ export class ContractService {
       signature: {
         status: contract.status === 'ACTIVE' ? 'ACTIVE' : 'PENDING',
         method: contract.signatureMethod,
+        signatureImage: contract.signatureObjectKey
+          ? Buffer.from(
+              (await this.storage.readLoanContractSignature(contract.signatureObjectKey)).body,
+            )
+          : null,
         signer: contract.signedByUserId ?? null,
         signedAt: iso(contract.signedAt),
         transactionReference:
@@ -1754,9 +1948,9 @@ export class ContractService {
     };
   }
 
-  private async loadDraftApplicationContext(userId: string, loanId: string) {
+  private async loadApplicationContext(userId: string, loanId: string) {
     const loan = await this.findOwnedLoan(userId, loanId);
-    if (!['DRAFT', 'SUBMITTED'].includes(loan.status))
+    if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
       throw new AppException(ErrorCode.LOAN_CONTRACT_NOT_READY);
     const [user, ekyc, products, supportingDocuments] = await Promise.all([
       this.users.findOne({ id: userId }).exec(),
@@ -1799,7 +1993,7 @@ export class ContractService {
             {
               id: loan.id,
               borrowerId: userId,
-              status: { $in: ['DRAFT', 'SUBMITTED'] },
+              status: { $in: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'] },
             },
             {
               $set: {
@@ -1834,9 +2028,18 @@ export class ContractService {
     const terms: ContractTerms = {
       amount: decimalToSafeNumber(loan.amount),
       annualInterestRate: decimalToSafeNumber(loan.annualInterestRate),
+      grossPrincipal: Number(data.grossPrincipal ?? loan.amount.toString()),
+      netDisbursementAmount: Number(
+        data.netDisbursementAmount ?? decimalToSafeNumber(loan.amount) - Number(data.platformFee ?? 0),
+      ),
       currency: String(data.currency ?? loan.currency ?? 'VND'),
       expectedDisbursementDate: iso(loan.expectedDisbursementDate),
       platformFee: Number(data.platformFee ?? 0),
+      platformFeeSnapshot: (data.platformFeeSnapshot ?? {}) as Record<string, unknown>,
+      earlySettlementPolicy: (data.earlySettlementPolicy ?? loan.earlySettlementPolicySnapshot ?? null) as ContractTerms['earlySettlementPolicy'],
+      platformFeeBreakdown: (data.platformFeeBreakdown ?? {}) as Record<string, unknown>,
+      totalFees: Number(data.totalFees ?? data.platformFee ?? 0),
+      totalCost: Number(data.totalCost ?? Number(data.totalInterest ?? 0) + Number(data.platformFee ?? 0)),
       previewFingerprint: String(data.previewFingerprint ?? ''),
       purpose: loan.purpose ?? '',
       repaymentSchedule: installments.map((item, index) => {
@@ -1886,12 +2089,13 @@ export class ContractService {
       },
       repaymentSummary: {
         principal: terms.amount,
+        earlySettlementPolicy: terms.earlySettlementPolicy,
+        grossPrincipal: terms.grossPrincipal,
+        netDisbursementAmount: terms.netDisbursementAmount,
         totalInterest: terms.totalInterest,
         platformFee: terms.platformFee,
-        totalFees: Number(data.totalFees ?? terms.platformFee),
-        totalCost: Number(
-          data.totalCost ?? terms.totalInterest + terms.platformFee,
-        ),
+        totalFees: terms.totalFees,
+        totalCost: terms.totalCost,
         totalRepayment: terms.totalRepayment,
       },
       repaymentSchedule: terms.repaymentSchedule.map((row) => ({
@@ -1945,7 +2149,98 @@ export class ContractService {
     return contract;
   }
 
-  private async projectApplicationContract(loan: Loan, contract: Contract) {
+  /**
+   * Persists a SmartCA result and the borrower-facing loan projection in one
+   * transaction. The provider call has already succeeded before this method
+   * is reached, so a retry can safely repair either half of the projection.
+   */
+  private async persistSmartCaSignature(
+    userId: string,
+    loan: Loan,
+    contract: Contract,
+    transaction: SmartCaSigningTransaction,
+  ) {
+    return this.transactions.runInTransaction(async (session) => {
+      let signed = contract;
+      let activated = false;
+      if (
+        contract.status === 'ACTIVE' &&
+        (!contract.signedAt ||
+          contract.signedContractHash !== contract.documentHash ||
+          contract.signedContractVersion !== contract.version)
+      ) {
+        throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
+      }
+      if (contract.status !== 'ACTIVE') {
+        const signedAt = transaction.signedAt ?? new Date();
+        const reconciled = await this.contracts
+          .findOneAndUpdate(
+            {
+              id: contract.id,
+              loanId: loan.id,
+              scope: 'APPLICATION',
+              status: 'PENDING',
+              userId,
+              documentHash: transaction.contractHash,
+              version: transaction.contractVersion,
+            },
+            {
+              $set: {
+                signatureMethod: 'SMART_CA',
+                signedContractHash: transaction.contractHash,
+                signedContractVersion: transaction.contractVersion,
+                signedAt,
+                signedByUserId: userId,
+                smartCaCertificateStatus: transaction.certificateStatus,
+                smartCaProviderTransactionId:
+                  transaction.providerTransactionId,
+                smartCaTransactionId: transaction.id,
+                status: 'ACTIVE',
+              },
+            },
+            { returnDocument: 'after', session },
+          )
+          .exec();
+        if (reconciled) {
+          signed = reconciled;
+          activated = true;
+        } else {
+          const currentQuery: any = this.contracts.findOne({
+            id: contract.id,
+            loanId: loan.id,
+            scope: 'APPLICATION',
+            status: 'ACTIVE',
+          });
+          if (typeof currentQuery?.session === 'function') {
+            currentQuery.session(session);
+          }
+          const current =
+            typeof currentQuery?.exec === 'function'
+              ? await currentQuery.exec()
+              : currentQuery;
+          if (!current || current.status !== 'ACTIVE') {
+            throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
+          }
+          signed = current;
+        }
+      }
+      await this.projectApplicationContract(loan, signed, session);
+      const projection =
+        await this.loanService.commitApplicationSubmissionAfterSignature(
+          userId,
+          loan.id,
+          signed,
+          session,
+        );
+      return { signed, transitioned: projection.transitioned, activated };
+    });
+  }
+
+  private async projectApplicationContract(
+    loan: Loan,
+    contract: Contract,
+    session?: TransactionClient,
+  ) {
     await this.loans
       .findOneAndUpdate(
         { id: loan.id, borrowerId: loan.borrowerId },
@@ -1961,6 +2256,7 @@ export class ContractService {
               contract.status === 'ACTIVE' ? contract.signedAt : null,
           },
         },
+        session ? { session } : undefined,
       )
       .exec();
   }

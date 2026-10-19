@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { loanCompletionLabel, repaymentHistoryStatus } from '../utils/loan-completion-display';
+import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Platform,
   RefreshControl,
@@ -7,20 +9,21 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Activity,
   AlertCircle,
   Banknote,
   Calendar,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Coins,
   CreditCard,
   FileCheck,
   FileText,
+  History,
   Landmark,
   Milestone,
   ReceiptText,
@@ -43,17 +46,28 @@ import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   apiErrorMessage,
   financeApi,
+  type ApiOfficialRepaymentSchedule,
   type ApiLoanDetail,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
-import { getVietnameseStatus } from './my-loans-screen';
+import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
+import { FinancialExplanationSheet, type FinancialExplanationLine } from '@/features/finance/components/financial-explanation-sheet';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
 function formatDate(value: string | null | undefined, locale: 'en' | 'vi') {
   if (!value) return '—';
   return formatLocaleDate(value, locale);
+}
+
+function fundingTimeRemaining(value: string | null | undefined) {
+  if (!value) return null;
+  const remaining = new Date(value).getTime() - Date.now();
+  if (!Number.isFinite(remaining) || remaining <= 0) return 'Đã hết hạn';
+  const days = Math.floor(remaining / 86_400_000);
+  const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
+  return days > 0 ? `Còn ${days} ngày ${hours} giờ` : `Còn ${Math.max(1, hours)} giờ`;
 }
 
 function formatProbability(value?: number | null) {
@@ -76,66 +90,31 @@ function formatTerm(value?: string | null) {
   return value;
 }
 
-function formatMethod(value?: string | null) {
+function formatInterestMethod(value?: string | null) {
   if (!value) return '—';
   const normalized = value.toLowerCase();
-  if (normalized.includes('equal')) return 'Trả đều (Gốc & Lãi)';
   if (normalized.includes('flat')) return 'Lãi phẳng cố định';
   if (normalized.includes('declining') || normalized.includes('equal_principal')) return 'Dư nợ giảm dần';
-  return value.replace(/_/g, ' ');
+  return 'Dư nợ giảm dần';
 }
 
-function getStatusBadge(status: string) {
-  switch (status) {
-    case 'ACTIVE':
-    case 'FUNDED':
-    case 'APPROVED':
-      return {
-        bg: '#10B98118',
-        border: '#10B98135',
-        color: '#10B981',
-        icon: CheckCircle2,
-      };
-    case 'FUNDING':
-      return {
-        bg: '#0284C718',
-        border: '#0284C735',
-        color: '#0284C7',
-        icon: Activity,
-      };
-    case 'OVERDUE':
-    case 'REJECTED':
-      return {
-        bg: '#EF444418',
-        border: '#EF444435',
-        color: '#EF4444',
-        icon: AlertCircle,
-      };
-    case 'DRAFT':
-    case 'SUBMITTED':
-    case 'CREDIT_ASSESSMENT':
-      return {
-        bg: '#F59E0B18',
-        border: '#F59E0B35',
-        color: '#F59E0B',
-        icon: Clock,
-      };
-    case 'REPAID':
-    case 'SETTLED':
-      return {
-        bg: '#6B728018',
-        border: '#6B728035',
-        color: '#6B7280',
-        icon: CheckCircle2,
-      };
-    default:
-      return {
-        bg: '#8B5CF618',
-        border: '#8B5CF635',
-        color: '#8B5CF6',
-        icon: Clock,
-      };
-  }
+function formatRepaymentMethod(value?: string | null) {
+  if (!value) return '—';
+  const normalized = value.toLowerCase();
+  if (normalized.includes('equal') || normalized.includes('installment')) return 'Trả góp định kỳ';
+  if (normalized.includes('bullet')) return 'Trả một lần khi đến hạn';
+  return 'Trả góp định kỳ';
+}
+
+function optionalMoney(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+function formatFormulaPercent(value: number, locale: 'en' | 'vi') {
+  const languageTag = locale === 'vi' ? 'vi-VN' : 'en-US';
+  return `${new Intl.NumberFormat(languageTag, { maximumFractionDigits: 2 }).format(value * 100)}%`;
 }
 
 export function BorrowerLoanDetailScreen() {
@@ -151,6 +130,8 @@ export function BorrowerLoanDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [officialSchedule, setOfficialSchedule] = useState<ApiOfficialRepaymentSchedule | null>(null);
+  const [bottomBarHeight, setBottomBarHeight] = useState(0);
   const generationRef = useRef(0);
 
   const handleBack = useCallback(() => {
@@ -177,8 +158,12 @@ export function BorrowerLoanDetailScreen() {
         financeApi.borrowerLoanDetail(loanId),
         isRefresh ? new Promise((resolve) => setTimeout(resolve, 400)) : Promise.resolve(),
       ]);
+      const schedule = ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(data.status)
+        ? await financeApi.officialSchedule(loanId).catch(() => null)
+        : null;
       if (gen !== generationRef.current) return;
       setLoan(data);
+      setOfficialSchedule(schedule);
     } catch (err) {
       if (gen === generationRef.current && !isRefresh) {
         setError(err);
@@ -191,9 +176,10 @@ export function BorrowerLoanDetailScreen() {
     }
   }, [loanId]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    // Refresh after a repayment or payoff returns to this screen.
     void fetchLoan();
-  }, [fetchLoan]);
+  }, [fetchLoan]));
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -205,7 +191,8 @@ export function BorrowerLoanDetailScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Đang tải dữ liệu hồ sơ..."
           title="Chi tiết khoản vay"
         />
@@ -224,7 +211,8 @@ export function BorrowerLoanDetailScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Gặp sự cố kết nối"
           title="Chi tiết khoản vay"
         />
@@ -254,7 +242,8 @@ export function BorrowerLoanDetailScreen() {
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style="light" />
         <GradientHeader
-          onBack={handleBack}
+          rightIcon={X}
+          onRightPress={handleBack}
           subtitle="Không tìm thấy hồ sơ"
           title="Chi tiết khoản vay"
         />
@@ -280,76 +269,217 @@ export function BorrowerLoanDetailScreen() {
 
   const amount = Number(loan.amount) || 0;
   const funded = Number(loan.fundedAmount || 0);
-  const annualRate = Number(loan.annualInterestRate);
-  const termMonths = loan.termMonths ?? 0;
   const currency = loan.currency || 'VND';
   const preview = loan.acceptedRepaymentPreview;
+  const repaymentStatus = officialSchedule?.repaymentStatus ?? loan.repaymentStatus;
+  const overdueType = officialSchedule?.overdueType ?? loan.overdueType;
+  const overdueDays = Math.max(0, Number(officialSchedule?.overdueDays ?? loan.overdueDays) || 0);
+  const remainingOverdueCharges = Math.max(0, Number(officialSchedule?.remainingOverdueCharges) || 0);
+  const isDefaulted = repaymentStatus === 'DEFAULTED';
   const updatedAt = loan.updatedAt || loan.createdAt;
-  const hasOutstanding = loan.outstandingPrincipal !== undefined && loan.outstandingPrincipal !== null;
-  const outstandingAmount = Number(loan.outstandingPrincipal || 0);
+  const actualOutstandingPrincipal = optionalMoney(
+    officialSchedule?.actualOutstandingPrincipal ?? loan.outstandingPrincipal,
+  );
+  const hasOutstanding = actualOutstandingPrincipal !== null;
+  const outstandingAmount = actualOutstandingPrincipal ?? 0;
   const fundingProgress = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
+  const isApplicationSigned = loan.applicationSignatureStatus === 'SIGNED';
+  const isPendingSignature =
+    loan.status === 'PENDING_SIGNATURE' ||
+    (loan.status === 'SUBMITTED' && !isApplicationSigned);
   const hasBottomActions =
-    loan.status === 'SUBMITTED' ||
+    isPendingSignature ||
     ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status);
 
-  // Tính ước tính thanh toán góp hàng tháng
-  const monthlyEstimate = preview?.installments?.[0]?.total
-    ? Number(preview.installments[0].total)
-    : termMonths > 0
-      ? Math.round((amount / termMonths) + (amount * (annualRate / 100 / 12)))
-      : 0;
+  const bottomInset = Math.max(insets.bottom, 12);
+  const defaultBottomPadding = !hasBottomActions
+    ? 24
+    : ['REPAID', 'SETTLED'].includes(loan.status)
+      ? 40 + 8 + bottomInset + 16
+      : isPendingSignature
+        ? 44 + 8 + bottomInset + 16
+        : 44 + 8 + 42 + 8 + bottomInset + 16;
 
-  const totalInterestEstimate = preview?.totalInterest !== undefined
-    ? Number(preview.totalInterest)
-    : Math.round(amount * (annualRate / 100 / 12) * termMonths);
+  const nextInstallmentAmount = optionalMoney(
+    officialSchedule?.nextInstallment?.remainingTotal ?? preview?.installments?.[0]?.total,
+  );
+  const installmentPrincipal = optionalMoney(
+    officialSchedule?.nextInstallment?.principalRemaining ?? officialSchedule?.nextInstallment?.principalDue ?? preview?.installments?.[0]?.principal,
+  );
+  const installmentInterest = optionalMoney(
+    officialSchedule?.nextInstallment?.interestRemaining ?? officialSchedule?.nextInstallment?.interestDue ?? preview?.installments?.[0]?.interest,
+  );
+  const installmentFees = optionalMoney(
+    officialSchedule?.nextInstallment?.feesRemaining ?? officialSchedule?.nextInstallment?.feesDue,
+  );
+  const installmentPenalty = optionalMoney(
+    officialSchedule?.nextInstallment?.penaltyRemaining ?? officialSchedule?.nextInstallment?.penaltyDue,
+  );
+  const installmentComponents = [installmentPrincipal, installmentInterest]
+    .filter((value): value is number => value !== null)
+    .concat([installmentFees, installmentPenalty].filter((value): value is number => value !== null && value > 0));
+  const installmentFormulaLines = nextInstallmentAmount === null
+    ? []
+    : [
+        'Số tiền kỳ này = Gốc kỳ này + Lãi kỳ này + Phí/phạt nếu có',
+        installmentComponents.length > 0
+          ? `${installmentComponents.map((value) => formatVnd(value, locale)).join(' + ')} = ${formatVnd(nextInstallmentAmount, locale)}`
+          : `Số tiền kỳ này = ${formatVnd(nextInstallmentAmount, locale)}`,
+      ];
+  const totalScheduledInterest = optionalMoney(
+    officialSchedule?.totalInterest ?? preview?.totalInterest,
+  );
+  const totalScheduledRepayment = optionalMoney(
+    officialSchedule?.totalRepayment ?? preview?.totalRepayment ?? preview?.expectedTotalRepayment,
+  );
+  const remainingScheduledAmount = optionalMoney(officialSchedule?.remainingTotal);
+  const platformFeeAmount = optionalMoney(
+    loan.acceptedPlatformFee ?? preview?.platformFee,
+  );
+  const netDisbursementAmount = optionalMoney(
+    loan.netDisbursementAmount ?? preview?.netDisbursementAmount,
+  );
+  const totalLoanCost = optionalMoney(preview?.totalCost);
+  const otherScheduleFees = optionalMoney(preview?.otherScheduleFees);
+  const feeSnapshot = preview?.platformFeeSnapshot ?? null;
+  const repaymentPeriodCount = officialSchedule?.numberOfRepayments ??
+    preview?.installments?.length ?? loan.expectedNumberOfRepayments ?? null;
+  const repaymentFrequency = formatTerm(loan.productRepaymentFrequencyType);
+  const overdueBreakdown = officialSchedule?.overdueBreakdown;
+  const overduePolicy = officialSchedule?.overduePolicy;
+  const overduePenaltyFormulaLines = [
+    'Lãi trên gốc quá hạn = Dư nợ gốc áp dụng × Lãi suất trên gốc quá hạn × Số ngày áp dụng / 365', 'Lãi chậm trả trên tiền lãi = Lãi đến hạn chưa trả × Tỷ lệ lãi chậm trả × Số ngày áp dụng / 365',
+  ];
+  const overduePenaltyLines: FinancialExplanationLine[] = [
+    ...(overdueBreakdown?.penaltyBaseAmount != null && overdueBreakdown.penaltyBaseAmount > 0
+      ? [{ label: 'Tổng cơ sở gốc và lãi áp dụng', amount: overdueBreakdown.penaltyBaseAmount }]
+      : []),
+    ...(overdueBreakdown?.annualOverduePrincipalRate != null && overdueBreakdown.annualOverduePrincipalRate > 0
+      ? [{ label: 'Lãi suất quá hạn theo năm', detail: formatFormulaPercent(overdueBreakdown.annualOverduePrincipalRate, locale) }]
+      : []),
+    ...(overdueDays > 0 ? [{ label: 'Số ngày quá hạn sau ân hạn nội bộ', detail: String(overdueDays) } as FinancialExplanationLine] : []),
+    ...(overdueBreakdown?.overduePrincipalInterest != null && overdueBreakdown.overduePrincipalInterest > 0
+      ? [{ label: 'Lãi trên dư nợ gốc quá hạn (lũy kế)', amount: overdueBreakdown.overduePrincipalInterest }]
+      : []),
+    ...(overdueBreakdown?.lateInterestOnUnpaidInterest != null && overdueBreakdown.lateInterestOnUnpaidInterest > 0
+      ? [{ label: 'Lãi chậm trả trên tiền lãi (lũy kế)', amount: overdueBreakdown.lateInterestOnUnpaidInterest }]
+      : []),
+    ...(overdueBreakdown?.providerPenaltyOutstanding != null && overdueBreakdown.providerPenaltyOutstanding > 0
+      ? [{ label: 'Khoản quá hạn đã ghi nhận', amount: overdueBreakdown.providerPenaltyOutstanding }]
+      : []),
+  ];
+  // The backend owns the frozen default balances. Mobile only renders the
+  // canonical snapshot and never reconstructs it from legacy components.
+  const defaultSnapshot = loan.defaultSnapshot;
+  const hasDisbursed = Boolean(
+    loan.actualDisbursementDate ||
+      loan.disbursementStatus === 'COMPLETED' ||
+      ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status),
+  );
+  const platformFeeLabel = 'Phí nền tảng:';
+  const netDisbursementLabel = hasDisbursed
+    ? 'Số tiền bạn thực nhận:'
+    : 'Số tiền dự kiến nhận:';
+  const feeFormulaLines: string[] = [];
+  if (feeSnapshot && platformFeeAmount !== null) {
+    const percentageAmount = optionalMoney(feeSnapshot.percentageAmount);
+    const fixedAmount = optionalMoney(feeSnapshot.fixedAmount);
+    const calculatedFee = (percentageAmount ?? 0) + (fixedAmount ?? 0);
+    feeFormulaLines.push(
+      `${formatFormulaPercent(feeSnapshot.percentageRate, locale)} × ${formatVnd(feeSnapshot.grossPrincipal, locale)} = ${formatVnd(percentageAmount ?? 0, locale)}`,
+    );
+    feeFormulaLines.push(
+      Math.round(calculatedFee) === Math.round(platformFeeAmount)
+        ? `${formatVnd(percentageAmount ?? 0, locale)} + ${formatVnd(fixedAmount ?? 0, locale)} = ${formatVnd(platformFeeAmount, locale)}`
+        : `Phí nền tảng áp dụng = ${formatVnd(platformFeeAmount, locale)}`,
+    );
+  } else if (platformFeeAmount !== null) {
+    feeFormulaLines.push(`Phí nền tảng = ${formatVnd(platformFeeAmount, locale)}`);
+  }
+  const netDisbursementFormulaLines = netDisbursementAmount === null
+    ? []
+    : platformFeeAmount === null
+      ? [`${netDisbursementLabel.replace(/:$/, '')} = ${formatVnd(netDisbursementAmount, locale)}`]
+      : [`${formatVnd(amount, locale)} − ${formatVnd(platformFeeAmount, locale)} = ${formatVnd(netDisbursementAmount, locale)}`];
+  const totalCostFormulaLines = totalLoanCost === null
+    ? []
+    : totalScheduledInterest !== null && platformFeeAmount !== null && otherScheduleFees !== null
+      ? [
+          'Tổng chi phí vay = Tổng lãi dự kiến + Phí nền tảng + Phí khác',
+          `${formatVnd(totalScheduledInterest, locale)} + ${formatVnd(platformFeeAmount, locale)} + ${formatVnd(otherScheduleFees, locale)} = ${formatVnd(totalLoanCost, locale)}`,
+        ]
+      : [`Tổng chi phí vay = ${formatVnd(totalLoanCost, locale)}`];
 
-  const totalRepaymentEstimate = preview?.totalRepayment !== undefined
-    ? Number(preview.totalRepayment)
-    : amount + totalInterestEstimate;
-
-  const statusBadge = getStatusBadge(loan.status);
-  const StatusIcon = statusBadge.icon;
   const aiInfo = getAiScoringDetails(loan);
+  const journey = loan.journey;
+  const repaymentJourneyDate = ['REPAID', 'SETTLED'].includes(loan.status)
+    ? journey?.settledAt ?? loan.settledAt
+    : journey?.repaymentDate;
   const loanCode = loan.referenceCode || (loan.id ? `#${loan.id.slice(-4).toUpperCase()}` : '#0000');
 
   const isRejected = loan.status === 'REJECTED';
+  const isCancelled = loan.status === 'CANCELLED';
+  const isFundingExpired = isCancelled && loan.cancellationReason === 'FUNDING_EXPIRED';
+  const isUndisbursedCancelled = isCancelled && !hasDisbursed;
+  const timeRemaining = fundingTimeRemaining(loan.fundingExpiresAt);
+  const disbursementFailed = ['FAILED', 'RECONCILIATION_REQUIRED'].includes(
+    loan.disbursementStatus ?? '',
+  );
+  const disbursementProcessing = ['PENDING', 'PROCESSING'].includes(
+    loan.disbursementStatus ?? '',
+  );
+  const waitingManualApproval =
+    loan.status === 'FUNDED' &&
+    loan.disbursementDecisionMode === 'MANUAL' &&
+    loan.disbursementApprovalStatus === 'PENDING';
+  const disbursementCompleted =
+    ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status) ||
+    loan.disbursementStatus === 'COMPLETED';
   const stages = [
     {
       key: 'SUBMIT',
       title: 'Đăng ký & Nộp hồ sơ',
-      desc: 'Hồ sơ đã được gửi thành công',
-      date: formatDate(loan.createdAt || loan.submittedAt, locale),
-      status: 'DONE',
+      desc: isPendingSignature ? 'Chờ người vay ký hồ sơ' : 'Hồ sơ đã được gửi thành công',
+      date: formatDate(journey?.submittedAt || loan.submittedAt, locale),
+      status: isPendingSignature ? 'CURRENT' : 'DONE',
     },
     {
       key: 'ASSESS',
       title: 'Thẩm định tín dụng & AI',
       desc: isRejected
         ? 'Hồ sơ không qua thẩm định'
-        : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
+        : isPendingSignature
+          ? 'Chờ ký hồ sơ trước khi thẩm định'
+          : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'Đang chấm điểm rủi ro và xác thực'
           : `Đã thẩm định · ${aiInfo.label}`,
-      date: formatDate(loan.submittedAt || loan.createdAt, locale),
+      date: formatDate(journey?.assessedAt || aiInfo.assessedAt, locale),
       status: isRejected
         ? 'REJECTED'
-        : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
+        : isPendingSignature
+          ? 'PENDING'
+          : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'CURRENT'
           : 'DONE',
     },
     {
       key: 'FUND',
-      title: 'Phê duyệt & Gọi vốn',
+      title: 'Gọi vốn',
       desc: isRejected
         ? 'Không mở huy động vốn'
-        : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
+        : isFundingExpired
+          ? `Gọi vốn không thành công · không đạt đủ vốn trong ${loan.fundingDurationDays || 30} ngày`
+          : isCancelled
+            ? 'Khoản vay đã bị hủy'
+        : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'Chờ phê duyệt hồ sơ'
           : loan.status === 'FUNDING'
             ? `Đang huy động (${fundingProgress}%)`
             : 'Đã hoàn tất huy động vốn 100%',
-      date: formatDate(loan.approvedAt, locale),
-      status: isRejected
+      date: formatDate(journey?.fundingStartedAt || loan.fundingStartedAt, locale),
+      status: isRejected || isCancelled
         ? 'CANCELLED'
-        : ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
+        : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status)
           ? 'PENDING'
           : loan.status === 'FUNDING'
             ? 'CURRENT'
@@ -357,30 +487,44 @@ export function BorrowerLoanDetailScreen() {
     },
     {
       key: 'DISBURSE',
-      title: 'Ký hợp đồng & Giải ngân',
-      desc: ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
+      title: 'Giải ngân',
+      desc: isCancelled
+        ? 'Khoản vay đã bị hủy · không tạo hợp đồng cuối và không giải ngân'
+        : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'Chờ đủ vốn và kích hoạt hợp đồng'
-        : loan.status === 'FUNDED'
-          ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
-          : 'Tiền đã giải ngân vào tài khoản',
-      date: formatDate(loan.actualDisbursementDate || loan.expectedDisbursementDate, locale),
-      status: ['DRAFT', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
+          : disbursementFailed
+          ? 'Giải ngân chưa thành công · Hệ thống sẽ tiếp tục xử lý'
+          : waitingManualApproval
+            ? 'Đang chờ admin phê duyệt giải ngân'
+            : disbursementProcessing && loan.status === 'FUNDED'
+              ? 'Đang xử lý giải ngân'
+              : loan.status === 'FUNDED'
+                ? 'Đã đủ vốn · Hợp đồng đang được xác lập tự động'
+                : 'Tiền đã giải ngân vào tài khoản',
+      date: formatDate(journey?.disbursedAt || loan.actualDisbursementDate || loan.expectedDisbursementDate, locale),
+      status: isCancelled
+        ? 'CANCELLED'
+        : ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'FUNDING'].includes(loan.status)
         ? 'PENDING'
-        : loan.status === 'FUNDED'
-          ? 'CURRENT'
-          : 'DONE',
+        : disbursementCompleted
+          ? 'DONE'
+          : loan.status === 'FUNDED'
+            ? 'CURRENT'
+            : 'DONE',
     },
     {
       key: 'REPAY',
       title: 'Trả nợ & Tất toán',
       desc: ['REPAID', 'SETTLED'].includes(loan.status)
-        ? 'Đã tất toán toàn bộ khoản vay ✓'
+        ? (loan.completion?.type === 'EARLY_SETTLEMENT' ? 'Đã tất toán trước hạn ✓' : 'Đã hoàn tất khoản vay ✓')
+        : isDefaulted
+          ? 'Khoản vay đã chuyển nợ xấu theo chính sách hệ thống; nghĩa vụ trả nợ vẫn còn'
         : loan.status === 'ACTIVE'
           ? `Đang trả nợ · Dư nợ: ${formatVnd(outstandingAmount || amount, locale)}`
           : loan.status === 'OVERDUE'
             ? 'Khoản vay đang có kỳ hạn quá hạn'
             : 'Theo lịch trình sau giải ngân',
-      date: formatDate(loan.settledAt, locale),
+      date: formatDate(repaymentJourneyDate, locale),
       status: ['REPAID', 'SETTLED'].includes(loan.status)
         ? 'DONE'
         : ['ACTIVE', 'OVERDUE'].includes(loan.status)
@@ -397,8 +541,8 @@ export function BorrowerLoanDetailScreen() {
       <StatusBar style="light" />
 
       <GradientHeader
-        onBack={handleBack}
-        subtitle={`Mã ${loanCode} • Cập nhật ${formatDate(updatedAt, locale)}`}
+        rightIcon={X}
+        onRightPress={handleBack}
         title="Chi tiết khoản vay"
       />
 
@@ -406,7 +550,11 @@ export function BorrowerLoanDetailScreen() {
         {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: hasBottomActions ? 110 : 36 },
+          {
+            paddingBottom: hasBottomActions
+              ? (bottomBarHeight > 0 ? bottomBarHeight + 16 : defaultBottomPadding)
+              : 24,
+          },
         ]}
         refreshControl={
           <RefreshControl
@@ -423,6 +571,70 @@ export function BorrowerLoanDetailScreen() {
         <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
+          {(isDefaulted || overdueDays > 0 || remainingOverdueCharges > 0) ? (
+            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#FECACA', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#FEF2F2' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <AlertCircle color="#DC2626" size={16} />
+                <AppText style={{ color: '#DC2626', fontSize: 13, fontWeight: '700' }}>
+                  {isDefaulted ? 'Khoản vay đã chuyển nợ xấu theo chính sách hệ thống' : getOverdueTypeLabel(overdueType) ?? getRepaymentStatusLabel(repaymentStatus) ?? 'Khoản vay quá hạn'}
+                </AppText>
+              </View>
+              {overdueObligationDisplayRows(officialSchedule?.obligation).map(row => <AppText key={row.label} style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>{row.label}: {formatVnd(row.amount, locale)}</AppText>)}
+              {overdueDays > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 7 }}>Quá hạn {overdueDays} ngày.</AppText> : null}
+              {overdueBreakdown?.overduePrincipalOutstanding != null ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Gốc thuộc các kỳ quá hạn: {formatVnd(overdueBreakdown.overduePrincipalOutstanding, locale)}</AppText> : null}
+              {overdueBreakdown?.overdueInstallmentInterestOutstanding != null ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Lãi đến hạn chưa trả: {formatVnd(overdueBreakdown.overdueInstallmentInterestOutstanding, locale)}</AppText> : null}
+              {(overdueBreakdown?.providerPenaltyOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Khoản quá hạn đã ghi nhận: {formatVnd(overdueBreakdown?.providerPenaltyOutstanding ?? 0, locale)}</AppText> : null}
+              {(officialSchedule?.unpostedOverdueCharges ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Khoản quá hạn đang được xác nhận: {formatVnd(officialSchedule?.unpostedOverdueCharges ?? 0, locale)}</AppText> : null}
+              <AppText style={{ color: theme.mutedForeground, fontSize: 10.5, lineHeight: 16, marginTop: 6 }}>
+                {isDefaulted
+                  ? overduePolicy
+                    ? `Khoản vay đã chuyển nợ xấu theo chính sách hệ thống; lãi trong hạn ${overduePolicy.stopNormalInterestAtDefault ? 'đã dừng' : 'vẫn phát sinh'} và lãi và nghĩa vụ quá hạn ${overduePolicy.stopPenaltyAtDefault ? 'đã dừng' : 'vẫn phát sinh'}.`
+                    : 'Khoản vay đã chuyển nợ xấu theo chính sách hệ thống. Nghĩa vụ thanh toán vẫn còn.'
+                  : 'Theo dõi các kỳ quá hạn và khoản cần thanh toán.'}
+              </AppText>
+              {overdueBreakdown ? (
+                <FinancialExplanationSheet
+                  locale={locale}
+                  title="Lãi và nghĩa vụ quá hạn"
+                  formulaLines={overduePenaltyFormulaLines}
+                  lines={overduePenaltyLines}
+                  buttonLabel="Xem cách tính lãi và nghĩa vụ quá hạn"
+                />
+              ) : null}
+            </View>
+          ) : null}
+          {isDefaulted && defaultSnapshot ? (
+            <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionHeaderLeft}>
+                  <View style={[styles.iconSquare, { backgroundColor: '#FEE2E2' }]}>
+                    <ReceiptText color="#DC2626" size={15} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>Nghĩa vụ tại thời điểm chuyển nợ xấu</AppText>
+                    <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>Ngày chuyển nợ xấu: {formatDate(defaultSnapshot.defaultedAt ?? loan.defaultedAt, locale)}</AppText>
+                  </View>
+                </View>
+              </View>
+              {[
+                ['Gốc còn nợ', defaultSnapshot.principalOutstanding],
+                ['Lãi đến hạn chưa trả', defaultSnapshot.interestOutstanding],
+                ['Khoản quá hạn', defaultSnapshot.penaltyOutstanding],
+                ['Phí chưa thanh toán', defaultSnapshot.feeOutstanding],
+                ['Tổng nghĩa vụ tại thời điểm chuyển nợ xấu', defaultSnapshot.totalOutstanding],
+              ].map(([label, value], index, rows) => (
+                <View key={String(label)}>
+                  <View style={styles.detailRow}>
+                    <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{String(label)}:</AppText>
+                    <AppText style={[index === rows.length - 1 ? styles.detailValHighlight : styles.detailVal, { color: index === rows.length - 1 ? theme.primary : theme.foreground }]}>
+                      {value == null ? 'Chưa có dữ liệu' : formatVnd(Number(value), locale)}
+                    </AppText>
+                  </View>
+                  {index < rows.length - 1 ? <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} /> : null}
+                </View>
+              ))}
+            </View>
+          ) : null}
           {/* Section 1: Tổng quan số tiền & Kỳ hạn */}
           <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
             <View style={styles.heroTopRow}>
@@ -439,39 +651,82 @@ export function BorrowerLoanDetailScreen() {
                   </AppText>
                 </View>
               </View>
-
-              <View
-                style={[
-                  styles.statusBadge,
-                  { backgroundColor: statusBadge.bg, borderColor: statusBadge.border },
-                ]}
-              >
-                <StatusIcon color={statusBadge.color} size={10} />
-                <AppText style={[styles.statusBadgeText, { color: statusBadge.color }]}>
-                  {getVietnameseStatus(loan.status)}
-                </AppText>
-              </View>
             </View>
 
             <View style={styles.amountDisplaySection}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                {hasOutstanding && outstandingAmount > 0 ? 'DƯ NỢ GỐC HIỆN TẠI' : 'SỐ TIỀN VAY GỐC'}
+                SỐ TIỀN VAY
               </AppText>
               <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
-                {formatVnd(hasOutstanding && outstandingAmount > 0 ? outstandingAmount : amount, locale)}
+                {formatVnd(amount, locale)}
               </AppText>
-              {hasOutstanding && outstandingAmount > 0 ? (
-                <AppText style={[styles.originalAmountText, { color: theme.mutedForeground }]}>
-                  Số tiền giải ngân ban đầu: {formatVnd(amount, locale)}
+              {isUndisbursedCancelled ? (
+                <AppText style={{ color: theme.mutedForeground, fontSize: 13, marginTop: 12 }}>
+                  Khoản vay chưa được giải ngân
                 </AppText>
-              ) : null}
+              ) : (
+                <>
+                  <View style={[styles.detailList, { width: '100%', marginTop: 12 }]}>
+                    {platformFeeAmount !== null ? (
+                      <>
+                        <View style={styles.detailRow}>
+                          <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{platformFeeLabel}</AppText>
+                          <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(platformFeeAmount, locale)}</AppText>
+                        </View>
+                        <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                      </>
+                    ) : null}
+                    <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{netDisbursementLabel}</AppText>
+                      <AppText style={[styles.detailValHighlight, { color: theme.primary }]}>
+                        {netDisbursementAmount === null ? 'Chưa có dữ liệu' : formatVnd(netDisbursementAmount, locale)}
+                      </AppText>
+                    </View>
+                    {hasOutstanding ? (
+                      <>
+                        <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                        <View style={styles.detailRow}>
+                          <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Dư nợ gốc còn lại:</AppText>
+                          <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(outstandingAmount, locale)}</AppText>
+                        </View>
+                      </>
+                    ) : null}
+                  </View>
+                  <View style={{ alignSelf: 'flex-start', gap: 4, marginTop: 7 }}>
+                    {platformFeeAmount !== null ? (
+                      <FinancialExplanationSheet
+                        locale={locale}
+                        title="Phí nền tảng"
+                        formulaLines={feeFormulaLines}
+                        lines={[
+                          ...(feeSnapshot?.percentageAmount != null ? [{ label: 'Phí theo tỷ lệ', amount: feeSnapshot.percentageAmount }] : []),
+                          ...(feeSnapshot?.fixedAmount != null && feeSnapshot.fixedAmount > 0 ? [{ label: 'Phí cố định', amount: feeSnapshot.fixedAmount }] : []),
+                          { label: 'Phí nền tảng', amount: platformFeeAmount },
+                        ]}
+                      />
+                    ) : null}
+                    {netDisbursementAmount !== null ? (
+                      <FinancialExplanationSheet
+                        locale={locale}
+                        title={netDisbursementLabel.replace(/:$/, '')}
+                        formulaLines={netDisbursementFormulaLines}
+                        lines={[
+                          { label: 'Số tiền vay', amount },
+                          ...(platformFeeAmount !== null ? [{ label: 'Phí nền tảng', amount: platformFeeAmount }] : []),
+                          { label: netDisbursementLabel.replace(/:$/, ''), amount: netDisbursementAmount },
+                        ]}
+                      />
+                    ) : null}
+                  </View>
+                </>
+              )}
             </View>
 
             <View style={[styles.metricsStrip, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
               <View style={styles.metricCol}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
                 <AppText style={[styles.metricVal, { color: '#10B981' }]}>
-                  {annualRate}%/năm
+                  {formatRate(loan.annualInterestRate)}
                 </AppText>
               </View>
 
@@ -480,7 +735,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={[styles.metricCol, { alignItems: 'center' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
                 <AppText style={[styles.metricVal, { color: theme.foreground }]}>
-                  {termMonths} tháng
+                  {repaymentPeriodCount === null ? '—' : `${repaymentPeriodCount} kỳ`}
                 </AppText>
               </View>
 
@@ -489,12 +744,12 @@ export function BorrowerLoanDetailScreen() {
               <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>GÓP MỖI KỲ</AppText>
                 <AppText style={[styles.metricVal, { color: theme.primary }]}>
-                  ~{formatVnd(monthlyEstimate, locale)}
+                  {nextInstallmentAmount === null ? '—' : formatVnd(nextInstallmentAmount, locale)}
                 </AppText>
               </View>
             </View>
 
-            {['FUNDING', 'APPROVED', 'FUNDED'].includes(loan.status) ? (
+            {['FUNDING', 'APPROVED', 'FUNDED'].includes(loan.status) || isCancelled ? (
               <View style={[styles.fundingSection, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : `${theme.primary}08`, borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : `${theme.primary}20` }]}>
                 <View style={styles.fundingHeaderRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -525,6 +780,15 @@ export function BorrowerLoanDetailScreen() {
                     Mục tiêu: {formatVnd(amount, locale)}
                   </AppText>
                 </View>
+                {loan.status === 'FUNDING' && loan.fundingExpiresAt ? (
+                  <AppText style={[styles.fundingSubText, { color: theme.mutedForeground, marginTop: 7 }]}>
+                    Hạn gọi vốn: {formatDate(loan.fundingExpiresAt, locale)} · {timeRemaining}
+                  </AppText>
+                ) : isCancelled ? (
+                  <AppText style={[styles.fundingSubText, { color: '#EF4444', marginTop: 7 }]}>
+                    Gọi vốn không thành công · tiền nhà đầu tư đang được hoàn trả.
+                  </AppText>
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -600,6 +864,8 @@ export function BorrowerLoanDetailScreen() {
             ) : null}
           </View>
 
+          {!isUndisbursedCancelled ? (
+          <>
           {/* Section 3: Dự toán thanh toán trả góp */}
           <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
             <View style={styles.sectionHeader}>
@@ -618,54 +884,158 @@ export function BorrowerLoanDetailScreen() {
               </View>
             </View>
 
-            <View style={[styles.monthlyBanner, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.1)' : `${theme.primary}12`, borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : `${theme.primary}30` }]}>
-              <View style={{ flex: 1 }}>
-                <AppText style={[styles.monthlyBannerLabel, { color: theme.mutedForeground }]}>
-                  Số tiền thanh toán mỗi kỳ
-                </AppText>
-                <AppText style={[styles.monthlyBannerValue, { color: theme.primary }]}>
-                  ~{formatVnd(monthlyEstimate, locale)} / tháng
-                </AppText>
+            {nextInstallmentAmount !== null ? (
+              <View style={[styles.monthlyBanner, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.1)' : `${theme.primary}12`, borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : `${theme.primary}30` }]}>
+                <View style={{ flex: 1 }}>
+                  <AppText style={[styles.monthlyBannerLabel, { color: theme.mutedForeground }]}>
+                    Số tiền kỳ này
+                  </AppText>
+                  <AppText style={[styles.monthlyBannerValue, { color: theme.primary }]}>
+                    {formatVnd(nextInstallmentAmount, locale)} / kỳ
+                  </AppText>
+                  {officialSchedule?.nextInstallment ? <AppText style={{ color: theme.mutedForeground, fontSize: 10, marginTop: 3 }}>Kỳ {officialSchedule.nextInstallment.installmentNumber} · đến hạn {officialSchedule.nextInstallment.dueDate ? formatDate(officialSchedule.nextInstallment.dueDate, locale) : '—'}</AppText> : null}
+                  <FinancialExplanationSheet
+                    locale={locale}
+                    title="Số tiền kỳ này"
+                    formulaLines={installmentFormulaLines}
+                    lines={[
+                      ...(installmentPrincipal !== null && installmentPrincipal > 0 ? [{ label: 'Gốc kỳ này', amount: installmentPrincipal }] : []),
+                      ...(installmentInterest !== null && installmentInterest > 0 ? [{ label: 'Lãi kỳ này', amount: installmentInterest }] : []),
+                      ...(installmentFees !== null && installmentFees > 0 ? [{ label: 'Phí kỳ này', amount: installmentFees }] : []),
+                      ...(installmentPenalty !== null && installmentPenalty > 0 ? [{ label: 'Khoản quá hạn kỳ này', amount: installmentPenalty }] : []),
+                      { label: 'Tổng nghĩa vụ kỳ còn lại', amount: nextInstallmentAmount },
+                    ]}
+                  />
+                </View>
+                <Coins color={theme.primary} size={20} />
               </View>
-              <Coins color={theme.primary} size={20} />
-            </View>
+            ) : null}
+
+            {officialSchedule ? (
+              <View style={[styles.monthlyBanner, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.08)' : '#ECFDF5', borderColor: isDark ? 'rgba(16, 185, 129, 0.24)' : '#A7F3D0' }]}>
+                <View style={{ flex: 1 }}>
+                  <AppText style={[styles.monthlyBannerLabel, { color: theme.mutedForeground }]}>LỊCH TRẢ NỢ · {officialSchedule.repaymentType === 'BULLET' ? 'TRẢ MỘT LẦN' : 'TRẢ GÓP'}</AppText>
+                  <AppText style={[styles.monthlyBannerValue, { color: '#10B981' }]}>
+                    {officialSchedule.fineractOutstanding?.total !== null && officialSchedule.fineractOutstanding?.total !== undefined
+                      ? `Tổng nghĩa vụ còn lại: ${formatVnd(officialSchedule.fineractOutstanding.total, locale)}`
+                      : `Tổng lịch còn lại: ${formatVnd(officialSchedule.remainingTotal, locale)}`}
+                  </AppText>
+                  {officialSchedule.nextInstallment ? <AppText style={{ color: theme.mutedForeground, fontSize: 10, marginTop: 3 }}>Kỳ {officialSchedule.nextInstallment.installmentNumber} · đến hạn {officialSchedule.nextInstallment.dueDate ? formatDate(officialSchedule.nextInstallment.dueDate, locale) : '—'}</AppText> : <AppText style={{ color: remainingOverdueCharges > 0 ? '#EF4444' : '#10B981', fontSize: 10, marginTop: 3 }}>{remainingOverdueCharges > 0 ? 'Còn khoản quá hạn được theo dõi riêng' : 'Đã hoàn tất nghĩa vụ'}</AppText>}
+                  <View style={[styles.detailList, { marginTop: 10 }]}>
+                    {officialSchedule.fineractOutstanding?.principal != null || officialSchedule.actualOutstandingPrincipal != null || officialSchedule.remainingPrincipal > 0 ? <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Gốc thực tế còn lại:</AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(officialSchedule.fineractOutstanding?.principal ?? officialSchedule.actualOutstandingPrincipal ?? officialSchedule.remainingPrincipal, locale)}</AppText>
+                    </View> : null}
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                    {(officialSchedule.fineractOutstanding?.interest ?? officialSchedule.remainingInterest) > 0 ? <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Lãi còn lại:</AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(officialSchedule.fineractOutstanding?.interest ?? officialSchedule.remainingInterest, locale)}</AppText>
+                    </View> : null}
+                    {(officialSchedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0) > 0 ? (
+                      <AppText style={{ color: theme.mutedForeground, fontSize: 10, marginTop: 3 }}>Trong đó, lãi kỳ quá hạn chưa trả: {formatVnd(officialSchedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0, locale)}</AppText>
+                    ) : null}
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                    {(officialSchedule.fineractOutstanding?.penalties ?? officialSchedule.remainingPenalties) > 0 ? <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Khoản quá hạn còn nợ:</AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(officialSchedule.fineractOutstanding?.penalties ?? officialSchedule.remainingPenalties, locale)}</AppText>
+                    </View> : null}
+                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                    {(officialSchedule.fineractOutstanding?.fees ?? officialSchedule.remainingFees) > 0 ? <View style={styles.detailRow}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Phí khác còn nợ:</AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(officialSchedule.fineractOutstanding?.fees ?? officialSchedule.remainingFees, locale)}</AppText>
+                    </View> : null}
+                  </View>
+                  <FinancialExplanationSheet
+                    locale={locale}
+                    title="Cấu thành nghĩa vụ còn lại"
+                    formulaLines={[
+                      'Tổng nghĩa vụ còn lại = Gốc còn lại + Lãi còn lại + Phí + Khoản quá hạn',
+                      `Tổng nghĩa vụ còn lại = ${formatVnd(officialSchedule.fineractOutstanding?.total ?? officialSchedule.remainingTotal, locale)}`,
+                    ]}
+                    lines={[
+                      { label: 'Gốc thực tế còn lại', amount: officialSchedule.fineractOutstanding?.principal ?? officialSchedule.actualOutstandingPrincipal ?? officialSchedule.remainingPrincipal },
+                      ...(officialSchedule.fineractOutstanding?.interest ?? officialSchedule.remainingInterest) > 0 ? [{ label: 'Lãi còn lại', amount: officialSchedule.fineractOutstanding?.interest ?? officialSchedule.remainingInterest }] : [],
+                      ...(officialSchedule.fineractOutstanding?.penalties ?? officialSchedule.remainingPenalties) > 0 ? [{ label: 'Khoản quá hạn còn nợ', amount: officialSchedule.fineractOutstanding?.penalties ?? officialSchedule.remainingPenalties }] : [],
+                      ...(officialSchedule.fineractOutstanding?.fees ?? officialSchedule.remainingFees) > 0 ? [{ label: 'Phí khác còn nợ', amount: officialSchedule.fineractOutstanding?.fees ?? officialSchedule.remainingFees }] : [],
+                      { label: 'Tổng nghĩa vụ còn lại', amount: officialSchedule.fineractOutstanding?.total ?? officialSchedule.remainingTotal },
+                    ]}
+                    buttonLabel="Xem cấu thành số dư còn lại"
+                  />
+                </View>
+                <ShieldCheck color="#10B981" size={20} />
+              </View>
+            ) : null}
 
             <View style={styles.costBreakdownRow}>
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TIỀN GỐC</AppText>
                 <AppText style={[styles.costVal, { color: theme.foreground }]}>
-                  {formatVnd(preview?.totalPrincipal || amount, locale)}
+                  {formatVnd(officialSchedule?.totalPrincipal ?? preview?.totalPrincipal ?? amount, locale)}
                 </AppText>
               </View>
 
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TỔNG TIỀN LÃI</AppText>
+                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TỔNG LÃI DỰ KIẾN</AppText>
                 <AppText style={[styles.costVal, { color: '#F59E0B' }]}>
-                  +{formatVnd(totalInterestEstimate, locale)}
+                  {totalScheduledInterest === null ? 'Chưa có dữ liệu' : formatVnd(totalScheduledInterest, locale)}
                 </AppText>
+                <FinancialExplanationSheet
+                  locale={locale}
+                    title="Tổng lãi dự kiến"
+                    formulaLines={totalScheduledInterest === null ? [] : [`Tổng lãi dự kiến = ${formatVnd(totalScheduledInterest, locale)}`]}
+                    lines={totalScheduledInterest === null ? [] : [{ label: 'Tổng lãi dự kiến', amount: totalScheduledInterest }]}
+                />
               </View>
 
               <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÍ NỀN TẢNG</AppText>
                 <AppText style={[styles.costVal, { color: theme.mutedForeground }]}>
-                  {formatVnd(Number(loan.acceptedPlatformFee || preview?.totalFees || preview?.platformFee || 0), locale)}
+                  {platformFeeAmount === null ? 'Chưa có dữ liệu' : formatVnd(platformFeeAmount, locale)}
+                </AppText>
+                <AppText style={{ color: theme.mutedForeground, fontSize: 9, marginTop: 3 }}>
+                  {hasDisbursed ? 'Đã khấu trừ khi giải ngân' : 'Dự kiến khấu trừ khi giải ngân'}
                 </AppText>
               </View>
             </View>
 
             <View style={styles.detailList}>
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng số tiền phải trả:</AppText>
-                <AppText style={[styles.detailValHighlight, { color: theme.primary }]}>
-                  {formatVnd(totalRepaymentEstimate, locale)}
-                </AppText>
-              </View>
+              {totalLoanCost !== null ? (
+                <>
+                  <View style={styles.detailRow}>
+                    <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng chi phí vay:</AppText>
+                    <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(totalLoanCost, locale)}</AppText>
+                  </View>
+                  <FinancialExplanationSheet
+                    locale={locale}
+                    title="Tổng chi phí vay"
+                    formulaLines={totalCostFormulaLines}
+                    lines={[
+                      ...(totalScheduledInterest !== null ? [{ label: 'Tổng lãi dự kiến', amount: totalScheduledInterest }] : []),
+                      ...(platformFeeAmount !== null ? [{ label: 'Phí nền tảng', amount: platformFeeAmount }] : []),
+                      ...(otherScheduleFees !== null ? [{ label: 'Phí khác', amount: otherScheduleFees }] : []),
+                      { label: 'Tổng chi phí vay', amount: totalLoanCost },
+                    ]}
+                  />
+                  <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                </>
+              ) : null}
+
+              {totalScheduledRepayment !== null ? (
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                    {officialSchedule ? 'Tổng nghĩa vụ còn lại:' : 'Tổng tiền dự kiến:'}
+                  </AppText>
+                  <AppText style={[styles.detailValHighlight, { color: theme.primary }]}>
+                    {formatVnd(remainingScheduledAmount ?? totalScheduledRepayment, locale)}
+                  </AppText>
+                </View>
+              ) : null}
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Chu kỳ trả nợ:</AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatTerm(loan.productRepaymentFrequencyType)}
+                  {repaymentFrequency}
                 </AppText>
               </View>
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
@@ -673,7 +1043,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Phương pháp tính lãi:</AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatMethod(loan.productInterestType)}
+                  {formatInterestMethod(loan.productInterestType)}
                 </AppText>
               </View>
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
@@ -681,19 +1051,13 @@ export function BorrowerLoanDetailScreen() {
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Phương thức trả nợ:</AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatMethod(loan.productAmortizationType)}
-                </AppText>
-              </View>
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Số kỳ thanh toán:</AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {preview?.installments?.length || loan.expectedNumberOfRepayments || termMonths} kỳ
+                  {formatRepaymentMethod(loan.productAmortizationType)}
                 </AppText>
               </View>
             </View>
           </View>
+          </>
+          ) : null}
 
           {/* Section 4: Hành trình khoản vay */}
           <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
@@ -838,7 +1202,7 @@ export function BorrowerLoanDetailScreen() {
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Ngày nộp hồ sơ:</AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatDate(loan.createdAt || loan.submittedAt, locale)}
+                  {formatDate(journey?.submittedAt || loan.submittedAt, locale)}
                 </AppText>
               </View>
 
@@ -896,11 +1260,122 @@ export function BorrowerLoanDetailScreen() {
               </View>
             </View>
           ) : null}
+          {/* Section: Thông tin hoàn tất khoản vay (nếu đã tất toán) */}
+          {['REPAID', 'SETTLED'].includes(loan.status) ? (
+            <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionHeaderLeft}>
+                  <View style={[styles.iconSquare, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.14)' : '#ECFDF5' }]}>
+                    <CheckCircle2 color="#10B981" size={15} strokeWidth={2.4} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                      {loanCompletionLabel(loan.completion?.type)}
+                    </AppText>
+                    <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
+                      Khoản vay đã hoàn thành mọi nghĩa vụ thanh toán
+                    </AppText>
+                  </View>
+                </View>
+              </View>
+
+              <View style={[styles.completionDetailCard, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.06)' : '#F0FDF4', borderColor: isDark ? 'rgba(16, 185, 129, 0.2)' : '#BBF7D0' }]}>
+                {loan.completion?.type === 'SCHEDULE_COMPLETED' ? (
+                  <View style={{ gap: 4 }}>
+                    <AppText style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#A7F3D0' : '#065F46' }}>
+                      Hình thức: Trả đủ theo lịch
+                    </AppText>
+                    <AppText style={{ fontSize: 11, color: theme.mutedForeground }}>
+                      Đã thanh toán đủ {loan.completion.paidInstallments}/{loan.completion.totalInstallments} kỳ theo thỏa thuận vay vốn.
+                    </AppText>
+                  </View>
+                ) : null}
+
+                {loan.completion?.type === 'MATURITY_FULL_PAYMENT' ? (
+                  <View style={{ gap: 4 }}>
+                    <AppText style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#A7F3D0' : '#065F46' }}>
+                      Hình thức: Hoàn tất tại ngày đáo hạn
+                    </AppText>
+                    <AppText style={{ fontSize: 11, color: theme.mutedForeground }}>
+                      Đã tất toán toàn bộ gốc và lãi còn lại tại kỳ cuối cùng.
+                    </AppText>
+                  </View>
+                ) : null}
+
+                {loan.completion?.type === 'EARLY_SETTLEMENT' ? (
+                  <View style={{ gap: 5 }}>
+                    <AppText style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#A7F3D0' : '#065F46' }}>
+                      Hình thức: Tất toán trước hạn
+                    </AppText>
+                    <AppText style={{ fontSize: 10.5, color: theme.mutedForeground }}>
+                      Ngày tất toán: {formatDate(loan.completion.completedAt, locale)}
+                    </AppText>
+                    {loan.completion.installmentsPaidBeforeSettlement != null ? (
+                      <AppText style={{ fontSize: 10.5, color: theme.mutedForeground }}>
+                        Số kỳ đã đóng trước đó: {loan.completion.installmentsPaidBeforeSettlement} kỳ
+                      </AppText>
+                    ) : null}
+                    {loan.completion.earlySettlementFee != null && loan.completion.earlySettlementFee > 0 ? (
+                      <AppText style={{ fontSize: 10.5, color: theme.mutedForeground }}>
+                        Phí trả nợ trước hạn: {formatVnd(loan.completion.earlySettlementFee, locale)}
+                      </AppText>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
+          {/* Section: Nút mở màn hình Lịch sử thanh toán riêng */}
+          {hasDisbursed ? (
+            <View style={[styles.sectionBlock, { borderBottomColor: dividerColor, paddingBottom: 16 }]}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push(`/loans/payment-history?loanId=${loan.id}`)}
+                style={[
+                  styles.paymentHistoryEntryCard,
+                  {
+                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : '#EFF6FF',
+                    borderColor: isDark ? 'rgba(59, 130, 246, 0.25)' : '#BFDBFE',
+                  },
+                ]}
+              >
+                <View style={styles.paymentHistoryEntryLeft}>
+                  <View style={[styles.iconSquare, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : '#DBEAFE' }]}>
+                    <History color="#3B82F6" size={15} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={[styles.paymentHistoryEntryTitle, { color: theme.foreground }]}>
+                      Lịch sử thanh toán
+                    </AppText>
+                    <AppText style={[styles.paymentHistoryEntrySub, { color: theme.mutedForeground }]}>
+                      {['REPAID', 'SETTLED'].includes(loan.status)
+                        ? `Đã hoàn tất ${loan.completion?.paidInstallments ?? loan.repaymentHistory?.filter(p => p.paid).length ?? 0}/${loan.completion?.totalInstallments ?? loan.repaymentHistory?.length ?? loan.termMonths ?? 0} kỳ · Bấm để xem chi tiết`
+                        : 'Xem chi tiết tiến độ và sao kê từng kỳ'}
+                    </AppText>
+                  </View>
+                </View>
+
+                <View style={styles.paymentHistoryEntryBtn}>
+                  <AppText style={{ color: '#3B82F6', fontSize: 11, fontWeight: '700' }}>
+                    Xem chi tiết
+                  </AppText>
+                  <ChevronRight color="#3B82F6" size={13} strokeWidth={2.5} />
+                </View>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
       </ScrollView>
 
       {hasBottomActions ? (
         <View
+          onLayout={(e) => {
+            const h = Math.round(e.nativeEvent.layout.height);
+            if (h > 0 && Math.abs(h - bottomBarHeight) > 1) {
+              setBottomBarHeight(h);
+            }
+          }}
           style={[
             styles.bottomActionBar,
             {
@@ -910,14 +1385,14 @@ export function BorrowerLoanDetailScreen() {
             },
           ]}
         >
-          {loan.status === 'SUBMITTED' ? (
+          {isPendingSignature ? (
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => router.push(`/loans/review?loanId=${loan.id}`)}
               style={[styles.primaryActionBtn, { backgroundColor: theme.primary }]}
             >
               <FileCheck color="#FFFFFF" size={15} />
-              <AppText style={styles.primaryActionBtnText}>Tiếp tục xác nhận hồ sơ</AppText>
+              <AppText style={styles.primaryActionBtnText}>Kiểm tra & ký hồ sơ</AppText>
             </TouchableOpacity>
           ) : loan.status === 'ACTIVE' || loan.status === 'OVERDUE' ? (
             <View style={{ gap: 8 }}>
@@ -937,20 +1412,30 @@ export function BorrowerLoanDetailScreen() {
                   style={[styles.primaryActionBtn, { flex: 1.2, backgroundColor: theme.primary }]}
                 >
                   <CreditCard color="#FFFFFF" size={14} />
-                  <AppText style={styles.primaryActionBtnText}>Thanh Toán</AppText>
+                  <AppText style={styles.primaryActionBtnText}>Thanh toán kỳ này</AppText>
                 </TouchableOpacity>
               </View>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push(`/loans/payoff?loanId=${loan.id}`)}
+                style={[styles.payoffActionBtn, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5', borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0' }]}
+              >
+                <CheckCircle2 color="#10B981" size={15} />
+                <AppText style={styles.payoffActionBtnText}>Tất toán khoản vay</AppText>
+              </TouchableOpacity>
             </View>
           ) : loan.status === 'REPAID' || loan.status === 'SETTLED' ? (
             <View style={{ gap: 8 }}>
               <View style={[styles.closedBadge, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5', borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : '#A7F3D0' }]}>
                 <CheckCircle2 color="#10B981" size={15} />
-                <AppText style={{ color: '#10B981', fontSize: 12, fontWeight: '700' }}>Khoản vay đã tất toán thành công</AppText>
+                <AppText style={{ color: '#10B981', fontSize: 12, fontWeight: '700' }}>{loanCompletionLabel(loan.completion?.type)}</AppText>
               </View>
             </View>
           ) : null}
+
         </View>
       ) : null}
+
     </View>
   );
 }
@@ -960,7 +1445,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 36,
+    paddingBottom: 20,
   },
   contentWrap: {
     width: '100%',
@@ -1004,7 +1489,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     flex: 1,
-    marginRight: 8,
   },
   iconSquare: {
     width: 28,
@@ -1352,6 +1836,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  payoffActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  payoffActionBtnText: {
+    color: '#059669',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
   secondaryActionBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -1375,5 +1873,43 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 8,
     borderWidth: 1,
+  },
+  completionDetailCard: {
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: 10,
+    marginTop: 8,
+  },
+  paymentHistoryEntryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 12,
+  },
+  paymentHistoryEntryLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    marginRight: 8,
+  },
+  paymentHistoryEntryTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  paymentHistoryEntrySub: {
+    fontSize: 10,
+    marginTop: 2,
+  },
+  paymentHistoryEntryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
   },
 });

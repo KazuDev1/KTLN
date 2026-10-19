@@ -32,7 +32,7 @@ export class SecurityRateLimitService {
           expiresAt: { $gt: now },
         },
         { $inc: { count: 1 } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (active) return true;
@@ -44,7 +44,7 @@ export class SecurityRateLimitService {
           $or: [{ expiresAt: { $lte: now } }, { expiresAt: { $exists: false } }],
         },
         { $set: { count: 1, expiresAt } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (reset) return true;
@@ -65,7 +65,7 @@ export class SecurityRateLimitService {
             expiresAt: { $gt: now },
           },
           { $inc: { count: 1 } },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
       return Boolean(concurrent);

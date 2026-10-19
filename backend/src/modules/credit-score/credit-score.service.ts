@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { BorrowerProfile } from '@modules/borrower/schemas/borrower-profile.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
+import { SystemSetting } from '@modules/system-settings/schemas/system-setting.schema';
 import { CreditScoreSummaryDto } from './dto/credit-score-summary.dto';
 import {
   DEFAULT_P2P_CREDIT_SCORE,
@@ -10,8 +11,7 @@ import {
   getMaxLoanAmountForCreditScore,
   normalizeP2pCreditScore,
   P2P_CREDIT_BANDS,
-  P2P_CREDIT_SCORE_MAX,
-  P2P_CREDIT_SCORE_MIN,
+  type P2pCreditBand,
 } from './policies/credit-score.policy';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
@@ -22,6 +22,9 @@ export class CreditScoreService {
     @InjectModel(BorrowerProfile.name)
     private readonly profiles: Model<BorrowerProfile>,
     @InjectModel(Loan.name) private readonly loans?: Model<Loan>,
+    @Optional()
+    @InjectModel(SystemSetting.name)
+    private readonly settings?: Model<SystemSetting>,
   ) {}
   getDefaultScore() {
     return DEFAULT_P2P_CREDIT_SCORE;
@@ -32,8 +35,13 @@ export class CreditScoreService {
   getMaxLoanAmount(score: number | null | undefined) {
     return getMaxLoanAmountForCreditScore(score);
   }
+  async getActiveBands() {
+    const record = this.settings ? await this.settings.findOne({ section: 'credit-score-limits' }).lean().exec() : null;
+    return this.resolveBands(record?.value?.bands);
+  }
+
   async getCreditProfile(userId: string) {
-    const [profile, currentDebtCount] = await Promise.all([
+    const [profile, currentDebtCount, defaultedDebtCount, policyRecord] = await Promise.all([
       this.profiles
         .findOne({ userId })
         .select('creditScore debtGroup')
@@ -47,17 +55,35 @@ export class CreditScoreService {
             })
             .exec()
         : Promise.resolve(0),
+      this.loans
+        ? this.loans
+            .countDocuments({
+              borrowerId: userId,
+              repaymentStatus: 'DEFAULTED',
+              status: { $in: ['ACTIVE', 'OVERDUE'] },
+            })
+            .exec()
+        : Promise.resolve(0),
+      this.settings
+        ? this.settings.findOne({ section: 'credit-score-limits' }).lean().exec()
+        : Promise.resolve(null),
     ]);
     if (!profile) throw new AppException(ErrorCode.BORROWER_PROFILE_NOT_FOUND);
     const score = normalizeP2pCreditScore(profile.creditScore);
-    const band = getCreditBand(score);
+    const bands = this.resolveBands(policyRecord?.value?.bands);
+    const band = bands.find(
+      (candidate) =>
+        score >= candidate.minimumScore && score <= candidate.maximumScore,
+    ) ?? null;
     const hasCurrentDebt = Number(currentDebtCount) > 0;
     const debtGroup = profile.debtGroup ?? (hasCurrentDebt ? null : 1);
     return {
       score,
       band,
+      bands,
       maxLoanAmount: band?.maxLoanAmount ?? 0,
       debtGroup,
+      hasDefaultedLoan: Number(defaultedDebtCount) > 0,
       riskDataAvailable: !hasCurrentDebt || profile.debtGroup != null,
     };
   }
@@ -67,38 +93,49 @@ export class CreditScoreService {
       creditScore: p.score,
       borrowerMaxPrincipal: p.maxLoanAmount,
       maxLoanAmount: p.maxLoanAmount,
+      totalBorrowingLimit:
+        p.band?.totalBorrowingLimit ?? p.maxLoanAmount,
+      maxConcurrentLoans: p.band?.maxConcurrentLoans ?? 1,
     };
   }
   async getCreditSummary(userId: string): Promise<CreditScoreSummaryDto> {
     const p = await this.getCreditProfile(userId);
     if (!p.band) throw new AppException(ErrorCode.CREDIT_SCORE_INVALID);
-    const next = P2P_CREDIT_BANDS.find((b) => b.minimumScore > p.score);
+    const next = p.bands.find((b) => b.minimumScore > p.score);
     return {
       score: p.score,
-      minScore: P2P_CREDIT_SCORE_MIN,
-      maxScore: P2P_CREDIT_SCORE_MAX,
+      minScore: Math.min(...p.bands.map((band) => band.minimumScore)),
+      maxScore: Math.max(...p.bands.map((band) => band.maximumScore)),
       rating: p.band.rating,
       ratingLabel: p.band.ratingLabel,
       maxLoanAmount: p.band.maxLoanAmount,
+      totalBorrowingLimit: p.band.totalBorrowingLimit,
+      maxConcurrentLoans: p.band.maxConcurrentLoans,
       currency: 'VND',
       debtGroup: p.debtGroup,
+      hasDefaultedLoan: p.hasDefaultedLoan,
       eligibleForNewLoan:
         p.riskDataAvailable &&
+        !p.hasDefaultedLoan &&
         p.band.maxLoanAmount > 0 &&
         (p.debtGroup ?? 1) < 3,
-      bands: P2P_CREDIT_BANDS.map(
+      bands: p.bands.map(
         ({
           minimumScore,
           maximumScore,
           rating,
           ratingLabel,
           maxLoanAmount,
+          totalBorrowingLimit,
+          maxConcurrentLoans,
         }) => ({
           minimumScore,
           maximumScore,
           rating,
           ratingLabel,
           maxLoanAmount,
+          totalBorrowingLimit,
+          maxConcurrentLoans,
         }),
       ),
       ...(next
@@ -107,9 +144,40 @@ export class CreditScoreService {
               minimumScore: next.minimumScore,
               pointsRequired: next.minimumScore - p.score,
               maxLoanAmount: next.maxLoanAmount,
+              totalBorrowingLimit: next.totalBorrowingLimit,
             },
           }
         : {}),
     };
+  }
+
+  private resolveBands(value: unknown): readonly P2pCreditBand[] {
+    if (!Array.isArray(value) || value.length !== P2P_CREDIT_BANDS.length) {
+      return P2P_CREDIT_BANDS;
+    }
+    const bands = value as P2pCreditBand[];
+    if (
+      bands.some(
+        (band) =>
+          !Number.isInteger(band.minimumScore) ||
+          !Number.isInteger(band.maximumScore) ||
+          band.minimumScore > band.maximumScore ||
+          !Number.isFinite(band.maxLoanAmount) ||
+          !Number.isFinite(band.totalBorrowingLimit) ||
+          !Number.isInteger(band.maxConcurrentLoans) ||
+          band.maxLoanAmount < 0 ||
+          band.totalBorrowingLimit < 0 ||
+          band.maxConcurrentLoans < 0,
+      )
+    ) {
+      return P2P_CREDIT_BANDS;
+    }
+    const sorted = [...bands].sort((a, b) => a.minimumScore - b.minimumScore);
+    for (let index = 1; index < sorted.length; index += 1) {
+      if (sorted[index].minimumScore <= sorted[index - 1].maximumScore) {
+        return P2P_CREDIT_BANDS;
+      }
+    }
+    return bands;
   }
 }

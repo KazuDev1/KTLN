@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Bell, ChevronDown, LogOut, Menu, Search, ShieldCheck, User } from "lucide-react";
+import { ChevronDown, LogOut, Menu, ShieldCheck, User } from "lucide-react";
+import { NotificationBell } from '@/features/workspace/notification-bell';
 import { useAuth } from "@/features/auth/auth-context";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { GlobalSearch } from "@/features/global-search/global-search";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,17 +50,14 @@ export function TopHeader() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <div className="flex-1 min-w-0 mr-2">
+      <div className="hidden min-w-0 shrink md:block max-w-[240px] xl:max-w-xs">
         <Breadcrumbs />
       </div>
-      <div className="ml-auto flex items-center gap-2">
-        <div className="relative hidden w-80 md:block">
-          <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input className="pl-8" placeholder={t("header.searchPlaceholder")} />
-        </div>
-        <Button aria-label={t("header.notifications")} size="icon" variant="ghost">
-          <Bell className="h-4 w-4" />
-        </Button>
+      <div className="flex-1 flex justify-center px-1 sm:px-4 min-w-0">
+        <GlobalSearch />
+      </div>
+      <div className="ml-auto flex items-center gap-2 shrink-0">
+        <NotificationBell />
         <LanguageSwitcher compact />
         <ThemeToggle />
         <DropdownMenu>

@@ -1,10 +1,10 @@
-import { HomeDashboardScreen } from '@/features/finance/components/tab-screens';
+import { HomeScreen } from '@/features/home/components/home-screen';
 import { TabScreenTransition } from '@/components/ui/tab-screen-transition';
 
 export default function HomeRoute() {
   return (
     <TabScreenTransition>
-      <HomeDashboardScreen />
+      <HomeScreen />
     </TabScreenTransition>
   );
 }

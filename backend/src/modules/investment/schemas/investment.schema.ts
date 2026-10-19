@@ -37,6 +37,9 @@ export class Investment extends PublicDocument {
   loanId!: string;
 
   @Prop({ default: null, index: true, type: String })
+  borrowerId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
   sourceSavingsAccountId!: string | null;
 
   @Prop({
@@ -51,8 +54,57 @@ export class Investment extends PublicDocument {
   @Prop({ default: null, type: String })
   fundingMovementId!: string | null;
 
+  /** Whether the full single-investor commitment can pay the borrower directly. */
+  @Prop({ default: 'CUSTODY', enum: ['CUSTODY', 'DIRECT_SINGLE_INVESTOR'], type: String })
+  fundingPath!: 'CUSTODY' | 'DIRECT_SINGLE_INVESTOR';
+
   @Prop({ default: null, type: String })
   refundMovementId!: string | null;
+
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  refundedAmount!: Types.Decimal128;
+
+  /** Principal sold to another investor; history and prior payments remain on this position. */
+  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  transferredPrincipal!: Types.Decimal128;
+
+  @Prop({ default: null, type: Date })
+  ownershipEffectiveAt!: Date | null;
+
+  /** Atomic guard preventing a position from being listed for two exits. */
+  @Prop({ default: null, index: true, type: String })
+  openExitRequestId!: string | null;
+
+  /** Non-null only for a new buyer position created by an investor transfer. */
+  @Prop({ default: null, type: String })
+  transferOriginId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  transferFromInvestmentId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  refundedAt!: Date | null;
+
+  @Prop({ default: null, index: true, type: String })
+  refundBatchId!: string | null;
+
+  @Prop({ default: null, enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'], type: String })
+  refundReason!: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+
+  @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AUTO_INVEST'], index: true })
+  origin!: 'MANUAL' | 'AUTO_INVEST';
+
+  @Prop({ default: null, index: true, type: String })
+  autoInvestConfigId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  autoInvestExecutionId!: string | null;
+
+  @Prop({ default: null, index: true, type: String })
+  mandateId!: string | null;
+
+  @Prop({ default: 'SMART_OTP', enum: ['SMART_OTP', 'AUTO_INVEST_MANDATE'] })
+  authorizationMethod!: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
 
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   amount!: Types.Decimal128;
@@ -62,6 +114,12 @@ export class Investment extends PublicDocument {
 
   @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
   interestReceived!: Types.Decimal128;
+
+  @Prop({ default: '0', type: SchemaTypes.Decimal128 })
+  earlySettlementCompensationReceived!: Types.Decimal128;
+
+  @Prop({ type: [String], default: [] })
+  earlySettlementAppliedKeys!: string[];
 
   @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
   totalReceived!: Types.Decimal128;
@@ -78,12 +136,14 @@ export class Investment extends PublicDocument {
   blockchainTxId!: string | null;
 
   @Prop({ default: null, type: String })
+  /** Legacy compatibility alias; InvestorAcceptance is the acceptance source of truth. */
   signatureMethod?: string | null;
 
   @Prop({ default: null, type: Date })
+  /** Legacy compatibility alias; use InvestorAcceptance.acceptedAt for acceptance evidence. */
   signedAt?: Date | null;
 
-  /** Set only after the money transfer and investor acceptance are durable. */
+  /** Canonical per-investment acceptance evidence link. */
   @Prop({ default: null, index: true, type: String })
   investorAcceptanceId!: string | null;
 
@@ -106,3 +166,7 @@ export const InvestmentSchema = configureSchema(
   SchemaFactory.createForClass(Investment),
 );
 InvestmentSchema.index({ investorId: 1, status: 1, createdAt: -1 });
+InvestmentSchema.index(
+  { transferOriginId: 1 },
+  { name: 'unique_buyer_transfer_origin', unique: true, partialFilterExpression: { transferOriginId: { $type: 'string' } } },
+);

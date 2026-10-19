@@ -55,6 +55,14 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "test:early-settlement": "node --experimental-strip-types --test scripts/early-settlement.test.mjs",
+    "test:investor-settlement": "node --experimental-strip-types --test scripts/investor-settlement.test.mjs",
+    "test:investor-exit": "node --experimental-strip-types --test scripts/investor-exit.test.mjs",
+    "test:transaction-auth": "node --experimental-strip-types --test scripts/transaction-auth-modal.test.mjs",
+    "test:loan-completion": "node --experimental-strip-types --test scripts/loan-completion.test.mjs",
+    "test:settlement-vote-auth": "node --experimental-strip-types --test scripts/settlement-vote-auth.test.mjs",
+    "test:terminology": "node --experimental-strip-types --test scripts/terminology.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/*.test.mjs",
     "start": "expo start --go",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",

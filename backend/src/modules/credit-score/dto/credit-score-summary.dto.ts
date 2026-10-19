@@ -6,8 +6,11 @@ export class CreditScoreSummaryDto {
   rating!: P2pCreditRating;
   ratingLabel!: string;
   maxLoanAmount!: number;
+  totalBorrowingLimit?: number;
+  maxConcurrentLoans?: number;
   currency!: 'VND';
   debtGroup!: number | null;
+  hasDefaultedLoan!: boolean;
   eligibleForNewLoan!: boolean;
   bands!: Array<{
     minimumScore: number;
@@ -15,10 +18,13 @@ export class CreditScoreSummaryDto {
     rating: P2pCreditRating;
     ratingLabel: string;
     maxLoanAmount: number;
+    totalBorrowingLimit?: number;
+    maxConcurrentLoans?: number;
   }>;
   nextBand?: {
     minimumScore: number;
     pointsRequired: number;
     maxLoanAmount: number;
+    totalBorrowingLimit?: number;
   };
 }

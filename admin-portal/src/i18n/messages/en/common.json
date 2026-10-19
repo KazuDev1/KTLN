@@ -40,6 +40,19 @@
     "operator": "Operator",
     "profile": "Profile",
     "searchPlaceholder": "Search borrowers, loans, transactions...",
+    "globalSearch": {
+      "label": "Global search",
+      "placeholder": "Search borrowers, loans, transactions...",
+      "borrower": "Borrower",
+      "loan": "Loan",
+      "transaction": "Transaction",
+      "relatedLoan": "Loan",
+      "loading": "Searching...",
+      "empty": "No matching results.",
+      "error": "Search is unavailable. Please try again.",
+      "viewAll": "View all",
+      "searchGlobalFooter": "Search \"{query}\" across the entire system"
+    },
     "security": "Security"
   },
   "language": {

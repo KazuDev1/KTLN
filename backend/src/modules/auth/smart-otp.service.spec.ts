@@ -1,8 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
-// These unit tests inspect writes made to partial Mongoose model mocks.
 import { JwtService } from '@nestjs/jwt';
-import { UnauthorizedException } from '@nestjs/common';
 import { AppException } from '@common/exceptions/app.exception';
 import { randomBytes } from 'crypto';
 import { Model } from 'mongoose';
@@ -53,6 +51,17 @@ function buildService(smartOtpCredentials: Partial<Model<SmartOtpCredential>>) {
   const auditLogs = {
     create: jest.fn().mockResolvedValue(undefined),
   } as unknown as Model<AuditLog>;
+  const users = {
+    findOne: jest.fn().mockReturnValue(
+      query({
+        id: 'user-1',
+        transactionPinFailedAttempts: 0,
+        transactionPinHash: 'hashed-pin',
+        transactionPinLockedUntil: null,
+      }),
+    ),
+    updateOne: jest.fn().mockReturnValue(query({ modifiedCount: 1 })),
+  } as unknown as Model<User>;
   const passwordHasher: PasswordHasher = {
     compare: jest.fn(),
     hash: jest.fn(),
@@ -61,7 +70,7 @@ function buildService(smartOtpCredentials: Partial<Model<SmartOtpCredential>>) {
     config,
     new JwtService({ secret: 'test-secret' }),
     {} as TransactionManagerService,
-    model<User>(),
+    users,
     model<BorrowerProfile>(),
     model<InvestorProfile>(),
     model<RegistrationJob>(),
@@ -83,18 +92,35 @@ function buildService(smartOtpCredentials: Partial<Model<SmartOtpCredential>>) {
 }
 
 describe('AuthService Smart OTP', () => {
-  it('does not rotate an active credential through activation', async () => {
+  it('returns the same active credential on repeated activation', async () => {
+    const key = randomBytes(32).toString('base64');
+    const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    const credential = {
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
+      secretEncrypted: encryptAes256Gcm(secret, key),
+      status: 'ACTIVE',
+      userId: 'user-1',
+    } as SmartOtpCredential;
     const smartOtpCredentials = {
-      findOne: jest.fn().mockReturnValue(query({ status: 'ACTIVE' })),
+      findOne: jest.fn().mockReturnValue(query(credential)),
+      create: jest.fn(),
     };
     const { service } = buildService(smartOtpCredentials);
+    jest.spyOn((service as any).config, 'get').mockReturnValue(key);
 
-    await expect(service.activateSmartOtp('user-1')).rejects.toMatchObject({
-      status: 409,
+    await expect(service.activateSmartOtp('user-1')).resolves.toEqual({
+      status: 'ACTIVE',
+      secret,
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
     });
+    expect(smartOtpCredentials.create).not.toHaveBeenCalled();
   });
 
-  it('creates a pending credential with encrypted secret and an activation binding', async () => {
+  it('creates one active credential with an encrypted secret', async () => {
     const smartOtpCredentials = {
       create: jest.fn().mockResolvedValue(undefined),
       findOne: jest.fn().mockReturnValue(query(null)),
@@ -104,47 +130,74 @@ describe('AuthService Smart OTP', () => {
     const result = await service.activateSmartOtp('user-1');
     const created = smartOtpCredentials.create.mock.calls[0][0];
 
-    expect(result.activationId).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(created.status).toBe('PENDING');
+    expect(result.status).toBe('ACTIVE');
+    expect(result.secret).toMatch(/^[A-Z2-7]+=*$/);
+    expect(created.status).toBe('ACTIVE');
     expect(created.secretEncrypted).not.toContain(result.secret);
     expect(created.secretEncrypted.split(':')).toHaveLength(3);
     expect(() => encryptAes256Gcm(result.secret, key)).not.toThrow();
   });
 
-  it('activates only after a valid OTP and consumes that time step', async () => {
+  it('promotes a legacy pending credential without rotating its secret', async () => {
     const key = randomBytes(32).toString('base64');
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
     const credential = {
-      activationId: 'b4e37a93-9ec5-40e3-9f51-c21fb38a0269',
       algorithm: 'SHA1',
       digits: 6,
-      failedAttempts: 0,
-      id: 'credential-1',
-      lockedUntil: null,
       period: 30,
       secretEncrypted: encryptAes256Gcm(secret, key),
       status: 'PENDING',
       userId: 'user-1',
-    } as SmartOtpCredential;
+    } as unknown as SmartOtpCredential;
     const smartOtpCredentials = {
       findOne: jest.fn().mockReturnValue(query(credential)),
-      findOneAndUpdate: jest
-        .fn()
-        .mockReturnValue(query({ ...credential, status: 'ACTIVE' })),
+      findOneAndUpdate: jest.fn().mockReturnValue(
+        query({ ...credential, status: 'ACTIVE' }),
+      ),
     };
     const { service } = buildService(smartOtpCredentials);
     jest.spyOn((service as any).config, 'get').mockReturnValue(key);
 
-    await expect(
-      service.confirmSmartOtpActivation('user-1', {
-        activationId: credential.activationId!,
-        otp: generateTotp(secret),
+    await expect(service.activateSmartOtp('user-1')).resolves.toMatchObject({
+      status: 'ACTIVE',
+      secret,
+    });
+    expect(smartOtpCredentials.findOneAndUpdate).toHaveBeenCalledWith(
+      { userId: 'user-1' },
+      expect.objectContaining({
+        $set: expect.objectContaining({ status: 'ACTIVE' }),
       }),
-    ).resolves.toEqual({ success: true });
-    expect(
-      smartOtpCredentials.findOneAndUpdate.mock.calls[0][1].$set
-        .lastUsedTimeStep,
-    ).toEqual(expect.any(Number));
+      { returnDocument: 'after' },
+    );
+  });
+
+  it('returns the concurrently-created credential instead of rotating or failing', async () => {
+    const key = randomBytes(32).toString('base64');
+    const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    const racedCredential = {
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
+      secretEncrypted: encryptAes256Gcm(secret, key),
+      status: 'ACTIVE',
+      userId: 'user-1',
+    } as SmartOtpCredential;
+    const smartOtpCredentials = {
+      create: jest.fn().mockRejectedValue({ code: 11000 }),
+      findOne: jest
+        .fn()
+        .mockReturnValueOnce(query(null))
+        .mockReturnValueOnce(query(racedCredential)),
+    };
+    const { service } = buildService(smartOtpCredentials);
+    jest.spyOn((service as any).config, 'get').mockReturnValue(key);
+
+    await expect(service.activateSmartOtp('user-1')).resolves.toMatchObject({
+      status: 'ACTIVE',
+      secret,
+    });
+    expect(smartOtpCredentials.create).toHaveBeenCalledTimes(1);
+    expect(smartOtpCredentials.findOne).toHaveBeenCalledTimes(2);
   });
 
   it('rejects replayed active OTPs even when the TOTP itself is valid', async () => {
@@ -176,7 +229,7 @@ describe('AuthService Smart OTP', () => {
     ).toBeDefined();
   });
 
-  it('records an invalid OTP attempt without activating or accepting the credential', async () => {
+  it('keeps the credential active while recording invalid OTP failures', async () => {
     const key = randomBytes(32).toString('base64');
     const credential = {
       algorithm: 'SHA1',
@@ -194,7 +247,9 @@ describe('AuthService Smart OTP', () => {
     } as SmartOtpCredential;
     const smartOtpCredentials = {
       findOne: jest.fn().mockReturnValue(query(credential)),
-      updateOne: jest.fn().mockReturnValue(query({ modifiedCount: 1 })),
+      findOneAndUpdate: jest.fn().mockReturnValue(
+        query({ ...credential, failedAttempts: 1, lockedUntil: null }),
+      ),
     };
     const { service } = buildService(smartOtpCredentials);
     jest.spyOn((service as any).config, 'get').mockReturnValue(key);
@@ -202,13 +257,16 @@ describe('AuthService Smart OTP', () => {
     await expect(
       service.verifySmartOtp('user-1', { otp: '000000' }),
     ).rejects.toBeInstanceOf(AppException);
-    expect(smartOtpCredentials.updateOne).toHaveBeenCalledWith(
-      { id: 'credential-1', status: 'ACTIVE' },
-      { $set: { failedAttempts: 1, lockedUntil: null } },
+    expect(smartOtpCredentials.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'credential-1', status: 'ACTIVE' }),
+      expect.arrayContaining([
+        expect.objectContaining({ $set: expect.any(Object) }),
+      ]),
+      { updatePipeline: true, returnDocument: 'after' },
     );
   });
 
-  it('blocks verification while the credential is locked', async () => {
+  it('blocks verification while the active credential is locked', async () => {
     const smartOtpCredentials = {
       findOne: jest.fn().mockReturnValue(
         query({

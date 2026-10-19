@@ -1,8 +1,10 @@
-/* eslint-disable @next/next/no-img-element -- eKYC previews use short-lived, authorized storage URLs. */
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- eKYC previews use short-lived, authorized storage URLs. */
+import { displayError } from "@/lib/display-error";
+
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +52,8 @@ export function EkycReviewDetail() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const t = useTranslations("users.ekyc");
+  const mutationLock = useRef(false);
+  const [busy, setBusy] = useState(false);
   const [item, setItem] = useState<Detail | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +61,7 @@ export function EkycReviewDetail() {
   const load = useCallback(async () => {
     if (!accessToken) return;
     try {
+      setError(null);
       setItem(await apiRequest<Detail>(`/api/v1/admin/ekyc/reviews/${params.id}`, { accessToken }));
     } catch {
       setError(t("page.description"));
@@ -69,13 +74,18 @@ export function EkycReviewDetail() {
   }, [load]);
 
   const claim = async () => {
-    if (!accessToken) return;
-    await apiRequest(`/api/v1/admin/ekyc/reviews/${params.id}/claim`, { accessToken, method: "POST" });
-    await load();
+    if (!accessToken || mutationLock.current || item?.id !== params.id) return;
+    mutationLock.current = true; setBusy(true); setError(null);
+    try {
+      await apiRequest(`/api/v1/admin/ekyc/reviews/${encodeURIComponent(params.id)}/claim`, { accessToken, method: "POST" });
+      await load();
+    } catch (caught) { setError(caught instanceof Error ? displayError(caught.message) : "Không thể nhận hồ sơ."); }
+    finally { mutationLock.current = false; setBusy(false); }
   };
 
   const decide = async (action: "APPROVE" | "REJECT" | "REQUEST_UPDATE") => {
-    if (!accessToken || !item || (action !== "APPROVE" && reason.trim().length < 5)) return;
+    if (!accessToken || !item || item.id !== params.id || mutationLock.current || (action !== "APPROVE" && reason.trim().length < 5)) return;
+    mutationLock.current = true; setBusy(true); setError(null);
     try {
       await apiRequest(`/api/v1/admin/ekyc/reviews/${params.id}/decision`, {
         accessToken,
@@ -87,9 +97,9 @@ export function EkycReviewDetail() {
         method: "POST",
       });
       router.push("/ekyc-reviews");
-    } catch {
-      setError(t("page.description"));
-    }
+    } catch (caught) {
+      setError(caught instanceof Error ? displayError(caught.message) : "Không thể xử lý hồ sơ.");
+    } finally { mutationLock.current = false; setBusy(false); }
   };
 
   return (
@@ -121,16 +131,16 @@ export function EkycReviewDetail() {
             </CardContent>
           </Card>
 
-          {item.status === "SUBMITTED" ? <Button onClick={() => void claim()}>{t("actions.claim")}</Button> : null}
+          {item.status === "SUBMITTED" ? <Button disabled={busy} onClick={() => void claim()}>{t("actions.claim")}</Button> : null}
           {item.status === "UNDER_REVIEW" ? (
             <Card>
               <CardHeader><CardTitle>{t("notes.title")}</CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 <Textarea onChange={(event) => setReason(event.target.value)} placeholder={t("notes.placeholder")} value={reason} />
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => void decide("APPROVE")}>{t("actions.approve")}</Button>
-                  <Button onClick={() => void decide("REQUEST_UPDATE")} variant="outline">{t("actions.requestReupload")}</Button>
-                  <Button onClick={() => void decide("REJECT")} variant="destructive">{t("actions.reject")}</Button>
+                  <Button disabled={busy} onClick={() => void decide("APPROVE")}>{t("actions.approve")}</Button>
+                  <Button disabled={busy} onClick={() => void decide("REQUEST_UPDATE")} variant="outline">{t("actions.requestReupload")}</Button>
+                  <Button disabled={busy} onClick={() => void decide("REJECT")} variant="destructive">{t("actions.reject")}</Button>
                 </div>
               </CardContent>
             </Card>

@@ -1,0 +1,2933 @@
+{
+  "asOf": "2026-10-11T06:26:49.086Z",
+  "databaseUnchanged": true,
+  "fingerprints": {
+    "audit_logs": {
+      "count": 315,
+      "hash": "dbeda9bbfb64185dab4438b7cb44a477c1d4431a818378b936b00b47ccf9c106"
+    },
+    "auto_invest_budget_transactions": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "auto_invest_config_versions": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "auto_invest_configs": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "auto_invest_executions": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "borrower_credit_exposures": {
+      "count": 1,
+      "hash": "f5f6762df6ecb8895eb5bcfd1b98cf821f935d5fee1397b0ee631c94052d0fb1"
+    },
+    "borrower_profiles": {
+      "count": 1,
+      "hash": "dfc8e63bcaecea407ba77a567a9ece31d73e1498c316c569ebf0b9702855d5c5"
+    },
+    "contracts": {
+      "count": 18,
+      "hash": "b2dc74660b141bb65eac02917958b1f3c467da40b9d51950ec4c9ed430426739"
+    },
+    "credit_score_history": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "development_credentials": {
+      "count": 4,
+      "hash": "f30964fd212123daf2c0639d5d783f568e22404ef00814142783b677c7ab42c1"
+    },
+    "ekyc_documents": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ekyc_profiles": {
+      "count": 4,
+      "hash": "ec7ec15639dd08bfb31ab0c34636372be9bb99cc6be3e16cca2b9977731e18dd"
+    },
+    "ekyc_sessions": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ekyc_webhook_events": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "financial_movements": {
+      "count": 61,
+      "hash": "fe38bd0e1f8d8f14b19a8dc200107a82940d972bcfb6e35eb672f7fab2887f1c"
+    },
+    "fineract_clients": {
+      "count": 4,
+      "hash": "8cbc71a5f9b8be90bc03495e5794a5e523680dda3ed52e824144a51209942794"
+    },
+    "investment_transfers": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "investments": {
+      "count": 13,
+      "hash": "7228dff1fed9a78639170399d6d248f791a37b469fc7e1e3dd33fe5e9cd363cd"
+    },
+    "investor_acceptances": {
+      "count": 13,
+      "hash": "2c7a6559f788f57350bc574c104864a301910265ee98563993aa26f9dec72daa"
+    },
+    "investor_exit_requests": {
+      "count": 2,
+      "hash": "3f01954f820c9f338e67aeb435d0366fd7a05eaff7b118c5e9f00f1fbe949c20"
+    },
+    "investor_profiles": {
+      "count": 3,
+      "hash": "03a744ee572e7ea93eac385bd458a5cb99899c5a8a48beb58707550339c8fecf"
+    },
+    "investor_settlement_requests": {
+      "count": 5,
+      "hash": "9f370eaeaea496c89b47725d856214187f0d61ce089a48a7e5403287908b0e86"
+    },
+    "job_execution_history": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "loan_supporting_documents": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "loans": {
+      "count": 10,
+      "hash": "54927d04ee9bd2136148863ef8b02a9c72f95aea0940eebee901c7741b9ec757"
+    },
+    "notifications": {
+      "count": 64,
+      "hash": "a2c5f689f912edb1654a9ac5d2856882ebc858280f0128ac91bd4f9243c3ea01"
+    },
+    "overdue_ledger": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "overdue_policy_versions": {
+      "count": 4,
+      "hash": "22a9175e9f79635d4d43bf02425e233c6efe15e819532042269ba47a04466537"
+    },
+    "password_reset_otps": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "payments": {
+      "count": 21,
+      "hash": "6100f9e5fefebdd1604966bfc445d93ad65181014fb65d2e597401cf94544914"
+    },
+    "permissions": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "platform_fee_transactions": {
+      "count": 8,
+      "hash": "9fe0faa2f1ecd30d6c33c1f4ea8fc08957deb072b19c8aa6429b62a165a17d4b"
+    },
+    "refresh_tokens": {
+      "count": 343,
+      "hash": "6da1eab55d6d214e5487d82c3558558423d1ee6310d9a83b19390c2717e666f1"
+    },
+    "refund_batches": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "refund_items": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "registration_jobs": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "roles": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "savings_accounts": {
+      "count": 4,
+      "hash": "adcb41045373c35e2adc1c7a403663f30be09e43a59cee1015403a66cc657e0a"
+    },
+    "security_rate_limits": {
+      "count": 54,
+      "hash": "a46639141762bcdcb3d35ff0719740689cc7e5e37e9232ba4ee8fe06ba46945f"
+    },
+    "smart_ca_signing_transactions": {
+      "count": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "smart_otp_credentials": {
+      "count": 4,
+      "hash": "8bcf3586823408eb0e449902ca70cb5cadc500d933ce109962f863eab87c5236"
+    },
+    "staff_refresh_tokens": {
+      "count": 39,
+      "hash": "8bbbf296b8012a789dbaaf160e85a709bf36b5adb8ff461eb976c41357650296"
+    },
+    "staff_users": {
+      "count": 1,
+      "hash": "713af002987b7d8f9a7442ca74e75ac22791505f8ba31d9a88c1eb7dd3d336ea"
+    },
+    "system_settings": {
+      "count": 4,
+      "hash": "a6c134f825e8f9fbdbfcde674e0b4e6f6416b8392835c2cd3b4be74f35029b3f"
+    },
+    "user_devices": {
+      "count": 3,
+      "hash": "502d6dc9e9deffe443cde2bbf49cee45370888a9f3fc2054483912edf7664b33"
+    },
+    "users": {
+      "count": 4,
+      "hash": "9b15a703491733bb8f60d8f663f84e40c0d9c1dfb859f00688a1241964e8b612"
+    }
+  },
+  "loans": [
+    {
+      "amount": {
+        "$numberDecimal": "10000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "10000000.00"
+      },
+      "actualDisbursementDate": null,
+      "status": "FUNDING",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": null,
+      "disbursedAt": null,
+      "currency": "VND",
+      "fineractLoanId": null,
+      "fineractDisbursementStatus": null,
+      "fineractPayoutStatus": null,
+      "id": "loan_01m43c5aynd9nmf8szznzq29d7",
+      "updatedAt": "2026-10-06T14:22:25.820Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "0.00"
+      },
+      "actualDisbursementDate": "2026-10-04T00:00:00.000Z",
+      "status": "REPAID",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": "COMPLETED",
+      "disbursedAt": "2026-10-04T00:00:00.000Z",
+      "currency": "VND",
+      "fineractLoanId": "294",
+      "fineractDisbursementStatus": "DISBURSED",
+      "fineractPayoutStatus": "COMPLETED",
+      "id": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "updatedAt": "2026-10-04T12:06:16.266Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "0.00"
+      },
+      "actualDisbursementDate": "2026-10-05T00:00:00.000Z",
+      "status": "REPAID",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": "COMPLETED",
+      "disbursedAt": "2026-10-05T00:00:00.000Z",
+      "currency": "VND",
+      "fineractLoanId": "295",
+      "fineractDisbursementStatus": "DISBURSED",
+      "fineractPayoutStatus": "COMPLETED",
+      "id": "loan_01m43d1gh9m272r8490wset5t2",
+      "updatedAt": "2026-10-05T12:03:11.524Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "36000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "36000000.00"
+      },
+      "actualDisbursementDate": null,
+      "status": "FUNDING",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": null,
+      "disbursedAt": null,
+      "currency": "VND",
+      "fineractLoanId": null,
+      "fineractDisbursementStatus": null,
+      "fineractPayoutStatus": null,
+      "id": "loan_01m461mtgbshn6z34c9n6348dq",
+      "updatedAt": "2026-10-06T14:22:25.806Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "0.00"
+      },
+      "actualDisbursementDate": "2026-10-06T00:00:00.000Z",
+      "status": "REPAID",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": "COMPLETED",
+      "disbursedAt": "2026-10-06T00:00:00.000Z",
+      "currency": "VND",
+      "fineractLoanId": "296",
+      "fineractDisbursementStatus": "DISBURSED",
+      "fineractPayoutStatus": "COMPLETED",
+      "id": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "updatedAt": "2026-10-06T12:09:26.468Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "0.00"
+      },
+      "actualDisbursementDate": "2026-10-06T00:00:00.000Z",
+      "status": "REPAID",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": "COMPLETED",
+      "disbursedAt": "2026-10-06T00:00:00.000Z",
+      "currency": "VND",
+      "fineractLoanId": "297",
+      "fineractDisbursementStatus": "DISBURSED",
+      "fineractPayoutStatus": "COMPLETED",
+      "id": "loan_01m48j0vrzjnhm249y5x317chp",
+      "updatedAt": "2026-10-06T12:15:14.222Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "0.00"
+      },
+      "actualDisbursementDate": "2026-10-06T00:00:00.000Z",
+      "status": "REPAID",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": "COMPLETED",
+      "disbursedAt": "2026-10-06T00:00:00.000Z",
+      "currency": "VND",
+      "fineractLoanId": "298",
+      "fineractDisbursementStatus": "DISBURSED",
+      "fineractPayoutStatus": "COMPLETED",
+      "id": "loan_01m48j82277tx0hj5rmprvcapa",
+      "updatedAt": "2026-10-06T12:31:26.694Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "0.00"
+      },
+      "actualDisbursementDate": "2026-10-06T00:00:00.000Z",
+      "status": "REPAID",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": "COMPLETED",
+      "disbursedAt": "2026-10-06T00:00:00.000Z",
+      "currency": "VND",
+      "fineractLoanId": "299",
+      "fineractDisbursementStatus": "DISBURSED",
+      "fineractPayoutStatus": "COMPLETED",
+      "id": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "updatedAt": "2026-10-06T12:42:02.501Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "10000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "0.00"
+      },
+      "actualDisbursementDate": "2026-10-06T00:00:00.000Z",
+      "status": "REPAID",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": "COMPLETED",
+      "disbursedAt": "2026-10-06T00:00:00.000Z",
+      "currency": "VND",
+      "fineractLoanId": "300",
+      "fineractDisbursementStatus": "DISBURSED",
+      "fineractPayoutStatus": "COMPLETED",
+      "id": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "updatedAt": "2026-10-06T13:04:09.738Z"
+    },
+    {
+      "amount": {
+        "$numberDecimal": "10000000.00"
+      },
+      "outstandingPrincipal": {
+        "$numberDecimal": "0.00"
+      },
+      "actualDisbursementDate": "2026-10-06T00:00:00.000Z",
+      "status": "REPAID",
+      "repaymentStatus": null,
+      "overdueDays": 0,
+      "disbursementStatus": "COMPLETED",
+      "disbursedAt": "2026-10-06T00:00:00.000Z",
+      "currency": "VND",
+      "fineractLoanId": "301",
+      "fineractDisbursementStatus": "DISBURSED",
+      "fineractPayoutStatus": "COMPLETED",
+      "id": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "updatedAt": "2026-10-06T13:08:10.529Z"
+    }
+  ],
+  "payments": [
+    {
+      "payoffQuoteId": "72386af6-0bb8-4cc6-a6f3-4a9f01bddd24",
+      "payoffSnapshot": {
+        "earlySettlementFee": 1000000,
+        "investorEarlySettlementPool": 1000000,
+        "platformEarlySettlementShare": 0
+      },
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "1000000"
+      },
+      "settlementAllocations": [
+        {
+          "investmentId": "inv_01m43cdkzcec2dh6pyq8xq24y2",
+          "beneficiaryInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+          "beneficiarySavingsAccountId": "3",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-04T12:06:07.539Z",
+          "principal": "20000000",
+          "interest": "0",
+          "compensation": "1000000"
+        }
+      ],
+      "repaymentRefunded": false,
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "investmentId": null,
+      "borrowerRepaymentId": null,
+      "fineractRepaymentTransactionId": "1817",
+      "providerTransactionId": null,
+      "idempotencyKey": "repay:ae6786644f843cd13536b5a9b23f5752110a82a049db836d8df1cf14fea9cfe0",
+      "financialMovementId": "movement_01m43cwv00msn288yed93c45r1",
+      "repaymentMode": "FULL_PAYOFF",
+      "type": "REPAYMENT",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "20000000"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0"
+      },
+      "completedAt": "2026-10-04T12:06:07.224Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m43cwtwary33gnbgxz6be488"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "1000000.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "investmentId": "inv_01m43cdkzcec2dh6pyq8xq24y2",
+      "borrowerRepaymentId": "pay_01m43cwtwary33gnbgxz6be488",
+      "fineractRepaymentTransactionId": "1817",
+      "providerTransactionId": "4604",
+      "idempotencyKey": "repayment:1817:investment:inv_01m43cdkzcec2dh6pyq8xq24y2",
+      "financialMovementId": "movement_01m43cx8fn3tez35ng2fzwdq53",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-04T12:06:16.183Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m43cx8fzbtkgjavsnvjxx81h"
+    },
+    {
+      "payoffQuoteId": "bc120968-f695-4391-bdd8-e3eff0e2c3c6",
+      "payoffSnapshot": {
+        "earlySettlementFee": 0,
+        "investorEarlySettlementPool": 0,
+        "platformEarlySettlementShare": 0
+      },
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0"
+      },
+      "settlementAllocations": [
+        {
+          "investmentId": "inv_01m45hvybmryf9wf64jkarrkq7",
+          "beneficiaryInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+          "beneficiarySavingsAccountId": "3",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-05T12:03:07.942Z",
+          "principal": "30000000",
+          "interest": "0",
+          "compensation": "0"
+        }
+      ],
+      "repaymentRefunded": false,
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "investmentId": null,
+      "borrowerRepaymentId": null,
+      "fineractRepaymentTransactionId": "1822",
+      "providerTransactionId": null,
+      "idempotencyKey": "repay:4570a8988f3c823f1b33d3ee2c73656524c13be755a96afbd002f5b806011adc",
+      "financialMovementId": "movement_01m45z479ma9dx5hfm9fbemsfg",
+      "repaymentMode": "FULL_PAYOFF",
+      "type": "REPAYMENT",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "30000000"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0"
+      },
+      "completedAt": "2026-10-05T12:03:07.860Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m45z477xjgpt49xw9qjtc5r8"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "investmentId": "inv_01m45hvybmryf9wf64jkarrkq7",
+      "borrowerRepaymentId": "pay_01m45z477xjgpt49xw9qjtc5r8",
+      "fineractRepaymentTransactionId": "1822",
+      "providerTransactionId": "4611",
+      "idempotencyKey": "repayment:1822:investment:inv_01m45hvybmryf9wf64jkarrkq7",
+      "financialMovementId": "movement_01m45z4g1zet4602ntggwdewzr",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-05T12:03:11.497Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m45z4g24fa1bk0bbn2cz85cv"
+    },
+    {
+      "payoffQuoteId": "d93de907-a9b3-4157-8864-c459a3b9f08a",
+      "payoffSnapshot": {
+        "earlySettlementFee": 1000000,
+        "investorEarlySettlementPool": 1000000,
+        "platformEarlySettlementShare": 0
+      },
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "1000000"
+      },
+      "settlementAllocations": [
+        {
+          "investmentId": "inv_01m48ht2mhsyc1255f6wefnd0c",
+          "beneficiaryInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+          "beneficiarySavingsAccountId": "3",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T12:09:23.109Z",
+          "principal": "20000000",
+          "interest": "0",
+          "compensation": "1000000"
+        }
+      ],
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "investmentId": null,
+      "borrowerRepaymentId": null,
+      "fineractRepaymentTransactionId": "1827",
+      "providerTransactionId": null,
+      "idempotencyKey": "repay:ce0b996097344f163d04a44dea6e6e86efe3e29e7daf930e729ed5560d9ddcb9",
+      "financialMovementId": "movement_01m48hwj5pv7v8f2838fee927q",
+      "repaymentMode": "FULL_PAYOFF",
+      "type": "REPAYMENT",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "20000000"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0"
+      },
+      "completedAt": "2026-10-06T12:09:23.040Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48hwj4c16rfn6e7sd71rnst"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "1000000.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "investmentId": "inv_01m48ht2mhsyc1255f6wefnd0c",
+      "borrowerRepaymentId": "pay_01m48hwj4c16rfn6e7sd71rnst",
+      "fineractRepaymentTransactionId": "1827",
+      "providerTransactionId": "4616",
+      "idempotencyKey": "repayment:1827:investment:inv_01m48ht2mhsyc1255f6wefnd0c",
+      "financialMovementId": "movement_01m48hwne3jw031spyq1wdws7h",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T12:09:26.448Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48hwne91djgyew0h0jz4p1d"
+    },
+    {
+      "payoffQuoteId": "ca1e1db8-5ebc-4245-93a6-5ee203b463ae",
+      "payoffSnapshot": {
+        "earlySettlementFee": 0,
+        "investorEarlySettlementPool": 0,
+        "platformEarlySettlementShare": 0
+      },
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0"
+      },
+      "settlementAllocations": [
+        {
+          "investmentId": "inv_01m48j213wbd49842qe4ensp3a",
+          "beneficiaryInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+          "beneficiarySavingsAccountId": "3",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T12:15:11.183Z",
+          "principal": "20000000",
+          "interest": "0",
+          "compensation": "0"
+        }
+      ],
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "investmentId": null,
+      "borrowerRepaymentId": null,
+      "fineractRepaymentTransactionId": "1832",
+      "providerTransactionId": null,
+      "idempotencyKey": "repay:3450f5e4e5e2d47c56127d00996f0f5886a9043633a779a8160e74bb35bb137e",
+      "financialMovementId": "movement_01m48j72ze5td7wfmkz1j5gcqr",
+      "repaymentMode": "FULL_PAYOFF",
+      "type": "REPAYMENT",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "20000000"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0"
+      },
+      "completedAt": "2026-10-06T12:15:11.127Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48j72yt3v6h86f5jaqgwnhg"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "investmentId": "inv_01m48j213wbd49842qe4ensp3a",
+      "borrowerRepaymentId": "pay_01m48j72yt3v6h86f5jaqgwnhg",
+      "fineractRepaymentTransactionId": "1832",
+      "providerTransactionId": "4623",
+      "idempotencyKey": "repayment:1832:investment:inv_01m48j213wbd49842qe4ensp3a",
+      "financialMovementId": "movement_01m48j79b6qg49sqtqee4ma9aa",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T12:15:14.196Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48j79bcfgv3hs11xxetw2am"
+    },
+    {
+      "payoffQuoteId": "26f49dd5-d88d-45bc-bfdc-e50f6aa9805b",
+      "payoffSnapshot": {
+        "earlySettlementFee": 0,
+        "investorEarlySettlementPool": 0,
+        "platformEarlySettlementShare": 0
+      },
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0"
+      },
+      "settlementAllocations": [
+        {
+          "investmentId": "inv_01m48j9d32v63ce7wtds5c24sy",
+          "beneficiaryInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+          "beneficiarySavingsAccountId": "3",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T12:31:15.474Z",
+          "principal": "15000000",
+          "interest": "0",
+          "compensation": "0"
+        },
+        {
+          "investmentId": "inv_01m48jb5991h4hdb4me788d0vg",
+          "beneficiaryInvestorId": "usr_01m461cwfjceg9d5w3gcbzgsv5",
+          "beneficiarySavingsAccountId": "28",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T12:31:15.474Z",
+          "principal": "8000000",
+          "interest": "0",
+          "compensation": "0"
+        },
+        {
+          "investmentId": "inv_01m48jc2th4bndbwdmgb89hmr1",
+          "beneficiaryInvestorId": "usr_01m461cyqygkzs4r3bny24xe3j",
+          "beneficiarySavingsAccountId": "29",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T12:31:15.474Z",
+          "principal": "7000000",
+          "interest": "0",
+          "compensation": "0"
+        }
+      ],
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "investmentId": null,
+      "borrowerRepaymentId": null,
+      "fineractRepaymentTransactionId": "1837",
+      "providerTransactionId": null,
+      "idempotencyKey": "repay:276749aa9f14045f5ee5e46b82400b0ef036960ed9eb2e6eae635b3492acc4d2",
+      "financialMovementId": "movement_01m48k47my9asn3fd38zw08bm0",
+      "repaymentMode": "FULL_PAYOFF",
+      "type": "REPAYMENT",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "30000000"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0"
+      },
+      "completedAt": "2026-10-06T12:31:15.336Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48k47kx8k6nv29xqv7bq5v7"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "investmentId": "inv_01m48j9d32v63ce7wtds5c24sy",
+      "borrowerRepaymentId": "pay_01m48k47kx8k6nv29xqv7bq5v7",
+      "fineractRepaymentTransactionId": "1837",
+      "providerTransactionId": "4634",
+      "idempotencyKey": "repayment:1837:investment:inv_01m48j9d32v63ce7wtds5c24sy",
+      "financialMovementId": "movement_01m48k4q21ntdcvqq7rfsx3q63",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "15000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "15000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T12:31:19.715Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48k4q260fcx6wwgbf7n6kvt"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "investmentId": "inv_01m48jb5991h4hdb4me788d0vg",
+      "borrowerRepaymentId": "pay_01m48k47kx8k6nv29xqv7bq5v7",
+      "fineractRepaymentTransactionId": "1837",
+      "providerTransactionId": "4635",
+      "idempotencyKey": "repayment:1837:investment:inv_01m48jb5991h4hdb4me788d0vg",
+      "financialMovementId": "movement_01m48k4v6e5zt65d5r9vfkbz4f",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "8000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "8000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T12:31:23.345Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48k4v6m2zseqgn97bn7xanr"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "investmentId": "inv_01m48jc2th4bndbwdmgb89hmr1",
+      "borrowerRepaymentId": "pay_01m48k47kx8k6nv29xqv7bq5v7",
+      "fineractRepaymentTransactionId": "1837",
+      "providerTransactionId": "4636",
+      "idempotencyKey": "repayment:1837:investment:inv_01m48jc2th4bndbwdmgb89hmr1",
+      "financialMovementId": "movement_01m48k4yqbj7n5nw4mdgza46ay",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "7000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "7000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T12:31:26.665Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48k4yqj878fsbn0fa20eq34"
+    },
+    {
+      "payoffQuoteId": "c61543b3-83b0-4940-a8fa-90618f941eb3",
+      "payoffSnapshot": {
+        "earlySettlementFee": 1500000,
+        "investorEarlySettlementPool": 1500000,
+        "platformEarlySettlementShare": 0
+      },
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "1500000"
+      },
+      "settlementAllocations": [
+        {
+          "investmentId": "inv_01m48k8205zyybc6ka9w0g4q69",
+          "beneficiaryInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+          "beneficiarySavingsAccountId": "3",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T12:41:52.723Z",
+          "principal": "20000000",
+          "interest": "0",
+          "compensation": "1000000"
+        },
+        {
+          "investmentId": "inv_01m48k92r53b6te5cwf8f077q9",
+          "beneficiaryInvestorId": "usr_01m461cwfjceg9d5w3gcbzgsv5",
+          "beneficiarySavingsAccountId": "28",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T12:41:52.723Z",
+          "principal": "5000000",
+          "interest": "0",
+          "compensation": "250000"
+        },
+        {
+          "investmentId": "inv_01m48k9t3vb98zdpckqn2xqax2",
+          "beneficiaryInvestorId": "usr_01m461cyqygkzs4r3bny24xe3j",
+          "beneficiarySavingsAccountId": "29",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T12:41:52.723Z",
+          "principal": "5000000",
+          "interest": "0",
+          "compensation": "250000"
+        }
+      ],
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "investmentId": null,
+      "borrowerRepaymentId": null,
+      "fineractRepaymentTransactionId": "1842",
+      "providerTransactionId": null,
+      "idempotencyKey": "repay:159cf0fbf629808746bec489fd0ffe3a21861b31c8c72b181193dc1035889fb6",
+      "financialMovementId": "movement_01m48kr1fkd83g78kabx2xngnb",
+      "repaymentMode": "FULL_PAYOFF",
+      "type": "REPAYMENT",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "31500000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "30000000"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0"
+      },
+      "completedAt": "2026-10-06T12:41:52.642Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48kr1esceeyay83ev2jz6m6"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "1000000.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "investmentId": "inv_01m48k8205zyybc6ka9w0g4q69",
+      "borrowerRepaymentId": "pay_01m48kr1esceeyay83ev2jz6m6",
+      "fineractRepaymentTransactionId": "1842",
+      "providerTransactionId": "4643",
+      "idempotencyKey": "repayment:1842:investment:inv_01m48k8205zyybc6ka9w0g4q69",
+      "financialMovementId": "movement_01m48kr5bnzs33q9dv6cj5tm26",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T12:41:56.239Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48kr5bvvnj3vva5px398fa2"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "250000.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "investmentId": "inv_01m48k92r53b6te5cwf8f077q9",
+      "borrowerRepaymentId": "pay_01m48kr1esceeyay83ev2jz6m6",
+      "fineractRepaymentTransactionId": "1842",
+      "providerTransactionId": "4644",
+      "idempotencyKey": "repayment:1842:investment:inv_01m48k92r53b6te5cwf8f077q9",
+      "financialMovementId": "movement_01m48kr8s9t535kdxn4jqrv4t8",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "5250000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "5000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T12:41:59.238Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48kr8seg7xq3dt3pcmwfp7r"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "250000.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "investmentId": "inv_01m48k9t3vb98zdpckqn2xqax2",
+      "borrowerRepaymentId": "pay_01m48kr1esceeyay83ev2jz6m6",
+      "fineractRepaymentTransactionId": "1842",
+      "providerTransactionId": "4645",
+      "idempotencyKey": "repayment:1842:investment:inv_01m48k9t3vb98zdpckqn2xqax2",
+      "financialMovementId": "movement_01m48krbpzfw514fpkpvgy50fv",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "5250000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "5000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T12:42:02.476Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48krbq3zw179kt5hb0kqfam"
+    },
+    {
+      "payoffQuoteId": "a8c58bd4-3c59-43a1-8a64-a27d887e95e7",
+      "payoffSnapshot": {
+        "earlySettlementFee": 500000,
+        "investorEarlySettlementPool": 500000,
+        "platformEarlySettlementShare": 0
+      },
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "500000"
+      },
+      "settlementAllocations": [
+        {
+          "investmentId": "inv_01m48myhtgwpexq3fr6eqbw4c8",
+          "beneficiaryInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+          "beneficiarySavingsAccountId": "3",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T13:04:05.511Z",
+          "principal": "10000000",
+          "interest": "0",
+          "compensation": "500000"
+        }
+      ],
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "investmentId": null,
+      "borrowerRepaymentId": null,
+      "fineractRepaymentTransactionId": "1847",
+      "providerTransactionId": null,
+      "idempotencyKey": "repay:a1127f43bd295e6074ce12c52c4eab0f52bbce0102cb46b99689ce1094fe4708",
+      "financialMovementId": "movement_01m48n0pf5cq7j6ndzxe4gaaa8",
+      "repaymentMode": "FULL_PAYOFF",
+      "type": "REPAYMENT",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "10500000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "10000000"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0"
+      },
+      "completedAt": "2026-10-06T13:04:05.424Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48n0pe94bn866x3dzfqqz78"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "500000.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "investmentId": "inv_01m48myhtgwpexq3fr6eqbw4c8",
+      "borrowerRepaymentId": "pay_01m48n0pe94bn866x3dzfqqz78",
+      "fineractRepaymentTransactionId": "1847",
+      "providerTransactionId": "4650",
+      "idempotencyKey": "repayment:1847:investment:inv_01m48myhtgwpexq3fr6eqbw4c8",
+      "financialMovementId": "movement_01m48n0tx4f8sg70hr41m8ps8v",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "10500000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "10000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T13:04:09.711Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48n0tx94grz40053dzhwazx"
+    },
+    {
+      "payoffQuoteId": "ebaa809b-53da-4212-bf01-84dc7f925988",
+      "payoffSnapshot": {
+        "earlySettlementFee": 0,
+        "investorEarlySettlementPool": 0,
+        "platformEarlySettlementShare": 0
+      },
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0"
+      },
+      "settlementAllocations": [
+        {
+          "investmentId": "inv_01m48n35jmtgewn2z7wq37tx68",
+          "beneficiaryInvestorId": "usr_01m1v61h0q8sc64zz3h69e145q",
+          "beneficiarySavingsAccountId": "3",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T13:08:02.179Z",
+          "principal": "6000000",
+          "interest": "0",
+          "compensation": "0"
+        },
+        {
+          "investmentId": "inv_01m48n4pgh32jyav9md72h02fg",
+          "beneficiaryInvestorId": "usr_01m461cwfjceg9d5w3gcbzgsv5",
+          "beneficiarySavingsAccountId": "28",
+          "allocationVersion": 1,
+          "createdAt": "2026-10-06T13:08:02.179Z",
+          "principal": "4000000",
+          "interest": "0",
+          "compensation": "0"
+        }
+      ],
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "investmentId": null,
+      "borrowerRepaymentId": null,
+      "fineractRepaymentTransactionId": "1852",
+      "providerTransactionId": null,
+      "idempotencyKey": "repay:cfe50b45edc1b24992e3026fd368b7e270d2f947d9088f54b92a0403a98b45ae",
+      "financialMovementId": "movement_01m48n7qkr1fd66hwy8p4jn6b3",
+      "repaymentMode": "FULL_PAYOFF",
+      "type": "REPAYMENT",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "10000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "10000000"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0"
+      },
+      "completedAt": "2026-10-06T13:08:02.087Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48n7qjqbwp3qxdrjz9evr1j"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "investmentId": "inv_01m48n35jmtgewn2z7wq37tx68",
+      "borrowerRepaymentId": "pay_01m48n7qjqbwp3qxdrjz9evr1j",
+      "fineractRepaymentTransactionId": "1852",
+      "providerTransactionId": "4659",
+      "idempotencyKey": "repayment:1852:investment:inv_01m48n35jmtgewn2z7wq37tx68",
+      "financialMovementId": "movement_01m48n8210tcyw1dmy0hh2fvkg",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "6000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "6000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T13:08:06.652Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48n8219e7ay7w32ba21dm3v"
+    },
+    {
+      "payoffQuoteId": null,
+      "earlySettlementFeeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "settlementAllocations": null,
+      "repaymentRefunded": false,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "investmentId": "inv_01m48n4pgh32jyav9md72h02fg",
+      "borrowerRepaymentId": "pay_01m48n7qjqbwp3qxdrjz9evr1j",
+      "fineractRepaymentTransactionId": "1852",
+      "providerTransactionId": "4660",
+      "idempotencyKey": "repayment:1852:investment:inv_01m48n4pgh32jyav9md72h02fg",
+      "financialMovementId": "movement_01m48n86ct7d3mb7q257zk6cs3",
+      "repaymentMode": "INSTALLMENT",
+      "type": "INVESTOR_RETURN",
+      "status": "COMPLETED",
+      "amount": {
+        "$numberDecimal": "4000000.00"
+      },
+      "principalAmount": {
+        "$numberDecimal": "4000000.00"
+      },
+      "interestAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "penaltyAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "0.00"
+      },
+      "completedAt": "2026-10-06T13:08:10.498Z",
+      "allocationStatus": "COMPLETED",
+      "id": "pay_01m48n86d2wwczbav3n81jh6qa"
+    }
+  ],
+  "movements": [
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m43cdkzcec2dh6pyq8xq24y2",
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m43cbg8rxbbf47qxejnpfzy2-20000000-1791115047516-cc48s8yl",
+      "status": "COMPLETED",
+      "providerReference": "4600",
+      "fineractTransactionId": "4600",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m43cbg8rxbbf47qxejnpfzy2-20000000-1791115047516-cc48s8yl",
+      "lastAttemptAt": "2026-10-04T11:57:35.144Z",
+      "completedAt": "2026-10-04T11:57:38.103Z",
+      "id": "movement_01m43cdm0mwsgx6xdt2kypxg9v"
+    },
+    {
+      "type": "BORROWER_DISBURSEMENT",
+      "investmentId": null,
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "amount": {
+        "$numberDecimal": "19810000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "DISBURSEMENT:loan_01m43cbg8rxbbf47qxejnpfzy2:BORROWER",
+      "status": "COMPLETED",
+      "providerReference": "4601",
+      "fineractTransactionId": "4601",
+      "providerExternalReference": "p2p-financial-movement:DISBURSEMENT:loan_01m43cbg8rxbbf47qxejnpfzy2:BORROWER",
+      "lastAttemptAt": "2026-10-04T11:57:39.003Z",
+      "completedAt": "2026-10-04T11:57:41.875Z",
+      "id": "movement_01m43cdqspfg6q4rwr3dpea9h9"
+    },
+    {
+      "type": "PLATFORM_FEE_COLLECTION",
+      "investmentId": null,
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "amount": {
+        "$numberDecimal": "190000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "status": "COMPLETED",
+      "providerReference": "4602",
+      "fineractTransactionId": "4602",
+      "providerExternalReference": "p2p-financial-movement:PLATFORM_FEE:loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "lastAttemptAt": "2026-10-04T11:57:41.890Z",
+      "completedAt": "2026-10-04T11:57:44.489Z",
+      "id": "movement_01m43cdtktwxfda683282e2jfs"
+    },
+    {
+      "type": "BORROWER_REPAYMENT",
+      "investmentId": null,
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "borrower-repayment:loan_01m43cbg8rxbbf47qxejnpfzy2:repay:ae6786644f843cd13536b5a9b23f5752110a82a049db836d8df1cf14fea9cfe0",
+      "status": "COMPLETED",
+      "providerReference": "4603",
+      "fineractTransactionId": "4603",
+      "providerExternalReference": "p2p-financial-movement:borrower-repayment:loan_01m43cbg8rxbbf47qxejnpfzy2:repay:ae6786644f843cd13536b5a9b23f5752110a82a049db836d8df1cf14fea9cfe0",
+      "lastAttemptAt": "2026-10-04T12:05:53.821Z",
+      "completedAt": "2026-10-04T12:06:01.516Z",
+      "id": "movement_01m43cwv00msn288yed93c45r1"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m43cdkzcec2dh6pyq8xq24y2",
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1817:investment:inv_01m43cdkzcec2dh6pyq8xq24y2",
+      "status": "COMPLETED",
+      "providerReference": "4604",
+      "fineractTransactionId": "4604",
+      "providerExternalReference": "p2p-financial-movement:repayment:1817:investment:inv_01m43cdkzcec2dh6pyq8xq24y2",
+      "lastAttemptAt": "2026-10-04T12:06:07.636Z",
+      "completedAt": "2026-10-04T12:06:16.128Z",
+      "id": "movement_01m43cx8fn3tez35ng2fzwdq53"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m45hvybmryf9wf64jkarrkq7",
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m43d1gh9m272r8490wset5t2-30000000-1791187872787-fuc3ed60",
+      "status": "COMPLETED",
+      "providerReference": "4605",
+      "fineractTransactionId": "4605",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m43d1gh9m272r8490wset5t2-30000000-1791187872787-fuc3ed60",
+      "lastAttemptAt": "2026-10-05T08:11:16.280Z",
+      "completedAt": "2026-10-05T08:11:19.289Z",
+      "id": "movement_01m45hvyd3ckzamw2z1z09g8ca"
+    },
+    {
+      "type": "BORROWER_DISBURSEMENT",
+      "investmentId": null,
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "amount": {
+        "$numberDecimal": "29630000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "DISBURSEMENT:loan_01m43d1gh9m272r8490wset5t2:BORROWER",
+      "status": "COMPLETED",
+      "providerReference": "4606",
+      "fineractTransactionId": "4606",
+      "providerExternalReference": "p2p-financial-movement:DISBURSEMENT:loan_01m43d1gh9m272r8490wset5t2:BORROWER",
+      "lastAttemptAt": "2026-10-05T08:11:20.236Z",
+      "completedAt": "2026-10-05T08:11:22.863Z",
+      "id": "movement_01m45hw297y9z2340kyr4m2z4b"
+    },
+    {
+      "type": "PLATFORM_FEE_COLLECTION",
+      "investmentId": null,
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "amount": {
+        "$numberDecimal": "370000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m43d1gh9m272r8490wset5t2",
+      "status": "COMPLETED",
+      "providerReference": "4607",
+      "fineractTransactionId": "4607",
+      "providerExternalReference": "p2p-financial-movement:PLATFORM_FEE:loan_01m43d1gh9m272r8490wset5t2",
+      "lastAttemptAt": "2026-10-05T08:11:22.873Z",
+      "completedAt": "2026-10-05T08:11:25.245Z",
+      "id": "movement_01m45hw4vm2sg1k7e3tgsbvj0k"
+    },
+    {
+      "type": "BORROWER_REPAYMENT",
+      "investmentId": null,
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "borrower-repayment:loan_01m43d1gh9m272r8490wset5t2:repay:4570a8988f3c823f1b33d3ee2c73656524c13be755a96afbd002f5b806011adc",
+      "status": "COMPLETED",
+      "providerReference": "4608",
+      "fineractTransactionId": "4608",
+      "providerExternalReference": "p2p-financial-movement:borrower-repayment:loan_01m43d1gh9m272r8490wset5t2:repay:4570a8988f3c823f1b33d3ee2c73656524c13be755a96afbd002f5b806011adc",
+      "lastAttemptAt": "2026-10-05T12:02:59.021Z",
+      "completedAt": "2026-10-05T12:03:03.744Z",
+      "id": "movement_01m45z479ma9dx5hfm9fbemsfg"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE",
+      "investmentId": null,
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "amount": {
+        "$numberDecimal": "370000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m45xccw6carjggpn7c02pvhf:PLATFORM_FEE:usr_01m1v61h0q8sc64zz3h69e145q",
+      "status": "COMPLETED",
+      "providerReference": "4609",
+      "fineractTransactionId": "4609",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m45xccw6carjggpn7c02pvhf:PLATFORM_FEE:usr_01m1v61h0q8sc64zz3h69e145q",
+      "lastAttemptAt": "2026-10-05T12:03:03.803Z",
+      "completedAt": "2026-10-05T12:03:05.666Z",
+      "id": "movement_01m45z4bzkznqqt7hksby80vrp"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE_BORROWER_REFUND",
+      "investmentId": null,
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "amount": {
+        "$numberDecimal": "370000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m45xccw6carjggpn7c02pvhf:BORROWER_PLATFORM_FEE_REFUND",
+      "status": "COMPLETED",
+      "providerReference": "4610",
+      "fineractTransactionId": "4610",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m45xccw6carjggpn7c02pvhf:BORROWER_PLATFORM_FEE_REFUND",
+      "lastAttemptAt": "2026-10-05T12:03:05.698Z",
+      "completedAt": "2026-10-05T12:03:07.530Z",
+      "id": "movement_01m45z4dtxjfyb0n6we3qz64a5"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m45hvybmryf9wf64jkarrkq7",
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1822:investment:inv_01m45hvybmryf9wf64jkarrkq7",
+      "status": "COMPLETED",
+      "providerReference": "4611",
+      "fineractTransactionId": "4611",
+      "providerExternalReference": "p2p-financial-movement:repayment:1822:investment:inv_01m45hvybmryf9wf64jkarrkq7",
+      "lastAttemptAt": "2026-10-05T12:03:07.979Z",
+      "completedAt": "2026-10-05T12:03:11.469Z",
+      "id": "movement_01m45z4g1zet4602ntggwdewzr"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48ht2mhsyc1255f6wefnd0c",
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48hs1yjcsfmcmd5b0yb0nv9-20000000-1791288475545-tnkkbnd6",
+      "status": "COMPLETED",
+      "providerReference": "4612",
+      "fineractTransactionId": "4612",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48hs1yjcsfmcmd5b0yb0nv9-20000000-1791288475545-tnkkbnd6",
+      "lastAttemptAt": "2026-10-06T12:07:58.441Z",
+      "completedAt": "2026-10-06T12:08:02.504Z",
+      "id": "movement_01m48ht2pg2ba8yzsn6ebjmt4d"
+    },
+    {
+      "type": "BORROWER_DISBURSEMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "amount": {
+        "$numberDecimal": "19810000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "DISBURSEMENT:loan_01m48hs1yjcsfmcmd5b0yb0nv9:BORROWER",
+      "status": "COMPLETED",
+      "providerReference": "4613",
+      "fineractTransactionId": "4613",
+      "providerExternalReference": "p2p-financial-movement:DISBURSEMENT:loan_01m48hs1yjcsfmcmd5b0yb0nv9:BORROWER",
+      "lastAttemptAt": "2026-10-06T12:08:03.831Z",
+      "completedAt": "2026-10-06T12:08:07.051Z",
+      "id": "movement_01m48ht7zgrd2sk0kp72420z0e"
+    },
+    {
+      "type": "PLATFORM_FEE_COLLECTION",
+      "investmentId": null,
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "amount": {
+        "$numberDecimal": "190000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "status": "COMPLETED",
+      "providerReference": "4614",
+      "fineractTransactionId": "4614",
+      "providerExternalReference": "p2p-financial-movement:PLATFORM_FEE:loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "lastAttemptAt": "2026-10-06T12:08:07.069Z",
+      "completedAt": "2026-10-06T12:08:09.812Z",
+      "id": "movement_01m48htb4naxcj79hm11yv3hn2"
+    },
+    {
+      "type": "BORROWER_REPAYMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "borrower-repayment:loan_01m48hs1yjcsfmcmd5b0yb0nv9:repay:ce0b996097344f163d04a44dea6e6e86efe3e29e7daf930e729ed5560d9ddcb9",
+      "status": "COMPLETED",
+      "providerReference": "4615",
+      "fineractTransactionId": "4615",
+      "providerExternalReference": "p2p-financial-movement:borrower-repayment:loan_01m48hs1yjcsfmcmd5b0yb0nv9:repay:ce0b996097344f163d04a44dea6e6e86efe3e29e7daf930e729ed5560d9ddcb9",
+      "lastAttemptAt": "2026-10-06T12:09:19.810Z",
+      "completedAt": "2026-10-06T12:09:22.861Z",
+      "id": "movement_01m48hwj5pv7v8f2838fee927q"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48ht2mhsyc1255f6wefnd0c",
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1827:investment:inv_01m48ht2mhsyc1255f6wefnd0c",
+      "status": "COMPLETED",
+      "providerReference": "4616",
+      "fineractTransactionId": "4616",
+      "providerExternalReference": "p2p-financial-movement:repayment:1827:investment:inv_01m48ht2mhsyc1255f6wefnd0c",
+      "lastAttemptAt": "2026-10-06T12:09:23.152Z",
+      "completedAt": "2026-10-06T12:09:26.430Z",
+      "id": "movement_01m48hwne3jw031spyq1wdws7h"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48j213wbd49842qe4ensp3a",
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48j0vrzjnhm249y5x317chp-20000000-1791288736408-xl8ekrhr",
+      "status": "COMPLETED",
+      "providerReference": "4617",
+      "fineractTransactionId": "4617",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48j0vrzjnhm249y5x317chp-20000000-1791288736408-xl8ekrhr",
+      "lastAttemptAt": "2026-10-06T12:12:18.987Z",
+      "completedAt": "2026-10-06T12:12:22.168Z",
+      "id": "movement_01m48j214ty38s6399yxyk8ky9"
+    },
+    {
+      "type": "BORROWER_DISBURSEMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "amount": {
+        "$numberDecimal": "19810000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "DISBURSEMENT:loan_01m48j0vrzjnhm249y5x317chp:BORROWER",
+      "status": "COMPLETED",
+      "providerReference": "4618",
+      "fineractTransactionId": "4618",
+      "providerExternalReference": "p2p-financial-movement:DISBURSEMENT:loan_01m48j0vrzjnhm249y5x317chp:BORROWER",
+      "lastAttemptAt": "2026-10-06T12:12:23.022Z",
+      "completedAt": "2026-10-06T12:12:26.273Z",
+      "id": "movement_01m48j25380kwqnew79wnk1rf8"
+    },
+    {
+      "type": "PLATFORM_FEE_COLLECTION",
+      "investmentId": null,
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "amount": {
+        "$numberDecimal": "190000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48j0vrzjnhm249y5x317chp",
+      "status": "COMPLETED",
+      "providerReference": "4619",
+      "fineractTransactionId": "4619",
+      "providerExternalReference": "p2p-financial-movement:PLATFORM_FEE:loan_01m48j0vrzjnhm249y5x317chp",
+      "lastAttemptAt": "2026-10-06T12:12:26.286Z",
+      "completedAt": "2026-10-06T12:12:28.975Z",
+      "id": "movement_01m48j28989e10hng3krvwhbbp"
+    },
+    {
+      "type": "BORROWER_REPAYMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "borrower-repayment:loan_01m48j0vrzjnhm249y5x317chp:repay:3450f5e4e5e2d47c56127d00996f0f5886a9043633a779a8160e74bb35bb137e",
+      "status": "COMPLETED",
+      "providerReference": "4620",
+      "fineractTransactionId": "4620",
+      "providerExternalReference": "p2p-financial-movement:borrower-repayment:loan_01m48j0vrzjnhm249y5x317chp:repay:3450f5e4e5e2d47c56127d00996f0f5886a9043633a779a8160e74bb35bb137e",
+      "lastAttemptAt": "2026-10-06T12:15:04.696Z",
+      "completedAt": "2026-10-06T12:15:07.687Z",
+      "id": "movement_01m48j72ze5td7wfmkz1j5gcqr"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE",
+      "investmentId": null,
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "amount": {
+        "$numberDecimal": "190000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48j3q3fxrebw1b5v6n5v87a:PLATFORM_FEE:usr_01m1v61h0q8sc64zz3h69e145q",
+      "status": "COMPLETED",
+      "providerReference": "4621",
+      "fineractTransactionId": "4621",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48j3q3fxrebw1b5v6n5v87a:PLATFORM_FEE:usr_01m1v61h0q8sc64zz3h69e145q",
+      "lastAttemptAt": "2026-10-06T12:15:07.741Z",
+      "completedAt": "2026-10-06T12:15:09.417Z",
+      "id": "movement_01m48j75yqh2x6p65tgv67sc0d"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE_BORROWER_REFUND",
+      "investmentId": null,
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "amount": {
+        "$numberDecimal": "190000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48j3q3fxrebw1b5v6n5v87a:BORROWER_PLATFORM_FEE_REFUND",
+      "status": "COMPLETED",
+      "providerReference": "4622",
+      "fineractTransactionId": "4622",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48j3q3fxrebw1b5v6n5v87a:BORROWER_PLATFORM_FEE_REFUND",
+      "lastAttemptAt": "2026-10-06T12:15:09.446Z",
+      "completedAt": "2026-10-06T12:15:10.991Z",
+      "id": "movement_01m48j77m1n2hgsb2bhnay7qhh"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48j213wbd49842qe4ensp3a",
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1832:investment:inv_01m48j213wbd49842qe4ensp3a",
+      "status": "COMPLETED",
+      "providerReference": "4623",
+      "fineractTransactionId": "4623",
+      "providerExternalReference": "p2p-financial-movement:repayment:1832:investment:inv_01m48j213wbd49842qe4ensp3a",
+      "lastAttemptAt": "2026-10-06T12:15:11.219Z",
+      "completedAt": "2026-10-06T12:15:14.173Z",
+      "id": "movement_01m48j79b6qg49sqtqee4ma9aa"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48j9d32v63ce7wtds5c24sy",
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "15000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48j82277tx0hj5rmprvcapa-15000000-1791288977715-6dppnf8d",
+      "status": "COMPLETED",
+      "providerReference": "4624",
+      "fineractTransactionId": "4624",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48j82277tx0hj5rmprvcapa-15000000-1791288977715-6dppnf8d",
+      "lastAttemptAt": "2026-10-06T12:16:20.614Z",
+      "completedAt": "2026-10-06T12:16:23.548Z",
+      "id": "movement_01m48j9d3rtv3x112y3hqvjr3e"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48jb5991h4hdb4me788d0vg",
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "8000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48j82277tx0hj5rmprvcapa-8000000-1791289027881-u75bk2lz",
+      "status": "COMPLETED",
+      "providerReference": "4625",
+      "fineractTransactionId": "4625",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48j82277tx0hj5rmprvcapa-8000000-1791289027881-u75bk2lz",
+      "lastAttemptAt": "2026-10-06T12:17:18.163Z",
+      "completedAt": "2026-10-06T12:17:20.763Z",
+      "id": "movement_01m48jb5a5er4wxbp0bv2k2g5y"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48jc2th4bndbwdmgb89hmr1",
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "7000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48j82277tx0hj5rmprvcapa-7000000-1791289059300-uiofdxpw",
+      "status": "COMPLETED",
+      "providerReference": "4626",
+      "fineractTransactionId": "4626",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48j82277tx0hj5rmprvcapa-7000000-1791289059300-uiofdxpw",
+      "lastAttemptAt": "2026-10-06T12:17:48.404Z",
+      "completedAt": "2026-10-06T12:17:50.993Z",
+      "id": "movement_01m48jc2v5633kpz8c523bsdtv"
+    },
+    {
+      "type": "BORROWER_DISBURSEMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "29630000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "DISBURSEMENT:loan_01m48j82277tx0hj5rmprvcapa:BORROWER",
+      "status": "COMPLETED",
+      "providerReference": "4627",
+      "fineractTransactionId": "4627",
+      "providerExternalReference": "p2p-financial-movement:DISBURSEMENT:loan_01m48j82277tx0hj5rmprvcapa:BORROWER",
+      "lastAttemptAt": "2026-10-06T12:17:51.796Z",
+      "completedAt": "2026-10-06T12:17:54.693Z",
+      "id": "movement_01m48jc65ex5qfc4q538gx2p9d"
+    },
+    {
+      "type": "PLATFORM_FEE_COLLECTION",
+      "investmentId": null,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "370000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48j82277tx0hj5rmprvcapa",
+      "status": "COMPLETED",
+      "providerReference": "4628",
+      "fineractTransactionId": "4628",
+      "providerExternalReference": "p2p-financial-movement:PLATFORM_FEE:loan_01m48j82277tx0hj5rmprvcapa",
+      "lastAttemptAt": "2026-10-06T12:17:54.706Z",
+      "completedAt": "2026-10-06T12:17:57.311Z",
+      "id": "movement_01m48jc90cmhhcfnwymvsjwxe5"
+    },
+    {
+      "type": "BORROWER_REPAYMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "30000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "borrower-repayment:loan_01m48j82277tx0hj5rmprvcapa:repay:276749aa9f14045f5ee5e46b82400b0ef036960ed9eb2e6eae635b3492acc4d2",
+      "status": "COMPLETED",
+      "providerReference": "4629",
+      "fineractTransactionId": "4629",
+      "providerExternalReference": "p2p-financial-movement:borrower-repayment:loan_01m48j82277tx0hj5rmprvcapa:repay:276749aa9f14045f5ee5e46b82400b0ef036960ed9eb2e6eae635b3492acc4d2",
+      "lastAttemptAt": "2026-10-06T12:30:59.757Z",
+      "completedAt": "2026-10-06T12:31:05.152Z",
+      "id": "movement_01m48k47my9asn3fd38zw08bm0"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE",
+      "investmentId": null,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "123333.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48jdrnhc6384q6v5v5y1ahe:PLATFORM_FEE:usr_01m1v61h0q8sc64zz3h69e145q",
+      "status": "COMPLETED",
+      "providerReference": "4630",
+      "fineractTransactionId": "4630",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48jdrnhc6384q6v5v5y1ahe:PLATFORM_FEE:usr_01m1v61h0q8sc64zz3h69e145q",
+      "lastAttemptAt": "2026-10-06T12:31:05.226Z",
+      "completedAt": "2026-10-06T12:31:07.686Z",
+      "id": "movement_01m48k4d03s59bh3d019c62ck6"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE",
+      "investmentId": null,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "123333.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48jdrnhc6384q6v5v5y1ahe:PLATFORM_FEE:usr_01m461cwfjceg9d5w3gcbzgsv5",
+      "status": "COMPLETED",
+      "providerReference": "4631",
+      "fineractTransactionId": "4631",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48jdrnhc6384q6v5v5y1ahe:PLATFORM_FEE:usr_01m461cwfjceg9d5w3gcbzgsv5",
+      "lastAttemptAt": "2026-10-06T12:31:07.732Z",
+      "completedAt": "2026-10-06T12:31:09.645Z",
+      "id": "movement_01m48k4feet47yjjjav2b0qj6z"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE",
+      "investmentId": null,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "123334.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48jdrnhc6384q6v5v5y1ahe:PLATFORM_FEE:usr_01m461cyqygkzs4r3bny24xe3j",
+      "status": "COMPLETED",
+      "providerReference": "4632",
+      "fineractTransactionId": "4632",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48jdrnhc6384q6v5v5y1ahe:PLATFORM_FEE:usr_01m461cyqygkzs4r3bny24xe3j",
+      "lastAttemptAt": "2026-10-06T12:31:09.684Z",
+      "completedAt": "2026-10-06T12:31:11.429Z",
+      "id": "movement_01m48k4hbc84hgsj45k6tn4k5g"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE_BORROWER_REFUND",
+      "investmentId": null,
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "370000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48jdrnhc6384q6v5v5y1ahe:BORROWER_PLATFORM_FEE_REFUND",
+      "status": "COMPLETED",
+      "providerReference": "4633",
+      "fineractTransactionId": "4633",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48jdrnhc6384q6v5v5y1ahe:BORROWER_PLATFORM_FEE_REFUND",
+      "lastAttemptAt": "2026-10-06T12:31:11.478Z",
+      "completedAt": "2026-10-06T12:31:14.822Z",
+      "id": "movement_01m48k4k3d736gvrn0m9xct26j"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48j9d32v63ce7wtds5c24sy",
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "15000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1837:investment:inv_01m48j9d32v63ce7wtds5c24sy",
+      "status": "COMPLETED",
+      "providerReference": "4634",
+      "fineractTransactionId": "4634",
+      "providerExternalReference": "p2p-financial-movement:repayment:1837:investment:inv_01m48j9d32v63ce7wtds5c24sy",
+      "lastAttemptAt": "2026-10-06T12:31:15.535Z",
+      "completedAt": "2026-10-06T12:31:19.691Z",
+      "id": "movement_01m48k4q21ntdcvqq7rfsx3q63"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48jb5991h4hdb4me788d0vg",
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "8000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1837:investment:inv_01m48jb5991h4hdb4me788d0vg",
+      "status": "COMPLETED",
+      "providerReference": "4635",
+      "fineractTransactionId": "4635",
+      "providerExternalReference": "p2p-financial-movement:repayment:1837:investment:inv_01m48jb5991h4hdb4me788d0vg",
+      "lastAttemptAt": "2026-10-06T12:31:19.771Z",
+      "completedAt": "2026-10-06T12:31:23.327Z",
+      "id": "movement_01m48k4v6e5zt65d5r9vfkbz4f"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48jc2th4bndbwdmgb89hmr1",
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "amount": {
+        "$numberDecimal": "7000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1837:investment:inv_01m48jc2th4bndbwdmgb89hmr1",
+      "status": "COMPLETED",
+      "providerReference": "4636",
+      "fineractTransactionId": "4636",
+      "providerExternalReference": "p2p-financial-movement:repayment:1837:investment:inv_01m48jc2th4bndbwdmgb89hmr1",
+      "lastAttemptAt": "2026-10-06T12:31:23.384Z",
+      "completedAt": "2026-10-06T12:31:26.648Z",
+      "id": "movement_01m48k4yqbj7n5nw4mdgza46ay"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48k8205zyybc6ka9w0g4q69",
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "20000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48k6dy8zywqyp33cr709fhv-20000000-1791289982370-2ss7aqi4",
+      "status": "COMPLETED",
+      "providerReference": "4637",
+      "fineractTransactionId": "4637",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48k6dy8zywqyp33cr709fhv-20000000-1791289982370-2ss7aqi4",
+      "lastAttemptAt": "2026-10-06T12:33:05.085Z",
+      "completedAt": "2026-10-06T12:33:08.139Z",
+      "id": "movement_01m48k8215etdh18xbaqvrddwj"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48k92r53b6te5cwf8f077q9",
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "5000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48k6dy8zywqyp33cr709fhv-5000000-1791290016502-i8k3mku8",
+      "status": "COMPLETED",
+      "providerReference": "4638",
+      "fineractTransactionId": "4638",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48k6dy8zywqyp33cr709fhv-5000000-1791290016502-i8k3mku8",
+      "lastAttemptAt": "2026-10-06T12:33:38.617Z",
+      "completedAt": "2026-10-06T12:33:41.406Z",
+      "id": "movement_01m48k92rz47j4ztneh46p8eps"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48k9t3vb98zdpckqn2xqax2",
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "5000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48k6dy8zywqyp33cr709fhv-5000000-1791290039493-tk205b2f",
+      "status": "COMPLETED",
+      "providerReference": "4639",
+      "fineractTransactionId": "4639",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48k6dy8zywqyp33cr709fhv-5000000-1791290039493-tk205b2f",
+      "lastAttemptAt": "2026-10-06T12:34:02.542Z",
+      "completedAt": "2026-10-06T12:34:05.352Z",
+      "id": "movement_01m48k9t4qm25ajz03ratyxd9r"
+    },
+    {
+      "type": "BORROWER_DISBURSEMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "29630000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "DISBURSEMENT:loan_01m48k6dy8zywqyp33cr709fhv:BORROWER",
+      "status": "COMPLETED",
+      "providerReference": "4640",
+      "fineractTransactionId": "4640",
+      "providerExternalReference": "p2p-financial-movement:DISBURSEMENT:loan_01m48k6dy8zywqyp33cr709fhv:BORROWER",
+      "lastAttemptAt": "2026-10-06T12:34:06.335Z",
+      "completedAt": "2026-10-06T12:34:09.336Z",
+      "id": "movement_01m48k9xvtd7npy7952fv0zvh3"
+    },
+    {
+      "type": "PLATFORM_FEE_COLLECTION",
+      "investmentId": null,
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "370000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48k6dy8zywqyp33cr709fhv",
+      "status": "COMPLETED",
+      "providerReference": "4641",
+      "fineractTransactionId": "4641",
+      "providerExternalReference": "p2p-financial-movement:PLATFORM_FEE:loan_01m48k6dy8zywqyp33cr709fhv",
+      "lastAttemptAt": "2026-10-06T12:34:09.348Z",
+      "completedAt": "2026-10-06T12:34:12.082Z",
+      "id": "movement_01m48ka0sztcarm6mqw53dmqsh"
+    },
+    {
+      "type": "BORROWER_REPAYMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "31500000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "borrower-repayment:loan_01m48k6dy8zywqyp33cr709fhv:repay:159cf0fbf629808746bec489fd0ffe3a21861b31c8c72b181193dc1035889fb6",
+      "status": "COMPLETED",
+      "providerReference": "4642",
+      "fineractTransactionId": "4642",
+      "providerExternalReference": "p2p-financial-movement:borrower-repayment:loan_01m48k6dy8zywqyp33cr709fhv:repay:159cf0fbf629808746bec489fd0ffe3a21861b31c8c72b181193dc1035889fb6",
+      "lastAttemptAt": "2026-10-06T12:41:48.800Z",
+      "completedAt": "2026-10-06T12:41:52.472Z",
+      "id": "movement_01m48kr1fkd83g78kabx2xngnb"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48k8205zyybc6ka9w0g4q69",
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "21000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1842:investment:inv_01m48k8205zyybc6ka9w0g4q69",
+      "status": "COMPLETED",
+      "providerReference": "4643",
+      "fineractTransactionId": "4643",
+      "providerExternalReference": "p2p-financial-movement:repayment:1842:investment:inv_01m48k8205zyybc6ka9w0g4q69",
+      "lastAttemptAt": "2026-10-06T12:41:52.770Z",
+      "completedAt": "2026-10-06T12:41:56.222Z",
+      "id": "movement_01m48kr5bnzs33q9dv6cj5tm26"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48k92r53b6te5cwf8f077q9",
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "5250000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1842:investment:inv_01m48k92r53b6te5cwf8f077q9",
+      "status": "COMPLETED",
+      "providerReference": "4644",
+      "fineractTransactionId": "4644",
+      "providerExternalReference": "p2p-financial-movement:repayment:1842:investment:inv_01m48k92r53b6te5cwf8f077q9",
+      "lastAttemptAt": "2026-10-06T12:41:56.277Z",
+      "completedAt": "2026-10-06T12:41:59.222Z",
+      "id": "movement_01m48kr8s9t535kdxn4jqrv4t8"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48k9t3vb98zdpckqn2xqax2",
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "amount": {
+        "$numberDecimal": "5250000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1842:investment:inv_01m48k9t3vb98zdpckqn2xqax2",
+      "status": "COMPLETED",
+      "providerReference": "4645",
+      "fineractTransactionId": "4645",
+      "providerExternalReference": "p2p-financial-movement:repayment:1842:investment:inv_01m48k9t3vb98zdpckqn2xqax2",
+      "lastAttemptAt": "2026-10-06T12:41:59.274Z",
+      "completedAt": "2026-10-06T12:42:02.459Z",
+      "id": "movement_01m48krbpzfw514fpkpvgy50fv"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48myhtgwpexq3fr6eqbw4c8",
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "amount": {
+        "$numberDecimal": "10000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48mxsmd74ks6ndk2zabxm1t-10000000-1791291767631-rp9j9783",
+      "status": "COMPLETED",
+      "providerReference": "4646",
+      "fineractTransactionId": "4646",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48mxsmd74ks6ndk2zabxm1t-10000000-1791291767631-rp9j9783",
+      "lastAttemptAt": "2026-10-06T13:02:50.759Z",
+      "completedAt": "2026-10-06T13:02:55.215Z",
+      "id": "movement_01m48myhvk0p7s8m9pmz9xxpad"
+    },
+    {
+      "type": "BORROWER_DISBURSEMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "amount": {
+        "$numberDecimal": "9880000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "DISBURSEMENT:loan_01m48mxsmd74ks6ndk2zabxm1t:BORROWER",
+      "status": "COMPLETED",
+      "providerReference": "4647",
+      "fineractTransactionId": "4647",
+      "providerExternalReference": "p2p-financial-movement:DISBURSEMENT:loan_01m48mxsmd74ks6ndk2zabxm1t:BORROWER",
+      "lastAttemptAt": "2026-10-06T13:02:56.370Z",
+      "completedAt": "2026-10-06T13:03:00.615Z",
+      "id": "movement_01m48myqbae56zycxjd8hp7a2b"
+    },
+    {
+      "type": "PLATFORM_FEE_COLLECTION",
+      "investmentId": null,
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "amount": {
+        "$numberDecimal": "120000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "status": "COMPLETED",
+      "providerReference": "4648",
+      "fineractTransactionId": "4648",
+      "providerExternalReference": "p2p-financial-movement:PLATFORM_FEE:loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "lastAttemptAt": "2026-10-06T13:03:00.631Z",
+      "completedAt": "2026-10-06T13:03:04.330Z",
+      "id": "movement_01m48myvgebaznmp6ay70nfehh"
+    },
+    {
+      "type": "BORROWER_REPAYMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "amount": {
+        "$numberDecimal": "10500000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "borrower-repayment:loan_01m48mxsmd74ks6ndk2zabxm1t:repay:a1127f43bd295e6074ce12c52c4eab0f52bbce0102cb46b99689ce1094fe4708",
+      "status": "COMPLETED",
+      "providerReference": "4649",
+      "fineractTransactionId": "4649",
+      "providerExternalReference": "p2p-financial-movement:borrower-repayment:loan_01m48mxsmd74ks6ndk2zabxm1t:repay:a1127f43bd295e6074ce12c52c4eab0f52bbce0102cb46b99689ce1094fe4708",
+      "lastAttemptAt": "2026-10-06T13:04:01.012Z",
+      "completedAt": "2026-10-06T13:04:05.227Z",
+      "id": "movement_01m48n0pf5cq7j6ndzxe4gaaa8"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48myhtgwpexq3fr6eqbw4c8",
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "amount": {
+        "$numberDecimal": "10500000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1847:investment:inv_01m48myhtgwpexq3fr6eqbw4c8",
+      "status": "COMPLETED",
+      "providerReference": "4650",
+      "fineractTransactionId": "4650",
+      "providerExternalReference": "p2p-financial-movement:repayment:1847:investment:inv_01m48myhtgwpexq3fr6eqbw4c8",
+      "lastAttemptAt": "2026-10-06T13:04:05.552Z",
+      "completedAt": "2026-10-06T13:04:09.692Z",
+      "id": "movement_01m48n0tx4f8sg70hr41m8ps8v"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48n35jmtgewn2z7wq37tx68",
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "6000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48n1kyker9g1b7aq5txsncx-6000000-1791291906574-d6btggp1",
+      "status": "COMPLETED",
+      "providerReference": "4651",
+      "fineractTransactionId": "4651",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48n1kyker9g1b7aq5txsncx-6000000-1791291906574-d6btggp1",
+      "lastAttemptAt": "2026-10-06T13:05:22.061Z",
+      "completedAt": "2026-10-06T13:05:25.671Z",
+      "id": "movement_01m48n35kpsgb5vs2zc8eqr4jd"
+    },
+    {
+      "type": "INVESTMENT_FUNDING",
+      "investmentId": "inv_01m48n4pgh32jyav9md72h02fg",
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "4000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "mobile-investment-loan_01m48n1kyker9g1b7aq5txsncx-4000000-1791291968343-rga2vjfq",
+      "status": "COMPLETED",
+      "providerReference": "4652",
+      "fineractTransactionId": "4652",
+      "providerExternalReference": "p2p-financial-movement:mobile-investment-loan_01m48n1kyker9g1b7aq5txsncx-4000000-1791291968343-rga2vjfq",
+      "lastAttemptAt": "2026-10-06T13:06:12.165Z",
+      "completedAt": "2026-10-06T13:06:15.488Z",
+      "id": "movement_01m48n4phhqja3dd88dv8kwr3w"
+    },
+    {
+      "type": "BORROWER_DISBURSEMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "9880000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "DISBURSEMENT:loan_01m48n1kyker9g1b7aq5txsncx:BORROWER",
+      "status": "COMPLETED",
+      "providerReference": "4653",
+      "fineractTransactionId": "4653",
+      "providerExternalReference": "p2p-financial-movement:DISBURSEMENT:loan_01m48n1kyker9g1b7aq5txsncx:BORROWER",
+      "lastAttemptAt": "2026-10-06T13:06:16.548Z",
+      "completedAt": "2026-10-06T13:06:20.194Z",
+      "id": "movement_01m48n4ttwgtnvbj7f9fx18x9s"
+    },
+    {
+      "type": "PLATFORM_FEE_COLLECTION",
+      "investmentId": null,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "120000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48n1kyker9g1b7aq5txsncx",
+      "status": "COMPLETED",
+      "providerReference": "4654",
+      "fineractTransactionId": "4654",
+      "providerExternalReference": "p2p-financial-movement:PLATFORM_FEE:loan_01m48n1kyker9g1b7aq5txsncx",
+      "lastAttemptAt": "2026-10-06T13:06:20.209Z",
+      "completedAt": "2026-10-06T13:06:23.379Z",
+      "id": "movement_01m48n4yd955vgdfh0qygj3q53"
+    },
+    {
+      "type": "BORROWER_REPAYMENT",
+      "investmentId": null,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "10000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "borrower-repayment:loan_01m48n1kyker9g1b7aq5txsncx:repay:cfe50b45edc1b24992e3026fd368b7e270d2f947d9088f54b92a0403a98b45ae",
+      "status": "COMPLETED",
+      "providerReference": "4655",
+      "fineractTransactionId": "4655",
+      "providerExternalReference": "p2p-financial-movement:borrower-repayment:loan_01m48n1kyker9g1b7aq5txsncx:repay:cfe50b45edc1b24992e3026fd368b7e270d2f947d9088f54b92a0403a98b45ae",
+      "lastAttemptAt": "2026-10-06T13:07:51.558Z",
+      "completedAt": "2026-10-06T13:07:55.878Z",
+      "id": "movement_01m48n7qkr1fd66hwy8p4jn6b3"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE",
+      "investmentId": null,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "60000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48n5mdcmb0f66vszd2xzkhc:PLATFORM_FEE:usr_01m1v61h0q8sc64zz3h69e145q",
+      "status": "COMPLETED",
+      "providerReference": "4656",
+      "fineractTransactionId": "4656",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48n5mdcmb0f66vszd2xzkhc:PLATFORM_FEE:usr_01m1v61h0q8sc64zz3h69e145q",
+      "lastAttemptAt": "2026-10-06T13:07:55.939Z",
+      "completedAt": "2026-10-06T13:07:58.194Z",
+      "id": "movement_01m48n7vwt9gtdyphx7kjws1me"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE",
+      "investmentId": null,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "60000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48n5mdcmb0f66vszd2xzkhc:PLATFORM_FEE:usr_01m461cwfjceg9d5w3gcbzgsv5",
+      "status": "COMPLETED",
+      "providerReference": "4657",
+      "fineractTransactionId": "4657",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48n5mdcmb0f66vszd2xzkhc:PLATFORM_FEE:usr_01m461cwfjceg9d5w3gcbzgsv5",
+      "lastAttemptAt": "2026-10-06T13:07:58.239Z",
+      "completedAt": "2026-10-06T13:07:59.779Z",
+      "id": "movement_01m48n7y4n9fvgsvbhw6f7xtac"
+    },
+    {
+      "type": "INVESTOR_REQUEST_PLATFORM_FEE_BORROWER_REFUND",
+      "investmentId": null,
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "120000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "INVESTOR_REQUEST:isr_01m48n5mdcmb0f66vszd2xzkhc:BORROWER_PLATFORM_FEE_REFUND",
+      "status": "COMPLETED",
+      "providerReference": "4658",
+      "fineractTransactionId": "4658",
+      "providerExternalReference": "p2p-financial-movement:INVESTOR_REQUEST:isr_01m48n5mdcmb0f66vszd2xzkhc:BORROWER_PLATFORM_FEE_REFUND",
+      "lastAttemptAt": "2026-10-06T13:07:59.819Z",
+      "completedAt": "2026-10-06T13:08:01.880Z",
+      "id": "movement_01m48n7zp2shvacewwk0v5wvps"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48n35jmtgewn2z7wq37tx68",
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "6000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1852:investment:inv_01m48n35jmtgewn2z7wq37tx68",
+      "status": "COMPLETED",
+      "providerReference": "4659",
+      "fineractTransactionId": "4659",
+      "providerExternalReference": "p2p-financial-movement:repayment:1852:investment:inv_01m48n35jmtgewn2z7wq37tx68",
+      "lastAttemptAt": "2026-10-06T13:08:02.225Z",
+      "completedAt": "2026-10-06T13:08:06.634Z",
+      "id": "movement_01m48n8210tcyw1dmy0hh2fvkg"
+    },
+    {
+      "type": "INVESTOR_RETURN",
+      "investmentId": "inv_01m48n4pgh32jyav9md72h02fg",
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "amount": {
+        "$numberDecimal": "4000000.00"
+      },
+      "currency": "VND",
+      "idempotencyKey": "repayment:1852:investment:inv_01m48n4pgh32jyav9md72h02fg",
+      "status": "COMPLETED",
+      "providerReference": "4660",
+      "fineractTransactionId": "4660",
+      "providerExternalReference": "p2p-financial-movement:repayment:1852:investment:inv_01m48n4pgh32jyav9md72h02fg",
+      "lastAttemptAt": "2026-10-06T13:08:06.697Z",
+      "completedAt": "2026-10-06T13:08:10.476Z",
+      "id": "movement_01m48n86ct7d3mb7q257zk6cs3"
+    }
+  ],
+  "fees": [
+    {
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "fineractLoanId": "294",
+      "grossPrincipal": {
+        "$numberDecimal": "20000000.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "190000.00"
+      },
+      "netDisbursement": {
+        "$numberDecimal": "19810000.00"
+      },
+      "externalTransactionId": "4602",
+      "status": "POSTED",
+      "postedAt": "2026-10-04T11:57:44.494Z",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "borrowerMovementIdempotencyKey": "DISBURSEMENT:loan_01m43cbg8rxbbf47qxejnpfzy2:BORROWER",
+      "lastFailureCode": null,
+      "id": "plfee_01m43cdqs9bsshn3qvr7kjmbwa"
+    },
+    {
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "fineractLoanId": "295",
+      "grossPrincipal": {
+        "$numberDecimal": "30000000.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "370000.00"
+      },
+      "netDisbursement": {
+        "$numberDecimal": "29630000.00"
+      },
+      "externalTransactionId": "4607",
+      "status": "POSTED",
+      "postedAt": "2026-10-05T08:11:25.249Z",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m43d1gh9m272r8490wset5t2",
+      "borrowerMovementIdempotencyKey": "DISBURSEMENT:loan_01m43d1gh9m272r8490wset5t2:BORROWER",
+      "lastFailureCode": null,
+      "id": "plfee_01m45hw28vy35dbjgdw48v3xcp"
+    },
+    {
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "fineractLoanId": "296",
+      "grossPrincipal": {
+        "$numberDecimal": "20000000.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "190000.00"
+      },
+      "netDisbursement": {
+        "$numberDecimal": "19810000.00"
+      },
+      "externalTransactionId": "4614",
+      "status": "POSTED",
+      "postedAt": "2026-10-06T12:08:09.817Z",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "borrowerMovementIdempotencyKey": "DISBURSEMENT:loan_01m48hs1yjcsfmcmd5b0yb0nv9:BORROWER",
+      "lastFailureCode": null,
+      "id": "plfee_01m48ht7z1tnq2mqb0656zvvfx"
+    },
+    {
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "fineractLoanId": "297",
+      "grossPrincipal": {
+        "$numberDecimal": "20000000.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "190000.00"
+      },
+      "netDisbursement": {
+        "$numberDecimal": "19810000.00"
+      },
+      "externalTransactionId": "4619",
+      "status": "POSTED",
+      "postedAt": "2026-10-06T12:12:28.980Z",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48j0vrzjnhm249y5x317chp",
+      "borrowerMovementIdempotencyKey": "DISBURSEMENT:loan_01m48j0vrzjnhm249y5x317chp:BORROWER",
+      "lastFailureCode": null,
+      "id": "plfee_01m48j252zk4z2x17zmpaawac7"
+    },
+    {
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "fineractLoanId": "298",
+      "grossPrincipal": {
+        "$numberDecimal": "30000000.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "370000.00"
+      },
+      "netDisbursement": {
+        "$numberDecimal": "29630000.00"
+      },
+      "externalTransactionId": "4628",
+      "status": "POSTED",
+      "postedAt": "2026-10-06T12:17:57.315Z",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48j82277tx0hj5rmprvcapa",
+      "borrowerMovementIdempotencyKey": "DISBURSEMENT:loan_01m48j82277tx0hj5rmprvcapa:BORROWER",
+      "lastFailureCode": null,
+      "id": "plfee_01m48jc65876e05thddz76s7rv"
+    },
+    {
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "fineractLoanId": "299",
+      "grossPrincipal": {
+        "$numberDecimal": "30000000.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "370000.00"
+      },
+      "netDisbursement": {
+        "$numberDecimal": "29630000.00"
+      },
+      "externalTransactionId": "4641",
+      "status": "POSTED",
+      "postedAt": "2026-10-06T12:34:12.086Z",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48k6dy8zywqyp33cr709fhv",
+      "borrowerMovementIdempotencyKey": "DISBURSEMENT:loan_01m48k6dy8zywqyp33cr709fhv:BORROWER",
+      "lastFailureCode": null,
+      "id": "plfee_01m48k9xvj82n57a8sb9p05j40"
+    },
+    {
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "fineractLoanId": "300",
+      "grossPrincipal": {
+        "$numberDecimal": "10000000.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "120000.00"
+      },
+      "netDisbursement": {
+        "$numberDecimal": "9880000.00"
+      },
+      "externalTransactionId": "4648",
+      "status": "POSTED",
+      "postedAt": "2026-10-06T13:03:04.336Z",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "borrowerMovementIdempotencyKey": "DISBURSEMENT:loan_01m48mxsmd74ks6ndk2zabxm1t:BORROWER",
+      "lastFailureCode": null,
+      "id": "plfee_01m48myqb2nsmawj1twmf5bqy1"
+    },
+    {
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "fineractLoanId": "301",
+      "grossPrincipal": {
+        "$numberDecimal": "10000000.00"
+      },
+      "feeAmount": {
+        "$numberDecimal": "120000.00"
+      },
+      "netDisbursement": {
+        "$numberDecimal": "9880000.00"
+      },
+      "externalTransactionId": "4654",
+      "status": "POSTED",
+      "postedAt": "2026-10-06T13:06:23.384Z",
+      "idempotencyKey": "PLATFORM_FEE:loan_01m48n1kyker9g1b7aq5txsncx",
+      "borrowerMovementIdempotencyKey": "DISBURSEMENT:loan_01m48n1kyker9g1b7aq5txsncx:BORROWER",
+      "lastFailureCode": null,
+      "id": "plfee_01m48n4ttncd585sdtj0n23b19"
+    }
+  ],
+  "findings": {
+    "grossValidation": [
+      {
+        "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+        "feeStatus": "POSTED",
+        "localCoreDisbursed": true,
+        "borrowerMovementId": "movement_01m43cdqspfg6q4rwr3dpea9h9",
+        "borrowerMovementStatus": "COMPLETED",
+        "feeMovementId": "movement_01m43cdtktwxfda683282e2jfs",
+        "feeMovementStatus": "COMPLETED",
+        "amountsMatch": true,
+        "authoritativeStatus": "UNAVAILABLE_UNTIL_PROVIDER_READ_SUCCEEDS"
+      },
+      {
+        "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+        "feeStatus": "POSTED",
+        "localCoreDisbursed": true,
+        "borrowerMovementId": "movement_01m45hw297y9z2340kyr4m2z4b",
+        "borrowerMovementStatus": "COMPLETED",
+        "feeMovementId": "movement_01m45hw4vm2sg1k7e3tgsbvj0k",
+        "feeMovementStatus": "COMPLETED",
+        "amountsMatch": true,
+        "authoritativeStatus": "UNAVAILABLE_UNTIL_PROVIDER_READ_SUCCEEDS"
+      },
+      {
+        "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+        "feeStatus": "POSTED",
+        "localCoreDisbursed": true,
+        "borrowerMovementId": "movement_01m48ht7zgrd2sk0kp72420z0e",
+        "borrowerMovementStatus": "COMPLETED",
+        "feeMovementId": "movement_01m48htb4naxcj79hm11yv3hn2",
+        "feeMovementStatus": "COMPLETED",
+        "amountsMatch": true,
+        "authoritativeStatus": "UNAVAILABLE_UNTIL_PROVIDER_READ_SUCCEEDS"
+      },
+      {
+        "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+        "feeStatus": "POSTED",
+        "localCoreDisbursed": true,
+        "borrowerMovementId": "movement_01m48j25380kwqnew79wnk1rf8",
+        "borrowerMovementStatus": "COMPLETED",
+        "feeMovementId": "movement_01m48j28989e10hng3krvwhbbp",
+        "feeMovementStatus": "COMPLETED",
+        "amountsMatch": true,
+        "authoritativeStatus": "UNAVAILABLE_UNTIL_PROVIDER_READ_SUCCEEDS"
+      },
+      {
+        "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+        "feeStatus": "POSTED",
+        "localCoreDisbursed": true,
+        "borrowerMovementId": "movement_01m48jc65ex5qfc4q538gx2p9d",
+        "borrowerMovementStatus": "COMPLETED",
+        "feeMovementId": "movement_01m48jc90cmhhcfnwymvsjwxe5",
+        "feeMovementStatus": "COMPLETED",
+        "amountsMatch": true,
+        "authoritativeStatus": "UNAVAILABLE_UNTIL_PROVIDER_READ_SUCCEEDS"
+      },
+      {
+        "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+        "feeStatus": "POSTED",
+        "localCoreDisbursed": true,
+        "borrowerMovementId": "movement_01m48k9xvtd7npy7952fv0zvh3",
+        "borrowerMovementStatus": "COMPLETED",
+        "feeMovementId": "movement_01m48ka0sztcarm6mqw53dmqsh",
+        "feeMovementStatus": "COMPLETED",
+        "amountsMatch": true,
+        "authoritativeStatus": "UNAVAILABLE_UNTIL_PROVIDER_READ_SUCCEEDS"
+      },
+      {
+        "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+        "feeStatus": "POSTED",
+        "localCoreDisbursed": true,
+        "borrowerMovementId": "movement_01m48myqbae56zycxjd8hp7a2b",
+        "borrowerMovementStatus": "COMPLETED",
+        "feeMovementId": "movement_01m48myvgebaznmp6ay70nfehh",
+        "feeMovementStatus": "COMPLETED",
+        "amountsMatch": true,
+        "authoritativeStatus": "UNAVAILABLE_UNTIL_PROVIDER_READ_SUCCEEDS"
+      },
+      {
+        "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+        "feeStatus": "POSTED",
+        "localCoreDisbursed": true,
+        "borrowerMovementId": "movement_01m48n4ttwgtnvbj7f9fx18x9s",
+        "borrowerMovementStatus": "COMPLETED",
+        "feeMovementId": "movement_01m48n4yd955vgdfh0qygj3q53",
+        "feeMovementStatus": "COMPLETED",
+        "amountsMatch": true,
+        "authoritativeStatus": "UNAVAILABLE_UNTIL_PROVIDER_READ_SUCCEEDS"
+      }
+    ],
+    "postedFeeWithoutCompletedBorrowerMovement": 0,
+    "completedDisbursementWithoutFeeLedger": [],
+    "residualTrace": [
+      {
+        "paymentId": "pay_01m43cwtwary33gnbgxz6be488",
+        "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+        "eventKey": "repay:ae6786644f843cd13536b5a9b23f5752110a82a049db836d8df1cf14fea9cfe0",
+        "fineractRepaymentTransactionId": "1817",
+        "financialMovementId": "movement_01m43cwv00msn288yed93c45r1",
+        "earlySettlementFee": "1000000.00",
+        "investorCompensation": "1000000.00",
+        "unclassifiedResidual": "0.00",
+        "persistedInvestorPool": 1000000,
+        "persistedPlatformShare": 0,
+        "snapshotAndPayoutMatch": true,
+        "payoutIds": [
+          "pay_01m43cx8fzbtkgjavsnvjxx81h"
+        ]
+      },
+      {
+        "paymentId": "pay_01m45z477xjgpt49xw9qjtc5r8",
+        "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+        "eventKey": "repay:4570a8988f3c823f1b33d3ee2c73656524c13be755a96afbd002f5b806011adc",
+        "fineractRepaymentTransactionId": "1822",
+        "financialMovementId": "movement_01m45z479ma9dx5hfm9fbemsfg",
+        "earlySettlementFee": "0.00",
+        "investorCompensation": "0.00",
+        "unclassifiedResidual": "0.00",
+        "persistedInvestorPool": 0,
+        "persistedPlatformShare": 0,
+        "snapshotAndPayoutMatch": true,
+        "payoutIds": [
+          "pay_01m45z4g24fa1bk0bbn2cz85cv"
+        ]
+      },
+      {
+        "paymentId": "pay_01m48hwj4c16rfn6e7sd71rnst",
+        "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+        "eventKey": "repay:ce0b996097344f163d04a44dea6e6e86efe3e29e7daf930e729ed5560d9ddcb9",
+        "fineractRepaymentTransactionId": "1827",
+        "financialMovementId": "movement_01m48hwj5pv7v8f2838fee927q",
+        "earlySettlementFee": "1000000.00",
+        "investorCompensation": "1000000.00",
+        "unclassifiedResidual": "0.00",
+        "persistedInvestorPool": 1000000,
+        "persistedPlatformShare": 0,
+        "snapshotAndPayoutMatch": true,
+        "payoutIds": [
+          "pay_01m48hwne91djgyew0h0jz4p1d"
+        ]
+      },
+      {
+        "paymentId": "pay_01m48j72yt3v6h86f5jaqgwnhg",
+        "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+        "eventKey": "repay:3450f5e4e5e2d47c56127d00996f0f5886a9043633a779a8160e74bb35bb137e",
+        "fineractRepaymentTransactionId": "1832",
+        "financialMovementId": "movement_01m48j72ze5td7wfmkz1j5gcqr",
+        "earlySettlementFee": "0.00",
+        "investorCompensation": "0.00",
+        "unclassifiedResidual": "0.00",
+        "persistedInvestorPool": 0,
+        "persistedPlatformShare": 0,
+        "snapshotAndPayoutMatch": true,
+        "payoutIds": [
+          "pay_01m48j79bcfgv3hs11xxetw2am"
+        ]
+      },
+      {
+        "paymentId": "pay_01m48k47kx8k6nv29xqv7bq5v7",
+        "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+        "eventKey": "repay:276749aa9f14045f5ee5e46b82400b0ef036960ed9eb2e6eae635b3492acc4d2",
+        "fineractRepaymentTransactionId": "1837",
+        "financialMovementId": "movement_01m48k47my9asn3fd38zw08bm0",
+        "earlySettlementFee": "0.00",
+        "investorCompensation": "0.00",
+        "unclassifiedResidual": "0.00",
+        "persistedInvestorPool": 0,
+        "persistedPlatformShare": 0,
+        "snapshotAndPayoutMatch": true,
+        "payoutIds": [
+          "pay_01m48k4q260fcx6wwgbf7n6kvt",
+          "pay_01m48k4v6m2zseqgn97bn7xanr",
+          "pay_01m48k4yqj878fsbn0fa20eq34"
+        ]
+      },
+      {
+        "paymentId": "pay_01m48kr1esceeyay83ev2jz6m6",
+        "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+        "eventKey": "repay:159cf0fbf629808746bec489fd0ffe3a21861b31c8c72b181193dc1035889fb6",
+        "fineractRepaymentTransactionId": "1842",
+        "financialMovementId": "movement_01m48kr1fkd83g78kabx2xngnb",
+        "earlySettlementFee": "1500000.00",
+        "investorCompensation": "1500000.00",
+        "unclassifiedResidual": "0.00",
+        "persistedInvestorPool": 1500000,
+        "persistedPlatformShare": 0,
+        "snapshotAndPayoutMatch": true,
+        "payoutIds": [
+          "pay_01m48kr5bvvnj3vva5px398fa2",
+          "pay_01m48kr8seg7xq3dt3pcmwfp7r",
+          "pay_01m48krbq3zw179kt5hb0kqfam"
+        ]
+      },
+      {
+        "paymentId": "pay_01m48n0pe94bn866x3dzfqqz78",
+        "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+        "eventKey": "repay:a1127f43bd295e6074ce12c52c4eab0f52bbce0102cb46b99689ce1094fe4708",
+        "fineractRepaymentTransactionId": "1847",
+        "financialMovementId": "movement_01m48n0pf5cq7j6ndzxe4gaaa8",
+        "earlySettlementFee": "500000.00",
+        "investorCompensation": "500000.00",
+        "unclassifiedResidual": "0.00",
+        "persistedInvestorPool": 500000,
+        "persistedPlatformShare": 0,
+        "snapshotAndPayoutMatch": true,
+        "payoutIds": [
+          "pay_01m48n0tx94grz40053dzhwazx"
+        ]
+      },
+      {
+        "paymentId": "pay_01m48n7qjqbwp3qxdrjz9evr1j",
+        "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+        "eventKey": "repay:cfe50b45edc1b24992e3026fd368b7e270d2f947d9088f54b92a0403a98b45ae",
+        "fineractRepaymentTransactionId": "1852",
+        "financialMovementId": "movement_01m48n7qkr1fd66hwy8p4jn6b3",
+        "earlySettlementFee": "0.00",
+        "investorCompensation": "0.00",
+        "unclassifiedResidual": "0.00",
+        "persistedInvestorPool": 0,
+        "persistedPlatformShare": 0,
+        "snapshotAndPayoutMatch": true,
+        "payoutIds": [
+          "pay_01m48n8219e7ay7w32ba21dm3v",
+          "pay_01m48n86d2wwczbav3n81jh6qa"
+        ]
+      }
+    ],
+    "earlySettlementFeeTotal": "4000000.00",
+    "investorCompensationTotal": "4000000.00",
+    "duplicatePaymentEventKeys": [],
+    "duplicateRepaymentProviderRefs": [],
+    "duplicatePayoutTransferRefs": [],
+    "duplicateMovementEventKeys": [],
+    "persistedReversedOrRefunded": [],
+    "investorRequestFees": [
+      {
+        "id": "movement_01m45z4bzkznqqt7hksby80vrp",
+        "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+        "status": "COMPLETED",
+        "amount": "370000.00"
+      },
+      {
+        "id": "movement_01m48j75yqh2x6p65tgv67sc0d",
+        "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+        "status": "COMPLETED",
+        "amount": "190000.00"
+      },
+      {
+        "id": "movement_01m48k4d03s59bh3d019c62ck6",
+        "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+        "status": "COMPLETED",
+        "amount": "123333.00"
+      },
+      {
+        "id": "movement_01m48k4feet47yjjjav2b0qj6z",
+        "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+        "status": "COMPLETED",
+        "amount": "123333.00"
+      },
+      {
+        "id": "movement_01m48k4hbc84hgsj45k6tn4k5g",
+        "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+        "status": "COMPLETED",
+        "amount": "123334.00"
+      },
+      {
+        "id": "movement_01m48n7vwt9gtdyphx7kjws1me",
+        "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+        "status": "COMPLETED",
+        "amount": "60000.00"
+      },
+      {
+        "id": "movement_01m48n7y4n9fvgsvbhw6f7xtac",
+        "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+        "status": "COMPLETED",
+        "amount": "60000.00"
+      }
+    ],
+    "investorRequestBorrowerRefunds": [
+      {
+        "id": "movement_01m45z4dtxjfyb0n6we3qz64a5",
+        "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+        "status": "COMPLETED",
+        "amount": "370000.00"
+      },
+      {
+        "id": "movement_01m48j77m1n2hgsb2bhnay7qhh",
+        "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+        "status": "COMPLETED",
+        "amount": "190000.00"
+      },
+      {
+        "id": "movement_01m48k4k3d736gvrn0m9xct26j",
+        "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+        "status": "COMPLETED",
+        "amount": "370000.00"
+      },
+      {
+        "id": "movement_01m48n7zp2shvacewwk0v5wvps",
+        "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+        "status": "COMPLETED",
+        "amount": "120000.00"
+      }
+    ]
+  },
+  "feeIndexes": [
+    {
+      "key": {
+        "_id": 1
+      },
+      "unique": false
+    },
+    {
+      "key": {
+        "id": 1
+      },
+      "unique": true
+    },
+    {
+      "key": {
+        "loanId": 1
+      },
+      "unique": true
+    },
+    {
+      "key": {
+        "borrowerId": 1
+      },
+      "unique": false
+    },
+    {
+      "key": {
+        "status": 1
+      },
+      "unique": false
+    },
+    {
+      "key": {
+        "idempotencyKey": 1
+      },
+      "unique": true
+    },
+    {
+      "key": {
+        "status": 1,
+        "postedAt": 1
+      },
+      "unique": false
+    }
+  ],
+  "provider": [
+    {
+      "loanId": "loan_01m43cbg8rxbbf47qxejnpfzy2",
+      "status": "REAL_FINERACT_READ_FAIL",
+      "reason": "ECONNREFUSED"
+    },
+    {
+      "loanId": "loan_01m43d1gh9m272r8490wset5t2",
+      "status": "REAL_FINERACT_READ_FAIL",
+      "reason": "ECONNREFUSED"
+    },
+    {
+      "loanId": "loan_01m48hs1yjcsfmcmd5b0yb0nv9",
+      "status": "REAL_FINERACT_READ_FAIL",
+      "reason": "ECONNREFUSED"
+    },
+    {
+      "loanId": "loan_01m48j0vrzjnhm249y5x317chp",
+      "status": "REAL_FINERACT_READ_FAIL",
+      "reason": "ECONNREFUSED"
+    },
+    {
+      "loanId": "loan_01m48j82277tx0hj5rmprvcapa",
+      "status": "REAL_FINERACT_READ_FAIL",
+      "reason": "ECONNREFUSED"
+    },
+    {
+      "loanId": "loan_01m48k6dy8zywqyp33cr709fhv",
+      "status": "REAL_FINERACT_READ_FAIL",
+      "reason": "ECONNREFUSED"
+    },
+    {
+      "loanId": "loan_01m48mxsmd74ks6ndk2zabxm1t",
+      "status": "REAL_FINERACT_READ_FAIL",
+      "reason": "ECONNREFUSED"
+    },
+    {
+      "loanId": "loan_01m48n1kyker9g1b7aq5txsncx",
+      "status": "REAL_FINERACT_READ_FAIL",
+      "reason": "ECONNREFUSED"
+    }
+  ],
+  "staffCounts": [
+    {
+      "_id": {
+        "role": "ADMIN",
+        "status": "ACTIVE"
+      },
+      "count": 1,
+      "passwordHashPresentCount": 1
+    }
+  ],
+  "staffCredentialsConfigured": false
+}

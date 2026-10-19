@@ -133,7 +133,7 @@
       "flags": "Cờ rủi ro",
       "email": "Email",
       "phone": "Điện thoại",
-      "userId": "User ID",
+      "userId": "Mã người dùng",
       "createdDate": "Ngày tạo",
       "lastLogin": "Đăng nhập cuối",
       "attempts": "Số lần xác minh",
@@ -198,7 +198,7 @@
       "phoneNumber": "Số điện thoại",
       "riskScore": "Điểm rủi ro",
       "submittedAt": "Thời gian gửi",
-      "userId": "User ID",
+      "userId": "Mã người dùng",
       "verificationStatus": "Trạng thái xác minh"
     },
     "documentTypes": {
@@ -211,7 +211,7 @@
       "reset": "Xóa bộ lọc",
       "reviewStatus": "Trạng thái duyệt",
       "riskLevel": "Mức rủi ro",
-      "search": "Tìm tên, số điện thoại hoặc User ID...",
+      "search": "Tìm tên, số điện thoại hoặc mã người dùng...",
       "status": "Trạng thái",
       "submissionDate": "Ngày gửi"
     },

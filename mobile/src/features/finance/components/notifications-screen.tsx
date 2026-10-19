@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  Modal,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -14,7 +12,6 @@ import { StatusBar } from 'expo-status-bar';
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowRight,
   Bell,
   BellOff,
   CheckCheck,
@@ -24,7 +21,6 @@ import {
   HandCoins,
   ReceiptText,
   ShieldCheck,
-  X,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -39,12 +35,14 @@ import type { Locale, TranslationKey } from '@/i18n/types';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/components/navigation/app-header';
 import { formatLocaleDate, formatLocaleDateTime } from '@/features/finance/utils/formatters';
+import { settlementNotificationRoute } from '@/features/investor/investor-settlement-actions';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
 
 type CategoryFilter = 'all' | 'unread' | 'loan' | 'transaction' | 'system';
-type NotificationCategory = 'loan' | 'transaction' | 'security' | 'credit' | 'alert' | 'system';
-type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
+export type NotificationCategory = 'loan' | 'transaction' | 'security' | 'credit' | 'alert' | 'system';
+export type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
-interface NotificationMeta {
+export interface NotificationMeta {
   category: NotificationCategory;
   typeLabel: string;
   icon: any;
@@ -55,7 +53,7 @@ interface NotificationMeta {
   targetLabel?: string;
 }
 
-function classifyNotificationCategory(notif: ApiNotification): NotificationCategory {
+export function classifyNotificationCategory(notif: ApiNotification): NotificationCategory {
   const type = (notif.type || '').toLowerCase();
   if (type.includes('loan') || type.includes('borrow') || type.includes('disbursement') || type.includes('contract')) {
     return 'loan';
@@ -115,7 +113,7 @@ function classifyNotificationCategory(notif: ApiNotification): NotificationCateg
   return 'system';
 }
 
-function getNotificationMeta(notif: ApiNotification, theme: any, t: Translate): NotificationMeta {
+export function getNotificationMeta(notif: ApiNotification, theme: any, t: Translate): NotificationMeta {
   const category = classifyNotificationCategory(notif);
   const text = `${notif.title || ''} ${notif.body || ''}`.toLowerCase();
 
@@ -236,17 +234,30 @@ function formatRelativeTime(dateString: string, locale: Locale, t: Translate): s
   return formatLocaleDate(date, locale);
 }
 
+function formatNotificationTitle(title?: string): string {
+  if (!title) return '';
+  const trimmed = title.trim();
+  if (
+    trimmed === 'Khoản vay đã được tự động phê duyệt' ||
+    trimmed === 'Khoản vay của bạn đã tự động được phê duyệt' ||
+    trimmed === 'Khoản vay đã tự động được phê duyệt'
+  ) {
+    return 'Khoản vay tự động duyệt';
+  }
+  return trimmed;
+}
+
 export function NotificationsScreen({ showBack = true }: { showBack?: boolean } = {}) {
   const theme = useTheme();
   const router = useRouter();
   const { locale, t } = useI18n();
+  const currentRole = useAuthStore((state) => state.currentUser?.role);
 
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('all');
-  const [selectedNotification, setSelectedNotification] = useState<ApiNotification | null>(null);
 
   const fetchNotifications = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -275,7 +286,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     return notifications.filter((n) => !n.readAt).length;
   }, [notifications]);
 
-  const handleMarkAsRead = async (notif: ApiNotification) => {
+  const handlePressNotification = async (notif: ApiNotification) => {
     if (!notif.readAt) {
       setNotifications((prev) =>
         prev.map((n) => (n.id === notif.id ? { ...n, readAt: new Date().toISOString() } : n)),
@@ -286,7 +297,25 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         console.warn('Failed to mark read on server:', e);
       }
     }
-    setSelectedNotification(notif);
+    const settlementRoute = settlementNotificationRoute(notif.type, notif.data, currentRole);
+    if (settlementRoute) {
+      if (settlementRoute.requestId) {
+        router.push({
+          pathname: settlementRoute.kind === 'borrower'
+            ? '/(app)/investor-settlements/borrower/[id]' as any
+            : '/(app)/investor-settlements/requests/[id]' as any,
+          params: { id: settlementRoute.requestId },
+        });
+        return;
+      }
+    }
+    router.push({
+      pathname: '/(app)/notifications/[id]',
+      params: {
+        id: String(notif.id),
+        itemJson: JSON.stringify(notif),
+      },
+    });
   };
 
   const handleMarkAllAsRead = async () => {
@@ -354,7 +383,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     return (
       <TouchableOpacity
         activeOpacity={0.7}
-        onPress={() => handleMarkAsRead(item)}
+        onPress={() => handlePressNotification(item)}
         style={[
           styles.rowItem,
           { backgroundColor: isUnread ? `${theme.primary}06` : theme.surface },
@@ -365,7 +394,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         )}
 
         <View style={[styles.itemIconWrap, { backgroundColor: meta.iconBg }]}>
-          <IconComponent color={meta.iconColor} size={19} strokeWidth={2.2} />
+          <IconComponent color={meta.iconColor} size={16} strokeWidth={2.2} />
         </View>
 
         <View style={[styles.itemRight, !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border }]}>
@@ -379,7 +408,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
                     { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
                   ]}
                 >
-                  {item.title}
+                  {formatNotificationTitle(item.title)}
                 </AppText>
                 {isUnread && (
                   <View
@@ -404,7 +433,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
             </AppText>
           </View>
 
-          <ChevronRight color={theme.mutedForeground} size={15} />
+          <ChevronRight color={theme.mutedForeground} size={13} />
         </View>
       </TouchableOpacity>
     );
@@ -537,156 +566,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
           }
         />
       )}
-
-      <NotificationDetailModal
-        isVisible={!!selectedNotification}
-        notification={selectedNotification}
-        onClose={() => setSelectedNotification(null)}
-        theme={theme}
-        locale={locale}
-        t={t}
-      />
     </View>
-  );
-}
-
-function NotificationDetailModal({
-  isVisible,
-  notification,
-  onClose,
-  theme,
-  locale,
-  t,
-}: {
-  isVisible: boolean;
-  notification: ApiNotification | null;
-  onClose: () => void;
-  theme: any;
-  locale: Locale;
-  t: Translate;
-}) {
-  const router = useRouter();
-
-  if (!notification) return null;
-
-  const meta = getNotificationMeta(notification, theme, t);
-  const IconComponent = meta.icon;
-
-  const handleAction = () => {
-    onClose();
-    if (meta.targetRoute) {
-      router.push(meta.targetRoute as any);
-    }
-  };
-
-  return (
-    <Modal
-      animationType="fade"
-      onRequestClose={onClose}
-      transparent
-      visible={isVisible}
-    >
-      <View style={styles.modalOverlay}>
-        <Pressable onPress={onClose} style={styles.modalBackdrop} />
-
-        <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.modalHeader}>
-            <View style={[styles.modalIconCircle, { backgroundColor: meta.iconBg }]}>
-              <IconComponent color={meta.iconColor} size={26} strokeWidth={2.3} />
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={onClose}
-              style={[styles.modalCloseBtn, { backgroundColor: theme.background }]}
-            >
-              <X color={theme.foreground} size={18} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.modalMetaRow}>
-            <View
-              style={[
-                styles.typeBadge,
-                {
-                  backgroundColor:
-                    meta.tone === 'danger'
-                      ? '#FEE2E2'
-                      : meta.tone === 'warning'
-                        ? '#FEF3C7'
-                        : meta.tone === 'success'
-                          ? '#D1FAE5'
-                          : '#EDE9FE',
-                },
-              ]}
-            >
-              <AppText
-                style={[
-                  styles.typeBadgeText,
-                  {
-                    color:
-                      meta.tone === 'danger'
-                        ? '#DC2626'
-                        : meta.tone === 'warning'
-                          ? '#D97706'
-                          : meta.tone === 'success'
-                            ? '#059669'
-                            : theme.primary,
-                  },
-                ]}
-              >
-                {meta.typeLabel}
-              </AppText>
-            </View>
-
-            <View style={styles.modalTimeBox}>
-              <Clock color={theme.mutedForeground} size={12} />
-              <AppText style={[styles.modalTimeText, { color: theme.mutedForeground }]}>
-                {formatLocaleDateTime(notification.createdAt, locale)}
-              </AppText>
-            </View>
-          </View>
-
-          <AppText style={[styles.modalTitle, { color: theme.foreground }]}>
-            {notification.title}
-          </AppText>
-
-          <ScrollView style={styles.modalBodyScroll}>
-            <AppText style={[styles.modalBodyText, { color: theme.foreground }]}>
-              {notification.body}
-            </AppText>
-          </ScrollView>
-
-          <View style={styles.modalActionRow}>
-            {meta.targetRoute && (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handleAction}
-                style={[styles.modalPrimaryBtn, { backgroundColor: theme.primary }]}
-              >
-                <AppText style={styles.modalPrimaryBtnText}>
-                  {meta.targetLabel || t('notifications.viewNow')}
-                </AppText>
-                <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.2} />
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={onClose}
-              style={[
-                styles.modalSecondaryBtn,
-                { backgroundColor: theme.background, borderColor: theme.border },
-              ]}
-            >
-              <AppText style={[styles.modalSecondaryBtnText, { color: theme.foreground }]}>
-                {t('notifications.close')}
-              </AppText>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </Modal>
   );
 }
 
@@ -727,20 +607,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 0,
-    minHeight: 80,
+    minHeight: 64,
   },
   unreadStripe: {
     width: 3,
     alignSelf: 'stretch',
   },
   itemIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 14,
-    marginRight: 12,
+    marginRight: 10,
     flexShrink: 0,
   },
   itemRight: {
@@ -748,7 +628,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: 14,
-    paddingVertical: 14,
+    paddingVertical: 10,
   },
   itemContent: {
     flex: 1,
@@ -758,7 +638,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 3.5,
+    marginBottom: 2.5,
   },
   titleRow: {
     flex: 1,
@@ -767,30 +647,30 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   typeBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 5,
   },
   typeBadgeText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '700',
   },
   unreadDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   itemTime: {
-    fontSize: 10.5,
+    fontSize: 9.5,
   },
   itemTitle: {
     flexShrink: 1,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  itemBody: {
     fontSize: 11.5,
     lineHeight: 16,
+  },
+  itemBody: {
+    fontSize: 10,
+    lineHeight: 14,
   },
 
   centerBox: {
@@ -800,29 +680,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   loadingText: {
-    fontSize: 13,
-    marginTop: 12,
+    fontSize: 11.5,
+    marginTop: 10,
   },
   errorTitle: {
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '700',
-    marginTop: 14,
+    marginTop: 12,
   },
   errorSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 18,
+    marginTop: 4,
+    lineHeight: 16,
   },
   retryButton: {
-    marginTop: 18,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 12,
+    marginTop: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 10,
   },
   retryButtonText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '700',
   },
 
@@ -834,124 +714,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   emptyTitle: {
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '700',
     textAlign: 'center',
   },
   emptySubtitle: {
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 18,
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  modalBackdrop: {
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-    right: 0,
-    top: 0,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 12,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  modalIconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  modalTimeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  modalTimeText: {
     fontSize: 11,
-  },
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    lineHeight: 22,
-    marginBottom: 10,
-  },
-  modalBodyScroll: {
-    maxHeight: 220,
-    marginBottom: 18,
-  },
-  modalBodyText: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  modalActionRow: {
-    gap: 8,
-  },
-  modalPrimaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 14,
-    gap: 6,
-  },
-  modalPrimaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  modalSecondaryBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  modalSecondaryBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 4,
+    lineHeight: 16,
   },
 });

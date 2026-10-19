@@ -16,7 +16,7 @@
       "total": "Total investors",
       "approved": "eKYC approved",
       "active": "Active accounts",
-      "totalValue": "Total invested value"
+      "totalValue": "Historical primary funding"
     }
   },
   "filters": {
@@ -39,7 +39,7 @@
     "limit": "Credit limit",
     "loans": "Loans",
     "investments": "Investments",
-    "totalInvested": "Total invested",
+    "totalInvested": "Primary funding",
     "activePortfolio": "Active portfolio",
     "joined": "Joined",
     "status": "Status",
@@ -85,7 +85,11 @@
     "REPAID": "Repaid",
     "SETTLED": "Settled",
     "REJECTED": "Rejected",
-    "CANCELLED": "Cancelled"
+    "CANCELLED": "Cancelled",
+    "DEFAULTED": "Internal default",
+    "DELINQUENT": "Delinquent",
+    "SERIOUS_DELINQUENT": "Serious delinquent",
+    "CRITICAL": "Critical"
   },
   "investmentStatus": {
     "PENDING": "Pending",
@@ -188,7 +192,7 @@
     "loanStatus": "Loan status",
     "investmentCount": "Total investments",
     "activeInvestmentCount": "Active investments",
-    "totalInvestmentAmount": "Total invested",
+    "totalInvestmentAmount": "Historical primary funding",
     "investmentId": "Investment ID",
     "investmentStatus": "Investment status",
     "riskTolerance": "Risk tolerance",
@@ -215,5 +219,25 @@
     "noData": "No data available",
     "back": "Back",
     "refresh": "Refresh"
+  },
+  "fineractStatus": {
+    "PENDING": "Pending approval",
+    "SUBMITTED_AND_PENDING_APPROVAL": "Submitted, pending approval",
+    "APPROVED": "Approved",
+    "ACTIVE": "Active",
+    "CLOSED": "Closed",
+    "REJECTED": "Rejected",
+    "WITHDRAWN_BY_CLIENT": "Withdrawn by client",
+    "TRANSFER_IN_PROGRESS": "Transfer in progress",
+    "TRANSFER_ON_HOLD": "Transfer on hold",
+    "TRANSFER_REJECTED": "Transfer rejected",
+    "PREMATURE_CLOSURE": "Premature closure"
+  },
+  "syncStatus": {
+    "PENDING": "Pending sync",
+    "SYNCED": "Synced",
+    "SUCCESS": "Sync successful",
+    "FAILED": "Sync failed",
+    "NOT_REQUIRED": "Not required"
   }
 }

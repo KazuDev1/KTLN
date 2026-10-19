@@ -2,9 +2,36 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { authenticatedRequest } from '@/services/api/authenticated-request';
 
+/** Backend-authoritative outstanding components. null means historical/provider data cannot classify the charge. */
+export type ApiBorrowerObligation = {
+  normalInterest: number;
+  overduePrincipal: number | null;
+  unpaidDueInterest: number;
+  overduePrincipalInterest: number | null;
+  lateInterestOnUnpaidInterest: number | null;
+  violationPenalty: number | null;
+  unclassifiedOverdueCharges: number;
+  overdueChargeTotal: number;
+  totalOverdueObligation: number | null;
+  componentBasis: 'OUTSTANDING';
+  overdueComponentStatus: 'CLASSIFIED' | 'UNCLASSIFIED';
+};
+
 export type ApiLoanEligibility = {
   eligible: boolean;
   reasons: string[];
+  creditScore?: number;
+  scoreBand?: string | null;
+  maxLoanAmount?: number;
+  totalBorrowingLimit?: number;
+  outstandingExposure?: number;
+  reservedExposure?: number;
+  usedExposure?: number;
+  availableBorrowingLimit?: number;
+  activeLoanCount?: number;
+  maxConcurrentLoans?: number;
+  canBorrow?: boolean;
+  blockedReason?: string | null;
 };
 
 export type ApiBankAccount = {
@@ -87,6 +114,51 @@ export type ApiLoanApplicationContract = {
 
 export type LoanApplicationSignatureMethod = 'HANDWRITTEN' | 'SMART_CA';
 
+export type ApiLoanStatus =
+  | 'DRAFT'
+  | 'PENDING_SIGNATURE'
+  | 'SUBMITTED'
+  | 'CREDIT_ASSESSMENT'
+  | 'APPROVED'
+  | 'FUNDING'
+  | 'FUNDED'
+  | 'ACTIVE'
+  | 'OVERDUE'
+  | 'REPAID'
+  | 'SETTLED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'CLOSED';
+
+export type ApiRepaymentStatus =
+  | 'CURRENT'
+  | 'OVERDUE'
+  | 'DELINQUENT'
+  | 'SERIOUS_DELINQUENT'
+  | 'CRITICAL'
+  | 'DEFAULTED';
+
+export type ApiOverdueType =
+  | 'INSTALLMENT_OVERDUE'
+  | 'LOAN_MATURITY_OVERDUE'
+  | 'DEFAULTED';
+
+export type ApiLoanOperationalStatus =
+  | 'FUNDING'
+  | 'FUNDED'
+  | 'FINALIZING_AGREEMENT'
+  | 'DISBURSING'
+  | 'DISBURSEMENT_FAILED'
+  | 'RECONCILIATION_REQUIRED'
+  | 'ACTIVE';
+
+export type ApiLoanApplicationRecovery = {
+  id: string;
+  status: ApiLoanStatus;
+  applicationSignatureStatus?: 'PENDING' | 'SIGNED';
+  currentApplicationContractId?: string | null;
+};
+
 export type ApiSmartCaSigningTransaction = {
   transactionId: string;
   providerTransactionId: string;
@@ -115,7 +187,7 @@ export type ApiLoanApplicationReview = {
     annualInterestRate: number;
     currency: string;
     purpose: string;
-    status: string;
+    status: ApiLoanStatus;
     termMonths: number;
   };
 };
@@ -145,14 +217,96 @@ export type LocalLoanSupportingDocument = {
 };
 
 export type ApiOfficialRepaymentSchedule = {
+  loanId: string;
+  repaymentStatus?: ApiRepaymentStatus | null;
+  overdueType?: ApiOverdueType | null;
+  actualOutstandingPrincipal?: number;
+  overdueDays?: number;
+  overdueTier?: ApiRepaymentStatus | null;
+  remainingOverdueCharges?: number;
+  unpostedOverdueCharges?: number;
+  overdueChargeCollectionStatus?: 'PROJECTED' | 'POSTED' | 'PAID' | 'NONE';
+  repaymentType: 'BULLET' | 'INSTALLMENT';
+  currency: string;
   principal: number;
+  totalPrincipal: number;
   totalInterest: number;
+  totalFees: number;
+  totalPenalties: number;
   totalRepayment: number;
+  totalPaid: number;
+  paymentProgressPercent: number;
+  remainingPrincipal: number;
+  remainingInterest: number;
+  remainingFees: number;
+  remainingPenalties: number;
+  remainingTotal: number;
+  fineractOutstanding?: {
+    principal: number;
+    interest: number | null;
+    fees: number | null;
+    penalties: number | null;
+    total: number | null;
+  };
+  obligation?: ApiBorrowerObligation;
+  overdueBreakdown?: {
+    obligation?: ApiBorrowerObligation;
+    overduePrincipalOutstanding: number;
+    overdueInstallmentInterestOutstanding: number;
+    overduePrincipalInterest: number;
+    lateInterestOnUnpaidInterest: number;
+    penaltyBaseAmount: number;
+    annualOverduePrincipalRate: number;
+    annualLateInterestRate: number;
+    providerPenaltyOutstanding: number;
+    projectedChargeAmount: number;
+    unpostedChargeAmount: number;
+  };
+  overduePolicy?: {
+    gracePeriodDays: number;
+    penaltyStartAfterDays: number;
+    defaultAfterDays: number;
+    overduePrincipalRateMultiplier: number;
+    lateInterestAnnualRate: number;
+    penaltyBase: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';
+    maxOverdueChargePercent: number | null;
+    maxOverdueChargeAmount: number | null;
+    stopNormalInterestAtDefault: boolean;
+    stopPenaltyAtDefault: boolean;
+  };
   numberOfRepayments: number;
-  installments: ApiRepaymentPreviewInstallment[];
+  nextInstallment: ApiOfficialRepaymentInstallment | null;
+  installments: ApiOfficialRepaymentInstallment[];
 };
 
-type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
+export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallment, 'dueDate'> & {
+  obligation?: ApiBorrowerObligation;
+  dueDate: string | null;
+  overdueDays?: number;
+  overduePrincipalInterest?: number;
+  lateInterestOnUnpaidInterest?: number;
+  remainingOverdueCharges?: number;
+  unpostedOverdueCharges?: number;
+  overdueChargeCollectionStatus?: 'PROJECTED' | 'POSTED' | 'PAID' | 'NONE';
+  totalDue?: number;
+  principalDue: number;
+  interestDue: number;
+  feesDue: number;
+  penaltyDue: number;
+  principalPaid: number;
+  interestPaid: number;
+  feesPaid: number;
+  penaltyPaid: number;
+  principalRemaining?: number;
+  interestRemaining?: number;
+  feesRemaining?: number;
+  penaltyRemaining?: number;
+  totalPaid: number;
+  remainingTotal: number;
+  status: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
+};
+
+type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string } | string; message?: string; success?: boolean };
 
 export const financeConstraints = {
   loanMaximum: 2_000_000_000,
@@ -218,6 +372,8 @@ export type ApiLoanProduct = {
   };
 };
 
+export type ApiInvestorLoanProduct = Pick<ApiLoanProduct, 'id' | 'name' | 'shortName' | 'loanIntent'>;
+
 export type ApiRepaymentPreviewInstallment = {
   installmentNumber: number;
   dueDate: string;
@@ -237,6 +393,32 @@ export type ApiRepaymentPreview = {
   interestCalculationMethod?: string;
   totalInterest: number;
   platformFee: number;
+  grossPrincipal?: number;
+  netDisbursementAmount?: number;
+  expectedInterest?: number;
+  expectedTotalRepayment?: number;
+  otherScheduleFees?: number;
+  platformFeeSnapshot?: {
+    policyVersion: number;
+    tierId: string;
+    percentageRate: number;
+    percentageAmount: number;
+    fixedAmount: number;
+    minFee: number | null;
+    maxFee: number | null;
+    platformFee: number;
+    grossPrincipal: number;
+    netDisbursementAmount: number;
+  };
+  platformFeeBreakdown?: {
+    policyVersion: number;
+    tierId: string;
+    percentageRate: number;
+    percentageAmount: number;
+    fixedAmount: number;
+    minFee: number | null;
+    maxFee: number | null;
+  };
   totalFees: number;
   totalCost: number;
   totalRepayment: number;
@@ -267,6 +449,8 @@ export type ApiLoanAiAssessment = {
 
 export type ApiLoan = {
   id: string;
+  /** Optional local/demo classification; never used as the route identifier. */
+  demoCase?: string | null;
   referenceCode?: string | null;
   loanProductId: number;
   loanProductName?: string | null;
@@ -277,7 +461,15 @@ export type ApiLoan = {
   termMonths: number;
   annualInterestRate: string;
   acceptedInterestRatePerPeriod?: number;
-  acceptedPlatformFee?: string;
+  acceptedPlatformFee?: string | number;
+  platformFeePolicyVersion?: number | null;
+  platformFeeTierId?: string | null;
+  platformFeePercentage?: string | number | null;
+  platformFeeFixedAmount?: string | number | null;
+  platformFeeMin?: string | number | null;
+  platformFeeMax?: string | number | null;
+  grossPrincipal?: string | null;
+  netDisbursementAmount?: string | null;
   productInterestRateFrequencyType?: string | null;
   productAmortizationType?: string | null;
   productInterestType?: string | null;
@@ -289,28 +481,95 @@ export type ApiLoan = {
   purpose: string;
   borrowerName?: string | null;
   loanIntent?: string | null;
-  status: string;
+  status: ApiLoanStatus;
+  repaymentStatus?: ApiRepaymentStatus | null;
+  overdueType?: ApiOverdueType | null;
+  overdueDays?: number;
+  repaymentType?: 'BULLET' | 'INSTALLMENT';
   createdAt: string;
   updatedAt?: string;
   submittedAt?: string | null;
   approvedAt?: string;
+  fundingStartedAt?: string | null;
+  fundedAt?: string | null;
+  fundingExpiresAt?: string | null;
+  fundingDurationDays?: number;
+  cancellationReason?: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+  refundBatchId?: string | null;
   rejectedAt?: string | null;
   rejectionReason?: string | null;
   applicationSignatureStatus?: 'PENDING' | 'SIGNED';
   currentApplicationContractId?: string | null;
   fundedContractStatus?: 'PENDING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | null;
   fundedContractSignedAt?: string | null;
+  disbursementDecisionMode?: 'AUTO' | 'MANUAL' | null;
+  disbursementApprovalStatus?: 'PENDING' | 'AUTO_APPROVED' | 'MANUALLY_APPROVED' | null;
+  disbursementStatus?: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'RECONCILIATION_REQUIRED' | null;
+  disbursementFailureCode?: string | null;
+  fundedOrchestrationStatus?: string | null;
+  fundedOrchestrationStep?: string | null;
+  activatedAt?: string | null;
+  operationalStatus?: ApiLoanOperationalStatus | null;
+  fineractProvisioningStatus?: string | null;
+  fineractDisbursementStatus?: string | null;
+  fineractPayoutStatus?: string | null;
   settledAt?: string | null;
+  defaultedAt?: string | null;
+  defaultDebtSnapshot?: {
+    defaultedAt?: string | null;
+    principalOutstanding?: number;
+    normalInterestOutstanding?: number;
+    overdueInterestOutstanding?: number;
+    penaltyOutstanding?: number;
+    unpaidFees?: number;
+    totalDebtAtDefault?: number;
+    policyRevision?: number;
+  } | null;
+  defaultSnapshot?: {
+    defaultedAt?: string | null;
+    dpdAtDefault?: number | null;
+    principalOutstanding?: number;
+    interestOutstanding?: number;
+    penaltyOutstanding?: number;
+    feeOutstanding?: number;
+    totalOutstanding?: number;
+  } | null;
+  journey?: {
+    submittedAt?: string | null;
+    assessedAt?: string | null;
+    fundingStartedAt?: string | null;
+    fundedAt?: string | null;
+    disbursedAt?: string | null;
+    activatedAt?: string | null;
+    repaymentDate?: string | null;
+    settledAt?: string | null;
+  } | null;
   aiRiskScore?: number | null;
   aiRiskLevel?: string | null;
   aiProbabilityOfDefault?: number | null;
   aiRecommendation?: string | null;
+  maturityDate?: string | null;
+  completion?: {
+    type: 'SCHEDULE_COMPLETED' | 'EARLY_SETTLEMENT' | 'MATURITY_FULL_PAYMENT' | 'UNKNOWN';
+    completedAt: string | null; paidInstallments: number; totalInstallments: number;
+    installmentsPaidBeforeSettlement: number | null; principalAtSettlement: number | null; earlySettlementFee: number | null;
+  };
+  repaymentHistory?: { installmentNumber: number; dueDate: string | null; actualPaidAt: string | null;
+    principalDue: number; principalPaid: number; interestDue: number; interestPaid: number;
+    overduePrincipalInterest: number | null; lateInterestOnUnpaidInterest: number | null;
+    totalPaid: number; paid: boolean; daysLate: number | null; status: string }[];
   aiAssessment?: ApiLoanAiAssessment | null;
   acceptedRepaymentPreview?: {
     totalPrincipal?: number;
     totalInterest?: number;
     platformFee?: number;
+    grossPrincipal?: number;
+    netDisbursementAmount?: number;
+    platformFeeSnapshot?: ApiRepaymentPreview['platformFeeSnapshot'];
+    platformFeeBreakdown?: ApiRepaymentPreview['platformFeeBreakdown'];
+    expectedTotalRepayment?: number;
     totalFees?: number;
+    otherScheduleFees?: number;
     totalCost?: number;
     totalRepayment?: number;
     installments?: ApiRepaymentPreviewInstallment[];
@@ -322,6 +581,15 @@ export type ApiLoanDetail = Omit<
   ApiLoan,
   'aiRiskScore' | 'aiRiskLevel' | 'aiProbabilityOfDefault' | 'aiRecommendation'
 > & {
+  completion?: {
+    type: 'SCHEDULE_COMPLETED' | 'EARLY_SETTLEMENT' | 'MATURITY_FULL_PAYMENT' | 'UNKNOWN';
+    completedAt: string | null; paidInstallments: number; totalInstallments: number;
+    installmentsPaidBeforeSettlement: number | null; principalAtSettlement: number | null; earlySettlementFee: number | null;
+  };
+  repaymentHistory?: { installmentNumber: number; dueDate: string | null; actualPaidAt: string | null;
+    principalDue: number; principalPaid: number; interestDue: number; interestPaid: number;
+    overduePrincipalInterest: number | null; lateInterestOnUnpaidInterest: number | null;
+    totalPaid: number; paid: boolean; daysLate: number | null; status: string }[];
   aiAssessment?: ApiLoanAiAssessment | null;
 };
 
@@ -366,6 +634,135 @@ export type ApiInvestment = {
   loanOfferHash?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  refundedAmount?: number;
+  transferredPrincipal?: number;
+  transferSaleProceeds?: number;
+  totalCashReceived?: number;
+  transferDate?: string | null;
+  investmentSource?: 'PRIMARY_FUNDING' | 'SECONDARY_TRANSFER';
+  primaryFundingContributed?: number;
+  secondaryAcquisitionCost?: number;
+  refundedAt?: string | null;
+  refundMovementId?: string | null;
+  refundBatchId?: string | null;
+  refundReason?: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+};
+
+export type ApiInvestorExitListing = {
+  exitRequestId: string;
+  loan: {
+    id: string;
+    referenceCode?: string | null;
+    annualInterestRate?: string | null;
+    termMonths: number;
+    maturityDate: string | null;
+    performanceStatus: string;
+    status: string;
+  };
+  outstandingPrincipal: number;
+  transferPrice: number;
+  currency: string;
+  listedAt: string | null;
+  expiresAt: string | null;
+};
+
+export type ApiInvestorExitRequest = {
+  id: string;
+  loanId: string;
+  investmentId: string;
+  sellerInvestorId: string;
+  buyerInvestorId: string | null;
+  requestedPrincipal: number;
+  eligiblePrincipal: number;
+  transferPrice: number;
+  currency: string;
+  status: string;
+  requestedAt: string;
+  listedAt: string | null;
+  matchedAt: string | null;
+  paymentStartedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  expiresAt: string | null;
+  transferId: string | null;
+  failureCode: string | null;
+};
+
+export type ApiInvestorSettlementPreview = {
+  actualDisbursementAt: string | null;
+  originalMaturityAt: string | null;
+  requestCutoffAt: string | null;
+  elapsedTermPercent: number | null;
+  remainingCreateWindowPercent: number | null;
+  canCreateRequest: boolean;
+  reasonCode: string | null;
+  ineligibleReason: string | null;
+  loanId: string;
+  investmentId: string;
+  status: string;
+  outstandingPrincipal: number;
+  normalInterest: number;
+  accruedInterest: number;
+  overduePrincipalInterest: number;
+  lateInterestOnUnpaidInterest: number;
+  overdueObligations: number;
+  otherLegitimateCharges: number;
+  estimatedSettlementAmount: number;
+  earlySettlementFee: 0;
+  borrowerPlatformFee: 0;
+  investorPlatformFeeTotal: number;
+  investorPlatformFeeAllocations: Array<{ investorId: string; amount: number }>;
+  myPlatformFee: number;
+  currentInvestorCount: number;
+  voteRequired: boolean;
+  expiryHours: number;
+  futureInterestWarning: string;
+};
+
+export type ApiInvestorSettlementRequest = {
+  id: string;
+  loanId: string;
+  borrowerId: string;
+  initiatorInvestorId: string;
+  initiatingInvestmentId: string;
+  settlementInitiator: 'INVESTOR_REQUEST';
+  status: string;
+  expiresAt: string;
+  ownershipSnapshot: Array<{ investmentId: string; investorId: string; status: string; outstandingOwnershipCents: string }>;
+  voters: Array<{ investorId: string; decision: string; votedAt: string | null; outstandingOwnershipCents: string; votingPowerPercent: number; investmentIds: string[] }>;
+  timeWindowSnapshot?: Record<string, any> | null;
+  votingSummary?: { approvedOutstandingOwnershipCents: string; totalOutstandingOwnershipCents: string; approvedVotingPowerPercent: number };
+  platformFeeTotal: number;
+  platformFeeAllocations: Array<{ investorId: string; amount: number; status: string; idempotencyKey?: string; movementId?: string | null }>;
+  previewSnapshot?: Record<string, any> | null;
+  quoteSnapshot?: Record<string, any> | null;
+  quoteToken?: string;
+  borrowerDecision?: Record<string, any> | null;
+  agreementEvidence?: Array<Record<string, any>>;
+  paymentId?: string | null;
+  myVote?: string | null;
+  myPlatformFee?: number;
+  failureCode?: string | null;
+  failureMessageSafe?: string | null;
+  completedAt?: string | null;
+  createdAt?: string;
+};
+
+export type ApiInvestmentTransfer = {
+  id: string;
+  exitRequestId: string;
+  loanId: string;
+  investmentId: string;
+  fromInvestorId: string;
+  toInvestorId: string;
+  principalTransferred: number;
+  transferPrice: number;
+  currency: string;
+  effectiveAt: string | null;
+  status: string;
+  buyerInvestmentId: string | null;
+  completedAt: string | null;
+  agreementSnapshot?: Record<string, unknown> | null;
 };
 
 export type ApiInvestorRepayment = {
@@ -376,6 +773,7 @@ export type ApiInvestorRepayment = {
   feeAmount: number;
   id: string;
   interestAmount: number;
+  earlySettlementFeeAmount?: number;
   penaltyAmount: number;
   principalAmount: number;
   status: string;
@@ -389,6 +787,14 @@ export type ApiInvestmentSummary = {
   interestEarned: number;
   totalReceived: number;
   activeInvestments: number;
+  principalReceived?: number;
+  interestReceived?: number;
+  refundReceived?: number;
+  transferSaleProceeds?: number;
+  earlySettlementCompensation?: number;
+  totalCashReceived?: number;
+  primaryFundingContributed?: number;
+  secondaryAcquisitionCost?: number;
   completedInvestments: number;
 };
 
@@ -402,17 +808,63 @@ export type ApiPayment = {
   createdAt: string;
   id: string;
   loanId: string | null;
+  installmentNumber?: number | null;
+  repaymentMode?: 'INSTALLMENT' | 'FULL_PAYOFF';
   status: string;
   type: string;
   completedAt?: string | null;
   principalAmount?: string | number | null;
   interestAmount?: string | number | null;
+  earlySettlementFeeAmount?: string | number | null;
   feeAmount?: string | number | null;
   penaltyAmount?: string | number | null;
   allocationStatus?: string | null;
   fineractRepaymentTransactionId?: string | null;
   idempotencyKey?: string | null;
   financialMovementId?: string | null;
+};
+
+export type ApiPayoffQuote = {
+  normalInterest?: number;
+  unpaidDueInterest?: number;
+  overduePrincipalInterest?: number | null;
+  lateInterestOnUnpaidInterest?: number | null;
+  violationPenalty?: number | null;
+  unclassifiedOverdueCharges?: number;
+  overdueComponentStatus?: 'CLASSIFIED' | 'UNCLASSIFIED';
+  quoteId: string;
+  borrowerId: string;
+  dueUnpaidInterest: number;
+  accruedNotDueInterest: number;
+  totalInterest: number;
+  earlySettlementRate: number;
+  earlySettlementFee: number;
+  policySource: 'LOAN_SNAPSHOT' | 'LEGACY_NO_SNAPSHOT';
+  remainingTermRatio: number;
+  expiresAt: string;
+  accruedInterest: number;
+  calculatedAt: string;
+  currency: string;
+  lateFees: number;
+  loanId: string;
+  otherFees: number;
+  outstandingPrincipal: number;
+  overdueInterest: number;
+  quoteToken: string;
+  totalPayoffAmount: number;
+  validUntil: string;
+};
+
+export type ApiPayoffResult = {
+  allocationStatus: string | null;
+  quoteId: string | null;
+  success: boolean;
+  loanId: string;
+  paymentId: string;
+  paidAmount: number;
+  loanStatus: ApiLoanStatus | null;
+  paidOffAt: string | null;
+  remainingBalance: number;
 };
 
 export type ApiNotification = {
@@ -422,6 +874,65 @@ export type ApiNotification = {
   readAt: string | null;
   title: string;
   type: string;
+  data?: Record<string, unknown> | null;
+};
+
+export type ApiAutoInvestConfig = {
+  activePrincipal: string;
+  autoReinvest: boolean;
+  changeType?:
+    | 'INITIAL_MANDATE'
+    | 'MANDATE_EXPANSION'
+    | 'RESTRICTION'
+    | 'RESTORE_WITHIN_MANDATE';
+  configVersion: number;
+  eligibleAmount: string;
+  id: string;
+  investorId: string;
+  loanProductIds: number[];
+  mandateCode: string;
+  matchedLoansCount: number;
+  maxInterestRate: string;
+  minInterestRate: string;
+  perBorrowerLimit: string;
+  perLoanAmount: string;
+  reservedAmount: string;
+  requiresSignature?: boolean;
+  riskLevels: ('LOW' | 'MEDIUM' | 'HIGH')[];
+  signedAt: string;
+  status: 'ACTIVE' | 'PAUSED' | 'CANCELLED';
+  termRanges: { maxMonths: number; minMonths: number }[];
+  totalBudget: string;
+};
+
+export type SetupAutoInvestRequest = {
+  autoReinvest: boolean;
+  loanProductIds: number[];
+  maxInterestRate: number;
+  minInterestRate: number;
+  perBorrowerLimit: number;
+  perLoanAmount: number;
+  riskLevels: ('LOW' | 'MEDIUM' | 'HIGH')[];
+  smartOtp: string;
+  termRanges: { maxMonths: number; minMonths: number }[];
+  totalBudget: number;
+  transactionPin: string;
+};
+
+export type UpdateAutoInvestRequest = Omit<
+  SetupAutoInvestRequest,
+  'smartOtp' | 'transactionPin'
+> & {
+  configVersion: number;
+  smartOtp?: string;
+  transactionPin?: string;
+};
+
+export type TopUpAutoInvestRequest = {
+  amount: number;
+  idempotencyKey: string;
+  smartOtp: string;
+  transactionPin: string;
 };
 
 export class FinanceApiError extends Error {
@@ -434,13 +945,32 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedRequest(path, init);
   const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
   if (!response.ok || payload.success === false) {
-    const error = typeof payload.error === 'string' ? payload.error : payload.error?.code ?? payload.message;
+    const error = typeof payload.error === 'string'
+      ? payload.error
+      : payload.error?.message ?? payload.error?.code ?? payload.message;
     throw new FinanceApiError(response.status, error ?? 'REQUEST_FAILED');
   }
   return (payload.data ?? payload) as T;
 }
 
 export const financeApi = {
+  autoInvest: () => request<ApiAutoInvestConfig | null>('/api/v1/investor/auto-invest'),
+  setupAutoInvest: (input: SetupAutoInvestRequest) =>
+    request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/setup', {
+      body: JSON.stringify(input),
+      method: 'POST',
+    }),
+  updateAutoInvest: (input: UpdateAutoInvestRequest) =>
+    request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest', {
+      body: JSON.stringify(input),
+      method: 'PATCH',
+    }),
+  pauseAutoInvest: () => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/pause', { method: 'PATCH' }),
+  resumeAutoInvest: () => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/resume', { method: 'PATCH' }),
+  topUpAutoInvest: (input: TopUpAutoInvestRequest) => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/top-up', {
+    body: JSON.stringify(input),
+    method: 'POST',
+  }),
   supportedBanks: () => request<ApiSupportedBank[]>('/api/v1/banking/banks'),
   bankAccounts: () => request<{ accounts: ApiBankAccount[] }>('/api/v1/banking/accounts'),
   linkBankAccount: (bankCode: string) => request<ApiBankAccount>('/api/v1/banking/accounts/link', {
@@ -457,6 +987,9 @@ export const financeApi = {
     return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
   },
   borrowerLoanDetail: (loanId: string) => request<ApiLoanDetail>(`/api/v1/borrower/loans/${loanId}`),
+  recoverLoanApplication: (previewFingerprint: string) => request<ApiLoanApplicationRecovery | null>(
+    `/api/v1/borrower/loans/application/recover?previewFingerprint=${encodeURIComponent(previewFingerprint)}`,
+  ),
   createInvestment: (
     loanId: string,
     amount: number,
@@ -465,12 +998,14 @@ export const financeApi = {
     signatureMethod?: string,
     sourceSavingsAccountId?: string,
     idempotencyKey?: string,
+    signatureData?: string,
   ) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
     body: JSON.stringify({
       amount,
       idempotencyKey,
       loanId,
       signatureMethod,
+      signatureData,
       smartOtp,
       transactionPin,
       sourceSavingsAccountId,
@@ -530,6 +1065,13 @@ export const financeApi = {
     body: JSON.stringify({ contractId }),
     method: 'POST',
   }),
+  checkSmartCaCertificate: (loanId: string, citizenId: string) => request<{
+    available: boolean;
+    signingReadiness: string;
+    blocker: string;
+  }>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/certificate`, {
+    method: 'POST', body: JSON.stringify({ citizenId }),
+  }),
   getSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`),
   confirmSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}/confirm`, {
     method: 'POST',
@@ -570,6 +1112,11 @@ export const financeApi = {
     method: 'GET',
   }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
+  payoffQuote: (loanId: string) => request<ApiPayoffQuote>(`/api/v1/borrower/loans/${loanId}/payoff-quote`),
+  requestFullPayoff: (loanId: string, input: { quoteToken: string; idempotencyKey: string; transactionPin: string; smartOtp: string }) => request<ApiPayoffResult>(`/api/v1/borrower/loans/${loanId}/payoff`, {
+    body: JSON.stringify(input),
+    method: 'POST',
+  }),
   investments: async () => {
     const res = await request<ApiInvestment[] | ApiPaginatedInvestments>('/api/v1/investor/investments');
     if (Array.isArray(res)) return res;
@@ -585,7 +1132,73 @@ export const financeApi = {
     return request<ApiPaginatedInvestments>(`/api/v1/investor/investments?${search.toString()}`);
   },
   investmentSummary: () => request<ApiInvestmentSummary>('/api/v1/investor/investments/summary'),
+  investorSettlementPreview: (investmentId: string) => request<ApiInvestorSettlementPreview>(
+    `/api/v1/investor/investments/${encodeURIComponent(investmentId)}/settlement-request-preview`,
+  ),
+  createInvestorSettlementRequest: (investmentId: string, input: { transactionPin: string; smartOtp: string }) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/investor/investments/${encodeURIComponent(investmentId)}/settlement-requests`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  investorSettlementRequests: () => request<ApiInvestorSettlementRequest[]>('/api/v1/investor/settlement-requests'),
+  investorSettlementRequest: (requestId: string) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/investor/settlement-requests/${encodeURIComponent(requestId)}`,
+  ),
+  voteInvestorSettlement: (requestId: string, input: { decision: 'APPROVE' | 'REJECT'; transactionPin: string; smartOtp: string }) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/investor/settlement-requests/${encodeURIComponent(requestId)}/vote`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  cancelInvestorSettlement: (requestId: string) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/investor/settlement-requests/${encodeURIComponent(requestId)}/cancel`,
+    { method: 'POST' },
+  ),
+  borrowerInvestorSettlementRequests: () => request<ApiInvestorSettlementRequest[]>('/api/v1/borrower/settlement-requests'),
+  borrowerInvestorSettlementRequest: (requestId: string) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/borrower/settlement-requests/${encodeURIComponent(requestId)}`,
+  ),
+  acceptInvestorSettlement: (requestId: string, input: { quoteId: string; quoteToken: string; transactionPin: string; smartOtp: string }) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/borrower/settlement-requests/${encodeURIComponent(requestId)}/accept`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  rejectInvestorSettlement: (requestId: string, input: { transactionPin: string; smartOtp: string }) => request<ApiInvestorSettlementRequest>(
+    `/api/v1/borrower/settlement-requests/${encodeURIComponent(requestId)}/reject`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  investmentExitPreview: (investmentId: string) => request<{
+    accruedInterestHandling: 'WAIVED_TO_BUYER';
+    annualInterestRate: string | null;
+    currency: string;
+    eligiblePrincipal: number;
+    fee: number;
+    interestReceived: number;
+    investmentId: string;
+    loanId: string;
+    loanReferenceCode: string | null;
+    maturityDate: string | null;
+    remainingDays: number | null;
+    status: string;
+    termMonths: number;
+    transferPrice: number;
+  }>(`/api/v1/investor/investments/${encodeURIComponent(investmentId)}/exit-preview`),
+  createInvestmentExit: (investmentId: string, input: { acceptTerms: true; acceptAccruedInterestWaiver: true; transactionPin: string; smartOtp: string; requestedPrincipal?: string }) => request<ApiInvestorExitRequest>(
+    `/api/v1/investor/investments/${encodeURIComponent(investmentId)}/exit-requests`,
+    { body: JSON.stringify(input), method: 'POST' },
+  ),
+  investorExitListings: () => request<ApiInvestorExitListing[]>('/api/v1/investor/investment-exits/listings'),
+  investorExitsMine: () => request<{ requests: ApiInvestorExitRequest[]; transfers: ApiInvestmentTransfer[] }>('/api/v1/investor/investment-exits/mine'),
+  cancelInvestorExit: (exitRequestId: string) => request<ApiInvestorExitRequest>(
+    `/api/v1/investor/investment-exits/${encodeURIComponent(exitRequestId)}/cancel`,
+    { method: 'POST' },
+  ),
+  acceptInvestorExit: (exitRequestId: string, input: { acceptTerms: true; transactionPin: string; smartOtp: string }) => request<{
+    request: ApiInvestorExitRequest;
+    transfer: ApiInvestmentTransfer;
+    buyerInvestmentId: string;
+  }>(`/api/v1/investor/investment-exits/${encodeURIComponent(exitRequestId)}/accept`, {
+    body: JSON.stringify(input),
+    method: 'POST',
+  }),
   investmentConstraints: () => request<ApiInvestmentConstraints>('/api/v1/investor/constraints'),
+  investorLoanProducts: () => request<ApiInvestorLoanProduct[]>('/api/v1/investor/loan-products'),
   marketplace: async () => {
     const res = await request<ApiLoan[] | { items: ApiLoan[] }>('/api/v1/investor/loans');
     if (Array.isArray(res)) return res;
@@ -609,8 +1222,8 @@ export const financeApi = {
     method: 'PATCH',
   }),
   payments: () => request<ApiPayment[]>('/api/v1/payments'),
-  requestRepayment: (loanId: string, amount: number, transactionPin: string, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
-    body: JSON.stringify({ amount, loanId, transactionPin, smartOtp, idempotencyKey }),
+  requestRepayment: (loanId: string, installmentNumber: number, transactionPin: string, smartOtp: string, idempotencyKey: string) => request<ApiPayment>('/api/v1/payments/repayments', {
+    body: JSON.stringify({ loanId, installmentNumber, transactionPin, smartOtp, idempotencyKey }),
     method: 'POST',
   }),
 };
@@ -645,6 +1258,16 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
 
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof FinanceApiError) {
+    if (error.code === 'PARTIAL_INVESTMENT_EXIT_NOT_SUPPORTED') return 'Chuyển nhượng một phần chưa được hỗ trợ. Bạn chỉ có thể chuyển toàn bộ dư nợ gốc còn lại.';
+    if (error.code === 'INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_OVERDUE_LOAN') return 'Khoản vay đang quá hạn nên chưa thể chuyển nhượng.';
+    if (error.code === 'INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN') return 'Khoản vay đã chuyển xử lý nợ nên chưa thể chuyển nhượng.';
+    if (error.code === 'INVESTMENT_EXIT_NOT_ELIGIBLE') return 'Khoản đầu tư không còn đủ điều kiện chuyển nhượng.';
+    if (error.code === 'ACTIVE_EXIT_REQUEST_EXISTS') return 'Khoản đầu tư này đã có yêu cầu chuyển nhượng đang mở.';
+    if (error.code === 'EXIT_REQUEST_ALREADY_MATCHED') return 'Listing đã được nhà đầu tư khác nhận.';
+    if (error.code === 'EXIT_REQUEST_NOT_CANCELLABLE') return 'Yêu cầu đã được nhận mua hoặc đang thanh toán nên không thể hủy.';
+    if (error.code === 'EXIT_QUOTE_STALE') return 'Dư nợ đã thay đổi. Listing cũ đã đóng; hãy tải lại và xác nhận giá mới.';
+    if (error.code === 'INVESTMENT_EXIT_BLOCKED_BY_PENDING_PAYOUT') return 'Khoản chi trả gốc hoặc lãi trước đó chưa hoàn tất. Vui lòng chờ đối soát trước khi chuyển nhượng.';
+    if (error.code === 'INVESTMENT_TRANSFER_IN_PROGRESS') return 'Chuyển nhượng đang được xử lý hoặc đối soát. Vui lòng thử lại sau.';
     if (error.code === 'SMART_CA_TRANSACTION_NOT_FOUND') return 'SmartCA signing transaction was not found.';
     if (error.code === 'SMART_CA_TRANSACTION_EXPIRED') return 'SmartCA signing transaction has expired. Start again.';
     if (error.code === 'SMART_CA_TRANSACTION_NOT_SIGNED') return 'Confirm the SmartCA signing transaction first.';
@@ -656,12 +1279,24 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'SAVINGS_ACCOUNT_NOT_FOUND') return 'Savings account was not found.';
     if (error.code === 'SAVINGS_ACCOUNT_NOT_ACTIVE') return 'Savings account is not active.';
     if (error.code === 'INSUFFICIENT_FUNDS') return 'Insufficient available funds for this transaction.';
+    if (error.code === 'INSUFFICIENT_BALANCE') return 'Số dư khả dụng không đủ cho giao dịch này.';
     if (error.code === 'INVALID_PAYMENT_SOURCE') return 'The payment source is invalid.';
     if (error.code === 'FINANCIAL_TRANSFER_PENDING_RECONCILIATION') return 'The transaction is pending reconciliation. Please retry later.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
     if (error.code === 'LOAN_INTEREST_RATE_OUT_OF_RANGE') return 'Lãi suất yêu cầu không hợp lệ.';
     if (error.code === 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT') return 'Số tiền vay không nằm trong hạn mức cho phép.';
     if (error.code === 'LOAN_TERM_INVALID') return 'Kỳ hạn vay không hợp lệ.';
+    if (error.code === 'LOAN_NOT_ACTIVE') return 'Khoản vay chưa có lịch trả nợ chính thức.';
+    if (error.code === 'LOAN_NOT_FOUND') return 'Không tìm thấy khoản vay.';
+    if (error.code === 'LOAN_NOT_PROVISIONED') return 'Khoản vay chưa được giải ngân.';
+    if (error.code === 'REPAYMENT_SCHEDULE_UNAVAILABLE') return 'Lịch trả nợ chính thức chưa sẵn sàng từ Core Banking.';
+    if (error.code === 'FINERACT_UNAVAILABLE') return 'Không thể kết nối đến hệ thống Core Banking. Vui lòng thử lại sau.';
+    if (error.code === 'REPAYMENT_NOT_DUE') return 'Khoản vay hiện không có kỳ phải thanh toán.';
+    if (error.code === 'REPAYMENT_INSTALLMENT_INVALID') return 'Kỳ thanh toán không hợp lệ.';
+    if (error.code === 'REPAYMENT_IN_PROGRESS') return 'Một giao dịch thanh toán khoản vay đang được xử lý. Vui lòng chờ hoàn tất.';
+    if (error.code === 'PAYOFF_QUOTE_STALE') return 'Số tiền tất toán đã thay đổi hoặc báo giá đã hết hạn. Vui lòng kiểm tra lại số tiền mới.';
+    if (error.code === 'EARLY_SETTLEMENT_NOT_ALLOWED_FOR_DEFAULTED_LOAN') return 'Khoản vay đã chuyển xử lý nợ; không thể tất toán qua luồng thông thường.';
+    if (error.code === 'PAYOFF_NOT_AVAILABLE') return 'Khoản vay hiện không thể tất toán. Vui lòng kiểm tra lại trạng thái khoản vay.';
     if (error.code === 'LOAN_DOCUMENT_UNAVAILABLE') return 'The contract document is temporarily unavailable. Please try again.';
     if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';

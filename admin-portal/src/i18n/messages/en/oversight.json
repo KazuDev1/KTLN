@@ -13,7 +13,7 @@
     "error": "Could not load investments. Please try again.",
     "empty": "No investments match the current filters.",
     "kpis": {
-      "committedAmount": "Committed capital",
+      "committedAmount": "Historical primary committed capital",
       "activeLoanCount": "Loans receiving funds",
       "total": "Matching investments"
     },
@@ -37,7 +37,11 @@
       "ACTIVE": "Active",
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled",
-      "FAILED": "Failed"
+      "FAILED": "Failed",
+      "TRANSFERRED": "Transferred",
+      "REFUND_PENDING": "Refund pending",
+      "REFUND_RECONCILIATION": "Refund reconciliation",
+      "REFUNDED": "Refunded"
     }
   },
   "contracts": {
@@ -89,6 +93,14 @@
     "retryError": "Could not retry investor return.",
     "retry": "Retry",
     "reconcile": "Reconcile",
+    "confirmRetry": "Confirm allocation retry",
+    "confirmReconcile": "Confirm allocation reconciliation",
+    "actionDescription": "This action is recorded in the audit log with the operator and reason.",
+    "actionReasonLabel": "Action reason",
+    "actionReasonPlaceholder": "Enter a reason (at least 5 characters)",
+    "actionReasonMinLength": "The reason must contain at least 5 characters.",
+    "cancel": "Cancel",
+    "processing": "Processing...",
     "empty": "No payments match the current filters.",
     "kpis": {
       "completedAmount": "Completed volume",
@@ -124,19 +136,37 @@
       "REPAYMENT": "Repayment",
       "INVESTMENT_FUNDING": "Investment funding",
       "INVESTOR_RETURN": "Investor return",
-      "PENALTY": "Penalty",
+      "PENALTY": "Overdue collection (legacy type)",
       "SETTLEMENT": "Settlement"
     },
     "breakdown": {
       "principal": "Principal",
       "interest": "Interest",
-      "penalty": "Penalty"
+      "penalty": "Unclassified overdue charges",
+      "overduePrincipalInterest": "Penalty on overdue principal",
+      "lateInterestOnUnpaidInterest": "Late payment fee on unpaid due interest",
+      "violationPenalty": "Other contract violation penalty",
+      "earlySettlementFee": "Early Settlement Fee"
     }
   },
   "roles": {
     "title": "Roles & permissions",
     "description": "Staff role catalog with the permission matrix enforced by the backend guards.",
     "error": "Could not load the role catalog. Please try again.",
+    "notAllowed": "Only administrators can view the staff role catalog.",
+    "baselineMismatch": "The API role catalog differs from the fixed ADMIN/EMPLOYEE baseline. Review the actual permissions below and obtain approval before changing staff access.",
+    "roleOnlyTitle": "Additional access enforced by role guards",
+    "roleOnly": {
+      "ADMIN": "This role also passes endpoints guarded directly for ADMIN, including staff account management. Other role-guarded review routes keep their existing business state checks.",
+      "EMPLOYEE": "Includes customer directories, eKYC review, loan review and decisions, opening funding, and loan supporting documents. Existing business state checks still apply."
+    },
+    "permissionGroups": {
+      "staffManagement": "User and staff catalog",
+      "support": "Support",
+      "financialRead": "Financial data",
+      "financialOperations": "Financial operations",
+      "systemConfiguration": "System configuration"
+    },
     "p2pTitle": "Customer-side roles",
     "p2pDescription": "Roles assigned to mobile app users; they never receive staff permissions.",
     "manageTitle": "Assignment",

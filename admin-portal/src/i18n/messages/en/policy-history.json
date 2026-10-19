@@ -1,0 +1,158 @@
+{
+  "eyebrow": "System Configuration",
+  "title": "Policy History",
+  "description": "Inspect and track saved policy versions and audit configurations.",
+  "readOnly": "Read-only",
+  "refresh": "Refresh",
+  "dataAsOf": "Data as of:",
+  "noPermission": {
+    "title": "Access Denied",
+    "description": "Your account is not granted permission to manage system configurations (SYSTEM_CONFIG_MANAGE)."
+  },
+  "loadError": "Failed to load policy history data. Please try again later.",
+  "retry": "Try again",
+  "tabs": {
+    "overdue": "Overdue Loan Policies",
+    "overdueCount": "{count} versions",
+    "snapshots": "Loan-Level Policy Records",
+    "snapshotsCount": "{count} records"
+  },
+  "search": {
+    "placeholder": "Search by name, code, or revision...",
+    "versionList": "Version List ({filtered}/{total})",
+    "newestOnTop": "Newest on top",
+    "noMatch": "No matching policy versions found."
+  },
+  "card": {
+    "revision": "Revision {revision}",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "technicalCode": "Code: {code}",
+    "legalPolicy": "Legal: {legal}"
+  },
+  "detail": {
+    "auditRecordSubtitle": "Saved configuration record for audit and historical tracking",
+    "overdueStatus": {
+      "enabled": "Overdue handling: Enabled",
+      "disabled": "Overdue handling: Disabled"
+    },
+    "penaltyStatus": {
+      "enabled": "Penalty charges: Enabled",
+      "disabled": "Penalty charges: Disabled"
+    },
+    "fields": {
+      "technicalCode": "Technical Code",
+      "savedAt": "Record Saved At",
+      "legalPolicy": "Regulatory Policy",
+      "createdBy": "Created By",
+      "systemCreator": "System",
+      "referenceCode": "Reference code: {code}"
+    },
+    "noSelectedTitle": "No Version Selected",
+    "noSelectedDescription": "Please select a version from the left panel to inspect details."
+  },
+  "parameters": {
+    "title": "Penalty & Late Interest Configuration",
+    "multiplier": {
+      "label": "Penalty Multiplier on Overdue Principal",
+      "multiplierValue": "{val}x",
+      "note": "(Equivalent to {pct}% regular interest)"
+    },
+    "lateInterestRate": {
+      "label": "Late Interest Rate on Unpaid Interest",
+      "rateValue": "{val}%/year",
+      "note": "Applied to unpaid overdue interest portions"
+    },
+    "penaltyBase": {
+      "label": "Penalty Calculation Base",
+      "installmentRemaining": "Remaining principal of overdue installment",
+      "loanOutstanding": "Total outstanding loan principal",
+      "technicalCode": "Technical code: {code}"
+    },
+    "gracePeriod": {
+      "label": "Grace Period",
+      "days": "{count} days",
+      "note": "No penalty fee charged during grace period"
+    },
+    "penaltyStart": {
+      "label": "Penalty Calculation Start Day",
+      "afterDays": "After {count} days",
+      "note": "First day penalty is charged after grace period"
+    },
+    "defaultThreshold": {
+      "label": "Internal Default Classification Threshold",
+      "afterDays": "After {count} days",
+      "note": "Classified as default according to internal system policy"
+    },
+    "capPercent": {
+      "label": "Maximum Penalty Cap (Percentage)",
+      "value": "{val}% of initial principal",
+      "unlimited": "No limit"
+    },
+    "capAmount": {
+      "label": "Maximum Penalty Cap (Amount)",
+      "unlimited": "No amount limit"
+    },
+    "defaultRules": {
+      "label": "Rules Upon Default Transition",
+      "stopNormalInterest": "Stop regular interest:",
+      "stopPenalty": "Stop new penalty fees:",
+      "yes": "Yes",
+      "no": "No"
+    }
+  },
+  "tiers": {
+    "title": "Overdue Handling Tiers ({count} tiers)",
+    "columns": {
+      "tier": "Handling Tier",
+      "daysRange": "Overdue Days Range",
+      "status": "Classification Status",
+      "creditScore": "Credit Score Penalty",
+      "allowLoan": "Allow New Loan"
+    },
+    "tierLabel": "Tier {num}",
+    "daysRangeFrom": "From {min} days and above (≥ {min} days)",
+    "daysRangeBetween": "{min} – {max} days",
+    "daysRangeExact": "{min} days",
+    "scorePenalty": "{score} pts",
+    "allowed": "Allowed",
+    "blocked": "Blocked",
+    "statuses": {
+      "OVERDUE": "Overdue",
+      "DELINQUENT": "Delinquent",
+      "SERIOUS_DELINQUENT": "Seriously Delinquent",
+      "CRITICAL": "Critical Overdue",
+      "DEFAULTED": "Defaulted (Internal Policy)"
+    }
+  },
+  "extraConfig": {
+    "title": "Additional Configuration Parameters ({count})"
+  },
+  "snapshots": {
+    "title": "Observed Policy Versions by Loan",
+    "description": "Historical snapshots observed from system loans; does not represent official legal effective dates.",
+    "columns": {
+      "index": "#",
+      "overdueRule": "Overdue Rule",
+      "platformFee": "Platform Fee Policy",
+      "loanRisk": "Risk Policy",
+      "disbursement": "Disbursement Policy",
+      "loanCount": "Loan Count",
+      "firstObserved": "First Observed",
+      "lastObserved": "Last Observed"
+    },
+    "empty": "No loan-level policy snapshot data recorded yet."
+  },
+  "audit": {
+    "title": "System Audit Notes"
+  },
+  "naming": {
+    "overdueVersion": "Overdue Policy v{num}",
+    "overdueDefault": "Default Overdue Policy",
+    "lendingSimulation": "Lending Simulation (v{num})",
+    "lendingSimulationBase": "Lending Simulation",
+    "platformFee": "Platform Fee v{num}",
+    "loanRisk": "Risk Scoring v{num}",
+    "disbursement": "Disbursement v{num}"
+  }
+}

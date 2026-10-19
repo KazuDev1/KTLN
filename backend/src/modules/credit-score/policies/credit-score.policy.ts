@@ -2,14 +2,8 @@ export const P2P_CREDIT_SCORE_MIN = 403;
 export const P2P_CREDIT_SCORE_MAX = 706;
 export const DEFAULT_P2P_CREDIT_SCORE = 500;
 
-export type P2pCreditRating =
-  | 'POOR'
-  | 'BELOW_AVERAGE'
-  | 'FAIR'
-  | 'AVERAGE'
-  | 'GOOD'
-  | 'VERY_GOOD'
-  | 'EXCELLENT';
+export const P2P_CREDIT_RATINGS = ['POOR', 'BELOW_AVERAGE', 'FAIR', 'AVERAGE', 'GOOD', 'VERY_GOOD', 'EXCELLENT'] as const;
+export type P2pCreditRating = (typeof P2P_CREDIT_RATINGS)[number];
 
 export interface P2pCreditBand {
   minimumScore: number;
@@ -17,6 +11,10 @@ export interface P2pCreditBand {
   rating: P2pCreditRating;
   ratingLabel: string;
   maxLoanAmount: number;
+  /** Total open borrowing exposure; defaults to the per-loan cap for safe rollout. */
+  totalBorrowingLimit: number;
+  /** Maximum simultaneous submitted/servicing loans. */
+  maxConcurrentLoans: number;
 }
 
 export const P2P_CREDIT_BANDS: readonly P2pCreditBand[] = [
@@ -26,6 +24,8 @@ export const P2P_CREDIT_BANDS: readonly P2pCreditBand[] = [
     rating: 'POOR',
     ratingLabel: 'Xấu',
     maxLoanAmount: 0,
+    totalBorrowingLimit: 0,
+    maxConcurrentLoans: 0,
   },
   {
     minimumScore: 455,
@@ -33,6 +33,8 @@ export const P2P_CREDIT_BANDS: readonly P2pCreditBand[] = [
     rating: 'BELOW_AVERAGE',
     ratingLabel: 'Dưới trung bình',
     maxLoanAmount: 5_000_000,
+    totalBorrowingLimit: 5_000_000,
+    maxConcurrentLoans: 1,
   },
   {
     minimumScore: 480,
@@ -40,6 +42,8 @@ export const P2P_CREDIT_BANDS: readonly P2pCreditBand[] = [
     rating: 'FAIR',
     ratingLabel: 'Trung bình',
     maxLoanAmount: 20_000_000,
+    totalBorrowingLimit: 20_000_000,
+    maxConcurrentLoans: 2,
   },
   {
     minimumScore: 545,
@@ -47,6 +51,8 @@ export const P2P_CREDIT_BANDS: readonly P2pCreditBand[] = [
     rating: 'AVERAGE',
     ratingLabel: 'Khá',
     maxLoanAmount: 50_000_000,
+    totalBorrowingLimit: 50_000_000,
+    maxConcurrentLoans: 3,
   },
   {
     minimumScore: 572,
@@ -54,6 +60,8 @@ export const P2P_CREDIT_BANDS: readonly P2pCreditBand[] = [
     rating: 'GOOD',
     ratingLabel: 'Tốt',
     maxLoanAmount: 100_000_000,
+    totalBorrowingLimit: 100_000_000,
+    maxConcurrentLoans: 4,
   },
   {
     minimumScore: 606,
@@ -61,6 +69,8 @@ export const P2P_CREDIT_BANDS: readonly P2pCreditBand[] = [
     rating: 'VERY_GOOD',
     ratingLabel: 'Rất tốt',
     maxLoanAmount: 150_000_000,
+    totalBorrowingLimit: 150_000_000,
+    maxConcurrentLoans: 5,
   },
   {
     minimumScore: 645,
@@ -68,6 +78,8 @@ export const P2P_CREDIT_BANDS: readonly P2pCreditBand[] = [
     rating: 'EXCELLENT',
     ratingLabel: 'Xuất sắc',
     maxLoanAmount: 200_000_000,
+    totalBorrowingLimit: 200_000_000,
+    maxConcurrentLoans: 5,
   },
 ];
 

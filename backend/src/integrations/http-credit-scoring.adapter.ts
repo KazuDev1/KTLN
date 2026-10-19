@@ -34,7 +34,9 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
       this.logger.error(
         'Credit scoring HTTP adapter has no API URL configuration',
       );
-      throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE);
+      throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
+        details: { failureCategory: 'AI_UNAVAILABLE' },
+      });
     }
 
     const controller = new AbortController();
@@ -68,7 +70,12 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
         this.logger.warn(
           `Credit scoring service rejected loan ${loanId} (HTTP ${response.status})`,
         );
-        throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE);
+        throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
+          details: {
+            failureCategory:
+              response.status >= 500 ? 'AI_UNAVAILABLE' : 'PERMANENT_ERROR',
+          },
+        });
       }
       const result = this.toResult(payload);
       this.logger.log(
@@ -84,6 +91,7 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
       );
       throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
         cause: error,
+        details: { failureCategory: 'TEMPORARY_ERROR' },
       });
     } finally {
       clearTimeout(timeout);
@@ -120,7 +128,9 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
       this.logger.error(
         'Credit scoring service returned an invalid prediction payload',
       );
-      throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE);
+      throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
+        details: { failureCategory: 'PERMANENT_ERROR' },
+      });
     }
 
     return {

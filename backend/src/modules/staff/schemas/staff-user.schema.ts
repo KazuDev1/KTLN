@@ -36,6 +36,10 @@ export class StaffUser extends PublicDocument {
   @Prop({ default: 'ACTIVE', enum: STAFF_STATUSES, index: true, type: String })
   status!: StaffStatus;
 
+  /** Incremented transactionally to serialize concurrent last-admin changes. */
+  @Prop({ default: 0, select: false, type: Number })
+  adminSafetyVersion!: number;
+
   @Prop({ default: null, type: Date })
   lastLoginAt!: Date | null;
 }

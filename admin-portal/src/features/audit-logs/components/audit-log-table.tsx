@@ -1,4 +1,6 @@
 "use client";
+import { displayText } from "@/lib/display-labels";
+import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -357,7 +359,7 @@ export function AuditLogTable() {
                         {(data.page - 1) * data.limit + index + 1}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "medium" }).format(new Date(log.createdAt))}
+                        {formatDate(log.createdAt)}
                       </td>
                       <td className="min-w-[140px] px-4 py-3">
                         <div>
@@ -368,7 +370,7 @@ export function AuditLogTable() {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold">{log.targetType}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs">{log.action}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs">{displayText(log.action)}</td>
                       <td className="max-w-40 truncate px-4 py-3 font-mono text-xs text-muted-foreground" title={log.targetId}>
                         {log.targetId}
                       </td>

@@ -45,7 +45,7 @@ export function PasswordField({
         value={value}
       />
       <Button
-        aria-label={visible ? "Hide password" : "Show password"}
+        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
         className={cn("absolute", toggleClassName ?? "right-1 top-0")}
         onClick={() => setVisible((current) => !current)}
         size="icon"

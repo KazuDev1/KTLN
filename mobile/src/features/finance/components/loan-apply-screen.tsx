@@ -27,8 +27,9 @@ import {
 } from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -44,7 +45,6 @@ import { AppText } from '@/components/ui/app-text';
 import {
   EmptyState,
   ErrorState,
-  LoadingState,
 } from '@/components/finance/finance-ui';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
@@ -70,19 +70,121 @@ import {
   LoanSupportingDocumentGrid,
 } from '@/components/finance/forms';
 
-const ELIGIBILITY_REASON_MAP: Record<string, string> = {
-  TRANSACTION_PIN_NOT_CONFIGURED: 'Chưa thiết lập mã PIN giao dịch (Smart OTP)',
-  RISK_DATA_UNAVAILABLE: 'Dữ liệu đánh giá rủi ro tín dụng chưa khả dụng',
-  CREDIT_SCORE_UNAVAILABLE: 'Chưa có điểm đánh giá tín dụng AI',
-  CREDIT_SCORE_TOO_LOW: 'Điểm tín dụng AI chưa đạt mức yêu cầu tối thiểu',
-  EKYC_NOT_VERIFIED: 'Chưa hoàn tất xác minh danh tính eKYC',
-  EKYC_REQUIRED: 'Yêu cầu thực hiện xác minh danh tính eKYC chính chủ',
-  EKYC_NOT_APPROVED: 'Hồ sơ eKYC chưa được phê duyệt',
-  ACCOUNT_NOT_ACTIVE: 'Tài khoản cá nhân chưa được kích hoạt',
-  OVERDUE_LOAN_EXISTS: 'Đang có khoản vay quá hạn chưa hoàn tất',
-  ACTIVE_LOAN_EXISTS: 'Đang có khoản vay hiện hữu chưa thanh toán hết',
-  BORROWER_PROFILE_INCOMPLETE: 'Thông tin hồ sơ người vay chưa cập nhật đầy đủ',
+type EligibilityReasonCopy = { title: string; description: string };
+
+const DEFAULT_ELIGIBILITY_REASON: EligibilityReasonCopy = {
+  title: 'Chưa đáp ứng điều kiện vay vốn',
+  description: 'Vui lòng kiểm tra lại thông tin và xử lý các nghĩa vụ cần thiết trước khi đăng ký.',
 };
+
+const ELIGIBILITY_REASON_MAP: Record<string, EligibilityReasonCopy> = {
+  DEFAULTED_LOAN: {
+    title: 'Có khoản vay đang ở trạng thái nợ xấu',
+    description: 'Bạn chưa thể đăng ký khoản vay mới khi còn khoản vay bị phân loại nợ xấu. Vui lòng xử lý đầy đủ nghĩa vụ còn lại của khoản vay trước khi đăng ký khoản vay mới.',
+  },
+  'DEFAULTED LOAN': {
+    title: 'Có khoản vay đang ở trạng thái nợ xấu',
+    description: 'Bạn chưa thể đăng ký khoản vay mới khi còn khoản vay bị phân loại nợ xấu. Vui lòng xử lý đầy đủ nghĩa vụ còn lại của khoản vay trước khi đăng ký khoản vay mới.',
+  },
+  E_KYC_REQUIRED: {
+    title: 'Chưa hoàn tất xác minh danh tính eKYC',
+    description: 'Vui lòng hoàn tất xác minh danh tính để tiếp tục đăng ký khoản vay.',
+  },
+  EKYC_REQUIRED: {
+    title: 'Chưa hoàn tất xác minh danh tính eKYC',
+    description: 'Vui lòng hoàn tất xác minh danh tính để tiếp tục đăng ký khoản vay.',
+  },
+  EKYC_NOT_VERIFIED: {
+    title: 'Chưa hoàn tất xác minh danh tính eKYC',
+    description: 'Vui lòng hoàn tất xác minh danh tính để tiếp tục đăng ký khoản vay.',
+  },
+  EKYC_NOT_APPROVED: {
+    title: 'Hồ sơ eKYC chưa được duyệt',
+    description: 'Vui lòng kiểm tra và bổ sung hồ sơ xác minh danh tính theo hướng dẫn.',
+  },
+  NOT_BORROWER: {
+    title: 'Tài khoản chưa được đăng ký vai trò người vay',
+    description: 'Vui lòng liên hệ bộ phận hỗ trợ để được kiểm tra thông tin tài khoản.',
+  },
+  ACCOUNT_NOT_ACTIVE: {
+    title: 'Tài khoản chưa được kích hoạt',
+    description: 'Vui lòng hoàn tất các bước kích hoạt tài khoản hoặc liên hệ bộ phận hỗ trợ.',
+  },
+  TRANSACTION_PIN_NOT_CONFIGURED: {
+    title: 'Chưa thiết lập mã PIN giao dịch (Smart OTP)',
+    description: 'Hãy thiết lập mã PIN giao dịch để xác nhận các thao tác tài chính an toàn.',
+  },
+  RISK_DATA_UNAVAILABLE: {
+    title: 'Chưa thể đánh giá hồ sơ tín dụng',
+    description: 'Thông tin đánh giá tín dụng hiện chưa đầy đủ. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.',
+  },
+  CREDIT_SCORE_INVALID: {
+    title: 'Chưa có kết quả đánh giá tín dụng',
+    description: 'Hệ thống chưa thể xác định điểm tín dụng của bạn. Vui lòng thử lại sau.',
+  },
+  CREDIT_SCORE_UNAVAILABLE: {
+    title: 'Chưa có kết quả đánh giá tín dụng',
+    description: 'Hệ thống chưa thể xác định điểm tín dụng của bạn. Vui lòng thử lại sau.',
+  },
+  CREDIT_SCORE_TOO_LOW: {
+    title: 'Điểm tín dụng chưa đạt yêu cầu',
+    description: 'Bạn chưa đáp ứng mức điểm tín dụng tối thiểu để đăng ký khoản vay.',
+  },
+  CREDIT_SCORE_INSUFFICIENT: {
+    title: 'Hạn mức tín dụng hiện chưa đủ',
+    description: 'Hạn mức vay được cấp hiện chưa đáp ứng điều kiện đăng ký khoản vay.',
+  },
+  INSUFFICIENT_CREDIT_LIMIT: {
+    title: 'Hạn mức tín dụng hiện chưa đủ',
+    description: 'Hạn mức vay còn lại hiện chưa đáp ứng điều kiện đăng ký khoản vay.',
+  },
+  BORROWING_LIMIT_EXHAUSTED: {
+    title: 'Đã sử dụng hết hạn mức vay',
+    description: 'Bạn cần thanh toán các khoản vay hiện có để khôi phục hạn mức trước khi đăng ký khoản vay mới.',
+  },
+  ACTIVE_LOAN_LIMIT: {
+    title: 'Đã đạt số lượng khoản vay tối đa',
+    description: 'Vui lòng hoàn tất khoản vay hiện có trước khi đăng ký khoản vay mới.',
+  },
+  ACTIVE_LOAN_EXISTS: {
+    title: 'Đang có khoản vay chưa tất toán',
+    description: 'Vui lòng hoàn tất nghĩa vụ của khoản vay hiện có trước khi đăng ký khoản vay mới.',
+  },
+  MAX_CONCURRENT_LOANS_REACHED: {
+    title: 'Đã đạt số lượng khoản vay tối đa',
+    description: 'Vui lòng hoàn tất khoản vay hiện có trước khi đăng ký khoản vay mới.',
+  },
+  OVERDUE_LOAN: {
+    title: 'Đang có khoản vay quá hạn',
+    description: 'Vui lòng thanh toán hoặc xử lý đầy đủ nghĩa vụ quá hạn trước khi đăng ký khoản vay mới.',
+  },
+  OVERDUE_LOAN_EXISTS: {
+    title: 'Đang có khoản vay quá hạn',
+    description: 'Vui lòng thanh toán hoặc xử lý đầy đủ nghĩa vụ quá hạn trước khi đăng ký khoản vay mới.',
+  },
+  SEVERE_DELINQUENCY: {
+    title: 'Lịch sử trả nợ cần được cải thiện',
+    description: 'Hồ sơ hiện có nghĩa vụ trả nợ quá hạn nghiêm trọng. Vui lòng xử lý các khoản quá hạn và liên hệ hỗ trợ nếu cần.',
+  },
+  SERIOUS_DELINQUENT: {
+    title: 'Khoản vay đang quá hạn nghiêm trọng',
+    description: 'Vui lòng thanh toán hoặc xử lý nghĩa vụ quá hạn và liên hệ hỗ trợ nếu cần.',
+  },
+  CRITICAL: {
+    title: 'Khoản vay đang quá hạn ở mức nghiêm trọng',
+    description: 'Vui lòng sớm thanh toán hoặc xử lý nghĩa vụ còn lại của khoản vay.',
+  },
+  BORROWER_PROFILE_INCOMPLETE: {
+    title: 'Thông tin hồ sơ người vay chưa đầy đủ',
+    description: 'Vui lòng cập nhật đầy đủ hồ sơ cá nhân trước khi đăng ký khoản vay.',
+  },
+};
+
+const DEFAULTED_LOAN_STEPS = [
+  'Hoàn tất xác minh danh tính eKYC nếu chưa hoàn tất.',
+  'Thanh toán/xử lý khoản vay đang ở trạng thái nợ xấu.',
+  'Đảm bảo không còn nghĩa vụ quá hạn chưa xử lý.',
+];
 
 const MAX_SUPPORTING_DOCUMENTS = 5;
 const MAX_SUPPORTING_DOCUMENT_SIZE = 10 * 1024 * 1024;
@@ -169,14 +271,8 @@ const loanProductTranslationKeys: Partial<Record<string, {
   },
 };
 
-function formatEligibilityReason(reason: string): string {
-  if (ELIGIBILITY_REASON_MAP[reason]) {
-    return ELIGIBILITY_REASON_MAP[reason];
-  }
-  return reason
-    .split('_')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ');
+function formatEligibilityReason(reason: string): EligibilityReasonCopy {
+  return ELIGIBILITY_REASON_MAP[reason.trim().toUpperCase()] ?? DEFAULT_ELIGIBILITY_REASON;
 }
 
 function normalizeDecimalInput(value: string) {
@@ -231,6 +327,264 @@ function getProductBadgeInfo(shortName: string, isDark: boolean) {
   }
 }
 
+export function LoanApplySkeleton() {
+  const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const insets = useSafeAreaInsets();
+  const cleanDividerColor = isDark ? 'rgba(255, 255, 255, 0.2)' : '#CBD5E1';
+  const skeletonBaseColor = isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0';
+  const pulseAnim = useState(new Animated.Value(0.35))[0];
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 0.85, duration: 800, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.35, duration: 800, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulseAnim]);
+
+  const renderSkeletonItem = (index: number) => (
+    <View key={index} style={styles.flatItemBlock}>
+      {/* Header hàng 1 */}
+      <View style={styles.flatItemHeader}>
+        <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 10 }}>
+          <Animated.View
+            style={[
+              styles.flatItemIconBox,
+              { backgroundColor: skeletonBaseColor, opacity: pulseAnim },
+            ]}
+          />
+          <View style={{ flex: 1, gap: 5 }}>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 15,
+                opacity: pulseAnim,
+                width: index % 2 === 0 ? '55%' : '65%',
+              }}
+            />
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 10,
+                opacity: pulseAnim,
+                width: '80%',
+              }}
+            />
+          </View>
+        </View>
+
+        <Animated.View
+          style={{
+            backgroundColor: skeletonBaseColor,
+            borderRadius: 10,
+            height: 22,
+            opacity: pulseAnim,
+            width: 62,
+          }}
+        />
+      </View>
+
+      {/* Thông số tài chính */}
+      <View style={styles.flatMetricsGroup}>
+        {/* Hàng 1: Hạn mức */}
+        <View style={styles.flatLimitRow}>
+          <View style={styles.flatLimitLeft}>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 3,
+                height: 14,
+                opacity: pulseAnim,
+                width: 14,
+              }}
+            />
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 3,
+                height: 12,
+                opacity: pulseAnim,
+                width: 50,
+              }}
+            />
+          </View>
+          <Animated.View
+            style={{
+              backgroundColor: skeletonBaseColor,
+              borderRadius: 4,
+              height: 15,
+              opacity: pulseAnim,
+              width: 160,
+            }}
+          />
+        </View>
+
+        {/* Hàng 2: Lãi suất & Kỳ hạn */}
+        <View style={styles.flatSubRow}>
+          <View style={styles.flatSubCol}>
+            <View style={styles.flatSubLabelRow}>
+              <Animated.View
+                style={{
+                  backgroundColor: skeletonBaseColor,
+                  borderRadius: 3,
+                  height: 12,
+                  opacity: pulseAnim,
+                  width: 12,
+                }}
+              />
+              <Animated.View
+                style={{
+                  backgroundColor: skeletonBaseColor,
+                  borderRadius: 3,
+                  height: 11,
+                  opacity: pulseAnim,
+                  width: 45,
+                }}
+              />
+            </View>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 13,
+                marginTop: 2,
+                opacity: pulseAnim,
+                width: 100,
+              }}
+            />
+          </View>
+
+          <View style={styles.flatSubCol}>
+            <View style={styles.flatSubLabelRow}>
+              <Animated.View
+                style={{
+                  backgroundColor: skeletonBaseColor,
+                  borderRadius: 3,
+                  height: 12,
+                  opacity: pulseAnim,
+                  width: 12,
+                }}
+              />
+              <Animated.View
+                style={{
+                  backgroundColor: skeletonBaseColor,
+                  borderRadius: 3,
+                  height: 11,
+                  opacity: pulseAnim,
+                  width: 40,
+                }}
+              />
+            </View>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 13,
+                marginTop: 2,
+                opacity: pulseAnim,
+                width: 80,
+              }}
+            />
+          </View>
+        </View>
+      </View>
+
+      {/* Nút hành động Skeleton */}
+      <Animated.View
+        style={[
+          styles.flatActionBtn,
+          {
+            backgroundColor: skeletonBaseColor,
+            opacity: pulseAnim,
+          },
+        ]}
+      />
+
+      {/* Vạch mảnh phân cách duy nhất giữa các gói */}
+      {index < 2 ? (
+        <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
+      ) : null}
+    </View>
+  );
+
+  return (
+    <ScrollView
+      contentContainerStyle={{
+        paddingHorizontal: 20,
+        paddingTop: 14,
+        paddingBottom: Math.max(insets?.bottom || 0, 12) + 24,
+      }}
+      scrollEnabled={false}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Top Summary Bar Skeleton */}
+      <View
+        style={[
+          styles.readinessBar,
+          {
+            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC',
+            borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0',
+          },
+        ]}
+      >
+        <View style={styles.readinessRow}>
+          <Animated.View
+            style={{
+              backgroundColor: skeletonBaseColor,
+              borderRadius: 4,
+              height: 18,
+              opacity: pulseAnim,
+              width: 18,
+            }}
+          />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 14,
+                opacity: pulseAnim,
+                width: 150,
+              }}
+            />
+            <Animated.View
+              style={{
+                backgroundColor: skeletonBaseColor,
+                borderRadius: 4,
+                height: 10,
+                opacity: pulseAnim,
+                width: 210,
+              }}
+            />
+          </View>
+          <Animated.View
+            style={{
+              backgroundColor: skeletonBaseColor,
+              borderRadius: 6,
+              height: 20,
+              opacity: pulseAnim,
+              width: 60,
+            }}
+          />
+        </View>
+      </View>
+
+      {/* Vạch mảnh sau Summary */}
+      <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
+
+      {/* 3 gói vay skeleton */}
+      {[0, 1, 2].map((idx) => renderSkeletonItem(idx))}
+    </ScrollView>
+  );
+}
+
 export function LoanApplyScreen() {
   const router = useRouter();
   const theme = useTheme();
@@ -241,6 +595,7 @@ export function LoanApplyScreen() {
 
   const dashedBorderColor = isDark ? '#6B7280' : '#64748B';
   const solidDividerColor = isDark ? '#9CA3AF' : '#475569';
+  const cleanDividerColor = isDark ? 'rgba(255, 255, 255, 0.2)' : '#CBD5E1';
 
   const eligibilityResource = useFinanceResource(
     useCallback(() => financeApi.checkEligibility(), []),
@@ -324,10 +679,10 @@ export function LoanApplyScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-          subtitle="Kiểm tra điều kiện và tạo hồ sơ vay"
-          title="Đăng ký vay vốn"
+          subtitle={t('finance.loanApply.chooseProductSubtitle')}
+          title={t('finance.loanApply.chooseProductHeader')}
         />
-        <LoadingState />
+        <LoanApplySkeleton />
       </View>
     );
   }
@@ -350,7 +705,31 @@ export function LoanApplyScreen() {
   }
 
   if (eligibilityResource.data && !eligibilityResource.data.eligible) {
-    const reasons = eligibilityResource.data.reasons || ['Chưa đáp ứng đủ tiêu chí vay vốn'];
+    const reasons = Array.from(new Set([
+      ...(eligibilityResource.data.reasons ?? []),
+      ...(eligibilityResource.data.blockedReason ? [eligibilityResource.data.blockedReason] : []),
+    ]));
+    const normalizedReasons = reasons.map((reason) => reason.trim().toUpperCase());
+    const hasDefaultedLoan = normalizedReasons.includes('DEFAULTED_LOAN');
+    const hasEkycReason = normalizedReasons.some((reason) =>
+      ['E_KYC_REQUIRED', 'EKYC_REQUIRED', 'EKYC_NOT_VERIFIED', 'EKYC_NOT_APPROVED'].includes(reason),
+    );
+    const hasOverdueReason = normalizedReasons.some((reason) =>
+      ['OVERDUE_LOAN', 'OVERDUE_LOAN_EXISTS', 'SEVERE_DELINQUENCY', 'DEFAULTED_LOAN'].includes(reason),
+    );
+    const nextSteps = hasDefaultedLoan
+      ? DEFAULTED_LOAN_STEPS
+      : [
+          ...(hasEkycReason ? ['Hoàn tất xác minh danh tính eKYC nếu chưa hoàn tất.'] : []),
+          ...(hasOverdueReason ? ['Thanh toán hoặc xử lý khoản vay đang quá hạn.'] : []),
+          ...(hasOverdueReason ? ['Đảm bảo không còn nghĩa vụ quá hạn chưa xử lý.'] : []),
+          ...(normalizedReasons.some((reason) => ['ACTIVE_LOAN_EXISTS', 'ACTIVE_LOAN_LIMIT', 'MAX_CONCURRENT_LOANS_REACHED'].includes(reason))
+            ? ['Hoàn tất khoản vay hiện có để có thể đăng ký khoản vay mới.']
+            : []),
+          ...(normalizedReasons.some((reason) => ['BORROWING_LIMIT_EXHAUSTED', 'INSUFFICIENT_CREDIT_LIMIT', 'CREDIT_SCORE_INSUFFICIENT'].includes(reason))
+            ? ['Kiểm tra hạn mức vay còn lại và các khoản vay đang sử dụng.']
+            : []),
+        ];
 
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -389,22 +768,24 @@ export function LoanApplyScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontSize: typography.fontSize.base + 2, fontWeight: '800' }} variant="bodyStrong">
-                    Chi tiết tiêu chí chưa đạt
+                    {hasDefaultedLoan ? 'Có khoản vay đang ở trạng thái nợ xấu' : 'Chi tiết điều kiện chưa đạt'}
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
-                    Vui lòng bổ sung để tiếp tục tạo khoản vay
+                    {hasDefaultedLoan
+                      ? 'Bạn chưa thể đăng ký khoản vay mới khi còn khoản vay bị phân loại nợ xấu. Vui lòng xử lý đầy đủ nghĩa vụ còn lại của khoản vay trước khi đăng ký khoản vay mới.'
+                      : 'Vui lòng xử lý các nội dung dưới đây để tiếp tục đăng ký khoản vay.'}
                   </AppText>
                 </View>
               </View>
 
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
 
-              {reasons.map((reason, index) => {
-                const isPinMissing = reason === 'TRANSACTION_PIN_NOT_CONFIGURED';
+              {reasons.filter((reason) => !(hasDefaultedLoan && reason.trim().toUpperCase() === 'DEFAULTED_LOAN')).map((reason, index) => {
+                const normalizedReason = reason.trim().toUpperCase();
+                const reasonCopy = formatEligibilityReason(reason);
+                const isPinMissing = normalizedReason === 'TRANSACTION_PIN_NOT_CONFIGURED';
                 const isEkycMissing =
-                  reason === 'EKYC_NOT_VERIFIED' ||
-                  reason === 'EKYC_REQUIRED' ||
-                  reason === 'EKYC_NOT_APPROVED';
+                  ['E_KYC_REQUIRED', 'EKYC_NOT_VERIFIED', 'EKYC_REQUIRED', 'EKYC_NOT_APPROVED'].includes(normalizedReason);
 
                 return (
                   <View key={index}>
@@ -413,7 +794,10 @@ export function LoanApplyScreen() {
                         <XCircle color={theme.destructive} size={18} style={{ marginTop: 2 }} />
                         <View style={{ flex: 1 }}>
                           <AppText style={{ fontSize: 13, fontWeight: '600', color: theme.foreground }} variant="body">
-                            {formatEligibilityReason(reason)}
+                            {reasonCopy.title}
+                          </AppText>
+                          <AppText color="mutedForeground" style={{ fontSize: 12, lineHeight: 18, marginTop: 3 }} variant="caption">
+                            {reasonCopy.description}
                           </AppText>
 
                           {isPinMissing ? (
@@ -506,18 +890,21 @@ export function LoanApplyScreen() {
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
 
               <View style={{ gap: 10, marginTop: 4 }}>
-                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                  <ShieldCheck color="#2563EB" size={18} />
-                  <AppText style={{ fontSize: 12.5, flex: 1 }} variant="body">
-                    Hoàn tất xác minh danh tính eKYC (CCCD & khuôn mặt).
+                {nextSteps.map((step, index) => (
+                  <View key={`${index}-${step}`} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                    {index === 0 && hasEkycReason && !hasDefaultedLoan
+                      ? <ShieldCheck color="#2563EB" size={18} />
+                      : <CheckCircle2 color="#10B981" size={18} />}
+                    <AppText style={{ fontSize: 12.5, flex: 1 }} variant="body">
+                      {step}
+                    </AppText>
+                  </View>
+                ))}
+                {nextSteps.length === 0 ? (
+                  <AppText color="mutedForeground" style={{ fontSize: 12.5 }} variant="body">
+                    Vui lòng làm theo hướng dẫn ở từng điều kiện hoặc liên hệ bộ phận hỗ trợ.
                   </AppText>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                  <CheckCircle2 color="#10B981" size={18} />
-                  <AppText style={{ fontSize: 12.5, flex: 1 }} variant="body">
-                    Đảm bảo không có khoản nợ quá hạn trên nền tảng.
-                  </AppText>
-                </View>
+                ) : null}
               </View>
             </View>
           </View>
@@ -588,7 +975,7 @@ export function LoanApplyScreen() {
       return;
     }
     if (!Number.isInteger(numericTerm) || numericTerm < termMin || numericTerm > termMax) {
-      setError(`Kỳ hạn phải từ ${termMin} đến ${termMax} tháng.`);
+      setError(`Thời hạn cho vay phải từ ${termMin} đến ${termMax} tháng.`);
       return;
     }
     const ratePattern = new RegExp(`^\\d+(?:[.,]\\d{1,${rateDecimalPlaces}})?$`);
@@ -646,10 +1033,9 @@ export function LoanApplyScreen() {
 
         <ScrollView
           contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 12,
+            paddingHorizontal: 20,
+            paddingTop: 14,
             paddingBottom: Math.max(insets?.bottom || 0, 12) + 24,
-            gap: 12,
           }}
           decelerationRate="normal"
           keyboardShouldPersistTaps="handled"
@@ -661,14 +1047,14 @@ export function LoanApplyScreen() {
             style={[
               styles.readinessBar,
               {
-                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.12)' : '#EFF6FF',
-                borderColor: isDark ? 'rgba(59, 130, 246, 0.3)' : '#BFDBFE',
+                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.1)' : '#EFF6FF',
+                borderColor: isDark ? 'rgba(59, 130, 246, 0.25)' : '#BFDBFE',
               },
             ]}
           >
             <View style={styles.readinessRow}>
-              <Sparkles color={isDark ? '#60A5FA' : '#2563EB'} size={16} strokeWidth={2.2} />
-              <View style={{ flex: 1 }}>
+              <Sparkles color={isDark ? '#60A5FA' : '#2563EB'} size={17} strokeWidth={2.2} />
+              <View style={{ flex: 1, gap: 1 }}>
                 <AppText style={styles.readinessTitleText} variant="bodyStrong">
                   Gói vay khả dụng ({eligibleCount}/{totalCount})
                 </AppText>
@@ -680,7 +1066,7 @@ export function LoanApplyScreen() {
                 style={[
                   styles.readinessTag,
                   {
-                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.22)' : '#DBEAFE',
+                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : '#DBEAFE',
                   },
                 ]}
               >
@@ -697,10 +1083,10 @@ export function LoanApplyScreen() {
             </View>
           </View>
 
-          {/* Phân vùng: Nét đứt phân cách sau Summary */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+          {/* Vạch mảnh phân cách duy nhất sau Summary */}
+          <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
 
-          {/* Danh sách gói vay dạng Flat không lồng box-in-box */}
+          {/* Danh sách gói vay dạng Flat Minimalist */}
           {products.map((p, index) => {
             const productTranslationKeys = loanProductTranslationKeys[p.shortName];
             const localizedName = productTranslationKeys ? t(productTranslationKeys.name) : p.name;
@@ -714,167 +1100,157 @@ export function LoanApplyScreen() {
             const IconComp = badgeInfo.icon;
 
             return (
-              <View key={p.id} style={{ width: '100%' }}>
-                <View style={styles.productBlock}>
-                  {/* Header hàng 1: Icon box + Title & Desc + Status Badge */}
-                  <View style={styles.productHeaderRow}>
-                    <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 9 }}>
-                      <View style={[styles.productIconBox, { backgroundColor: badgeInfo.bgColor }]}>
-                        <IconComp color={badgeInfo.color} size={15} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <AppText style={styles.productTitle} variant="bodyStrong">
-                          {localizedName}
-                        </AppText>
-                        <AppText color="mutedForeground" style={styles.productDesc} variant="caption">
-                          {localizedDesc}
-                        </AppText>
-                      </View>
+              <View key={p.id} style={styles.flatItemBlock}>
+                {/* Header hàng 1: Icon box + Title & Desc + Status Badge */}
+                <View style={styles.flatItemHeader}>
+                  <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 10 }}>
+                    <View style={[styles.flatItemIconBox, { backgroundColor: badgeInfo.bgColor }]}>
+                      <IconComp color={badgeInfo.color} size={17} />
                     </View>
-
-                    <View
-                      style={[
-                        styles.tagBadge,
-                        {
-                          backgroundColor: p.eligibleForProduct
-                            ? isDark
-                              ? 'rgba(16, 185, 129, 0.15)'
-                              : '#ECFDF5'
-                            : isDark
-                              ? 'rgba(156, 163, 175, 0.15)'
-                              : '#F3F4F6',
-                          borderColor: p.eligibleForProduct
-                            ? isDark
-                              ? 'rgba(16, 185, 129, 0.35)'
-                              : '#A7F3D0'
-                            : theme.border,
-                        },
-                      ]}
-                    >
-                      <AppText
-                        style={{
-                          color: p.eligibleForProduct ? '#059669' : '#6B7280',
-                          fontSize: 9.5,
-                          fontWeight: '700',
-                        }}
-                      >
-                        {p.eligibleForProduct ? 'Khả dụng' : 'Chưa đạt'}
+                    <View style={{ flex: 1 }}>
+                      <AppText style={styles.flatItemTitle} variant="bodyStrong">
+                        {localizedName}
+                      </AppText>
+                      <AppText color="mutedForeground" style={styles.flatItemDesc} variant="caption">
+                        {localizedDesc}
                       </AppText>
                     </View>
                   </View>
 
-                  {/* Đường nét đậm phân cách dưới tiêu đề gói vay (đồng bộ hairline) */}
-                  <View style={[styles.hairline, { backgroundColor: solidDividerColor }]} />
+                  <View
+                    style={[
+                      styles.flatItemBadge,
+                      {
+                        backgroundColor: p.eligibleForProduct
+                          ? isDark
+                            ? 'rgba(16, 185, 129, 0.15)'
+                            : '#ECFDF5'
+                          : isDark
+                            ? 'rgba(156, 163, 175, 0.15)'
+                            : '#F3F4F6',
+                        borderColor: p.eligibleForProduct
+                          ? isDark
+                            ? 'rgba(16, 185, 129, 0.35)'
+                            : '#A7F3D0'
+                          : isDark
+                            ? 'rgba(255, 255, 255, 0.1)'
+                            : '#E5E7EB',
+                      },
+                    ]}
+                  >
+                    <AppText
+                      style={{
+                        color: p.eligibleForProduct ? '#059669' : isDark ? '#9CA3AF' : '#6B7280',
+                        fontSize: 10,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {p.eligibleForProduct ? 'Khả dụng' : 'Chưa đạt'}
+                    </AppText>
+                  </View>
+                </View>
 
-                  {/* Thông số hàng phẳng: Hạn mức */}
-                  <View style={styles.flatMetricRow}>
-                    <View style={styles.flatMetricLeft}>
-                      <Coins color={isDark ? '#9CA3AF' : '#64748B'} size={13} />
-                      <AppText style={styles.metricLabel} variant="bodyStrong">
+                {/* Khối thông số tài chính phẳng - Hoàn toàn không có đường kẻ cắt ngang */}
+                <View style={styles.flatMetricsGroup}>
+                  {/* Hàng 1: Hạn mức */}
+                  <View style={styles.flatLimitRow}>
+                    <View style={styles.flatLimitLeft}>
+                      <Coins color={isDark ? '#9CA3AF' : '#64748B'} size={14} />
+                      <AppText style={{ color: theme.mutedForeground, fontSize: 11.5, fontWeight: '500' }}>
                         {t('finance.loanApply.limit')}
                       </AppText>
                     </View>
-                    <AppText style={[styles.metricValuePrimary, { color: theme.primary }]} variant="bodyStrong">
+                    <AppText style={{ color: theme.primary, fontSize: 14.5, fontWeight: '700' }} variant="bodyStrong">
                       {p.eligibleForProduct
                         ? `${formatVnd(p.effectiveMinPrincipal, locale)} – ${formatVnd(p.effectiveMaxPrincipal, locale)}`
                         : `${formatVnd(p.principal.min ?? p.effectiveMinPrincipal, locale)} – ${formatVnd(p.principal.max ?? p.effectiveMaxPrincipal, locale)}`}
                     </AppText>
                   </View>
 
-                  {/* Nét đứt ngăn cách giữa Hạn mức và Lãi suất/Kỳ hạn */}
-                  <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
-
-                  {/* Thông số hàng phẳng: Lãi suất & Kỳ hạn trên cùng một hàng (2 cột 50/50) */}
-                  <View style={styles.dualMetricRow}>
-                    <View style={styles.metricCol}>
-                      <View style={styles.metricColHeader}>
+                  {/* Hàng 2: Lãi suất & Kỳ hạn (2 cột phân bố tự nhiên) */}
+                  <View style={styles.flatSubRow}>
+                    <View style={styles.flatSubCol}>
+                      <View style={styles.flatSubLabelRow}>
                         <Percent color={isDark ? '#9CA3AF' : '#64748B'} size={12} />
-                        <AppText style={styles.metricLabel} variant="bodyStrong">
+                        <AppText style={[styles.flatSubLabel, { color: theme.mutedForeground }]}>
                           {t('finance.loanApply.interestRate')}
                         </AppText>
                       </View>
-                      <AppText style={styles.metricValue} variant="bodyStrong">
+                      <AppText style={[styles.flatSubValue, { color: theme.foreground }]}>
                         {p.interest.min}% – {p.interest.max}% / {formatFrequency(freq, false)}
                       </AppText>
                     </View>
 
-                    <View style={[styles.metricColDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0' }]} />
-
-                    <View style={styles.metricCol}>
-                      <View style={styles.metricColHeader}>
+                    <View style={styles.flatSubCol}>
+                      <View style={styles.flatSubLabelRow}>
                         <Clock color={isDark ? '#9CA3AF' : '#64748B'} size={12} />
-                        <AppText style={styles.metricLabel} variant="bodyStrong">
+                        <AppText style={[styles.flatSubLabel, { color: theme.mutedForeground }]}>
                           {t('finance.loanApply.term')}
                         </AppText>
                       </View>
-                      <AppText style={styles.metricValue} variant="bodyStrong">
+                      <AppText style={[styles.flatSubValue, { color: theme.foreground }]}>
                         {p.term.min} – {p.term.max} {formatFrequency(termFreq, true)}
                       </AppText>
                     </View>
                   </View>
-
-                  {/* Nút hành động "Chọn vay gói này" */}
-                  <View style={{ marginTop: 4 }}>
-                    <AppButton
-                      accessibilityLabel={localizedName}
-                      disabled={!p.eligibleForProduct}
-                      onPress={() => {
-                        if (!p.eligibleForProduct) return;
-                        setSelectedProductId(p.id);
-                        const initialAmount = alignLoanAmountMin(p.effectiveMinPrincipal);
-                        setAmount(
-                          initialAmount <= p.effectiveMaxPrincipal ? String(initialAmount) : '',
-                        );
-                        setTermMonths(String(p.term.default || p.term.min || ''));
-                        setRequestedInterestRate(String(p.interest.default || p.interest.min || ''));
-                      }}
-                      style={{
-                        ...styles.flatChooseButton,
-                        ...(!p.eligibleForProduct
-                          ? {
-                              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
-                              borderWidth: 1,
-                              borderColor: theme.border,
-                            }
-                          : {}),
-                      }}
-                    >
-                      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6, justifyContent: 'center' }}>
-                        <AppText
-                          style={{
-                            color: p.eligibleForProduct ? '#FFFFFF' : isDark ? '#9CA3AF' : '#64748B',
-                            fontSize: 12.5,
-                            fontWeight: '700',
-                          }}
-                          variant="bodyStrong"
-                        >
-                          {p.eligibleForProduct
-                            ? t('finance.loanApply.chooseThisProduct')
-                            : t('finance.loanApply.unavailableProduct')}
-                        </AppText>
-                        {p.eligibleForProduct ? (
-                          <ArrowRight color="#FFFFFF" size={14} strokeWidth={2.4} />
-                        ) : null}
-                      </View>
-                    </AppButton>
-                  </View>
                 </View>
 
-                {/* Phân vùng: Nét đứt phân cách giữa các gói vay */}
+                {/* Nút hành động "Chọn vay gói này" */}
+                <AppButton
+                  accessibilityLabel={localizedName}
+                  disabled={!p.eligibleForProduct}
+                  onPress={() => {
+                    if (!p.eligibleForProduct) return;
+                    setSelectedProductId(p.id);
+                    const initialAmount = alignLoanAmountMin(p.effectiveMinPrincipal);
+                    setAmount(
+                      initialAmount <= p.effectiveMaxPrincipal ? String(initialAmount) : '',
+                    );
+                    setTermMonths(String(p.term.default || p.term.min || ''));
+                    setRequestedInterestRate(String(p.interest.default || p.interest.min || ''));
+                  }}
+                  style={{
+                    ...styles.flatActionBtn,
+                    ...(!p.eligibleForProduct
+                      ? {
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
+                          borderWidth: 1,
+                          borderColor: isDark ? 'rgba(255,255,255,0.08)' : theme.border,
+                        }
+                      : {}),
+                  }}
+                >
+                  <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'center' }}>
+                    <AppText
+                      style={{
+                        color: p.eligibleForProduct ? '#FFFFFF' : isDark ? '#9CA3AF' : '#64748B',
+                        fontSize: 13,
+                        fontWeight: '700',
+                      }}
+                      variant="bodyStrong"
+                    >
+                      {p.eligibleForProduct
+                        ? t('finance.loanApply.chooseThisProduct')
+                        : t('finance.loanApply.unavailableProduct')}
+                    </AppText>
+                  </View>
+                </AppButton>
+
+                {/* Vạch mảnh phân cách duy nhất giữa các gói */}
                 {index < products.length - 1 ? (
-                  <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+                  <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
                 ) : null}
               </View>
             );
           })}
 
-          {/* Phân vùng: Nét đứt trước ghi chú bảo mật */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+          {/* Vạch mảnh trước ghi chú bảo mật */}
+          <View style={[styles.subtleDivider, { backgroundColor: cleanDividerColor }]} />
 
           {/* Security / Smart contract note */}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingVertical: 2 }}>
-            <TrendingUp color={theme.primary} size={13} style={{ marginTop: 1 }} />
-            <AppText color="mutedForeground" style={{ flex: 1, fontSize: 10, lineHeight: 14 }} variant="caption">
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 4 }}>
+            <TrendingUp color={theme.primary} size={14} style={{ marginTop: 2 }} />
+            <AppText color="mutedForeground" style={{ flex: 1, fontSize: 11, lineHeight: 15 }} variant="caption">
               Khoản vay P2P được giải ngân trực tiếp và minh bạch qua hợp đồng thông minh. Dữ liệu được bảo mật an toàn.
             </AppText>
           </View>
@@ -1216,7 +1592,7 @@ export function LoanApplyScreen() {
           </View>
 
           <AppText color="mutedForeground" style={{ fontSize: 9.5, marginTop: -2 }} variant="caption">
-            Kỳ hạn cho phép: {termMin} – {termMax} {termUnit}
+            Thời hạn cho vay cho phép: {termMin} – {termMax} {termUnit}
           </AppText>
 
           <RangeSlider
@@ -1502,6 +1878,92 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     minHeight: 40,
+  },
+
+  subtleDivider: {
+    height: 1,
+    marginHorizontal: -20,
+    marginVertical: 18,
+  },
+
+  // Flat Minimalist Styles (View 1)
+  flatItemBlock: {
+    width: '100%',
+  },
+  flatItemHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  flatItemIconBox: {
+    alignItems: 'center',
+    borderRadius: 8,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
+  },
+  flatItemTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  flatItemDesc: {
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  flatItemBadge: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  flatMetricsGroup: {
+    marginTop: 12,
+    gap: 8,
+    width: '100%',
+  },
+  flatLimitRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  flatLimitLeft: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+  },
+  flatSubRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  flatSubCol: {
+    flex: 1,
+    gap: 3,
+  },
+  flatSubLabelRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+  },
+  flatSubLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  flatSubValue: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  flatActionBtn: {
+    alignItems: 'center',
+    borderRadius: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginHorizontal: -10,
+    minHeight: 48,
+    marginTop: 14,
   },
 
   // Flat Form Fields

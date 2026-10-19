@@ -47,6 +47,7 @@ export type InvestmentTier = (typeof INVESTMENT_TIERS)[number];
 
 export const LOAN_STATUSES = [
   'DRAFT',
+  'PENDING_SIGNATURE',
   'SUBMITTED',
   'CREDIT_ASSESSMENT',
   'APPROVED',
@@ -68,7 +69,10 @@ export const INVESTMENT_STATUSES = [
   'COMPLETED',
   'CANCELLED',
   'FAILED',
+  'REFUND_PENDING',
+  'REFUND_RECONCILIATION',
   'REFUNDED',
+  'TRANSFERRED',
 ] as const;
 export type InvestmentStatus = (typeof INVESTMENT_STATUSES)[number];
 

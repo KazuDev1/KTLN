@@ -8,9 +8,13 @@ import { AuthModule } from '@modules/auth/auth.module';
 import { LoanModule } from '@modules/loan/loan.module';
 import { PaymentController } from './payment.controller';
 import { PaymentStaffController } from './payment-staff.controller';
+import { BorrowerPayoffController } from './borrower-payoff.controller';
 import { PaymentService } from './payment.service';
 import { InvestorRepaymentAllocationService } from './investor-repayment-allocation.service';
-import { Investment, InvestmentSchema } from '@modules/investment/schemas/investment.schema';
+import {
+  Investment,
+  InvestmentSchema,
+} from '@modules/investment/schemas/investment.schema';
 import {
   FinancialMovement,
   FinancialMovementSchema,
@@ -18,9 +22,13 @@ import {
 import { BankingModule } from '@modules/banking/banking.module';
 import { FineractModule } from '@modules/fineract/fineract.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
+import {
+  AutoInvestConfig,
+  AutoInvestConfigSchema,
+} from '@modules/auto-invest/schemas/auto-invest-config.schema';
 
 @Module({
-  controllers: [PaymentController, PaymentStaffController],
+  controllers: [PaymentController, PaymentStaffController, BorrowerPayoffController],
   exports: [PaymentService],
   imports: [
     AuthModule,
@@ -35,6 +43,7 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
       { name: User.name, schema: UserSchema },
       { name: Investment.name, schema: InvestmentSchema },
       { name: FinancialMovement.name, schema: FinancialMovementSchema },
+      { name: AutoInvestConfig.name, schema: AutoInvestConfigSchema },
     ]),
   ],
   providers: [InvestorRepaymentAllocationService, PaymentService],

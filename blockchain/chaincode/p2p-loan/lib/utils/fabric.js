@@ -87,10 +87,24 @@ function getInvoker(ctx) {
   };
 }
 
+function assertPlatform(ctx) {
+  const { mspId } = getInvoker(ctx);
+  if (mspId !== 'PlatformOrgMSP') {
+    throw new Error('PLATFORM_PERMISSION_REQUIRED');
+  }
+}
+
 function assertAuditor(ctx) {
   const { mspId } = getInvoker(ctx);
   if (mspId !== 'AuditorOrgMSP') {
     throw new Error('AUDITOR_PERMISSION_REQUIRED');
+  }
+}
+
+function assertPlatformOrAuditor(ctx) {
+  const { mspId } = getInvoker(ctx);
+  if (mspId !== 'PlatformOrgMSP' && mspId !== 'AuditorOrgMSP') {
+    throw new Error('CONSORTIUM_PERMISSION_REQUIRED');
   }
 }
 
@@ -128,6 +142,8 @@ function emit(ctx, type, payload) {
 
 module.exports = {
   assertAuditor,
+  assertPlatform,
+  assertPlatformOrAuditor,
   decimalToScaled,
   emit,
   getInvoker,

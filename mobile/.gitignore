@@ -41,3 +41,9 @@ example
 # generated native folders
 /ios
 /android
+
+# Project folders requested to stay out of Git
+/.claude/
+/.github/
+/.vscode/
+/scripts/

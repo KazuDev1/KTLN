@@ -15,7 +15,9 @@
 | Lịch trả nợ dự kiến (Repayment Preview) | Bản dự tính chi tiết về các kỳ trả nợ, được cung cấp cho Người vay xem trước khi chính thức nộp hồ sơ vay. | Tính toán và báo giá bởi hệ thống P2P. |
 | Lịch trả nợ chính thức (Official Schedule) | Lịch trả nợ mang tính pháp lý và có hiệu lực thực thi đối với khoản vay. | Fineract. |
 | Giải ngân (Disbursement) | Trạng thái khi hệ thống xác nhận rằng tiền đã được chuyển thành công cho Người vay. | Fineract. |
-| Dư nợ / Tiền lãi / Phí phạt / Phí (Outstanding/Interest/Penalty/Fee) | Tổng hợp các nghĩa vụ tài chính mà Người vay có trách nhiệm thanh toán. | Fineract. |
+| Nghĩa vụ khoản vay | Tách dư nợ gốc, lãi trong hạn, lãi trên dư nợ gốc quá hạn, lãi chậm trả trên tiền lãi, phí trả nợ trước hạn và phí khác. Trường penalty của Fineract là nhóm kỹ thuật, không tự đồng nghĩa với phạt vi phạm. | Fineract và overdue ledger; chi tiết semantic tại API borrower. |
 | Hợp đồng vay (Loan Contract) | Các điều khoản pháp lý và trạng thái ký kết của hợp đồng giữa các bên. | Dịch vụ cung cấp hợp đồng hoặc siêu dữ liệu (metadata) trên nền tảng P2P. |
 | Tài khoản thanh toán / Tài khoản đảm bảo (Savings/Escrow) | Các tài khoản chuyên dụng để quản lý dòng tiền ra vào của nền tảng. | Fineract. |
 | Thị trường (Marketplace) | Nơi các khoản vay được đăng tải công khai để Nhà đầu tư có thể xem và tham gia gọi vốn. | Nền tảng P2P. |
+
+Chuẩn thuật ngữ hiện hành: [KLTN terminology](../terminology-standard.md). Các tên technical legacy được giữ để đọc dữ liệu lịch sử.

@@ -57,8 +57,13 @@ import {
   SavingsAccountSchema,
 } from '../fineract/schemas/savings-account.schema';
 import { StaffUser, StaffUserSchema } from '../staff/schemas/staff-user.schema';
+import {
+  StaffRefreshToken,
+  StaffRefreshTokenSchema,
+} from '../staff/schemas/staff-refresh-token.schema';
 import { BankingModule } from '@modules/banking/banking.module';
 import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.service';
+import { StaffAuthorizationModule } from './staff-authorization.module';
 
 @Module({
   controllers: [AuthController],
@@ -70,6 +75,7 @@ import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.s
     PermissionService,
   ],
   imports: [
+    StaffAuthorizationModule,
     DatabaseModule,
     BankingModule,
     FirebaseModule,
@@ -91,6 +97,7 @@ import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.s
       { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
       { name: SavingsAccount.name, schema: SavingsAccountSchema },
       { name: StaffUser.name, schema: StaffUserSchema },
+      { name: StaffRefreshToken.name, schema: StaffRefreshTokenSchema },
     ]),
     JwtModule.registerAsync({
       inject: [ConfigService],

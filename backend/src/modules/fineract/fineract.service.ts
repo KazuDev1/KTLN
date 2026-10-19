@@ -6,6 +6,7 @@ import { Model } from 'mongoose';
 import { FINERACT_CLIENT } from '@integrations/integration.types';
 import type {
   FineractClientApi,
+  FineractLoanCharge,
   FineractLoanTransaction,
 } from '@integrations/integration.types';
 import { FineractClientMapping } from './schemas/fineract-client.schema';
@@ -71,6 +72,28 @@ export class FineractService {
 
     await this.persistMapping(userId, externalClient);
     return externalClient;
+  }
+
+  async ensureDemoClient(input: {
+    externalId: string;
+    fullName: string;
+    phoneNumber: string;
+    activationDate: string;
+  }) {
+    const existing = await this.client.findClientByExternalId(input.externalId);
+    if (existing?.id) {
+      if (existing.status?.toUpperCase() !== 'ACTIVE') {
+        return this.client.activateClient(existing.id, input.activationDate);
+      }
+      return existing;
+    }
+    const created = await this.client.createClient({
+      externalId: input.externalId,
+      fullName: input.fullName,
+      phoneNumber: input.phoneNumber,
+      submittedOnDate: input.activationDate,
+    });
+    return this.client.activateClient(created.id, input.activationDate);
   }
 
   private persistMapping(userId: string, externalClient: any) {
@@ -172,6 +195,30 @@ export class FineractService {
     throw new AppException(ErrorCode.SETTLEMENT_ACCOUNT_NOT_CONFIGURED);
   }
 
+  getPlatformRevenueSavingsAccountId(): string {
+    const configured = this.config?.get<string>(
+      'integrations.fineractPlatformRevenueSavingsAccountId',
+    );
+    if (configured) return configured;
+    if (this.config?.get<string>('integrations.fineractProvider') === 'development') {
+      return 'dev-platform-revenue-savings';
+    }
+    throw new AppException(ErrorCode.SETTLEMENT_ACCOUNT_NOT_CONFIGURED, {
+      message: 'Platform revenue savings account is not configured',
+    });
+  }
+
+  getPlatformFeeChargeId(): string | null {
+    const configured = this.config?.get<string>(
+      'integrations.fineractPlatformFeeChargeId',
+    );
+    if (configured) return String(configured);
+    if (this.config?.get<string>('integrations.fineractProvider') === 'development') {
+      return '1';
+    }
+    return null;
+  }
+
   getSavingsAccount(accountId: string) {
     return this.client.getSavingsAccount(accountId);
   }
@@ -204,7 +251,43 @@ export class FineractService {
     return this.client.repayLoan(loanId, input);
   }
 
+  getLoanForeclosureTemplate(loanId: string, input: { transactionDate: string }) {
+    return this.client.getLoanForeclosureTemplate(loanId, input);
+  }
+
+  forecloseLoan(
+    loanId: string,
+    input: { transactionDate: string; externalId?: string },
+  ) {
+    return this.client.forecloseLoan(loanId, input);
+  }
+
   listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]> {
     return this.client.listLoanTransactions(loanId);
+  }
+
+  listLoanCharges(loanId: string): Promise<FineractLoanCharge[]> {
+    return this.client.listLoanCharges(loanId);
+  }
+
+  createLoanCharge(
+    loanId: string,
+    input: {
+      chargeId: string;
+      amount: number;
+      dueDate: string;
+      externalId: string;
+      expectedInstallmentNumber?: number;
+    },
+  ): Promise<FineractLoanCharge> {
+    return this.client.createLoanCharge(loanId, input);
+  }
+
+  getOverdueChargeId(): string | null {
+    const configured = this.config?.get<string>(
+      'integrations.fineractOverdueChargeId',
+    );
+    if (configured) return configured;
+    return this.isDevelopmentProvider() ? '2' : null;
   }
 }

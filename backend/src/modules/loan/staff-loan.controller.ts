@@ -3,7 +3,15 @@ import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
 import { Model } from 'mongoose';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsObject } from 'class-validator';
+import {
+  IsInt,
+  IsObject,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { Permission } from '@common/constants/permission.constant';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
@@ -20,6 +28,26 @@ import {
   RejectLoanDto,
   StaffLoanReviewQueryDto,
 } from './dto/staff-loan-review.dto';
+import { FundingLifecycleService } from './funding-lifecycle.service';
+
+class ExtendFundingDto {
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  additionalDays!: number;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  reason!: string;
+}
+
+class CancelFundingDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  reason!: string;
+}
 
 class SaveAutoApprovalSettingsDto {
   @IsObject()
@@ -29,12 +57,14 @@ class SaveAutoApprovalSettingsDto {
 @ApiBearerAuth()
 @ApiTags('Staff Loans')
 @StaffOnly()
+@Permissions(Permission.FINANCIAL_DATA_READ)
 @Controller({ path: 'staff/loans', version: '1' })
 export class StaffLoanController {
   private readonly logger = createLogger(StaffLoanController.name);
 
   constructor(
     private readonly service: LoanService,
+    private readonly fundingLifecycle: FundingLifecycleService,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
   ) {}
 
@@ -104,10 +134,42 @@ export class StaffLoanController {
     return this.service.openFunding(loanId, user.id);
   }
 
+  @Post(':id/extend-funding')
+  @Permissions(Permission.FINANCIAL_ORCHESTRATION)
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  extendFunding(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+    @Body() input: ExtendFundingDto,
+  ) {
+    return this.fundingLifecycle.extendFunding(
+      loanId,
+      input.additionalDays,
+      input.reason,
+      user.id,
+    );
+  }
+
+  @Post(':id/cancel-funding')
+  @Permissions(Permission.FINANCIAL_ORCHESTRATION)
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  cancelFunding(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+    @Body() input: CancelFundingDto,
+  ) {
+    return this.fundingLifecycle.cancelFunding(loanId, user.id, input.reason);
+  }
+
   @Post(':id/financial-orchestration')
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   @Permissions(Permission.FINANCIAL_ORCHESTRATION)
-  @SecurityRateLimit({ identifiers: ['user', 'param.id'], key: 'staff-loan-financial-orchestration', limit: 6, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.id'],
+    key: 'staff-loan-financial-orchestration',
+    limit: 6,
+    ttlSeconds: 300,
+  })
   orchestrateFinancialFlow(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') loanId: string,
@@ -125,7 +187,12 @@ export class StaffLoanController {
   @Post(':id/approve-disbursement')
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   @Permissions(Permission.DISBURSEMENT_APPROVE)
-  @SecurityRateLimit({ identifiers: ['user', 'param.id'], key: 'staff-disbursement-approve', limit: 4, ttlSeconds: 900 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.id'],
+    key: 'staff-disbursement-approve',
+    limit: 4,
+    ttlSeconds: 900,
+  })
   approveDisbursement(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') loanId: string,
@@ -136,14 +203,22 @@ export class StaffLoanController {
       user.id,
       loanId,
       input.reason,
-      () => this.service.approveDisbursement(loanId, user.id),
+      async () => {
+        await this.service.approveDisbursement(loanId, user.id);
+        return {};
+      },
     );
   }
 
   @Post(':id/retry-disbursement')
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   @Permissions(Permission.DISBURSEMENT_RETRY)
-  @SecurityRateLimit({ identifiers: ['user', 'param.id'], key: 'staff-disbursement-retry', limit: 6, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.id'],
+    key: 'staff-disbursement-retry',
+    limit: 6,
+    ttlSeconds: 300,
+  })
   retryDisbursement(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') loanId: string,

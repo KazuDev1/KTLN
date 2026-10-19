@@ -1,27 +1,45 @@
-/* eslint-disable @next/next/no-img-element -- eKYC previews use short-lived, authorized storage URLs. */
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+/* eslint-disable @next/next/no-img-element -- eKYC previews use short-lived, authorized storage URLs. */
+import { useState, useCallback, useEffect, useRef, type ReactNode } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
-  BrainCircuit,
+  Activity,
   AlertTriangle,
+  ArrowLeft,
+  Banknote,
+  BrainCircuit,
+  Calendar,
   CalendarDays,
   Check,
+  CheckCircle2,
   CircleCheck,
+  Clock,
   Clock3,
+  Coins,
+  CreditCard,
+  ExternalLink,
   Eye,
+  FileCheck,
+  FileText,
+  Landmark,
+  Mail,
+  Phone,
+  RefreshCw,
   Rocket,
   ShieldCheck,
-  RefreshCw,
+  User,
   X,
 } from "lucide-react";
+
 import { PageContainer } from "@/components/layout/page-container";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { CopyableId } from "@/components/ui/copyable-id";
 import {
   Dialog,
   DialogClose,
@@ -34,62 +52,28 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { useAuth } from "@/features/auth/auth-context";
 import { appToast } from "@/lib/toast";
+import { financialActionErrorMessage } from "@/lib/financial-action-error";
+import { formatDate, formatMoney, loanStatusLabel } from "@/lib/business-format";
+import { displayText } from "@/lib/display-labels";
+import { displayError } from "@/lib/display-error";
+import { startBoundedPoll } from "@/lib/bounded-poll";
+import { BorrowingCapacityCard } from "@/components/cards/borrowing-capacity-card";
+import { LoanOperationsCard } from "./loan-operations-card";
+import { RelatedWorkspace } from "@/features/workspace/workspace-panel";
 import {
-  approveLoanDisbursement,
   approveLoanReview,
   getLoanReviewDetail,
   openLoanFunding,
-  orchestrateFundedLoan,
   rejectLoanReview,
   requestLoanRiskAssessment,
   retryLoanDisbursement,
 } from "../services/loan-review-api";
 import type { LoanReviewDetail as LoanReviewDetailData } from "../types";
+import { getBlockchainEvidenceView } from "../blockchain-evidence";
 
-const money = new Intl.NumberFormat("vi-VN");
-type ModalKind = "loan" | "borrower" | "ekyc" | "ai" | "schedule" | "blockchain" | "timeline";
-type DisbursementAction = "approve" | "retry";
+type DisbursementAction = "retry";
 type Translate = ReturnType<typeof useTranslations>;
-
-function valueOrDash(value: unknown) {
-  return value === null || value === undefined || value === "" ? "—" : String(value);
-}
-
-function formatDate(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(value))
-    : "—";
-}
-
-function formatMoney(value: number | null | undefined, currency = "đ") {
-  if (value === null || value === undefined) return "—";
-  return `${money.format(value)} ${currency}`;
-}
-
-function formatFileSize(value: number) {
-  if (value < 1024) return `${value} B`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(0)} KB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatProbability(value: number | null) {
-  return value === null ? "—" : `${(value * 100).toFixed(1)}%`;
-}
-
-function statusClass(status: string | null) {
-  if (status === "FUNDING") return "border-info/30 bg-info/10 text-info";
-  if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED") return "border-success/30 bg-success/10 text-success";
-  if (status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED") return "border-destructive/30 bg-destructive/10 text-destructive";
-  if (status === "CREDIT_ASSESSMENT" || status === "PENDING" || status === "SUBMITTED" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-warning/30 bg-warning/10 text-warning";
-  return "border-border bg-muted text-muted-foreground";
-}
-
-function riskClass(risk: string | null) {
-  if (risk === "LOW") return "border-success/30 bg-success/10 text-success";
-  if (risk === "MEDIUM") return "border-warning/30 bg-warning/10 text-warning";
-  if (risk === "HIGH" || risk === "CRITICAL") return "border-destructive/30 bg-destructive/10 text-destructive";
-  return "border-border bg-muted text-muted-foreground";
-}
+type LoanTab = "overview" | "borrower" | "ai" | "schedule" | "activity";
 
 const enumTranslationKeys: Record<string, string> = {
   "periodFrequencyType.months": "values.monthly",
@@ -124,6 +108,7 @@ const enumTranslationKeys: Record<string, string> = {
   PROCESSING: "values.processing",
   COMPLETED: "values.completed",
   RECONCILIATION_REQUIRED: "values.reconciliationRequired",
+  PENDING_SIGNATURE: "values.pendingSignature",
 };
 
 function humanize(value: string) {
@@ -140,21 +125,6 @@ function enumLabel(value: string | null | undefined, t: Translate) {
   return key ? t(key) : humanize(value);
 }
 
-function documentSideLabel(side: string | null | undefined) {
-  if (!side) return "—";
-  const normalized = side.toUpperCase().trim();
-  if (normalized === "FRONT" || normalized === "FRONT_ID" || normalized === "IDCARD_FRONT") {
-    return "Mặt trước";
-  }
-  if (normalized === "BACK" || normalized === "BACK_ID" || normalized === "IDCARD_BACK") {
-    return "Mặt sau";
-  }
-  if (normalized === "SELFIE" || normalized === "FACE" || normalized === "PORTRAIT" || normalized === "LIVENESS") {
-    return "Khuôn mặt";
-  }
-  return side;
-}
-
 function formatProductName(name: string | null | undefined, fallbackId?: number | string, t?: Translate): string {
   if (!name) return fallbackId ? `#${fallbackId}` : "—";
   if (t) {
@@ -163,6 +133,7 @@ function formatProductName(name: string | null | undefined, fallbackId?: number 
       const translated = t(key);
       if (translated && translated !== key) return translated;
     } catch {
+      // ignore
     }
   }
   const map: Record<string, string> = {
@@ -178,6 +149,46 @@ function formatProductName(name: string | null | undefined, fallbackId?: number 
     "Business Loan": "Vay kinh doanh",
   };
   return map[name] ?? name;
+}
+
+function valueOrDash(value: unknown) {
+  return value === null || value === undefined || value === "" ? "—" : String(value);
+}
+
+function formatProbability(value: number | null) {
+  return value === null ? "—" : `${(value * 100).toFixed(1)}%`;
+}
+
+function formatFileSize(value: number) {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(0)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function documentSideLabel(side: string | null | undefined) {
+  if (!side) return "—";
+  const normalized = side.toUpperCase().trim();
+  if (normalized === "FRONT" || normalized === "FRONT_ID" || normalized === "IDCARD_FRONT") return "Mặt trước";
+  if (normalized === "BACK" || normalized === "BACK_ID" || normalized === "IDCARD_BACK") return "Mặt sau";
+  if (normalized === "SELFIE" || normalized === "FACE" || normalized === "PORTRAIT" || normalized === "LIVENESS") return "Khuôn mặt";
+  return side;
+}
+
+function statusClass(status: string | null) {
+  if (status === "FUNDING") return "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold";
+  if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED") return "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold";
+  if (status === "REPAID" || status === "SETTLED" || status === "CLOSED") return "border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400 font-semibold";
+  if (status === "FINALIZING_AGREEMENT" || status === "DISBURSING") return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold";
+  if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED" || status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED" || status === "DEFAULTED") return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
+  if (status === "PENDING_SIGNATURE" || status === "CREDIT_ASSESSMENT" || status === "PENDING" || status === "SUBMITTED" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold";
+  return "border-border bg-muted text-muted-foreground font-semibold";
+}
+
+function riskClass(risk: string | null) {
+  if (risk === "LOW") return "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold";
+  if (risk === "MEDIUM") return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold";
+  if (risk === "HIGH" || risk === "CRITICAL") return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
+  return "border-border bg-muted text-muted-foreground font-semibold";
 }
 
 function aiStateMessage(detail: LoanReviewDetailData, t: Translate) {
@@ -196,39 +207,15 @@ function aiActionLabel(detail: LoanReviewDetailData, t: Translate) {
     : t("actions.analyzeRisk");
 }
 
-function aiInputFieldLabel(
-  item: LoanReviewDetailData["aiAssessment"]["missingInputs"][number],
-  t: Translate,
-) {
-  try {
-    const key = `detail.aiInputs.${item.field}`;
-    const translated = t(key);
-    if (translated !== key) return translated;
-  } catch {
-    // Older translations may not contain a newly introduced model feature.
-  }
-  return item.label;
-}
-
-function aiInputSourceLabel(source: string, t: Translate) {
-  try {
-    const key = `detail.aiInputSources.${source}`;
-    const translated = t(key);
-    if (translated !== key) return translated;
-  } catch {
-    // Keep the safe source identifier as a final compatibility fallback.
-  }
-  return source;
-}
-
 function formatAiRecommendation(aiAssessment: LoanReviewDetailData["aiAssessment"], t: Translate) {
   const { recommendation, riskLevel } = aiAssessment;
   if (riskLevel && ["LOW", "MEDIUM", "HIGH"].includes(riskLevel)) {
     try {
       const key = `detail.aiRecommendations.${riskLevel}`;
       const translated = t(key);
-      if (translated !== key) return translated;
+      if (translated && translated !== key) return translated;
     } catch {
+      // ignore
     }
   }
   return recommendation ?? t("detail.notAvailable");
@@ -238,37 +225,96 @@ function Metric({ label, value, emphasis = false }: { label: string; value: Reac
   return (
     <div className="min-w-0">
       <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={emphasis ? "mt-1 truncate text-lg font-semibold tracking-tight" : "mt-1 truncate text-sm font-medium"}>{value}</p>
+      <div className={emphasis ? "mt-1 truncate text-lg font-semibold tracking-tight text-foreground" : "mt-1 truncate text-sm font-medium text-foreground"}>
+        {value}
+      </div>
     </div>
   );
 }
 
-function DetailGrid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">{children}</div>;
-}
-
-function ViewDetailsButton({
-  label,
-  onClick,
-  disabled = false,
-  icon,
+function BlockchainEvidenceCard({
+  blockchain,
+  t,
 }: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  icon?: ReactNode;
+  blockchain: LoanReviewDetailData["blockchain"] | null | undefined;
+  t: Translate;
 }) {
+  const evidence = getBlockchainEvidenceView(blockchain);
+  const statusLabels = {
+    notRecorded: t("detail.blockchainEvidence.status.notRecorded"),
+    pending: t("detail.blockchainEvidence.status.pending"),
+    confirmed: t("detail.blockchainEvidence.status.confirmed"),
+    failed: t("detail.blockchainEvidence.status.failed"),
+    skipped: t("detail.blockchainEvidence.status.skipped"),
+    unknown: t("detail.blockchainEvidence.status.unknown"),
+  };
+  const statusClasses = {
+    notRecorded: "border-border bg-muted text-muted-foreground",
+    pending: "border-warning/30 bg-warning/10 text-warning",
+    confirmed: "border-success/30 bg-success/10 text-success",
+    failed: "border-destructive/30 bg-destructive/10 text-destructive",
+    skipped: "border-border bg-muted text-muted-foreground",
+    unknown: "border-warning/30 bg-warning/10 text-warning",
+  };
+  const evidenceTypeLabel = evidence.evidenceType
+    ? t(`detail.blockchainEvidence.type.${evidence.evidenceType}`)
+    : "—";
+
   return (
-    <Button
-      className="h-7 shrink-0 gap-1.5 px-2.5 text-xs font-medium border border-border bg-card shadow-xs hover:border-primary/35 hover:bg-primary-soft/45 transition-all duration-150"
-      disabled={disabled}
-      onClick={onClick}
-      size="sm"
-      variant="outline"
-    >
-      {icon ?? <Eye className="h-3.5 w-3.5 text-muted-foreground" />}
-      {label}
-    </Button>
+    <Card className="border-border/80">
+      <CardHeader className="border-b border-border/50 pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+          {t("detail.blockchainEvidence.title")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 pt-4">
+        <Metric
+          label={t("detail.blockchainEvidence.statusLabel")}
+          value={(
+            <Badge variant="outline" className={statusClasses[evidence.status]}>
+              {statusLabels[evidence.status]}
+            </Badge>
+          )}
+        />
+        {evidence.status === "notRecorded" ? (
+          <p className="rounded-md border border-border/70 bg-muted/20 p-3 text-sm text-muted-foreground">
+            {t("detail.blockchainEvidence.noEvidence")}
+          </p>
+        ) : null}
+        {evidence.status === "unknown" ? (
+          <p className="rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+            {t("detail.blockchainEvidence.unknownStatus")}
+          </p>
+        ) : null}
+        <div className="grid grid-cols-1 gap-4 rounded-lg border border-border/70 bg-muted/20 p-3 text-sm sm:grid-cols-2">
+          <Metric label={t("detail.blockchainEvidence.typeLabel")} value={evidenceTypeLabel} />
+          <Metric
+            label={t("detail.blockchainEvidence.transactionLabel")}
+            value={evidence.transactionId ? (
+              <CopyableId id={evidence.transactionId} label={t("detail.blockchainEvidence.transactionLabel")} prefixLength={12} suffixLength={8} />
+            ) : "—"}
+          />
+          <Metric
+            label={t("detail.blockchainEvidence.eventLabel")}
+            value={evidence.eventId ? (
+              <CopyableId id={evidence.eventId} label={t("detail.blockchainEvidence.eventLabel")} prefixLength={16} suffixLength={8} />
+            ) : "—"}
+          />
+          <Metric label={t("detail.blockchainEvidence.blockLabel")} value={evidence.blockNumber ?? "—"} />
+          <Metric
+            label={t("detail.blockchainEvidence.recordedAtLabel")}
+            value={evidence.recordedAt ? formatDate(evidence.recordedAt) : "—"}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("detail.blockchainEvidence.storedStatusNotice")}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {t("detail.blockchainEvidence.scopeNotice")}
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -278,237 +324,30 @@ function TimelineIcon({ event }: { event: string }) {
   return <Clock3 className="h-3.5 w-3.5" />;
 }
 
-function ReviewDetailDialog({
-  active,
-  detail,
-  onClose,
-  onPreviewDocument,
-  onRequestAiAssessment,
-  onOpenBorrowerProfile,
-  aiPending,
-  t,
-}: {
-  active: ModalKind | null;
-  detail: LoanReviewDetailData;
-  onClose: () => void;
-  onPreviewDocument: (document: { side: string; url: string }) => void;
-  onRequestAiAssessment: () => void;
-  onOpenBorrowerProfile: () => void;
-  aiPending: boolean;
-  t: Translate;
-}) {
-  const title = active === "loan"
-    ? t("detail.loanDetails")
-    : active === "borrower"
-      ? t("detail.borrowerDetails")
-      : active === "ekyc"
-        ? t("detail.ekycDetails")
-        : active === "ai"
-          ? t("detail.aiDetails")
-          : active === "schedule"
-            ? t("detail.scheduleDetails")
-            : active === "blockchain"
-              ? t("detail.blockchainDetails")
-              : t("detail.timelineDetails");
-  const description = active === "schedule" ? t("detail.scheduleModalDescription") : t("detail.modalDescription");
-  const contentClass = active === "schedule" || active === "ekyc" || active === "timeline" ? "max-w-4xl" : "max-w-2xl";
-  // Older backend responses do not have this optional diagnostic field yet.
-  // Keep the modal backward-compatible while the backend rolls out.
-  const missingInputs = detail.aiAssessment.missingInputs ?? [];
-
-  return (
-    <Dialog open={Boolean(active)} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className={`max-h-[calc(100dvh-2rem)] overflow-y-auto ${contentClass}`}>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription className="mt-1 text-sm text-muted-foreground">{description}</DialogDescription>
-
-        {active === "loan" ? (
-          <DetailGrid>
-            <Metric label={t("detail.loanId")} value={detail.id} />
-            <Metric label={t("detail.status")} value={<Badge className={statusClass(detail.status)} variant="outline">{t(`status.${detail.status}`)}</Badge>} />
-            <Metric label={t("detail.product")} value={formatProductName(detail.product.name, detail.product.id, t)} />
-            <Metric label={t("detail.principal")} value={formatMoney(detail.acceptedTerms.principal, detail.acceptedTerms.currency ?? "đ")} />
-            <Metric label={t("detail.term")} value={t("termMonths", { count: detail.acceptedTerms.termMonths })} />
-            <Metric label={t("detail.purpose")} value={valueOrDash(detail.acceptedTerms.purpose)} />
-            <Metric label={t("detail.interestRate")} value={`${detail.acceptedTerms.annualInterestRate}%`} />
-            <Metric label={t("detail.interestRatePerPeriod")} value={detail.acceptedTerms.interestRatePerPeriod === null ? "—" : `${detail.acceptedTerms.interestRatePerPeriod}%`} />
-            <Metric label={t("detail.repaymentFrequency")} value={enumLabel(detail.acceptedTerms.repaymentFrequencyType, t)} />
-            <Metric label={t("detail.numberOfRepayments")} value={valueOrDash(detail.acceptedTerms.expectedNumberOfRepayments)} />
-            <Metric label={t("detail.interestMethod")} value={enumLabel(detail.acceptedTerms.interestType, t)} />
-            <Metric label={t("detail.amortizationMethod")} value={enumLabel(detail.acceptedTerms.amortizationType, t)} />
-            <Metric label={t("detail.createdAt")} value={formatDate(detail.createdAt)} />
-            <Metric label={t("detail.submittedAt")} value={formatDate(detail.submittedAt)} />
-            <Metric label={t("detail.expectedDate")} value={formatDate(detail.acceptedTerms.expectedDisbursementDate)} />
-            <Metric label={t("detail.actualDate")} value={detail.actualDisbursementDate ? formatDate(detail.actualDisbursementDate) : t("detail.actualDateValue")} />
-          </DetailGrid>
-        ) : null}
-
-        {active === "borrower" ? (
-          <DetailGrid>
-            <Metric label={t("detail.fullName")} value={detail.borrower.fullName} />
-            <Metric label={t("detail.phone")} value={valueOrDash(detail.borrowerProfile.phoneNumber)} />
-            <Metric label={t("detail.email")} value={valueOrDash(detail.borrowerProfile.email)} />
-            <Metric label={t("detail.dateOfBirth")} value={formatDate(detail.borrowerProfile.dateOfBirth)} />
-            <Metric label={t("detail.address")} value={valueOrDash(detail.borrowerProfile.address)} />
-            <Metric label={t("detail.employment")} value={[detail.borrowerProfile.employmentStatus, detail.borrowerProfile.employerName].filter(Boolean).join(" · ") || "—"} />
-            <Metric label={t("detail.monthlyIncome")} value={detail.borrowerProfile.monthlyIncome === null ? "—" : formatMoney(detail.borrowerProfile.monthlyIncome, "đ")} />
-            <Metric label={t("detail.creditScore")} value={`${valueOrDash(detail.creditProfile.score)} · ${enumLabel(detail.creditProfile.rating, t)}`} />
-            <Metric label={t("detail.creditLimit")} value={formatMoney(detail.creditProfile.maxLoanAmount, "đ")} />
-            <Metric label={t("detail.debtGroup")} value={valueOrDash(detail.creditProfile.debtGroup)} />
-          </DetailGrid>
-        ) : null}
-
-        {active === "ekyc" ? (
-          <div className="space-y-4">
-            <DetailGrid>
-              <Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} />
-              <Metric label={t("detail.maskedCitizenId")} value={valueOrDash(detail.ekyc.maskedCitizenId)} />
-              <Metric label={t("detail.liveness")} value={detail.ekyc.livenessPassed === null ? "—" : detail.ekyc.livenessPassed ? t("detail.passed") : t("detail.notPassed")} />
-              <Metric label={t("detail.faceMatch")} value={detail.ekyc.faceMatchScore === null ? "—" : `${detail.ekyc.faceMatchScore}`} />
-              <Metric label={t("detail.ekycApprovedAt")} value={formatDate(detail.ekyc.approvedAt)} />
-              <Metric label={t("detail.ocrName")} value={valueOrDash(detail.ekyc.fullName)} />
-            </DetailGrid>
-            {detail.ekyc.images.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {detail.ekyc.images.map((document) => (
-                  <button className="group overflow-hidden rounded-lg border border-border bg-muted/20 text-left" key={`${document.side}-${document.url}`} onClick={() => { onClose(); onPreviewDocument(document); }} type="button">
-                    <img alt={t("detail.documentPreview", { side: documentSideLabel(document.side) })} className="h-40 w-full object-contain transition-transform group-hover:scale-[1.02]" src={document.url} />
-                    <p className="border-t border-border px-3 py-2 text-xs font-medium">{documentSideLabel(document.side)}</p>
-                  </button>
-                ))}
-              </div>
-            ) : <EmptyState message={t("detail.noDocuments")} />}
-          </div>
-        ) : null}
-
-        {active === "ai" ? (
-          detail.aiAssessment.scoringStatus === "COMPLETED" ? (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("detail.aiRiskLevel")}</p>
-                <Badge className={`mt-3 px-3 py-1 text-sm ${riskClass(detail.aiAssessment.riskLevel)}`} variant="outline">
-                  {enumLabel(detail.aiAssessment.riskLevel, t)}
-                </Badge>
-                <p className="mt-4 text-xs text-muted-foreground">{t("detail.probabilityOfDefault")}</p>
-                <p className="mt-1 text-3xl font-semibold tracking-tight">{formatProbability(detail.aiAssessment.probabilityOfDefault)}</p>
-              </div>
-              <div className="rounded-lg border border-border p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("detail.recommendation")}</p>
-                <p className="mt-2 text-sm leading-6">{formatAiRecommendation(detail.aiAssessment, t)}</p>
-              </div>
-              <DetailGrid>
-                <Metric label={t("detail.modelVersion")} value={valueOrDash(detail.aiAssessment.modelVersion)} />
-                <Metric label={t("detail.scoredAt")} value={formatDate(detail.aiAssessment.scoredAt)} />
-                <Metric label={t("detail.modelDefaultFlag")} value={detail.aiAssessment.predictedStatus === null ? t("detail.notAvailable") : detail.aiAssessment.predictedStatus === 1 ? t("detail.defaultRiskFlagged") : t("detail.defaultRiskNotFlagged")} />
-              </DetailGrid>
-              <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">{t("detail.aiDisclaimer")}</p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-center">
-                <BrainCircuit className="mx-auto h-8 w-8 text-primary" />
-                <p className="mt-3 text-sm font-medium">{aiStateMessage(detail, t)}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{t("detail.aiSupportCopy")}</p>
-              </div>
-              {detail.aiAssessment.scoringFailureCode === "LOAN_AI_INPUT_INCOMPLETE" ? (
-                <div className="space-y-3 rounded-lg border border-warning/30 bg-warning/5 p-4">
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                    <div>
-                      <p className="text-sm font-semibold">{t("detail.aiMissingInputsTitle")}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{t("detail.aiMissingInputsDescription")}</p>
-                    </div>
-                  </div>
-                  {missingInputs.length ? (
-                    <ul className="space-y-2 text-sm">
-                      {missingInputs.map((item) => (
-                        <li className="flex items-start justify-between gap-3 rounded-md border border-border/70 bg-card px-3 py-2" key={`${item.field}-${item.issue}`}>
-                          <span className="flex min-w-0 items-start gap-2">
-                            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
-                            <span className="min-w-0">
-                              <span className="block font-medium">{aiInputFieldLabel(item, t)}</span>
-                              <span className="block text-xs text-muted-foreground">{aiInputSourceLabel(item.source, t)}</span>
-                            </span>
-                          </span>
-                          <Badge className="shrink-0" variant="outline">{item.issue === "invalid" ? t("detail.aiInputInvalid") : t("detail.aiInputMissing")}</Badge>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p className="rounded-md border border-border/70 bg-card p-3 text-xs text-muted-foreground">{t("detail.aiMissingInputsUnavailable")}</p>}
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button className="flex-1" onClick={onOpenBorrowerProfile} variant="outline">{t("actions.viewBorrowerProfile")}</Button>
-                    <Button className="flex-1" disabled={aiPending || detail.aiAssessment.scoringStatus === "RUNNING"} onClick={onRequestAiAssessment}><RefreshCw className="h-4 w-4" />{t("actions.retryRiskAnalysis")}</Button>
-                  </div>
-                </div>
-              ) : detail.aiAssessment.scoringStatus !== "RUNNING" ? <Button className="w-full" disabled={aiPending} onClick={onRequestAiAssessment}><RefreshCw className="h-4 w-4" />{aiActionLabel(detail, t)}</Button> : null}
-              <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">{t("detail.aiDisclaimer")}</p>
-            </div>
-          )
-        ) : null}
-
-        {active === "schedule" ? (
-          detail.repaymentPreview ? (
-            <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Metric label={t("detail.principal")} value={formatMoney(detail.repaymentPreview.totalPrincipal, detail.acceptedTerms.currency ?? "đ")} emphasis />
-                <Metric label={t("detail.interest")} value={formatMoney(detail.repaymentPreview.totalInterest, detail.acceptedTerms.currency ?? "đ")} emphasis />
-                <Metric label={t("detail.totalFees")} value={formatMoney(detail.repaymentPreview.totalFees, detail.acceptedTerms.currency ?? "đ")} emphasis />
-                <Metric label={t("detail.totalRepayment")} value={formatMoney(detail.repaymentPreview.totalRepayment, detail.acceptedTerms.currency ?? "đ")} emphasis />
-              </div>
-              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground"><span>{t("detail.installmentCount")}: {detail.repaymentPreview.installments.length}</span><span>{t("detail.previewSource")}: {detail.repaymentPreview.source}</span><span>{t("detail.platformFee")}: {formatMoney(detail.repaymentPreview.platformFee, detail.acceptedTerms.currency ?? "đ")}</span></div>
-              <div className="max-h-[52vh] overflow-auto rounded-lg border border-border">
-                <table className="w-full min-w-[620px] text-left text-sm">
-                  <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr>{["installment", "dueDate", "principal", "interest", "totalRepayment"].map((column) => <th className="px-3 py-2 font-medium" key={column}>{t(`detail.${column}`)}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-border">{detail.repaymentPreview.installments.map((installment) => <tr key={installment.installmentNumber}><td className="px-3 py-2">{installment.installmentNumber}</td><td className="px-3 py-2">{formatDate(installment.dueDate)}</td><td className="px-3 py-2">{formatMoney(installment.principal, detail.acceptedTerms.currency ?? "đ")}</td><td className="px-3 py-2">{formatMoney(installment.interest, detail.acceptedTerms.currency ?? "đ")}</td><td className="px-3 py-2">{formatMoney(installment.total, detail.acceptedTerms.currency ?? "đ")}</td></tr>)}</tbody>
-                </table>
-              </div>
-            </div>
-          ) : <EmptyState message={t("detail.noSchedule")} />
-        ) : null}
-
-        {active === "blockchain" ? (
-          detail.blockchain.status ? (
-            <DetailGrid>
-              <Metric label={t("detail.blockchainStatus")} value={enumLabel(detail.blockchain.status, t)} />
-              <Metric label={t("detail.eventId")} value={valueOrDash(detail.blockchain.eventId)} />
-              <Metric label={t("detail.transactionId")} value={valueOrDash(detail.blockchain.transactionId)} />
-              <Metric label={t("detail.blockNumber")} value={valueOrDash(detail.blockchain.blockNumber)} />
-              <Metric label={t("detail.recordedAt")} value={formatDate(detail.blockchain.recordedAt)} />
-            </DetailGrid>
-          ) : <EmptyState message={t("detail.noEvidence")} />
-        ) : null}
-
-        {active === "timeline" ? (
-          detail.timeline.length ? (
-            <ol className="space-y-4">{detail.timeline.map((entry) => <li className="flex gap-3" key={`${entry.event}-${entry.occurredAt}`}><div className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary"><TimelineIcon event={entry.event} /></div><div><p className="text-sm font-medium">{t(`timeline.${entry.event}`)}</p><p className="text-xs text-muted-foreground">{formatDate(entry.occurredAt)}</p></div></li>)}</ol>
-          ) : <EmptyState message={t("detail.noTimeline")} />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function LoanReviewDetail() {
   const t = useTranslations("loan-review");
-  const { accessToken, user } = useAuth();
-  const router = useRouter();
+  const { accessToken, user, hasPermission } = useAuth();
+  const mutationLock = useRef(false);
   const params = useParams<{ id: string }>();
   const id = decodeURIComponent(params.id);
   const canReview = Boolean(user?.roles.some((role) => role === "ADMIN" || role === "EMPLOYEE"));
+
   const [detail, setDetail] = useState<LoanReviewDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [aiPending, setAiPending] = useState(false);
+  const [activeTab, setActiveTab] = useState<LoanTab>("overview");
+
+  // Modals
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [fundingOpen, setFundingOpen] = useState(false);
   const [fundingPending, setFundingPending] = useState(false);
   const [disbursementAction, setDisbursementAction] = useState<DisbursementAction | null>(null);
+  const [disbursementReason, setDisbursementReason] = useState("");
   const [disbursementPending, setDisbursementPending] = useState(false);
-  const [orchestrationPending, setOrchestrationPending] = useState(false);
   const [reason, setReason] = useState("");
-  const [activeModal, setActiveModal] = useState<ModalKind | null>(null);
   const [previewDocument, setPreviewDocument] = useState<{ side: string; url: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -529,23 +368,25 @@ export function LoanReviewDetail() {
     void load();
   }, [load]);
 
-  const refreshAiAssessment = useCallback(async () => {
-    if (!accessToken || !canReview) return;
-    try {
-      setDetail(await getLoanReviewDetail(accessToken, id));
-    } catch {
-      // A background refresh must not replace the current review workspace.
-    }
-  }, [accessToken, canReview, id]);
+  const openDisbursementAction = (action: DisbursementAction) => {
+    setDisbursementReason("");
+    setDisbursementAction(action);
+  };
 
   useEffect(() => {
-    if (detail?.aiAssessment.scoringStatus !== "RUNNING") return;
-    const timer = window.setTimeout(() => void refreshAiAssessment(), 1_500);
-    return () => window.clearTimeout(timer);
-  }, [detail?.aiAssessment.scoringStatus, refreshAiAssessment]);
+    if (detail?.aiAssessment.scoringStatus !== "RUNNING" || !accessToken) return;
+    return startBoundedPoll({
+      fetch: () => getLoanReviewDetail(accessToken, id),
+      running: (result) => result.aiAssessment.scoringStatus === "RUNNING",
+      onValue: setDetail,
+      onError: (caught) => setError(caught instanceof Error ? displayError(caught.message) : "Không tải được trạng thái AI."),
+      onTimeout: () => setError("Đánh giá AI chưa hoàn tất. Hãy tải lại để kiểm tra."),
+    });
+  }, [detail?.aiAssessment.scoringStatus, accessToken, id]);
 
   const decide = async (decision: "approve" | "reject") => {
-    if (!accessToken || pending) return;
+    if (!accessToken || pending || mutationLock.current) return;
+    mutationLock.current = true;
     setPending(true);
     try {
       if (decision === "approve") {
@@ -562,24 +403,29 @@ export function LoanReviewDetail() {
     } catch {
       appToast.error({ title: t("actions.failure") });
     } finally {
+      mutationLock.current = false;
       setPending(false);
     }
   };
 
   const requestAiAssessment = async () => {
-    if (!accessToken || aiPending) return;
+    if (!accessToken || aiPending || mutationLock.current) return;
+    mutationLock.current = true;
     setAiPending(true);
     try {
       setDetail(await requestLoanRiskAssessment(accessToken, id));
+      appToast.success({ title: "Đã yêu cầu AI phân tích rủi ro hồ sơ." });
     } catch {
       appToast.error({ title: t("actions.aiFailure") });
     } finally {
+      mutationLock.current = false;
       setAiPending(false);
     }
   };
 
   const confirmOpenFunding = async () => {
-    if (!accessToken || fundingPending) return;
+    if (!accessToken || fundingPending || mutationLock.current) return;
+    mutationLock.current = true;
     setFundingPending(true);
     try {
       await openLoanFunding(accessToken, id);
@@ -589,56 +435,70 @@ export function LoanReviewDetail() {
     } catch {
       appToast.error({ title: t("actions.openFundingFailure") });
     } finally {
+      mutationLock.current = false;
       setFundingPending(false);
     }
   };
 
   const confirmDisbursement = async () => {
-    if (!accessToken || !disbursementAction || disbursementPending) return;
+    if (!accessToken || !disbursementAction || mutationLock.current || !hasPermission("DISBURSEMENT_RETRY")) return;
+    const r = disbursementReason.trim();
+    if (r.length < 5) return;
+    mutationLock.current = true;
     setDisbursementPending(true);
     try {
-      if (disbursementAction === "approve") {
-        await approveLoanDisbursement(accessToken, id);
-      } else {
-        await retryLoanDisbursement(accessToken, id);
-      }
-      appToast.success({
-        title: t(
-          disbursementAction === "approve"
-            ? "actions.successApproveDisbursement"
-            : "actions.successRetryDisbursement",
-        ),
-      });
+      await retryLoanDisbursement(accessToken, id, r);
+      appToast.success({ title: t("actions.successRetryDisbursement") });
       setDisbursementAction(null);
       await load();
-    } catch {
-      appToast.error({ title: t("actions.disbursementFailure") });
+    } catch (err) {
+      appToast.error({
+        title: t("actions.disbursementFailure"),
+        description: financialActionErrorMessage(
+          err,
+          "Không thể thực hiện thao tác tài chính. Vui lòng kiểm tra trạng thái khoản vay.",
+        ),
+      });
     } finally {
+      mutationLock.current = false;
       setDisbursementPending(false);
+      setDisbursementReason("");
     }
   };
 
-  const retryFinancialOrchestration = async () => {
-    if (!accessToken || orchestrationPending) return;
-    setOrchestrationPending(true);
-    try {
-      await orchestrateFundedLoan(accessToken, id);
-      appToast.success({ title: t("actions.successFinancialOrchestration") });
-      await load();
-    } catch {
-      appToast.error({ title: t("actions.financialOrchestrationFailure") });
-    } finally {
-      setOrchestrationPending(false);
-    }
-  };
+  if (!canReview) {
+    return (
+      <PageContainer>
+        <ErrorState message={t("notAllowed")} />
+      </PageContainer>
+    );
+  }
 
-  if (!canReview) return <PageContainer><ErrorState message={t("notAllowed")} /></PageContainer>;
-  if (loading) return <PageContainer><DetailCardsSkeleton /></PageContainer>;
-  if (error || !detail) return <PageContainer><ErrorState message={error || t("error")} onAction={() => void load()} /></PageContainer>;
+  if (loading) {
+    return (
+      <PageContainer>
+        <DetailCardsSkeleton />
+      </PageContainer>
+    );
+  }
 
-  const canDecide = detail.reviewReady && detail.decision.requiresHumanDecision !== false && !pending;
-  // Any status past the staff decision keeps the summary view, so a loan that
-  // already moved to funding or repayment never shows actionable buttons again.
+  if (error || !detail) {
+    return (
+      <PageContainer>
+        <ErrorState message={error || t("error")} onAction={() => void load()} />
+      </PageContainer>
+    );
+  }
+
+  const awaitingBorrowerSignature =
+    detail.status === "PENDING_SIGNATURE" ||
+    (detail.status === "SUBMITTED" && detail.applicationSignatureStatus !== "SIGNED");
+  const canDecide =
+    !awaitingBorrowerSignature &&
+    detail.reviewReady &&
+    detail.decision.requiresHumanDecision !== false &&
+    !pending;
+
   const decisionComplete = [
     "APPROVED",
     "REJECTED",
@@ -651,132 +511,807 @@ export function LoanReviewDetail() {
     "SETTLED",
     "CLOSED",
   ].includes(detail.status);
-  const recentTimeline = detail.timeline.slice(-4);
+
   const disbursement = detail.disbursement;
-  const openModal = (kind: ModalKind) => setActiveModal(kind);
-  const openAiAssessment = () => {
-    setActiveModal("ai");
-    // The backend is idempotent for a real completed model result, but can
-    // invalidate and rescore legacy persisted mock results in HTTP mode.
-    // Always revalidate when opening a non-running assessment so an old
-    // `COMPLETED` record cannot keep showing stale development output.
-    if (detail.aiAssessment.scoringStatus !== "RUNNING") {
-      void requestAiAssessment();
-    }
-  };
+  const productName = formatProductName(detail.product.name, detail.product.id, t);
+  const principalFormatted = formatMoney(detail.acceptedTerms.principal, detail.acceptedTerms.currency ?? "đ");
+
+  // Outstanding / remaining calculation
+  const isSettled = detail.status === "REPAID" || detail.status === "SETTLED" || detail.status === "CLOSED";
+  const remainingExposureDisplay = isSettled
+    ? "0 đ"
+    : detail.repaymentSummary
+      ? formatMoney(detail.repaymentSummary.remainingTotal, detail.acceptedTerms.currency ?? "đ")
+      : principalFormatted;
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="grid min-h-0 flex-1 gap-4 overflow-hidden pt-1 xl:grid-cols-[minmax(0,1fr)_minmax(280px,320px)]">
-        <main className="min-h-0 space-y-4 overflow-y-auto pr-1 scrollbar-thin">
-          <Card className="shrink-0">
-            <CardHeader className="space-y-1 pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.application")}</CardTitle><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("loan")} /></div><p className="text-xs text-muted-foreground">{formatProductName(detail.product.name, detail.product.id, t)}</p></CardHeader>
-            <CardContent className="space-y-4"><div className="grid gap-4 sm:grid-cols-3"><Metric emphasis label={t("detail.principal")} value={formatMoney(detail.acceptedTerms.principal, detail.acceptedTerms.currency ?? "đ")} /><Metric emphasis label={t("detail.term")} value={t("termMonths", { count: detail.acceptedTerms.termMonths })} /><Metric emphasis label={t("detail.interestRate")} value={`${detail.acceptedTerms.annualInterestRate}%`} /></div><div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground"><span>{t("detail.purpose")}: {valueOrDash(detail.acceptedTerms.purpose)}</span><span>{t("detail.loanId")}: {detail.id}</span></div><div className="rounded-lg bg-primary/5 px-4 py-3"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("detail.totalRepayment")}</p><p className="mt-1 text-2xl font-semibold tracking-tight">{detail.repaymentPreview?.totalRepayment === null || !detail.repaymentPreview ? t("detail.notAvailable") : formatMoney(detail.repaymentPreview.totalRepayment, detail.acceptedTerms.currency ?? "đ")}</p></div></CardContent>
-          </Card>
+    <PageContainer className="space-y-4 pb-12">
+      {/* 1. Header Toolbar (Back link + Actions) */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Button
+          variant="ghost"
+          size="sm"
+          asChild
+          className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground w-fit"
+        >
+          <Link href="/loan-applications">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Quay lại danh sách hồ sơ vay
+          </Link>
+        </Button>
 
-          <Card className="shrink-0"><CardHeader className="pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.borrower")}</CardTitle><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("borrower")} /></div></CardHeader><CardContent className="space-y-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-base font-semibold">{detail.borrower.fullName}</p>{detail.borrowerProfile.phoneNumber ? <p className="mt-1 text-sm text-muted-foreground">{detail.borrowerProfile.phoneNumber}</p> : null}</div><Badge className={statusClass(detail.ekyc.status)} variant="outline">{detail.ekyc.status ? enumLabel(detail.ekyc.status, t) : t("detail.notAvailable")}</Badge></div><div className="grid gap-4 sm:grid-cols-3"><Metric label={t("detail.creditScore")} value={`${valueOrDash(detail.creditProfile.score)} · ${enumLabel(detail.creditProfile.rating, t)}`} /><Metric label={t("detail.creditLimit")} value={detail.creditProfile.riskDataAvailable ? formatMoney(detail.creditProfile.maxLoanAmount, "đ") : t("detail.notAvailable")} /><Metric label={t("detail.email")} value={valueOrDash(detail.borrowerProfile.email)} /></div></CardContent></Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void load()}
+            disabled={loading}
+            className="h-8 gap-1.5 px-3 text-xs font-medium"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Làm mới
+          </Button>
 
-          <Card className="shrink-0 border-primary/20"><CardHeader className="space-y-1 pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.aiRisk")}</CardTitle><Button className="h-7 shrink-0 gap-1.5 px-2.5 text-xs font-medium" disabled={aiPending} onClick={openAiAssessment} size="sm" variant="outline"><BrainCircuit className="h-3.5 w-3.5 text-primary" />{detail.aiAssessment.scoringStatus === "COMPLETED" ? t("detail.viewAnalysis") : aiActionLabel(detail, t)}</Button></div><p className="text-xs text-muted-foreground">{t("detail.aiSupportCopy")}</p></CardHeader><CardContent>{detail.aiAssessment.scoringStatus === "COMPLETED" ? <div className="grid gap-4 sm:grid-cols-3"><Metric emphasis label={t("detail.probabilityOfDefault")} value={formatProbability(detail.aiAssessment.probabilityOfDefault)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.scoredAt")} value={formatDate(detail.aiAssessment.scoredAt)} /></div> : <div className="flex items-center gap-3 rounded-lg bg-muted/30 p-3"><BrainCircuit className="h-5 w-5 text-primary" /><div><p className="text-sm font-medium">{aiStateMessage(detail, t)}</p><p className="mt-0.5 text-xs text-muted-foreground">{t("detail.aiDisclaimer")}</p></div></div>}</CardContent></Card>
+          {/* Contextual Action Buttons */}
+          {canDecide ? (
+            <>
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                onClick={() => setApproveOpen(true)}
+              >
+                <Check className="h-3.5 w-3.5" />
+                Duyệt hồ sơ
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                className="h-8 gap-1.5 px-3 text-xs font-medium"
+                onClick={() => setRejectOpen(true)}
+              >
+                <X className="h-3.5 w-3.5" />
+                Từ chối
+              </Button>
+            </>
+          ) : null}
 
-          <Card className="shrink-0"><CardHeader className="pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.ekyc")}</CardTitle><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("ekyc")} /></div></CardHeader><CardContent className="grid gap-4 sm:grid-cols-4"><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /><Metric label={t("detail.maskedCitizenId")} value={valueOrDash(detail.ekyc.maskedCitizenId)} /><Metric label={t("detail.liveness")} value={detail.ekyc.livenessPassed === null ? t("detail.notAvailable") : detail.ekyc.livenessPassed ? t("detail.passed") : t("detail.notPassed")} /><Metric label={t("detail.faceMatch")} value={detail.ekyc.faceMatchScore === null ? t("detail.notAvailable") : detail.ekyc.faceMatchScore} /></CardContent></Card>
+          {detail.status === "APPROVED" ? (
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs font-medium bg-primary text-primary-foreground shadow-xs"
+              disabled={fundingPending}
+              onClick={() => setFundingOpen(true)}
+            >
+              <Rocket className="h-3.5 w-3.5" />
+              Mở gọi vốn
+            </Button>
+          ) : null}
 
-          <Card className="shrink-0"><CardHeader className="pb-3"><CardTitle>{t("detail.supportingDocuments")}</CardTitle></CardHeader><CardContent>{detail.supportingDocuments.length ? <div className="space-y-2">{detail.supportingDocuments.map((document) => <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/20 p-3" key={document.id}><div className="min-w-0"><p className="truncate text-sm font-medium">{document.originalFileName}</p><p className="mt-1 text-xs text-muted-foreground">{document.mimeType} · {formatFileSize(document.sizeBytes)} · {formatDate(document.uploadedAt)}</p></div>{document.viewUrl ? <Button asChild size="sm" variant="outline"><a href={document.viewUrl} rel="noreferrer" target="_blank"><Eye className="h-3.5 w-3.5" />{t("detail.viewDocument")}</a></Button> : null}</div>)}</div> : <p className="text-sm text-muted-foreground">{t("detail.noSupportingDocuments")}</p>}</CardContent></Card>
+          {disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY") ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 px-3 text-xs font-medium border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+              disabled={disbursementPending}
+              onClick={() => openDisbursementAction("retry")}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Thử lại giải ngân
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
-          <Card className="shrink-0"><CardHeader className="pb-3"><div className="flex flex-wrap items-center gap-2"><CardTitle>{t("detail.financialSummary")}</CardTitle><ViewDetailsButton disabled={!detail.repaymentPreview} icon={<CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />} label={t("detail.viewSchedule")} onClick={() => openModal("schedule")} /></div></CardHeader><CardContent>{detail.repaymentPreview ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"><Metric label={t("detail.principal")} value={formatMoney(detail.repaymentPreview.totalPrincipal, detail.acceptedTerms.currency ?? "đ")} /><Metric label={t("detail.interest")} value={formatMoney(detail.repaymentPreview.totalInterest, detail.acceptedTerms.currency ?? "đ")} /><Metric label={t("detail.totalFees")} value={formatMoney(detail.repaymentPreview.totalFees, detail.acceptedTerms.currency ?? "đ")} /><Metric label={t("detail.installmentCount")} value={detail.repaymentPreview.installments.length} /><Metric emphasis label={t("detail.totalRepayment")} value={formatMoney(detail.repaymentPreview.totalRepayment, detail.acceptedTerms.currency ?? "đ")} /></div> : <p className="text-sm text-muted-foreground">{t("detail.noSchedule")}</p>}</CardContent></Card>
+      {/* 2. Hero Profile Banner */}
+      <Card className="border-border/80 shadow-xs">
+        <CardContent className="p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            {/* Avatar / Icon circle */}
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
+              <Banknote className="h-6 w-6" />
+            </div>
 
-          <div className="grid shrink-0 gap-3 sm:grid-cols-2"><Card><CardContent className="flex items-center justify-between gap-3 p-3"><div><p className="text-xs font-semibold">{t("detail.blockchain")}</p><p className="mt-1 text-xs text-muted-foreground">{detail.blockchain.status ? enumLabel(detail.blockchain.status, t) : t("detail.noEvidence")}</p></div><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("blockchain")} /></CardContent></Card><Card><CardContent className="flex items-center justify-between gap-3 p-3"><div><p className="text-xs font-semibold">{t("detail.documents")}</p><p className="mt-1 text-xs text-muted-foreground">{detail.ekyc.images.length ? t("detail.secureDocuments") : t("detail.noDocuments")}</p></div><ViewDetailsButton label={t("detail.viewDetails")} onClick={() => openModal("ekyc")} /></CardContent></Card></div>
-        </main>
+            {/* Profile Info */}
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
+                  {productName}
+                </h1>
 
-        <aside className="min-h-0 space-y-4 overflow-y-auto pr-1 scrollbar-thin">
-          <Card className="shrink-0 border-primary/20 shadow-sm"><CardHeader className="pb-3"><CardTitle>{t("detail.decision")}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-3 gap-3"><Metric emphasis label={t("detail.creditScore")} value={valueOrDash(detail.creditProfile.score)} /><Metric label={t("detail.aiRiskLevel")} value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} /><Metric label={t("detail.ekycStatus")} value={enumLabel(detail.ekyc.status, t)} /></div><div className="border-t border-border pt-3"><p className="text-xs text-muted-foreground">{t("detail.currentStatus")}</p><Badge className={`mt-2 ${statusClass(detail.status)}`} variant="outline">{t(`status.${detail.status}`)}</Badge></div><div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs"><div className="grid gap-2 sm:grid-cols-2"><span><strong>Decision mode:</strong> {detail.decision.mode ?? "—"}</span><span><strong>Outcome:</strong> {detail.decision.outcome ?? "—"}</span><span><strong>Source:</strong> {detail.decision.source ?? "—"}</span><span><strong>Policy:</strong> {detail.decision.policyVersion ?? "—"}</span></div>{detail.decision.reasons.length ? <p className="mt-2"><strong>Reasons:</strong> {detail.decision.reasons.join(", ")}</p> : null}</div>{decisionComplete ? <><div className="rounded-lg bg-muted/50 p-3"><p className="text-sm font-medium">{detail.status === "REJECTED" ? t("detail.rejectedSummary") : t("detail.approvedSummary")}</p><p className="mt-2 text-xs text-muted-foreground">{t("detail.decisionActor")}: {valueOrDash(detail.status === "REJECTED" ? detail.decision.rejectedByName ?? detail.decision.rejectedBy : detail.decision.approvedByName ?? detail.decision.approvedBy)}</p><p className="text-xs text-muted-foreground">{t("detail.decisionAt")}: {formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</p>{detail.decision.rejectionReason ? <p className="mt-2 text-sm text-destructive"><span className="font-semibold">{t("detail.rejectionReasonLabel")}: </span>{detail.decision.rejectionReason}</p> : null}</div>{detail.status === "APPROVED" ? <Button className="w-full" disabled={fundingPending} onClick={() => setFundingOpen(true)}><Rocket className="h-4 w-4" />{t("actions.openFunding")}</Button> : detail.status === "FUNDING" ? <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm font-medium text-success"><Rocket className="h-4 w-4 shrink-0" />{t("detail.fundingOpened")}</div> : null}</> : <div className="space-y-2"><Button className="w-full" disabled={!canDecide} onClick={() => setApproveOpen(true)}><Check className="h-4 w-4" />{t("actions.approve")}</Button><Button className="w-full" disabled={!canDecide} onClick={() => setRejectOpen(true)} variant="destructive"><X className="h-4 w-4" />{t("actions.reject")}</Button>{!detail.reviewReady ? <p className="text-xs text-muted-foreground">{t("detail.notReady")}</p> : null}</div>}</CardContent></Card>
+                {/* Status Badge */}
+                <Badge variant="outline" className={statusClass(detail.status)}>
+                  {loanStatusLabel(detail.status, detail.cancellationReason)}
+                </Badge>
 
-          <Card className="shrink-0 border-primary/20 shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle>{t("detail.disbursement")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Metric label={t("detail.disbursementMode")} value={enumLabel(disbursement.decisionMode, t)} />
-                <Metric label={t("detail.disbursementApprovalStatus")} value={<Badge className={statusClass(disbursement.approvalStatus)} variant="outline">{enumLabel(disbursement.approvalStatus, t)}</Badge>} />
-                <Metric label={t("detail.disbursementStatus")} value={<Badge className={statusClass(disbursement.status)} variant="outline">{enumLabel(disbursement.status, t)}</Badge>} />
-                <Metric emphasis label={t("detail.principal")} value={formatMoney(disbursement.amount, detail.acceptedTerms.currency ?? "đ")} />
-              </div>
-              <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("detail.financialOrchestration")}</p>
-                <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
-                  <Metric label={t("detail.orchestrationStatus")} value={valueOrDash(disbursement.orchestrationStatus)} />
-                  <Metric label={t("detail.orchestrationStep")} value={valueOrDash(disbursement.orchestrationStep)} />
-                  <Metric label={t("detail.orchestrationRetries")} value={disbursement.orchestrationRetryCount} />
-                  <Metric label={t("detail.orchestrationAttemptAt")} value={formatDate(disbursement.orchestrationAttemptAt)} />
-                </div>
-                {disbursement.orchestrationFailureCode ? (
-                  <p className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-                    {disbursement.orchestrationFailureCode}
-                  </p>
+                {/* Operational/Disbursement Status */}
+                {disbursement.operationalStatus ? (
+                  <Badge variant="outline" className={statusClass(disbursement.operationalStatus)}>
+                    {enumLabel(disbursement.operationalStatus, t)}
+                  </Badge>
+                ) : null}
+
+                {/* AI Risk Level */}
+                {detail.aiAssessment.riskLevel ? (
+                  <Badge variant="outline" className={riskClass(detail.aiAssessment.riskLevel)}>
+                    <BrainCircuit className="h-3 w-3 shrink-0 mr-1 text-primary" />
+                    Rủi ro: {enumLabel(detail.aiAssessment.riskLevel, t)}
+                  </Badge>
+                ) : null}
+
+                {/* Credit Rating */}
+                {detail.creditProfile.score != null ? (
+                  <Badge
+                    variant="outline"
+                    className="border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
+                  >
+                    Hạng {detail.creditProfile.rating ?? "—"} · {detail.creditProfile.score} điểm
+                  </Badge>
                 ) : null}
               </div>
-              {disbursement.thresholdSnapshot !== null ? (
-                <p className="text-xs text-muted-foreground">
-                  {t("detail.thresholdSnapshot")}: {formatMoney(disbursement.thresholdSnapshot, detail.acceptedTerms.currency ?? "đ")}
-                </p>
-              ) : null}
-              <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("detail.disbursementGuards")}</p>
-                <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
-                  {([
-                    ["fullyFunded", disbursement.guards.fullyFunded],
-                    ["finalAgreementFinalized", disbursement.guards.finalAgreementFinalized],
-                    ["borrowerSignatureExists", disbursement.guards.borrowerSignatureExists],
-                    ["investorAcceptancesComplete", disbursement.guards.investorAcceptancesComplete],
-                    ["settlementBackingValid", disbursement.guards.settlementBackingValid],
-                    ["borrowerSavingsAccountExists", disbursement.guards.borrowerSavingsAccountExists],
-                  ] as const).map(([key, valid]) => (
-                    <span className="flex items-center gap-1.5" key={key}>
-                      {valid ? <CircleCheck className="h-3.5 w-3.5 text-success" /> : <AlertTriangle className="h-3.5 w-3.5 text-warning" />}
-                      <span>{t(`detail.${key}`)}</span>
+
+              {/* Metadata row */}
+              <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-muted-foreground/80">Mã hồ sơ:</span>
+                  <CopyableId id={detail.id} label="mã khoản vay" prefixLength={10} suffixLength={5} />
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                  <span className="text-muted-foreground/80">Người vay:</span>
+                  <Link
+                    href={`/borrowers/${encodeURIComponent(detail.borrower.id)}`}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {detail.borrower.fullName}
+                  </Link>
+                </div>
+
+                {detail.borrowerProfile.phoneNumber ? (
+                  <div className="flex items-center gap-1.5">
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                    <span className="font-medium text-foreground select-all">
+                      {detail.borrowerProfile.phoneNumber}
                     </span>
+                  </div>
+                ) : null}
+
+                {detail.borrowerProfile.email ? (
+                  <div className="flex items-center gap-1.5">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                    <span className="font-medium text-foreground select-all">
+                      {detail.borrowerProfile.email}
+                    </span>
+                  </div>
+                ) : null}
+
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                  <span>Ngày nộp: {formatDate(detail.submittedAt ?? detail.createdAt)}</span>
+                </div>
+
+                {detail.actualDisbursementDate ? (
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    <span>Giải ngân: {formatDate(detail.actualDisbursementDate)}</span>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 3. Financial KPI Summary Cards (4 Cards) */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {/* Card 1: Gốc khoản vay */}
+        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Số tiền vay</span>
+            <Coins className="h-4 w-4 text-primary shrink-0" />
+          </div>
+          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+            {principalFormatted}
+          </div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">
+            Kỳ hạn: {detail.acceptedTerms.termMonths} tháng ({displayText(detail.acceptedTerms.repaymentType)})
+          </div>
+        </div>
+
+        {/* Card 2: Lãi suất & Chi phí */}
+        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Lãi suất năm</span>
+            <Activity className="h-4 w-4 text-emerald-500 shrink-0" />
+          </div>
+          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+            {detail.acceptedTerms.annualInterestRate != null ? `${detail.acceptedTerms.annualInterestRate}%/năm` : "—"}
+          </div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">
+            Phí nền tảng: {detail.acceptedTerms.platformFee ? formatMoney(detail.acceptedTerms.platformFee) : "0 đ"}
+          </div>
+        </div>
+
+        {/* Card 3: Tiến độ huy động vốn */}
+        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Tiến độ gọi vốn</span>
+            <Landmark className="h-4 w-4 text-blue-500 shrink-0" />
+          </div>
+          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+            {detail.funding?.percentage != null
+              ? `${detail.funding.percentage.toFixed(1)}%`
+              : isSettled || detail.status === "ACTIVE"
+                ? "100%"
+                : "—"}
+          </div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">
+            {detail.funding?.investorCount ?? 0} nhà đầu tư · Đã gọi {formatMoney(detail.funding?.fundedAmount ?? detail.acceptedTerms.principal)}
+          </div>
+        </div>
+
+        {/* Card 4: Dư nợ & Nghĩa vụ hiện tại */}
+        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Dư nợ còn lại</span>
+            <CreditCard className="h-4 w-4 text-amber-500 shrink-0" />
+          </div>
+          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+            {remainingExposureDisplay}
+          </div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">
+            {isSettled
+              ? "Đã tất toán toàn bộ"
+              : detail.servicing?.overdueDays
+                ? `Quá hạn ${detail.servicing.overdueDays} ngày`
+                : "Đang thanh toán đúng hạn"}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Tab Navigation Bar */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2 text-sm font-medium">
+        <Button
+          variant={activeTab === "overview" ? "default" : "ghost"}
+          size="sm"
+          onClick={() => setActiveTab("overview")}
+          className="h-8 gap-1.5 px-3 text-xs"
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Tổng quan & Điều khoản
+        </Button>
+
+        <Button
+          variant={activeTab === "borrower" ? "default" : "ghost"}
+          size="sm"
+          onClick={() => setActiveTab("borrower")}
+          className="h-8 gap-1.5 px-3 text-xs"
+        >
+          <User className="h-3.5 w-3.5" />
+          Người vay & eKYC
+        </Button>
+
+        <Button
+          variant={activeTab === "ai" ? "default" : "ghost"}
+          size="sm"
+          onClick={() => setActiveTab("ai")}
+          className="h-8 gap-1.5 px-3 text-xs"
+        >
+          <BrainCircuit className="h-3.5 w-3.5" />
+          Đánh giá Rủi ro AI & Blockchain
+        </Button>
+
+        <Button
+          variant={activeTab === "schedule" ? "default" : "ghost"}
+          size="sm"
+          onClick={() => setActiveTab("schedule")}
+          className="h-8 gap-1.5 px-3 text-xs"
+        >
+          <CalendarDays className="h-3.5 w-3.5" />
+          Kế hoạch trả nợ
+        </Button>
+
+        <Button
+          variant={activeTab === "activity" ? "default" : "ghost"}
+          size="sm"
+          onClick={() => setActiveTab("activity")}
+          className="h-8 gap-1.5 px-3 text-xs"
+        >
+          <Activity className="h-3.5 w-3.5" />
+          Nhật ký & Đối soát (Customer 360°)
+        </Button>
+      </div>
+
+      {/* 5. Tab Content Sections */}
+
+      {/* TAB 1: TỔNG QUAN & ĐIỀU KHOẢN */}
+      {activeTab === "overview" ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Thẻ 1: Điều khoản hồ sơ vay */}
+            <Card className="border-border/80">
+              <CardHeader className="pb-3 border-b border-border/50">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
+                  Điều khoản khoản vay đã chốt
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <Metric label="Mã khoản vay" value={<CopyableId id={detail.id} label="mã khoản vay" prefixLength={8} suffixLength={4} />} />
+                  <Metric label="Sản phẩm" value={productName} />
+                  <Metric label="Số tiền vay gốc" value={principalFormatted} emphasis />
+                  <Metric label="Kỳ hạn cho vay" value={`${detail.acceptedTerms.termMonths} tháng`} emphasis />
+                  <Metric label="Lãi suất năm" value={detail.acceptedTerms.annualInterestRate != null ? `${detail.acceptedTerms.annualInterestRate}%` : "—"} />
+                  <Metric label="Lãi suất theo kỳ" value={detail.acceptedTerms.interestRatePerPeriod != null ? `${detail.acceptedTerms.interestRatePerPeriod}%` : "—"} />
+                  <Metric label="Hình thức trả nợ" value={displayText(detail.acceptedTerms.repaymentType)} />
+                  <Metric label="Phương thức tính lãi" value={enumLabel(detail.acceptedTerms.interestType, t)} />
+                  <Metric label="Phương thức khấu hao" value={enumLabel(detail.acceptedTerms.amortizationType, t)} />
+                  <Metric label="Số kỳ dự kiến" value={valueOrDash(detail.acceptedTerms.expectedNumberOfRepayments)} />
+                  <Metric label="Ngày giải ngân dự kiến" value={formatDate(detail.acceptedTerms.expectedDisbursementDate)} />
+                  <Metric label="Ngày giải ngân thực tế" value={detail.actualDisbursementDate ? formatDate(detail.actualDisbursementDate) : "Chưa giải ngân"} />
+                  <div className="col-span-2 border-t border-border/50 pt-2">
+                    <Metric label="Mục đích vay" value={valueOrDash(detail.acceptedTerms.purpose)} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Thẻ 2: Thông tin Quyết định & Phê duyệt */}
+            <Card className="border-border/80">
+              <CardHeader className="pb-3 border-b border-border/50">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                  Quyết định & Xét duyệt nhân viên
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-4 space-y-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <Metric label="Chế độ ra quyết định" value={detail.decision.mode ?? "—"} />
+                  <Metric label="Kết quả quyết định" value={displayText(detail.decision.outcome ?? "—")} />
+                  <Metric label="Nguồn quyết định" value={detail.decision.source ?? "—"} />
+                  <Metric label="Phiên bản chính sách" value={detail.decision.policyVersion ?? "—"} />
+                </div>
+
+                {decisionComplete ? (
+                  <div className="rounded-lg border border-border/70 bg-muted/30 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-foreground">
+                        {detail.status === "REJECTED" ? "Hồ sơ đã bị từ chối" : "Hồ sơ đã được phê duyệt"}
+                      </span>
+                      <Badge variant="outline" className={statusClass(detail.status)}>
+                        {loanStatusLabel(detail.status, detail.cancellationReason)}
+                      </Badge>
+                    </div>
+                    <p className="text-muted-foreground">
+                      Người thực hiện: <span className="font-medium text-foreground">{valueOrDash(detail.status === "REJECTED" ? detail.decision.rejectedByName ?? detail.decision.rejectedBy : detail.decision.approvedByName ?? detail.decision.approvedBy)}</span>
+                    </p>
+                    <p className="text-muted-foreground">
+                      Thời điểm quyết định: <span className="font-medium text-foreground">{formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</span>
+                    </p>
+                    {detail.decision.rejectionReason ? (
+                      <p className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-destructive font-medium">
+                        Lý do từ chối: {detail.decision.rejectionReason}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
+                    <p className="font-semibold">Hồ sơ đang chờ quyết định của nhân viên</p>
+                    <p className="mt-1">
+                      {awaitingBorrowerSignature
+                        ? "Đang chờ người vay hoàn tất ký hợp đồng số trước khi thẩm định."
+                        : detail.reviewReady
+                          ? "Hồ sơ đã sẵn sàng để phê duyệt hoặc từ chối bằng các nút bấm ở đầu trang."
+                          : "Chưa đủ dữ liệu thẩm định."}
+                    </p>
+                  </div>
+                )}
+
+                {/* Điều kiện giải ngân (Disbursement Guards) */}
+                <div className="border-t border-border/50 pt-3 space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Điều kiện giải ngân an toàn (Guards)
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    {([
+                      ["fullyFunded", disbursement.guards.fullyFunded, "Đã gọi đủ 100% vốn"],
+                      ["finalAgreementFinalized", disbursement.guards.finalAgreementFinalized, "Đã chốt hợp đồng cuối"],
+                      ["borrowerSignatureExists", disbursement.guards.borrowerSignatureExists, "Chữ ký người vay hợp lệ"],
+                      ["investorAcceptancesComplete", disbursement.guards.investorAcceptancesComplete, "Đủ chấp thuận NĐT"],
+                      ["settlementBackingValid", disbursement.guards.settlementBackingValid, "Đủ nguồn settlement"],
+                      ["borrowerSavingsAccountExists", disbursement.guards.borrowerSavingsAccountExists, "Tài khoản TK sẵn sàng"],
+                    ] as const).map(([key, valid, label]) => (
+                      <div className="flex items-center gap-1.5" key={key}>
+                        {valid ? (
+                          <CircleCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        )}
+                        <span className={valid ? "text-foreground" : "text-muted-foreground"}>{label}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {disbursement.failureCode ? (
+                    <p className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+                      Lỗi giải ngân: {disbursement.failureCode}
+                    </p>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Vận hành gọi vốn & dịch vụ nợ */}
+          <LoanOperationsCard key={id} id={id} funding={detail.funding} servicing={detail.servicing} reload={load} />
+        </div>
+      ) : null}
+
+      {/* TAB 2: NGƯỜI VAY & EKYC */}
+      {activeTab === "borrower" ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Hồ sơ cá nhân người vay */}
+            <Card className="border-border/80">
+              <CardHeader className="pb-3 border-b border-border/50">
+                <CardTitle className="text-base flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <User className="h-4 w-4 text-primary" />
+                    Hồ sơ cá nhân người vay
+                  </span>
+                  <Button variant="ghost" size="sm" asChild className="h-7 px-2 text-xs text-primary gap-1">
+                    <Link href={`/borrowers/${encodeURIComponent(detail.borrower.id)}`}>
+                      Xem trang người vay
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </Button>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <Metric label="Họ và tên" value={detail.borrower.fullName} emphasis />
+                  <Metric label="Số điện thoại" value={valueOrDash(detail.borrowerProfile.phoneNumber)} />
+                  <Metric label="Email liên hệ" value={valueOrDash(detail.borrowerProfile.email)} />
+                  <Metric label="Ngày sinh" value={formatDate(detail.borrowerProfile.dateOfBirth)} />
+                  <Metric label="Tình trạng việc làm" value={valueOrDash(detail.borrowerProfile.employmentStatus)} />
+                  <Metric label="Đơn vị công tác" value={valueOrDash(detail.borrowerProfile.employerName)} />
+                  <Metric label="Thu nhập hàng tháng" value={detail.borrowerProfile.monthlyIncome != null ? formatMoney(detail.borrowerProfile.monthlyIncome, "đ") : "—"} emphasis />
+                  <Metric label="Địa chỉ cư trú" value={valueOrDash(detail.borrowerProfile.address)} />
+                </div>
+
+                <div className="mt-4 border-t border-border/50 pt-3">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                    Hồ sơ tín dụng nội bộ & CIC
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Metric label="Điểm tín dụng" value={valueOrDash(detail.creditProfile.score)} emphasis />
+                    <Metric label="Xếp hạng" value={detail.creditProfile.rating ?? "—"} emphasis />
+                    <Metric label="Nhóm nợ hiện tại" value={`Nhóm ${detail.creditProfile.debtGroup ?? 1}`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Xác thực eKYC */}
+            <Card className="border-border/80">
+              <CardHeader className="pb-3 border-b border-border/50">
+                <CardTitle className="text-base flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-primary" />
+                    Xác thực định danh eKYC
+                  </span>
+                  <Badge variant="outline" className={statusClass(detail.ekyc.status)}>
+                    {detail.ekyc.status ? enumLabel(detail.ekyc.status, t) : "Chưa thực hiện"}
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-4 space-y-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <Metric label="Số CCCD / Hộ chiếu" value={valueOrDash(detail.ekyc.maskedCitizenId)} emphasis />
+                  <Metric label="Họ tên trên giấy tờ" value={valueOrDash(detail.ekyc.fullName)} />
+                  <Metric label="Kiểm tra thực thể sống (Liveness)" value={detail.ekyc.livenessPassed === null ? "—" : detail.ekyc.livenessPassed ? "Đạt yêu cầu" : "Không đạt"} />
+                  <Metric label="Điểm khớp khuôn mặt (FaceMatch)" value={detail.ekyc.faceMatchScore != null ? `${detail.ekyc.faceMatchScore}%` : "—"} />
+                  <Metric label="Thời điểm duyệt eKYC" value={formatDate(detail.ekyc.approvedAt)} />
+                  <Metric label="Mã hồ sơ eKYC" value={detail.ekyc.profileId ? <CopyableId id={detail.ekyc.profileId} label="mã eKYC" prefixLength={8} suffixLength={4} /> : "—"} />
+                </div>
+
+                {/* Danh sách ảnh eKYC */}
+                {detail.ekyc.images.length ? (
+                  <div className="border-t border-border/50 pt-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                      Ảnh tài liệu eKYC bảo mật
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {detail.ekyc.images.map((img, idx) => (
+                        <div
+                          key={idx}
+                          className="group relative cursor-pointer overflow-hidden rounded-lg border border-border/80 bg-muted/20 p-2 text-center transition hover:border-primary"
+                          onClick={() => setPreviewDocument({ side: img.side, url: img.url })}
+                        >
+                          <img
+                            src={img.url}
+                            alt={img.side}
+                            className="h-20 w-full object-cover rounded"
+                          />
+                          <p className="mt-1 text-[11px] font-medium text-muted-foreground truncate">
+                            {documentSideLabel(img.side)}
+                          </p>
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 text-white text-xs font-medium">
+                            Phóng to
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Tài liệu chứng minh mục đích vay */}
+          <Card className="border-border/80">
+            <CardHeader className="pb-3 border-b border-border/50">
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileCheck className="h-4 w-4 text-primary" />
+                Tài liệu chứng minh mục đích vay ({detail.supportingDocuments.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-4">
+              {detail.supportingDocuments.length ? (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {detail.supportingDocuments.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-border/80 bg-muted/20 p-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground" title={doc.originalFileName}>
+                          {doc.originalFileName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {formatFileSize(doc.sizeBytes)} · {formatDate(doc.uploadedAt)}
+                        </p>
+                      </div>
+                      {doc.viewUrl ? (
+                        <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs gap-1">
+                          <a href={doc.viewUrl} target="_blank" rel="noreferrer">
+                            <Eye className="h-3 w-3" />
+                            Xem
+                          </a>
+                        </Button>
+                      ) : null}
+                    </div>
                   ))}
                 </div>
-              </div>
-              {disbursement.failureCode ? (
-                <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">
-                  {disbursement.status === "RECONCILIATION_REQUIRED" ? t("detail.reconciliationRequired") : t("detail.disbursementFailed")} ({disbursement.failureCode})
+              ) : (
+                <p className="text-sm text-muted-foreground py-2">
+                  Người vay chưa tải lên tài liệu bổ sung chứng minh mục đích vay.
                 </p>
-              ) : null}
-              {disbursement.canApprove ? (
-                <Button className="w-full" disabled={disbursementPending} onClick={() => setDisbursementAction("approve")}>
-                  <Check className="h-4 w-4" />{t("actions.approveDisbursement")}
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      {/* TAB 3: ĐÁNH GIÁ RỦI RO AI & BLOCKCHAIN */}
+      {activeTab === "ai" ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Kết quả chấm điểm AI */}
+            <Card className="border-border/80">
+              <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <BrainCircuit className="h-4 w-4 text-primary" />
+                  Mô hình Trí tuệ Nhân tạo chấm điểm
+                </CardTitle>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 text-xs gap-1.5"
+                  disabled={aiPending}
+                  onClick={() => void requestAiAssessment()}
+                >
+                  <RefreshCw className={`h-3 w-3 ${aiPending ? "animate-spin" : ""}`} />
+                  {aiActionLabel(detail, t)}
                 </Button>
-              ) : disbursement.canRetry ? (
-                <Button className="w-full" disabled={disbursementPending} onClick={() => setDisbursementAction("retry")} variant="outline">
-                  <RefreshCw className="h-4 w-4" />{t("actions.retryDisbursement")}
-                </Button>
+              </CardHeader>
+              <CardContent className="pt-4 space-y-4">
+                {detail.aiAssessment.scoringStatus === "COMPLETED" ? (
+                  <>
+                    <div className="grid grid-cols-3 gap-3">
+                      <Metric label="Mức rủi ro" value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} />
+                      <Metric label="Xác suất vỡ nợ (PD)" value={formatProbability(detail.aiAssessment.probabilityOfDefault)} emphasis />
+                      <Metric label="Điểm rủi ro AI" value={valueOrDash(detail.aiAssessment.score)} emphasis />
+                    </div>
+
+                    <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs space-y-1.5">
+                      <p className="font-semibold text-foreground">Khuyến nghị từ mô hình:</p>
+                      <p className="text-muted-foreground leading-relaxed">
+                        {formatAiRecommendation(detail.aiAssessment, t)}
+                      </p>
+                      <div className="border-t border-border/50 pt-1.5 text-muted-foreground flex justify-between">
+                        <span>Phiên bản mô hình: {detail.aiAssessment.modelVersion ?? "v1.0"}</span>
+                        <span>Thời điểm chấm: {formatDate(detail.aiAssessment.scoredAt)}</span>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+                    <BrainCircuit className="h-6 w-6 text-primary shrink-0" />
+                    <div className="text-sm">
+                      <p className="font-medium text-foreground">{aiStateMessage(detail, t)}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Hệ thống tự động phân tích dữ liệu eKYC, thu nhập và lịch sử tín dụng khi hồ sơ được nộp.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Các biến số thiếu hoặc cần lưu ý */}
+                {detail.aiAssessment.missingInputs && detail.aiAssessment.missingInputs.length > 0 ? (
+                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400 space-y-1">
+                    <p className="font-semibold flex items-center gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      Một số dữ liệu đầu vào chưa đầy đủ:
+                    </p>
+                    <ul className="list-disc list-inside space-y-0.5">
+                      {detail.aiAssessment.missingInputs.map((item, idx) => (
+                        <li key={idx}>
+                          {item.label} (Nguồn: {item.source})
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+
+            <BlockchainEvidenceCard blockchain={detail.blockchain} t={t} />
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 4: KẾ HOẠCH TRẢ NỢ & LỊCH SỬ THU NỢ */}
+      {activeTab === "schedule" ? (
+        <div className="space-y-4">
+          {/* Tóm tắt trả nợ */}
+          {detail.repaymentSummary ? (
+            <Card className="border-border/80">
+              <CardHeader className="pb-3 border-b border-border/50">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Coins className="h-4 w-4 text-primary" />
+                  Tóm tắt tình trạng trả nợ (Từ hệ thống lõi Fineract)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 text-sm">
+                  <Metric label="Hình thức trả nợ" value={displayText(detail.repaymentSummary.repaymentType)} />
+                  <Metric label="Gốc đã thanh toán" value={formatMoney(detail.repaymentSummary.principalPaid, detail.acceptedTerms.currency ?? "đ")} />
+                  <Metric label="Lãi đã thanh toán" value={formatMoney(detail.repaymentSummary.interestPaid, detail.acceptedTerms.currency ?? "đ")} />
+                  <Metric label="Dư nợ còn lại" value={formatMoney(detail.repaymentSummary.remainingTotal, detail.acceptedTerms.currency ?? "đ")} emphasis />
+                  <Metric label="Tổng nghĩa vụ hoàn trả" value={formatMoney(detail.repaymentSummary.totalRepayment, detail.acceptedTerms.currency ?? "đ")} emphasis />
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {/* Bảng chi tiết từng kỳ trả nợ */}
+          <Card className="border-border/80 overflow-hidden">
+            <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between">
+              <CardTitle className="text-base flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-primary" />
+                Lịch biểu các kỳ thanh toán
+              </CardTitle>
+              {detail.repaymentPreview?.installments?.length ? (
+                <span className="text-xs text-muted-foreground">
+                  Tổng cộng {detail.repaymentPreview.installments.length} kỳ
+                </span>
               ) : null}
-              {detail.status === "FUNDED" && disbursement.orchestrationStatus !== "COMPLETED" ? (
-                <Button className="w-full" disabled={orchestrationPending} onClick={() => void retryFinancialOrchestration()} variant="outline">
-                  <RefreshCw className="h-4 w-4" />
-                  {orchestrationPending ? t("values.processing") : t("actions.retryFinancialOrchestration")}
-                </Button>
-              ) : null}
-              {disbursement.approvalStatus === "PENDING" && !disbursement.canApprove ? (
-                <p className="text-xs text-muted-foreground">{t("detail.manualApprovalRequired")}</p>
-              ) : detail.status === "FUNDED" && !disbursement.canApprove && !disbursement.canRetry ? (
-                <p className="text-xs text-muted-foreground">{t("detail.disbursementAwaitingGuards")}</p>
-              ) : null}
+            </CardHeader>
+            <CardContent className="p-0">
+              {detail.repaymentPreview?.installments?.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm border-collapse">
+                    <thead className="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-3 text-center w-16">Kỳ #</th>
+                        <th className="px-4 py-3">Ngày đến hạn</th>
+                        <th className="px-4 py-3 text-right">Tiền gốc</th>
+                        <th className="px-4 py-3 text-right">Tiền lãi</th>
+                        <th className="px-4 py-3 text-right">Tổng phải trả</th>
+                        <th className="px-4 py-3 text-center">Trạng thái kỳ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {detail.repaymentPreview.installments.map((inst) => (
+                        <tr key={inst.installmentNumber} className="hover:bg-muted/20 transition-colors">
+                          <td className="px-4 py-3 text-center font-mono font-medium text-xs text-muted-foreground">
+                            {inst.installmentNumber}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-foreground font-medium">
+                            {formatDate(inst.dueDate)}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap text-foreground">
+                            {formatMoney(inst.principal, detail.acceptedTerms.currency ?? "đ")}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap text-foreground">
+                            {formatMoney(inst.interest, detail.acceptedTerms.currency ?? "đ")}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap font-bold text-foreground">
+                            {formatMoney(inst.total, detail.acceptedTerms.currency ?? "đ")}
+                          </td>
+                          <td className="px-4 py-3 text-center whitespace-nowrap">
+                            <Badge variant="outline" className="border-border text-muted-foreground">
+                              {isSettled ? "Đã thanh toán" : "Theo lịch"}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-6 text-center text-sm text-muted-foreground">
+                  Chưa có lịch trả nợ xem trước từ hệ thống lõi Fineract.
+                </div>
+              )}
             </CardContent>
           </Card>
 
-          <Card className="shrink-0"><CardHeader className="flex-row items-center justify-between space-y-0 pb-3"><CardTitle>{t("detail.timeline")}</CardTitle>{detail.timeline.length > recentTimeline.length ? <ViewDetailsButton label={t("detail.viewAll")} onClick={() => openModal("timeline")} /> : null}</CardHeader><CardContent>{recentTimeline.length ? <ol className="space-y-3">{recentTimeline.map((entry) => <li className="flex gap-2.5" key={`${entry.event}-${entry.occurredAt}`}><div className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary"><TimelineIcon event={entry.event} /></div><div className="min-w-0"><p className="truncate text-sm font-medium">{t(`timeline.${entry.event}`)}</p><p className="text-xs text-muted-foreground">{formatDate(entry.occurredAt)}</p></div></li>)}</ol> : <EmptyState message={t("detail.noTimeline")} />}</CardContent></Card>
+          {/* Khả năng vay hiện tại */}
+          <BorrowingCapacityCard capacity={detail.capacity} />
+        </div>
+      ) : null}
 
-          <Card className="shrink-0"><CardContent className="grid gap-2 p-3"><Button className="justify-start" onClick={() => openModal("loan")} variant="outline">{t("detail.loanDetails")}</Button><Button className="justify-start" onClick={() => openModal("borrower")} variant="outline">{t("detail.borrowerDetails")}</Button><Button className="justify-start" onClick={() => openModal("ekyc")} variant="outline">{t("detail.ekycDetails")}</Button><Button className="justify-start" onClick={() => openModal("schedule")} variant="outline" disabled={!detail.repaymentPreview}>{t("detail.scheduleDetails")}</Button><Button className="justify-start" onClick={() => openModal("blockchain")} variant="outline">{t("detail.blockchainDetails")}</Button><Button className="justify-start" onClick={() => openModal("timeline")} variant="outline">{t("detail.timelineDetails")}</Button></CardContent></Card>
-        </aside>
-      </div>
+      {/* TAB 5: NHẬT KÝ & KHÔNG GIAN ĐỐI SOÁT (CUSTOMER 360) */}
+      {activeTab === "activity" ? (
+        <div className="space-y-4">
+          {/* Dòng thời gian Timeline */}
+          <Card className="border-border/80">
+            <CardHeader className="pb-3 border-b border-border/50">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Clock className="h-4 w-4 text-primary" />
+                Dòng thời gian sự kiện hồ sơ vay ({detail.timeline.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-4">
+              {detail.timeline.length ? (
+                <ol className="relative border-l border-border/70 ml-3 space-y-4">
+                  {detail.timeline.map((entry, idx) => (
+                    <li className="ml-4" key={`${entry.event}-${idx}`}>
+                      <span className="absolute -left-2 mt-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary/20 text-primary ring-4 ring-card">
+                        <TimelineIcon event={entry.event} />
+                      </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-foreground">
+                          {t(`timeline.${entry.event}`, { defaultValue: humanize(entry.event) })}
+                        </p>
+                        <time className="text-xs text-muted-foreground">{formatDate(entry.occurredAt)}</time>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <EmptyState message={t("detail.noTimeline")} />
+              )}
+            </CardContent>
+          </Card>
 
-      <ReviewDetailDialog active={activeModal} aiPending={aiPending} detail={detail} onClose={() => setActiveModal(null)} onOpenBorrowerProfile={() => router.push(`/borrowers/${encodeURIComponent(detail.borrower.id)}`)} onPreviewDocument={setPreviewDocument} onRequestAiAssessment={() => void requestAiAssessment()} t={t} />
+          {/* Không gian làm việc Customer 360° */}
+          <RelatedWorkspace entity="loan" id={id} />
+        </div>
+      ) : null}
+
+      {/* 6. MODALS FOR ACTIONS */}
+
+      {/* Modal Duyệt khoản vay */}
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
           <DialogTitle>{t("actions.approve")}</DialogTitle>
-          <DialogDescription className="mt-1 text-xs text-muted-foreground">{t("actions.approveDescription")}</DialogDescription>
+          <DialogDescription className="mt-1 text-xs text-muted-foreground">
+            {t("actions.approveDescription")}
+          </DialogDescription>
           {detail.aiAssessment.scoringStatus !== "COMPLETED" ? (
             <p className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-600 dark:text-amber-400">
               {t("detail.aiDecisionWarning")}
@@ -785,86 +1320,153 @@ export function LoanReviewDetail() {
           <div className="mt-4 space-y-3">
             <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t("detail.borrower")}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t("detail.borrower")}
+                </p>
                 <p className="mt-0.5 text-sm font-semibold text-foreground">{detail.borrower.fullName}</p>
               </div>
               <div className="grid grid-cols-2 gap-2.5 rounded-md border border-border/60 bg-muted/30 p-2.5">
                 <div>
                   <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("detail.principal")}</p>
-                  <p className="mt-0.5 text-xs font-semibold text-foreground">{formatMoney(detail.acceptedTerms.principal, detail.acceptedTerms.currency ?? "đ")}</p>
+                  <p className="text-sm font-bold text-foreground">{principalFormatted}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("detail.term")}</p>
-                  <p className="mt-0.5 text-xs font-semibold text-foreground">{t("termMonths", { count: detail.acceptedTerms.termMonths })}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("detail.aiRiskLevel")}</p>
-                  <div className="mt-0.5">
-                    <Badge className={`px-2 py-0.5 text-[11px] ${riskClass(detail.aiAssessment.riskLevel)}`} variant="outline">
-                      {enumLabel(detail.aiAssessment.riskLevel, t)}
-                    </Badge>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("detail.probabilityOfDefault")}</p>
-                  <p className="mt-0.5 text-xs font-semibold text-foreground">
-                    {detail.aiAssessment.probabilityOfDefault !== null ? formatProbability(detail.aiAssessment.probabilityOfDefault) : t("detail.notAvailable")}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t("approvalModal.approvalSectionTitle")}</p>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                <div>
-                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.actor")}</p>
-                  <p className="mt-0.5 font-semibold text-foreground truncate">{user?.fullName ?? user?.name ?? user?.email ?? t("detail.notAvailable")}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.role")}</p>
-                  <p className="mt-0.5 font-semibold text-foreground">
-                    {user?.roles?.[0] ? t(`approvalModal.roles.${user.roles[0]}`, { defaultValue: user.roles[0] }) : t("detail.notAvailable")}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.currentStatus")}</p>
-                  <p className="mt-0.5 font-semibold text-foreground">{t(`status.${detail.status}`)}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.actionDecision")}</p>
-                  <p className="mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">{t("approvalModal.approveDecision")}</p>
-                </div>
-                <div className="col-span-2 border-t border-border/50 pt-2">
-                  <p className="text-[11px] text-muted-foreground">{t("approvalModal.recordedTime")}</p>
-                  <p className="mt-0.5 text-xs italic text-muted-foreground">{t("approvalModal.recordedOnConfirm")}</p>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Kỳ hạn</p>
+                  <p className="text-sm font-bold text-foreground">{detail.acceptedTerms.termMonths} tháng</p>
                 </div>
               </div>
             </div>
             <p className="text-[11px] italic text-muted-foreground pt-0.5">{t("approvalModal.auditWarning")}</p>
           </div>
           <div className="mt-4 flex justify-end gap-2">
-            <DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose>
-            <Button disabled={pending} onClick={() => void decide("approve")}>{t("actions.approve")}</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogTitle>{t("actions.reject")}</DialogTitle><DialogDescription className="mt-2 text-sm text-muted-foreground">{t("actions.rejectDescription")}</DialogDescription>{detail.aiAssessment.scoringStatus !== "COMPLETED" ? <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{t("detail.aiDecisionWarning")}</p> : null}<Textarea className="mt-4" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t("actions.reasonPlaceholder")} minLength={5} maxLength={1000} /><div className="mt-5 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={pending || reason.trim().length < 5} onClick={() => void decide("reject")} variant="destructive">{t("actions.confirmReject")}</Button></div></DialogContent></Dialog>
-      <Dialog open={fundingOpen} onOpenChange={setFundingOpen}><DialogContent className="sm:max-w-md"><DialogTitle>{t("actions.openFunding")}</DialogTitle><DialogDescription className="mt-1 text-sm text-muted-foreground">{t("actions.openFundingDescription")}</DialogDescription><div className="mt-4 flex justify-end gap-2"><DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose><Button disabled={fundingPending} onClick={() => void confirmOpenFunding()}><Rocket className="h-4 w-4" />{t("actions.confirmOpenFunding")}</Button></div></DialogContent></Dialog>
-      <Dialog open={Boolean(disbursementAction)} onOpenChange={(open) => { if (!open) setDisbursementAction(null); }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogTitle>{t(disbursementAction === "approve" ? "actions.confirmApproveDisbursement" : "actions.confirmRetryDisbursement")}</DialogTitle>
-          <DialogDescription className="mt-2 text-sm text-muted-foreground">
-            {t(disbursementAction === "approve" ? "actions.disbursementApprovalDescription" : "actions.disbursementRetryDescription")}
-          </DialogDescription>
-          <div className="mt-5 flex justify-end gap-2">
-            <DialogClose asChild><Button variant="outline">{t("actions.cancel")}</Button></DialogClose>
-            <Button disabled={disbursementPending} onClick={() => void confirmDisbursement()}>
-              {disbursementPending ? t("values.processing") : t(disbursementAction === "approve" ? "actions.approveDisbursement" : "actions.retryDisbursement")}
+            <DialogClose asChild>
+              <Button variant="outline">{t("actions.cancel")}</Button>
+            </DialogClose>
+            <Button disabled={pending} onClick={() => void decide("approve")}>
+              {t("actions.approve")}
             </Button>
           </div>
         </DialogContent>
       </Dialog>
-      <Dialog open={Boolean(previewDocument)} onOpenChange={(open) => { if (!open) setPreviewDocument(null); }}><DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto"><DialogTitle>{previewDocument ? documentSideLabel(previewDocument.side) : t("detail.ekyc")}</DialogTitle>{previewDocument ? <img alt={t("detail.documentPreview", { side: documentSideLabel(previewDocument.side) })} className="mt-4 max-h-[calc(100dvh-8rem)] w-full rounded-md object-contain" src={previewDocument.url} /> : null}</DialogContent></Dialog>
+
+      {/* Modal Từ chối khoản vay */}
+      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+          <DialogTitle>{t("actions.reject")}</DialogTitle>
+          <DialogDescription className="mt-2 text-sm text-muted-foreground">
+            {t("actions.rejectDescription")}
+          </DialogDescription>
+          {detail.aiAssessment.scoringStatus !== "COMPLETED" ? (
+            <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+              {t("detail.aiDecisionWarning")}
+            </p>
+          ) : null}
+          <Textarea
+            className="mt-4"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder={t("actions.reasonPlaceholder")}
+            minLength={5}
+            maxLength={1000}
+          />
+          <div className="mt-5 flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button variant="outline">{t("actions.cancel")}</Button>
+            </DialogClose>
+            <Button
+              disabled={pending || reason.trim().length < 5}
+              onClick={() => void decide("reject")}
+              variant="destructive"
+            >
+              {t("actions.confirmReject")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Mở gọi vốn */}
+      <Dialog open={fundingOpen} onOpenChange={setFundingOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>{t("actions.openFunding")}</DialogTitle>
+          <DialogDescription className="mt-1 text-sm text-muted-foreground">
+            {t("actions.openFundingDescription")}
+          </DialogDescription>
+          <div className="mt-4 flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button variant="outline">{t("actions.cancel")}</Button>
+            </DialogClose>
+            <Button disabled={fundingPending} onClick={() => void confirmOpenFunding()}>
+              <Rocket className="h-4 w-4 mr-1.5" />
+              {t("actions.confirmOpenFunding")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Thử lại giải ngân */}
+      <Dialog
+        open={Boolean(disbursementAction)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDisbursementAction(null);
+            setDisbursementReason("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>{t("actions.confirmRetryDisbursement")}</DialogTitle>
+          <DialogDescription className="mt-2 text-sm text-muted-foreground">
+            {t("actions.disbursementRetryDescription")}
+          </DialogDescription>
+          <div className="mt-4 space-y-2">
+            <label className="text-sm font-medium" htmlFor="loan-detail-disbursement-reason">
+              {t("actions.financialActionReasonLabel")}
+            </label>
+            <Textarea
+              id="loan-detail-disbursement-reason"
+              value={disbursementReason}
+              onChange={(event) => setDisbursementReason(event.target.value)}
+              placeholder={t("actions.financialActionReasonPlaceholder")}
+              minLength={5}
+              maxLength={500}
+              autoFocus
+            />
+            {disbursementReason.length > 0 && disbursementReason.trim().length < 5 ? (
+              <p className="text-xs text-destructive">{t("actions.financialActionReasonMinLength")}</p>
+            ) : null}
+          </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button variant="outline">{t("actions.cancel")}</Button>
+            </DialogClose>
+            <Button
+              disabled={disbursementPending || disbursementReason.trim().length < 5}
+              onClick={() => void confirmDisbursement()}
+            >
+              {disbursementPending ? t("values.processing") : t("actions.retryDisbursement")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Xem ảnh tài liệu eKYC */}
+      <Dialog
+        open={Boolean(previewDocument)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewDocument(null);
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto">
+          <DialogTitle>{previewDocument ? documentSideLabel(previewDocument.side) : t("detail.ekyc")}</DialogTitle>
+          {previewDocument ? (
+            <img
+              alt={t("detail.documentPreview", { side: documentSideLabel(previewDocument.side) })}
+              className="mt-4 max-h-[calc(100dvh-8rem)] w-full rounded-md object-contain"
+              src={previewDocument.url}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }

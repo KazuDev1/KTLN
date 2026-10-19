@@ -1,13 +1,23 @@
 "use client";
+import { formatMoney, formatDate } from "@/lib/business-format";
+import { useRouter, useSearchParams } from "next/navigation";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Banknote, ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Wallet } from "lucide-react";
+import { Banknote, CalendarDays, ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Wallet } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeleton-presets";
@@ -29,15 +39,17 @@ import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
+import { financialActionErrorMessage } from "@/lib/financial-action-error";
+import { AdminDatePicker } from "@/components/ui/date-picker";
 import { getStaffPayments, reconcileStaffInvestorReturns, retryStaffInvestorReturn } from "../services/oversight-api";
 import type { PaymentListResponse } from "../types";
+import { UserIdentifier, LoanIdentifier } from "@/components/ui/business-id";
 
-const money = new Intl.NumberFormat("vi-VN");
+
 const PAGE_SIZE = 20;
+type InvestorAction = { paymentId: string; action: "retry" | "reconcile" };
 
-function formatMoney(value: number | null | undefined) {
-  return value === null || value === undefined ? "—" : `${money.format(value)} đ`;
-}
+
 
 function statusClass(status: string) {
   if (status === "COMPLETED") return "border-success/30 bg-success/10 text-success font-semibold";
@@ -49,15 +61,23 @@ function statusClass(status: string) {
 export function PaymentsPage() {
   const t = useTranslations("oversight.payments");
   const tSection = useTranslations("oversight");
-  const { accessToken } = useAuth();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [type, setType] = useState("");
-  const [page, setPage] = useState(1);
+  const { accessToken, hasPermission } = useAuth();
+  const actionLock = useRef(false);
+  const urlSearch = useSearchParams(); const router = useRouter();
+  const search = urlSearch.get("search") ?? "";
+  const status = urlSearch.get("status") ?? "";
+  const type = urlSearch.get("type") ?? "";
+  const page = Math.max(1,Number(urlSearch.get("page")) || 1);
+  const fromDate = urlSearch.get("fromDate") ?? "";
+  const toDate = urlSearch.get("toDate") ?? "";
+  function updateQuery(values: Record<string,string>) { const params = new URLSearchParams(urlSearch.toString()); for (const [key,value] of Object.entries(values)) { if (value) params.set(key,value); else params.delete(key); } router.replace(`/payments?${params}`); }
+  const setPage = (value: number) => updateQuery({page:String(value)});
   const [data, setData] = useState<PaymentListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryingPaymentId, setRetryingPaymentId] = useState<string | null>(null);
+  const [investorAction, setInvestorAction] = useState<InvestorAction | null>(null);
+  const [actionReason, setActionReason] = useState("");
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -71,6 +91,8 @@ export function PaymentsPage() {
           search: search || undefined,
           status: status || undefined,
           type: type || undefined,
+          fromDate: fromDate ? `${fromDate}T00:00:00+07:00` : undefined,
+          toDate: toDate ? `${toDate}T00:00:00+07:00` : undefined,
         }),
       );
     } catch {
@@ -78,36 +100,45 @@ export function PaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, page, search, status, type, t]);
+  }, [accessToken, page, search, status, type, fromDate, toDate, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
-  const retryInvestorReturn = async (paymentId: string) => {
-    if (!accessToken || retryingPaymentId) return;
-    setRetryingPaymentId(paymentId);
-    try {
-      await retryStaffInvestorReturn(accessToken, paymentId);
-      await load();
-    } catch {
-      setError(t("retryError"));
-    } finally {
-      setRetryingPaymentId(null);
-    }
+  const requestInvestorAction = (paymentId: string, action: InvestorAction["action"]) => {
+    if (!accessToken || retryingPaymentId || !hasPermission("INVESTOR_RETURN_RECONCILE")) return;
+    setActionReason("");
+    setInvestorAction({ paymentId, action });
   };
 
-  const reconcileInvestorReturns = async (repaymentId: string) => {
-    if (!accessToken || retryingPaymentId) return;
-    setRetryingPaymentId(repaymentId);
+  const runInvestorAction = async () => {
+    if (!accessToken || !investorAction || actionLock.current || !hasPermission("INVESTOR_RETURN_RECONCILE")) return;
+    const reason = actionReason.trim();
+    if (reason.length < 5) return;
+    actionLock.current = true;
+    const { paymentId, action } = investorAction;
+    setRetryingPaymentId(paymentId);
     try {
-      await reconcileStaffInvestorReturns(accessToken, repaymentId);
+      if (action === "retry") {
+        await retryStaffInvestorReturn(accessToken, paymentId, reason);
+      } else {
+        await reconcileStaffInvestorReturns(accessToken, paymentId, reason);
+      }
       await load();
-    } catch {
-      setError(t("retryError"));
+      setInvestorAction(null);
+    } catch (caught) {
+      setError(
+        financialActionErrorMessage(
+          caught,
+          "Không thể thực hiện thao tác phân bổ cho nhà đầu tư.",
+        ),
+      );
     } finally {
+      actionLock.current = false;
       setRetryingPaymentId(null);
+      setActionReason("");
     }
   };
 
@@ -144,7 +175,7 @@ export function PaymentsPage() {
     {
       key: "completedAmount",
       label: t("kpis.completedAmount"),
-      value: formatMoney(data?.summary.completedAmount ?? 0),
+      value: formatMoney(data?.summary.completedAmount),
       icon: Wallet,
       cardClass: "border-l-4 border-l-success bg-success/5",
       iconClass: "text-success",
@@ -153,7 +184,7 @@ export function PaymentsPage() {
     {
       key: "completedCount",
       label: t("kpis.completedCount"),
-      value: String(data?.summary.completedCount ?? 0),
+      value: data ? String(data.summary.completedCount) : "—",
       icon: CircleCheck,
       cardClass: "border-l-4 border-l-info bg-info/5",
       iconClass: "text-info",
@@ -162,7 +193,7 @@ export function PaymentsPage() {
     {
       key: "total",
       label: t("kpis.total"),
-      value: String(data?.total ?? 0),
+      value: data ? String(data.total) : "—",
       icon: Banknote,
       cardClass: "border-l-4 border-l-primary bg-primary/5",
       iconClass: "text-primary",
@@ -191,11 +222,31 @@ export function PaymentsPage() {
       </section>
 
       <FilterCard>
+        <div className="flex items-center gap-2">
+          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className="whitespace-nowrap text-sm text-muted-foreground">Từ ngày</span>
+          <AdminDatePicker
+            aria-label="Payments từ ngày"
+            className="h-9 w-[135px] text-xs"
+            value={fromDate}
+            maxDate={toDate || undefined}
+            onChange={(value) => updateQuery({ fromDate: value, page: "1" })}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="whitespace-nowrap text-sm text-muted-foreground">Đến ngày</span>
+          <AdminDatePicker
+            aria-label="Payments đến ngày"
+            className="h-9 w-[135px] text-xs"
+            value={toDate}
+            minDate={fromDate || undefined}
+            onChange={(value) => updateQuery({ toDate: value, page: "1" })}
+          />
+        </div>
         <FilterSearch
           label={t("filters.search")}
           onChange={(value) => {
-            setSearch(value);
-            setPage(1);
+            updateQuery({search:value,page:"1"});
           }}
           placeholder={t("filters.search")}
           value={search}
@@ -203,8 +254,7 @@ export function PaymentsPage() {
         <div className="min-w-[180px] grow shrink-0 sm:grow-0">
           <Select
             onValueChange={(value) => {
-              setStatus(value === "__all__" ? "" : value);
-              setPage(1);
+              updateQuery({status:value === "__all__" ? "" : value,page:"1"});
             }}
             value={status || "__all__"}
           >
@@ -224,8 +274,7 @@ export function PaymentsPage() {
         <div className="min-w-[180px] grow shrink-0 sm:grow-0">
           <Select
             onValueChange={(value) => {
-              setType(value === "__all__" ? "" : value);
-              setPage(1);
+              updateQuery({type:value === "__all__" ? "" : value,page:"1"});
             }}
             value={type || "__all__"}
           >
@@ -242,6 +291,16 @@ export function PaymentsPage() {
             </SelectContent>
           </Select>
         </div>
+        {(Boolean(search) || Boolean(status) || Boolean(type) || Boolean(fromDate) || Boolean(toDate)) && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 px-3 text-xs"
+            onClick={() => router.replace("/payments")}
+          >
+            Đặt lại
+          </Button>
+        )}
         <RefreshToolbarButton loading={loading} onClick={() => void load()} />
         <ExportExcelButton disabled={loading || !data?.items.length} onClick={handleExport} />
         <ImportExcelButton
@@ -285,17 +344,24 @@ export function PaymentsPage() {
                         {(data.page - 1) * (data.limit ?? PAGE_SIZE) + index + 1}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.createdAt))}
+                        {formatDate(item.createdAt)}
                       </td>
-                      <td className="min-w-[140px] px-4 py-3">
-                        <p className="text-sm font-medium text-foreground">{item.payerName ?? "—"}</p>
-                        <p className="font-mono text-xs text-muted-foreground">{item.payerEmail ?? item.userId}</p>
+                      <td className="min-w-[160px] px-4 py-3">
+                        <UserIdentifier
+                          id={item.userId}
+                          name={item.payerName}
+                          email={item.payerEmail}
+                          href={`/borrowers/${encodeURIComponent(item.userId)}`}
+                          kind="borrower"
+                        />
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="max-w-40 truncate font-mono text-xs text-foreground/80" title={item.loanId ?? ""}>{item.loanId ?? "—"}</p>
-                        {item.loanStatus ? (
-                          <Badge className="mt-1 text-[10px]" variant="outline">{item.loanStatus}</Badge>
-                        ) : null}
+                      <td className="min-w-[160px] px-4 py-3">
+                        <LoanIdentifier
+                          loanId={item.loanId}
+                          status={item.loanStatus}
+                          href={item.loanId ? `/loans/${encodeURIComponent(item.loanId)}` : undefined}
+                        />
+                        {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground font-medium">Kỳ trả nợ {item.installmentNumber}</p> : null}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs font-medium">{t(`type.${item.type}`)}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-foreground">{formatMoney(item.amount)}</td>
@@ -304,7 +370,13 @@ export function PaymentsPage() {
                           <>
                             <p>{t("breakdown.principal")}: {formatMoney(item.principalAmount)}</p>
                             <p>{t("breakdown.interest")}: {formatMoney(item.interestAmount)}</p>
-                            {item.penaltyAmount ? <p>{t("breakdown.penalty")}: {formatMoney(item.penaltyAmount)}</p> : null}
+                            {item.chargeBreakdown ? <>
+                              {item.chargeBreakdown.overduePrincipalInterest != null && item.chargeBreakdown.overduePrincipalInterest > 0 ? <p>{t("breakdown.overduePrincipalInterest")}: {formatMoney(item.chargeBreakdown.overduePrincipalInterest)}</p> : null}
+                              {item.chargeBreakdown.lateInterestOnUnpaidInterest != null && item.chargeBreakdown.lateInterestOnUnpaidInterest > 0 ? <p>{t("breakdown.lateInterestOnUnpaidInterest")}: {formatMoney(item.chargeBreakdown.lateInterestOnUnpaidInterest)}</p> : null}
+                              {item.chargeBreakdown.violationPenalty != null && item.chargeBreakdown.violationPenalty > 0 ? <p>{t("breakdown.violationPenalty")}: {formatMoney(item.chargeBreakdown.violationPenalty)}</p> : null}
+                              {item.chargeBreakdown.unclassifiedOverdueCharges > 0 ? <p>{t("breakdown.penalty")}: {formatMoney(item.chargeBreakdown.unclassifiedOverdueCharges)}</p> : null}
+                            </> : item.penaltyAmount ? <p>{t("breakdown.penalty")}: {formatMoney(item.penaltyAmount)}</p> : null}
+                            {item.earlySettlementFee != null && item.earlySettlementFee > 0 ? <p>{t("breakdown.earlySettlementFee")}: {formatMoney(item.earlySettlementFee)}</p> : null}
                           </>
                         ) : "—"}
                       </td>
@@ -320,23 +392,23 @@ export function PaymentsPage() {
                         {item.type === "INVESTOR_RETURN" && item.status !== "COMPLETED" ? (
                           <Button
                             className="h-8 gap-1 px-2.5 text-xs"
-                            disabled={retryingPaymentId === item.id}
-                            onClick={() => void retryInvestorReturn(item.id)}
+                            disabled={!hasPermission("INVESTOR_RETURN_RECONCILE") || Boolean(retryingPaymentId)}
+                            onClick={() => requestInvestorAction(item.id, "retry")}
                             size="sm"
                             variant="outline"
                           >
-                            <RefreshCw className={cn("h-3.5 w-3.5", retryingPaymentId === item.id && "animate-spin")} />
+                            <RefreshCw className={cn("h-3.5 w-3.5", Boolean(retryingPaymentId) && "animate-spin")} />
                             {t("retry")}
                           </Button>
                         ) : item.type === "REPAYMENT" && item.allocationStatus && item.allocationStatus !== "COMPLETED" ? (
                           <Button
                             className="h-8 gap-1 px-2.5 text-xs"
-                            disabled={retryingPaymentId === item.id}
-                            onClick={() => void reconcileInvestorReturns(item.id)}
+                            disabled={!hasPermission("INVESTOR_RETURN_RECONCILE") || Boolean(retryingPaymentId)}
+                            onClick={() => requestInvestorAction(item.id, "reconcile")}
                             size="sm"
                             variant="outline"
                           >
-                            <RefreshCw className={cn("h-3.5 w-3.5", retryingPaymentId === item.id && "animate-spin")} />
+                            <RefreshCw className={cn("h-3.5 w-3.5", Boolean(retryingPaymentId) && "animate-spin")} />
                             {t("reconcile")}
                           </Button>
                         ) : null}
@@ -401,6 +473,51 @@ export function PaymentsPage() {
           </Card>
         )}
       </div>
+
+      <Dialog
+        open={Boolean(investorAction)}
+        onOpenChange={(open) => {
+          if (!open && !retryingPaymentId) {
+            setInvestorAction(null);
+            setActionReason("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>
+            {investorAction?.action === "retry" ? t("confirmRetry") : t("confirmReconcile")}
+          </DialogTitle>
+          <DialogDescription className="mt-2 text-sm text-muted-foreground">
+            {t("actionDescription")}
+          </DialogDescription>
+          <div className="mt-4 space-y-2">
+            <label className="text-sm font-medium" htmlFor="investor-allocation-reason">
+              {t("actionReasonLabel")}
+            </label>
+            <Textarea
+              id="investor-allocation-reason"
+              value={actionReason}
+              onChange={(event) => setActionReason(event.target.value)}
+              placeholder={t("actionReasonPlaceholder")}
+              minLength={5}
+              maxLength={500}
+              autoFocus
+            />
+            {actionReason.length > 0 && actionReason.trim().length < 5 ? (
+              <p className="text-xs text-destructive">{t("actionReasonMinLength")}</p>
+            ) : null}
+          </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <DialogClose asChild><Button variant="outline">{t("cancel")}</Button></DialogClose>
+            <Button
+              disabled={Boolean(retryingPaymentId) || actionReason.trim().length < 5}
+              onClick={() => void runInvestorAction()}
+            >
+              {retryingPaymentId ? t("processing") : investorAction?.action === "retry" ? t("retry") : t("reconcile")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }

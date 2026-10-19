@@ -1,4 +1,5 @@
 import {
+  BlockchainGatewayAuthorizationError,
   BlockchainEvidenceIntegrityError,
   BlockchainService,
   canonicalSerialize,
@@ -15,6 +16,7 @@ const input = {
   applicationHash: 'b'.repeat(64),
   submittedAt: '2026-08-13T00:00:00.000Z',
 };
+const TEST_GATEWAY_TOKEN = 'test-backend-gateway-token-0123456789abcdef';
 
 function evidence(
   overrides: Partial<LoanApplicationEvidence> = {},
@@ -46,10 +48,12 @@ function gatewayResponse(body: unknown, status = 200): Response {
 describe('BlockchainService', () => {
   const originalEnabled = process.env.BLOCKCHAIN_ENABLED;
   const originalGateway = process.env.BLOCKCHAIN_GATEWAY_URL;
+  const originalGatewayToken = process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN;
 
   beforeEach(() => {
     process.env.BLOCKCHAIN_ENABLED = 'true';
     process.env.BLOCKCHAIN_GATEWAY_URL = 'http://localhost:8088';
+    process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN = TEST_GATEWAY_TOKEN;
   });
 
   afterEach(() => {
@@ -58,6 +62,9 @@ describe('BlockchainService', () => {
     if (originalGateway === undefined)
       delete process.env.BLOCKCHAIN_GATEWAY_URL;
     else process.env.BLOCKCHAIN_GATEWAY_URL = originalGateway;
+    if (originalGatewayToken === undefined)
+      delete process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN;
+    else process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN = originalGatewayToken;
     jest.restoreAllMocks();
   });
 
@@ -127,6 +134,13 @@ describe('BlockchainService', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(3);
     expect(fetchSpy.mock.calls[0][1]?.method).toBeUndefined();
     expect(fetchSpy.mock.calls[1][1]?.method).toBe('POST');
+    expect(fetchSpy.mock.calls[0][1]?.redirect).toBe('error');
+    expect(
+      new Headers(fetchSpy.mock.calls[0][1]?.headers).get('authorization'),
+    ).toBe(`Bearer ${TEST_GATEWAY_TOKEN}`);
+    expect(
+      new Headers(fetchSpy.mock.calls[1][1]?.headers).get('authorization'),
+    ).toBe(`Bearer ${TEST_GATEWAY_TOKEN}`);
   });
 
   it('reuses and verifies existing evidence without submitting again', async () => {
@@ -231,4 +245,39 @@ describe('BlockchainService', () => {
       new BlockchainService().recordLoanApplicationSubmitted(input),
     ).rejects.toThrow('BLOCKCHAIN_GATEWAY_503');
   });
+
+  it('fails closed without making a request when the service token is missing', async () => {
+    delete process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN;
+    const fetchSpy = jest.spyOn(global, 'fetch');
+
+    await expect(
+      new BlockchainService().recordLoanApplicationSubmitted(input),
+    ).rejects.toThrow('BLOCKCHAIN_GATEWAY_AUTH_NOT_CONFIGURED');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403] as const)(
+    'surfaces Gateway authorization status %s without retrying or confirming evidence',
+    async (status) => {
+      const fetchSpy = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(
+          gatewayResponse({ error: TEST_GATEWAY_TOKEN }, status),
+        );
+      let capturedError: unknown;
+      try {
+        await new BlockchainService().recordLoanApplicationSubmitted(input);
+      } catch (error) {
+        capturedError = error;
+      }
+      expect(capturedError).toBeInstanceOf(BlockchainGatewayAuthorizationError);
+      expect((capturedError as Error).message).toBe(
+        `BLOCKCHAIN_GATEWAY_${status}:${status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN'}`,
+      );
+      expect((capturedError as Error).message).not.toContain(
+        TEST_GATEWAY_TOKEN,
+      );
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    },
+  );
 });

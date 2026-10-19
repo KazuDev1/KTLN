@@ -1,4 +1,13 @@
-import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
+import { FundingLifecycleService } from './funding-lifecycle.service';
+import { installmentDisplayStatus } from './loan-installment-display';
+import { deriveLoanCompletionType } from './loan-completion';
+import { captureOriginalTermSnapshot } from './loan-original-term';
+import {
+  Injectable,
+  Logger,
+  Inject,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, type HydratedDocument, type QueryFilter } from 'mongoose';
@@ -9,12 +18,15 @@ import {
   toDecimal128,
 } from '@common/utils/decimal.util';
 import { Loan } from './schemas/loan.schema';
+import type { DefaultDebtSnapshot } from './schemas/loan.schema';
 import { LOAN_ACTIVE_APPLICATION_STATUSES } from './schemas/loan.schema';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { ReducingBalanceService } from './reducing-balance.service';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
+import { BorrowingCapacityService } from './borrowing-capacity.service';
 import { LoanProductResponse } from './dto/loan-product.dto';
 import { RepaymentPreviewResponse } from './dto/repayment-preview.dto';
+import { DEFAULT_EARLY_SETTLEMENT_POLICY, quoteEarlySettlementFee, type EarlySettlementPolicy } from './early-settlement.policy';
 import * as crypto from 'crypto';
 import { User } from '@modules/users/schemas/user.schema';
 import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
@@ -37,9 +49,9 @@ import type {
 } from '@integrations/integration.types';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 import {
-  DEFAULT_AUTO_DISBURSEMENT_THRESHOLD,
+  AUTOMATIC_DISBURSEMENT_POLICY_VERSION,
+  coreTermsEquivalent,
   deriveExpectedDisbursementDate,
-  shouldAutoDisburse,
 } from './loan-disbursement.policy';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
@@ -54,7 +66,7 @@ import {
   StaffLoanReviewListItem,
   StaffLoanReviewQueryDto,
 } from './dto/staff-loan-review.dto';
-import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
+import type { P2pCreditBand } from '@modules/credit-score/policies/credit-score.policy';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { EkycService } from '@modules/ekyc/ekyc.service';
 import {
@@ -80,6 +92,7 @@ import { LoanSupportingDocumentService } from './loan-supporting-document.servic
 import { SystemSettingsService } from '@modules/system-settings/system-settings.service';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
+import { FinancialMovement } from '@modules/financial-movement/schemas/financial-movement.schema';
 import {
   AI_INPUT_POLICY_VERSION,
   aiInputDiagnostic,
@@ -88,9 +101,33 @@ import {
   type LoanAiInputSnapshot,
 } from './loan-ai-input';
 import { evaluateLoanDecision } from './loan-decision.policy';
+import type { TransactionClient } from '@infra/database/transaction/transaction-manager.service';
+import { OverdueServicingService } from './overdue-servicing.service';
+import { overdueChargeSemantics, overdueObligationSemantics } from './borrower-obligation-semantics';
+import { DEFAULT_OVERDUE_CONFIGURATION } from '@modules/system-settings/overdue-policy.types';
+import {
+  DEFAULT_PLATFORM_FEE_POLICY,
+  quotePlatformFee,
+  snapshotFromRecord,
+  type PlatformFeeSnapshot,
+} from './platform-fee-policy';
+import { PlatformFeePolicyService } from './platform-fee-policy.service';
+import { PlatformFeeSettlementService } from './platform-fee-settlement.service';
 
 const DEV_DEBT_GROUP_THRESHOLDS = [9, 90, 180, 360];
 const AUTO_APPROVAL_ACTOR_ID = 'system:auto-approval';
+const AI_SCORING_PROVIDER_DISABLED = 'disabled';
+const AI_SCORING_FAILURE_CATEGORIES = {
+  DISABLED: 'AI_DISABLED',
+  UNAVAILABLE: 'AI_UNAVAILABLE',
+  TEMPORARY: 'TEMPORARY_ERROR',
+  PERMANENT: 'PERMANENT_ERROR',
+} as const;
+const AI_SCORING_MAX_AUTOMATIC_ATTEMPTS = 5;
+const AI_SCORING_RETRY_BASE_DELAY_MS = 60_000;
+const AI_SCORING_RETRY_MAX_DELAY_MS = 30 * 60_000;
+const AI_SCORING_PROCESSING_STALE_MS = 15 * 60_000;
+const AI_SCORING_RECOVERY_BATCH_SIZE = 20;
 
 function determineDebtGroup(dpd: number): number {
   const index = DEV_DEBT_GROUP_THRESHOLDS.findIndex(
@@ -135,6 +172,19 @@ function calculateDaysPastDue(coreLoan: any): number {
   }
 
   return 0;
+}
+
+function safeMoney(value: unknown): number {
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : 0;
+}
+
+/** Actual principal changes only when a principal payment is recorded. */
+export function calculateActualOutstandingPrincipal(
+  originalPrincipal: number,
+  principalActuallyPaid: number,
+): number {
+  return Math.max(0, safeMoney(originalPrincipal) - safeMoney(principalActuallyPaid));
 }
 
 const MONTHLY_REPAYMENT_CODES = new Set([
@@ -192,7 +242,12 @@ function scheduleTotalRepayment(
 
 function productChargesForSchedule(product: FineractLoanProduct) {
   return (product.charges ?? [])
-    .filter((c) => c.id != null && !c.penalty)
+    .filter(
+      (c) =>
+        c.id != null &&
+        !c.penalty &&
+        !c.name?.toLowerCase().includes('platform service fee'),
+    )
     .map((c) => ({
       chargeId: c.id,
       amount: Number(c.amount ?? c.amountOrPercentage ?? 0),
@@ -203,32 +258,24 @@ function productChargesForSchedule(product: FineractLoanProduct) {
     .filter((c) => c.chargeTimeType != null && c.chargeCalculationType != null);
 }
 
-function platformFeeMetadata(product: FineractLoanProduct) {
-  const charge = (product.charges ?? []).find(
-    (item) =>
-      !item.penalty &&
-      item.name?.toLowerCase().includes('platform service fee'),
-  );
-  if (!charge) return undefined;
-  const calculationCode =
-    charge.chargeCalculationType?.code?.toLowerCase() ?? '';
-  const timeCode = charge.chargeTimeType?.code?.toLowerCase() ?? '';
-  return {
-    name: charge.name ?? 'P2P Platform Service Fee',
-    calculationType: calculationCode.includes('percent.of.amount')
-      ? 'PERCENT_OF_AMOUNT'
-      : (charge.chargeCalculationType?.code ?? 'PERCENT_OF_AMOUNT'),
-    rate: Number(charge.amount ?? charge.amountOrPercentage ?? 0),
-    chargeTime: timeCode.includes('disbursement')
-      ? 'DISBURSEMENT'
-      : (charge.chargeTimeType?.code ?? 'DISBURSEMENT'),
-    currency: charge.currency?.code ?? product.currency?.code,
-  };
-}
-
 @Injectable()
 export class LoanService {
   private readonly logger = new Logger(LoanService.name);
+
+  private async fundingSnapshotFields(startedAt: Date) {
+    const policy = await this.systemSettings?.getFundingPolicy?.().catch(() => null);
+    const fundingDurationDays = Number(policy?.fundingDurationDays ?? 30);
+    if (!Number.isInteger(fundingDurationDays) || fundingDurationDays < 1 || fundingDurationDays > 365) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: 'Funding duration must be configured from 1 to 365 days',
+      });
+    }
+    return {
+      fundingDurationDays,
+      fundingStartedAt: startedAt,
+      fundingExpiresAt: new Date(startedAt.getTime() + fundingDurationDays * 24 * 60 * 60 * 1000),
+    };
+  }
 
   constructor(
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
@@ -270,6 +317,15 @@ export class LoanService {
     @Optional()
     @InjectModel(Investment.name)
     private readonly investmentModel?: Model<Investment>,
+    @Optional()
+    @InjectModel(FinancialMovement.name)
+    private readonly financialMovementModel?: Model<FinancialMovement>,
+    @Optional()
+    private readonly overdueServicing?: OverdueServicingService,
+    @Optional() private readonly borrowingCapacity?: BorrowingCapacityService,
+    @Optional() private readonly platformFeePolicy?: PlatformFeePolicyService,
+    @Optional() private readonly platformFeeSettlement?: PlatformFeeSettlementService,
+    @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
   ) {}
 
   /**
@@ -344,6 +400,32 @@ export class LoanService {
     };
   }
 
+  private platformFeeChargeInput(loan: Loan, product: FineractLoanProduct) {
+    const feeAmount = loan.acceptedPlatformFee
+      ? decimalToSafeNumber(loan.acceptedPlatformFee)
+      : 0;
+    if (feeAmount <= 0) return null;
+    const productFeeCharge = (product.charges ?? []).find((charge) =>
+      charge.name?.toLowerCase().includes('platform service fee'),
+    );
+    const chargeId =
+      this.fineract.getPlatformFeeChargeId?.() ??
+      (productFeeCharge?.id != null ? String(productFeeCharge.id) : null);
+    if (!chargeId || !/^\d+$/.test(String(chargeId))) {
+      throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID, {
+        message: 'A Fineract platform fee charge ID must be configured',
+      });
+    }
+    return {
+      chargeId: Number(chargeId),
+      amount: feeAmount,
+      chargeTimeType: 1,
+      chargeCalculationType: 1,
+      chargePaymentMode: 0,
+      externalId: `PLATFORM_FEE:${loan.id}:CHARGE`,
+    };
+  }
+
   private canonicalExpectedDisbursementDate(loan: Loan): string {
     if (!loan.expectedDisbursementDate) {
       throw new AppException(ErrorCode.LOAN_EXPECTED_DISBURSEMENT_DATE_MISSING);
@@ -389,15 +471,25 @@ export class LoanService {
     const creditProfile = await this.creditScore.getCreditProfile(borrowerId);
     if (!creditProfile.band)
       throw new AppException(ErrorCode.CREDIT_SCORE_INVALID);
+    const capacity = await this.borrowingCapacity?.getBorrowingCapacity(
+      borrowerId,
+    );
+    const availableBorrowingLimit =
+      capacity?.availableBorrowingLimit ?? creditProfile.maxLoanAmount;
     const effectiveMaxPrincipal = Math.min(
       product.maxPrincipal,
       creditProfile.maxLoanAmount,
+      availableBorrowingLimit,
     );
 
     return {
       creditScore: creditProfile.score,
       borrowerMinPrincipal: product.minPrincipal,
       borrowerMaxPrincipal: creditProfile.maxLoanAmount,
+      availableBorrowingLimit,
+      activeLoanCount: capacity?.activeLoanCount ?? 0,
+      maxConcurrentLoans:
+        capacity?.maxConcurrentLoans ?? Number.MAX_SAFE_INTEGER,
       effectiveMinPrincipal: product.minPrincipal,
       effectiveMaxPrincipal,
       eligibleForProduct: product.minPrincipal <= effectiveMaxPrincipal,
@@ -441,6 +533,26 @@ export class LoanService {
       borrowerId,
       product,
     );
+    if (effectiveLimit.activeLoanCount >= effectiveLimit.maxConcurrentLoans) {
+      throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+        message: 'Bạn đã đạt số lượng khoản vay tối đa được phép.',
+      });
+    }
+    if (input.amount > effectiveLimit.borrowerMaxPrincipal) {
+      throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+        message: 'Số tiền vay vượt hạn mức tối đa cho mỗi khoản vay.',
+        details: {
+          creditLimit: effectiveLimit.borrowerMaxPrincipal,
+          effectiveLimit: effectiveLimit.borrowerMaxPrincipal,
+        },
+      });
+    }
+    if (input.amount > effectiveLimit.availableBorrowingLimit) {
+      throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+        message: `Hạn mức vay khả dụng hiện tại của bạn là ${effectiveLimit.availableBorrowingLimit.toLocaleString('vi-VN')} ₫.`,
+        details: { availableBorrowingLimit: effectiveLimit.availableBorrowingLimit },
+      });
+    }
     if (
       !effectiveLimit.eligibleForProduct ||
       input.amount < effectiveLimit.effectiveMinPrincipal ||
@@ -527,7 +639,7 @@ export class LoanService {
 
     let annualRate = input.requestedInterestRate;
     if (isMonthlyInterestFrequency(product)) {
-      annualRate *= 12;
+      annualRate = Number((annualRate * 12).toFixed(4));
     }
 
     return {
@@ -557,6 +669,7 @@ export class LoanService {
         productRepaymentEvery: product.repaymentEvery,
         productRepaymentFrequencyType: product.repaymentFrequencyType.code,
         expectedNumberOfRepayments,
+        repaymentType: expectedNumberOfRepayments === 1 ? 'BULLET' : 'INSTALLMENT',
         draftCreationFingerprint: input.previewFingerprint ?? null,
       },
     };
@@ -691,9 +804,10 @@ export class LoanService {
   }
 
   /**
-   * Final application creation path. Preview remains stateless; this method
-   * creates exactly one SUBMITTED application after re-deriving the same
-   * Fineract schedule and matching the client fingerprint.
+   * Prepares exactly one application for borrower contract signing. Preview
+   * remains stateless; this method only persists the accepted terms and keeps
+   * the loan at PENDING_SIGNATURE. SUBMITTED is committed by the contract
+   * signing flow after durable signature evidence exists.
    */
   async submitApplication(borrowerId: string, input: CreateLoanDto) {
     if (!input.previewFingerprint) {
@@ -720,19 +834,53 @@ export class LoanService {
       ...preview,
       currency: product.currency?.code ?? 'VND',
     };
-    const submittedAt = new Date();
-    const submittedData: Record<string, unknown> = {
+    const preparedData: Record<string, unknown> = {
       ...loanData,
-      status: 'SUBMITTED',
+      status: 'PENDING_SIGNATURE',
       currency: product.currency?.code ?? 'VND',
-      submittedAt,
-      termsSnapshottedAt: submittedAt,
+      submittedAt: null,
+      termsSnapshottedAt: null,
       acceptedPlatformFee: toDecimal128(preview.platformFee, 4),
+      platformFeePolicyVersion: preview.platformFeeSnapshot.policyVersion,
+      earlySettlementPolicySnapshot: { ...preview.earlySettlementPolicy, snapshotAt: new Date().toISOString() },
+      platformFeeTierId: preview.platformFeeSnapshot.tierId,
+      platformFeePercentage: toDecimal128(
+        preview.platformFeeSnapshot.percentageRate,
+        8,
+      ),
+      platformFeeFixedAmount: toDecimal128(
+        preview.platformFeeSnapshot.fixedAmount,
+        4,
+      ),
+      platformFeeMin:
+        preview.platformFeeSnapshot.minFee == null
+          ? null
+          : toDecimal128(preview.platformFeeSnapshot.minFee, 4),
+      platformFeeMax:
+        preview.platformFeeSnapshot.maxFee == null
+          ? null
+          : toDecimal128(preview.platformFeeSnapshot.maxFee, 4),
+      grossPrincipal: toDecimal128(preview.grossPrincipal, 4),
+      netDisbursementAmount: toDecimal128(
+        preview.netDisbursementAmount,
+        4,
+      ),
       acceptedRepaymentPreview: acceptedPreview,
       draftRepaymentPreview: null,
+      applicationSignatureStatus: 'PENDING',
+      currentApplicationContractId: null,
+      currentApplicationContractVersion: null,
+      signedApplicationContractHash: null,
+      applicationContractSignedAt: null,
       decisionOutcome: 'PENDING',
       decisionReasons: [],
       requiresHumanDecision: false,
+      aiScoringStatus: 'PENDING',
+      aiScoringFailureCode: null,
+      aiScoringFailureCategory: null,
+      aiScoringAttemptCount: 0,
+      aiScoringLastAttemptAt: null,
+      aiScoringNextRetryAt: null,
     };
     const fingerprint = input.previewFingerprint;
 
@@ -746,7 +894,7 @@ export class LoanService {
         ? await existingQuery.exec()
         : existingQuery;
     if (existing && existing.status !== 'DRAFT') {
-      return (await this.recordLoanApplicationEvidence(existing)) ?? existing;
+      return existing;
     }
 
     let submitted: any = null;
@@ -758,8 +906,8 @@ export class LoanService {
           status: 'DRAFT',
           draftCreationFingerprint: fingerprint,
         },
-        { $set: submittedData },
-        { new: true },
+        { $set: preparedData },
+        { returnDocument: 'after' },
       );
       submitted =
         typeof updateQuery?.exec === 'function'
@@ -769,7 +917,7 @@ export class LoanService {
 
     if (!submitted) {
       try {
-        submitted = await this.loans.create(submittedData);
+        submitted = await this.loans.create(preparedData);
       } catch (error: any) {
         if (error?.code === 11000) {
           const concurrentQuery: any = this.loans.findOne({
@@ -782,8 +930,7 @@ export class LoanService {
               ? await concurrentQuery.exec()
               : concurrentQuery;
           if (concurrent) {
-            return (await this.recordLoanApplicationEvidence(concurrent)) ??
-              concurrent;
+            return concurrent;
           }
         }
         throw error;
@@ -791,7 +938,7 @@ export class LoanService {
     }
 
     await this.auditLogs.create({
-      action: 'LOAN_SUBMITTED',
+      action: 'LOAN_APPLICATION_PREPARED_FOR_SIGNATURE',
       actorUserId: borrowerId,
       result: 'SUCCESS',
       targetId: submitted.id,
@@ -801,13 +948,12 @@ export class LoanService {
         currency: submitted.currency,
         termMonths: submitted.termMonths,
         loanProductId: submitted.loanProductId,
-        submittedAt,
         previewFingerprint: fingerprint,
-        source: 'FINAL_APPLICATION_SUBMIT',
+        source: 'APPLICATION_PREPARE',
       },
     });
 
-    return (await this.recordLoanApplicationEvidence(submitted)) ?? submitted;
+    return submitted;
   }
 
   async submitLoan(borrowerId: string, draftId: string, input: SubmitLoanDto) {
@@ -955,6 +1101,26 @@ export class LoanService {
       borrowerId,
       product,
     );
+    if (effectiveLimit.activeLoanCount >= effectiveLimit.maxConcurrentLoans) {
+      throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+        message: 'Bạn đã đạt số lượng khoản vay tối đa được phép.',
+      });
+    }
+    if (principal > effectiveLimit.borrowerMaxPrincipal) {
+      throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+        message: 'Số tiền vay vượt hạn mức tối đa cho mỗi khoản vay.',
+        details: {
+          creditLimit: effectiveLimit.borrowerMaxPrincipal,
+          effectiveLimit: effectiveLimit.borrowerMaxPrincipal,
+        },
+      });
+    }
+    if (principal > effectiveLimit.availableBorrowingLimit) {
+      throw new AppException(ErrorCode.LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT, {
+        message: `Hạn mức vay khả dụng hiện tại của bạn là ${effectiveLimit.availableBorrowingLimit.toLocaleString('vi-VN')} ₫.`,
+        details: { availableBorrowingLimit: effectiveLimit.availableBorrowingLimit },
+      });
+    }
     if (
       !effectiveLimit.eligibleForProduct ||
       principal < effectiveLimit.effectiveMinPrincipal ||
@@ -1006,96 +1172,52 @@ export class LoanService {
 
     let annualRate = acceptedRate;
     if (isMonthlyInterestFrequency(product)) {
-      annualRate *= 12;
-    }
-
-    const scheduleInput = this.buildFineractScheduleInput(
-      loan,
-      product,
-      client,
-    );
-    // Keep the validation above as an explicit submit-time guard, while the
-    // canonical builder remains the sole owner of the actual Fineract mapping.
-    expectedNumberOfRepayments = scheduleInput.numberOfRepayments;
-    const expectedDisbursementDate = scheduleInput.expectedDisbursementDate;
-    const scheduleResponse =
-      await this.fineract.calculateLoanSchedule(scheduleInput);
-
-    const installments = (scheduleResponse.periods || [])
-      .filter((p) => p.period && p.period > 0)
-      .map((p) => {
-        let dueDate = new Date(expectedDisbursementDate);
-        if (p.dueDate && p.dueDate.length >= 3) {
-          dueDate = new Date(
-            Date.UTC(p.dueDate[0], p.dueDate[1] - 1, p.dueDate[2]),
-          );
-        }
-        return {
-          installmentNumber: p.period!,
-          dueDate,
-          principal: p.principalDue || 0,
-          interest: p.interestDue || 0,
-          total: p.totalDueForPeriod || 0,
-        };
-      });
-
-    const fingerprintData = {
-      draftId,
-      loanProductId: product.id,
-      principal,
-      currency: product.currency?.code,
-      termMonths: loan.termMonths,
-      expectedNumberOfRepayments,
-      repaymentEvery: product.repaymentEvery,
-      repaymentFrequencyType: product.repaymentFrequencyType?.code,
-      interestRatePerPeriod: acceptedRate,
-      interestRateFrequencyType: product.interestRateFrequencyType?.code,
-      interestType: product.interestType?.code,
-      amortizationType: product.amortizationType?.code,
-      expectedDisbursementDate,
-      installments: installments.map((i) => ({
-        installmentNumber: i.installmentNumber,
-        dueDate: i.dueDate.toISOString().slice(0, 10),
-        principal: i.principal,
-        interest: i.interest,
-        total: i.total,
-      })),
-      summary: {
-        totalPrincipal: scheduleResponse.totalPrincipalExpected || 0,
-        totalInterest: Number(scheduleResponse.totalInterestCharged || 0),
-        platformFee: scheduleFeeAmount(scheduleResponse),
-        totalFees: scheduleFeeAmount(scheduleResponse),
-        totalCost:
-          Number(scheduleResponse.totalInterestCharged || 0) +
-          scheduleFeeAmount(scheduleResponse),
-        totalRepayment: scheduleTotalRepayment(
-          scheduleResponse,
-          principal,
-          Number(scheduleResponse.totalInterestCharged || 0),
-          scheduleFeeAmount(scheduleResponse),
-        ),
-      },
-    };
-
-    const currentFingerprint = this.generatePreviewFingerprint(fingerprintData);
-    // Stateless previews intentionally have no draft id. Accept that form as
-    // well as the legacy draft-bound fingerprint for backwards compatibility.
-    const statelessFingerprint = this.generatePreviewFingerprint({
-      ...fingerprintData,
-      draftId: null,
-    });
-
-    if (
-      currentFingerprint !== input.previewFingerprint &&
-      statelessFingerprint !== input.previewFingerprint
-    ) {
-      throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
+      annualRate = Number((annualRate * 12).toFixed(4));
     }
 
     const signedTerms = signedApplicationContract.termsSnapshot as Record<
       string,
-      unknown
+      any
     >;
+    const legacyFee = Number(
+      loan.acceptedPlatformFee?.toString?.() ??
+        loan.acceptedPlatformFee ??
+        signedTerms.platformFee ??
+        0,
+    );
+    const acceptedFeeSnapshot =
+      snapshotFromRecord(signedTerms, principal) ??
+      snapshotFromRecord(loan.acceptedRepaymentPreview, principal) ??
+      snapshotFromRecord(
+        {
+          platformFee: legacyFee,
+          grossPrincipal: principal,
+          netDisbursementAmount: principal - legacyFee,
+        },
+        principal,
+      );
+    if (!acceptedFeeSnapshot) {
+      throw new AppException(ErrorCode.LOAN_CONTRACT_STALE, {
+        message: 'Signed application is missing the accepted platform fee snapshot',
+      });
+    }
+    const acceptedPreview = await this.calculateRepaymentPreview(
+      loan,
+      product,
+      client,
+      String(loan.id),
+      acceptedFeeSnapshot,
+      signedTerms.earlySettlementPolicy ?? null,
+    );
+    expectedNumberOfRepayments = acceptedPreview.numberOfRepayments;
+    const currentFingerprint = acceptedPreview.previewFingerprint;
+    if (
+      currentFingerprint !== input.previewFingerprint &&
+      acceptedPreview.statelessPreviewFingerprint !== input.previewFingerprint
+    ) {
+      throw new AppException(ErrorCode.LOAN_PREVIEW_STALE);
+    }
+
     if (
       signedApplicationContract.previewFingerprint !==
         input.previewFingerprint ||
@@ -1106,9 +1228,7 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_CONTRACT_STALE);
     }
 
-    const updated = await this.loans.findOneAndUpdate(
-      { id: draftId, status: 'DRAFT', borrowerId },
-      {
+    const submissionUpdate = {
         $set: {
           status: 'SUBMITTED',
           submittedAt: new Date(),
@@ -1116,6 +1236,7 @@ export class LoanService {
           currency: product.currency?.code,
           annualInterestRate: toDecimal128(annualRate, 4),
           expectedNumberOfRepayments,
+          repaymentType: expectedNumberOfRepayments === 1 ? 'BULLET' : 'INSTALLMENT',
           acceptedInterestRatePerPeriod: toDecimal128(acceptedRate, 4),
           productInterestRateFrequencyType:
             product.interestRateFrequencyType?.code ?? '',
@@ -1123,42 +1244,82 @@ export class LoanService {
           productInterestType: product.interestType?.code ?? '',
           productRepaymentEvery: product.repaymentEvery,
           productRepaymentFrequencyType: product.repaymentFrequencyType.code,
-          acceptedPlatformFee: toDecimal128(
-            scheduleFeeAmount(scheduleResponse),
+          acceptedPlatformFee: toDecimal128(acceptedFeeSnapshot.platformFee, 4),
+          earlySettlementPolicySnapshot: signedTerms.earlySettlementPolicy
+            ? { ...signedTerms.earlySettlementPolicy, snapshotAt: signedApplicationContract.signedAt?.toISOString?.() ?? new Date().toISOString() }
+            : null,
+          platformFeePolicyVersion: acceptedFeeSnapshot.policyVersion,
+          platformFeeTierId: acceptedFeeSnapshot.tierId,
+          platformFeePercentage: toDecimal128(acceptedFeeSnapshot.percentageRate, 8),
+          platformFeeFixedAmount: toDecimal128(acceptedFeeSnapshot.fixedAmount, 4),
+          platformFeeMin:
+            acceptedFeeSnapshot.minFee == null
+              ? null
+              : toDecimal128(acceptedFeeSnapshot.minFee, 4),
+          platformFeeMax:
+            acceptedFeeSnapshot.maxFee == null
+              ? null
+              : toDecimal128(acceptedFeeSnapshot.maxFee, 4),
+          grossPrincipal: toDecimal128(acceptedFeeSnapshot.grossPrincipal, 4),
+          netDisbursementAmount: toDecimal128(
+            acceptedFeeSnapshot.netDisbursementAmount,
             4,
           ),
           acceptedRepaymentPreview: {
-            source: 'FINERACT',
-            fingerprint: currentFingerprint,
-            totalPrincipal: Number(
-              scheduleResponse.totalPrincipalExpected || principal,
-            ),
-            totalInterest: Number(scheduleResponse.totalInterestCharged || 0),
-            platformFee: scheduleFeeAmount(scheduleResponse),
-            totalFees: scheduleFeeAmount(scheduleResponse),
-            totalCost:
-              Number(scheduleResponse.totalInterestCharged || 0) +
-              scheduleFeeAmount(scheduleResponse),
-            totalRepayment: scheduleTotalRepayment(
-              scheduleResponse,
-              principal,
-              Number(scheduleResponse.totalInterestCharged || 0),
-              scheduleFeeAmount(scheduleResponse),
-            ),
-            installments: installments.map((item) => ({
-              installmentNumber: item.installmentNumber,
-              dueDate: item.dueDate,
-              principal: item.principal,
-              interest: item.interest,
-              total: item.total,
-            })),
+            ...acceptedPreview,
+            source: 'PLATFORM_FEE_POLICY',
+            previewFingerprint: input.previewFingerprint,
+            fingerprint: input.previewFingerprint,
+            currency: product.currency?.code ?? 'VND',
           },
+          aiScoringStatus: 'PENDING',
+          aiScoringFailureCode: null,
+          aiScoringFailureCategory: null,
+          aiScoringAttemptCount: 0,
+          aiScoringLastAttemptAt: null,
+          aiScoringNextRetryAt: null,
         },
-      },
-      { new: true },
-    );
+      };
+    let updated: any;
+    if (this.borrowingCapacity && this.loans.db?.startSession) {
+      const session = await this.loans.db.startSession();
+      try {
+        await session.withTransaction(async () => {
+          await this.borrowingCapacity!.reserveApplication(
+            borrowerId,
+            String(loan.id),
+            principal,
+            { session },
+          );
+          const updateQuery: any = this.loans.findOneAndUpdate(
+            { id: draftId, status: 'DRAFT', borrowerId },
+            submissionUpdate,
+            { returnDocument: 'after', session },
+          );
+          updated =
+            typeof updateQuery?.exec === 'function'
+              ? await updateQuery.exec()
+              : updateQuery;
+          if (!updated) throw new AppException(ErrorCode.LOAN_SUBMISSION_FAILED);
+        });
+      } finally {
+        await session.endSession();
+      }
+    } else {
+      await this.borrowingCapacity?.reserveApplication(
+        borrowerId,
+        String(loan.id),
+        principal,
+      );
+      updated = await this.loans.findOneAndUpdate(
+        { id: draftId, status: 'DRAFT', borrowerId },
+        submissionUpdate,
+        { returnDocument: 'after' },
+      );
+    }
 
     if (!updated) {
+      await this.borrowingCapacity?.releaseApplication(String(loan.id));
       throw new AppException(ErrorCode.LOAN_SUBMISSION_FAILED);
     }
 
@@ -1195,6 +1356,10 @@ export class LoanService {
    * model call while one is already RUNNING.
    */
   async executeAiScoring(loanStorageId: string): Promise<void> {
+    if (this.isAiScoringDisabled()) {
+      await this.markAiScoringPending(loanStorageId, 'AI_DISABLED');
+      return;
+    }
     const loan = await this.claimAiScoring(loanStorageId);
     if (!loan) {
       this.logger.log(
@@ -1205,6 +1370,148 @@ export class LoanService {
     await this.runAiScoring(loan);
   }
 
+  /**
+   * Claims and processes one record selected by the recovery worker. Stale
+   * RUNNING records are allowed here only after the worker timeout has passed.
+   */
+  private async executeAiScoringRecovery(
+    loanStorageId: string,
+  ): Promise<'SKIPPED' | 'COMPLETED' | 'RETRY_REQUIRED' | 'FAILED'> {
+    if (this.isAiScoringDisabled()) return 'SKIPPED';
+    const loan = await this.claimAiScoring(loanStorageId, {
+      allowStaleProcessing: true,
+      allowCompletedWithoutScore: true,
+    });
+    if (!loan) return 'SKIPPED';
+    if ((loan.aiScoringAttemptCount ?? 0) >= AI_SCORING_MAX_AUTOMATIC_ATTEMPTS) {
+      await this.markAiScoringExhausted(loanStorageId, String(loan.id ?? loanStorageId));
+      return 'FAILED';
+    }
+    try {
+      const outcome = await this.runAiScoring(loan);
+      return outcome === 'COMPLETED'
+        ? 'COMPLETED'
+        : outcome === 'FAILED'
+          ? 'FAILED'
+          : 'RETRY_REQUIRED';
+    } catch (error) {
+      this.logger.error(
+        `[CREDIT_SCORING_RECOVERY] worker failed for loan ${loanStorageId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      return 'FAILED';
+    }
+  }
+
+  /**
+   * Bounded database-side sweep for applications that still need their first
+   * valid score. Each candidate is claimed atomically before calling the AI
+   * provider, so multiple backend instances cannot duplicate a score.
+   */
+  async recoverPendingAiScorings(
+    limit = AI_SCORING_RECOVERY_BATCH_SIZE,
+  ): Promise<{
+    pending: number;
+    claimed: number;
+    succeeded: number;
+    retried: number;
+    failed: number;
+  }> {
+    if (this.isAiScoringDisabled()) {
+      return { pending: 0, claimed: 0, succeeded: 0, retried: 0, failed: 0 };
+    }
+
+    const now = new Date();
+    const staleBefore = new Date(
+      now.getTime() - AI_SCORING_PROCESSING_STALE_MS,
+    );
+    const boundedLimit = Math.min(
+      AI_SCORING_RECOVERY_BATCH_SIZE,
+      Math.max(1, Number(limit) || AI_SCORING_RECOVERY_BATCH_SIZE),
+    );
+    const retryableStatus = {
+      $in: [null, 'PENDING', 'RETRY_REQUIRED', 'COMPLETED'],
+    };
+    const scoreMissing = {
+      $or: [
+        { aiRiskScore: null },
+        { aiRiskScore: { $exists: false } },
+      ],
+    };
+    const decisionPending = {
+      $or: [
+        { decisionOutcome: 'PENDING' },
+        { decisionOutcome: null },
+        { decisionOutcome: { $exists: false } },
+      ],
+    };
+    const attemptAvailable = {
+      $or: [
+        { aiScoringAttemptCount: { $lt: AI_SCORING_MAX_AUTOMATIC_ATTEMPTS } },
+        { aiScoringAttemptCount: { $exists: false } },
+        { aiScoringAttemptCount: null },
+      ],
+    };
+    const retryDue = {
+      $or: [
+        { aiScoringNextRetryAt: null },
+        { aiScoringNextRetryAt: { $lte: now } },
+        { aiScoringNextRetryAt: { $exists: false } },
+      ],
+    };
+    const retryable = {
+      aiScoringStatus: retryableStatus,
+      $and: [retryDue, attemptAvailable],
+    };
+    const staleProcessing = {
+      aiScoringStatus: 'RUNNING',
+      $or: [
+        { aiScoringLastAttemptAt: { $lt: staleBefore } },
+        { aiScoringLastAttemptAt: null },
+        { aiScoringLastAttemptAt: { $exists: false } },
+      ],
+    };
+    const filter: Record<string, unknown> = {
+      status: { $in: ['SUBMITTED', LOAN_REVIEWABLE_STATUS] },
+      applicationSignatureStatus: 'SIGNED',
+      $and: [
+        { $or: [retryable, staleProcessing] },
+        scoreMissing,
+        decisionPending,
+        { aiScoringFailureCategory: { $ne: AI_SCORING_FAILURE_CATEGORIES.PERMANENT } },
+      ],
+    };
+    const query: any = this.loans
+      .find(filter)
+      .select('_id')
+      .sort({ aiScoringNextRetryAt: 1, submittedAt: 1, _id: 1 })
+      .limit(boundedLimit)
+      .lean();
+    const candidates =
+      typeof query?.exec === 'function' ? await query.exec() : query;
+    const summary = {
+      pending: Array.isArray(candidates) ? candidates.length : 0,
+      claimed: 0,
+      succeeded: 0,
+      retried: 0,
+      failed: 0,
+    };
+
+    for (const candidate of Array.isArray(candidates) ? candidates : []) {
+      const candidateId = candidate._id ?? candidate.id;
+      if (!candidateId) {
+        summary.failed += 1;
+        continue;
+      }
+      const outcome = await this.executeAiScoringRecovery(String(candidateId));
+      if (outcome !== 'SKIPPED') summary.claimed += 1;
+      if (outcome === 'COMPLETED') summary.succeeded += 1;
+      if (outcome === 'RETRY_REQUIRED') summary.retried += 1;
+      if (outcome === 'FAILED') summary.failed += 1;
+    }
+    return summary;
+  }
+
   /** Staff may reuse a completed assessment or request a retry after failure. */
   async requestAiRiskAssessment(
     loanPublicId: string,
@@ -1212,6 +1519,9 @@ export class LoanService {
   ): Promise<StaffLoanReviewDetail> {
     const existing = await this.loans.findOne({ id: loanPublicId }).exec();
     if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (existing.applicationSignatureStatus !== 'SIGNED') {
+      throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
+    }
 
     if (
       existing.aiScoringStatus === 'RUNNING' ||
@@ -1223,8 +1533,12 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
     }
 
+    const allowLegacyMockRescore = this.shouldRescoreLegacyMock(existing);
     const claimed = await this.claimAiScoring(String(existing._id), {
-      allowLegacyMockRescore: this.shouldRescoreLegacyMock(existing),
+      allowLegacyMockRescore,
+      allowCompletedWithoutScore:
+        existing.aiRiskScore == null && !allowLegacyMockRescore,
+      ignoreBackoff: true,
     });
     if (claimed) {
       await this.auditLogs.create({
@@ -1277,24 +1591,58 @@ export class LoanService {
 
   private async claimAiScoring(
     loanStorageId: string,
-    options: { allowLegacyMockRescore?: boolean } = {},
+    options: {
+      allowLegacyMockRescore?: boolean;
+      allowStaleProcessing?: boolean;
+      allowCompletedWithoutScore?: boolean;
+      ignoreBackoff?: boolean;
+    } = {},
   ) {
-    const aiScoringStatus = options.allowLegacyMockRescore
-      ? {
-          $or: [
-            { aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] } },
-            {
-              aiScoringStatus: 'COMPLETED',
-              aiModelVersion: { $in: ['dev-mock-v1', null] },
-            },
-          ],
-        }
-      : { aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] } };
+    const statusConditions: Array<Record<string, unknown>> = [
+      { aiScoringStatus: { $nin: ['RUNNING', 'COMPLETED'] } },
+    ];
+    if (options.allowStaleProcessing) {
+      const staleBefore = new Date(
+        Date.now() - AI_SCORING_PROCESSING_STALE_MS,
+      );
+      statusConditions.push({
+        aiScoringStatus: 'RUNNING',
+        $or: [
+          { aiScoringLastAttemptAt: { $lt: staleBefore } },
+          { aiScoringLastAttemptAt: null },
+          { aiScoringLastAttemptAt: { $exists: false } },
+        ],
+      } as any);
+    }
+    if (options.allowLegacyMockRescore) {
+      statusConditions.push({
+        aiScoringStatus: 'COMPLETED',
+        aiModelVersion: { $in: ['dev-mock-v1', null] },
+      });
+    }
+    if (options.allowCompletedWithoutScore) {
+      statusConditions.push({
+        aiScoringStatus: 'COMPLETED',
+        $or: [
+          { aiRiskScore: null },
+          { aiRiskScore: { $exists: false } },
+        ],
+      });
+    }
+    const aiScoringStatus =
+      statusConditions.length === 1 &&
+      !options.allowStaleProcessing &&
+      !options.allowCompletedWithoutScore
+        ? statusConditions[0]
+        : { $or: statusConditions };
     const setFields: Record<string, unknown> = {
       status: 'CREDIT_ASSESSMENT',
       aiScoringFailureCode: null,
+      aiScoringFailureCategory: null,
       aiScoringMissingInputs: [],
       aiScoringStatus: 'RUNNING',
+      aiScoringLastAttemptAt: new Date(),
+      aiScoringNextRetryAt: null,
     };
     if (options.allowLegacyMockRescore) {
       // Do not expose a stale mock assessment while the real provider is
@@ -1313,17 +1661,129 @@ export class LoanService {
         aiScoringMissingInputs: [],
       });
     }
+    const filter: Record<string, unknown> = {
+      _id: loanStorageId,
+      status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+      applicationSignatureStatus: 'SIGNED',
+      ...aiScoringStatus,
+    };
+    if (!options.ignoreBackoff) {
+      filter.$and = [
+        {
+          $or: [
+            { aiScoringNextRetryAt: null },
+            { aiScoringNextRetryAt: { $lte: new Date() } },
+            { aiScoringNextRetryAt: { $exists: false } },
+          ],
+        },
+      ];
+    }
     return this.loans.findOneAndUpdate(
-      {
-        _id: loanStorageId,
-        status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
-        ...aiScoringStatus,
-      },
+      filter,
       {
         $set: setFields,
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
+  }
+
+  private isAiScoringDisabled(): boolean {
+    return (
+      this.config?.get<string>('integrations.creditScoringProvider') ===
+      AI_SCORING_PROVIDER_DISABLED
+    );
+  }
+
+  private async markAiScoringPending(
+    loanStorageId: string,
+    failureCode: string,
+  ): Promise<void> {
+    const pending = await this.loans.findOneAndUpdate(
+      {
+        _id: loanStorageId,
+        status: { $in: ['SUBMITTED', LOAN_REVIEWABLE_STATUS] },
+        applicationSignatureStatus: 'SIGNED',
+        $or: [
+          { aiScoringStatus: { $nin: ['COMPLETED'] } },
+          { aiScoringStatus: null },
+          { aiScoringStatus: { $exists: false } },
+        ],
+        $and: [
+          {
+            $or: [
+              { aiRiskScore: null },
+              { aiRiskScore: { $exists: false } },
+            ],
+          },
+          {
+            $or: [
+              { decisionOutcome: 'PENDING' },
+              { decisionOutcome: null },
+              { decisionOutcome: { $exists: false } },
+            ],
+          },
+        ],
+      },
+      {
+        $set: {
+          status: LOAN_REVIEWABLE_STATUS,
+          aiScoringStatus: 'RETRY_REQUIRED',
+          aiScoringFailureCode: failureCode,
+          aiScoringFailureCategory: AI_SCORING_FAILURE_CATEGORIES.DISABLED,
+          aiScoringNextRetryAt: null,
+          decisionMode: null,
+          decisionOutcome: 'PENDING',
+          decisionSource: 'SYSTEM_POLICY',
+          decisionReasons: [failureCode],
+          requiresHumanDecision: false,
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (pending) {
+      this.logger.log(
+        `[CREDIT_SCORING_RECOVERY] loan=${String(pending.id ?? loanStorageId)} status=RETRY_REQUIRED reason=${failureCode}`,
+      );
+    }
+  }
+
+  private async markAiScoringExhausted(
+    loanStorageId: string,
+    loanPublicId: string,
+  ): Promise<void> {
+    const failed = await this.loans.findOneAndUpdate(
+      {
+        _id: loanStorageId,
+        status: LOAN_REVIEWABLE_STATUS,
+        aiScoringStatus: 'RUNNING',
+      },
+      {
+        $set: {
+          aiScoringStatus: 'FAILED',
+          aiScoringFailureCategory: AI_SCORING_FAILURE_CATEGORIES.PERMANENT,
+          aiScoringNextRetryAt: null,
+          decisionMode: 'MANUAL',
+          decisionOutcome: 'PENDING',
+          decisionSource: 'SYSTEM_POLICY',
+          decisionReasons: ['AI_SCORING_MAX_ATTEMPTS_EXCEEDED'],
+          requiresHumanDecision: true,
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (!failed) return;
+    await this.auditLogs.create({
+      action: 'AI_SCORING_FAILED',
+      actorUserId: 'system',
+      result: 'FAILURE',
+      targetId: loanStorageId,
+      targetType: 'LOAN',
+      correlationId: loanPublicId,
+      metadata: {
+        failureCode: 'AI_SCORING_MAX_ATTEMPTS_EXCEEDED',
+        failureCategory: AI_SCORING_FAILURE_CATEGORIES.PERMANENT,
+      },
+    });
   }
 
   /**
@@ -1353,7 +1813,9 @@ export class LoanService {
     );
   }
 
-  private async runAiScoring(loan: Loan & { _id: unknown }): Promise<void> {
+  private async runAiScoring(
+    loan: Loan & { _id: unknown },
+  ): Promise<'COMPLETED' | 'RETRY_REQUIRED' | 'FAILED'> {
     const loanStorageId = String(loan._id);
     const loanPublicId = String(loan.id ?? loanStorageId);
     try {
@@ -1401,8 +1863,10 @@ export class LoanService {
         aiModelVersion: aiResponse.modelVersion,
         aiScoredAt: new Date(),
         aiScoringFailureCode: null,
+        aiScoringFailureCategory: null,
         aiScoringMissingInputs: [],
         aiScoringStatus: 'COMPLETED',
+        aiScoringNextRetryAt: null,
         aiInputHash: sha256Canonical(snapshot),
         aiInputSnapshot: snapshot,
       };
@@ -1459,11 +1923,35 @@ export class LoanService {
         );
       }
       this.logger.log(`[AI Scoring] Completed for loan ${loanPublicId}`);
+      return 'COMPLETED';
     } catch (error) {
       const failureCode = this.aiScoringFailureCode(error);
+      const failureCategory = this.aiScoringFailureCategory(
+        error,
+        failureCode,
+      );
       const missingInputs = this.aiScoringMissingInputs(error);
+      const attemptCount = (loan.aiScoringAttemptCount ?? 0) + 1;
+      const retryable =
+        failureCategory !== AI_SCORING_FAILURE_CATEGORIES.PERMANENT &&
+        attemptCount < AI_SCORING_MAX_AUTOMATIC_ATTEMPTS;
+      const nextRetryAt = retryable
+        ? new Date(
+            Date.now() +
+              Math.min(
+                AI_SCORING_RETRY_MAX_DELAY_MS,
+                AI_SCORING_RETRY_BASE_DELAY_MS * 2 ** Math.max(0, attemptCount - 1),
+              ),
+          )
+        : null;
+      const persistedStatus =
+        failureCode === ErrorCode.LOAN_AI_INPUT_INCOMPLETE
+          ? 'RETRY_REQUIRED'
+          : retryable
+            ? 'RETRY_REQUIRED'
+            : 'FAILED';
       this.logger.warn(
-        `[AI Scoring] Failed for loan ${loanPublicId}: ${failureCode}`,
+        `[AI Scoring] Failed for loan ${loanPublicId}: ${failureCode} (${failureCategory})`,
       );
       const failedAssessment = await this.loans.findOneAndUpdate(
         {
@@ -1478,16 +1966,19 @@ export class LoanService {
         {
           $set: {
             aiScoringFailureCode: failureCode,
+            aiScoringFailureCategory: failureCategory,
             aiScoringMissingInputs: missingInputs,
-            aiScoringStatus: 'RETRY_REQUIRED',
-            decisionMode: 'MANUAL',
+            aiScoringStatus: persistedStatus,
+            aiScoringAttemptCount: attemptCount,
+            aiScoringNextRetryAt: nextRetryAt,
+            decisionMode: retryable ? null : 'MANUAL',
             decisionOutcome: 'PENDING',
             decisionSource: 'SYSTEM_POLICY',
             decisionReasons: [failureCode],
-            requiresHumanDecision: true,
+            requiresHumanDecision: !retryable,
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
       await this.auditLogs.create({
         action: 'AI_SCORING_FAILED',
@@ -1498,25 +1989,46 @@ export class LoanService {
         correlationId: loanPublicId,
         metadata: {
           failureCode,
+          failureCategory,
+          retryable,
+          attemptCount,
+          nextRetryAt,
           ...(missingInputs.length > 0 ? { missingInputs } : {}),
         },
       });
       if (failedAssessment) {
-        await this.auditLogs.create({
-          action: 'LOAN_DECISION_PENDING',
-          actorUserId: 'system',
-          result: 'SUCCESS',
-          targetId: loanPublicId,
-          targetType: 'LOAN',
-          metadata: {
-            decisionMode: 'MANUAL',
-            decisionOutcome: 'PENDING',
-            decisionReasons: [failureCode],
-            source: 'AI_SCORING_FAILURE',
-          },
-        });
-        await this.notifyPendingReview(loan.borrowerId);
+        if (retryable) {
+          await this.auditLogs.create({
+            action: 'AI_SCORING_RETRY_SCHEDULED',
+            actorUserId: 'system',
+            result: 'SUCCESS',
+            targetId: loanPublicId,
+            targetType: 'LOAN',
+            metadata: {
+              failureCode,
+              failureCategory,
+              attemptCount,
+              nextRetryAt,
+            },
+          });
+        } else {
+          await this.auditLogs.create({
+            action: 'LOAN_DECISION_PENDING',
+            actorUserId: 'system',
+            result: 'SUCCESS',
+            targetId: loanPublicId,
+            targetType: 'LOAN',
+            metadata: {
+              decisionMode: 'MANUAL',
+              decisionOutcome: 'PENDING',
+              decisionReasons: [failureCode],
+              source: 'AI_SCORING_FAILURE',
+            },
+          });
+          await this.notifyPendingReview(loan.borrowerId);
+        }
       }
+      return persistedStatus === 'FAILED' ? 'FAILED' : 'RETRY_REQUIRED';
     }
   }
 
@@ -1599,19 +2111,21 @@ export class LoanService {
       requiresHumanDecision: evaluation.requiresHumanDecision,
     };
     if (evaluation.outcome === 'APPROVED') {
+      const fundingSnapshot = await this.fundingSnapshotFields(evaluatedAt);
       Object.assign(update, {
         status: 'FUNDING',
         approvedBy: AUTO_APPROVAL_ACTOR_ID,
         approvedAt: evaluatedAt,
         decisionDecidedAt: evaluatedAt,
         fundedAmount: toDecimal128(0),
+        ...fundingSnapshot,
       });
     }
 
     const decided = await this.loans.findOneAndUpdate(
       decisionFilter,
       { $set: update },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!decided) return;
 
@@ -1682,7 +2196,7 @@ export class LoanService {
             requiresHumanDecision: true,
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       );
     } catch (error) {
       this.logger.error(
@@ -1910,6 +2424,31 @@ export class LoanService {
     return ErrorCode.AI_SCORING_UNAVAILABLE;
   }
 
+  private aiScoringFailureCategory(
+    error: unknown,
+    failureCode: ErrorCode,
+  ): string {
+    if (failureCode === ErrorCode.LOAN_AI_INPUT_INCOMPLETE) {
+      return AI_SCORING_FAILURE_CATEGORIES.PERMANENT;
+    }
+    if (error instanceof AppException) {
+      const response = error.getResponse();
+      if (response && typeof response === 'object') {
+        const category = (response as Record<string, unknown>)
+          .failureCategory;
+        if (
+          typeof category === 'string' &&
+          Object.values(AI_SCORING_FAILURE_CATEGORIES).includes(category as any)
+        ) {
+          return category;
+        }
+      }
+    }
+    return failureCode === ErrorCode.AI_SCORING_UNAVAILABLE
+      ? AI_SCORING_FAILURE_CATEGORIES.UNAVAILABLE
+      : AI_SCORING_FAILURE_CATEGORIES.PERMANENT;
+  }
+
   private aiScoringMissingInputs(error: unknown): AiInputDiagnostic[] {
     if (!(error instanceof AppException)) return [];
     const response = error.getResponse();
@@ -1952,13 +2491,26 @@ export class LoanService {
     product: FineractLoanProduct,
     client: FineractClient,
     draftId: string | null,
+    feeOverride?: PlatformFeeSnapshot,
+    earlyPolicyOverride?: EarlySettlementPolicy | null,
   ): Promise<RepaymentPreviewResponse> {
+    const principal = Number(loan.amount.toString());
+    const earlySettlementPolicy = earlyPolicyOverride !== undefined ? earlyPolicyOverride ?? undefined : loan.earlySettlementPolicySnapshot ??
+      (loan.acceptedRepaymentPreview?.earlySettlementPolicy as EarlySettlementPolicy | undefined) ??
+      (this.systemSettings?.getSection
+        ? (await this.systemSettings.getSection('early-settlement-policy')).value as unknown as EarlySettlementPolicy
+        : DEFAULT_EARLY_SETTLEMENT_POLICY);
+    const platformFeeSnapshot =
+      feeOverride ??
+      snapshotFromRecord(loan.acceptedRepaymentPreview, principal) ??
+      (this.platformFeePolicy
+        ? await this.platformFeePolicy.quote(principal)
+        : quotePlatformFee(principal, DEFAULT_PLATFORM_FEE_POLICY));
     const scheduleInput = this.buildFineractScheduleInput(
       loan,
       product,
       client,
     );
-    const principal = scheduleInput.principal;
     const expectedDisbursementDate = scheduleInput.expectedDisbursementDate;
     const expectedNumberOfRepayments = scheduleInput.numberOfRepayments;
     const scheduleResponse =
@@ -1982,15 +2534,17 @@ export class LoanService {
         };
       });
 
-    const platformFee = scheduleFeeAmount(scheduleResponse);
+    const platformFee = platformFeeSnapshot.platformFee;
+    const otherScheduleFees = scheduleFeeAmount(scheduleResponse);
     const totalInterest = Number(scheduleResponse.totalInterestCharged || 0);
     const totalRepayment = scheduleTotalRepayment(
       scheduleResponse,
       principal,
       totalInterest,
-      platformFee,
+      otherScheduleFees,
     );
-    const totalCost = totalInterest + platformFee;
+    const totalFees = platformFee + otherScheduleFees;
+    const totalCost = totalInterest + totalFees;
 
     const fingerprintData = {
       draftId,
@@ -2017,7 +2571,11 @@ export class LoanService {
         totalPrincipal: scheduleResponse.totalPrincipalExpected || 0,
         totalInterest,
         platformFee,
-        totalFees: platformFee,
+        platformFeeSnapshot,
+        earlySettlementPolicy,
+        netDisbursementAmount: platformFeeSnapshot.netDisbursementAmount,
+        otherScheduleFees,
+        totalFees,
         totalCost,
         totalRepayment,
       },
@@ -2036,7 +2594,11 @@ export class LoanService {
       acceptedInterestRatePerPeriod: Number(
         loan.acceptedInterestRatePerPeriod.toString(),
       ),
-      annualInterestRate: Number(loan.annualInterestRate.toString()),
+      annualInterestRate: Number(
+        loan.annualInterestRate?.toString?.() ??
+          loan.annualInterestRate ??
+          scheduleInput.interestRatePerPeriod,
+      ),
       termMonths: loan.termMonths,
       repaymentFrequencyType: product.repaymentFrequencyType?.code || 'MONTHS',
       interestCalculationMethod,
@@ -2045,12 +2607,32 @@ export class LoanService {
       ),
       totalInterest,
       platformFee,
-      totalFees: platformFee,
+      grossPrincipal: principal,
+      netDisbursementAmount: platformFeeSnapshot.netDisbursementAmount,
+      platformFeeSnapshot,
+      earlySettlementPolicy,
+      platformFeeBreakdown: {
+        policyVersion: platformFeeSnapshot.policyVersion,
+        tierId: platformFeeSnapshot.tierId,
+        percentageRate: platformFeeSnapshot.percentageRate,
+        percentageAmount: platformFeeSnapshot.percentageAmount,
+        fixedAmount: platformFeeSnapshot.fixedAmount,
+        minFee: platformFeeSnapshot.minFee,
+        maxFee: platformFeeSnapshot.maxFee,
+      },
+      expectedInterest: totalInterest,
+      otherScheduleFees,
+      expectedTotalRepayment: totalRepayment,
+      totalFees,
       totalCost,
       totalRepayment,
       numberOfRepayments: installments.length,
       installments,
       previewFingerprint: this.generatePreviewFingerprint(fingerprintData),
+      statelessPreviewFingerprint: this.generatePreviewFingerprint({
+        ...fingerprintData,
+        draftId: null,
+      }),
     };
   }
 
@@ -2075,6 +2657,9 @@ export class LoanService {
 
   async checkEligibility(borrowerId: string): Promise<LoanEligibilityResponse> {
     const reasons: string[] = [];
+
+    const defaultedLoanCount = await this.countActiveDefaultedLoans(borrowerId);
+    if (defaultedLoanCount > 0) reasons.push('DEFAULTED_LOAN');
 
     const user = await this.users
       .findOne({ id: borrowerId })
@@ -2130,9 +2715,13 @@ export class LoanService {
       else if (creditProfile.maxLoanAmount <= 0)
         reasons.push('CREDIT_SCORE_INSUFFICIENT');
     }
+    const capacity = await this.borrowingCapacity?.getBorrowingCapacity(
+      borrowerId,
+    );
     return {
       eligible: reasons.length === 0,
       reasons,
+      ...(capacity ?? {}),
     };
   }
 
@@ -2146,6 +2735,9 @@ export class LoanService {
 
     const creditProfile = await this.creditScore.getCreditProfile(borrowerId);
     if (!creditProfile.band) return [];
+    const capacity = await this.borrowingCapacity?.getBorrowingCapacity(
+      borrowerId,
+    );
 
     const fineractProducts = await this.fineract.listLoanProducts();
     return fineractProducts
@@ -2161,7 +2753,11 @@ export class LoanService {
         const effectiveMaxPrincipal = Math.min(
           p.maxPrincipal!,
           creditProfile.maxLoanAmount,
+          capacity?.availableBorrowingLimit ?? creditProfile.maxLoanAmount,
         );
+        const productMaxPrincipal = capacity?.canBorrow === false
+          ? 0
+          : effectiveMaxPrincipal;
         const configuredPrincipalStep = Number(
           p.inMultiplesOf ?? p.currency?.inMultiplesOf ?? 1,
         );
@@ -2189,8 +2785,8 @@ export class LoanService {
           borrowerMinPrincipal: p.minPrincipal!,
           borrowerMaxPrincipal: creditProfile.maxLoanAmount,
           effectiveMinPrincipal,
-          effectiveMaxPrincipal,
-          eligibleForProduct: effectiveMinPrincipal <= effectiveMaxPrincipal,
+          effectiveMaxPrincipal: productMaxPrincipal,
+          eligibleForProduct: effectiveMinPrincipal <= productMaxPrincipal,
           term: {
             default: p.numberOfRepayments,
             min: p.minNumberOfRepayments,
@@ -2226,9 +2822,21 @@ export class LoanService {
           interestFrequencyType: p.interestRateFrequencyType.value,
           amortizationType: p.amortizationType.value,
           interestType: p.interestType.value,
-          platformFee: platformFeeMetadata(p),
         };
       });
+  }
+
+  async listInvestmentProducts() {
+    const fineractProducts = await this.fineract.listLoanProducts();
+
+    return fineractProducts
+      .filter((product) => product.status === 'loanProduct.active')
+      .map((product) => ({
+        id: product.id,
+        loanIntent: purposeCategoryForLoanProduct(product.shortName),
+        name: product.name,
+        shortName: product.shortName,
+      }));
   }
 
   private async findLoanForCoreOperation(loanId: string) {
@@ -2292,7 +2900,7 @@ export class LoanService {
             fineractProvisioningAttemptAt: new Date(),
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
 
@@ -2320,27 +2928,28 @@ export class LoanService {
 
     const activeLoan = lockedLoan;
 
-    const fineractClient = await this.fineract.findClient(
-      activeLoan.borrowerId,
-    );
-    if (!fineractClient) {
-      activeLoan.fineractProvisioningStatus = 'FAILED';
-      await activeLoan.save();
-      throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND, {
-        message: 'Borrower does not have a linked Fineract Client',
-      });
-    }
+    try {
+      const fineractClient = await this.fineract.findClient(
+        activeLoan.borrowerId,
+      );
+      if (!fineractClient) {
+        activeLoan.fineractProvisioningStatus = 'FAILED';
+        await activeLoan.save();
+        throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND, {
+          message: 'Borrower does not have a linked Fineract Client',
+        });
+      }
 
-    const externalId = `p2p-loan-${String(activeLoan.id)}`;
+      const externalId = `p2p-loan-${String(activeLoan.id)}`;
 
-    let coreLoanId: string;
-    let coreLoanAccountNo: string;
+      let coreLoanId: string;
+      let coreLoanAccountNo: string;
 
     // Lookup in Fineract for crash recovery idempotency
-    const existingFineractLoan =
-      await this.fineract.findLoanByExternalId(externalId);
+      const existingFineractLoan =
+        await this.fineract.findLoanByExternalId(externalId);
 
-    if (existingFineractLoan) {
+      if (existingFineractLoan) {
       coreLoanId = String(existingFineractLoan.id);
       coreLoanAccountNo = existingFineractLoan.accountNo;
     } else {
@@ -2363,14 +2972,35 @@ export class LoanService {
         });
       }
 
-      if (
-        product.repaymentFrequencyType.code !==
-          activeLoan.productRepaymentFrequencyType ||
-        product.interestRateFrequencyType.code !==
-          activeLoan.productInterestRateFrequencyType ||
-        product.amortizationType.code !== activeLoan.productAmortizationType ||
-        product.interestType.code !== activeLoan.productInterestType
-      ) {
+      const repaymentEveryChanged =
+        product.repaymentEvery != null &&
+        activeLoan.productRepaymentEvery != null &&
+        Number(product.repaymentEvery) !== Number(activeLoan.productRepaymentEvery);
+      const repaymentCountChanged =
+        product.numberOfRepayments != null &&
+        activeLoan.expectedNumberOfRepayments != null &&
+        Number(product.numberOfRepayments) < Number(activeLoan.expectedNumberOfRepayments);
+      const acceptedRate = Number(activeLoan.acceptedInterestRatePerPeriod?.toString() ?? NaN);
+      const rateOutsideCurrentProduct =
+        Number.isFinite(acceptedRate) &&
+        ((product.minInterestRatePerPeriod != null && acceptedRate < Number(product.minInterestRatePerPeriod)) ||
+          (product.maxInterestRatePerPeriod != null && acceptedRate > Number(product.maxInterestRatePerPeriod)));
+      const termsChanged =
+        !coreTermsEquivalent(
+          product.repaymentFrequencyType.code,
+          activeLoan.productRepaymentFrequencyType,
+        ) ||
+        !coreTermsEquivalent(
+          product.interestRateFrequencyType.code,
+          activeLoan.productInterestRateFrequencyType,
+        ) ||
+        !coreTermsEquivalent(product.amortizationType.code, activeLoan.productAmortizationType) ||
+        !coreTermsEquivalent(product.interestType.code, activeLoan.productInterestType) ||
+        repaymentEveryChanged ||
+        repaymentCountChanged ||
+        rateOutsideCurrentProduct;
+
+      if (termsChanged) {
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
         throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
@@ -2419,11 +3049,20 @@ export class LoanService {
         interestRateFrequencyType: product.interestRateFrequencyType.id,
         amortizationType: product.amortizationType.id,
         interestType: product.interestType.id,
-        interestCalculationPeriodType: 1, // 1 = Same as repayment period
-        transactionProcessingStrategyId: 1, // 1 = Standard
+        interestCalculationPeriodType:
+          product.interestCalculationPeriodType?.id ?? 1,
+        transactionProcessingStrategyCode:
+          product.transactionProcessingStrategyCode ?? 'mifos-standard-strategy',
         expectedDisbursementDate,
         submittedOnDate,
         externalId,
+        charges: (() => {
+          const exactFeeCharge = this.platformFeeChargeInput(activeLoan, product);
+          return [
+            ...productChargesForSchedule(product),
+            ...(exactFeeCharge ? [exactFeeCharge] : []),
+          ];
+        })(),
         dateFormat: 'dd MMMM yyyy',
         locale: 'en',
       };
@@ -2455,32 +3094,53 @@ export class LoanService {
           message: 'Failed to provision loan in Fineract core',
         });
       }
-    }
+      }
 
-    activeLoan.fineractLoanId = coreLoanId;
-    activeLoan.fineractLoanAccountNo = coreLoanAccountNo;
-    activeLoan.fineractProvisioningStatus = 'PROVISIONED';
-    activeLoan.fineractProvisionedAt = new Date();
-    // Keep status as FUNDED or move to FINERACT_PROVISIONED based on state machine
-    // As per docs: "Possible after successful provisioning: status stays FUNDED + fineractProvisioningStatus = PROVISIONED. Use canonical docs. Do not jump to DISBURSED."
+      activeLoan.fineractLoanId = coreLoanId;
+      activeLoan.fineractLoanAccountNo = coreLoanAccountNo;
+      activeLoan.fineractProvisioningStatus = 'PROVISIONED';
+      activeLoan.fineractProvisionedAt = new Date();
+      await activeLoan.save();
 
-    await activeLoan.save();
-
-    await this.auditLogs.create([
-      {
-        action: 'FINERACT_LOAN_PROVISIONED',
-        actorUserId: 'SYSTEM',
-        result: 'SUCCESS',
-        targetId: activeLoan.id,
-        targetType: 'LOAN',
-        metadata: {
-          fineractLoanId: activeLoan.fineractLoanId,
-          accountNo: activeLoan.fineractLoanAccountNo,
+      await this.auditLogs.create([
+        {
+          action: 'FINERACT_LOAN_PROVISIONED',
+          actorUserId: 'SYSTEM',
+          result: 'SUCCESS',
+          targetId: activeLoan.id,
+          targetType: 'LOAN',
+          metadata: {
+            fineractLoanId: activeLoan.fineractLoanId,
+            accountNo: activeLoan.fineractLoanAccountNo,
+          },
         },
-      },
-    ]);
+      ]);
 
-    return activeLoan;
+      return activeLoan;
+    } catch (error: unknown) {
+      if (activeLoan.fineractProvisioningStatus === 'PROVISIONING') {
+        activeLoan.fineractProvisioningStatus = 'FAILED';
+        await activeLoan.save().catch(() => undefined);
+        await this.auditLogs
+          .create([
+            {
+              action: 'FINERACT_LOAN_PROVISIONING_FAILED',
+              actorUserId: 'SYSTEM',
+              result: 'FAILURE',
+              targetId: activeLoan.id,
+              targetType: 'LOAN',
+              metadata: {
+                errorCode:
+                  error instanceof AppException
+                    ? error.code
+                    : ErrorCode.FINERACT_UNAVAILABLE,
+              },
+            },
+          ])
+          .catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   private async findFinalFundedAgreement(loanId: string) {
@@ -2536,9 +3196,75 @@ export class LoanService {
         Math.abs(acceptedAmount - amount) < 0.005,
     );
 
+    const committedInvestments = this.investmentModel
+      ? await this.investmentModel
+          .find({
+            loanId: String(loan.id),
+            status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
+          })
+          .select('id amount fundingPath sourceSavingsAccountId')
+          .lean()
+          .exec()
+      : [];
+    const committedInvestmentAmount = this.investmentModel
+      ? committedInvestments.reduce(
+          (total, investment: any) => total + decimalToSafeNumber(investment.amount),
+          0,
+        )
+      : acceptedAmount;
+    const directInvestments = committedInvestments.filter(
+      (investment: any) => investment.fundingPath === 'DIRECT_SINGLE_INVESTOR',
+    );
+    const directSingleInvestorPath =
+      directInvestments.length === 1 &&
+      Math.abs(committedInvestmentAmount - amount) < 0.005;
+    const settlementSavingsAccountId = this.fineract.getSettlementSavingsAccountId();
+    const custodyMovements = this.financialMovementModel
+      ? await this.financialMovementModel
+          .find({
+            loanId: String(loan.id),
+            type: 'INVESTMENT_FUNDING',
+            status: 'COMPLETED',
+            toSavingsAccountId: settlementSavingsAccountId,
+          })
+          .select('amount')
+          .lean()
+          .exec()
+      : [];
+    const custodyAmount = this.financialMovementModel
+      ? custodyMovements.reduce(
+          (total, movement: any) => total + decimalToSafeNumber(movement.amount),
+          0,
+        )
+      : amount;
+    const directMovement =
+      directSingleInvestorPath && this.financialMovementModel
+        ? await this.financialMovementModel
+            .findOne({
+              loanId: String(loan.id),
+              investmentId: directInvestments[0]?.id,
+              type: 'BORROWER_DISBURSEMENT',
+              idempotencyKey: `loan-direct-payout:${String(loan.id)}`,
+              status: { $in: ['PENDING', 'PROCESSING', 'COMPLETED'] },
+            })
+            .select('amount fromSavingsAccountId toSavingsAccountId status fromUserId')
+            .lean()
+            .exec()
+        : null;
+    // The real LoanModule always registers both models. The fallback keeps
+    // lightweight legacy/unit containers compatible; live production paths
+    // therefore remain fail-closed on the persisted custody ledger.
+    const custodyBackingValid =
+      !this.investmentModel || !this.financialMovementModel
+        ? true
+        : directSingleInvestorPath
+          ? Boolean(directMovement) && Math.abs(committedInvestmentAmount - amount) < 0.005
+          : Math.abs(committedInvestmentAmount - amount) < 0.005 &&
+            Math.abs(custodyAmount - amount) < 0.005;
+
     let settlement: any = null;
     let borrowerSavings: any = null;
-    try {
+    if (!directSingleInvestorPath) try {
       settlement = await this.fineract.getSavingsAccount(
         this.fineract.getSettlementSavingsAccountId(),
       );
@@ -2580,11 +3306,49 @@ export class LoanService {
       borrowerSavings?.currencyCode ?? borrowerSavings?.currency;
     const currencyMatches =
       !settlementCurrency || !borrowerCurrency || settlementCurrency === borrowerCurrency;
-    const settlementBackingValid = Boolean(
-      active(settlement) &&
-        currencyMatches &&
-        (settlement.availableBalance ?? 0) >= amount,
+    let directSource: any = null;
+    if (directSingleInvestorPath && directMovement) {
+      try {
+        directSource = await this.fineract.getSavingsAccount(
+          directMovement.fromSavingsAccountId,
+        );
+        if (directMovement.fromUserId) {
+          const client = await this.fineract.findClient(directMovement.fromUserId);
+          if (
+            client &&
+            !(await this.fineract.verifySavingsAccountOwnership(
+              String(client.id),
+              directMovement.fromSavingsAccountId,
+            ))
+          ) {
+            directSource = null;
+          }
+        }
+      } catch {
+        directSource = null;
+      }
+    }
+    const directCurrencyMatches =
+      !directSource?.currencyCode ||
+      !borrowerCurrency ||
+      directSource.currencyCode === borrowerCurrency;
+    const directBackingValid = Boolean(
+      directMovement &&
+        borrowerSavings &&
+        String(directMovement.toSavingsAccountId) === String(borrowerSavings.id) &&
+        (directMovement.status === 'COMPLETED' ||
+          (active(directSource) &&
+            directCurrencyMatches &&
+            (directSource.availableBalance ?? 0) >= amount)),
     );
+    const settlementBackingValid = directSingleInvestorPath
+      ? directBackingValid
+      : Boolean(
+          active(settlement) &&
+            currencyMatches &&
+            custodyBackingValid &&
+            (settlement.availableBalance ?? 0) >= amount,
+        );
     const borrowerSavingsAccountExists = Boolean(
       active(borrowerSavings) && currencyMatches,
     );
@@ -2603,6 +3367,9 @@ export class LoanService {
       finalAgreementFinalized,
       borrowerSignatureExists,
       investorAcceptancesComplete,
+      committedInvestmentAmount,
+      custodyAmount,
+      custodyBackingValid,
       settlementBackingValid,
       borrowerSavingsAccountExists,
       ready,
@@ -2613,7 +3380,6 @@ export class LoanService {
     loan: any,
     guards?: Awaited<ReturnType<LoanService['disbursementGuards']>> | null,
   ): StaffLoanDisbursementSummary {
-    const guardsEvaluated = guards !== undefined;
     const displayGuards = guards ?? {
       fullyFunded: Boolean(
         loan.amount != null &&
@@ -2624,16 +3390,21 @@ export class LoanService {
       finalAgreementFinalized: false,
       borrowerSignatureExists: false,
       investorAcceptancesComplete: false,
+      committedInvestmentAmount: 0,
+      custodyAmount: 0,
+      custodyBackingValid: false,
       settlementBackingValid: false,
       borrowerSavingsAccountExists: false,
       ready: false,
     };
     const approvalStatus = loan.disbursementApprovalStatus ?? null;
     const status = loan.disbursementStatus ?? (loan.status === 'FUNDED' ? 'PENDING' : null);
+    const operationalStatus = this.operationalDisbursementStatus(loan, status);
     return {
       decisionMode: loan.disbursementDecisionMode ?? null,
       approvalStatus,
       status,
+      operationalStatus,
       amount: this.toReviewNumber(loan.amount) ?? 0,
       thresholdSnapshot: this.toReviewNumber(loan.disbursementThresholdSnapshot),
       policyVersion: loan.disbursementPolicyVersion ?? null,
@@ -2649,13 +3420,8 @@ export class LoanService {
       orchestrationAttemptAt: loan.fundedOrchestrationAttemptAt ?? null,
       orchestrationRetryCount: loan.fundedOrchestrationRetryCount ?? 0,
       orchestrationFailureCode: loan.fundedOrchestrationFailureCode ?? null,
-      canApprove: Boolean(
-        (guardsEvaluated ? displayGuards.ready : true) &&
-          loan.status === 'FUNDED' &&
-          (loan.disbursementDecisionMode === 'MANUAL' ||
-            loan.disbursementDecisionMode == null) &&
-          (approvalStatus === 'PENDING' || approvalStatus == null),
-      ),
+      // Retained for old clients, never exposed as an active action.
+      canApprove: false,
       canRetry: Boolean(
         loan.status === 'FUNDED' &&
           ['FAILED', 'RECONCILIATION_REQUIRED'].includes(status),
@@ -2664,18 +3430,35 @@ export class LoanService {
     };
   }
 
-  private async getDisbursementPolicy() {
-    if (this.systemSettings && typeof (this.systemSettings as any).getDisbursementPolicy === 'function') {
-      return this.systemSettings.getDisbursementPolicy();
+  private operationalDisbursementStatus(
+    loan: any,
+    disbursementStatus: string | null,
+  ) {
+    if (loan.status === 'ACTIVE') return 'ACTIVE';
+    if (loan.status === 'FUNDING') return 'FUNDING';
+    if (disbursementStatus === 'FAILED') return 'DISBURSEMENT_FAILED';
+    if (disbursementStatus === 'RECONCILIATION_REQUIRED') {
+      return 'RECONCILIATION_REQUIRED';
     }
-    return {
-      autoDisbursementEnabled: true,
-      autoDisbursementThreshold: DEFAULT_AUTO_DISBURSEMENT_THRESHOLD,
-      policyVersion: 'disbursement-default-v1',
-    };
+    if (
+      disbursementStatus === 'PROCESSING' ||
+      loan.fineractProvisioningStatus === 'PROVISIONING' ||
+      loan.fineractDisbursementStatus === 'DISBURSING' ||
+      ['DISBURSING', 'AUTOMATIC_DISBURSEMENT'].includes(loan.fundedOrchestrationStep)
+    ) {
+      return 'DISBURSING';
+    }
+    if (
+      loan.status === 'FUNDED' &&
+      ['FINAL_AGREEMENT', 'FINALIZING_AGREEMENT'].includes(loan.fundedOrchestrationStep)
+    ) {
+      return 'FINALIZING_AGREEMENT';
+    }
+    return loan.status === 'FUNDED' ? 'FUNDED' : loan.status;
   }
 
   private async assertDisbursementReady(loan: Loan) {
+    await this.assertNoDefaultedLoan(loan.borrowerId);
     const guards = await this.disbursementGuards(loan);
     if (!guards.ready) {
       throw new AppException(ErrorCode.LOAN_NOT_READY_FOR_DISBURSEMENT, {
@@ -2685,27 +3468,43 @@ export class LoanService {
     return guards;
   }
 
-  /** Evaluates the operational policy exactly once after the final agreement exists. */
+  private async assertNoDefaultedLoan(borrowerId: string) {
+    const count = await this.countActiveDefaultedLoans(borrowerId);
+    if (count > 0) {
+      throw new AppException(ErrorCode.ELIGIBILITY_CHANGED, {
+        message: 'Bạn đang có khoản vay chuyển sang trạng thái thu hồi nợ và chưa thể vay mới.',
+        details: { reasons: ['DEFAULTED_LOAN'] },
+      });
+    }
+  }
+
+  private async countActiveDefaultedLoans(borrowerId: string): Promise<number> {
+    const model = this.loans as any;
+    if (typeof model.countDocuments !== 'function') return 0;
+    const query = model.countDocuments({
+      borrowerId,
+      repaymentStatus: 'DEFAULTED',
+      status: { $in: ['ACTIVE', 'OVERDUE'] },
+    });
+    const result = typeof query?.exec === 'function' ? await query.exec() : await query;
+    return Number.isFinite(Number(result)) ? Number(result) : 0;
+  }
+
+  /** Starts automatic disbursement once every funded-loan guard passes. */
   async evaluateDisbursementPolicy(loanId: string, actorUserId = 'SYSTEM') {
     let loan = await this.findLoanForCoreOperation(loanId);
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     if (loan.status === 'ACTIVE' && loan.disbursementStatus === 'COMPLETED') return loan;
     if (loan.status !== 'FUNDED') throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
-    if (loan.disbursementDecisionMode && loan.disbursementApprovalStatus) {
-      return loan;
-    }
-
     const agreement = await this.findFinalFundedAgreement(String(loan.id));
     const guards = await this.disbursementGuards(loan, agreement);
     if (!guards.ready) return loan;
-
-    const policy = await this.getDisbursementPolicy();
-    const amount = decimalToSafeNumber(loan.amount);
-    const auto = shouldAutoDisburse(
-      amount,
-      policy.autoDisbursementThreshold,
-      policy.autoDisbursementEnabled,
-    );
+    // A failed/reconcilable attempt is retryable by the automatic recovery
+    // pass. Only an in-flight attempt must be left alone to avoid concurrent
+    // provisioning/disbursement against the core banking system.
+    if (loan.disbursementStatus === 'PROCESSING') {
+      return loan;
+    }
     const now = new Date();
     const update = await this.loans
       .findOneAndUpdate(
@@ -2715,25 +3514,25 @@ export class LoanService {
           $or: [
             { disbursementDecisionMode: null },
             { disbursementDecisionMode: { $exists: false } },
+            { disbursementApprovalStatus: { $in: ['PENDING', 'MANUALLY_APPROVED'] } },
+            { disbursementStatus: null },
           ],
         },
         {
           $set: {
-            disbursementDecisionMode: auto ? 'AUTO' : 'MANUAL',
-            disbursementApprovalStatus: auto ? 'AUTO_APPROVED' : 'PENDING',
+            disbursementDecisionMode: 'AUTO',
+            disbursementApprovalStatus: 'AUTO_APPROVED',
             disbursementStatus: 'PENDING',
-            disbursementThresholdSnapshot: toDecimal128(
-              policy.autoDisbursementThreshold,
-            ),
-            disbursementPolicyVersion: policy.policyVersion,
+            disbursementThresholdSnapshot: null,
+            disbursementPolicyVersion: AUTOMATIC_DISBURSEMENT_POLICY_VERSION,
             disbursementDecisionEvaluatedAt: now,
-            disbursementAutoApprovedAt: auto ? now : null,
-            disbursementApprovedBy: auto ? 'SYSTEM' : null,
-            disbursementApprovedAt: auto ? now : null,
+            disbursementAutoApprovedAt: now,
+            disbursementApprovedBy: 'SYSTEM',
+            disbursementApprovedAt: now,
             disbursementFailureCode: null,
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!update) {
@@ -2741,92 +3540,31 @@ export class LoanService {
     }
     loan = update;
     await this.auditLogs.create({
-      action: auto ? 'DISBURSEMENT_AUTO_APPROVED' : 'DISBURSEMENT_MANUAL_PENDING',
+      action: 'DISBURSEMENT_AUTOMATIC_STARTED',
       actorUserId,
       result: 'SUCCESS',
       targetId: String(loan.id),
       targetType: 'LOAN',
       metadata: {
-        amount,
-        thresholdSnapshot: policy.autoDisbursementThreshold,
-        decisionMode: auto ? 'AUTO' : 'MANUAL',
-        policyVersion: policy.policyVersion,
+        amount: decimalToSafeNumber(loan.amount),
+        policyVersion: AUTOMATIC_DISBURSEMENT_POLICY_VERSION,
       },
     });
-    return auto ? this.executeDisbursement(String(loan.id), 'SYSTEM') : loan;
+    return this.executeDisbursement(String(loan.id), 'SYSTEM');
   }
 
   async approveDisbursement(loanId: string, staffUserId: string) {
-    let current = await this.findLoanForCoreOperation(loanId);
-    if (!current) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-    if (current.status === 'ACTIVE' && current.disbursementStatus === 'COMPLETED') return current;
-    if (!current.disbursementDecisionMode) {
-      await this.evaluateDisbursementPolicy(loanId, 'SYSTEM');
-      current = await this.findLoanForCoreOperation(loanId);
-      if (!current) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-      if (!current.disbursementDecisionMode) {
-        await this.assertDisbursementReady(current);
-      }
-    }
-    if (current.disbursementDecisionMode === 'AUTO') {
-      return current;
-    }
-    if (current.disbursementApprovalStatus === 'MANUALLY_APPROVED') {
-      return this.executeDisbursement(loanId, staffUserId);
-    }
-    if (current.disbursementApprovalStatus !== 'PENDING') {
-      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
-        message: 'Disbursement is not waiting for manual approval',
-      });
-    }
-    await this.assertDisbursementReady(current);
-    const approvedAt = new Date();
-    const approved = await this.loans
-      .findOneAndUpdate(
-        {
-          id: loanId,
-          status: 'FUNDED',
-          disbursementDecisionMode: 'MANUAL',
-          disbursementApprovalStatus: 'PENDING',
-        },
-        {
-          $set: {
-            disbursementApprovalStatus: 'MANUALLY_APPROVED',
-            disbursementApprovedBy: staffUserId,
-            disbursementApprovedAt: approvedAt,
-            disbursementFailureCode: null,
-          },
-        },
-        { new: true },
-      )
-      .exec();
-    if (!approved) {
-      const raced = await this.findLoanForCoreOperation(loanId);
-      if (raced?.disbursementApprovalStatus === 'MANUALLY_APPROVED') {
-        return this.executeDisbursement(loanId, staffUserId);
-      }
-      throw new AppException(ErrorCode.LOAN_REVIEW_CONFLICT);
-    }
-    await this.auditLogs.create({
-      action: 'DISBURSEMENT_MANUALLY_APPROVED',
-      actorUserId: staffUserId,
-      result: 'SUCCESS',
-      targetId: loanId,
-      targetType: 'LOAN',
-      metadata: { decisionMode: 'MANUAL' },
+    void loanId;
+    void staffUserId;
+    throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+      message: 'Manual disbursement approval has been retired; use automatic orchestration or retry.',
     });
-    return this.executeDisbursement(loanId, staffUserId);
   }
 
   async retryDisbursement(loanId: string, staffUserId: string) {
     const loan = await this.findLoanForCoreOperation(loanId);
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     if (loan.status === 'ACTIVE' && loan.disbursementStatus === 'COMPLETED') return loan;
-    if (!['AUTO_APPROVED', 'MANUALLY_APPROVED'].includes(loan.disbursementApprovalStatus ?? '')) {
-      throw new AppException(ErrorCode.LOAN_NOT_READY_FOR_DISBURSEMENT, {
-        message: 'Disbursement approval is required before retrying',
-      });
-    }
     if (!['FAILED', 'RECONCILIATION_REQUIRED'].includes(loan.disbursementStatus ?? '')) {
       throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
         message: 'Only a failed or reconcilable disbursement can be retried',
@@ -2846,20 +3584,12 @@ export class LoanService {
     const current = await this.findLoanForCoreOperation(loanId);
     if (!current) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     if (current.status === 'ACTIVE' && current.disbursementStatus === 'COMPLETED') return current;
-    if (!['AUTO_APPROVED', 'MANUALLY_APPROVED'].includes(current.disbursementApprovalStatus ?? '')) {
-      throw new AppException(ErrorCode.LOAN_NOT_READY_FOR_DISBURSEMENT, {
-        message: 'Disbursement approval is required before execution',
-      });
-    }
     const staleThreshold = new Date(Date.now() - 60_000);
     const claimed = await this.loans
       .findOneAndUpdate(
         {
           id: loanId,
           status: 'FUNDED',
-          disbursementApprovalStatus: {
-            $in: ['AUTO_APPROVED', 'MANUALLY_APPROVED'],
-          },
           $or: [
             { disbursementStatus: null },
             { disbursementStatus: 'PENDING' },
@@ -2873,13 +3603,20 @@ export class LoanService {
         },
         {
           $set: {
+            disbursementDecisionMode: 'AUTO',
+            disbursementApprovalStatus: 'AUTO_APPROVED',
+            disbursementThresholdSnapshot: null,
+            disbursementPolicyVersion: AUTOMATIC_DISBURSEMENT_POLICY_VERSION,
+            disbursementApprovedBy: 'SYSTEM',
+            disbursementApprovedAt: new Date(),
+            disbursementAutoApprovedAt: new Date(),
             disbursementStatus: 'PROCESSING',
             disbursementStartedAt: current.disbursementStartedAt ?? new Date(),
             disbursementLastAttemptAt: new Date(),
             disbursementFailureCode: null,
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!claimed) {
@@ -2910,7 +3647,7 @@ export class LoanService {
               disbursementFailureCode: null,
             },
           },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
       await this.auditLogs.create({
@@ -2949,7 +3686,7 @@ export class LoanService {
               disbursementLastAttemptAt: new Date(),
             },
           },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
       await this.auditLogs.create({
@@ -2968,8 +3705,29 @@ export class LoanService {
     const loan = await this.findLoanForCoreOperation(loanId);
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
+    await this.assertNoDefaultedLoan(loan.borrowerId);
+
     if (loan.status !== 'FUNDED') {
       throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
+    }
+    if (this.overdueServicing && !loan.overduePolicySnapshot) {
+      const config = await this.overdueServicing.configurationForLoan(loan);
+      await this.loans.updateOne(
+        {
+          id: loan.id,
+          $or: [
+            { overduePolicySnapshot: null },
+            { overduePolicySnapshot: { $exists: false } },
+          ],
+        },
+        { $set: {
+          overduePolicySnapshot: config,
+          penaltyRuleVersion: config.tierRuleVersion,
+          legalPolicyVersion: config.legalPolicyVersion,
+          creditPenaltyRuleVersion: config.tierRuleVersion,
+          overdueAccrualEffectiveAt: new Date(),
+        } },
+      ).exec();
     }
     if (loan.fundedAmount.toString() !== loan.amount.toString()) {
       throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
@@ -3023,7 +3781,7 @@ export class LoanService {
               fineractDisbursementAttemptAt: new Date(),
             },
           },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
 
@@ -3171,6 +3929,7 @@ export class LoanService {
           (transaction) => transaction.externalId === disbursementExternalId,
         );
         if (!alreadyRecorded) {
+          await this.assertNoDefaultedLoan(activeLoan.borrowerId);
           await this.fineract.disburseLoan(activeLoan.fineractLoanId!, {
             transactionAmount: Number(activeLoan.amount.toString()),
             actualDisbursementDate: nowStr,
@@ -3270,6 +4029,11 @@ export class LoanService {
         ),
       );
     }
+    activeLoan.originalTermSnapshot = captureOriginalTermSnapshot(
+      activeLoan.originalTermSnapshot,
+      activeLoan.actualDisbursementDate,
+      finalCoreLoan,
+    );
     activeLoan.outstandingPrincipal = toDecimal128(
       finalCoreLoan.summary.principalOutstanding,
     );
@@ -3307,7 +4071,10 @@ export class LoanService {
 
     activeLoan.fineractPayoutStatus = 'COMPLETED';
     activeLoan.status = 'ACTIVE';
+    activeLoan.activatedAt =
+      activeLoan.actualDisbursementDate ?? new Date();
     await activeLoan.save();
+    await this.borrowingCapacity?.releaseApplication(String(activeLoan.id));
     await this.activateLoanInvestments(activeLoan.id);
 
     await this.auditLogs.create([
@@ -3345,9 +4112,16 @@ export class LoanService {
       return loan;
     }
 
-    // Policy evaluation is the only entry point from final funding. It will
-    // execute automatically only below the configured threshold; a manual
-    // decision remains pending for the staff command endpoint.
+    // Persist the funding-complete milestone once the final agreement exists;
+    // retries keep the original timestamp instead of resetting the journey.
+    if (!loan.fundedAt) {
+      loan.fundedAt = new Date();
+      await loan.save();
+    }
+
+    // Final funding is the only business trigger. Once the agreement and
+    // guards are ready, the orchestration starts automatically for every
+    // amount; staff commands are limited to technical retry/reconciliation.
     return this.evaluateDisbursementPolicy(String(loan.id), actorUserId);
   }
 
@@ -3363,6 +4137,13 @@ export class LoanService {
         $or: [
           { disbursementDecisionMode: null },
           { disbursementDecisionMode: { $exists: false } },
+          {
+            disbursementDecisionMode: 'AUTO',
+            disbursementApprovalStatus: 'AUTO_APPROVED',
+            disbursementStatus: {
+              $in: ['FAILED', 'RECONCILIATION_REQUIRED'],
+            },
+          },
         ],
       })
       .select('id')
@@ -3406,24 +4187,39 @@ export class LoanService {
       throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_ACTIVE);
     }
 
-    const movementKey = `loan-payout:${loan.id}`;
-    await this.financialMovements.createPending({
-      amount: decimalToSafeNumber(loan.amount),
-      currency: loan.currency ?? 'VND',
-      fromSavingsAccountId: this.fineract.getSettlementSavingsAccountId(),
-      fromUserId: null,
-      idempotencyKey: movementKey,
-      loanId: loan.id,
-      toSavingsAccountId: target.id,
-      toUserId: loan.borrowerId,
-      type: 'BORROWER_DISBURSEMENT',
-    });
-    const transfer = await this.financialMovements.execute(movementKey);
-    if (!transfer.completed) {
-      throw new AppException(
-        ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
-      );
+    const directMovementKey = `loan-direct-payout:${loan.id}`;
+    const directMovement = this.financialMovementModel
+      ? await this.financialMovementModel
+          .findOne({
+            loanId: String(loan.id),
+            type: 'BORROWER_DISBURSEMENT',
+            idempotencyKey: directMovementKey,
+          })
+          .lean()
+          .exec()
+      : null;
+    if (directMovement) {
+      if (loan.platformFeePolicyVersion != null) {
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+          { message: 'A V2 fee loan was funded through the legacy direct path' },
+        );
+      }
+      const transfer = await this.financialMovements.execute(directMovementKey);
+      if (!transfer.completed) {
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
+      return;
     }
+
+    if (!this.platformFeeSettlement) {
+      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
+        message: 'Platform fee settlement service is unavailable',
+      });
+    }
+    await this.platformFeeSettlement.settle(loan, target.id);
   }
 
   async listMine(
@@ -3462,6 +4258,31 @@ export class LoanService {
         hasNextPage: page < totalPages,
         hasPreviousPage: page > 1 && totalPages > 0,
       },
+    };
+  }
+
+  async recoverApplication(
+    borrowerId: string,
+    previewFingerprint: string,
+  ) {
+    const loan = await this.loans
+      .findOne({
+        borrowerId,
+        draftCreationFingerprint: previewFingerprint,
+        status: { $in: LOAN_ACTIVE_APPLICATION_STATUSES },
+      })
+      .sort({ createdAt: -1, _id: -1 })
+      .select('id status applicationSignatureStatus currentApplicationContractId')
+      .lean()
+      .exec();
+
+    if (!loan) return null;
+
+    return {
+      applicationSignatureStatus: loan.applicationSignatureStatus ?? 'PENDING',
+      currentApplicationContractId: loan.currentApplicationContractId ?? null,
+      id: loan.id,
+      status: loan.status,
     };
   }
 
@@ -3580,6 +4401,142 @@ export class LoanService {
     return 'BLOCKCHAIN_WRITE_FAILED';
   }
 
+  /**
+   * Commits the application lifecycle transition only after the contract
+   * signature projection has been written in the same Mongo session.
+   *
+   * The PENDING_SIGNATURE -> SUBMITTED update is intentionally conditional so
+   * duplicate sign requests are safe and only the winner owns the submission
+   * side effects that run after commit.
+   */
+  async commitApplicationSubmissionAfterSignature(
+    borrowerId: string,
+    loanId: string,
+    contract: Pick<Contract, 'id' | 'version' | 'documentHash'>,
+    session?: TransactionClient,
+  ): Promise<{ loan: Loan; transitioned: boolean }> {
+    const candidateQuery: any = this.loans.findOne({ id: loanId, borrowerId });
+    if (session && typeof candidateQuery.session === 'function') {
+      candidateQuery.session(session);
+    }
+    const candidate =
+      typeof candidateQuery?.exec === 'function'
+        ? await candidateQuery.exec()
+        : candidateQuery;
+    if (!candidate) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (
+      this.borrowingCapacity &&
+      ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(candidate.status)
+    ) {
+      await this.borrowingCapacity.reserveApplication(
+        borrowerId,
+        loanId,
+        Number(candidate.amount?.toString?.() ?? candidate.amount),
+        { session },
+      );
+    }
+
+    const submittedAt = new Date();
+    const options = {
+      returnDocument: 'after' as const,
+      ...(session ? { session } : {}),
+    };
+    const transitionedQuery: any = this.loans.findOneAndUpdate(
+      {
+        id: loanId,
+        borrowerId,
+        status: { $in: ['DRAFT', 'PENDING_SIGNATURE'] },
+        applicationSignatureStatus: 'SIGNED',
+        currentApplicationContractId: contract.id,
+        currentApplicationContractVersion: contract.version,
+        signedApplicationContractHash: contract.documentHash,
+      },
+      {
+        $set: {
+          status: 'SUBMITTED',
+          submittedAt,
+          termsSnapshottedAt: submittedAt,
+        },
+      },
+      options,
+    );
+    const transitioned =
+      typeof transitionedQuery?.exec === 'function'
+        ? await transitionedQuery.exec()
+        : transitionedQuery;
+    if (transitioned) return { loan: transitioned, transitioned: true };
+
+    const existingQuery: any = this.loans.findOne({
+      id: loanId,
+      borrowerId,
+    });
+    if (session && typeof existingQuery?.session === 'function') {
+      existingQuery.session(session);
+    }
+    const existing =
+      typeof existingQuery?.exec === 'function'
+        ? await existingQuery.exec()
+        : existingQuery;
+    if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (
+      existing.status === 'SUBMITTED' &&
+      existing.applicationSignatureStatus === 'SIGNED' &&
+      existing.currentApplicationContractId === contract.id &&
+      existing.currentApplicationContractVersion === contract.version &&
+      existing.signedApplicationContractHash === contract.documentHash
+    ) {
+      return { loan: existing, transitioned: false };
+    }
+    throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+  }
+
+  /**
+   * Runs submission side effects only after the signature transaction has
+   * committed. Blockchain/audit/scoring failures must not roll back a valid
+   * signature or turn the API into a second submission command.
+   */
+  async finalizeApplicationSubmissionAfterSignature(
+    loanId: string,
+    borrowerId: string,
+    transitioned: boolean,
+  ) {
+    const loan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (transitioned) {
+      await this.auditLogs.create({
+        action: 'LOAN_SUBMITTED',
+        actorUserId: borrowerId,
+        result: 'SUCCESS',
+        targetId: loan.id,
+        targetType: 'LOAN',
+        metadata: {
+          amount: Number(loan.amount.toString()),
+          currency: loan.currency,
+          termMonths: loan.termMonths,
+          loanProductId: loan.loanProductId,
+          submittedAt: loan.submittedAt,
+          source: 'APPLICATION_CONTRACT_SIGNED',
+        },
+      });
+      await this.recordLoanApplicationEvidence(loan);
+    }
+
+    if (
+      loan.status === 'SUBMITTED' &&
+      loan.applicationSignatureStatus === 'SIGNED' &&
+      loan.aiScoringStatus !== 'RUNNING' &&
+      loan.aiScoringStatus !== 'COMPLETED'
+    ) {
+      void this.executeAiScoring(String(loan._id ?? loan.id)).catch((error) => {
+        this.logger.error(
+          `Background AI scoring failed after application signature for loan ${loan.id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
+    }
+    return loan;
+  }
+
   private async recordLoanApplicationEvidence(loan: any) {
     if (!this.blockchain || loan?.blockchainStatus === 'CONFIRMED') return loan;
     const input = this.buildLoanApplicationEvidenceInput(loan);
@@ -3590,7 +4547,7 @@ export class LoanService {
         const query: any = this.loans.findOneAndUpdate(
           { id: input.loanId, borrowerId: loan.borrowerId },
           { $set: update },
-          { new: true },
+          { returnDocument: 'after' },
         );
         return typeof query?.exec === 'function' ? await query.exec() : query;
       } catch (error) {
@@ -3691,8 +4648,57 @@ export class LoanService {
       // temporary Fineract product-list outage must not hide loan details.
     }
 
+    let repaymentEvidence = deriveLoanCompletionType(null);
+    // Re-read the private provider ID; never expose it in the borrower response.
+    const evidenceLoan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
+    if (evidenceLoan?.fineractLoanId) {
+      try {
+        const [core, payments, transactions] = await Promise.all([
+          this.fineract.getLoan(evidenceLoan.fineractLoanId),
+          this.payments.find({ loanId, type: 'REPAYMENT', status: 'COMPLETED' }).lean().exec(),
+          this.fineract.listLoanTransactions(evidenceLoan.fineractLoanId),
+        ]);
+        const projection = this.overdueServicing && core
+          ? await this.overdueServicing.project(evidenceLoan, core).catch(() => null) : null;
+        repaymentEvidence = deriveLoanCompletionType(core ? { ...core, transactions } : null, payments, projection?.installments);
+      } catch (error) {
+        this.logger.warn(`Repayment history unavailable for ${loanId}`);
+      }
+    }
     const publicLoan = typeof loan.toJSON === 'function' ? loan.toJSON() : loan;
     const borrowerLoan = { ...publicLoan };
+    const storedDefaultSnapshot = publicLoan.defaultDebtSnapshot as
+      | (DefaultDebtSnapshot & Record<string, unknown>)
+      | null
+      | undefined;
+    const defaultSnapshot = storedDefaultSnapshot
+      ? {
+        obligation: overdueObligationSemantics({
+          normalInterest: safeMoney(storedDefaultSnapshot.interestOutstanding ?? storedDefaultSnapshot.normalInterestOutstanding),
+          // Historical default snapshots do not identify the overdue principal subset.
+          overduePrincipal: null,
+          unpaidDueInterest: safeMoney(storedDefaultSnapshot.interestOutstanding ?? storedDefaultSnapshot.normalInterestOutstanding),
+          overdueChargeTotal: safeMoney(storedDefaultSnapshot.accumulatedPenaltyUntilDefault ??
+            safeMoney(storedDefaultSnapshot.overdueInterestOutstanding) + safeMoney(storedDefaultSnapshot.penaltyOutstanding)),
+        }),
+        defaultedAt: storedDefaultSnapshot.defaultedAt ?? publicLoan.defaultedAt ?? null,
+        dpdAtDefault: Number(storedDefaultSnapshot.dpdAtDefault ?? 0) || null,
+        principalOutstanding: safeMoney(storedDefaultSnapshot.principalOutstanding),
+        interestOutstanding: safeMoney(
+          storedDefaultSnapshot.interestOutstanding ?? storedDefaultSnapshot.normalInterestOutstanding,
+        ),
+        penaltyOutstanding: safeMoney(
+          storedDefaultSnapshot.accumulatedPenaltyUntilDefault ??
+          safeMoney(storedDefaultSnapshot.overdueInterestOutstanding) + safeMoney(storedDefaultSnapshot.penaltyOutstanding),
+        ),
+        feeOutstanding: safeMoney(
+          storedDefaultSnapshot.feeOutstanding ?? storedDefaultSnapshot.unpaidFees,
+        ),
+        totalOutstanding: safeMoney(
+          storedDefaultSnapshot.totalOutstanding ?? storedDefaultSnapshot.totalDebtAtDefault,
+        ),
+      }
+      : null;
     // Keep internal policy/debug fields out of the borrower contract. The
     // normalized objects below contain only borrower-safe explanations.
     delete borrowerLoan.decisionReasons;
@@ -3704,6 +4710,11 @@ export class LoanService {
     delete borrowerLoan.decisionMode;
     delete borrowerLoan.decisionOutcome;
     delete borrowerLoan.requiresHumanDecision;
+    delete borrowerLoan.overduePolicySnapshot;
+    delete borrowerLoan.overdueAccrualEffectiveAt;
+    delete borrowerLoan.penaltyRuleVersion;
+    delete borrowerLoan.legalPolicyVersion;
+    delete borrowerLoan.creditPenaltyRuleVersion;
     delete borrowerLoan.aiRiskScore;
     delete borrowerLoan.aiProbabilityOfDefault;
     delete borrowerLoan.aiRiskLevel;
@@ -3712,6 +4723,10 @@ export class LoanService {
     delete borrowerLoan.aiScoredAt;
     delete borrowerLoan.aiScoringStatus;
     delete borrowerLoan.aiScoringFailureCode;
+    delete borrowerLoan.aiScoringFailureCategory;
+    delete borrowerLoan.aiScoringAttemptCount;
+    delete borrowerLoan.aiScoringLastAttemptAt;
+    delete borrowerLoan.aiScoringNextRetryAt;
     delete borrowerLoan.aiScoringMissingInputs;
     delete borrowerLoan.aiPredictedStatus;
     delete borrowerLoan.rejectionReason;
@@ -3732,12 +4747,36 @@ export class LoanService {
               : scoringStatus === 'RETRY_REQUIRED' || scoringStatus === 'FAILED'
                 ? 'Không thể đánh giá tự động cho khoản vay này.'
                 : null;
+    const firstRepaymentDate =
+      (publicLoan.acceptedRepaymentPreview as any)?.installments?.[0]?.dueDate ??
+      null;
+    const journey = {
+      submittedAt: publicLoan.submittedAt ?? publicLoan.createdAt ?? null,
+      assessedAt: publicLoan.aiScoredAt ?? publicLoan.decisionEvaluatedAt ?? null,
+      fundingStartedAt: publicLoan.fundingStartedAt ?? publicLoan.approvedAt ?? null,
+      fundedAt: publicLoan.fundedAt ?? fundedContract?.signedAt ?? null,
+      disbursedAt:
+        publicLoan.disbursedAt ??
+        publicLoan.actualDisbursementDate ??
+        publicLoan.expectedDisbursementDate ??
+        null,
+      activatedAt:
+        publicLoan.activatedAt ??
+        publicLoan.actualDisbursementDate ??
+        publicLoan.disbursedAt ??
+        null,
+      repaymentDate: firstRepaymentDate,
+      settledAt: publicLoan.settledAt ?? null,
+    };
     return {
       ...borrowerLoan,
+      ...repaymentEvidence,
+      defaultSnapshot,
       fundedContractId: fundedContract?.id ?? null,
       fundedContractStatus: fundedContract?.status ?? null,
       fundedContractSignedAt: fundedContract?.signedAt ?? null,
       loanProductName,
+      journey,
       aiAssessment: {
         status: scoringStatus,
         probabilityOfDefault: this.toReviewNumber(
@@ -3772,14 +4811,646 @@ export class LoanService {
 
     try {
       const coreLoan = await this.fineract.getLoan(loan.fineractLoanId);
-      if (coreLoan && coreLoan.timeline) {
-        return coreLoan;
+      if (!coreLoan?.repaymentSchedule?.periods?.length) {
+        throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE);
       }
-      return coreLoan;
+      const schedule = this.normalizeOfficialRepaymentSchedule(loan, coreLoan);
+      if (!this.overdueServicing) return schedule;
+      const overdue = await this.overdueServicing.project(loan, coreLoan);
+      const byInstallment = new Map(
+        overdue.installments.map((item) => [item.installmentNumber, item]),
+      );
+      const installments = schedule.installments.map((installment) => {
+        const item = byInstallment.get(installment.installmentNumber);
+        const providerManaged = item?.overdueChargeCollectionStatus === 'PROVIDER_MANAGED';
+        // The overdue ledger is keyed by installmentNumber and is the
+        // canonical identity for locally accrued charges. A provider can
+        // expose a boundary charge on the following period; never copy that
+        // provider component into a future installment unless the provider
+        // explicitly manages the charge for that period.
+        const canonicalPenalty = providerManaged
+          ? installment.penaltyDue
+          : Math.max(0, Number(item?.remainingOverdueCharges ?? 0));
+        const baseTotal = installment.principalDue + installment.interestDue + installment.feesDue;
+        const canonicalTotal = baseTotal + canonicalPenalty;
+        const totalPaid = installment.principalPaid + installment.interestPaid + installment.feesPaid;
+        const remainingTotal = Math.max(0, canonicalTotal - totalPaid);
+        return {
+          ...installment,
+          obligation: overdueObligationSemantics({
+            normalInterest: installment.interestRemaining,
+            overduePrincipal: item?.overdueDays ? installment.principalRemaining : 0,
+            unpaidDueInterest: item?.overdueDays ? installment.interestRemaining : 0,
+            overdueChargeTotal: providerManaged ? Math.max(0, canonicalPenalty - installment.penaltyPaid) : canonicalPenalty,
+            evidence: item,
+          }),
+          penaltyDue: canonicalPenalty,
+          penaltyPaid: providerManaged ? installment.penaltyPaid : 0,
+          penaltyRemaining: providerManaged
+            ? Math.max(0, canonicalPenalty - installment.penaltyPaid)
+            : canonicalPenalty,
+          total: canonicalTotal,
+          totalPaid,
+          remainingTotal,
+          status: remainingTotal === 0
+            ? 'PAID'
+            : installment.dueDate && new Date(installment.dueDate) < new Date()
+              ? 'OVERDUE'
+              : 'PENDING',
+          overdueDays: item?.overdueDays ?? 0,
+          overduePrincipalInterest: item?.overduePrincipalInterest ?? 0,
+          lateInterestOnUnpaidInterest: item?.lateInterestOnUnpaidInterest ?? 0,
+          remainingOverdueCharges: item?.remainingOverdueCharges ?? 0,
+          unpostedOverdueCharges: item?.unpostedOverdueCharges ?? 0,
+          overdueTier: item?.tier?.resultingStatus ?? null,
+          overdueChargeCollectionStatus: item?.overdueChargeCollectionStatus ?? 'NONE',
+        };
+      });
+      const totalPrincipal = installments.reduce((sum, item) => sum + item.principalDue, 0);
+      const totalInterest = installments.reduce((sum, item) => sum + item.interestDue, 0);
+      const totalFees = installments.reduce((sum, item) => sum + item.feesDue, 0);
+      const totalPenalties = installments.reduce((sum, item) => sum + item.penaltyDue, 0);
+      const totalRepayment = installments.reduce((sum, item) => sum + item.total, 0);
+      const totalPaid = installments.reduce((sum, item) => sum + item.totalPaid, 0);
+      const remainingPrincipal = installments.reduce((sum, item) => sum + item.principalRemaining, 0);
+      const remainingInterest = installments.reduce((sum, item) => sum + item.interestRemaining, 0);
+      const remainingFees = installments.reduce((sum, item) => sum + item.feesRemaining, 0);
+      const remainingPenalties = installments.reduce((sum, item) => sum + item.penaltyRemaining, 0);
+      const remainingTotal = installments.reduce((sum, item) => sum + item.remainingTotal, 0);
+      const obligation = overdueObligationSemantics({
+        normalInterest: remainingInterest,
+        overduePrincipal: installments.reduce((sum, item) => sum + (item.obligation.overduePrincipal ?? 0), 0),
+        unpaidDueInterest: installments.reduce((sum, item) => sum + item.obligation.unpaidDueInterest, 0),
+        overdueChargeTotal: remainingPenalties,
+        evidence: installments.every(item => item.obligation.overdueComponentStatus === 'CLASSIFIED') ? {
+          overduePrincipalInterest: installments.reduce((sum, item) => sum + (item.obligation.overduePrincipalInterest ?? 0), 0),
+          lateInterestOnUnpaidInterest: installments.reduce((sum, item) => sum + (item.obligation.lateInterestOnUnpaidInterest ?? 0), 0),
+        } : undefined,
+      });
+      return {
+        ...schedule,
+        obligation,
+        totalPrincipal,
+        totalInterest,
+        totalFees,
+        totalPenalties,
+        totalRepayment,
+        totalPaid,
+        paymentProgressPercent: totalRepayment > 0
+          ? Math.min(100, Math.max(0, Math.round((totalPaid / totalRepayment) * 100)))
+          : 0,
+        remainingPrincipal,
+        remainingInterest,
+        remainingFees,
+        remainingPenalties,
+        remainingTotal,
+        installments,
+        nextInstallment: schedule.nextInstallment
+          ? installments.find((item) => item.installmentNumber === schedule.nextInstallment?.installmentNumber) ?? null
+          : null,
+        repaymentStatus: overdue.repaymentStatus,
+        overdueType: overdue.overdueType,
+        overdueDays: overdue.overdueDays,
+        actualOutstandingPrincipal: overdue.actualPrincipalOutstanding,
+        overdueBreakdown: {
+          obligation,
+          overduePrincipalOutstanding: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((total, item) => total + item.principalRemaining, 0),
+          overdueInstallmentInterestOutstanding: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((total, item) => total + item.interestRemaining, 0),
+          overduePrincipalInterest: overdue.installments
+            .reduce((total, item) => total + item.overduePrincipalInterest, 0),
+          lateInterestOnUnpaidInterest: overdue.installments
+            .reduce((total, item) => total + item.lateInterestOnUnpaidInterest, 0),
+          penaltyBaseAmount: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((total, item) => total + item.penaltyBaseAmount, 0),
+          annualOverduePrincipalRate: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((rate, item) => Math.max(rate, item.annualOverduePrincipalRate), 0),
+          annualLateInterestRate: overdue.installments
+            .filter((item) => item.overdueDays > 0 && item.remainingBase > 0)
+            .reduce((rate, item) => Math.max(rate, item.annualLateInterestRate), 0),
+          providerPenaltyOutstanding: overdue.installments
+            .reduce((total, item) => total + item.providerPenaltyOutstanding, 0),
+          projectedChargeAmount: overdue.remainingOverdueCharges,
+          unpostedChargeAmount: overdue.unpostedOverdueCharges,
+        },
+        overduePolicy: {
+          gracePeriodDays: overdue.config.gracePeriodDays,
+          penaltyStartAfterDays: overdue.config.penaltyStartAfterDays,
+          defaultAfterDays: overdue.config.defaultAfterDays,
+          overduePrincipalRateMultiplier: overdue.config.overduePrincipalRateMultiplier,
+          lateInterestAnnualRate: overdue.config.lateInterestAnnualRate,
+          penaltyBase: overdue.config.penaltyBase,
+          maxOverdueChargePercent: overdue.config.maxOverdueChargePercent,
+          maxOverdueChargeAmount: overdue.config.maxOverdueChargeAmount,
+          stopNormalInterestAtDefault: overdue.config.stopNormalInterestAtDefault,
+          stopPenaltyAtDefault: overdue.config.stopPenaltyAtDefault,
+        },
+        overdueTier: overdue.overdueTier?.resultingStatus ?? null,
+        remainingOverdueCharges: overdue.remainingOverdueCharges,
+        unpostedOverdueCharges: overdue.unpostedOverdueCharges,
+      };
     } catch (e) {
+      if (e instanceof AppException) throw e;
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
         message: 'Cannot fetch official schedule from core banking',
       });
+    }
+  }
+
+  /**
+   * Fineract is the source of truth after disbursement. Normalize its raw
+   * schedule once so every client sees the same due/paid/remaining values.
+   */
+  private normalizeOfficialRepaymentSchedule(loan: any, coreLoan: any) {
+    const rawPeriods = (coreLoan.repaymentSchedule?.periods ?? [])
+      .filter((period: any) => Number(period.period) > 0)
+      .sort((a: any, b: any) => Number(a.period) - Number(b.period));
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const money = (value: unknown): number => {
+      const parsed = Number(value ?? 0);
+      if (!Number.isFinite(parsed) || parsed < 0 || !Number.isSafeInteger(Math.round(parsed))) {
+        throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE);
+      }
+      return Math.round(parsed);
+    };
+    const date = (value: unknown): string | null => {
+      if (!Array.isArray(value) || value.length < 3) return null;
+      const [year, month, day] = value.map(Number);
+      if (![year, month, day].every(Number.isInteger)) return null;
+      const result = new Date(Date.UTC(year, month - 1, day));
+      return Number.isNaN(result.getTime()) ? null : result.toISOString();
+    };
+
+    let totalPrincipal = 0;
+    let totalInterest = 0;
+    let totalFees = 0;
+    let totalPenalties = 0;
+    let totalRepayment = 0;
+    let paidTotal = 0;
+    let remainingPrincipal = 0;
+    let remainingInterest = 0;
+    let remainingFees = 0;
+    let remainingPenalties = 0;
+    let remainingTotal = 0;
+    const installments = rawPeriods.map((period: any) => {
+      const principalDue = money(period.principalDue);
+      const interestDue = money(period.interestDue);
+      const feesDue = money(period.feeChargesDue);
+      const penaltyDue = money(period.penaltyChargesDue);
+      const principalPaid = Math.min(principalDue, money(period.principalPaid));
+      const interestPaid = Math.min(interestDue, money(period.interestPaid));
+      const feesPaid = Math.min(feesDue, money(period.feeChargesPaid));
+      const penaltyPaid = Math.min(penaltyDue, money(period.penaltyChargesPaid));
+      const componentTotal = principalDue + interestDue + feesDue + penaltyDue;
+      const reportedTotal = money(period.totalDueForPeriod);
+      // Prefer the provider's period total when it contains a charge that is
+      // not represented by a component field, while never undercharging the
+      // sum of the known obligations.
+      const totalDue = Math.max(componentTotal, reportedTotal);
+      const totalPaid = principalPaid + interestPaid + feesPaid + penaltyPaid;
+      const periodRemaining = totalDue - totalPaid;
+      const dueDate = date(period.dueDate);
+
+      totalPrincipal += principalDue;
+      totalInterest += interestDue;
+      totalFees += feesDue;
+      totalPenalties += penaltyDue;
+      totalRepayment += totalDue;
+      paidTotal += totalPaid;
+      remainingPrincipal += principalDue - principalPaid;
+      remainingInterest += interestDue - interestPaid;
+      remainingFees += feesDue - feesPaid;
+      remainingPenalties += penaltyDue - penaltyPaid;
+      remainingTotal += periodRemaining;
+
+      return {
+        installmentNumber: Number(period.period),
+        dueDate,
+        principal: principalDue,
+        interest: interestDue,
+        total: totalDue,
+        principalDue,
+        interestDue,
+        feesDue,
+        penaltyDue,
+        principalPaid,
+        interestPaid,
+        feesPaid,
+        penaltyPaid,
+        principalRemaining: principalDue - principalPaid,
+        interestRemaining: interestDue - interestPaid,
+        feesRemaining: feesDue - feesPaid,
+        penaltyRemaining: penaltyDue - penaltyPaid,
+        totalPaid,
+        remainingTotal: periodRemaining,
+        status: periodRemaining === 0
+          ? 'PAID'
+          : dueDate && new Date(dueDate) < today
+            ? 'OVERDUE'
+            : 'PENDING',
+      };
+    });
+    const isClosed =
+      ['REPAID', 'SETTLED'].includes(loan.status) ||
+      ['loanStatusType.closed.obligations.met', 'loanStatusType.closed'].includes(
+        coreLoan.status?.code,
+      );
+    if (isClosed) {
+      // Fineract may retain its original future schedule after foreclosure.
+      // A closed account has no borrower-payable schedule balance.
+      for (const installment of installments) {
+        installment.totalPaid = installment.total;
+        installment.principalRemaining = 0;
+        installment.interestRemaining = 0;
+        installment.feesRemaining = 0;
+        installment.penaltyRemaining = 0;
+        installment.remainingTotal = 0;
+        installment.status = 'PAID';
+      }
+      remainingPrincipal = 0;
+      remainingInterest = 0;
+      remainingFees = 0;
+      remainingPenalties = 0;
+      remainingTotal = 0;
+      paidTotal = totalRepayment;
+    }
+    const nextIndex = isClosed
+      ? -1
+      : installments.findIndex((item: any) => item.remainingTotal > 0);
+    if (nextIndex >= 0) installments[nextIndex].status =
+      installments[nextIndex].status === 'OVERDUE' ? 'OVERDUE' : 'DUE';
+
+    const semanticInstallments = installments.map(item => ({ ...item, obligation: overdueObligationSemantics({
+      normalInterest: item.interestRemaining,
+      overduePrincipal: item.dueDate && new Date(item.dueDate) < today ? item.principalRemaining : 0,
+      unpaidDueInterest: item.dueDate && new Date(item.dueDate) < today ? item.interestRemaining : 0,
+      overdueChargeTotal: item.penaltyRemaining,
+    }) }));
+    const repaymentType = loan.repaymentType ??
+      (installments.length === 1 ? 'BULLET' : 'INSTALLMENT');
+    return {
+      loanId: loan.id,
+      repaymentType,
+      currency: loan.currency ?? 'VND',
+      principal: totalPrincipal,
+      totalPrincipal,
+      totalInterest,
+      totalFees,
+      totalPenalties,
+      totalRepayment,
+      totalPaid: paidTotal,
+      paymentProgressPercent: totalRepayment > 0
+        ? Math.min(100, Math.max(0, Math.round((paidTotal / totalRepayment) * 100)))
+        : 0,
+      remainingPrincipal,
+      remainingInterest,
+      remainingFees,
+      remainingPenalties,
+      remainingTotal,
+      // The schedule's remainingPrincipal is a scheduled component sum. The
+      // provider summary is the actual principal authority after repayments.
+      scheduledRemainingPrincipal: remainingPrincipal,
+      actualOutstandingPrincipal: safeMoney(
+        coreLoan.summary?.principalOutstanding ?? remainingPrincipal,
+      ),
+      fineractOutstanding: {
+        principal: safeMoney(coreLoan.summary?.principalOutstanding ?? remainingPrincipal),
+        interest: coreLoan.summary?.interestOutstanding == null
+          ? null
+          : safeMoney(coreLoan.summary.interestOutstanding),
+        fees: coreLoan.summary?.feeChargesOutstanding == null
+          ? null
+          : safeMoney(coreLoan.summary.feeChargesOutstanding),
+        penalties: coreLoan.summary?.penaltyChargesOutstanding == null
+          ? null
+          : safeMoney(coreLoan.summary.penaltyChargesOutstanding),
+        total: coreLoan.summary?.totalOutstanding == null
+          ? null
+          : safeMoney(coreLoan.summary.totalOutstanding),
+      },
+      obligation: overdueObligationSemantics({ normalInterest: remainingInterest,
+        overduePrincipal: semanticInstallments.reduce((sum, item) => sum + (item.obligation.overduePrincipal ?? 0), 0),
+        unpaidDueInterest: semanticInstallments.reduce((sum, item) => sum + item.obligation.unpaidDueInterest, 0),
+        overdueChargeTotal: remainingPenalties }),
+      numberOfRepayments: installments.length,
+      nextInstallment: nextIndex >= 0 ? semanticInstallments[nextIndex] : null,
+      installments: semanticInstallments,
+    };
+  }
+
+  async getRepaymentAmountForInstallment(
+    loanId: string,
+    borrowerId: string,
+    installmentNumber: number,
+  ) {
+    await this.syncLoanServicing(loanId, { recalculateDebt: false });
+    const schedule = await this.getOfficialRepaymentSchedule(loanId, borrowerId);
+    const next = schedule.nextInstallment as any;
+    if (!next) throw new AppException(ErrorCode.REPAYMENT_NOT_DUE);
+    if (next.installmentNumber !== installmentNumber) {
+      throw new AppException(ErrorCode.REPAYMENT_INSTALLMENT_INVALID);
+    }
+    if (!Number.isSafeInteger(next.remainingTotal) || next.remainingTotal <= 0) {
+      throw new AppException(ErrorCode.REPAYMENT_NOT_DUE);
+    }
+    return { amount: next.remainingTotal, schedule, installment: next };
+  }
+
+  async getPayoffQuote(
+    loanId: string,
+    borrowerId: string,
+    transactionDate?: string,
+  ) {
+    await this.syncLoanServicing(loanId, { recalculateDebt: false });
+    const loan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
+    if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.repaymentStatus === 'DEFAULTED' || loan.defaultedAt) {
+      throw new AppException(ErrorCode.EARLY_SETTLEMENT_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
+    }
+    if (!['ACTIVE', 'OVERDUE'].includes(loan.status)) {
+      throw new AppException(ErrorCode.PAYOFF_NOT_AVAILABLE);
+    }
+    if (!loan.fineractLoanId) {
+      throw new AppException(ErrorCode.LOAN_NOT_PROVISIONED);
+    }
+
+    const now = new Date();
+    const effectiveDate = transactionDate ?? this.formatFineractDate(now);
+    let coreLoan: any;
+    let template: any;
+    let overdueEvidence: { overduePrincipalInterest: number; lateInterestOnUnpaidInterest: number } | undefined;
+    try {
+      coreLoan = await this.fineract.getLoan(loan.fineractLoanId);
+      if (!coreLoan) throw new AppException(ErrorCode.LOAN_NOT_PROVISIONED);
+      if (this.overdueServicing) {
+        const overdue = await this.overdueServicing.project(loan, coreLoan, now);
+        overdueEvidence = overdue.installments ? {
+          overduePrincipalInterest: overdue.installments.reduce((sum, item) => sum + item.overduePrincipalInterest, 0),
+          lateInterestOnUnpaidInterest: overdue.installments.reduce((sum, item) => sum + item.lateInterestOnUnpaidInterest, 0),
+        } : undefined;
+        if (overdue.unpostedOverdueCharges > 0) {
+          throw new AppException(ErrorCode.PAYOFF_NOT_AVAILABLE, {
+            message: 'Payoff is NOT READY: overdue obligation reconciliation is still pending in Fineract.',
+          });
+        }
+      }
+      template = await this.fineract.getLoanForeclosureTemplate(
+        loan.fineractLoanId,
+        { transactionDate: effectiveDate },
+      );
+    } catch (error) {
+      if (error instanceof AppException) throw error;
+      throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
+        message: 'Không thể tính báo giá tất toán từ Core Banking',
+      });
+    }
+
+    const money = (value: unknown): number => {
+      const raw = value && typeof value === 'object' && 'amount' in value
+        ? (value as { amount: unknown }).amount
+        : value;
+      const parsed = Number(raw ?? 0);
+      if (!Number.isSafeInteger(parsed) || parsed < 0) {
+        throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE);
+      }
+      return parsed;
+    };
+    const outstandingPrincipal = money(template?.principalPortion);
+    const interestPortion = money(template?.interestPortion);
+    const otherFees = money(template?.feeChargesPortion);
+    const lateFees = money(template?.penaltyChargesPortion);
+    const totalPayoffAmount = money(template?.amount);
+    if (
+      totalPayoffAmount <= 0 ||
+      totalPayoffAmount !==
+        outstandingPrincipal + interestPortion + otherFees + lateFees
+    ) {
+      throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE, {
+        message: 'Báo giá tất toán từ Core Banking không hợp lệ',
+      });
+    }
+
+    const schedule = this.normalizeOfficialRepaymentSchedule(loan, coreLoan);
+    const cutoff = this.parsePayoffDate(effectiveDate);
+    if (!cutoff) {
+      throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE, {
+        message: 'Payoff transaction date is invalid',
+      });
+    }
+    cutoff.setUTCHours(23, 59, 59, 999);
+    const overdueInterestFromSchedule = (schedule.installments as any[])
+      .filter((period) => period.dueDate && new Date(period.dueDate) <= cutoff)
+      .reduce(
+        (total, period) =>
+          total + Math.max(0, period.interestDue - period.interestPaid),
+        0,
+      );
+    if (overdueInterestFromSchedule > interestPortion) {
+      throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE, {
+        message: 'Fineract foreclosure interest is less than unpaid interest due at the payoff cutoff',
+      });
+    }
+    const overdueInterest = overdueInterestFromSchedule;
+    const providerDate = (value: unknown): Date | null => {
+      if (Array.isArray(value) && value.length >= 3) return new Date(Date.UTC(Number(value[0]), Number(value[1]) - 1, Number(value[2])));
+      if (value instanceof Date) return value;
+      if (typeof value === 'string') return this.parsePayoffDate(value.slice(0, 10)) ?? this.parsePayoffDate(value);
+      return null;
+    };
+    const periods = coreLoan.repaymentSchedule?.periods ?? [];
+    const fee = quoteEarlySettlementFee(outstandingPrincipal,
+      providerDate(coreLoan.timeline?.actualDisbursementDate) ?? loan.actualDisbursementDate,
+      providerDate(coreLoan.timeline?.expectedMaturityDate ?? coreLoan.timeline?.maturityDate) ??
+        providerDate(periods[periods.length - 1]?.dueDate), cutoff, loan.earlySettlementPolicySnapshot);
+    if (!Number.isSafeInteger(totalPayoffAmount + fee.earlySettlementFee)) throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE);
+    return {
+      ...fee,
+      ...overdueChargeSemantics(lateFees, overdueEvidence),
+      normalInterest: interestPortion,
+      unpaidDueInterest: overdueInterest,
+      borrowerId,
+      cutoffAt: cutoff.toISOString(),
+      dueUnpaidInterest: overdueInterest,
+      accruedNotDueInterest: interestPortion - overdueInterest,
+      totalInterest: interestPortion,
+      penaltyFee: lateFees,
+      credits: 0,
+      providerPayoffAmount: totalPayoffAmount,
+      totalPayoff: totalPayoffAmount + fee.earlySettlementFee,
+      status: 'READY' as const,
+      source: { interest: 'FINERACT_FORECLOSURE', dueInterest: 'FINERACT_REPAYMENT_SCHEDULE', scheduleDueInterest: overdueInterestFromSchedule },
+      accruedInterest: interestPortion - overdueInterest,
+      currency: loan.currency ?? 'VND',
+      lateFees,
+      loanId: loan.id,
+      otherFees,
+      outstandingPrincipal,
+      overdueInterest,
+      totalPayoffAmount: totalPayoffAmount + fee.earlySettlementFee,
+      transactionDate: effectiveDate,
+    };
+  }
+
+  private formatFineractDate(date: Date) {
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+  }
+
+  private parsePayoffDate(value: string): Date | null {
+    const isoMatch = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(value);
+    if (isoMatch) {
+      const parsed = new Date(
+        Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])),
+      );
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+
+    const match = /^\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*$/.exec(value);
+    if (!match) return null;
+    const month = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ].findIndex((item) => item.toLowerCase() === match[2].toLowerCase());
+    if (month < 0) return null;
+    const parsed = new Date(Date.UTC(Number(match[3]), month, Number(match[1])));
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  private buildDefaultDebtSnapshot(
+    coreLoan: any,
+    overdue: any,
+    defaultedAt: Date,
+    cutoffAt = defaultedAt,
+  ): DefaultDebtSnapshot {
+    const periods = (coreLoan.repaymentSchedule?.periods ?? []) as any[];
+    const cutoffDay = Date.UTC(
+      cutoffAt.getUTCFullYear(),
+      cutoffAt.getUTCMonth(),
+      cutoffAt.getUTCDate(),
+    );
+    const dueOnOrBeforeCutoff = (period: any) => {
+      if (!Array.isArray(period.dueDate) || period.dueDate.length < 3) return true;
+      const [year, month, day] = period.dueDate.map(Number);
+      if (![year, month, day].every(Number.isInteger)) return false;
+      return Date.UTC(year, month - 1, day) <= cutoffDay;
+    };
+    const principalOutstanding = safeMoney(coreLoan.summary?.principalOutstanding);
+    const normalInterestOutstanding = periods.reduce(
+      (total, period) => dueOnOrBeforeCutoff(period)
+        ? total + Math.max(
+          0,
+          safeMoney(period.interestDue) - safeMoney(period.interestPaid),
+        )
+        : total,
+      0,
+    );
+    const unpaidFees = periods.reduce(
+      (total, period) => dueOnOrBeforeCutoff(period)
+        ? total + Math.max(
+          0,
+          safeMoney(period.feeChargesDue) - safeMoney(period.feeChargesPaid),
+        )
+        : total,
+      0,
+    );
+    const localOverdueInterest = (overdue.installments ?? []).reduce(
+      (total: number, installment: any) => total + safeMoney(installment.lateInterestOnUnpaidInterest),
+      0,
+    );
+    const providerPenalty = periods.reduce(
+      (total, period) => dueOnOrBeforeCutoff(period)
+        ? total + Math.max(
+          0,
+          safeMoney(period.penaltyChargesDue) - safeMoney(period.penaltyChargesPaid),
+        )
+        : total,
+      0,
+    );
+    const projectedPenalty = safeMoney(overdue.remainingOverdueCharges);
+    // Fineract's penalty charge is authoritative whenever it is present. The
+    // local component is retained only as the reconciliation fallback.
+    const overdueInterestOutstanding = providerPenalty > 0
+      ? Math.min(localOverdueInterest, providerPenalty)
+      : localOverdueInterest;
+    const penaltyOutstanding = providerPenalty > 0
+      ? Math.max(0, providerPenalty - overdueInterestOutstanding)
+      : Math.max(0, projectedPenalty - overdueInterestOutstanding);
+    const accumulatedPenaltyUntilDefault = overdueInterestOutstanding + penaltyOutstanding;
+    const totalOutstanding =
+      principalOutstanding +
+      normalInterestOutstanding +
+      accumulatedPenaltyUntilDefault +
+      unpaidFees;
+    return {
+      defaultedAt,
+      principalOutstanding,
+      normalInterestOutstanding,
+      overdueInterestOutstanding,
+      penaltyOutstanding,
+      unpaidFees,
+      // Canonical names for the borrower/API contract. The legacy component
+      // fields above remain persisted for compatibility with existing records.
+      dpdAtDefault: Number(overdue.config?.defaultAfterDays ?? DEFAULT_OVERDUE_CONFIGURATION.defaultAfterDays),
+      interestOutstanding: normalInterestOutstanding,
+      accumulatedPenaltyUntilDefault,
+      feeOutstanding: unpaidFees,
+      totalOutstanding,
+      totalDebtAtDefault: totalOutstanding,
+      policyRevision: Number.isSafeInteger(overdue.config?.revision)
+        ? overdue.config.revision
+        : undefined,
+    };
+  }
+
+  private async captureDefaultDebtSnapshot(
+    loan: any,
+    coreLoan: any,
+    overdue: any,
+    asOf: Date,
+    cutoffAt = asOf,
+  ) {
+    if (loan.defaultedAt && loan.defaultDebtSnapshot) return;
+    const snapshot = this.buildDefaultDebtSnapshot(coreLoan, overdue, asOf, cutoffAt);
+    const model = this.loans as any;
+    let captured: any = null;
+    if (typeof model.findOneAndUpdate === 'function') {
+      const query = model.findOneAndUpdate(
+        {
+          id: loan.id,
+          $or: [
+            { defaultedAt: null },
+            { defaultedAt: { $exists: false } },
+          ],
+        },
+        { $set: { defaultedAt: asOf, defaultDebtSnapshot: snapshot } },
+        { returnDocument: 'after' },
+      );
+      captured = typeof query?.exec === 'function' ? await query.exec() : await query;
+    }
+    if (!captured && typeof model.findOne === 'function') {
+      const query = model.findOne({ id: loan.id });
+      const current = typeof query?.exec === 'function' ? await query.exec() : await query;
+      if (current?.defaultedAt && current?.defaultDebtSnapshot) captured = current;
+    }
+    // Unit containers and old records may not return the updated document;
+    // assigning the immutable fields locally keeps the current sync response
+    // correct while the database predicate above remains the concurrency guard.
+    if (captured) {
+      loan.defaultedAt = captured.defaultedAt ?? asOf;
+      loan.defaultDebtSnapshot = captured.defaultDebtSnapshot ?? snapshot;
+    } else {
+      loan.defaultedAt = loan.defaultedAt ?? asOf;
+      loan.defaultDebtSnapshot = loan.defaultDebtSnapshot ?? snapshot;
     }
   }
 
@@ -3816,9 +5487,100 @@ export class LoanService {
       loan.status = 'ACTIVE';
     }
 
+    if (this.overdueServicing && !loan.overduePolicySnapshot) {
+      const config = await this.overdueServicing.configurationForLoan(loan);
+      const snapshotAt = new Date();
+      const snapshot = await this.loans.findOneAndUpdate(
+        {
+          id: loan.id,
+          $or: [
+            { overduePolicySnapshot: null },
+            { overduePolicySnapshot: { $exists: false } },
+          ],
+        },
+        {
+          $set: {
+            overduePolicySnapshot: config,
+            penaltyRuleVersion: config.tierRuleVersion,
+            legalPolicyVersion: config.legalPolicyVersion,
+            creditPenaltyRuleVersion: config.tierRuleVersion,
+            // Legacy loans begin new accrual at this one-time activation;
+            // their DPD still reflects the original due date.
+            overdueAccrualEffectiveAt: snapshotAt,
+          },
+        },
+        { returnDocument: 'after' },
+      ).exec();
+      const persisted = snapshot ?? await this.loans.findOne({ id: loan.id }).exec();
+      if (persisted?.overduePolicySnapshot) {
+        loan.overduePolicySnapshot = persisted.overduePolicySnapshot;
+        loan.penaltyRuleVersion = persisted.penaltyRuleVersion;
+        loan.legalPolicyVersion = persisted.legalPolicyVersion;
+        loan.creditPenaltyRuleVersion = persisted.creditPenaltyRuleVersion;
+        loan.overdueAccrualEffectiveAt = persisted.overdueAccrualEffectiveAt;
+      }
+    } else if (this.overdueServicing && !loan.overdueAccrualEffectiveAt) {
+      const effectiveAt = new Date();
+      const persisted = await this.loans.findOneAndUpdate(
+        { id: loan.id, overdueAccrualEffectiveAt: null },
+        { $set: { overdueAccrualEffectiveAt: effectiveAt } },
+        { returnDocument: 'after' },
+      ).exec();
+      const effectiveSnapshot =
+        persisted ?? await this.loans.findOne({ id: loan.id }).exec();
+      loan.overdueAccrualEffectiveAt =
+        effectiveSnapshot?.overdueAccrualEffectiveAt ?? effectiveAt;
+    }
     await loan.save();
+    if (this.overdueServicing && coreLoan.repaymentSchedule?.periods?.length) {
+      let defaultTransitionDate: Date | null = null;
+      let defaultCutoffProjection: any = null;
+      if (
+        !loan.defaultDebtSnapshot &&
+        typeof (this.overdueServicing as any).defaultTransitionDate === 'function'
+      ) {
+        defaultTransitionDate = await this.overdueServicing.defaultTransitionDate(
+          loan,
+          coreLoan,
+        );
+        if (defaultTransitionDate) {
+          // Freeze all accruals through the last day before DEFAULTED. This
+          // reconciliation deliberately happens before the live DPD 91+
+          // projection can apply the post-default stop flags.
+          const cutoffAt = new Date(defaultTransitionDate.getTime() - 86_400_000);
+          defaultCutoffProjection = await this.overdueServicing.reconcile(
+            loan,
+            coreLoan,
+            cutoffAt,
+          );
+        }
+      }
+      const overdue = await this.overdueServicing.reconcile(loan, coreLoan);
+      loan.repaymentStatus = overdue.repaymentStatus;
+      loan.overdueType = overdue.overdueType ?? null;
+      loan.overdueDays = overdue.overdueDays;
+      loan.overdueTierId = overdue.overdueTier?.id ?? null;
+      if (overdue.repaymentStatus && loan.status === 'ACTIVE') {
+        loan.status = 'OVERDUE';
+      }
+      if (overdue.repaymentStatus === 'DEFAULTED') {
+        const capturedAt = defaultTransitionDate ?? loan.defaultedAt ?? new Date();
+        const cutoffAt = new Date(capturedAt.getTime() - 86_400_000);
+        await this.captureDefaultDebtSnapshot(
+          loan,
+          coreLoan,
+          defaultCutoffProjection ?? overdue,
+          capturedAt,
+          defaultCutoffProjection ? cutoffAt : capturedAt,
+        );
+      }
+      await loan.save();
+    }
     if (loan.status === 'ACTIVE') {
       await this.activateLoanInvestments(loan.id);
+    }
+    if (['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status)) {
+      await this.borrowingCapacity?.releaseApplication(String(loan.id));
     }
 
     if (options.recalculateDebt !== false) {
@@ -3929,6 +5691,15 @@ export class LoanService {
     borrowerId: string,
     amount: number,
     clientIdempotencyKey: string,
+    installmentNumber?: number,
+    options: {
+      mode?: 'INSTALLMENT' | 'FULL_PAYOFF';
+      transactionDate?: string;
+      quoteId?: string;
+      settlement?: Record<string, any> | null;
+      settlementInitiator?: 'BORROWER' | 'INVESTOR_REQUEST';
+      beforeProviderSubmission?: () => Promise<void>;
+    } = {},
   ) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
       throw new AppException(ErrorCode.INVALID_DECIMAL_VALUE, {
@@ -3939,11 +5710,14 @@ export class LoanService {
     if (!loan) {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
+    const repaymentMode = options.mode ?? 'INSTALLMENT';
+    const transactionDate = options.transactionDate ?? this.formatFineractDate(new Date());
     const idempotencyKey = this.scopedRepaymentIdempotencyKey(
       borrowerId,
       loan.id,
       amount,
       clientIdempotencyKey,
+      repaymentMode,
     );
     let payment = (await this.payments
       .findOne({
@@ -3961,6 +5735,8 @@ export class LoanService {
         borrowerId,
         loan.id,
         amount,
+        installmentNumber,
+        repaymentMode,
       );
     }
     if (!payment && loan.status !== 'ACTIVE' && loan.status !== 'OVERDUE') {
@@ -3969,7 +5745,41 @@ export class LoanService {
     if (!loan.fineractLoanId) {
       throw new AppException(ErrorCode.LOAN_NOT_PROVISIONED);
     }
+    if (!payment && installmentNumber != null) {
+      const scheduled = await this.getRepaymentAmountForInstallment(
+        loan.id,
+        borrowerId,
+        installmentNumber,
+      );
+      if (scheduled.amount !== amount) {
+        throw new AppException(ErrorCode.REPAYMENT_INSTALLMENT_INVALID);
+      }
+    }
+    if (!payment && repaymentMode === 'FULL_PAYOFF') {
+      const quote = await this.getPayoffQuote(
+        loan.id,
+        borrowerId,
+        transactionDate,
+      );
+      const expectedAmount = options.settlementInitiator === 'INVESTOR_REQUEST'
+        ? quote.providerPayoffAmount
+        : quote.totalPayoffAmount;
+      if (expectedAmount !== amount) {
+        throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+      }
+      if (options.settlementInitiator === 'INVESTOR_REQUEST' &&
+        (options.settlement?.settlementInitiator !== 'INVESTOR_REQUEST' ||
+          options.settlement?.earlySettlementFee !== 0 ||
+          options.settlement?.totalPayoffAmount !== quote.providerPayoffAmount)) {
+        throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+      }
+      if (options.settlementInitiator !== 'INVESTOR_REQUEST' && quote.earlySettlementFee > 0 &&
+        (!options.quoteId || options.settlement?.earlySettlementFee !== quote.earlySettlementFee)) {
+        throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
+      }
+    }
     if (payment) {
+      if (repaymentMode === 'FULL_PAYOFF' && payment.repaymentRefunded) throw new AppException(ErrorCode.PAYOFF_QUOTE_STALE);
       if (payment.status === 'COMPLETED') {
         await this.recoverRepaymentBreakdown(payment, loan.fineractLoanId);
         return payment;
@@ -3978,12 +5788,19 @@ export class LoanService {
       try {
         payment = (await this.payments.create({
           allocationStatus: null,
+          payoffQuoteId: options.quoteId ?? null,
+          payoffSnapshot: options.settlement ?? null,
+          earlySettlementFeeAmount: toDecimal128(options.settlement?.earlySettlementFee ?? 0, 0),
           amount: toDecimal128(amount),
           clientIdempotencyKey,
           externalReference: idempotencyKey,
           idempotencyKey,
           userId: borrowerId,
           loanId: loan.id,
+          installmentNumber: installmentNumber ?? null,
+          repaymentMode,
+          payoffTransactionDate:
+            repaymentMode === 'FULL_PAYOFF' ? transactionDate : null,
           type: 'REPAYMENT',
           status: 'PROCESSING',
         })) as HydratedDocument<Payment>;
@@ -4003,9 +5820,13 @@ export class LoanService {
           borrowerId,
           loan.id,
           amount,
+          installmentNumber,
+          repaymentMode,
         );
       }
     }
+
+    const providerAmount = amount - Number(payment.earlySettlementFeeAmount?.toString() ?? 0);
 
     if (payment.status !== 'PROCESSING') {
       payment.status = 'PROCESSING';
@@ -4016,7 +5837,10 @@ export class LoanService {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
     }
 
-    const source = await this.banking.getDefaultBankAccount(borrowerId);
+    const source = repaymentMode === 'FULL_PAYOFF' && payment.sourceSavingsAccountId
+      ? await this.fineract.getSavingsAccount(payment.sourceSavingsAccountId)
+          .then((account) => account ? { ...account, currency: account.currencyCode } : null)
+      : await this.banking.getDefaultBankAccount(borrowerId);
     if (!source) {
       payment.status = 'FAILED';
       payment.allocationStatus = 'FAILED';
@@ -4064,45 +5888,67 @@ export class LoanService {
       throw error;
     }
 
+    // Investor-requested settlement fee movements must be durable before the
+    // provider foreclosure starts. If one of those movements is ambiguous,
+    // leave the borrower repayment in reconciliation; never foreclose first.
+    if (options.beforeProviderSubmission) {
+      try {
+        await options.beforeProviderSubmission();
+      } catch {
+        payment.status = 'PROCESSING';
+        payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+        await payment.save();
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      }
+    }
+
     let repaymentResult: any = null;
     try {
-      const now = new Date();
-      const months = [
-        'January',
-        'February',
-        'March',
-        'April',
-        'May',
-        'June',
-        'July',
-        'August',
-        'September',
-        'October',
-        'November',
-        'December',
-      ];
-      const dateStr = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+      const dateStr =
+        payment.payoffTransactionDate ?? transactionDate;
 
       const existingCoreTransaction = await this.findRepaymentTransaction(
         loan.fineractLoanId,
         idempotencyKey,
       );
-      repaymentResult = existingCoreTransaction.transaction;
+      repaymentResult = existingCoreTransaction.transaction ?? payment.providerSettlementEvidence;
       if (!repaymentResult) {
-        repaymentResult = await this.fineract.repayLoan(loan.fineractLoanId, {
-          transactionDate: dateStr,
-          transactionAmount: amount,
-          externalId: idempotencyKey,
-        });
+        if (repaymentMode === 'FULL_PAYOFF' && payment.providerSubmissionStartedAt) {
+          throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
+        }
+        if (repaymentMode === 'FULL_PAYOFF') {
+          payment.providerSubmissionStartedAt = new Date();
+          await payment.save();
+        }
+        repaymentResult =
+          repaymentMode === 'FULL_PAYOFF'
+            ? await this.fineract.forecloseLoan(loan.fineractLoanId, {
+                transactionDate: dateStr,
+                externalId: idempotencyKey,
+              })
+            : await this.fineract.repayLoan(loan.fineractLoanId, {
+                transactionDate: dateStr,
+                transactionAmount: amount,
+                externalId: idempotencyKey,
+              });
       }
 
+      if (repaymentMode === 'FULL_PAYOFF') {
+        payment.providerSettlementEvidence = repaymentResult;
+        await payment.save();
+      }
       const resolved = await this.resolveRepaymentTransaction(
         loan.fineractLoanId,
         idempotencyKey,
         repaymentResult,
       );
       const breakdown = this.extractRepaymentBreakdown(resolved.transaction);
-      if (!breakdown) {
+      if (
+        !breakdown ||
+        (repaymentMode === 'FULL_PAYOFF' && breakdown.amount !== providerAmount)
+      ) {
         payment.status = 'COMPLETED';
         payment.completedAt = payment.completedAt ?? new Date();
         payment.allocationStatus = 'RECONCILIATION_REQUIRED';
@@ -4124,6 +5970,18 @@ export class LoanService {
       payment.penaltyAmount = toDecimal128(breakdown.penalty, 0);
       await payment.save();
 
+      if (repaymentMode === 'FULL_PAYOFF') {
+        // The successful Fineract foreclosure response is the durable evidence
+        // that every remaining obligation was closed. Keep Mongo aligned even
+        // if the subsequent read-after-write sync is temporarily unavailable.
+        await this.loans
+          .updateOne(
+            { id: loan.id, status: { $in: ['ACTIVE', 'OVERDUE'] } },
+            { $set: { status: 'REPAID', outstandingPrincipal: toDecimal128(0) } },
+          )
+          .exec();
+      }
+
       await this.syncLoanServicing(loan.id);
 
       return payment;
@@ -4135,7 +5993,10 @@ export class LoanService {
       );
       if (reconciled.transaction) {
         const breakdown = this.extractRepaymentBreakdown(reconciled.transaction);
-        if (breakdown) {
+        if (
+          breakdown &&
+          (repaymentMode !== 'FULL_PAYOFF' || breakdown.amount === providerAmount)
+        ) {
           payment.status = 'COMPLETED';
           payment.completedAt = payment.completedAt ?? new Date();
           payment.allocationStatus = 'PENDING';
@@ -4145,6 +6006,14 @@ export class LoanService {
           payment.feeAmount = toDecimal128(breakdown.fee);
           payment.penaltyAmount = toDecimal128(breakdown.penalty);
           await payment.save();
+          if (repaymentMode === 'FULL_PAYOFF') {
+            await this.loans
+              .updateOne(
+                { id: loan.id, status: { $in: ['ACTIVE', 'OVERDUE'] } },
+                { $set: { status: 'REPAID', outstandingPrincipal: toDecimal128(0) } },
+              )
+              .exec();
+          }
           await this.syncLoanServicing(loan.id);
           return payment;
         }
@@ -4164,6 +6033,12 @@ export class LoanService {
         );
       }
 
+      if (repaymentMode === 'FULL_PAYOFF' && payment.providerSubmissionStartedAt) {
+        payment.status = 'PROCESSING';
+        payment.allocationStatus = 'RECONCILIATION_REQUIRED';
+        await payment.save();
+        throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
+      }
       const compensated = await this.compensateBorrowerRepayment(
         loan.id,
         borrowerId,
@@ -4182,6 +6057,7 @@ export class LoanService {
         );
       }
       payment.status = 'FAILED';
+      if (repaymentMode === 'FULL_PAYOFF') payment.repaymentRefunded = true;
       payment.allocationStatus = 'FAILED';
       await payment.save();
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
@@ -4195,6 +6071,7 @@ export class LoanService {
     loanId: string,
     amount: number,
     clientIdempotencyKey: string,
+    repaymentMode: 'INSTALLMENT' | 'FULL_PAYOFF' = 'INSTALLMENT',
   ): string {
     return `repay:${crypto
       .createHash('sha256')
@@ -4204,7 +6081,7 @@ export class LoanService {
           borrowerId,
           clientIdempotencyKey,
           loanId,
-          type: 'REPAYMENT',
+          type: repaymentMode === 'FULL_PAYOFF' ? 'FORECLOSURE' : 'REPAYMENT',
         }),
       )
       .digest('hex')}`;
@@ -4215,13 +6092,19 @@ export class LoanService {
     borrowerId: string,
     loanId: string,
     amount: number,
+    installmentNumber?: number,
+    repaymentMode: 'INSTALLMENT' | 'FULL_PAYOFF' = 'INSTALLMENT',
   ) {
     const paymentAmount = decimalToSafeNumber(payment.amount);
     if (
       payment.userId !== borrowerId ||
       payment.loanId !== loanId ||
       payment.type !== 'REPAYMENT' ||
-      paymentAmount !== amount
+      paymentAmount !== amount ||
+      (payment.repaymentMode ?? 'INSTALLMENT') !== repaymentMode ||
+      (installmentNumber != null &&
+        payment.installmentNumber != null &&
+        payment.installmentNumber !== installmentNumber)
     ) {
       throw new AppException(ErrorCode.IDEMPOTENCY_CONFLICT);
     }
@@ -4288,12 +6171,12 @@ export class LoanService {
       'principalPaid',
       'principalAmount',
     ]);
-    const interest = this.integerTransactionField(transaction, [
+    let interest = this.integerTransactionField(transaction, [
       'interestPortion',
       'interestPaid',
       'interestAmount',
     ]);
-    if (principal === null || interest === null) return null;
+    if (principal === null) return null;
     const fee =
       this.integerTransactionField(transaction, [
         'feeChargesPortion',
@@ -4312,13 +6195,18 @@ export class LoanService {
         'transactionAmount',
       ]) ??
       Number(transaction?.changes?.transactionAmount);
+    // Fineract omits a zero interestPortion on principal-only repayments.
+    // Infer zero only when the explicit amount reconciles with every other portion.
+    if (interest === null && amount === principal + fee + penalty) interest = 0;
     if (
       !Number.isSafeInteger(amount) ||
+      interest === null ||
       amount !== principal + interest + fee + penalty
     ) {
       return null;
     }
     return {
+      amount,
       fee,
       interest,
       penalty,
@@ -4346,7 +6234,8 @@ export class LoanService {
       null,
     );
     const breakdown = this.extractRepaymentBreakdown(resolved.transaction);
-    if (!breakdown) {
+    if (!breakdown || (payment.repaymentMode === 'FULL_PAYOFF' && breakdown.amount !==
+      decimalToSafeNumber(payment.amount) - decimalToSafeNumber(payment.earlySettlementFeeAmount ?? 0))) {
       payment.allocationStatus = 'RECONCILIATION_REQUIRED';
       await this.payments
         .updateOne(
@@ -4421,6 +6310,7 @@ export class LoanService {
   }
 
   private readonly reviewListStatuses = [
+    'PENDING_SIGNATURE',
     'SUBMITTED',
     'FUNDING',
     'FUNDED',
@@ -4453,6 +6343,15 @@ export class LoanService {
             { decisionOutcome: { $exists: false } },
           ],
         },
+        {
+          $nor: [
+            { status: 'PENDING_SIGNATURE' },
+            {
+              status: 'SUBMITTED',
+              applicationSignatureStatus: { $ne: 'SIGNED' },
+            },
+          ],
+        },
       ],
     };
   }
@@ -4463,10 +6362,10 @@ export class LoanService {
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  private reviewRating(score: number | null): string | null {
+  private reviewRating(score: number | null, bands: readonly P2pCreditBand[]): string | null {
     if (score === null) return null;
     return (
-      P2P_CREDIT_BANDS.find(
+      bands.find(
         (band) => score >= band.minimumScore && score <= band.maximumScore,
       )?.rating ?? null
     );
@@ -4475,7 +6374,9 @@ export class LoanService {
   private async mapReviewItems(
     loans: any[],
     productNames = new Map<string, string | null>(),
+    activeBands?: readonly P2pCreditBand[],
   ): Promise<StaffLoanReviewListItem[]> {
+    const bands = activeBands ?? await this.creditScore.getActiveBands();
     const borrowerIds = [
       ...new Set(loans.map((loan) => loan.borrowerId).filter(Boolean)),
     ];
@@ -4504,16 +6405,21 @@ export class LoanService {
       const user = userById.get(loan.borrowerId);
       const profile = profileByUserId.get(loan.borrowerId);
       const creditScore = this.toReviewNumber(profile?.creditScore);
+      const reviewStatus =
+        loan.status === 'SUBMITTED' && loan.applicationSignatureStatus !== 'SIGNED'
+          ? 'PENDING_SIGNATURE'
+          : loan.status;
       return {
         id: String(loan.id),
         referenceCode: loan.referenceCode ?? null,
+        cancellationReason: loan.cancellationReason ?? null,
         borrower: {
           id: String(loan.borrowerId),
           fullName: user?.fullName ?? '—',
           status: user?.status ?? null,
           ekycStatus: user?.ekycStatus ?? null,
           creditScore,
-          creditRating: this.reviewRating(creditScore),
+          creditRating: this.reviewRating(creditScore, bands),
           debtGroup: profile?.debtGroup ?? null,
         },
         amount: this.toReviewNumber(loan.amount) ?? 0,
@@ -4521,11 +6427,17 @@ export class LoanService {
         termMonths: Number(loan.termMonths ?? 0),
         purpose: loan.purpose ?? '',
         loanProductId: Number(loan.loanProductId),
+        repaymentType:
+          loan.repaymentType ??
+          (Number(loan.expectedNumberOfRepayments) === 1
+            ? 'BULLET'
+            : 'INSTALLMENT'),
         product: {
           id: Number(loan.loanProductId),
           name: productNames.get(String(loan.loanProductId)) ?? null,
         },
-        status: loan.status,
+        status: reviewStatus,
+        applicationSignatureStatus: loan.applicationSignatureStatus ?? 'PENDING',
         aiScoringStatus: loan.aiScoringStatus ?? null,
         aiRiskScore: this.toReviewNumber(loan.aiRiskScore),
         aiProbabilityOfDefault: this.toReviewNumber(
@@ -4536,7 +6448,9 @@ export class LoanService {
         createdAt: loan.createdAt ?? null,
         submittedAt: loan.submittedAt ?? loan.createdAt ?? null,
         reviewReady:
-          isLoanReviewReady(loan) && loan.requiresHumanDecision !== false,
+          reviewStatus !== 'PENDING_SIGNATURE' &&
+          isLoanReviewReady(loan) &&
+          loan.requiresHumanDecision !== false,
         reviewedAt: loan.approvedAt ?? loan.rejectedAt ?? null,
         decisionMode: loan.decisionMode ?? null,
         decisionOutcome: loan.decisionOutcome ?? null,
@@ -4572,13 +6486,25 @@ export class LoanService {
         .lean()
         .exec();
     }
+    const bands = await this.creditScore.getActiveBands();
     const page = Math.max(1, Number(query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
     const reviewScope = query.reviewScope ?? 'NEEDS_REVIEW';
     const needsHumanReviewFilter = this.needsHumanReviewFilter();
-    const filter: Record<string, any> = query.status
-      ? { status: query.status }
-      : {};
+    const filter: Record<string, any> =
+      query.status === 'PENDING_SIGNATURE'
+        ? {
+            $or: [
+              { status: 'PENDING_SIGNATURE' },
+              {
+                status: 'SUBMITTED',
+                applicationSignatureStatus: { $ne: 'SIGNED' },
+              },
+            ],
+          }
+        : query.status
+          ? { status: query.status }
+          : {};
     if (reviewScope === 'NEEDS_REVIEW') {
       filter.$and = [
         ...(Array.isArray((needsHumanReviewFilter as any).$and)
@@ -4589,6 +6515,31 @@ export class LoanService {
       filter.decisionMode = reviewScope;
     }
     if (query.aiRiskLevel) filter.aiRiskLevel = query.aiRiskLevel;
+    if (query.repaymentStatus) filter.repaymentStatus = query.repaymentStatus;
+    const analyticsConditions: Record<string, unknown>[] = [];
+    if (query.reviewReadyOnly === 'true')
+      analyticsConditions.push({
+        status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+        applicationSignatureStatus: 'SIGNED',
+      });
+    if (query.overdueOnly === 'true')
+      analyticsConditions.push({
+        status: { $in: ['ACTIVE', 'OVERDUE'] },
+        overdueDays: { $gt: 0 },
+      });
+    if (query.fundingDeadlineDays === '3')
+      analyticsConditions.push({
+        status: 'FUNDING',
+        fundingExpiresAt: {
+          $ne: null,
+          $lte: new Date(Date.now() + 3 * 86400000),
+        },
+      });
+    if (analyticsConditions.length)
+      filter.$and = [
+        ...((filter.$and as unknown[] | undefined) ?? []),
+        ...analyticsConditions,
+      ];
     if (query.loanProductId) filter.loanProductId = query.loanProductId;
     if (query.fromDate || query.toDate) {
       const submittedAt: Record<string, Date> = {};
@@ -4614,15 +6565,17 @@ export class LoanService {
         {
           $or: [
             { id: { $regex: escaped, $options: 'i' } },
+            { referenceCode: { $regex: escaped, $options: 'i' } },
             { borrowerId: { $in: matchingUsers.map((user: any) => user.id) } },
           ],
         },
       ];
     }
     if (query.creditRating) {
-      const band = P2P_CREDIT_BANDS.find(
+      const band = bands.find(
         (item) => item.rating === query.creditRating,
       );
+      if (!band) filter.borrowerId = { $in: [] };
       if (band) {
         const matchingProfiles = await this.borrowerProfiles
           .find({
@@ -4641,7 +6594,7 @@ export class LoanService {
     const reviewQuery: any = this.loans
       .find(filter)
         .select(
-          'id borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status aiScoringStatus aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
+          'id referenceCode cancellationReason borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
         );
     if (typeof reviewQuery.sort === 'function')
       reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
@@ -4658,13 +6611,12 @@ export class LoanService {
       countExecution,
       reviewExecution,
       Promise.resolve()
-        .then(() => this.fineract.listLoanProducts())
-        .catch(() => [] as FineractLoanProduct[]),
+        .then(() => this.fineract.listLoanProducts()),
     ]);
     const productNames = new Map(
       products.map((product) => [String(product.id), product.name ?? null]),
     );
-    let items = await this.mapReviewItems(loans, productNames);
+    let items = await this.mapReviewItems(loans, productNames, bands);
     items = await Promise.all(
       items.map(async (item, index) => {
         const loan = loans[index];
@@ -4684,11 +6636,6 @@ export class LoanService {
         };
       }),
     );
-    if (query.creditRating) {
-      items = items.filter(
-        (item) => item.borrower.creditRating === query.creditRating,
-      );
-    }
     return {
       items,
       page,
@@ -4748,11 +6695,12 @@ export class LoanService {
       decisionUser,
       supportingDocuments,
       fundedAgreement,
+      coreLoan,
+      loanPayments,
     ] = await Promise.all([
       this.mapReviewItems([loan]),
       Promise.resolve()
-        .then(() => this.fineract.listLoanProducts())
-        .catch(() => [] as FineractLoanProduct[]),
+        .then(() => this.fineract.listLoanProducts()),
       this.ekycProfiles
         ? this.ekycProfiles
             .findOne({ userId: loan.borrowerId })
@@ -4761,7 +6709,7 @@ export class LoanService {
             .exec()
         : Promise.resolve(null),
       this.ekycService
-        ? this.ekycService.adminDetailForUser(loan.borrowerId).catch(() => null)
+        ? this.ekycService.adminDetailForUser(loan.borrowerId)
         : Promise.resolve(null),
       this.users
         .findOne({ id: loan.borrowerId })
@@ -4781,10 +6729,24 @@ export class LoanService {
             .exec()
         : Promise.resolve(null),
       this.supportingDocuments
-        ? this.supportingDocuments.listForStaff(loanId).catch(() => [])
+        ? this.supportingDocuments.listForStaff(loanId)
         : Promise.resolve([]),
-      this.findFinalFundedAgreement(loanId).catch(() => null),
+      this.findFinalFundedAgreement(loanId),
+      loan.fineractLoanId
+        ? this.fineract.getLoan(loan.fineractLoanId).catch(() => null)
+        : Promise.resolve(null),
+      this.payments
+        .find({ loanId })
+        .sort({ createdAt: 1, id: 1 })
+        .lean()
+        .exec(),
     ]);
+    const creditProfile = await this.creditScore.getCreditProfile(loan.borrowerId);
+    // Staff detail is read-only. The operational capacity service persists reconciliation.
+    // A dedicated authoritative capacity snapshot is not yet available for this view.
+    const capacity = null;
+    const funding = this.fundingLifecycle ? await this.fundingLifecycle.staffSummary(loan) : null;
+    const servicingProjection = this.overdueServicing && coreLoan ? await this.overdueServicing.project(loan, coreLoan) : null;
     const item = items[0];
     const disbursement = this.disbursementSummary(
       loan,
@@ -4806,9 +6768,11 @@ export class LoanService {
           totalInterest: this.toReviewNumber(acceptedPreview.totalInterest),
           platformFee:
             this.toReviewNumber(acceptedPreview.platformFee) ??
-            this.toReviewNumber(loan.acceptedPlatformFee) ??
-            0,
+            this.toReviewNumber(loan.acceptedPlatformFee),
           totalFees: this.toReviewNumber(acceptedPreview.totalFees),
+          otherScheduleFees: this.toReviewNumber(
+            acceptedPreview.otherScheduleFees,
+          ),
           totalCost: this.toReviewNumber(acceptedPreview.totalCost),
           totalRepayment: this.toReviewNumber(acceptedPreview.totalRepayment),
           installments: Array.isArray(acceptedPreview.installments)
@@ -4816,14 +6780,134 @@ export class LoanService {
             : [],
         }
       : null;
+    const official = coreLoan?.repaymentSchedule?.periods?.length
+      ? this.normalizeOfficialRepaymentSchedule(loan, coreLoan)
+      : null;
+    const repaymentPayments = (loanPayments ?? []).filter(
+      (payment: any) => payment.type === 'REPAYMENT',
+    );
+    const distributionPayments = (loanPayments ?? []).filter(
+      (payment: any) => payment.type === 'INVESTOR_RETURN',
+    );
+    const paymentAmount = (payment: any, field: string) =>
+      this.toReviewNumber(payment?.[field]) ?? 0;
+    const completedRepayments = repaymentPayments.filter(
+      (payment: any) => payment.status === 'COMPLETED',
+    );
+    const totalPaid = completedRepayments.reduce(
+      (sum: number, payment: any) => sum + paymentAmount(payment, 'amount'),
+      0,
+    );
+    const principalPaid = completedRepayments.reduce(
+      (sum: number, payment: any) =>
+        sum + paymentAmount(payment, 'principalAmount'),
+      0,
+    );
+    const interestPaid = completedRepayments.reduce(
+      (sum: number, payment: any) =>
+        sum + paymentAmount(payment, 'interestAmount'),
+      0,
+    );
+    const fallbackType = loan.repaymentType ??
+      (Number(loan.expectedNumberOfRepayments) === 1
+        ? 'BULLET'
+        : 'INSTALLMENT');
+    const fallbackPrincipal = this.toReviewNumber(loan.amount) ?? 0;
+    const repaymentSummary = {
+      source: official ? ('FINERACT' as const) : ('UNAVAILABLE' as const),
+      repaymentType: official?.repaymentType ?? fallbackType,
+      totalPrincipal: official?.totalPrincipal ?? fallbackPrincipal,
+      totalInterest:
+        official?.totalInterest ?? this.toReviewNumber(preview?.totalInterest),
+      totalRepayment:
+        official?.totalRepayment ??
+        this.toReviewNumber(preview?.totalRepayment),
+      totalPaid,
+      principalPaid,
+      interestPaid,
+      remainingPrincipal:
+        official?.actualOutstandingPrincipal ??
+        calculateActualOutstandingPrincipal(fallbackPrincipal, principalPaid),
+      scheduledRemainingPrincipal:
+        official?.scheduledRemainingPrincipal ?? official?.remainingPrincipal ??
+        calculateActualOutstandingPrincipal(fallbackPrincipal, principalPaid),
+      actualOutstandingPrincipal:
+        official?.actualOutstandingPrincipal ??
+        calculateActualOutstandingPrincipal(fallbackPrincipal, principalPaid),
+      remainingTotal:
+        official?.remainingTotal ??
+        (this.toReviewNumber(preview?.totalRepayment) == null ? null : Math.max(
+          0,
+          (this.toReviewNumber(preview?.totalRepayment) ?? fallbackPrincipal) -
+            totalPaid,
+        )),
+      nextInstallment: official?.nextInstallment
+        ? {
+            installmentNumber: official.nextInstallment.installmentNumber,
+            dueDate: official.nextInstallment.dueDate,
+            principalDue:
+              official.nextInstallment.principalDue -
+              official.nextInstallment.principalPaid,
+            interestDue:
+              official.nextInstallment.interestDue -
+              official.nextInstallment.interestPaid,
+            totalDue: official.nextInstallment.remainingTotal,
+          }
+        : null,
+      installments: (official?.installments ?? []).map((installment: any) => ({
+        installmentNumber: installment.installmentNumber,
+        dueDate: installment.dueDate,
+        principalDue: installment.principalDue,
+        interestDue: installment.interestDue,
+        totalDue: installment.total,
+        totalPaid: installment.totalPaid,
+        remainingTotal: installment.remainingTotal,
+        status: installment.status,
+        displayStatus: installmentDisplayStatus(
+          installment as {
+            remainingTotal: number;
+            totalPaid: number;
+            status: string;
+            dueDate: string | null;
+          },
+        ),
+        feesDue: this.toReviewNumber(
+          (installment as { feesDue?: unknown }).feesDue,
+        ),
+        penaltyDue: this.toReviewNumber(
+          (installment as { penaltyDue?: unknown }).penaltyDue,
+        ),
+      })),
+      history: repaymentPayments.map((payment: any) => ({
+        id: String(payment.id),
+        installmentNumber: payment.installmentNumber ?? null,
+        amount: paymentAmount(payment, 'amount'),
+        principalAmount: paymentAmount(payment, 'principalAmount'),
+        interestAmount: paymentAmount(payment, 'interestAmount'),
+        status: payment.status,
+        allocationStatus: payment.allocationStatus ?? null,
+        completedAt: payment.completedAt ?? null,
+      })),
+      distributions: distributionPayments.map((payment: any) => ({
+        id: String(payment.id),
+        investmentId: payment.investmentId ?? null,
+        amount: paymentAmount(payment, 'amount'),
+        principalAmount: paymentAmount(payment, 'principalAmount'),
+        interestAmount: paymentAmount(payment, 'interestAmount'),
+        status: payment.status,
+        completedAt: payment.completedAt ?? null,
+      })),
+    };
     return {
       ...item,
       disbursement,
+      repaymentSummary,
       acceptedTerms: {
         principal: item.amount,
         currency: loan.currency ?? item.currency,
         termMonths: item.termMonths,
-        annualInterestRate: this.toReviewNumber(loan.annualInterestRate) ?? 0,
+        repaymentType: repaymentSummary.repaymentType,
+        annualInterestRate: this.toReviewNumber(loan.annualInterestRate),
         interestRatePerPeriod: this.toReviewNumber(
           loan.acceptedInterestRatePerPeriod,
         ),
@@ -4836,7 +6920,7 @@ export class LoanService {
         expectedNumberOfRepayments: loan.expectedNumberOfRepayments ?? null,
         expectedDisbursementDate: loan.expectedDisbursementDate ?? null,
         purpose: loan.purpose ?? '',
-        platformFee: this.toReviewNumber(loan.acceptedPlatformFee) ?? 0,
+        platformFee: this.toReviewNumber(loan.acceptedPlatformFee),
       },
       product: { id: Number(loan.loanProductId), name: product?.name ?? null },
       borrowerProfile: {
@@ -4850,16 +6934,26 @@ export class LoanService {
         monthlyIncome: this.toReviewNumber(borrowerProfile?.monthlyIncome),
       },
       actualDisbursementDate: loan.actualDisbursementDate ?? null,
+      funding,
+      servicing: {
+        source: servicingProjection ? 'FINERACT' : 'STORED',
+        repaymentStatus: servicingProjection ? servicingProjection.repaymentStatus : loan.repaymentStatus ?? null,
+        overdueDays: servicingProjection?.overdueDays ?? loan.overdueDays ?? null,
+        overdueTier: servicingProjection ? servicingProjection.overdueTier?.resultingStatus ?? null : loan.overdueTierId ?? null,
+        defaultedAt: loan.defaultedAt ?? null,
+        overduePrincipal: servicingProjection ? servicingProjection.installments.filter((entry) => entry.overdueDays > 0).reduce((sum, entry) => sum + entry.principalRemaining, 0) : null,
+        unpaidDueInterest: servicingProjection ? servicingProjection.installments.filter((entry) => entry.overdueDays > 0).reduce((sum, entry) => sum + entry.interestRemaining, 0) : null,
+        penaltyOutstanding: servicingProjection?.remainingOverdueCharges ?? null,
+        stopNormalInterestAtDefault: servicingProjection?.config.stopNormalInterestAtDefault ?? loan.overduePolicySnapshot?.stopNormalInterestAtDefault ?? null,
+        stopPenaltyAtDefault: servicingProjection?.config.stopPenaltyAtDefault ?? loan.overduePolicySnapshot?.stopPenaltyAtDefault ?? null,
+      },
+      capacity,
       creditProfile: {
-        score: item.borrower.creditScore,
-        rating: item.borrower.creditRating,
-        maxLoanAmount:
-          P2P_CREDIT_BANDS.find(
-            (band) => band.rating === item.borrower.creditRating,
-          )?.maxLoanAmount ?? 0,
-        debtGroup: item.borrower.debtGroup,
-        riskDataAvailable:
-          item.borrower.debtGroup == null || item.borrower.debtGroup < 3,
+        score: creditProfile.score,
+        rating: creditProfile.band?.rating ?? null,
+        maxLoanAmount: creditProfile.maxLoanAmount,
+        debtGroup: creditProfile.debtGroup,
+        riskDataAvailable: creditProfile.riskDataAvailable,
       },
       ekyc: {
         profileId: secureEkyc?.id ?? legacyEkyc?.id ?? null,
@@ -4886,6 +6980,7 @@ export class LoanService {
         scoredAt: loan.aiScoredAt ?? null,
         scoringStatus: loan.aiScoringStatus ?? null,
         scoringFailureCode: loan.aiScoringFailureCode ?? null,
+        scoringFailureCategory: loan.aiScoringFailureCategory ?? null,
         missingInputs: Array.isArray(loan.aiScoringMissingInputs)
           ? sanitizeAiInputDiagnostics(loan.aiScoringMissingInputs)
           : [],
@@ -5010,9 +7105,9 @@ export class LoanService {
         borrowerId,
         decision === 'APPROVED'
           ? isAutoApproval
-            ? 'Khoản vay đã được tự động phê duyệt'
-            : 'Khoản vay đã được phê duyệt'
-          : 'Khoản vay đã bị từ chối',
+            ? 'Khoản vay tự động duyệt'
+            : 'Khoản vay được phê duyệt'
+          : 'Khoản vay bị từ chối',
         decision === 'APPROVED'
           ? isAutoApproval
             ? 'Hồ sơ vay của bạn đã được tự động phê duyệt và đang mở gọi vốn.'
@@ -5058,6 +7153,7 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
     }
     const decidedAt = new Date();
+    const fundingSnapshot = await this.fundingSnapshotFields(decidedAt);
     const loan = await this.loans.findOneAndUpdate(
       {
         id: loanId,
@@ -5085,14 +7181,16 @@ export class LoanService {
           decisionDecidedAt: decidedAt,
           requiresHumanDecision: false,
           fundedAmount: toDecimal128(0),
+          ...fundingSnapshot,
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
 
     if (!loan) {
       return this.throwReviewDecisionError(loanId);
     }
+    await this.borrowingCapacity?.releaseApplication(String(loan.id));
 
     try {
       await this.auditLogs.create({
@@ -5155,7 +7253,7 @@ export class LoanService {
           requiresHumanDecision: false,
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
 
     if (!loan) {
@@ -5190,6 +7288,8 @@ export class LoanService {
   }
 
   async openFunding(loanId: string, staffId: string) {
+    const startedAt = new Date();
+    const fundingSnapshot = await this.fundingSnapshotFields(startedAt);
     const loan = await this.loans.findOneAndUpdate(
       // Staff routes receive the public Loan.id. Mongo's _id is an internal
       // persistence identifier and must never be used as the API contract.
@@ -5198,9 +7298,10 @@ export class LoanService {
         $set: {
           status: 'FUNDING',
           fundedAmount: toDecimal128(0),
+          ...fundingSnapshot,
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
 
     if (!loan) {
@@ -5235,7 +7336,7 @@ export class LoanService {
     let loansQuery = this.loans
       .find(marketplaceFilter)
       .select(
-        'id borrowerId amount fundedAmount termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation aiProbabilityOfDefault expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
+        'id borrowerId amount fundedAmount fundingStartedAt fundingExpiresAt fundingDurationDays cancellationReason refundBatchId termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation aiProbabilityOfDefault expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
       )
       .sort({ [sortBy]: sortOrder, id: 1 });
     if (hasPagination) {

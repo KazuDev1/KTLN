@@ -6,6 +6,8 @@ const { PenaltyEngine } = require('./penalty/penalty-engine');
 const { RuleEngine } = require('./rule/rule-engine');
 const {
   assertAuditor,
+  assertPlatform,
+  assertPlatformOrAuditor,
   emit,
   getInvoker,
   putJson,
@@ -87,6 +89,7 @@ class LoanContract extends Contract {
   }
 
   async CreateLoan(ctx, loanId, borrowerRef, principalAmount, currency, termMonths, annualInterestRate, purposeCode, riskTier, creditScore, documentHash, createdAt) {
+    assertPlatform(ctx);
     const fields = validateLoanFields({ annualInterestRate, creditScore, currency, documentHash, loanId, principalAmount, purposeCode, riskTier, termMonths });
     if (await this.LoanExists(ctx, fields.loanId)) throw new Error(`Loan ${fields.loanId} already exists`);
     const loan = {
@@ -122,6 +125,7 @@ class LoanContract extends Contract {
    * no borrower PII is accepted by this transaction.
    */
   async RecordLoanApplicationSubmitted(ctx, loanId, borrowerRef, principalAmount, currency, termMonths, applicationHash, submittedAt) {
+    assertPlatform(ctx);
     loanId = requireValue('loanId', loanId);
     borrowerRef = requireHash('borrowerRef', borrowerRef);
     principalAmount = requirePositiveInteger('principalAmount', principalAmount);
@@ -173,6 +177,10 @@ class LoanContract extends Contract {
   }
 
   async UpdateLoanStatus(ctx, loanId, newStatus, eventHash, updatedAt) {
+    // The checked-in legacy CLI uses Platform identity for the APPROVED
+    // transition. Keep both consortium MSPs until a transition-level role
+    // policy is explicitly approved; all other MSPs are rejected.
+    assertPlatformOrAuditor(ctx);
     const loan = await this.getLoan(ctx, loanId);
     newStatus = requireValue('newStatus', newStatus).toUpperCase();
     eventHash = requireHash('eventHash', eventHash);
@@ -189,6 +197,7 @@ class LoanContract extends Contract {
   }
 
   async RecordFunding(ctx, loanId, fundingId, amount, fundingHash, fundedAt) {
+    assertPlatformOrAuditor(ctx);
     const loan = await this.getLoan(ctx, loanId);
     fundingId = requireValue('fundingId', fundingId);
     amount = requirePositiveInteger('amount', amount);
@@ -207,6 +216,7 @@ class LoanContract extends Contract {
   }
 
   async RecordDisbursement(ctx, loanId, disbursementId, disbursementHash, disbursedAt) {
+    assertPlatformOrAuditor(ctx);
     const loan = await this.getLoan(ctx, loanId);
     if (loan.status !== 'DISBURSED') throw new Error('Loan must be DISBURSED before recording disbursement');
     disbursementId = requireValue('disbursementId', disbursementId);
@@ -223,6 +233,7 @@ class LoanContract extends Contract {
   }
 
   async RecordRepayment(ctx, loanId, repaymentId, repaymentHash, repaidAt) {
+    assertPlatformOrAuditor(ctx);
     const loan = await this.getLoan(ctx, loanId);
     if (!['REPAYING', 'SETTLED'].includes(loan.status)) throw new Error('Loan must be REPAYING or SETTLED before recording repayment');
     repaymentId = requireValue('repaymentId', repaymentId);
@@ -239,6 +250,7 @@ class LoanContract extends Contract {
   }
 
   async SettleLoan(ctx, loanId, settlementHash, settledAt) {
+    assertPlatformOrAuditor(ctx);
     const loan = await this.getLoan(ctx, loanId);
     if (loan.status !== 'REPAYING') throw new Error('Only REPAYING loans can be settled');
     loan.status = 'SETTLED';
@@ -332,6 +344,7 @@ class LoanContract extends Contract {
   // not the caller clock, and execute during proposal simulation/endorsement.
   // -------------------------------------------------------------------------
   async CreateLoanV2(ctx, loanId, borrowerRef, lenderRef, principalAmount, currency, termMonths, annualInterestRate, purposeCode, riskTier, creditScore, documentHash, dueDate) {
+    assertPlatform(ctx);
     const fields = validateLoanFields({ annualInterestRate, creditScore, currency, documentHash, loanId, principalAmount, purposeCode, riskTier, termMonths });
     if (await this.LoanExists(ctx, fields.loanId)) throw new Error(`Loan ${fields.loanId} already exists`);
     borrowerRef = requireValue('borrowerRef', borrowerRef);
@@ -349,6 +362,7 @@ class LoanContract extends Contract {
   }
 
   async ApproveLoan(ctx, loanId, approvalHash) {
+    assertAuditor(ctx);
     const loan = await this.getLoan(ctx, loanId);
     await this.rules.validateApproveLoan(ctx, loan);
     loan.status = 'APPROVED';
@@ -360,6 +374,7 @@ class LoanContract extends Contract {
   }
 
   async RejectLoan(ctx, loanId, rejectionHash) {
+    assertAuditor(ctx);
     const loan = await this.getLoan(ctx, loanId);
     await this.rules.validateRejectLoan(ctx, loan);
     loan.status = 'REJECTED';
@@ -371,6 +386,7 @@ class LoanContract extends Contract {
   }
 
   async Transfer(ctx, transferId, senderRef, receiverRef, amount, transferHash) {
+    assertPlatform(ctx);
     transferId = requireValue('transferId', transferId);
     const key = keys.transfer(transferId);
     if (await this.repository.exists(ctx, key)) throw new Error(`Transfer ${transferId} already exists`);
@@ -387,6 +403,7 @@ class LoanContract extends Contract {
   }
 
   async RepayLoan(ctx, repaymentId, loanId, borrowerRef, amount, repaymentHash) {
+    assertPlatform(ctx);
     repaymentId = requireValue('repaymentId', repaymentId);
     if (await this.repository.exists(ctx, keys.repayment(repaymentId))) throw new Error(`Repayment ${repaymentId} already exists`);
     const loan = await this.getLoan(ctx, loanId);
@@ -410,6 +427,7 @@ class LoanContract extends Contract {
   }
 
   async AuditTransaction(ctx, auditId, targetType, targetId, action, evidenceHash) {
+    assertAuditor(ctx);
     auditId = requireValue('auditId', auditId);
     if (await this.repository.exists(ctx, keys.audit(auditId))) throw new Error(`Audit ${auditId} already exists`);
     targetId = requireValue('targetId', targetId);

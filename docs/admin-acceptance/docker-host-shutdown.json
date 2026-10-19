@@ -1,0 +1,10 @@
+[
+  "C:\\Users\\ADMIN\\AppData\\Local\\Docker\\log\\host\\com.docker.backend.exe.log.3:[2026-10-07T01:56:39.656146100Z][com.docker.backend.exe.events] adding server timestamp to event (): 1791338199656146100 dockerAPI: stopping (closing API proxies) ",
+  "C:\\Users\\ADMIN\\AppData\\Local\\Docker\\log\\host\\com.docker.backend.exe.log.3:[2026-10-07T01:56:39.677972600Z][com.docker.backend.exe.statehandler] sending to Dashboard: stopping",
+  "C:\\Users\\ADMIN\\AppData\\Local\\Docker\\log\\host\\com.docker.backend.exe.log.3:[2026-10-07T01:56:39.679023000Z][com.docker.backend.exe.statehandler] sending to Dashboard: stopping",
+  "C:\\Users\\ADMIN\\AppData\\Local\\Docker\\log\\host\\com.docker.backend.exe.log.3:[2026-10-07T01:56:39.679548100Z][com.docker.backend.exe.events] adding server timestamp to event (): 1791338199679548100 dockerAPI: stopping (closing API proxies) ",
+  "C:\\Users\\ADMIN\\AppData\\Local\\Docker\\log\\host\\com.docker.backend.exe.log.3:[2026-10-07T01:56:39.679548100Z][com.docker.backend.exe.statehandler] sending to Dashboard: stopping",
+  "C:\\Users\\ADMIN\\AppData\\Local\\Docker\\log\\host\\com.docker.backend.exe.log.3:[2026-10-07T01:56:39.680408400Z][com.docker.backend.exe.events] adding server timestamp to event (): 1791338199680408400 dockerAPI: stopping (closing API proxies) ",
+  "C:\\Users\\ADMIN\\AppData\\Local\\Docker\\log\\host\\com.docker.backend.exe.log.3:[2026-10-07T01:56:39.680408400Z][com.docker.backend.exe.statehandler] sending to Dashboard: stopping",
+  "C:\\Users\\ADMIN\\AppData\\Local\\Docker\\log\\host\\com.docker.backend.exe.log.3:[2026-10-07T01:56:41.549964100Z][com.docker.backend.exe.registryaccess] stopping RAM refresh because no orgs are enforced"
+]
