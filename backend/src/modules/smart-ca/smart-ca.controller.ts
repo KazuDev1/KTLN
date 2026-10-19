@@ -5,9 +5,10 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Res,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
@@ -112,7 +113,169 @@ export class SmartCaOAuthController {
     limit: 30,
     ttlSeconds: 300,
   })
-  callback(@Query() input: SmartCaOAuthCallbackDto) {
-    return this.service.completeAuthorization(input.code, input.state);
+  async callback(
+    @Query() input: SmartCaOAuthCallbackDto,
+    @Res() response: Response,
+    @Req() request: Request,
+  ) {
+    try {
+      const result = await this.service.completeAuthorization(input.code, input.state);
+
+      if (request.headers.accept?.includes('application/json') && !request.headers.accept?.includes('text/html')) {
+        return response.json(result);
+      }
+
+      response.setHeader('Content-Type', 'text/html; charset=utf-8');
+      response.setHeader('Cache-Control', 'no-store');
+      return response.send(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liên kết SmartCA thành công | LendMate</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #F8FAFC;
+      color: #0F172A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .card {
+      background: #FFFFFF;
+      max-width: 420px;
+      width: 100%;
+      padding: 36px 28px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
+      text-align: center;
+      border: 1px solid #E2E8F0;
+    }
+    .icon-wrap {
+      width: 72px;
+      height: 72px;
+      background: #ECFDF5;
+      color: #10B981;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+      border: 2px solid #D1FAE5;
+    }
+    .icon-wrap svg {
+      width: 38px;
+      height: 38px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0F172A;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 14px;
+      color: #64748B;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 6L9 17l-5-5"/>
+      </svg>
+    </div>
+    <h1>Liên kết SmartCA thành công</h1>
+    <p>Tài khoản VNPT SmartCA của bạn đã được kết nối với LendMate thành công.</p>
+    <p>Bạn có thể đóng trang này và mở ứng dụng VNPT SmartCA để thực hiện ký số.</p>
+  </div>
+</body>
+</html>`);
+    } catch (error) {
+      if (request.headers.accept?.includes('application/json') && !request.headers.accept?.includes('text/html')) {
+        throw error;
+      }
+      response.status(400);
+      response.setHeader('Content-Type', 'text/html; charset=utf-8');
+      response.setHeader('Cache-Control', 'no-store');
+      return response.send(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liên kết SmartCA thất bại | LendMate</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #F8FAFC;
+      color: #0F172A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .card {
+      background: #FFFFFF;
+      max-width: 420px;
+      width: 100%;
+      padding: 36px 28px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
+      text-align: center;
+      border: 1px solid #E2E8F0;
+    }
+    .icon-wrap {
+      width: 72px;
+      height: 72px;
+      background: #FEF2F2;
+      color: #EF4444;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+      border: 2px solid #FEE2E2;
+    }
+    .icon-wrap svg {
+      width: 38px;
+      height: 38px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0F172A;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 14px;
+      color: #64748B;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </div>
+    <h1>Liên kết không thành công</h1>
+    <p>Không thể hoàn tất liên kết tài khoản VNPT SmartCA. Phiên liên kết có thể đã hết hạn hoặc bị hủy.</p>
+  </div>
+</body>
+</html>`);
+    }
   }
 }
