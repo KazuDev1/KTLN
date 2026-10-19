@@ -1,1 +1,0 @@
-['age', 'sex', 'job', 'housing', 'credit_amount', 'duration', 'purpose']

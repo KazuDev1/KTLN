@@ -1,8 +1,0 @@
-#
-# https://help.github.com/articles/dealing-with-line-endings/
-#
-# These are explicitly windows files and should use crlf
-*.bat           text eol=crlf
-
-# Shell scripts must always use LF endings for Docker/Linux
-*.sh            text eol=lf
