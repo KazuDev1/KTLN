@@ -446,10 +446,11 @@ export function InvestConfirmationScreen() {
     }
     setPin('');
     setErrorMessage(null);
+    setSmartCaTransaction(undefined);
     setSignatureModalVisible(true);
     if (signatureMethod === 'HANDWRITTEN') {
       signaturePadRef.current?.clear();
-    } else if (signatureMethod === 'SMART_CA' && !smartCaTransaction) {
+    } else if (signatureMethod === 'SMART_CA') {
       void initializeSmartCa();
     }
   };

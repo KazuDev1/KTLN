@@ -1185,6 +1185,26 @@ export class ContractService {
       throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
     }
 
+    const usedTransactions = this.investorAcceptances
+      ? await this.investorAcceptances
+          .find({
+            investorId,
+            loanId: loan.id,
+            $or: [
+              { smartCaTransactionId: { $ne: null } },
+              { smartCaProviderTransactionId: { $ne: null } },
+            ],
+          })
+          .select('smartCaTransactionId smartCaProviderTransactionId')
+          .lean()
+          .exec()
+      : [];
+    const usedIds = new Set<string>();
+    for (const item of usedTransactions) {
+      if (item.smartCaTransactionId) usedIds.add(item.smartCaTransactionId);
+      if (item.smartCaProviderTransactionId) usedIds.add(item.smartCaProviderTransactionId);
+    }
+
     const existing = await this.smartCaTransactions
       .findOne({
         borrowerId: investorId,
@@ -1192,6 +1212,12 @@ export class ContractService {
         contractId: contract.id,
         contractVersion: contract.version,
         loanId: loan.id,
+        ...(usedIds.size > 0
+          ? {
+              id: { $nin: Array.from(usedIds) },
+              refTranId: { $nin: Array.from(usedIds) },
+            }
+          : {}),
         status: { $in: ['CREATED', 'PENDING_USER_CONFIRMATION'] },
       })
       .sort({ createdAt: -1 })
@@ -1386,11 +1412,37 @@ export class ContractService {
           .findOne({ id: loan.currentApplicationContractId })
           .exec()
       : null;
+    const usedTransactions = this.investorAcceptances
+      ? await this.investorAcceptances
+          .find({
+            investorId,
+            loanId: loan.id,
+            $or: [
+              { smartCaTransactionId: { $ne: null } },
+              { smartCaProviderTransactionId: { $ne: null } },
+            ],
+          })
+          .select('smartCaTransactionId smartCaProviderTransactionId')
+          .lean()
+          .exec()
+      : [];
+    const usedIds = new Set<string>();
+    for (const item of usedTransactions) {
+      if (item.smartCaTransactionId) usedIds.add(item.smartCaTransactionId);
+      if (item.smartCaProviderTransactionId) usedIds.add(item.smartCaProviderTransactionId);
+    }
+
     const transaction = await this.smartCaTransactions
       .findOne({
         borrowerId: investorId,
         loanId: loan.id,
         ...(contract ? { contractId: contract.id } : {}),
+        ...(usedIds.size > 0
+          ? {
+              id: { $nin: Array.from(usedIds) },
+              refTranId: { $nin: Array.from(usedIds) },
+            }
+          : {}),
         status: {
           $in: ['CREATED', 'PENDING_USER_CONFIRMATION', 'SIGNED'],
         },
@@ -1457,6 +1509,24 @@ export class ContractService {
     }
     if (transaction.status !== 'SIGNED') {
       throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED);
+    }
+    if (this.investorAcceptances) {
+      const alreadyUsed = await this.investorAcceptances
+        .findOne({
+          $or: [
+            { smartCaTransactionId: transaction.id },
+            { smartCaTransactionId: transaction.refTranId },
+            ...(transaction.providerTransactionId
+              ? [{ smartCaProviderTransactionId: transaction.providerTransactionId }]
+              : []),
+          ],
+        })
+        .exec();
+      if (alreadyUsed) {
+        throw new AppException(ErrorCode.SMART_CA_TRANSACTION_EXPIRED, {
+          message: 'SmartCA signing transaction has already been used',
+        });
+      }
     }
     return transaction;
   }
