@@ -418,7 +418,7 @@ export type SmartCaProviderName = 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';
 export type SmartCaEnvironment = 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
 
 export interface SmartCaSigningTransactionInput {
-  action: 'LOAN_APPLICATION_SIGN';
+  action: 'LOAN_APPLICATION_SIGN' | 'INVESTMENT_SIGN';
   borrowerId: string;
   contractHash: string;
   contractId: string;

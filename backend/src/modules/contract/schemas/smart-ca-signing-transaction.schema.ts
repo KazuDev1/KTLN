@@ -44,10 +44,10 @@ export class SmartCaSigningTransaction extends PublicDocument {
 
   @Prop({
     default: 'LOAN_APPLICATION_SIGN',
-    enum: ['LOAN_APPLICATION_SIGN', 'LOAN_FUNDED_SIGN'],
+    enum: ['LOAN_APPLICATION_SIGN', 'LOAN_FUNDED_SIGN', 'INVESTMENT_SIGN'],
     type: String,
   })
-  action!: 'LOAN_APPLICATION_SIGN' | 'LOAN_FUNDED_SIGN';
+  action!: 'LOAN_APPLICATION_SIGN' | 'LOAN_FUNDED_SIGN' | 'INVESTMENT_SIGN';
 
   @Prop({ required: true, type: String })
   provider!: 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';

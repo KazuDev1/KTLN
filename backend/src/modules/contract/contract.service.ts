@@ -550,13 +550,13 @@ export class ContractService {
   async createSmartCaSigningTransaction(
     userId: string,
     loanId: string,
-    contractId: string,
+    contractId?: string,
     credentialId?: string,
   ) {
     const loan = await this.findOwnedLoan(userId, loanId);
     if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
-    if (loan.currentApplicationContractId !== contractId) {
+    if (contractId && loan.currentApplicationContractId !== contractId) {
       throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
     }
     const contract = await this.findCurrentApplicationContract(loan);
@@ -1154,6 +1154,313 @@ export class ContractService {
     };
   }
 
+  async createInvestorSmartCaSigningTransaction(
+    investorId: string,
+    loanId: string,
+    contractId?: string,
+    credentialId?: string,
+  ) {
+    await this.assertInvestorApplicationAccess(investorId, loanId);
+    const loan = await this.findLoanById(loanId);
+    if (!['FUNDING'].includes(loan.status)) {
+      throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+        message: 'Loan is not open for funding (must be FUNDING)',
+      });
+    }
+    let contract = loan.currentApplicationContractId
+      ? await this.contracts
+          .findOne({ id: loan.currentApplicationContractId })
+          .exec()
+      : null;
+    if (!contract) {
+      contract = await this.contracts
+        .findOne({ loanId: loan.id, scope: 'APPLICATION' })
+        .sort({ version: -1, createdAt: -1 })
+        .exec();
+    }
+    if (!contract) {
+      throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+    }
+    if (contractId && contract.id !== contractId) {
+      throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
+    }
+
+    const existing = await this.smartCaTransactions
+      .findOne({
+        borrowerId: investorId,
+        contractHash: contract.documentHash,
+        contractId: contract.id,
+        contractVersion: contract.version,
+        loanId: loan.id,
+        status: { $in: ['CREATED', 'PENDING_USER_CONFIRMATION'] },
+      })
+      .sort({ createdAt: -1 })
+      .exec();
+    if (existing && existing.expiresAt > new Date()) {
+      return this.toSmartCaTransactionResponse(existing);
+    }
+
+    if (!contract.documentObjectKey || contract.documentMimeType !== 'application/pdf') {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+    const stored = await this.storage.readLoanContractObject(
+      contract.documentObjectKey,
+    );
+    const pdf = Buffer.from(stored.body);
+    if (!pdf.length || pdf.length > SMART_CA_MAX_PDF_BYTES) {
+      throw new AppException(ErrorCode.SMART_CA_REQUEST_INVALID);
+    }
+    if (sha256ContractPdf(pdf) !== contract.documentHash) {
+      throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
+    }
+
+    const isMock = this.smartCaProvider.name === 'VNPT_SMART_CA_MOCK';
+    const selectedCredential = isMock
+      ? null
+      : await this.smartCaAccount.selectCredential(investorId, credentialId);
+    const accessToken = isMock
+      ? undefined
+      : await this.smartCaOAuth.getAccessToken(investorId);
+    const refTranId = `inv-loan-${randomUUID()}`;
+    const configuredTimeout = Number(
+      this.config.get('integrations.smartCaTransactionTimeoutMs'),
+    );
+    const reservationExpiresAt = new Date(
+      Date.now() +
+        (Number.isFinite(configuredTimeout) && configuredTimeout > 0
+          ? configuredTimeout
+          : 300_000),
+    );
+
+    const investorUser = await this.users
+      .findOne({ id: investorId })
+      .select('fullName')
+      .lean()
+      .exec();
+    const signerName = investorUser?.fullName || investorId;
+
+    let reservation: SmartCaSigningTransaction;
+    try {
+      reservation = await this.smartCaTransactions.create({
+        action: 'INVESTMENT_SIGN',
+        borrowerId: investorId,
+        certificateEnvironment: this.smartCaProvider.environment,
+        contractHash: contract.documentHash,
+        contractId: contract.id,
+        contractVersion: contract.version,
+        credentialId: selectedCredential?.credentialId ?? credentialId ?? null,
+        environment: this.smartCaProvider.environment,
+        expiresAt: reservationExpiresAt,
+        loanId: loan.id,
+        provider: this.smartCaProvider.name,
+        refTranId,
+        status: 'CREATED',
+      });
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: number }).code === 11000
+      ) {
+        const race = await this.smartCaTransactions
+          .findOne({
+            borrowerId: investorId,
+            contractHash: contract.documentHash,
+            contractId: contract.id,
+            contractVersion: contract.version,
+            loanId: loan.id,
+            status: { $in: ['CREATED', 'PENDING_USER_CONFIRMATION'] },
+          })
+          .sort({ createdAt: -1 })
+          .exec();
+        if (race) return this.toSmartCaTransactionResponse(race);
+      }
+      throw error;
+    }
+
+    let providerResult;
+    try {
+      providerResult = await this.smartCaProvider.createSigningTransaction({
+        action: 'INVESTMENT_SIGN',
+        accessToken,
+        borrowerId: investorId,
+        contractHash: contract.documentHash,
+        contractId: contract.id,
+        contractVersion: contract.version,
+        credentialId: reservation.credentialId ?? undefined,
+        description: `Ký hợp đồng đầu tư khoản vay ${loan.id}`,
+        documents: [
+          {
+            dataBase64: pdf.toString('base64'),
+            name: `investment-contract-${loan.id}.pdf`,
+          },
+        ],
+        loanId: loan.id,
+        notifyUrl: this.config.get<string>('integrations.smartCaNotifyUrl'),
+        refTranId,
+      });
+    } catch (error) {
+      await this.smartCaTransactions
+        .updateOne(
+          { id: reservation.id },
+          {
+            $set: {
+              completedAt: new Date(),
+              failureCode: 'PROVIDER_TRANSACTION_FAILED',
+              providerStatusDescription:
+                error instanceof Error ? error.message : 'PROVIDER_FAILED',
+              status: 'FAILED',
+            },
+          },
+        )
+        .exec();
+      throw error;
+    }
+
+    const updated = await this.smartCaTransactions
+      .findOneAndUpdate(
+        { id: reservation.id },
+        {
+          $set: {
+            certificateEnvironment: providerResult.certificateEnvironment,
+            certificateIssuer: providerResult.certificateIssuer ?? null,
+            certificateSerial: providerResult.certificateSerial ?? null,
+            certificateStatus: providerResult.certificateStatus ?? null,
+            certificateSubject: providerResult.certificateSubject ?? null,
+            credentialId:
+              providerResult.credentialId ?? reservation.credentialId,
+            expiresAt: providerResult.expiresAt ?? reservation.expiresAt,
+            providerStatus: providerResult.providerStatus ?? null,
+            providerStatusDescription:
+              providerResult.providerStatusDescription ?? null,
+            providerTransactionId: providerResult.providerTransactionId,
+            status: providerResult.status,
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!updated) throw new AppException(ErrorCode.SMART_CA_TRANSACTION_FAILED);
+    await this.auditLogs.create({
+      action: 'SMART_CA_TRANSACTION_CREATED',
+      actorUserId: investorId,
+      correlationId: loan.id,
+      metadata: {
+        credentialId: updated.credentialId,
+        provider: updated.provider,
+        providerTransactionId: updated.providerTransactionId,
+      },
+      result: 'SUCCESS',
+      targetId: updated.id,
+      targetType: 'SMART_CA_TRANSACTION',
+    });
+    return this.toSmartCaTransactionResponse(updated);
+  }
+
+  async getInvestorSmartCaSigningTransaction(
+    investorId: string,
+    loanId: string,
+    transactionId: string,
+  ) {
+    await this.assertInvestorApplicationAccess(investorId, loanId);
+    const transaction = await this.findOwnedSmartCaTransaction(
+      investorId,
+      loanId,
+      transactionId,
+    );
+    await this.expireSmartCaTransaction(transaction);
+    const reconciled = await this.pollSmartCaTransaction(transaction);
+    await this.verifyStoredSmartCaDocument(reconciled);
+    return this.toSmartCaTransactionResponse(reconciled);
+  }
+
+  async getCurrentInvestorSmartCaSigningTransaction(
+    investorId: string,
+    loanId: string,
+  ) {
+    await this.assertInvestorApplicationAccess(investorId, loanId);
+    const loan = await this.findLoanById(loanId);
+    const contract = loan.currentApplicationContractId
+      ? await this.contracts
+          .findOne({ id: loan.currentApplicationContractId })
+          .exec()
+      : null;
+    const transaction = await this.smartCaTransactions
+      .findOne({
+        borrowerId: investorId,
+        loanId: loan.id,
+        ...(contract ? { contractId: contract.id } : {}),
+        status: {
+          $in: ['CREATED', 'PENDING_USER_CONFIRMATION', 'SIGNED'],
+        },
+      })
+      .sort({ createdAt: -1 })
+      .exec();
+    if (!transaction) return null;
+    await this.expireSmartCaTransaction(transaction);
+    const reconciled = await this.pollSmartCaTransaction(transaction);
+    await this.verifyStoredSmartCaDocument(reconciled);
+    return this.toSmartCaTransactionResponse(reconciled);
+  }
+
+  async confirmInvestorSmartCaSigningTransaction(
+    investorId: string,
+    loanId: string,
+    transactionId: string,
+  ) {
+    if (this.config.get<string>('integrations.smartCaProvider') !== 'mock') {
+      throw new AppException(ErrorCode.SMART_CA_PROVIDER_UNAVAILABLE);
+    }
+    await this.assertInvestorApplicationAccess(investorId, loanId);
+    const transaction = await this.findOwnedSmartCaTransaction(
+      investorId,
+      loanId,
+      transactionId,
+    );
+    await this.expireSmartCaTransaction(transaction);
+    const updated = await this.smartCaTransactions
+      .findOneAndUpdate(
+        { id: transaction.id, status: { $ne: 'SIGNED' } },
+        {
+          $set: {
+            status: 'SIGNED',
+            providerStatus: 1,
+            providerStatusDescription: 'SUCCESS',
+            certificateStatus: 'PROVIDER_ISSUED',
+            signedAt: new Date(),
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    return this.toSmartCaTransactionResponse(updated ?? transaction);
+  }
+
+  async validateInvestorSmartCaTransactionForInvestment(
+    investorId: string,
+    loanId: string,
+    contractId: string,
+    transactionId: string,
+  ): Promise<SmartCaSigningTransaction> {
+    const transaction = await this.findOwnedSmartCaTransaction(
+      investorId,
+      loanId,
+      transactionId,
+    );
+    if (transaction.contractId !== contractId) {
+      throw new AppException(ErrorCode.SMART_CA_CONTRACT_MISMATCH);
+    }
+    await this.expireSmartCaTransaction(transaction);
+    if (transaction.status === 'EXPIRED') {
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_EXPIRED);
+    }
+    if (transaction.status !== 'SIGNED') {
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_SIGNED);
+    }
+    return transaction;
+  }
+
   async signLoanApplicationContract(
     userId: string,
     loanId: string,
@@ -1514,9 +1821,10 @@ export class ContractService {
 
         if (
           !isAutoInvest &&
-          (acceptance.signatureMethod !== 'HANDWRITTEN' ||
-            !acceptance.signatureHash ||
-            !acceptance.signatureObjectKey)
+          (!['HANDWRITTEN', 'SMART_CA'].includes(acceptance.signatureMethod) ||
+            (acceptance.signatureMethod === 'HANDWRITTEN' &&
+              (!acceptance.signatureHash || !acceptance.signatureObjectKey)) ||
+            (acceptance.signatureMethod === 'SMART_CA' && !acceptance.signatureHash))
         ) {
           return true;
         }

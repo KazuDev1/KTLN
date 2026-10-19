@@ -43,6 +43,10 @@ export class CreateInvestmentDto {
 
   @IsOptional()
   @IsString()
+  smartCaTransactionId?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(160)
   idempotencyKey?: string;
 }

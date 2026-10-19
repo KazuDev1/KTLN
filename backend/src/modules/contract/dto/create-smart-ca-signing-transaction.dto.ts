@@ -3,11 +3,12 @@ import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { IsEntityId } from '@common/validators/is-entity-id.decorator';
 
 export class CreateSmartCaSigningTransactionDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'The current server-issued loan application contract id.',
   })
+  @IsOptional()
   @IsEntityId('ctr', 'HD')
-  contractId!: string;
+  contractId?: string;
 
   @ApiPropertyOptional({
     description:

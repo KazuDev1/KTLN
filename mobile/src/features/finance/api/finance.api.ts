@@ -1210,6 +1210,7 @@ export const financeApi = {
     sourceSavingsAccountId?: string,
     idempotencyKey?: string,
     signatureData?: string,
+    smartCaTransactionId?: string,
   ) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
     body: JSON.stringify({
       amount,
@@ -1217,6 +1218,7 @@ export const financeApi = {
       loanId,
       signatureMethod,
       signatureData,
+      smartCaTransactionId,
       smartOtp,
       transactionPin,
       sourceSavingsAccountId,
@@ -1272,6 +1274,15 @@ export const financeApi = {
   investorLoanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/application-contract/content`, {
     method: 'GET',
   }),
+  createInvestorSmartCaSigningTransaction: (loanId: string, contractId: string, credentialId?: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/transactions`, {
+    body: JSON.stringify({ contractId, credentialId }),
+    method: 'POST',
+  }).then(normalizeSmartCaTransaction),
+  getCurrentInvestorSmartCaSigningTransaction: (loanId: string) => request<ApiSmartCaSigningTransaction | null>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/current-transaction`).then(normalizeOptionalSmartCaTransaction),
+  getInvestorSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`).then(normalizeSmartCaTransaction),
+  confirmInvestorSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}/confirm`, {
+    method: 'POST',
+  }).then(normalizeSmartCaTransaction),
   createSmartCaSigningTransaction: (loanId: string, contractId: string, credentialId?: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {
     body: JSON.stringify({ contractId, credentialId }),
     method: 'POST',

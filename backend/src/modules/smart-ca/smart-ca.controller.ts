@@ -24,7 +24,7 @@ import {
 
 @ApiBearerAuth()
 @ApiTags('SmartCA')
-@Controller({ path: 'borrower/smart-ca', version: '1' })
+@Controller({ path: ['borrower/smart-ca', 'investor/smart-ca'], version: '1' })
 export class SmartCaController {
   constructor(
     private readonly service: SmartCaOAuthService,
@@ -32,7 +32,7 @@ export class SmartCaController {
   ) {}
 
   @Post('authorization')
-  @Roles(P2pRole.BORROWER)
+  @Roles(P2pRole.BORROWER, P2pRole.INVESTOR, P2pRole.LENDER)
   @SecurityRateLimit({
     identifiers: ['user'],
     key: 'smartca-authorization-start',
@@ -44,31 +44,31 @@ export class SmartCaController {
   }
 
   @Get('connection')
-  @Roles(P2pRole.BORROWER)
+  @Roles(P2pRole.BORROWER, P2pRole.INVESTOR, P2pRole.LENDER)
   connection(@CurrentUser() user: AuthenticatedUser) {
     return this.service.getConnectionStatus(user.id);
   }
 
   @Delete('connection')
-  @Roles(P2pRole.BORROWER)
+  @Roles(P2pRole.BORROWER, P2pRole.INVESTOR, P2pRole.LENDER)
   disconnect(@CurrentUser() user: AuthenticatedUser) {
     return this.service.disconnect(user.id);
   }
 
   @Get('userinfo')
-  @Roles(P2pRole.BORROWER)
+  @Roles(P2pRole.BORROWER, P2pRole.INVESTOR, P2pRole.LENDER)
   userinfo(@CurrentUser() user: AuthenticatedUser) {
     return this.account.getUserInfo(user.id);
   }
 
   @Get('credentials')
-  @Roles(P2pRole.BORROWER)
+  @Roles(P2pRole.BORROWER, P2pRole.INVESTOR, P2pRole.LENDER)
   credentials(@CurrentUser() user: AuthenticatedUser) {
     return this.account.listValidCredentials(user.id);
   }
 
   @Get('credentials/:credentialId')
-  @Roles(P2pRole.BORROWER)
+  @Roles(P2pRole.BORROWER, P2pRole.INVESTOR, P2pRole.LENDER)
   credential(
     @CurrentUser() user: AuthenticatedUser,
     @Param('credentialId') credentialId: string,

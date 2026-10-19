@@ -49,8 +49,14 @@ export class InvestorAcceptance extends PublicDocument {
   @Prop({ default: null, type: String })
   verificationReference!: string | null;
 
-  @Prop({ default: 'HANDWRITTEN', enum: ['HANDWRITTEN'], type: String })
-  signatureMethod!: 'HANDWRITTEN';
+  @Prop({ default: 'HANDWRITTEN', enum: ['HANDWRITTEN', 'SMART_CA'], type: String })
+  signatureMethod!: 'HANDWRITTEN' | 'SMART_CA';
+
+  @Prop({ default: null, type: String })
+  smartCaTransactionId?: string | null;
+
+  @Prop({ default: null, type: String })
+  smartCaProviderTransactionId?: string | null;
 
   @Prop({ default: null, type: String })
   signatureHash!: string | null;
