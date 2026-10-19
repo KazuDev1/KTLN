@@ -128,4 +128,7 @@ backend/scripts/.overdue-scenario.lock
 backend/overdue-seed-run-*.log
 backend/overdue-regression.log
 
-.api_smartCA/
+# Local copies of external projects and documentation
+/api_smartCA/
+/docs/
+/fineract/
