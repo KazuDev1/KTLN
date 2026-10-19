@@ -3,18 +3,20 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Permission } from '@common/constants/permission.constant';
 import { P2pRole } from '@common/constants/role.constant';
-import {
-  STAFF_ROLES,
-  staffPermissions,
-  type StaffRole,
-} from './constants/staff.constants';
+import { STAFF_ROLES, type StaffRole } from './constants/staff.constants';
 import { StaffUser } from './schemas/staff-user.schema';
+import {
+  StaffAuthorizationService,
+  ADMIN_PROTECTED_PERMISSIONS,
+  ADMIN_ONLY_PERMISSIONS,
+} from '@modules/auth/staff-authorization.service';
+import { STAFF_PERMISSION_MATRIX } from './constants/staff-permission-matrix';
 
 const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   ADMIN:
-    'Administrator staff role. Receives the fixed permission mapping and can access ADMIN-guarded staff account management.',
+    'Administrator staff role. Permissions are stored per role; critical administration permissions remain protected.',
   EMPLOYEE:
-    'Operational staff role. Receives the fixed permission mapping and role-guarded customer, eKYC, and loan review access subject to business state checks.',
+    'Operational staff role. Permissions are stored per role; business-state checks and ADMIN-only boundaries remain enforced.',
 };
 
 const P2P_ROLE_DESCRIPTIONS: Record<string, string> = {
@@ -31,7 +33,7 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   USER_UPDATE:
     'Change staff roles and account status; the endpoints also require the ADMIN role.',
   USER_MANAGE:
-    'Read the fixed staff role catalog; staff role and status changes remain ADMIN-role guarded.',
+    'Read and update staff role permissions; ADMIN role and grantor authority checks are also required.',
   FINANCIAL_DATA_READ:
     'Read staff financial data, analytics, and reports protected by this permission.',
   SYSTEM_CONFIG_MANAGE:
@@ -52,6 +54,7 @@ export class StaffRolesService {
   constructor(
     @InjectModel(StaffUser.name)
     private readonly staffUsers: Model<StaffUser>,
+    private readonly authorization: StaffAuthorizationService,
   ) {}
 
   async getRoleCatalog() {
@@ -70,18 +73,32 @@ export class StaffRolesService {
       .exec();
     const byRole = new Map(counts.map((row) => [row._id, row]));
 
-    const roles = STAFF_ROLES.map((role) => {
-      const row = byRole.get(role);
-      return {
-        code: role,
-        description: ROLE_DESCRIPTIONS[role],
-        permissions: staffPermissions(role),
-        staffCount: row?.total ?? 0,
-        activeStaffCount: row?.active ?? 0,
-      };
-    });
+    const roles = await Promise.all(
+      STAFF_ROLES.map(async (role) => {
+        const row = byRole.get(role);
+        const policy = await this.authorization.policy(role);
+        return {
+          code: role,
+          description: ROLE_DESCRIPTIONS[role],
+          ...policy,
+          lockedPermissions:
+            role === 'ADMIN'
+              ? ADMIN_PROTECTED_PERMISSIONS
+              : ADMIN_ONLY_PERMISSIONS,
+          staffCount: row?.total ?? 0,
+          activeStaffCount: row?.active ?? 0,
+        };
+      }),
+    );
 
     return {
+      matrix: STAFF_PERMISSION_MATRIX,
+      specialPermissions: Object.values(Permission).filter(
+        (key) =>
+          !STAFF_PERMISSION_MATRIX.some((row) =>
+            Object.values(row.actions).includes(key),
+          ),
+      ),
       roles,
       permissions: Object.values(Permission).map((permission) => ({
         code: permission,

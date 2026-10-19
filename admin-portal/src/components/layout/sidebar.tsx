@@ -3,11 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronLeft, ChevronRight, Landmark, PanelLeftClose } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Landmark,
+  PanelLeftClose,
+} from "lucide-react";
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { navigationGroups } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 import { PermissionGate } from "@/features/auth/permission-gate";
+import { useAuth } from "@/features/auth/auth-context";
+import { visibleNavigation } from "@/features/auth/config/navigation-access";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
@@ -25,8 +33,12 @@ export function Sidebar({
         collapsed ? "w-[72px]" : "w-72",
       )}
     >
-      <SidebarContent collapsed={collapsed} onToggle={onToggle} isMobile={false} />
-      
+      <SidebarContent
+        collapsed={collapsed}
+        onToggle={onToggle}
+        isMobile={false}
+      />
+
       <button
         onClick={onToggle}
         className={cn(
@@ -34,7 +46,9 @@ export function Sidebar({
           "opacity-0 group-hover:opacity-100 focus:opacity-100",
           "hover:scale-105 hover:border-primary/35 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-sm",
         )}
-        aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+        aria-label={
+          collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"
+        }
       >
         {collapsed ? (
           <ChevronRight className="h-3.5 w-3.5" />
@@ -66,6 +80,8 @@ function SidebarContent({
   const pathname = usePathname();
   const tCommon = useTranslations("common");
   const tSidebar = useTranslations("sidebar");
+  const { user } = useAuth();
+  const groups = visibleNavigation(navigationGroups, user);
 
   return (
     <div className="flex h-full flex-col">
@@ -75,7 +91,9 @@ function SidebarContent({
             <Landmark className="h-5 w-5" />
           </span>
           {!collapsed ? (
-            <span className="text-sm font-semibold">{tCommon("app.brand")}</span>
+            <span className="text-sm font-semibold">
+              {tCommon("app.brand")}
+            </span>
           ) : null}
         </Link>
         {isMobile ? (
@@ -91,7 +109,7 @@ function SidebarContent({
       </div>
       <Separator />
       <div className="flex-1 overflow-y-auto sidebar-scrollbar px-3 py-3">
-        {navigationGroups.map((group) => (
+        {groups.map((group) => (
           <div className="mb-4" key={group.titleKey}>
             {!collapsed ? (
               <p className="mb-2 px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -104,11 +122,13 @@ function SidebarContent({
                   {item.children?.length ? (
                     <Collapsible.Root>
                       <Collapsible.Trigger asChild>
-                          <button className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                        <button className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                           <item.icon className="h-4 w-4" />
                           {!collapsed ? (
                             <>
-                              <span className="flex-1 text-left">{tSidebar(item.titleKey)}</span>
+                              <span className="flex-1 text-left">
+                                {tSidebar(item.titleKey)}
+                              </span>
                               <ChevronDown className="h-4 w-4" />
                             </>
                           ) : null}
@@ -121,13 +141,16 @@ function SidebarContent({
                         "group flex items-center gap-2 rounded-[var(--radius-sm)] border border-transparent px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         (item.href === "/dashboard"
                           ? pathname === "/dashboard"
-                          : pathname === item.href || pathname.startsWith(`${item.href}/`)) &&
+                          : pathname === item.href ||
+                            pathname.startsWith(`${item.href}/`)) &&
                           "border-primary/10 bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-xs",
                       )}
                       href={item.href}
                     >
                       <item.icon className="h-4 w-4" />
-                      {!collapsed ? <span>{tSidebar(item.titleKey)}</span> : null}
+                      {!collapsed ? (
+                        <span>{tSidebar(item.titleKey)}</span>
+                      ) : null}
                     </Link>
                   )}
                 </PermissionGate>

@@ -49,7 +49,7 @@ const PAGE_SIZE = 10;
 
 export function StaffManagement() {
   const t = useTranslations("staff");
-  const { accessToken, user } = useAuth();
+  const { accessToken, user, hasPermission } = useAuth();
   const isAdmin = user?.roles.includes("ADMIN") ?? false;
   const [data, setData] = useState<StaffListResponse | null>(null);
   const [error, setError] = useState("");
@@ -242,12 +242,14 @@ export function StaffManagement() {
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
       <PageHeader
         actions={
-          <Button asChild className="gap-1.5" size="sm">
-            <Link href="/users/new">
-              <Plus className="h-3.5 w-3.5" />
-              <span>{t("create")}</span>
-            </Link>
-          </Button>
+          hasPermission("USER_CREATE") ? (
+            <Button asChild className="gap-1.5" size="sm">
+              <Link href="/users/new">
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t("create")}</span>
+              </Link>
+            </Button>
+          ) : undefined
         }
         description={t("description")}
         eyebrow="Quản trị nhân viên"
@@ -270,29 +272,33 @@ export function StaffManagement() {
         <Button size="sm" type="submit" variant="outline">
           {t("searchAction")}
         </Button>
-        <Button asChild className="gap-1.5" size="sm">
-          <Link href="/users/new">
-            <Plus className="h-3.5 w-3.5" />
-            <span>{t("create")}</span>
-          </Link>
-        </Button>
+        {hasPermission("USER_CREATE") && (
+          <Button asChild className="gap-1.5" size="sm">
+            <Link href="/users/new">
+              <Plus className="h-3.5 w-3.5" />
+              <span>{t("create")}</span>
+            </Link>
+          </Button>
+        )}
         <RefreshToolbarButton loading={loading} onClick={() => void load()} />
         <ExportExcelButton
           disabled={loading || !data?.items.length}
           onClick={handleExport}
         />
-        <ImportExcelButton
-          entityLabel={t("title")}
-          onImport={handleImport}
-          sampleRow={[
-            "Nguyễn Văn A",
-            "nguyenvana@fusiondream.tech",
-            "MatKhau@123456",
-          ]}
-          templateFilename="mau_import_nhan_vien"
-          templateHeaders={importHeaders}
-          templateSheet="Nhân viên"
-        />
+        {hasPermission("USER_CREATE") && (
+          <ImportExcelButton
+            entityLabel={t("title")}
+            onImport={handleImport}
+            sampleRow={[
+              "Nguyễn Văn A",
+              "nguyenvana@fusiondream.tech",
+              "MatKhau@123456",
+            ]}
+            templateFilename="mau_import_nhan_vien"
+            templateHeaders={importHeaders}
+            templateSheet="Nhân viên"
+          />
+        )}
       </FilterCard>
 
       {error ? (
@@ -343,6 +349,7 @@ export function StaffManagement() {
                       <Select
                         disabled={
                           saving ||
+                          !hasPermission("USER_UPDATE") ||
                           (staff.id === user?.id && staff.role === "ADMIN")
                         }
                         onValueChange={(value) =>
@@ -397,6 +404,7 @@ export function StaffManagement() {
                       <Button
                         disabled={
                           saving ||
+                          !hasPermission("USER_UPDATE") ||
                           (staff.id === user?.id && staff.status === "ACTIVE")
                         }
                         onClick={() => requestStatusChange(staff)}

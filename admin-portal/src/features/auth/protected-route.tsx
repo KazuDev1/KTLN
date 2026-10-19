@@ -1,6 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { navigationGroups } from "@/config/navigation";
+import { canAccessPath } from "./config/navigation-access";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
@@ -22,5 +24,20 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     return <LoadingState label={t("loading.validatingSession")} />;
   }
 
+  return children;
+}
+
+export function RoutePermissionGate({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const pathname = usePathname();
+  if (!canAccessPath(navigationGroups, user, pathname))
+    return (
+      <div
+        role="alert"
+        className="m-6 rounded-xl border border-border bg-card p-6"
+      >
+        Bạn không có quyền truy cập chức năng này.
+      </div>
+    );
   return children;
 }

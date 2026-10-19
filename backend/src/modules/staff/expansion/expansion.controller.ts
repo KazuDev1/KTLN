@@ -43,10 +43,9 @@ export class ExpansionController {
       workerStartupEnabled: mode === 'off',
     };
   }
-  @Get('support/:id/history') supportHistory(
-    @Param('id') id: string,
-    @Query() query: ExpansionQueryDto,
-  ) {
+  @Get('support/:id/history')
+  @Permissions(Permission.SUPPORT_MANAGE)
+  supportHistory(@Param('id') id: string, @Query() query: ExpansionQueryDto) {
     return this.service.history('support', id, query);
   }
   @Get('documents/:id/history')
@@ -60,13 +59,14 @@ export class ExpansionController {
   ) {
     return this.service.product(kind, id);
   }
-  @Get('customers/:kind/:id') customer(
-    @Param('kind') kind: string,
-    @Param('id') id: string,
-  ) {
+  @Get('customers/:kind/:id')
+  @Permissions(Permission.USER_READ)
+  customer(@Param('kind') kind: string, @Param('id') id: string) {
     return this.service.customer(kind, id);
   }
-  @Get('customers/:kind/:id/:section') customerSection(
+  @Get('customers/:kind/:id/:section')
+  @Permissions(Permission.USER_READ, Permission.FINANCIAL_DATA_READ)
+  customerSection(
     @Param('kind') kind: string,
     @Param('id') id: string,
     @Param('section') section: string,
@@ -94,10 +94,14 @@ export class ExpansionController {
       user.permissions.includes(Permission.SYSTEM_CONFIG_MANAGE),
     );
   }
-  @Get('support') support(@Query() query: ExpansionQueryDto) {
+  @Get('support')
+  @Permissions(Permission.SUPPORT_MANAGE)
+  support(@Query() query: ExpansionQueryDto) {
     return this.service.support(query);
   }
-  @Get('support/:id') supportDetail(@Param('id') id: string) {
+  @Get('support/:id')
+  @Permissions(Permission.SUPPORT_MANAGE)
+  supportDetail(@Param('id') id: string) {
     return this.service.supportDetail(id);
   }
   @Post('support')

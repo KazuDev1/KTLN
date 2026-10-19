@@ -38,7 +38,7 @@ import {
   permissionLabel,
 } from "@/features/oversight/role-labels";
 import type { RoleCatalogResponse } from "@/features/oversight/types";
-import { matchesFixedStaffRbacBaseline } from "@/features/oversight/staff-rbac-baseline";
+import { isStaffRoleCatalog } from "@/features/oversight/staff-role-catalog";
 import type { StaffRole } from "../types";
 
 const FIXED_STAFF_ROLES: StaffRole[] = ["ADMIN", "EMPLOYEE"];
@@ -47,8 +47,10 @@ export function CreateStaffPage() {
   const t = useTranslations("staff");
   const locale = useLocale();
   const router = useRouter();
-  const { accessToken, user } = useAuth();
-  const isAdmin = user?.roles.includes("ADMIN") ?? false;
+  const { accessToken, user, hasPermission } = useAuth();
+  const isAdmin = Boolean(
+    user?.roles.includes("ADMIN") && hasPermission("USER_CREATE"),
+  );
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -80,7 +82,7 @@ export function CreateStaffPage() {
     setRoleCatalogError("");
     try {
       const catalog = await getStaffRoleCatalog(accessToken);
-      if (!matchesFixedStaffRbacBaseline(catalog)) {
+      if (!isStaffRoleCatalog(catalog)) {
         throw new Error("STAFF_ROLE_CATALOG_MISMATCH");
       }
       setRoleCatalog(catalog);
@@ -193,50 +195,33 @@ export function CreateStaffPage() {
   }
 
   const selectedRole = roleCatalog?.roles.find((entry) => entry.code === role);
-  const permissionGroups = selectedRole
-    ? [
-        {
-          key: "staffManagement",
-          permissions: selectedRole.permissions.filter((code) =>
-            ["USER_CREATE", "USER_READ", "USER_UPDATE", "USER_MANAGE"].includes(
-              code,
-            ),
-          ),
-        },
-        {
-          key: "support",
-          permissions: selectedRole.permissions.filter(
-            (code) => code === "SUPPORT_MANAGE",
-          ),
-        },
-        {
-          key: "financialRead",
-          permissions: selectedRole.permissions.filter(
-            (code) => code === "FINANCIAL_DATA_READ",
-          ),
-        },
-        {
-          key: "financialOperations",
-          permissions: selectedRole.permissions.filter((code) =>
-            [
-              "DISBURSEMENT_APPROVE",
-              "DISBURSEMENT_RETRY",
-              "FINANCIAL_ORCHESTRATION",
-              "FUNDING_RETRY",
-              "FUNDING_REFUND_RETRY",
-              "INVESTMENT_REFUND",
-              "INVESTOR_RETURN_RECONCILE",
-            ].includes(code),
-          ),
-        },
-        {
-          key: "systemConfiguration",
-          permissions: selectedRole.permissions.filter(
-            (code) => code === "SYSTEM_CONFIG_MANAGE",
-          ),
-        },
-      ].filter((group) => group.permissions.length > 0)
-    : [];
+  const permissionGroups =
+    selectedRole && roleCatalog
+      ? [...new Set(roleCatalog.matrix.map((row) => row.group))]
+          .map((group) => ({
+            key: group,
+            permissions: [
+              ...new Set(
+                roleCatalog.matrix
+                  .filter(
+                    (row) =>
+                      row.group === group &&
+                      (!row.roles || row.roles.includes(role)),
+                  )
+                  .flatMap((row) => Object.values(row.actions)),
+              ),
+            ].filter((key) => key && selectedRole.permissions.includes(key)),
+          }))
+          .concat([
+            {
+              key: "Quyền nghiệp vụ riêng",
+              permissions: roleCatalog.specialPermissions.filter((key) =>
+                selectedRole.permissions.includes(key),
+              ),
+            },
+          ])
+          .filter((group) => group.permissions.length > 0)
+      : [];
 
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-4">
@@ -503,7 +488,7 @@ export function CreateStaffPage() {
                     {permissionGroups.map((group) => (
                       <div key={group.key}>
                         <p className="mb-1 font-semibold text-foreground">
-                          {t(`createPage.permissionGroups.${group.key}`)}
+                          {group.key}
                         </p>
                         <ul className="list-inside list-disc space-y-1">
                           {group.permissions.map((permission) => {

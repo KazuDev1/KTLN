@@ -28,6 +28,8 @@ import { RegistrationRole } from './dto/register.dto';
 import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
 import { StaffRefreshToken } from '@modules/staff/schemas/staff-refresh-token.schema';
 import { ErrorCode } from '@common/constants/error-code.constant';
+import { StaffAuthorizationService } from './staff-authorization.service';
+import { staffPermissions } from '@modules/staff/constants/staff.constants';
 
 function model<T>(): Model<T> {
   return {} as Model<T>;
@@ -85,6 +87,9 @@ function createService(overrides?: {
     undefined,
     undefined,
     overrides?.staffRefreshTokens,
+    {
+      permissions: async (role: 'ADMIN' | 'EMPLOYEE') => staffPermissions(role),
+    } as StaffAuthorizationService,
   );
 }
 

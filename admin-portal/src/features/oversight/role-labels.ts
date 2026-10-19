@@ -1,11 +1,11 @@
 const roles: Record<string, [string, string]> = {
   ADMIN: [
     "Quản trị viên",
-    "Vai trò quản trị nhân viên, được cấp ma trận quyền cố định và các endpoint có guard ADMIN.",
+    "Vai trò quản trị với bộ quyền được cấu hình và lưu theo vai trò. Các quyền quản trị thiết yếu được bảo vệ.",
   ],
   EMPLOYEE: [
     "Nhân viên",
-    "Vai trò nghiệp vụ nhân viên, được cấp ma trận quyền cố định và một số endpoint kiểm tra trực tiếp role.",
+    "Vai trò nghiệp vụ với bộ quyền được cấu hình và lưu theo vai trò. Các giới hạn nghiệp vụ và quyền chỉ dành cho Admin vẫn được áp dụng.",
   ],
   BORROWER: ["Người vay", "Người dùng ứng dụng di động gửi hồ sơ vay vốn."],
   INVESTOR: [
@@ -27,16 +27,16 @@ const permissions: Record<string, [string, string]> = {
     "Endpoint yêu cầu permission USER_CREATE cùng role ADMIN.",
   ],
   USER_READ: [
-    "Xem tài khoản nhân viên",
-    "Endpoint yêu cầu permission USER_READ cùng role ADMIN.",
+    "Xem khách hàng, eKYC và nhân viên",
+    "Xem khách hàng và eKYC; danh sách nhân viên còn yêu cầu vai trò ADMIN.",
   ],
   USER_UPDATE: [
     "Cập nhật tài khoản nhân viên",
     "Endpoint đổi role và trạng thái yêu cầu permission USER_UPDATE cùng role ADMIN.",
   ],
   USER_MANAGE: [
-    "Xem danh mục vai trò",
-    "Danh mục role cố định; cập nhật tài khoản vẫn cần role ADMIN.",
+    "Quản trị vai trò và phân quyền",
+    "Xem và cập nhật quyền của vai trò; yêu cầu ADMIN và kiểm tra thẩm quyền cấp quyền tại backend.",
   ],
   FINANCIAL_DATA_READ: [
     "Xem dữ liệu tài chính",

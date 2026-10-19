@@ -14,7 +14,7 @@ import { PriorityQueue } from "./priority-queue";
 import { KpiCard } from "./kpi-card";
 import { MetricAudit } from "./metric-audit";
 import { DashboardSkeleton } from "./data-status";
-import { lifecycleLabels, metricFor, metricState, periodMetrics } from "./dashboard-model";
+import { dashboardSummaryState, lifecycleLabels, metricFor, metricState, periodMetrics } from "./dashboard-model";
 
 export function DashboardOverview() {
   const search = useSearchParams();
@@ -65,6 +65,7 @@ export function DashboardOverview() {
   if (auth.isLoading) return <PageContainer><DashboardSkeleton/></PageContainer>;
   if (!allowed) return <PageContainer><p role="alert" className="rounded-xl border p-6">Bạn không có quyền xem dữ liệu tài chính.</p></PageContainer>;
   const icons = [ArrowUpRight, ArrowDownLeft, Coins, HandCoins];
+  const summaryState = dashboardSummaryState(loading, error, data);
   const operationsAvailable = data?.sections.operations === "AVAILABLE";
   return <PageContainer className="gap-6 py-6 md:py-8">
     <header className="flex flex-wrap items-start justify-between gap-4">
@@ -72,7 +73,7 @@ export function DashboardOverview() {
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={`/reports?from=${from}&to=${to}&bucket=${bucket}`}>Mở báo cáo</Link></Button><Button variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`}/>Làm mới</Button></div>
     </header>
     <PeriodFilter value={period} onChange={change}/>
-    {loading ? <DashboardSkeleton/> : error ? <div role="alert" className="rounded-2xl border border-destructive/30 bg-card p-8"><TriangleAlert className="mb-3 h-6 w-6 text-amber-400"/><h2 className="font-semibold">Không thể tải tổng quan</h2><p className="my-3 text-sm text-muted-foreground">Kiểm tra kết nối và thử lại để xem số liệu mới nhất.</p><Button onClick={() => void load()}>Thử lại</Button></div> : data && <>
+    {summaryState === "loading" ? <DashboardSkeleton/> : summaryState === "error" ? <div role="alert" className="rounded-2xl border border-destructive/30 bg-card p-8"><TriangleAlert className="mb-3 h-6 w-6 text-amber-400"/><h2 className="font-semibold">Không thể tải tổng quan</h2><p className="my-3 text-sm text-muted-foreground">Kiểm tra kết nối và thử lại để xem số liệu mới nhất.</p><Button onClick={() => void load()}>Thử lại</Button></div> : summaryState === "available" && data ? <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm">
         <p className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-amber-400"/>{data.metrics.some((item) => metricState(item) !== "available") || Object.values(data.sections).some((status) => status !== "AVAILABLE") ? "Một số chỉ tiêu cần xác minh nguồn dữ liệu." : "Dữ liệu đã sẵn sàng để đối chiếu."}</p>
         <button onClick={() => setAudit("all")} className="font-medium text-primary hover:underline">Kiểm tra nguồn</button>
@@ -99,6 +100,6 @@ export function DashboardOverview() {
         {queueError && <div role="alert" className="rounded-xl border p-5 text-sm">Chưa tải được công việc cần xử lý. <button className="text-primary underline" onClick={() => void load()}>Thử lại</button></div>}
       </section>
       <MetricAudit selection={audit} data={data} period={period} onClose={() => setAudit(null)}/>
-    </>}
+    </> : null}
   </PageContainer>;
 }

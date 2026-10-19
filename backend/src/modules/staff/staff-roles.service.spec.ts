@@ -1,6 +1,8 @@
 import { Model } from 'mongoose';
 import { StaffUser } from './schemas/staff-user.schema';
 import { StaffRolesService } from './staff-roles.service';
+import { StaffAuthorizationService } from '@modules/auth/staff-authorization.service';
+import { staffPermissions } from './constants/staff.constants';
 
 function query<T>(value: T) {
   return { exec: jest.fn().mockResolvedValue(value) };
@@ -17,7 +19,12 @@ describe('StaffRolesService', () => {
     const staffUsers = {
       aggregate,
     } as unknown as Model<StaffUser>;
-    const service = new StaffRolesService(staffUsers);
+    const service = new StaffRolesService(staffUsers, {
+      policy: async (role: 'ADMIN' | 'EMPLOYEE') => ({
+        permissions: staffPermissions(role),
+        revision: 0,
+      }),
+    } as StaffAuthorizationService);
 
     const catalog = await service.getRoleCatalog();
 

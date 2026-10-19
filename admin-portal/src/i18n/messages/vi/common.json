@@ -40,6 +40,19 @@
     "operator": "Người vận hành",
     "profile": "Hồ sơ",
     "searchPlaceholder": "Tìm người vay, khoản vay, giao dịch...",
+    "globalSearch": {
+      "label": "Tìm kiếm toàn hệ thống",
+      "placeholder": "Tìm người vay, khoản vay, giao dịch...",
+      "borrower": "Người vay",
+      "loan": "Khoản vay",
+      "transaction": "Giao dịch",
+      "relatedLoan": "Khoản vay",
+      "loading": "Đang tìm kiếm...",
+      "empty": "Không tìm thấy kết quả phù hợp.",
+      "error": "Không thể tìm kiếm lúc này. Vui lòng thử lại.",
+      "viewAll": "Xem tất cả",
+      "searchGlobalFooter": "Tìm \"{query}\" trong toàn hệ thống"
+    },
     "security": "Bảo mật"
   },
   "language": {

@@ -1,6 +1,8 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@common/constants/role.constant';
+import { Permission } from '@common/constants/permission.constant';
+import { Permissions } from '@common/decorators/permissions.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import { StaffCustomerDirectoryQueryDto } from './dto/staff-customer-directory.dto';
@@ -9,6 +11,7 @@ import { StaffCustomerDirectoryService } from './staff-customer-directory.servic
 @ApiBearerAuth()
 @ApiTags('Staff Customer Directory')
 @StaffOnly()
+@Permissions(Permission.USER_READ)
 @Roles(Role.ADMIN, Role.EMPLOYEE)
 @Controller({ path: 'staff', version: '1' })
 export class StaffCustomerDirectoryController {

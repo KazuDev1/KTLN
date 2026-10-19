@@ -31,6 +31,11 @@
   "note": "Resolution note",
   "loadTicket": "Load ticket",
   "notificationBell": "Operational notifications",
+  "notificationDialogDescription": "Recent operational updates and alerts.",
+  "loadingNotifications": "Loading notifications...",
+  "noNotifications": "There are no notifications.",
+  "openAllNotifications": "View all notifications",
+  "notificationReadError": "Unable to mark this notification as read.",
   "productReadOnly": "Read-only provider catalog. No Fineract product changes.",
   "titles": {
     "support": "Support Center",

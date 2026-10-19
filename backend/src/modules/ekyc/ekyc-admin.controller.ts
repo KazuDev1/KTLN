@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@common/constants/role.constant';
+import { Permission } from '@common/constants/permission.constant';
+import { Permissions } from '@common/decorators/permissions.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { StaffOnly } from '@common/decorators/staff-only.decorator';
@@ -11,6 +13,7 @@ import { EkycService } from './ekyc.service';
 @ApiBearerAuth()
 @ApiTags('Admin eKYC')
 @StaffOnly()
+@Permissions(Permission.USER_READ)
 @Roles(Role.ADMIN, Role.EMPLOYEE)
 @Controller({ path: 'admin/ekyc', version: '1' })
 export class EkycAdminController {

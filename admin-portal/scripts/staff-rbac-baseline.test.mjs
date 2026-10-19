@@ -1,48 +1,26 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import {
-  FIXED_STAFF_ROLE_PERMISSIONS,
-  matchesFixedStaffRbacBaseline,
-} from "../src/features/oversight/staff-rbac-baseline.ts";
+import { test } from "node:test";
+import { isStaffRoleCatalog } from "../src/features/oversight/staff-role-catalog.ts";
 
-const permissionCodes = [
-  ...new Set(Object.values(FIXED_STAFF_ROLE_PERMISSIONS).flat()),
-];
-
-function baselineCatalog() {
-  return {
-    roles: Object.entries(FIXED_STAFF_ROLE_PERMISSIONS).map(
-      ([code, permissions]) => ({
-        code,
-        description: "",
-        permissions: [...permissions],
-        staffCount: 0,
-        activeStaffCount: 0,
-      }),
-    ),
-    permissions: permissionCodes.map((code) => ({ code, description: "" })),
-    p2pRoles: [],
-  };
-}
-
-test("accepts the fixed two-role permission catalog", () => {
-  assert.equal(matchesFixedStaffRbacBaseline(baselineCatalog()), true);
+const catalog = () => ({
+  permissions: [{ code: "USER_READ" }, { code: "SUPPORT_MANAGE" }],
+  roles: [{ code: "EMPLOYEE", permissions: ["USER_READ"], revision: 0 }],
 });
-
-test("detects changed permissions or extra staff roles", () => {
-  const changedPermission = baselineCatalog();
-  changedPermission.roles
-    .find((role) => role.code === "EMPLOYEE")
-    .permissions.push("USER_MANAGE");
-  assert.equal(matchesFixedStaffRbacBaseline(changedPermission), false);
-
-  const extraRole = baselineCatalog();
-  extraRole.roles.push({
-    code: "SUPERVISOR",
-    description: "",
-    permissions: [],
-    staffCount: 0,
-    activeStaffCount: 0,
-  });
-  assert.equal(matchesFixedStaffRbacBaseline(extraRole), false);
+test("accepts a backend catalog and changed role grants without a fixed frontend permission mapping", () => {
+  const dynamic = catalog();
+  assert.equal(isStaffRoleCatalog(dynamic), true);
+  dynamic.roles[0].permissions = ["SUPPORT_MANAGE"];
+  dynamic.roles[0].revision = 1;
+  assert.equal(isStaffRoleCatalog(dynamic), true);
+});
+test("rejects undeclared keys, duplicates and invalid revisions", () => {
+  const invalid = catalog();
+  invalid.roles[0].permissions.push("NOT_IN_CATALOG");
+  assert.equal(isStaffRoleCatalog(invalid), false);
+  const duplicated = catalog();
+  duplicated.roles[0].permissions.push("USER_READ");
+  assert.equal(isStaffRoleCatalog(duplicated), false);
+  const staleContract = catalog();
+  delete staleContract.roles[0].revision;
+  assert.equal(isStaffRoleCatalog(staleContract), false);
 });

@@ -43,7 +43,9 @@ export function WorkspacePage({
   const allowed = hasPermission(
     ["documents", "sync-drift"].includes(mode)
       ? "SYSTEM_CONFIG_MANAGE"
-      : "FINANCIAL_DATA_READ",
+      : mode === "support"
+        ? "SUPPORT_MANAGE"
+        : "FINANCIAL_DATA_READ",
   );
   if (!allowed)
     return (
@@ -133,7 +135,9 @@ export function WorkspacePage({
                     name="type"
                   >
                     {types.map((type) => (
-                      <option key={type} value={type}>{t(`types.${type}`)}</option>
+                      <option key={type} value={type}>
+                        {t(`types.${type}`)}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -291,7 +295,7 @@ export function SupportDetailPage() {
     [id, t],
   );
   useEffect(() => {
-    if (!hasPermission("FINANCIAL_DATA_READ")) return;
+    if (!hasPermission("SUPPORT_MANAGE")) return;
     const controller = new AbortController();
     queueMicrotask(() => {
       if (!controller.signal.aborted) void load(controller.signal);
@@ -326,7 +330,7 @@ export function SupportDetailPage() {
       setBusy(false);
     }
   }
-  if (!hasPermission("FINANCIAL_DATA_READ"))
+  if (!hasPermission("SUPPORT_MANAGE"))
     return (
       <PageContainer>
         <p>{t("forbidden")}</p>
@@ -385,7 +389,11 @@ export function SupportDetailPage() {
                     defaultValue={String(item.status)}
                   >
                     {(item.allowedStatuses as string[]).map((status) => (
-                      <option key={status} value={status}>{t.has(`statuses.${status}`) ? t(`statuses.${status}`) : status}</option>
+                      <option key={status} value={status}>
+                        {t.has(`statuses.${status}`)
+                          ? t(`statuses.${status}`)
+                          : status}
+                      </option>
                     ))}
                   </select>
                 </label>

@@ -1,19 +1,22 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Landmark, LockKeyhole, ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useAuth } from "@/features/auth/auth-context";
 import { appToast, showLoginErrorToast } from "@/lib/toast";
-import { createLoginSchema, type LoginFormValues } from "../schemas/login.schema";
+import {
+  createLoginSchema,
+  type LoginFormValues,
+} from "../schemas/login.schema";
 import { LoadingButton } from "./loading-button";
-import { PasswordField } from "./password-field";
+import { BrandIcon } from "./brand-icon";
 
 export function LoginForm() {
   const router = useRouter();
@@ -22,6 +25,7 @@ export function LoginForm() {
   const tToast = useTranslations("auth.toast");
   const tValidation = useTranslations("validation");
   const { isAuthenticated, isLoading, login } = useAuth();
+  const [showPassword, setShowPassword] = useState(false);
   const loginSchema = useMemo(
     () => createLoginSchema((key) => tValidation(key)),
     [tValidation],
@@ -41,21 +45,14 @@ export function LoginForm() {
   });
 
   useEffect(() => {
-    if (isAuthenticated) {
-      router.replace("/dashboard");
-    }
+    if (isAuthenticated) router.replace("/dashboard");
   }, [isAuthenticated, router]);
 
   async function onSubmit(values: LoginFormValues) {
     try {
       await login(
-        {
-          email: values.email,
-          password: values.password,
-        },
-        {
-          remember: values.remember,
-        },
+        { email: values.email, password: values.password },
+        { remember: values.remember },
       );
       appToast.success({
         description: tToast("successDescription"),
@@ -82,131 +79,138 @@ export function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-[560px] mx-auto">
-      <div className="mb-5 flex items-center gap-3 lg:hidden">
-        <div className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.08] shadow-[0_14px_40px_rgba(8,47,73,0.32)] backdrop-blur-xl">
-          <div className="absolute inset-x-1 top-1 h-3 rounded-full bg-white/20 blur-sm" />
-          <Landmark className="relative h-4 w-4 text-primary" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-white">{tCommon("app.brand")}</p>
-          <p className="text-xs text-slate-400">{tCommon("app.enterprisePortal")}</p>
-        </div>
+    <div className="w-full max-w-[430px]">
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2 sm:right-8 sm:top-8">
+        <ThemeToggle />
+        <LanguageSwitcher />
       </div>
-
-      <div className="relative overflow-hidden rounded-[1.6rem] border border-white/12 bg-white/[0.075] p-6 lg:p-7 shadow-[0_28px_88px_rgba(2,8,23,0.40)] backdrop-blur-2xl">
-        <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
-        <div className="pointer-events-none absolute -right-20 -top-24 h-52 w-52 rounded-full bg-primary/20 blur-3xl" />
-
-        <div className="absolute right-4 top-4 z-20">
-          <LanguageSwitcher />
+      <div className="rounded-[20px] border border-white bg-white/90 px-6 py-7 shadow-[0_16px_50px_rgba(30,64,175,0.07)] dark:border-[#344b68] dark:bg-[linear-gradient(145deg,rgba(31,49,74,0.98),rgba(25,41,63,0.98))] dark:shadow-[0_24px_70px_rgba(3,10,22,0.3),0_0_64px_rgba(54,115,205,0.1)] sm:px-8 sm:py-8">
+        <div className="text-center">
+          <BrandIcon size={84} className="mx-auto" />
+          <h1 className="mt-3 text-[27px] font-bold tracking-tight text-slate-950 dark:text-white">
+            Admin Portal
+          </h1>
+          <p className="mt-1 text-[15px] text-slate-500 dark:text-slate-400">
+            Hệ thống quản trị nền tảng P2P Lending
+          </p>
         </div>
 
-        <div className="mb-6 space-y-4">
-          <div className="hidden items-center gap-3 lg:flex">
-            <div className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.08] shadow-[0_14px_42px_rgba(8,47,73,0.32)] backdrop-blur-xl">
-              <div className="absolute inset-x-1 top-1 h-3 rounded-full bg-white/20 blur-sm" />
-              <Landmark className="relative h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-white">{tCommon("app.brand")}</p>
-              <p className="text-xs text-slate-400">{tCommon("app.portal")}</p>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
-              <ShieldCheck className="h-3 w-3" />
-              {tAuth("badge")}
-            </div>
-            <h1 className="text-[1.75rem] lg:text-[1.9rem] font-semibold leading-tight tracking-normal text-white">
-              {tAuth("title")}
-            </h1>
-            <p className="text-sm leading-relaxed text-slate-400 lg:text-[15px]">
-              {tAuth("subtitle")}
-            </p>
-          </div>
-        </div>
-
-        <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-          <div className="space-y-1.5">
-            <label className="text-sm lg:text-[15px] font-medium text-slate-200" htmlFor="email">
+        <form
+          className="mt-7 space-y-4"
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+        >
+          <div className="space-y-2">
+            <label
+              className="text-sm font-semibold text-slate-800 dark:text-slate-200"
+              htmlFor="email"
+            >
               {tAuth("email")}
             </label>
-            <Input
-              aria-describedby={errors.email ? "email-error" : undefined}
-              aria-invalid={Boolean(errors.email)}
-              autoComplete="email"
-              className="h-11 border-white/12 bg-slate-950/35 text-sm text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_28px_rgba(2,8,23,0.16)] transition duration-200 placeholder:text-slate-500 hover:border-primary/45 hover:bg-slate-950/45 focus-visible:border-primary/65 focus-visible:ring-primary/35 lg:text-[15px]"
-              id="email"
-              placeholder="admin@company.com"
-              type="email"
-              {...register("email")}
-            />
+            <div className="relative">
+              <Mail
+                aria-hidden="true"
+                className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+              />
+              <Input
+                aria-describedby={errors.email ? "email-error" : undefined}
+                aria-invalid={Boolean(errors.email)}
+                autoComplete="email"
+                className="h-[46px] rounded-[10px] border-slate-200 bg-white pl-11 text-sm text-slate-900 shadow-none placeholder:text-slate-400 hover:border-blue-300 focus-visible:border-blue-500 focus-visible:ring-blue-500/20 focus-visible:ring-offset-0 dark:border-[#3a506d] dark:bg-[#14243a] dark:text-slate-100 dark:placeholder:text-slate-400 dark:hover:border-blue-400/70"
+                id="email"
+                placeholder="Nhập email của bạn"
+                type="email"
+                {...register("email")}
+              />
+            </div>
             {errors.email ? (
-              <p className="text-sm text-red-300" id="email-error">
+              <p className="text-sm text-red-600" id="email-error">
                 {errors.email.message}
               </p>
             ) : null}
           </div>
-          <div className="space-y-1.5">
+
+          <div className="space-y-2">
             <div className="flex items-center justify-between gap-3">
-              <label className="text-sm lg:text-[15px] font-medium text-slate-200" htmlFor="password">
+              <label
+                className="text-sm font-semibold text-slate-800 dark:text-slate-200"
+                htmlFor="password"
+              >
                 {tAuth("password")}
               </label>
-              <Link
-                className="text-sm text-slate-400 transition hover:text-primary lg:text-[15px]"
-                href="#"
-              >
-                {tAuth("forgotPassword")}
-              </Link>
             </div>
-            <Controller
-              control={control}
-              name="password"
-              render={({ field }) => (
-                <PasswordField
-                  describedBy={errors.password ? "password-error" : undefined}
-                  error={Boolean(errors.password)}
-                  id="password"
-                  inputClassName="h-11 border-white/12 bg-slate-950/35 pr-11 text-sm text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_28px_rgba(2,8,23,0.16)] transition duration-200 placeholder:text-slate-500 hover:border-primary/45 hover:bg-slate-950/45 focus-visible:border-primary/65 focus-visible:ring-primary/35 lg:text-[15px]"
-                  toggleClassName="right-1 top-1 text-slate-400 hover:bg-white/10 hover:text-primary"
-                  {...field}
-                />
-              )}
-            />
+            <div className="relative">
+              <LockKeyhole
+                aria-hidden="true"
+                className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+              />
+              <Controller
+                control={control}
+                name="password"
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    aria-describedby={
+                      errors.password ? "password-error" : undefined
+                    }
+                    aria-invalid={Boolean(errors.password)}
+                    autoComplete="current-password"
+                    className="h-[46px] rounded-[10px] border-slate-200 bg-white pl-11 pr-12 text-sm text-slate-900 shadow-none placeholder:text-slate-400 hover:border-blue-300 focus-visible:border-blue-500 focus-visible:ring-blue-500/20 focus-visible:ring-offset-0 dark:border-[#3a506d] dark:bg-[#14243a] dark:text-slate-100 dark:placeholder:text-slate-400 dark:hover:border-blue-400/70"
+                    id="password"
+                    placeholder="Nhập mật khẩu"
+                    type={showPassword ? "text" : "password"}
+                  />
+                )}
+              />
+              <button
+                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                onClick={() => setShowPassword((shown) => !shown)}
+                type="button"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-5 w-5" />
+                ) : (
+                  <Eye className="h-5 w-5" />
+                )}
+              </button>
+            </div>
             {errors.password ? (
-              <p className="text-sm text-red-300" id="password-error">
+              <p className="text-sm text-red-600" id="password-error">
                 {errors.password.message}
               </p>
             ) : null}
           </div>
-          <label className="flex items-center gap-2 text-sm lg:text-[15px] text-slate-400">
-            <input
-              className="h-4 w-4 rounded border-white/20 bg-slate-950/40 accent-primary"
-              type="checkbox"
-              {...register("remember")}
-            />
-            {tAuth("remember")}
-          </label>
+
+          <div className="flex items-center justify-between gap-2 pt-0.5 sm:gap-3">
+            <label className="flex min-w-0 cursor-pointer items-center gap-2 text-sm leading-5 text-slate-700 dark:text-slate-300 sm:gap-2.5">
+              <input
+                className="m-0 h-4 w-4 shrink-0 rounded border-slate-300 accent-blue-600 focus:ring-blue-500 sm:h-[18px] sm:w-[18px]"
+                type="checkbox"
+                {...register("remember")}
+              />
+              <span>{tAuth("remember")}</span>
+            </label>
+          </div>
+
           <LoadingButton
-            className="h-11 w-full border border-primary/30 bg-primary text-sm font-semibold text-primary-foreground shadow-[var(--shadow-sm)] transition duration-200 hover:-translate-y-0.5 hover:bg-primary-hover active:translate-y-0 lg:text-[15px]"
+            className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] border-0 bg-gradient-to-r from-blue-700 to-blue-500 text-sm font-semibold text-white shadow-none transition hover:from-blue-800 hover:to-blue-600"
             loading={isSubmitting || isLoading}
             type="submit"
           >
             {tAuth("button")}
           </LoadingButton>
         </form>
-
-        <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-slate-950/26 px-3 py-2 text-[11px] text-slate-400">
-          <div className="flex items-center gap-2">
-            <LockKeyhole className="h-3.5 w-3.5 text-primary" />
-            <span>{tAuth("encryptedSession")}</span>
-          </div>
-          <span>{tCommon("app.version")}</span>
+        <div className="mt-6 flex items-center gap-3 text-xs text-slate-400">
+          <span className="h-px flex-1 bg-slate-200 dark:bg-[#3a506d]" />
+          <span className="flex shrink-0 items-center gap-2">
+            <ShieldCheck className="h-4 w-4" />
+            Chỉ dành cho nhân sự được ủy quyền
+          </span>
+          <span className="h-px flex-1 bg-slate-200 dark:bg-[#3a506d]" />
         </div>
       </div>
-
-      <p className="mt-4 text-center text-[11px] text-slate-500">
+      <p className="mt-5 text-center text-xs text-slate-400 lg:hidden">
         {tCommon("app.copyright")}
       </p>
     </div>

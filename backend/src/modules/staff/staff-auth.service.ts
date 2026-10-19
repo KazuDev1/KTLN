@@ -10,7 +10,7 @@ import { ErrorCode } from '@common/constants/error-code.constant';
 import { AuditLog } from '@infra/database/schemas/database.schemas';
 import { StaffRefreshToken } from './schemas/staff-refresh-token.schema';
 import { StaffUser } from './schemas/staff-user.schema';
-import { staffPermissions } from './constants/staff.constants';
+import { StaffAuthorizationService } from '@modules/auth/staff-authorization.service';
 import { createLogger } from '@common/logger';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
@@ -28,6 +28,7 @@ export class StaffAuthService {
     private readonly refreshTokens: Model<StaffRefreshToken>,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     @Inject(PASSWORD_HASHER) private readonly passwordHasher: PasswordHasher,
+    private readonly staffAuthorization: StaffAuthorizationService,
   ) {}
 
   async login(email: string, password: string, persistent = false) {
@@ -276,7 +277,7 @@ export class StaffAuthService {
     persistent: boolean,
     sessionId: string,
   ) {
-    const user = this.safeStaff(staff);
+    const user = await this.safeStaff(staff);
     const accessToken = await this.jwtService.signAsync(
       {
         actorType: 'STAFF',
@@ -312,14 +313,14 @@ export class StaffAuthService {
     };
   }
 
-  private safeStaff(staff: StaffUser) {
+  private async safeStaff(staff: StaffUser) {
     return {
       email: staff.email,
       fullName: staff.fullName,
       id: staff.id,
       lastLoginAt: staff.lastLoginAt ?? null,
       name: staff.fullName,
-      permissions: staffPermissions(staff.role),
+      permissions: await this.staffAuthorization.permissions(staff.role),
       role: staff.role,
       roles: [staff.role],
       status: staff.status,

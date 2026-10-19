@@ -50,7 +50,7 @@ import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { BankingService } from '@modules/banking/banking.service';
 import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.service';
-import { staffPermissions } from '@modules/staff/constants/staff.constants';
+import { StaffAuthorizationService } from './staff-authorization.service';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -111,6 +111,7 @@ export class AuthService {
     @Optional()
     @InjectModel(StaffRefreshToken.name)
     private readonly staffRefreshTokens?: Model<StaffRefreshToken>,
+    private readonly staffAuthorization?: StaffAuthorizationService,
   ) {}
 
   async register(input: RegisterDto) {
@@ -1364,7 +1365,7 @@ export class AuthService {
       return {
         actorType: 'STAFF',
         email: staff.email,
-        permissions: staffPermissions(staff.role),
+        permissions: await this.staffAuthorization!.permissions(staff.role),
         role: staff.role,
         roles: [staff.role],
         status: staff.status,

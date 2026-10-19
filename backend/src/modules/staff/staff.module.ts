@@ -53,6 +53,13 @@ import {
   SavingsAccount,
   SavingsAccountSchema,
 } from '@modules/fineract/schemas/savings-account.schema';
+import {
+  Payment,
+  PaymentSchema,
+} from '@modules/payment/schemas/payment.schema';
+import { StaffGlobalSearchController } from './staff-global-search.controller';
+import { StaffGlobalSearchService } from './staff-global-search.service';
+import { StaffAuthorizationModule } from '@modules/auth/staff-authorization.module';
 
 @Module({
   controllers: [
@@ -65,9 +72,11 @@ import {
     StaffFinancialController,
     StaffStorageController,
     StaffRolesController,
+    StaffGlobalSearchController,
   ],
   exports: [StaffAuthService, StaffUserService, StaffRolesService],
   imports: [
+    StaffAuthorizationModule,
     CreditScoreModule,
     LoanModule,
     AuthModule,
@@ -85,6 +94,7 @@ import {
       { name: Investment.name, schema: InvestmentSchema },
       { name: FineractClientMapping.name, schema: FineractClientMappingSchema },
       { name: SavingsAccount.name, schema: SavingsAccountSchema },
+      { name: Payment.name, schema: PaymentSchema },
     ]),
   ],
   providers: [
@@ -95,6 +105,7 @@ import {
     StaffUserService,
     StaffCustomerDirectoryService,
     StaffDashboardService,
+    StaffGlobalSearchService,
   ],
 })
 export class StaffModule {}

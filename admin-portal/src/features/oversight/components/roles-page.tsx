@@ -9,7 +9,6 @@ import { SummaryCard } from "@/components/cards/summary-card";
 import { SectionCard } from "@/components/cards/section-card";
 import { PageContainer } from "@/components/layout/page-container";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeleton-presets";
 import {
@@ -23,7 +22,6 @@ import { exportToExcel } from "@/lib/export-excel";
 import { cn } from "@/lib/utils";
 import { getStaffRoleCatalog } from "../services/oversight-api";
 import type { RoleCatalogResponse } from "../types";
-import { matchesFixedStaffRbacBaseline } from "../staff-rbac-baseline";
 
 const roleExportHeaders = [
   "Mã vai trò",
@@ -32,33 +30,15 @@ const roleExportHeaders = [
   "Nhân viên đang hoạt động",
   "Quyền hạn",
 ];
-const permissionGroups = [
-  {
-    key: "staffManagement",
-    codes: ["USER_CREATE", "USER_READ", "USER_UPDATE", "USER_MANAGE"],
-  },
-  { key: "support", codes: ["SUPPORT_MANAGE"] },
-  { key: "financialRead", codes: ["FINANCIAL_DATA_READ"] },
-  {
-    key: "financialOperations",
-    codes: [
-      "DISBURSEMENT_APPROVE",
-      "DISBURSEMENT_RETRY",
-      "FINANCIAL_ORCHESTRATION",
-      "FUNDING_RETRY",
-      "FUNDING_REFUND_RETRY",
-      "INVESTMENT_REFUND",
-      "INVESTOR_RETURN_RECONCILE",
-    ],
-  },
-  { key: "systemConfiguration", codes: ["SYSTEM_CONFIG_MANAGE"] },
-];
 
 export function RolesPage() {
   const t = useTranslations("oversight.roles");
   const locale = useLocale();
-  const { accessToken, user } = useAuth();
-  const isAdmin = user?.actorType === "STAFF" && user.roles.includes("ADMIN");
+  const { accessToken, user, hasPermission } = useAuth();
+  const isAdmin =
+    user?.actorType === "STAFF" &&
+    user.roles.includes("ADMIN") &&
+    hasPermission("USER_MANAGE");
   const [data, setData] = useState<RoleCatalogResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -113,14 +93,14 @@ export function RolesPage() {
     );
   }
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <PageContainer>
         <TableSkeleton rows={6} />
       </PageContainer>
     );
   }
-  if (error || !data) {
+  if (!data) {
     return (
       <PageContainer>
         <ErrorState
@@ -135,7 +115,6 @@ export function RolesPage() {
     (total, role) => total + role.staffCount,
     0,
   );
-  const catalogMatchesBaseline = matchesFixedStaffRbacBaseline(data);
 
   const summaryCards = [
     {
@@ -227,18 +206,34 @@ export function RolesPage() {
         />
       </FilterCard>
 
-      {!catalogMatchesBaseline ? (
-        <div
-          className="rounded-lg border border-warning/50 bg-warning/5 p-3 text-sm text-warning"
-          role="alert"
-        >
-          {t("baselineMismatch")}
-        </div>
-      ) : null}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <PermissionMatrix
+        catalog={data}
+        onSaved={(updated) =>
+          setData((current) =>
+            current
+              ? {
+                  ...current,
+                  roles: current.roles.map((role) =>
+                    role.code === updated.code ? { ...role, ...updated } : role,
+                  ),
+                }
+              : current,
+          )
+        }
+      />
 
       <SectionCard
         className="h-auto"
-        description={t("description")}
+        description={
+          locale === "vi"
+            ? "Quyền hiện hành được lưu và kiểm soát tại backend."
+            : "Current permissions are persisted and enforced by the backend."
+        }
         title={t("title")}
       >
         <div className="space-y-3">
@@ -266,38 +261,29 @@ export function RolesPage() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {permissionGroups.map((group) => {
-                  const granted = role.permissions.filter((permission) =>
-                    group.codes.includes(permission),
-                  );
-                  if (!granted.length) return null;
-                  return (
-                    <div className="w-full" key={group.key}>
-                      <p className="mb-1 text-[11px] font-semibold text-muted-foreground">
-                        {t(`permissionGroups.${group.key}`)}
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {granted.map((permission) => (
-                          <Badge
-                            className="gap-1 text-[10px]"
-                            key={permission}
-                            title={permission}
-                            variant="outline"
-                          >
-                            <CheckCircle2 className="h-3 w-3 text-success" />
-                            {permissionLabel(permission, locale)}
-                          </Badge>
-                        ))}
+                {[{ key: "permissions", codes: role.permissions }].map(
+                  (group) => {
+                    const granted = group.codes;
+                    if (!granted.length) return null;
+                    return (
+                      <div className="w-full" key={group.key}>
+                        <div className="flex flex-wrap gap-1.5">
+                          {granted.map((permission) => (
+                            <Badge
+                              className="gap-1 text-[10px]"
+                              key={permission}
+                              title={permission}
+                              variant="outline"
+                            >
+                              <CheckCircle2 className="h-3 w-3 text-success" />
+                              {permissionLabel(permission, locale)}
+                            </Badge>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="mt-3 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                <p className="font-semibold text-foreground">
-                  {t("roleOnlyTitle")}
-                </p>
-                <p className="mt-1">{t(`roleOnly.${role.code}`)}</p>
+                    );
+                  },
+                )}
               </div>
             </div>
           ))}
@@ -330,27 +316,6 @@ export function RolesPage() {
           ))}
         </div>
       </SectionCard>
-
-      <SectionCard
-        className="h-auto"
-        description={t("manageHint")}
-        title={t("manageTitle")}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            {t("manageDescription")}
-          </p>
-          <Button
-            onClick={() =>
-              window.history.length > 1 ? window.history.back() : undefined
-            }
-            variant="outline"
-          >
-            {t("back")}
-          </Button>
-        </div>
-      </SectionCard>
-      <PermissionMatrix catalog={data} />
     </PageContainer>
   );
 }

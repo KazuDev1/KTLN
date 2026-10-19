@@ -5,6 +5,11 @@ import { AuditLog } from '@infra/database/schemas/database.schemas';
 import { StaffRefreshToken } from './schemas/staff-refresh-token.schema';
 import { StaffUser } from './schemas/staff-user.schema';
 import { StaffAuthService } from './staff-auth.service';
+import { StaffAuthorizationService } from '@modules/auth/staff-authorization.service';
+import { staffPermissions } from './constants/staff.constants';
+const authorization = {
+  permissions: async (role: 'ADMIN' | 'EMPLOYEE') => staffPermissions(role),
+} as StaffAuthorizationService;
 
 function model<T>(): Model<T> {
   return {} as Model<T>;
@@ -62,6 +67,7 @@ describe('StaffAuthService', () => {
       refreshTokens,
       auditLogs,
       hasher,
+      authorization,
     );
 
     const result = await service.login(
@@ -111,6 +117,7 @@ describe('StaffAuthService', () => {
       model<StaffRefreshToken>(),
       model<AuditLog>(),
       hasher,
+      authorization,
     );
 
     await expect(

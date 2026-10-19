@@ -63,6 +63,7 @@ import {
 } from '../staff/schemas/staff-refresh-token.schema';
 import { BankingModule } from '@modules/banking/banking.module';
 import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.service';
+import { StaffAuthorizationModule } from './staff-authorization.module';
 
 @Module({
   controllers: [AuthController],
@@ -74,6 +75,7 @@ import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.s
     PermissionService,
   ],
   imports: [
+    StaffAuthorizationModule,
     DatabaseModule,
     BankingModule,
     FirebaseModule,

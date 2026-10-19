@@ -29,10 +29,30 @@ export const lifecycleLabels: Record<string, string> = {
 
 export function metricState(metric?: Metric) {
   if (!metric || metric.status === "UNAVAILABLE" || metric.value == null || !/^-?\d+(\.\d+)?$/.test(metric.value)) return "unverified";
-  // A stored balance (including an empty local population) is not proof of a live core balance.
-  if (metric.id === "outstandingPrincipal" && !metric.lastSyncedAt) return "unverified";
+  // An API-declared available zero is meaningful even when there are no servicing loans to sync.
+  // Nonzero outstanding balances still require provider synchronization evidence.
+  const verifiedEmptyBalance =
+    metric.id === "outstandingPrincipal" &&
+    metric.status === "AVAILABLE" &&
+    Number(metric.value) === 0;
+  if (
+    metric.id === "outstandingPrincipal" &&
+    !metric.lastSyncedAt &&
+    !verifiedEmptyBalance
+  )
+    return "unverified";
   if (metric.status === "STALE") return "stale";
   return metric.status === "AVAILABLE" ? "available" : "unverified";
+}
+
+export function dashboardSummaryState(
+  loading: boolean,
+  error: boolean,
+  data: Overview | null,
+) {
+  if (loading) return "loading";
+  if (error) return "error";
+  return data ? "available" : "unavailable";
 }
 
 export function metricFor(data: Overview, id: string, basis: "SELECTED_PERIOD" | "CURRENT_SNAPSHOT") {

@@ -17,13 +17,14 @@ import {
   ArrowLeftRight,
   Handshake,
 } from "lucide-react";
-import type { Permission } from "@/types/auth";
+import type { Permission, UserRole } from "@/types/auth";
 
 export interface NavigationItem {
   children?: NavigationItem[];
   href: string;
   icon: typeof Gauge;
   permission?: Permission;
+  roles?: UserRole[];
   titleKey: string;
 }
 
@@ -84,7 +85,7 @@ export const navigationGroups: NavigationGroup[] = [
   {
     titleKey: "groups.support",
     items: [
-      item("/support", Handshake, "support"),
+      item("/support", Handshake, "support", "SUPPORT_MANAGE"),
       item("/notifications", ReceiptText, "notifications"),
     ],
   },
@@ -122,8 +123,11 @@ export const navigationGroups: NavigationGroup[] = [
   {
     titleKey: "groups.staff",
     items: [
-      item("/users", ShieldCheck, "staffAccounts", "USER_MANAGE"),
-      item("/roles", UserCog, "roles", "USER_MANAGE"),
+      {
+        ...item("/users", ShieldCheck, "staffAccounts", "USER_READ"),
+        roles: ["ADMIN"],
+      },
+      { ...item("/roles", UserCog, "roles", "USER_MANAGE"), roles: ["ADMIN"] },
     ],
   },
 ];

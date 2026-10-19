@@ -79,7 +79,7 @@ export interface OverduePolicyVersionRecord {
 
 export interface LoanPolicySnapshotRecord {
   _id: {
-    platformFeeVersion?: string | null;
+    platformFeeVersion?: string | number | null;
     overdueRule?: string | null;
     loanRiskVersion?: string | null;
     disbursementPolicyVersion?: string | null;
@@ -161,8 +161,15 @@ export function formatTierName(tierId: string, locale = "vi"): string {
   return tierId;
 }
 
-export function formatGenericPolicyCode(code?: string | null, locale = "vi"): string {
-  if (!code) return "—";
+export function formatGenericPolicyCode(
+  code?: string | number | null,
+  locale = "vi",
+): string {
+  if (typeof code === "number") {
+    if (!Number.isFinite(code)) return "—";
+    return locale === "vi" ? `Phí sàn v${code}` : `Platform Fee v${code}`;
+  }
+  if (typeof code !== "string" || !code) return "—";
   const overdueMatch = code.match(/^overdue[-_]?v?(\d+)$/i);
   if (overdueMatch) {
     return locale === "vi" ? `Quá hạn v${overdueMatch[1]}` : `Overdue v${overdueMatch[1]}`;
@@ -1092,10 +1099,10 @@ export function PolicyHistoryPage() {
                             )}
                           </td>
                           <td className="px-4 py-3 text-foreground">
-                            {snap._id.platformFeeVersion ? (
+                            {snap._id.platformFeeVersion != null && snap._id.platformFeeVersion !== "" ? (
                               <Badge
                                 className="font-mono text-[11px] font-normal"
-                                title={snap._id.platformFeeVersion}
+                                title={String(snap._id.platformFeeVersion)}
                                 variant="outline"
                               >
                                 {formatGenericPolicyCode(snap._id.platformFeeVersion, locale)}

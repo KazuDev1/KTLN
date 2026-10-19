@@ -67,7 +67,7 @@ export interface InvestorExitTimelineItem {
 
 export interface InvestorExitDetail {
   request: InvestorExitRequestItem;
-  transfer: ({
+  transfer: {
     id: string;
     principalTransferred: number;
     transferPrice: number;
@@ -81,7 +81,7 @@ export interface InvestorExitDetail {
     sellerAcceptance: Record<string, unknown> | null;
     buyerAcceptance: Record<string, unknown> | null;
     agreementSnapshot: Record<string, unknown> | null;
-  }) | null;
+  } | null;
   sellerAcceptance: Record<string, unknown> | null;
   buyerAcceptance: Record<string, unknown> | null;
   timeline: InvestorExitTimelineItem[];
@@ -89,7 +89,11 @@ export interface InvestorExitDetail {
 
 export interface InvestorSettlementRequestItem {
   timeWindowSnapshot?: Record<string, unknown> | null;
-  votingSummary?: { approvedOutstandingOwnershipCents: string; totalOutstandingOwnershipCents: string; approvedVotingPowerPercent: number };
+  votingSummary?: {
+    approvedOutstandingOwnershipCents: string;
+    totalOutstandingOwnershipCents: string;
+    approvedVotingPowerPercent: number;
+  };
   id: string;
   loanId: string;
   borrowerId: string;
@@ -203,7 +207,7 @@ export interface PaymentItem {
     lateInterestOnUnpaidInterest: number | null;
     violationPenalty: number | null;
     unclassifiedOverdueCharges: number;
-    overdueComponentStatus: 'CLASSIFIED' | 'UNCLASSIFIED';
+    overdueComponentStatus: "CLASSIFIED" | "UNCLASSIFIED";
   } | null;
   normalInterest?: number | null;
   earlySettlementFee?: number | null;
@@ -234,10 +238,26 @@ export interface RoleCatalogEntry {
   permissions?: string[];
   staffCount?: number;
   activeStaffCount?: number;
+  revision?: number;
+  lockedPermissions?: string[];
 }
 
 export interface RoleCatalogResponse {
-  roles: Array<RoleCatalogEntry & { permissions: string[]; staffCount: number; activeStaffCount: number }>;
+  matrix: Array<{
+    id: string;
+    group: string;
+    label: string;
+    roles?: string[];
+    actions: Partial<Record<"VIEW" | "CREATE" | "UPDATE" | "DELETE", string>>;
+  }>;
+  specialPermissions: string[];
+  roles: Array<
+    RoleCatalogEntry & {
+      permissions: string[];
+      staffCount: number;
+      activeStaffCount: number;
+    }
+  >;
   permissions: Array<{ code: string; description: string }>;
   p2pRoles: Array<{ code: string; description: string }>;
 }

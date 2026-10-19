@@ -12,6 +12,11 @@ import { SecurityRateLimit } from '@common/security/security-rate-limit.decorato
 import { StaffLoginDto } from './dto/staff-auth.dto';
 import { StaffAuthService } from './staff-auth.service';
 
+// Keep local development from locking out an operator during repeated UI work.
+// Production retains the lower limits that protect the public credential endpoint.
+const STAFF_LOGIN_RATE_LIMIT_MULTIPLIER =
+  process.env.NODE_ENV === 'production' ? 1 : 1000;
+
 @ApiTags('Staff Auth')
 @Controller({ path: 'staff/auth', version: '1' })
 export class StaffAuthController {
@@ -23,8 +28,18 @@ export class StaffAuthController {
   @Public()
   @Post('login')
   @SecurityRateLimit(
-    { identifiers: ['ip'], key: 'staff-login-ip', limit: 12, ttlSeconds: 900 },
-    { identifiers: ['body.email'], key: 'staff-login-email', limit: 5, ttlSeconds: 900 },
+    {
+      identifiers: ['ip'],
+      key: 'staff-login-ip',
+      limit: 12 * STAFF_LOGIN_RATE_LIMIT_MULTIPLIER,
+      ttlSeconds: 900,
+    },
+    {
+      identifiers: ['body.email'],
+      key: 'staff-login-email',
+      limit: 5 * STAFF_LOGIN_RATE_LIMIT_MULTIPLIER,
+      ttlSeconds: 900,
+    },
   )
   async login(
     @Body() input: StaffLoginDto,
@@ -35,13 +50,22 @@ export class StaffAuthController {
       input.password,
       Boolean(input.remember),
     );
-    this.setRefreshCookie(response, tokens.refreshToken, Boolean(input.remember));
+    this.setRefreshCookie(
+      response,
+      tokens.refreshToken,
+      Boolean(input.remember),
+    );
     return this.publicTokenResponse(tokens);
   }
 
   @Public()
   @Post('refresh')
-  @SecurityRateLimit({ identifiers: ['ip'], key: 'staff-refresh-ip', limit: 30, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['ip'],
+    key: 'staff-refresh-ip',
+    limit: 30,
+    ttlSeconds: 300,
+  })
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -59,7 +83,12 @@ export class StaffAuthController {
 
   @Public()
   @Post('logout')
-  @SecurityRateLimit({ identifiers: ['ip'], key: 'staff-logout-ip', limit: 30, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['ip'],
+    key: 'staff-logout-ip',
+    limit: 30,
+    ttlSeconds: 300,
+  })
   async logout(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -103,22 +132,21 @@ export class StaffAuthController {
   ) {
     response.cookie(this.cookieName(), refreshToken, {
       ...this.cookieOptions(),
-      ...(persistent
-        ? { maxAge: 7 * 24 * 60 * 60 * 1000 }
-        : {}),
+      ...(persistent ? { maxAge: 7 * 24 * 60 * 60 * 1000 } : {}),
     });
   }
 
   private cookieName(): string {
-    return this.config.get<string>('auth.staffRefreshCookieName') ?? 'p2p_staff_refresh';
+    return (
+      this.config.get<string>('auth.staffRefreshCookieName') ??
+      'p2p_staff_refresh'
+    );
   }
 
   private cookieOptions() {
-    const sameSite =
-      (this.config.get<string>('auth.staffRefreshCookieSameSite') ?? 'lax') as
-        | 'lax'
-        | 'none'
-        | 'strict';
+    const sameSite = (this.config.get<string>(
+      'auth.staffRefreshCookieSameSite',
+    ) ?? 'lax') as 'lax' | 'none' | 'strict';
     const environment = this.config.get<string>('app.environment');
     const domain = this.config.get<string>('auth.staffRefreshCookieDomain');
     return {

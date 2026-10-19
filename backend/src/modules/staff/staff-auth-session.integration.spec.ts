@@ -14,6 +14,11 @@ import {
 import { StaffUser, StaffUserSchema } from './schemas/staff-user.schema';
 import { StaffAuthService } from './staff-auth.service';
 import { StaffUserService } from './staff-user.service';
+import { StaffAuthorizationService } from '@modules/auth/staff-authorization.service';
+import {
+  StaffRolePolicy,
+  StaffRolePolicySchema,
+} from '@modules/auth/schemas/staff-role-policy.schema';
 
 const enabled =
   process.env.STAFF_ADMIN_SAFETY_MONGO_TEST === '1' ? describe : describe.skip;
@@ -68,6 +73,10 @@ enabled(
         refreshTokens,
         auditLogs,
         passwordHasher,
+        new StaffAuthorizationService(
+          connection.model(StaffRolePolicy.name, StaffRolePolicySchema),
+          auditLogs,
+        ),
       );
       staffManagement = new StaffUserService(
         staffUsers,

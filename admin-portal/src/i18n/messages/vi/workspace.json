@@ -31,6 +31,11 @@
   "note": "Ghi chú xử lý",
   "loadTicket": "Tải hồ sơ",
   "notificationBell": "Thông báo vận hành",
+  "notificationDialogDescription": "Cập nhật và cảnh báo vận hành gần đây.",
+  "loadingNotifications": "Đang tải thông báo...",
+  "noNotifications": "Không có thông báo nào.",
+  "openAllNotifications": "Xem tất cả thông báo",
+  "notificationReadError": "Không thể cập nhật trạng thái đã đọc.",
   "productReadOnly": "Danh mục chỉ đọc từ API hiện có. Không chỉnh sửa sản phẩm Fineract.",
   "titles": {
     "support": "Trung tâm hỗ trợ",
