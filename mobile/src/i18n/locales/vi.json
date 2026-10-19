@@ -553,12 +553,12 @@
       "signatureCaptureFailed": "Không thể tạo ảnh chữ ký. Vui lòng thử lại.",
       "smartCaConfirmSuccess": "Ký số SmartCA thành công (mô phỏng).",
       "smartCaCancelled": "Giao dịch ký SmartCA đã bị hủy.",
-      "smartCaCheck": "Kiểm tra trạng thái",
+      "smartCaCheck": "...Đang chờ ký",
       "smartCaExpired": "Giao dịch ký SmartCA đã hết hạn.",
       "smartCaExpiresAt": "Hết hạn lúc",
       "smartCaFailed": "Giao dịch ký SmartCA thất bại.",
       "smartCaInvalidResponse": "SmartCA trả về thông tin giao dịch không hợp lệ. Vui lòng thử lại.",
-      "smartCaLink": "Mở SmartCA",
+      "smartCaLink": "Liên kết SmartCA",
       "smartCaLinkIncomplete": "SmartCA không trả về liên kết ký. Vui lòng thử lại.",
       "smartCaLinkRequired": "Mở SmartCA để phê duyệt chữ ký số.",
       "smartCaPrepare": "Chuẩn bị ký SmartCA",
@@ -838,80 +838,51 @@
       "startAgain": "Bắt đầu xác minh lại",
       "verificationFailed": "Không thể đối chiếu",
       "noResult": "Chưa có kết quả",
-      "needsVerificationAgain": "Yêu cầu xác minh lại"
-      ,"gender": "Giới tính"
-      ,"nationality": "Quốc tịch"
-      ,"vietnam": "Việt Nam"
-      ,"citizenIdShort": "Số CCCD",
-      "issueDate": "Ngày cấp",
-      "issuePlace": "Nơi cấp",
-      "faceStep": "Bước 3/3: Đưa khuôn mặt vào khung để xác thực.",
-      "faceTitle": "Xác thực khuôn mặt",
-      "verifiedFacePhoto": "Ảnh khuôn mặt vừa xác thực",
-      "faceMatch": "Độ khớp khuôn mặt với CCCD: {{score}}",
-      "verificationPassed": "Xác thực thành công",
-      "photoUnclear": "Ảnh không rõ",
-      "facePhotoCount": "3 ảnh khuôn mặt đã chụp",
-      "connectionVerificationError": "Không thể kết nối máy chủ để đối chiếu. Vui lòng kiểm tra mạng và chụp lại.",
-      "verificationCompleteError": "Không thể hoàn tất xác minh lúc này. Vui lòng thử lại.",
-      "consentSubtitle": "Xác nhận để hoàn tất xác minh tự động.",
-      "consentTitle": "Đồng ý xác minh",
-      "consentDescription": "Thông tin của bạn được sử dụng để xác minh danh tính tự động, phòng chống gian lận và đáp ứng yêu cầu tuân thủ của nền tảng.",
-      "consentIdentity": "Tôi đồng ý thực hiện xác minh danh tính.",
-      "consentProcessing": "Tôi đồng ý để P2P Lending xử lý dữ liệu cá nhân cho mục đích xác minh.",
-      "consentTruthful": "Tôi xác nhận thông tin đã cung cấp là trung thực và chính xác.",
-      "backToMain": "Quay lại màn hình chính",
-      "finishVerification": "Hoàn tất xác thực",
-      "verificationComplete": "Xác minh hoàn tất",
-      "verificationSuccessTitle": "Xác minh danh tính thành công",
-      "investBorrowAvailable": "Bạn đã có thể sử dụng các tính năng dành cho người vay và nhà đầu tư.",
-      "approvedAt": "Được duyệt lúc:",
-      "verificationRejectedTitle": "Xác minh danh tính chưa thành công",
-      "verificationRejectedDefault": "Hồ sơ cần được bổ sung thông tin.",
-      "retryVerification": "Thử xác minh lại",
-      "verificationExpiredTitle": "Cần xác minh lại",
-      "verificationExpiredMessage": "Thông tin xác minh trước đó đã hết hiệu lực.",
-      "startAgain": "Bắt đầu xác minh lại"
-      ,"invalidCredentials": "Tài khoản hoặc mật khẩu không chính xác"
-      ,"inactiveUser": "Tài khoản hiện đang bị khóa"
-      ,"serverConnection": "Không thể kết nối máy chủ"
-      ,"requestTimeout": "Kết nối quá thời gian, thử lại sau"
-      ,"loginFailed": "Đăng nhập thất bại, vui lòng thử lại"
-      ,"biometricLoginFailed": "Không thể đăng nhập bằng sinh trắc học."
-      ,"welcomeBack": "Chào mừng bạn trở lại!"
-      ,"phoneNumber": "Số điện thoại"
-      ,"password": "Mật khẩu"
-      ,"passwordPlaceholder": "Nhập mật khẩu"
-      ,"rememberLogin": "Ghi nhớ đăng nhập"
-      ,"forgotPassword": "Quên mật khẩu?"
-      ,"login": "Đăng nhập"
-      ,"or": "Hoặc"
-      ,"noAccount": "Bạn chưa có tài khoản? "
-      ,"registerNow": "Đăng ký ngay"
-      ,"designedBy": "Được thiết kế và phát triển bởi"
-      ,"showPassword": "Hiện mật khẩu"
-      ,"hidePassword": "Ẩn mật khẩu"
-      ,"biometricLogin": "Đăng nhập bằng vân tay"
-      ,"sessionExpiredMessage": "Thông tin xác thực không còn hiệu lực hoặc đã kết thúc. Vui lòng quay lại để bắt đầu lại."
-      ,"back": "Quay lại"
-      ,"newOtpSent": "Mã xác thực mới đã được gửi."
-      ,"phoneNotRegistered": "Số điện thoại này chưa có tài khoản. Vui lòng đăng ký trước."
-      ,"registrationCompleting": "Đang hoàn tất đăng ký tài khoản của bạn..."
-      ,"loginCompleting": "Đang đăng nhập vào hệ thống..."
-      ,"phoneVerification": "Xác thực số điện thoại"
-      ,"stepTwoOfTwo": "Bước 2/2"
-      ,"otpSentSms": "Mã xác thực gồm 6 chữ số đã được gửi qua SMS đến số điện thoại"
-      ,"otpValidity": "Hiệu lực mã xác thực"
-      ,"resendPrompt": "Chưa nhận được mã? "
-      ,"resendOtp": "Gửi lại mã OTP"
-      ,"editPhone": "Quay lại sửa"
-      ,"requestFailed": "Không thể xử lý yêu cầu. Vui lòng thử lại."
-      ,"unregisteredPhone": "Số điện thoại chưa đăng ký tài khoản."
-      ,"invalidOtp": "Mã OTP không chính xác."
-      ,"invalidInfo": "Thông tin chưa hợp lệ."
-      ,"recoveryAccount": "Khôi phục tài khoản"
-      ,"stepOneOfTwo": "Bước 1/2"
-      ,"recoveryDescription": "Nhập số điện thoại đã đăng ký và xác thực mã OTP để tiếp tục đổi mật khẩu mới.",
+      "needsVerificationAgain": "Yêu cầu xác minh lại",
+      "gender": "Giới tính",
+      "nationality": "Quốc tịch",
+      "vietnam": "Việt Nam",
+      "citizenIdShort": "Số CCCD",
+      "invalidCredentials": "Tài khoản hoặc mật khẩu không chính xác",
+      "inactiveUser": "Tài khoản hiện đang bị khóa",
+      "serverConnection": "Không thể kết nối máy chủ",
+      "requestTimeout": "Kết nối quá thời gian, thử lại sau",
+      "loginFailed": "Đăng nhập thất bại, vui lòng thử lại",
+      "biometricLoginFailed": "Không thể đăng nhập bằng sinh trắc học.",
+      "welcomeBack": "Chào mừng bạn trở lại!",
+      "phoneNumber": "Số điện thoại",
+      "password": "Mật khẩu",
+      "passwordPlaceholder": "Nhập mật khẩu",
+      "rememberLogin": "Ghi nhớ đăng nhập",
+      "forgotPassword": "Quên mật khẩu?",
+      "login": "Đăng nhập",
+      "or": "Hoặc",
+      "noAccount": "Bạn chưa có tài khoản? ",
+      "registerNow": "Đăng ký ngay",
+      "designedBy": "Được thiết kế và phát triển bởi",
+      "showPassword": "Hiện mật khẩu",
+      "hidePassword": "Ẩn mật khẩu",
+      "biometricLogin": "Đăng nhập bằng vân tay",
+      "sessionExpiredMessage": "Thông tin xác thực không còn hiệu lực hoặc đã kết thúc. Vui lòng quay lại để bắt đầu lại.",
+      "back": "Quay lại",
+      "newOtpSent": "Mã xác thực mới đã được gửi.",
+      "phoneNotRegistered": "Số điện thoại này chưa có tài khoản. Vui lòng đăng ký trước.",
+      "registrationCompleting": "Đang hoàn tất đăng ký tài khoản của bạn...",
+      "loginCompleting": "Đang đăng nhập vào hệ thống...",
+      "phoneVerification": "Xác thực số điện thoại",
+      "stepTwoOfTwo": "Bước 2/2",
+      "otpSentSms": "Mã xác thực gồm 6 chữ số đã được gửi qua SMS đến số điện thoại",
+      "otpValidity": "Hiệu lực mã xác thực",
+      "resendPrompt": "Chưa nhận được mã? ",
+      "resendOtp": "Gửi lại mã OTP",
+      "editPhone": "Quay lại sửa",
+      "requestFailed": "Không thể xử lý yêu cầu. Vui lòng thử lại.",
+      "unregisteredPhone": "Số điện thoại chưa đăng ký tài khoản.",
+      "invalidOtp": "Mã OTP không chính xác.",
+      "invalidInfo": "Thông tin chưa hợp lệ.",
+      "recoveryAccount": "Khôi phục tài khoản",
+      "stepOneOfTwo": "Bước 1/2",
+      "recoveryDescription": "Nhập số điện thoại đã đăng ký và xác thực mã OTP để tiếp tục đổi mật khẩu mới.",
       "registeredPhone": "Số điện thoại đăng ký",
       "sentCountdown": "Đã gửi ({{seconds}}s)",
       "otpSend": "Gửi mã OTP",
@@ -931,11 +902,6 @@
       "confirmNewPassword": "Xác nhận mật khẩu mới",
       "confirmPasswordPlaceholder": "Nhập lại mật khẩu mới",
       "confirmPasswordChange": "Xác nhận đổi mật khẩu"
-      ,"verificationFailed": "Không thể đối chiếu"
-      ,"noResult": "Chưa có kết quả"
-      ,"needsVerificationAgain": "Yêu cầu xác minh lại"
-      ,"issueDate": "Ngày cấp"
-      ,"issuePlace": "Nơi cấp"
     },
     "investor": {
       "amountTitle": "Số tiền đầu tư",

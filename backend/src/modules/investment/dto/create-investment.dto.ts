@@ -7,6 +7,7 @@ import {
   Min,
   IsOptional,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { INVESTMENT_POLICY } from '../investment.policy';
 
@@ -17,13 +18,15 @@ export class CreateInvestmentDto {
   @Max(INVESTMENT_POLICY.maximum)
   amount!: number;
 
+  @ValidateIf((o) => o.signatureMethod !== 'SMART_CA')
   @IsString()
   @Matches(/^\d{6}$/, { message: 'Transaction PIN must contain exactly 6 digits' })
-  transactionPin!: string;
+  transactionPin?: string;
 
+  @ValidateIf((o) => o.signatureMethod !== 'SMART_CA')
   @IsString()
   @Matches(/^\d{6}$/, { message: 'Smart OTP must contain exactly 6 digits' })
-  smartOtp!: string;
+  smartOtp?: string;
 
   @IsOptional()
   @IsString()

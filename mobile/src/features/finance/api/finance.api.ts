@@ -1204,8 +1204,8 @@ export const financeApi = {
   createInvestment: (
     loanId: string,
     amount: number,
-    smartOtp: string,
-    transactionPin: string,
+    smartOtp?: string,
+    transactionPin?: string,
     signatureMethod?: string,
     sourceSavingsAccountId?: string,
     idempotencyKey?: string,
@@ -1274,8 +1274,11 @@ export const financeApi = {
   investorLoanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/application-contract/content`, {
     method: 'GET',
   }),
-  createInvestorSmartCaSigningTransaction: (loanId: string, contractId: string, credentialId?: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/transactions`, {
-    body: JSON.stringify({ contractId, credentialId }),
+  createInvestorSmartCaSigningTransaction: (
+    loanId: string,
+    payload?: { contractId?: string; credentialId?: string },
+  ) => request<ApiSmartCaSigningTransaction>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/transactions`, {
+    body: JSON.stringify(payload ?? {}),
     method: 'POST',
   }).then(normalizeSmartCaTransaction),
   getCurrentInvestorSmartCaSigningTransaction: (loanId: string) => request<ApiSmartCaSigningTransaction | null>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/current-transaction`).then(normalizeOptionalSmartCaTransaction),

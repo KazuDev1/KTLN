@@ -198,13 +198,60 @@ export function InvestConfirmationScreen() {
       if (!resolvedCredentialId && credentials.length !== 1) return;
       const selected = resolvedCredentialId ?? credentials[0]?.credentialId;
       setSelectedCredentialId(selected);
-      const transaction = await financeApi.createInvestorSmartCaSigningTransaction(loanId, selected);
+      const transaction = await financeApi.createInvestorSmartCaSigningTransaction(loanId, {
+        credentialId: selected,
+      });
       setSmartCaTransaction(transaction);
     } catch (reason) {
       setErrorMessage(apiErrorMessage(reason));
     } finally {
       smartCaActionLockRef.current = false;
       setSmartCaActionInProgress(false);
+    }
+  };
+
+  const handleExecuteSmartCaInvestment = async (tx?: ApiSmartCaSigningTransaction) => {
+    if (submitting) return;
+    const currentTx = tx ?? smartCaTransaction;
+    if (!currentTx || currentTx.status !== 'SIGNED') return;
+    if (!loanId) {
+      setErrorMessage(t('ui.investor.loanNotFound'));
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const smartCaTxId = smartCaTransactionIdentifier(currentTx);
+      const investment = await financeApi.createInvestment(
+        loanId,
+        investmentAmount,
+        undefined,
+        undefined,
+        'SMART_CA',
+        sourceSavingsAccountId,
+        idempotencyKey,
+        undefined,
+        smartCaTxId,
+      );
+
+      setPin('');
+      setPinModalVisible(false);
+      setSignatureData(null);
+      setSmartCaTransaction(undefined);
+      router.replace({
+        pathname: '/(app)/investments/contract',
+        params: {
+          loanId,
+          quantity: String(quantity),
+          amount: String(investmentAmount),
+          investmentId: investment.id,
+        },
+      });
+    } catch (reason) {
+      setErrorMessage(apiErrorMessage(reason));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -219,6 +266,10 @@ export function InvestConfirmationScreen() {
     try {
       const refreshed = await financeApi.getInvestorSmartCaSigningTransaction(loanId, transactionId);
       setSmartCaTransaction(refreshed);
+      if (refreshed.status === 'SIGNED') {
+        setSignatureModalVisible(false);
+        void handleExecuteSmartCaInvestment(refreshed);
+      }
     } catch (reason) {
       setErrorMessage(apiErrorMessage(reason));
       void loadSmartCaConnection().catch(() => undefined);
@@ -270,6 +321,10 @@ export function InvestConfirmationScreen() {
     try {
       const confirmed = await financeApi.confirmInvestorSmartCaSigningTransaction(loanId, transactionId);
       setSmartCaTransaction(confirmed);
+      if (confirmed.status === 'SIGNED') {
+        setSignatureModalVisible(false);
+        void handleExecuteSmartCaInvestment(confirmed);
+      }
     } catch (reason) {
       setErrorMessage(apiErrorMessage(reason));
     } finally {
@@ -387,8 +442,7 @@ export function InvestConfirmationScreen() {
       }
       setErrorMessage(null);
       setSignatureModalVisible(false);
-      setPinModalVisible(true);
-      setTimeout(() => pinInputRef.current?.focus(), 120);
+      void handleExecuteSmartCaInvestment(smartCaTransaction);
     }
   };
 

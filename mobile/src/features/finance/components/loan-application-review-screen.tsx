@@ -269,11 +269,22 @@ export function LoanApplicationReviewScreen() {
     try {
       const authorization = await financeApi.startSmartCaAuthorization();
       await WebBrowser.openBrowserAsync(authorization.authorizationUrl);
-      const connection = await loadSmartCaConnection();
+
+      // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
+      let connection = await loadSmartCaConnection();
+      if (!connection.connected) {
+        for (let i = 0; i < 4; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          connection = await loadSmartCaConnection();
+          if (connection.connected) break;
+        }
+      }
+
       if (!connection.connected) {
         setActionError(t('finance.loanApplicationReview.smartCaLinkIncomplete'));
         return;
       }
+      setActionError(undefined);
       actionLockRef.current = false;
       setActionInProgress(false);
       await initializeSmartCa();
@@ -300,23 +311,47 @@ export function LoanApplicationReviewScreen() {
   };
 
   useEffect(() => {
-    if (
-      !signModalVisible ||
-      signatureMethod !== 'SMART_CA' ||
-      !smartCaTransaction ||
-      SMART_CA_TERMINAL_STATUSES.has(smartCaTransaction.status)
-    ) return;
-    const interval = setInterval(() => {
-      if (AppState.currentState === 'active') void refreshSmartCaTransaction();
-    }, 5_000);
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refreshSmartCaTransaction();
-    });
-    return () => {
-      clearInterval(interval);
-      subscription.remove();
-    };
-  }, [refreshSmartCaTransaction, signModalVisible, signatureMethod, smartCaTransaction]);
+    if (!signModalVisible || signatureMethod !== 'SMART_CA') return;
+
+    if (smartCaTransaction && !SMART_CA_TERMINAL_STATUSES.has(smartCaTransaction.status)) {
+      const interval = setInterval(() => {
+        if (AppState.currentState === 'active') void refreshSmartCaTransaction();
+      }, 5_000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refreshSmartCaTransaction();
+      });
+      return () => {
+        clearInterval(interval);
+        subscription.remove();
+      };
+    }
+
+    if (!smartCaTransaction) {
+      const subscription = AppState.addEventListener('change', async (state) => {
+        if (state === 'active' && !actionLockRef.current) {
+          try {
+            const conn = await loadSmartCaConnection();
+            if (conn.connected && conn.status === 'ACTIVE') {
+              setActionError(undefined);
+              void initializeSmartCa();
+            }
+          } catch {
+            // ignore background error
+          }
+        }
+      });
+      return () => {
+        subscription.remove();
+      };
+    }
+  }, [
+    initializeSmartCa,
+    loadSmartCaConnection,
+    refreshSmartCaTransaction,
+    signModalVisible,
+    signatureMethod,
+    smartCaTransaction,
+  ]);
 
   const beginSelectedSignature = () => {
     if (!review || !contract || !consentAccepted) return;
