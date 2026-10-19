@@ -43,6 +43,15 @@ export class BlockchainEvidenceIntegrityError extends Error {
   }
 }
 
+export class BlockchainGatewayAuthorizationError extends Error {
+  constructor(status: 401 | 403) {
+    super(
+      `BLOCKCHAIN_GATEWAY_${status}:${status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN'}`,
+    );
+    this.name = 'BlockchainGatewayAuthorizationError';
+  }
+}
+
 /** Stable, recursive JSON representation independent of JavaScript key order. */
 export function canonicalSerialize(value: unknown): string {
   if (value === null) return 'null';
@@ -99,6 +108,8 @@ export class BlockchainService {
   ).replace(/\/+$/, '');
   private readonly enabled =
     process.env.BLOCKCHAIN_ENABLED === 'true' && this.gatewayUrl.length > 0;
+  private readonly gatewayAuthToken =
+    process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN ?? '';
   private readonly timeoutMs = Math.max(
     1000,
     Number(process.env.BLOCKCHAIN_REQUEST_TIMEOUT_MS ?? 10_000),
@@ -136,21 +147,32 @@ export class BlockchainService {
     this.assertTransactionId(evidence.txId);
   }
 
+  private assertGatewayAuthConfigured() {
+    if (this.gatewayAuthToken.length < 32 || /\s/.test(this.gatewayAuthToken)) {
+      throw new Error('BLOCKCHAIN_GATEWAY_AUTH_NOT_CONFIGURED');
+    }
+  }
+
   private async gatewayRequest(path: string, init?: RequestInit): Promise<any> {
+    this.assertGatewayAuthConfigured();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
+      const headers = new Headers(init?.headers);
+      headers.set('authorization', `Bearer ${this.gatewayAuthToken}`);
       const response = await fetch(`${this.gatewayUrl}${path}`, {
         ...init,
+        headers,
+        redirect: 'error',
         signal: controller.signal,
       });
-      const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(
-          `BLOCKCHAIN_GATEWAY_${response.status}:${body?.error ?? 'REQUEST_FAILED'}`,
-        );
+        if (response.status === 401 || response.status === 403) {
+          throw new BlockchainGatewayAuthorizationError(response.status);
+        }
+        throw new Error(`BLOCKCHAIN_GATEWAY_${response.status}:REQUEST_FAILED`);
       }
-      return body;
+      return await response.json().catch(() => ({}));
     } finally {
       clearTimeout(timer);
     }
@@ -161,6 +183,7 @@ export class BlockchainService {
     loanId: string,
   ): Promise<LoanApplicationEvidence | null> {
     if (!this.enabled) return null;
+    this.assertGatewayAuthConfigured();
     const body = await this.gatewayRequest(
       `/api/v1/loan/${encodeURIComponent(loanId)}/application-submitted`,
     );
@@ -193,6 +216,7 @@ export class BlockchainService {
   ): Promise<LoanApplicationEvidenceResult> {
     const eventId = `LOAN_SUBMITTED:${input.loanId}`;
     if (!this.enabled) return { status: 'SKIPPED', eventId };
+    this.assertGatewayAuthConfigured();
 
     try {
       const existing = await this.getLoanApplicationEvidence(input.loanId);
@@ -202,6 +226,7 @@ export class BlockchainService {
         });
       }
     } catch (error) {
+      if (error instanceof BlockchainGatewayAuthorizationError) throw error;
       if (error instanceof BlockchainEvidenceIntegrityError) throw error;
       // Submit is itself idempotent on-chain. Continue so a transient read
       // outage does not prevent normal evidence creation.
@@ -229,6 +254,7 @@ export class BlockchainService {
         idempotentReplay: write?.result?.idempotentReplay === true,
       });
     } catch (error) {
+      if (error instanceof BlockchainGatewayAuthorizationError) throw error;
       if (error instanceof BlockchainEvidenceIntegrityError) throw error;
       // A Fabric commit may have succeeded while the HTTP response or Mongo
       // process failed. Query once more before declaring a write failure.

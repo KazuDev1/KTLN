@@ -58,8 +58,8 @@ describe('Customer 360 read boundary', () => {
     const result = await service.getBorrower('borrower-test');
     expect(getBorrowingCapacity).not.toHaveBeenCalled();
     expect(result.capacity).toBeNull();
-    expect(result.user.phoneNumber).toBe('***567');
-    expect(result.user.email).toBe('b***@example.test');
+    expect(result.user.phoneNumber).toBe('0901234567');
+    expect(result.user.email).toBe('borrower@example.test');
     expect(result.loanSummary).toMatchObject({ totalCount: 2, activeCount: 1 });
   });
 });

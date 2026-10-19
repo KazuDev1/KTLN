@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Info, type LucideIcon } from "lucide-react";
 import type { Metric, Period } from "./analytics-api";
-import { money } from "./analytics-format";
+import { formatMoney } from "@/lib/business-format";
 import { metricState, reportHref } from "./dashboard-model";
 import { DataStatus } from "./data-status";
 
@@ -11,7 +11,7 @@ export function KpiCard({ label, metric, count, countAvailable, href, icon: Icon
 }) {
   const isCount = countAvailable !== undefined;
   const state = isCount ? countAvailable && count != null && Number.isSafeInteger(count) && count >= 0 ? "available" : "unverified" : metricState(metric);
-  const value = state === "unverified" ? "—" : isCount ? count!.toLocaleString("vi-VN") : metric?.unit === "count" ? BigInt(metric.value!.split(".")[0]).toLocaleString("vi-VN") : money(metric!.value).replace(/ [₫đ]$/, "");
+  const value = state === "unverified" ? "—" : isCount ? count!.toLocaleString("vi-VN") : metric?.unit === "count" ? BigInt(metric.value!.split(".")[0]).toLocaleString("vi-VN") : formatMoney(metric!.value).replace(/ [₫đ]$/, "");
   return <article className="min-w-0 rounded-2xl border border-border/70 bg-card p-5 shadow-sm transition-colors hover:border-primary/40">
     <div className="flex items-center justify-between gap-3">
       <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${warning ? "bg-amber-500/10 text-amber-400" : "bg-primary/10 text-primary"}`}><Icon className="h-4 w-4" aria-hidden="true"/></span>

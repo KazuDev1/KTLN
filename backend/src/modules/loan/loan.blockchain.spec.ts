@@ -1,4 +1,7 @@
-import { BlockchainService } from '@modules/blockchain/blockchain.service';
+import {
+  BlockchainGatewayAuthorizationError,
+  BlockchainService,
+} from '@modules/blockchain/blockchain.service';
 import { LoanService } from './loan.service';
 
 describe('LoanService blockchain submission evidence', () => {
@@ -39,7 +42,7 @@ describe('LoanService blockchain submission evidence', () => {
     });
   });
 
-  it('keeps Mongo submission successful and records FAILED for a gateway outage', async () => {
+  it('keeps Mongo submission successful and records FAILED for Gateway authorization rejection', async () => {
     const service = Object.create(LoanService.prototype);
     const update = jest
       .fn()
@@ -49,9 +52,7 @@ describe('LoanService blockchain submission evidence', () => {
     service.blockchain = {
       recordLoanApplicationSubmitted: jest
         .fn()
-        .mockRejectedValue(
-          new Error('BLOCKCHAIN_GATEWAY_503: internal gateway details'),
-        ),
+        .mockRejectedValue(new BlockchainGatewayAuthorizationError(401)),
     } as Partial<BlockchainService>;
 
     const result = await service.recordLoanApplicationEvidence({
@@ -66,10 +67,10 @@ describe('LoanService blockchain submission evidence', () => {
 
     expect(result.blockchainStatus).toBe('FAILED');
     expect(update.mock.calls[1][1].$set.blockchainLastError).toBe(
-      'BLOCKCHAIN_GATEWAY_503',
+      'BLOCKCHAIN_GATEWAY_401',
     );
     expect(service.logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('BLOCKCHAIN_GATEWAY_503'),
+      expect.stringContaining('BLOCKCHAIN_GATEWAY_401'),
     );
   });
 

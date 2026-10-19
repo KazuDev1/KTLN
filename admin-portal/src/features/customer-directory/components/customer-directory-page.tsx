@@ -21,12 +21,13 @@ import {
 import { appToast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
+import { TableSkeleton } from "@/components/feedback/skeleton-presets";
 import { PageContainer } from "@/components/layout/page-container";
 import { SummaryCard } from "@/components/cards/summary-card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AdminDatePicker } from "@/components/ui/date-picker";
 import {
@@ -161,21 +162,6 @@ function handleExportDirectory(kind: CustomerKind, items: (BorrowerListItem | In
     title: "Xuất file Excel thành công",
     description: `Đã lưu file ${filename}.xlsx (${items.length} bản ghi).`,
   });
-}
-
-function TableSkeleton({ kind }: { kind: CustomerKind }) {
-  const cells = kind === "borrower" ? 9 : 9;
-  return (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex-1 space-y-3 overflow-hidden p-4">
-        {Array.from({ length: PAGE_SIZE }).map((_, row) => (
-          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))` }} key={row}>
-            {Array.from({ length: cells }).map((__, cell) => <Skeleton className="h-8" key={cell} />)}
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
 }
 
 export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
@@ -367,7 +353,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
       {error ? <ErrorState message={error} onAction={() => void load()} /> : null}
 
       {loading ? (
-        <TableSkeleton kind={kind} />
+        <TableSkeleton rows={PAGE_SIZE} />
       ) : data && data.items.length > 0 ? (
         <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
           <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
@@ -400,8 +386,21 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                 {data.items.map((item: BorrowerListItem | InvestorListItem, index: number) => (
                   <tr className="transition-colors hover:bg-primary-soft/25" key={item.id}>
                     <td className="px-4 py-3 text-center font-mono text-xs text-muted-foreground font-medium">{(page - 1) * PAGE_SIZE + index + 1}</td>
-                    <td className="px-4 py-3"><div className="font-medium text-foreground">{item.fullName}</div><div className="mt-0.5 max-w-[180px] truncate text-[13px] text-muted-foreground">{item.id}</div></td>
-                    <td className="px-4 py-3"><div>{item.phoneNumber || "—"}</div><div className="max-w-[180px] truncate text-[13px] text-muted-foreground">{item.email || "—"}</div></td>
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}
+                        className="font-semibold text-foreground hover:text-primary hover:underline transition-colors block"
+                        title={`Họ tên: ${item.fullName}\nMã kỹ thuật: ${item.id}`}
+                      >
+                        {item.fullName}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-foreground select-all">{item.phoneNumber || "—"}</div>
+                      <div className="max-w-[200px] truncate text-xs text-muted-foreground select-all" title={item.email || ""}>
+                        {item.email || "—"}
+                      </div>
+                    </td>
                     <td className="px-4 py-3"><Badge className={badgeClass(item.ekycStatus, "ekyc")}>{t(`ekyc.${item.ekycStatus}`)}</Badge></td>
                     {kind === "borrower" && "creditScore" in item ? (
                       <>

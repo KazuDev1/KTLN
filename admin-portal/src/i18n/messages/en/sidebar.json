@@ -37,6 +37,7 @@
     "roles": "Roles",
     "settings": "Settings",
     "staffAccounts": "Staff Accounts",
+    "createStaff": "Create employee",
     "storage": "MinIO Storage",
     "support": "Support Center",
     "notifications": "Notifications",

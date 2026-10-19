@@ -169,7 +169,7 @@ export function LinkedBankAccountScreen() {
                         <Image
                           accessibilityLabel={`${account.bankName} logo`}
                           resizeMode="contain"
-                          source={require('../../../../assets/images/hdbank-logo.png')}
+                          source={require('../../../../assets/logos/hdbank-logo.png')}
                           style={styles.bankLogoImg}
                         />
                       </View>
@@ -479,7 +479,7 @@ export function LinkedBankAccountScreen() {
                     <Image
                       accessibilityLabel="HD Bank"
                       resizeMode="contain"
-                      source={require('../../../../assets/images/hdbank-logo.png')}
+                      source={require('../../../../assets/logos/hdbank-logo.png')}
                       style={styles.bankLogoImg}
                     />
                   </View>

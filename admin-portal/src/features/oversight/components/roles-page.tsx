@@ -1,5 +1,5 @@
 "use client";
-import { PermissionMatrix } from '@/features/workspace/permission-matrix';
+import { PermissionMatrix } from "@/features/workspace/permission-matrix";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -16,7 +16,6 @@ import {
   ExportExcelButton,
   FilterCard,
   FilterSearch,
-  ImportExcelButton,
   RefreshToolbarButton,
 } from "@/components/toolbar/filter-card";
 import { useAuth } from "@/features/auth/auth-context";
@@ -24,20 +23,52 @@ import { exportToExcel } from "@/lib/export-excel";
 import { cn } from "@/lib/utils";
 import { getStaffRoleCatalog } from "../services/oversight-api";
 import type { RoleCatalogResponse } from "../types";
+import { matchesFixedStaffRbacBaseline } from "../staff-rbac-baseline";
 
-const roleExportHeaders = ["Mã vai trò", "Mô tả", "Số nhân viên", "Nhân viên đang hoạt động", "Quyền hạn"];
+const roleExportHeaders = [
+  "Mã vai trò",
+  "Mô tả",
+  "Số nhân viên",
+  "Nhân viên đang hoạt động",
+  "Quyền hạn",
+];
+const permissionGroups = [
+  {
+    key: "staffManagement",
+    codes: ["USER_CREATE", "USER_READ", "USER_UPDATE", "USER_MANAGE"],
+  },
+  { key: "support", codes: ["SUPPORT_MANAGE"] },
+  { key: "financialRead", codes: ["FINANCIAL_DATA_READ"] },
+  {
+    key: "financialOperations",
+    codes: [
+      "DISBURSEMENT_APPROVE",
+      "DISBURSEMENT_RETRY",
+      "FINANCIAL_ORCHESTRATION",
+      "FUNDING_RETRY",
+      "FUNDING_REFUND_RETRY",
+      "INVESTMENT_REFUND",
+      "INVESTOR_RETURN_RECONCILE",
+    ],
+  },
+  { key: "systemConfiguration", codes: ["SYSTEM_CONFIG_MANAGE"] },
+];
 
 export function RolesPage() {
   const t = useTranslations("oversight.roles");
   const locale = useLocale();
-  const { accessToken } = useAuth();
+  const { accessToken, user } = useAuth();
+  const isAdmin = user?.actorType === "STAFF" && user.roles.includes("ADMIN");
   const [data, setData] = useState<RoleCatalogResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken || !isAdmin) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -47,7 +78,7 @@ export function RolesPage() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, t]);
+  }, [accessToken, isAdmin, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -58,14 +89,29 @@ export function RolesPage() {
     const keyword = search.trim().toLowerCase();
     if (!data) return [];
     if (!keyword) return data.roles;
-    return data.roles.filter((role) =>
-      role.code.toLowerCase().includes(keyword) ||
-      role.description.toLowerCase().includes(keyword) ||
-      roleLabel(role.code, locale).toLowerCase().includes(keyword) ||
-      roleDescription(role.code, role.description, locale).toLowerCase().includes(keyword) ||
-      role.permissions.some((permission) => permission.toLowerCase().includes(keyword) || permissionLabel(permission, locale).toLowerCase().includes(keyword)),
+    return data.roles.filter(
+      (role) =>
+        role.code.toLowerCase().includes(keyword) ||
+        role.description.toLowerCase().includes(keyword) ||
+        roleLabel(role.code, locale).toLowerCase().includes(keyword) ||
+        roleDescription(role.code, role.description, locale)
+          .toLowerCase()
+          .includes(keyword) ||
+        role.permissions.some(
+          (permission) =>
+            permission.toLowerCase().includes(keyword) ||
+            permissionLabel(permission, locale).toLowerCase().includes(keyword),
+        ),
     );
   }, [data, search, locale]);
+
+  if (!isAdmin) {
+    return (
+      <PageContainer>
+        <ErrorState message={t("notAllowed")} />
+      </PageContainer>
+    );
+  }
 
   if (loading) {
     return (
@@ -77,12 +123,19 @@ export function RolesPage() {
   if (error || !data) {
     return (
       <PageContainer>
-        <ErrorState message={error || t("error")} onAction={() => void load()} />
+        <ErrorState
+          message={error || t("error")}
+          onAction={() => void load()}
+        />
       </PageContainer>
     );
   }
 
-  const totalStaff = data.roles.reduce((total, role) => total + role.staffCount, 0);
+  const totalStaff = data.roles.reduce(
+    (total, role) => total + role.staffCount,
+    0,
+  );
+  const catalogMatchesBaseline = matchesFixedStaffRbacBaseline(data);
 
   const summaryCards = [
     {
@@ -133,39 +186,75 @@ export function RolesPage() {
         aria-label={t("title")}
         className="grid shrink-0 grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
       >
-        {summaryCards.map(({ key, label, value, icon: Icon, cardClass, iconClass, iconBgClass }) => (
-          <SummaryCard className={cardClass} key={key} label={label}>
-            <div className="flex items-center justify-between">
-              <strong className="text-2xl font-bold tracking-tight tabular-nums text-foreground">{value}</strong>
-              <div className={iconBgClass}>
-                <Icon className={cn("h-5 w-5 shrink-0", iconClass)} aria-hidden="true" />
+        {summaryCards.map(
+          ({
+            key,
+            label,
+            value,
+            icon: Icon,
+            cardClass,
+            iconClass,
+            iconBgClass,
+          }) => (
+            <SummaryCard className={cardClass} key={key} label={label}>
+              <div className="flex items-center justify-between">
+                <strong className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
+                  {value}
+                </strong>
+                <div className={iconBgClass}>
+                  <Icon
+                    className={cn("h-5 w-5 shrink-0", iconClass)}
+                    aria-hidden="true"
+                  />
+                </div>
               </div>
-            </div>
-          </SummaryCard>
-        ))}
+            </SummaryCard>
+          ),
+        )}
       </section>
 
       <FilterCard>
-        <FilterSearch label={t("title")} onChange={setSearch} placeholder={t("title")} value={search} />
+        <FilterSearch
+          label={t("title")}
+          onChange={setSearch}
+          placeholder={t("title")}
+          value={search}
+        />
         <RefreshToolbarButton loading={loading} onClick={() => void load()} />
-        <ExportExcelButton disabled={loading || !data.roles.length} onClick={handleExport} />
-        <ImportExcelButton
-          entityLabel={t("title")}
-          sampleRow={["EMPLOYEE", "Nhân viên vận hành", 12, 10, "LOAN_REVIEW, USER_VIEW"]}
-          templateFilename="mau_import_vai_tro"
-          templateHeaders={roleExportHeaders}
-          templateSheet="Vai trò"
+        <ExportExcelButton
+          disabled={loading || !data.roles.length}
+          onClick={handleExport}
         />
       </FilterCard>
 
-      <SectionCard className="h-auto" description={t("description")} title={t("title")}>
+      {!catalogMatchesBaseline ? (
+        <div
+          className="rounded-lg border border-warning/50 bg-warning/5 p-3 text-sm text-warning"
+          role="alert"
+        >
+          {t("baselineMismatch")}
+        </div>
+      ) : null}
+
+      <SectionCard
+        className="h-auto"
+        description={t("description")}
+        title={t("title")}
+      >
         <div className="space-y-3">
           {roles.map((role) => (
-            <div className="rounded-xl border border-border bg-muted/10 p-4" key={role.code}>
+            <div
+              className="rounded-xl border border-border bg-muted/10 p-4"
+              key={role.code}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold" title={role.code}>{roleLabel(role.code, locale)}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{roleDescription(role.code, role.description, locale)}</p>
+                  <p className="text-sm font-bold" title={role.code}>
+                    {roleLabel(role.code, locale)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {roleDescription(role.code, role.description, locale)}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
                   <Badge variant="outline">
@@ -177,36 +266,86 @@ export function RolesPage() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {role.permissions.map((permission) => (
-                  <Badge className="gap-1 text-[10px]" key={permission} title={permission} variant="outline">
-                    <CheckCircle2 className="h-3 w-3 text-success" />
-                    {permissionLabel(permission, locale)}
-                  </Badge>
-                ))}
+                {permissionGroups.map((group) => {
+                  const granted = role.permissions.filter((permission) =>
+                    group.codes.includes(permission),
+                  );
+                  if (!granted.length) return null;
+                  return (
+                    <div className="w-full" key={group.key}>
+                      <p className="mb-1 text-[11px] font-semibold text-muted-foreground">
+                        {t(`permissionGroups.${group.key}`)}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {granted.map((permission) => (
+                          <Badge
+                            className="gap-1 text-[10px]"
+                            key={permission}
+                            title={permission}
+                            variant="outline"
+                          >
+                            <CheckCircle2 className="h-3 w-3 text-success" />
+                            {permissionLabel(permission, locale)}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-3 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                <p className="font-semibold text-foreground">
+                  {t("roleOnlyTitle")}
+                </p>
+                <p className="mt-1">{t(`roleOnly.${role.code}`)}</p>
               </div>
             </div>
           ))}
           {!roles.length ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">{t("empty")}</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              {t("empty")}
+            </p>
           ) : null}
         </div>
       </SectionCard>
 
-      <SectionCard className="h-auto" description={t("p2pDescription")} title={t("p2pTitle")}>
+      <SectionCard
+        className="h-auto"
+        description={t("p2pDescription")}
+        title={t("p2pTitle")}
+      >
         <div className="grid gap-3 md:grid-cols-3">
           {data.p2pRoles.map((role) => (
-            <div className="rounded-xl border border-border bg-muted/10 p-4" key={role.code}>
-              <p className="text-sm font-bold" title={role.code}>{roleLabel(role.code, locale)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{roleDescription(role.code, role.description, locale)}</p>
+            <div
+              className="rounded-xl border border-border bg-muted/10 p-4"
+              key={role.code}
+            >
+              <p className="text-sm font-bold" title={role.code}>
+                {roleLabel(role.code, locale)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {roleDescription(role.code, role.description, locale)}
+              </p>
             </div>
           ))}
         </div>
       </SectionCard>
 
-      <SectionCard className="h-auto" description={t("manageHint")} title={t("manageTitle")}>
+      <SectionCard
+        className="h-auto"
+        description={t("manageHint")}
+        title={t("manageTitle")}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">{t("manageDescription")}</p>
-          <Button onClick={() => window.history.length > 1 ? window.history.back() : undefined} variant="outline">
+          <p className="text-sm text-muted-foreground">
+            {t("manageDescription")}
+          </p>
+          <Button
+            onClick={() =>
+              window.history.length > 1 ? window.history.back() : undefined
+            }
+            variant="outline"
+          >
             {t("back")}
           </Button>
         </div>

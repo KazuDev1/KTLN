@@ -85,10 +85,17 @@ export function RegistrationRoleModal({
   const [opacityAnim] = useState(() => new Animated.Value(0));
   const [contentOpacity] = useState(() => new Animated.Value(1));
   const [devRole, setDevRole] = useState<RoleOptionItem | null>(null);
+  const [prevVisible, setPrevVisible] = useState(visible);
+
+  if (prevVisible !== visible) {
+    setPrevVisible(visible);
+    if (!visible) {
+      setDevRole(null);
+    }
+  }
 
   useEffect(() => {
     if (visible) {
-      setDevRole(null);
       contentOpacity.setValue(1);
       Animated.parallel([
         Animated.spring(scaleAnim, {
@@ -106,7 +113,6 @@ export function RegistrationRoleModal({
     } else {
       scaleAnim.setValue(0.92);
       opacityAnim.setValue(0);
-      setDevRole(null);
     }
   }, [visible, scaleAnim, opacityAnim, contentOpacity]);
 

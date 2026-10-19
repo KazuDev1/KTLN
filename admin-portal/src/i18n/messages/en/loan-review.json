@@ -94,6 +94,31 @@
   "error": "Unable to load loan applications.",
   "notAllowed": "Your account needs the staff loan-review role to access this page.",
   "detail": {
+    "blockchainEvidence": {
+      "title": "Blockchain evidence",
+      "statusLabel": "Evidence status",
+      "typeLabel": "Evidence type",
+      "transactionLabel": "Fabric transaction ID",
+      "eventLabel": "Event ID",
+      "blockLabel": "Block number",
+      "recordedAtLabel": "Recorded at",
+      "status": {
+        "notRecorded": "No evidence recorded",
+        "pending": "Recording in progress",
+        "confirmed": "Confirmed when recorded",
+        "failed": "Recording failed",
+        "skipped": "Not applicable / skipped",
+        "unknown": "Unable to verify"
+      },
+      "type": {
+        "loanApplicationSnapshot": "Loan application submission snapshot",
+        "unknown": "Unknown"
+      },
+      "noEvidence": "The system currently records no blockchain evidence for this loan.",
+      "unknownStatus": "The API did not provide a recognized evidence status.",
+      "storedStatusNotice": "Status comes from saved API data; this page does not query the Fabric network again.",
+      "scopeNotice": "Available evidence covers only the application snapshot at submission. It does not prove that a signed contract PDF, signature, or disbursement was recorded on Fabric."
+    },
     "disbursement": "Disbursement approval",
     "operationalStatus": "Operational status",
     "disbursementMode": "Disbursement mode",

@@ -40,6 +40,7 @@ import { financialActionErrorMessage } from "@/lib/financial-action-error";
 import { cn } from "@/lib/utils";
 import { getStaffInvestments } from "../services/oversight-api";
 import type { InvestmentListResponse, InvestmentItem } from "../types";
+import { UserIdentifier, LoanIdentifier, TransactionIdentifier } from "@/components/ui/business-id";
 
 
 const PAGE_SIZE = 20;
@@ -183,13 +184,41 @@ export function InvestmentsPage() {
         ))}
       </section>
 
-      {action && <Card className="space-y-3 p-4">
-        <p>{action.kind === "refund" ? "Hoàn tiền" : "Thử lại góp vốn"}: {action.item.id} — {formatMoney(action.item.amount)}</p>
-        <textarea className="w-full rounded border p-2" aria-label="Lý do thao tác" value={reason} maxLength={1000} disabled={busy} onChange={(event) => setReason(event.target.value)} placeholder="Lý do (5–1000 ký tự)" />
-        <Button disabled={busy || reason.trim().length < 5} onClick={() => void runAction()}>Xác nhận</Button>
-        <Button variant="outline" disabled={busy} onClick={() => setAction(null)}>Hủy</Button>
-        {error && <p role="alert">{error}</p>}
-      </Card>}
+      {action && (
+        <Card className="space-y-3 p-4 border shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {action.kind === "refund" ? "Hoàn tiền khoản đầu tư" : "Thử lại góp vốn vào khoản vay"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Nhà đầu tư: <span className="font-medium text-foreground">{action.item.investorName ?? action.item.investorId}</span> · Số tiền: <strong className="text-foreground">{formatMoney(action.item.amount)}</strong>
+              </p>
+            </div>
+            <span className="font-mono text-xs text-muted-foreground" title={action.item.id}>
+              Mã: {action.item.id.slice(0, 10)}…{action.item.id.slice(-5)}
+            </span>
+          </div>
+          <textarea
+            className="w-full rounded border p-2 text-xs bg-background"
+            aria-label="Lý do thao tác"
+            value={reason}
+            maxLength={1000}
+            disabled={busy}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="Lý do (5–1000 ký tự)"
+          />
+          <div className="flex items-center gap-2">
+            <Button size="sm" disabled={busy || reason.trim().length < 5} onClick={() => void runAction()}>
+              Xác nhận
+            </Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => setAction(null)}>
+              Hủy
+            </Button>
+          </div>
+          {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+        </Card>
+      )}
       <FilterCard>
         <FilterSearch
           label={t("filters.search")}
@@ -266,15 +295,22 @@ export function InvestmentsPage() {
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                         {formatDate(item.createdAt)}
                       </td>
-                      <td className="min-w-[140px] px-4 py-3">
-                        <p className="text-sm font-medium text-foreground">{item.investorName ?? "—"}</p>
-                        <p className="font-mono text-xs text-muted-foreground">{item.investorId}</p>
+                      <td className="min-w-[160px] px-4 py-3">
+                        <UserIdentifier
+                          id={item.investorId}
+                          name={item.investorName}
+                          email={item.investorEmail}
+                          href={`/investors/${encodeURIComponent(item.investorId)}`}
+                          kind="investor"
+                        />
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="max-w-40 truncate font-mono text-xs text-foreground/80" title={item.loanId}>{item.loanId}</p>
-                        {item.loanStatus ? (
-                          <Badge className="mt-1 text-[10px]" variant="outline">{item.loanStatus}</Badge>
-                        ) : null}
+                      <td className="min-w-[160px] px-4 py-3">
+                        <LoanIdentifier
+                          loanId={item.loanId}
+                          referenceCode={item.referenceCode}
+                          status={item.loanStatus}
+                          href={`/loans/${encodeURIComponent(item.loanId)}`}
+                        />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-foreground">{formatMoney(item.amount)}</td>
                       <td className="px-4 py-3">
@@ -297,8 +333,13 @@ export function InvestmentsPage() {
                           {t(`status.${item.status}`)}
                         </Badge>
                       </td>
-                      <td className="max-w-32 truncate px-4 py-3 font-mono text-xs text-muted-foreground" title={item.blockchainTxId ?? ""}>
-                        {item.blockchainTxId ?? "—"}
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <TransactionIdentifier
+                          hash={item.blockchainTxId}
+                          label="mã băm blockchain"
+                          prefixLength={8}
+                          suffixLength={6}
+                        />
                       </td>
                       <td className="px-4 py-3">
                         {item.canRefund && hasPermission("INVESTMENT_REFUND") && <Button disabled={busy} size="sm" onClick={() => { setAction({ item, kind: "refund" }); setReason(""); }}>Hoàn tiền</Button>}

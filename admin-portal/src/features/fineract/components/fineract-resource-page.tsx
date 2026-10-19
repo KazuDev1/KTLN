@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { CopyableId } from "@/components/ui/copyable-id";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeleton-presets";
@@ -114,6 +115,12 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
   );
 
   function cell(item: FinancialResourceItem, column: string) {
+    if (column === "accountNo") {
+      const raw = (item as unknown as Record<string, unknown>)[column];
+      if (raw === null || raw === undefined || raw === "") return "—";
+      const str = String(raw);
+      return /^[*\u2022•]+\d+$/.test(str) ? str.replace(/^[*\u2022•]+/, (chars) => "0".repeat(chars.length)) : str;
+    }
     if (resource === "loan-products" && column === "currency") {
       return formatValue((item as LoanProduct).currencyCode);
     }
@@ -204,7 +211,35 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
                     </td>
                     {columns.map((column) => {
                       const value = cell(item, column);
-                      return <td className="whitespace-nowrap px-4 py-3" key={column}>{column === 'id' && ['loan-products', 'savings-products'].includes(resource) ? <Link className="text-primary underline" href={`/fineract/${resource}/${encodeURIComponent(String(item.id))}`}>{value}</Link> : column === "status" || column === "active" ? <Badge variant="outline">{value}</Badge> : value}</td>;
+                      if (column === 'id' && ['loan-products', 'savings-products'].includes(resource)) {
+                        return (
+                          <td className="whitespace-nowrap px-4 py-3" key={column}>
+                            <Link className="text-primary underline" href={`/fineract/${resource}/${encodeURIComponent(String(item.id))}`}>{value}</Link>
+                          </td>
+                        );
+                      }
+                      if (column === "accountNo") {
+                        return (
+                          <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-foreground" key={column}>
+                            {value}
+                          </td>
+                        );
+                      }
+                      if (column === "externalId" && typeof value === "string" && value.startsWith("usr_")) {
+                        return (
+                          <td className="whitespace-nowrap px-4 py-3" key={column}>
+                            <CopyableId id={value} maxLength={14} />
+                          </td>
+                        );
+                      }
+                      if (column === "status" || column === "active") {
+                        return (
+                          <td className="whitespace-nowrap px-4 py-3" key={column}>
+                            <Badge variant="outline">{value}</Badge>
+                          </td>
+                        );
+                      }
+                      return <td className="whitespace-nowrap px-4 py-3" key={column}>{value}</td>;
                     })}
                   </tr>
                 ))}

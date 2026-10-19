@@ -17,21 +17,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
-  Calendar,
   Check,
-  CheckCircle2,
-  Clock,
   Clock3,
-  FileText,
-  Info,
-  LockKeyhole,
   ReceiptText,
   Send,
   ShieldCheck,
-  Smartphone,
   WalletCards,
-  X,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -49,13 +40,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
-import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import {
   buyerCanRetryExit,
   canAcceptBuyerExit,
   canOpenSellerExitAuth,
-  canSubmitSellerExit,
   sellerCanCancelExit,
 } from './investor-exit-actions';
 import { TransactionAuthModal } from '@/features/auth/components/transaction-auth-modal';
@@ -84,9 +72,11 @@ export function InvestorExitMarketScreen() {
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState('');
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const reload = useCallback(async (isInitial = false) => {
+    if (!isInitial) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const [market, mine] = await Promise.all([
         financeApi.investorExitListings(),
@@ -103,7 +93,10 @@ export function InvestorExitMarketScreen() {
   }, []);
 
   useEffect(() => {
-    void reload();
+    const timer = setTimeout(() => {
+      void reload();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [reload]);
 
   const amount = useMemo(() => (value: number) => formatVnd(value, locale), [locale]);

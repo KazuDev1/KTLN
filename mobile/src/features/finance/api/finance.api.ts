@@ -1,3 +1,7 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { authenticatedRequest } from '@/services/api/authenticated-request';
+
 /** Backend-authoritative outstanding components. null means historical/provider data cannot classify the charge. */
 export type ApiBorrowerObligation = {
   normalInterest: number;
@@ -12,10 +16,6 @@ export type ApiBorrowerObligation = {
   componentBasis: 'OUTSTANDING';
   overdueComponentStatus: 'CLASSIFIED' | 'UNCLASSIFIED';
 };
-
-import { useCallback, useEffect, useState } from 'react';
-
-import { authenticatedRequest } from '@/services/api/authenticated-request';
 
 export type ApiLoanEligibility = {
   eligible: boolean;

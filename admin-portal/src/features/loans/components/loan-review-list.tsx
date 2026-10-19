@@ -869,7 +869,7 @@ export function LoanReviewList() {
                         {t(`columns.${column}`)}
                       </th>
                     ))}
-                    <th className="sticky right-0 z-20 whitespace-nowrap border-l border-border bg-primary-soft/95 px-4 py-3 text-sm font-semibold text-muted-foreground shadow-[-6px_0_12px_-10px_hsl(var(--foreground)/0.35)]">
+                    <th className="sticky right-0 z-20 whitespace-nowrap bg-primary-soft/95 px-4 py-3 text-sm font-semibold text-muted-foreground text-right">
                       {t("columns.actions")}
                     </th>
                   </tr>
@@ -885,7 +885,7 @@ export function LoanReviewList() {
                       {LOAN_TABLE_COLUMNS
                         .filter((column) => visibleColumns.includes(column))
                         .map((column) => renderColumnCell(column, item))}
-                      <td className="sticky right-0 whitespace-nowrap border-l border-border bg-card px-4 py-3.5 shadow-[-6px_0_12px_-10px_hsl(var(--foreground)/0.25)] group-hover:bg-primary-soft/25" onClick={(event) => event.stopPropagation()}>
+                      <td className="sticky right-0 whitespace-nowrap bg-card px-4 py-3.5 group-hover:bg-primary-soft/25 text-right" onClick={(event) => event.stopPropagation()}>
                         <div className="flex flex-nowrap items-center justify-end gap-1.5">
                           {hasPermission("DISBURSEMENT_RETRY") && item.disbursement?.canRetry ? (
                             <Tooltip>
@@ -904,26 +904,20 @@ export function LoanReviewList() {
                               <TooltipContent>{t("actions.retryDisbursement")}</TooltipContent>
                             </Tooltip>
                           ) : null}
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              asChild
-                              aria-label={t("actions.view")}
-                              size="icon"
-                              variant="outline"
-                              className="h-8 w-8 shrink-0 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="h-8 px-3 text-xs font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
+                          >
+                            <Link
+                              href={`${canonicalRoute}/${encodeURIComponent(item.id)}`}
+                              className="inline-flex items-center gap-1.5"
                             >
-                              <Link
-                                href={`${canonicalRoute}/${encodeURIComponent(item.id)}`}
-                                aria-label={t("actions.view")}
-                                className="flex items-center justify-center"
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Link>
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>{t("actions.view")}</TooltipContent>
-                        </Tooltip>
+                              {t("actions.view")}
+                              <Eye className="h-3.5 w-3.5" />
+                            </Link>
+                          </Button>
                         </div>
                       </td>
                     </tr>

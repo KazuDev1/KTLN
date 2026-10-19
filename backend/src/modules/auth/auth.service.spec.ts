@@ -11,8 +11,6 @@ import { RefreshToken } from './schemas/refresh-token.schema';
 import { User } from '../users/schemas/user.schema';
 import { RegistrationJob } from './schemas/registration-job.schema';
 import { UserDevice } from './schemas/user-device.schema';
-import { PermissionDefinition } from './schemas/permission-definition.schema';
-import { RoleDefinition } from './schemas/role-definition.schema';
 import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
 import { AuditLog } from '@infra/database/schemas/database.schemas';
 import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
@@ -27,6 +25,9 @@ import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.
 import { PermissionService } from './permission.service';
 import { AuthService } from './auth.service';
 import { RegistrationRole } from './dto/register.dto';
+import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
+import { StaffRefreshToken } from '@modules/staff/schemas/staff-refresh-token.schema';
+import { ErrorCode } from '@common/constants/error-code.constant';
 
 function model<T>(): Model<T> {
   return {} as Model<T>;
@@ -37,6 +38,8 @@ function createService(overrides?: {
   configValues?: Record<string, unknown>;
   investorProfiles?: Model<InvestorProfile>;
   registrationJobs?: Model<RegistrationJob>;
+  staffRefreshTokens?: Model<StaffRefreshToken>;
+  staffUsers?: Model<StaffUser>;
   transactions?: TransactionManagerService;
   users?: Model<User>;
 }) {
@@ -77,6 +80,11 @@ function createService(overrides?: {
     new PermissionService(),
     {} as FirebaseAuthService,
     {} as KeycloakAccessTokenService,
+    overrides?.staffUsers,
+    undefined,
+    undefined,
+    undefined,
+    overrides?.staffRefreshTokens,
   );
 }
 
@@ -207,5 +215,51 @@ describe('AuthService registration', () => {
       }),
     ).rejects.toMatchObject({ status: 409 });
     expect(transactions.runInTransaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService staff session validation', () => {
+  it('uses current staff role and requires the backing session to remain active', async () => {
+    const jwt = new JwtService({ secret: 'test-secret' });
+    const staff = {
+      email: 'operator@example.com',
+      id: 'staff-1',
+      role: 'EMPLOYEE',
+      status: 'ACTIVE',
+    } as StaffUser;
+    const staffUsers = {
+      findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(staff) })),
+    } as unknown as Model<StaffUser>;
+    const exists = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ id: 'stok_session' }),
+    });
+    const staffRefreshTokens = {
+      exists,
+    } as unknown as Model<StaffRefreshToken>;
+    const service = createService({ staffRefreshTokens, staffUsers });
+    const accessToken = await jwt.signAsync({
+      actorType: 'STAFF',
+      role: 'ADMIN',
+      sessionId: 'stok_session',
+      sub: 'staff-1',
+      tokenType: 'staff_access',
+    });
+
+    await expect(
+      service.validateAccessToken(accessToken),
+    ).resolves.toMatchObject({
+      actorType: 'STAFF',
+      role: 'EMPLOYEE',
+      roles: ['EMPLOYEE'],
+      status: 'ACTIVE',
+    });
+    expect(exists).toHaveBeenCalledTimes(1);
+
+    exists.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    await expect(
+      service.validateAccessToken(accessToken),
+    ).rejects.toMatchObject({
+      code: ErrorCode.AUTH_TOKEN_INVALID,
+    });
   });
 });

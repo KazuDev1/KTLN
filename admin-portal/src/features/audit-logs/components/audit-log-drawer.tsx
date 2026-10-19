@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import type { AuditLogEntry } from "../types/audit-logs-types";
 import { AuditLogJsonViewer } from "./audit-log-json-viewer";
 import { cn } from "@/lib/utils";
+import { CopyableId } from "@/components/ui/copyable-id";
 
 interface AuditLogDrawerProps {
   log: AuditLogEntry | null;
@@ -66,7 +67,7 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
               <DialogPrimitive.Title className="text-sm font-bold tracking-tight">
                 {t("drawer.title")}
               </DialogPrimitive.Title>
-              <p className="mt-0.5 font-mono text-xs text-muted-foreground">{log.id}</p>
+              <div className="mt-0.5"><CopyableId id={log.id} label="mã audit log" prefixLength={12} suffixLength={6} maxLength={22} /></div>
             </div>
             <DialogPrimitive.Close asChild>
               <Button aria-label="Đóng hộp thoại" className="h-8 w-8" size="icon" variant="ghost">
@@ -93,7 +94,7 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
                 </div>
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-muted-foreground">{t("drawer.actorId")}</span>
-                  <span className="font-mono text-right">{log.actorUserId ?? "—"}</span>
+                  {log.actorUserId ? <CopyableId id={log.actorUserId} label="mã người thao tác" prefixLength={10} suffixLength={6} maxLength={20} /> : <span className="font-mono text-right">—</span>}
                 </div>
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-muted-foreground">{t("drawer.actorEmail")}</span>
@@ -116,15 +117,15 @@ export function AuditLogDrawer({ log, open, onOpenChange }: AuditLogDrawerProps)
                 </div>
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-muted-foreground">{t("drawer.targetId")}</span>
-                  <span className="max-w-[220px] truncate text-right font-mono" title={log.targetId}>
-                    {log.targetId}
-                  </span>
+                  {log.targetId ? <CopyableId id={log.targetId} label="mã đối tượng" prefixLength={10} suffixLength={6} maxLength={20} /> : <span className="font-mono text-right">—</span>}
+
+
                 </div>
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-muted-foreground">{t("drawer.correlationId")}</span>
-                  <span className="max-w-[220px] truncate text-right font-mono" title={log.correlationId ?? ""}>
-                    {log.correlationId ?? "—"}
-                  </span>
+                  {log.correlationId ? <CopyableId id={log.correlationId} label="mã correlation" prefixLength={10} suffixLength={6} maxLength={20} /> : <span className="font-mono text-right">—</span>}
+
+
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-muted-foreground">{t("columns.result")}</span>

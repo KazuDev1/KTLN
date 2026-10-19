@@ -1,7 +1,6 @@
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Keyboard,
   Modal,
@@ -177,15 +176,17 @@ export function MakePaymentScreen() {
   }, [pinModalVisible]);
 
   // Load schedule and loan metadata
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (isInitial = false) => {
     if (!loanId) {
       setError(new Error('LOAN_ID_REQUIRED'));
       setLoading(false);
       return;
     }
     const gen = ++generationRef.current;
-    setLoading(true);
-    setError(null);
+    if (!isInitial) {
+      setLoading(true);
+      setError(null);
+    }
 
     try {
       const [schedData, detailData] = await Promise.all([
@@ -207,7 +208,10 @@ export function MakePaymentScreen() {
   }, [loanId]);
 
   useEffect(() => {
-    void fetchData();
+    const timer = setTimeout(() => {
+      void fetchData(true);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchData]);
 
   const installment = schedule?.nextInstallment;
@@ -216,11 +220,13 @@ export function MakePaymentScreen() {
     (schedule?.loanId ? `#${schedule.loanId.slice(-4).toUpperCase()}` : '#0000');
 
   const currentInstallmentIndex = useMemo(() => {
-    if (!schedule?.installments || !installment) return -1;
-    return schedule.installments.findIndex(
-      (item) => item.installmentNumber === installment.installmentNumber,
+    const installments = schedule?.installments;
+    const current = schedule?.nextInstallment;
+    if (!installments || !current) return -1;
+    return installments.findIndex(
+      (item) => item.installmentNumber === current.installmentNumber,
     );
-  }, [schedule?.installments, installment]);
+  }, [schedule]);
 
   const startDate = useMemo(() => {
     if (!installment) return null;

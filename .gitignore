@@ -127,3 +127,5 @@ backend/scripts/.overdue-scenario-state.json
 backend/scripts/.overdue-scenario.lock
 backend/overdue-seed-run-*.log
 backend/overdue-regression.log
+
+api_smartCA

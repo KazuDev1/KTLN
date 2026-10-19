@@ -23,6 +23,7 @@ function isDynamicId(segment: string): boolean {
 const STATIC_SEGMENT_KEYS: Record<string, string> = {
   ekyc: "items.ekycReviews",
   fineract: "groups.fineract",
+  new: "items.createStaff",
 };
 
 function prettifySegment(segment: string): string {

@@ -64,8 +64,10 @@ export function TransactionPinModal({
 
   useEffect(() => {
     if (visible) {
-      setPin('');
-      const t = setTimeout(() => pinInputRef.current?.focus(), 150);
+      const t = setTimeout(() => {
+        setPin('');
+        pinInputRef.current?.focus();
+      }, 150);
       return () => clearTimeout(t);
     }
   }, [visible]);
@@ -290,12 +292,8 @@ export function TransactionSmartOtpModal({
 
   // Auto fetch Smart OTP and continuously reload when period window expires
   useEffect(() => {
-    if (!visible) {
-      setCredential(null);
-      return;
-    }
+    if (!visible) return;
 
-    setSmartOtp('');
     let isMounted = true;
     let localCred: SmartOtpCredentialLocalData | null = null;
 
@@ -355,6 +353,8 @@ export function TransactionSmartOtpModal({
       clearInterval(interval);
       subscription.remove();
       clearTimeout(t);
+      setCredential(null);
+      setSmartOtp('');
     };
   }, [visible, userId]);
 
@@ -629,14 +629,15 @@ export function TransactionAuthModal({
 }: TransactionAuthModalProps) {
   const [step, setStep] = useState<'PIN' | 'OTP'>('PIN');
   const [pin, setPin] = useState('');
+  const [prevVisible, setPrevVisible] = useState(visible);
 
-  // Reset to PIN step when visible becomes true
-  useEffect(() => {
+  if (prevVisible !== visible) {
+    setPrevVisible(visible);
     if (visible) {
       setStep('PIN');
       setPin('');
     }
-  }, [visible]);
+  }
 
   const handlePinContinue = (enteredPin: string) => {
     setPin(enteredPin);

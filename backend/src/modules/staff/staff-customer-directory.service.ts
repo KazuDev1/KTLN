@@ -321,8 +321,8 @@ export class StaffCustomerDirectoryService {
       return {
         id: String(item.id),
         fullName: String(item.fullName ?? ''),
-        phoneNumber: maskContact(item.phoneNumber),
-        email: maskContact(item.email),
+        phoneNumber: (item.phoneNumber as string | null) ?? null,
+        email: (item.email as string | null) ?? null,
         ekycStatus: String(item.ekycStatus ?? 'NOT_STARTED'),
         creditScore,
         creditRating: band?.rating ?? null,
@@ -340,8 +340,8 @@ export class StaffCustomerDirectoryService {
     return {
       id: String(item.id),
       fullName: String(item.fullName ?? ''),
-      phoneNumber: maskContact(item.phoneNumber),
-      email: maskContact(item.email),
+      phoneNumber: (item.phoneNumber as string | null) ?? null,
+      email: (item.email as string | null) ?? null,
       ekycStatus: String(item.ekycStatus ?? 'NOT_STARTED'),
       investmentCount: Number(item.investmentCount ?? 0),
       activeInvestmentCount: Number(item.activeInvestmentCount ?? 0),
@@ -472,8 +472,8 @@ export class StaffCustomerDirectoryService {
       .lean()
       .exec();
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND);
-    user.phoneNumber = maskContact(user.phoneNumber) ?? '';
-    user.email = maskContact(user.email);
+    user.phoneNumber = (user.phoneNumber as string | null) ?? "";
+    user.email = (user.email as string | null) ?? null;
 
     const [profile, ekyc, fineractClient, savingsAccounts] = await Promise.all([
       kind === 'borrower'
@@ -674,7 +674,7 @@ export class StaffCustomerDirectoryService {
         ? {
             id: client.id ?? null,
             clientId: client.clientId ?? null,
-            accountNo: maskAccount(client.accountNo),
+            accountNo: client.accountNo ?? null,
             officeId: client.officeId ?? null,
             status: client.status ?? null,
             activatedAt: client.activatedAt ?? null,
@@ -684,7 +684,7 @@ export class StaffCustomerDirectoryService {
         : null,
       savingsAccounts: savingsAccounts.map((account) => ({
         ...account,
-        accountNo: maskAccount(account.accountNo),
+        accountNo: account.accountNo ?? null,
       })),
     };
   }

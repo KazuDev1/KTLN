@@ -15,26 +15,51 @@ npm run loan-history
 
 ## REST gateway
 
-The REST gateway is a thin, non-custodial transport layer over the same Fabric
-Gateway contract API. It does not decide roles from an HTTP request. Start an
-instance with the Platform identity for borrower/lender actions, and a separate
-protected instance with the Auditor identity for governance, approval and
-penalties:
+The REST gateway is a thin transport layer over the Fabric Gateway contract
+API. Each instance binds to `127.0.0.1` and filters write routes by its configured
+Fabric identity. Every API route except `GET /health` requires an HTTP bearer
+token of at least 32 characters. Configure a different token for each instance;
+the Backend receives only the Platform instance token. Keep the values in a
+secret manager or local environment, and do not put them in source control:
 
 ```bash
-# Platform actions: CreateLoanV2, Transfer, RepayLoan and read queries
-FABRIC_GATEWAY_ORG=PlatformOrgMSP PORT=8088 npm run serve
+# Platform instance: use the same value as Backend BLOCKCHAIN_GATEWAY_AUTH_TOKEN
+GATEWAY_AUTH_TOKEN="$PLATFORM_GATEWAY_TOKEN" FABRIC_GATEWAY_ORG=PlatformOrgMSP PORT=8088 npm run serve
 
-# Auditor actions: rule configuration, borrower registration, approval,
-# rejection, audit and penalty policy/application
-FABRIC_GATEWAY_ORG=AuditorOrgMSP PORT=8089 npm run serve
+# Auditor instance: use a separate value available only to its authorized caller
+GATEWAY_AUTH_TOKEN="$AUDITOR_GATEWAY_TOKEN" FABRIC_GATEWAY_ORG=AuditorOrgMSP PORT=8089 npm run serve
 ```
 
 The server returns `{ transactionId, blockNumber, result }` after every write
-has committed. Place the auditor instance behind the platform's authenticated
-admin boundary; never expose it publicly. Chaincode still verifies the calling
-certificate MSP, so an incorrectly routed Platform request cannot perform an
-auditor-only operation.
+has committed. Missing or invalid caller credentials return `401`; missing or
+too-short server token configuration fails closed with `503`. The health
+endpoint remains unauthenticated, and the server does not add CORS headers.
+Bearer tokens travel in the `Authorization` header and never in URLs or logs.
+The current Backend and Gateway topology uses loopback HTTP on one host; if they
+move across a host or network boundary, use a protected private network and TLS
+before sending the token.
+
+Chaincode checks MSP identity directly. Platform-only writes are `CreateLoan`,
+`CreateLoanV2`, `RecordLoanApplicationSubmitted`, `Transfer`, and `RepayLoan`.
+Auditor-only writes remain borrower and rule management, loan approval/rejection,
+audit, and penalty policy/application. The legacy lifecycle writes
+`UpdateLoanStatus`, `RecordFunding`, `RecordDisbursement`, `RecordRepayment`, and
+`SettleLoan` accept either configured consortium MSP. The checked-in legacy CLI
+uses the Platform identity to set `APPROVED` with `UpdateLoanStatus`; this keeps
+a direct-Fabric approval path outside the Auditor-only `ApproveLoan` transaction.
+The REST API does not expose `UpdateLoanStatus`. Restricting that legacy
+transition would change the CLI's current behavior and needs a separate policy
+decision. All other MSPs are rejected from these lifecycle writes. Read
+transaction behavior is unchanged.
+
+`network/compose/compose-network.yaml` publishes peer, orderer, and CouchDB ports
+on host loopback. Containers still use the Fabric Docker network and service
+aliases; the host-run Gateway can reach peers through `localhost:7051` and
+`localhost:8051`. The local Compose file reads the CouchDB password from
+`P2P_COUCHDB_PASSWORD`; its `.env.example` contains only a placeholder. Existing
+volumes require the matching CouchDB account password. This is a local source
+configuration only. Production network topology and production secret delivery
+were not available for verification.
 
 Endpoints:
 
@@ -61,3 +86,10 @@ All write endpoints require only the fields of their corresponding chaincode
 method. Monetary values are base-unit positive integer strings, boolean values
 are passed as `true`/`false`, and references must be pseudonymous identifiers
 or hashes: never send PII to this ledger.
+
+For Backend integration, set `BLOCKCHAIN_GATEWAY_URL` to the Platform Gateway
+and configure `BLOCKCHAIN_GATEWAY_AUTH_TOKEN` with the same Platform token as
+`GATEWAY_AUTH_TOKEN`. Keep the Auditor token separate. Enabling the Backend
+integration without a valid token or Gateway URL fails environment validation.
+Chaincode authorization source changes apply to a running Fabric network only
+after an independently approved chaincode lifecycle upgrade.

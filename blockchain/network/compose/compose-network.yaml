@@ -4,20 +4,26 @@ services:
   couchdb.platform:
     image: couchdb:3.3.3
     container_name: p2p-couchdb-platform
-    environment: { COUCHDB_USER: admin, COUCHDB_PASSWORD: adminpw }
-    ports: ["5984:5984"]
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: ${P2P_COUCHDB_PASSWORD:?Set P2P_COUCHDB_PASSWORD in the Compose environment}
+      P2P_COUCHDB_PASSWORD: ${P2P_COUCHDB_PASSWORD:?Set P2P_COUCHDB_PASSWORD in the Compose environment}
+    ports: ["127.0.0.1:5984:5984"]
     volumes: [p2p-couchdb-platform:/opt/couchdb/data]
     networks: { p2p-fabric-network: { aliases: [couchdb.platform] } }
-    healthcheck: { test: ["CMD", "curl", "-f", "http://admin:adminpw@localhost:5984/_up"], interval: 10s, timeout: 5s, retries: 12 }
+    healthcheck: { test: ["CMD-SHELL", "curl -f -u \"admin:$${P2P_COUCHDB_PASSWORD}\" http://localhost:5984/_up"], interval: 10s, timeout: 5s, retries: 12 }
     restart: unless-stopped
   couchdb.auditor:
     image: couchdb:3.3.3
     container_name: p2p-couchdb-auditor
-    environment: { COUCHDB_USER: admin, COUCHDB_PASSWORD: adminpw }
-    ports: ["6984:5984"]
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: ${P2P_COUCHDB_PASSWORD:?Set P2P_COUCHDB_PASSWORD in the Compose environment}
+      P2P_COUCHDB_PASSWORD: ${P2P_COUCHDB_PASSWORD:?Set P2P_COUCHDB_PASSWORD in the Compose environment}
+    ports: ["127.0.0.1:6984:5984"]
     volumes: [p2p-couchdb-auditor:/opt/couchdb/data]
     networks: { p2p-fabric-network: { aliases: [couchdb.auditor] } }
-    healthcheck: { test: ["CMD", "curl", "-f", "http://admin:adminpw@localhost:5984/_up"], interval: 10s, timeout: 5s, retries: 12 }
+    healthcheck: { test: ["CMD-SHELL", "curl -f -u \"admin:$${P2P_COUCHDB_PASSWORD}\" http://localhost:5984/_up"], interval: 10s, timeout: 5s, retries: 12 }
     restart: unless-stopped
   orderer0.p2p.local:
     image: hyperledger/fabric-orderer:2.5.14
@@ -40,7 +46,7 @@ services:
       ORDERER_ADMIN_TLS_ROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
       ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:7053
     command: orderer
-    ports: ["7050:7050", "7053:7053"]
+    ports: ["127.0.0.1:7050:7050", "127.0.0.1:7053:7053"]
     volumes:
       - ../system-genesis-block/genesis.block:/var/hyperledger/orderer/orderer.genesis.block:ro
       - ../organizations/ordererOrganizations/p2p.local/orderers/orderer0.p2p.local/msp:/var/hyperledger/orderer/msp:ro
@@ -73,10 +79,10 @@ services:
       CORE_LEDGER_STATE_STATEDATABASE: CouchDB
       CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.platform:5984
       CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
-      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: ${P2P_COUCHDB_PASSWORD:?Set P2P_COUCHDB_PASSWORD in the Compose environment}
       CORE_CHAINCODE_EXTERNALBUILDERS: '[{"name":"ccaas_builder","path":"/opt/hyperledger/ccaas_builder","propagateEnvironment":["CORE_CHAINCODE_ID_NAME"]}]'
     command: peer node start
-    ports: ["7051:7051"]
+    ports: ["127.0.0.1:7051:7051"]
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
       - ../organizations/peerOrganizations/platform.p2p.local/peers/peer0.platform.p2p.local/msp:/etc/hyperledger/fabric/msp:ro
@@ -110,10 +116,10 @@ services:
       CORE_LEDGER_STATE_STATEDATABASE: CouchDB
       CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.auditor:5984
       CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
-      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: ${P2P_COUCHDB_PASSWORD:?Set P2P_COUCHDB_PASSWORD in the Compose environment}
       CORE_CHAINCODE_EXTERNALBUILDERS: '[{"name":"ccaas_builder","path":"/opt/hyperledger/ccaas_builder","propagateEnvironment":["CORE_CHAINCODE_ID_NAME"]}]'
     command: peer node start
-    ports: ["8051:8051"]
+    ports: ["127.0.0.1:8051:8051"]
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
       - ../organizations/peerOrganizations/auditor.p2p.local/peers/peer0.auditor.p2p.local/msp:/etc/hyperledger/fabric/msp:ro

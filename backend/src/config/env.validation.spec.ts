@@ -20,6 +20,16 @@ describe('environment validation', () => {
     expect(result.SMART_CA_ENABLED).toBe('false');
   });
 
+  it('allows the documented token placeholder while Blockchain integration is disabled', () => {
+    const result = validateEnv({
+      ...baseEnvironment(),
+      BLOCKCHAIN_ENABLED: 'false',
+      BLOCKCHAIN_GATEWAY_AUTH_TOKEN: 'REPLACE_ME',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
+    expect(result.BLOCKCHAIN_GATEWAY_AUTH_TOKEN).toBe('REPLACE_ME');
+  });
+
   it('requires a real provider for explicit SmartCA sandbox opt-in', () => {
     expect(() => validateEnv({ ...baseEnvironment(), SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'), SMART_CA_ENABLED: 'true' }))
       .toThrow('SMART_CA_ENABLED=true requires SMART_CA_PROVIDER=vnpt');
@@ -105,6 +115,71 @@ describe('environment validation', () => {
         FINERACT_OVERDUE_CHARGE_ID: '2',
       }).FINERACT_OVERDUE_CHARGE_ID,
     ).toBe('2');
+  });
+
+  it('requires a sufficiently long Gateway token when Blockchain integration is enabled', () => {
+    const enabledEnvironment = {
+      ...baseEnvironment(),
+      BLOCKCHAIN_ENABLED: 'true',
+      BLOCKCHAIN_GATEWAY_URL: 'http://localhost:8088',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    };
+
+    expect(() => validateEnv(enabledEnvironment)).toThrow(
+      'BLOCKCHAIN_GATEWAY_AUTH_TOKEN is required when BLOCKCHAIN_ENABLED=true',
+    );
+    expect(() =>
+      validateEnv({
+        ...enabledEnvironment,
+        BLOCKCHAIN_GATEWAY_AUTH_TOKEN: 'too-short',
+      }),
+    ).toThrow('BLOCKCHAIN_GATEWAY_AUTH_TOKEN must be at least 32 characters');
+
+    const configured = validateEnv({
+      ...enabledEnvironment,
+      BLOCKCHAIN_GATEWAY_AUTH_TOKEN:
+        'test-backend-gateway-token-0123456789abcdef',
+    });
+    expect(configured.BLOCKCHAIN_GATEWAY_AUTH_TOKEN).toBe(
+      'test-backend-gateway-token-0123456789abcdef',
+    );
+  });
+
+  it('requires HTTPS for a non-loopback Gateway in staging and production', () => {
+    const loopbackEnvironment = {
+      ...baseEnvironment(),
+      NODE_ENV: 'staging',
+      EKYC_BASE_URL: 'https://ekyc.example.test/api',
+      BLOCKCHAIN_ENABLED: 'true',
+      BLOCKCHAIN_GATEWAY_URL: 'http://localhost:8088',
+      BLOCKCHAIN_GATEWAY_AUTH_TOKEN:
+        'test-backend-gateway-token-0123456789abcdef',
+      CORS_ORIGIN: 'https://admin.example.test',
+      PASSWORD_RESET_OTP_DELIVERY_URL: 'https://otp.example.test/send',
+      PASSWORD_RESET_OTP_DELIVERY_API_KEY: 'test-api-key',
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    };
+    expect(validateEnv(loopbackEnvironment).BLOCKCHAIN_GATEWAY_URL).toBe(
+      'http://localhost:8088',
+    );
+
+    expect(() =>
+      validateEnv({
+        ...baseEnvironment(),
+        NODE_ENV: 'staging',
+        EKYC_BASE_URL: 'https://ekyc.example.test/api',
+        BLOCKCHAIN_ENABLED: 'true',
+        BLOCKCHAIN_GATEWAY_URL: 'http://gateway.internal:8088',
+        BLOCKCHAIN_GATEWAY_AUTH_TOKEN:
+          'test-backend-gateway-token-0123456789abcdef',
+        CORS_ORIGIN: 'https://admin.example.test',
+        PASSWORD_RESET_OTP_DELIVERY_URL: 'https://otp.example.test/send',
+        PASSWORD_RESET_OTP_DELIVERY_API_KEY: 'test-api-key',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }),
+    ).toThrow(
+      'BLOCKCHAIN_GATEWAY_URL must use HTTPS outside loopback in staging and production',
+    );
   });
 
   it('rejects a test registration OTP configured while its feature flag is off', () => {

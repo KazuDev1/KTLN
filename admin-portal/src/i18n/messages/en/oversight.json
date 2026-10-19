@@ -153,6 +153,20 @@
     "title": "Roles & permissions",
     "description": "Staff role catalog with the permission matrix enforced by the backend guards.",
     "error": "Could not load the role catalog. Please try again.",
+    "notAllowed": "Only administrators can view the staff role catalog.",
+    "baselineMismatch": "The API role catalog differs from the fixed ADMIN/EMPLOYEE baseline. Review the actual permissions below and obtain approval before changing staff access.",
+    "roleOnlyTitle": "Additional access enforced by role guards",
+    "roleOnly": {
+      "ADMIN": "This role also passes endpoints guarded directly for ADMIN, including staff account management. Other role-guarded review routes keep their existing business state checks.",
+      "EMPLOYEE": "Includes customer directories, eKYC review, loan review and decisions, opening funding, and loan supporting documents. Existing business state checks still apply."
+    },
+    "permissionGroups": {
+      "staffManagement": "User and staff catalog",
+      "support": "Support",
+      "financialRead": "Financial data",
+      "financialOperations": "Financial operations",
+      "systemConfiguration": "System configuration"
+    },
     "p2pTitle": "Customer-side roles",
     "p2pDescription": "Roles assigned to mobile app users; they never receive staff permissions.",
     "manageTitle": "Assignment",

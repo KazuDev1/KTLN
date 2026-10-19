@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Banknote, ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Wallet } from "lucide-react";
+import { Banknote, CalendarDays, ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Wallet } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card } from "@/components/ui/card";
@@ -40,8 +40,10 @@ import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
+import { AdminDatePicker } from "@/components/ui/date-picker";
 import { getStaffPayments, reconcileStaffInvestorReturns, retryStaffInvestorReturn } from "../services/oversight-api";
 import type { PaymentListResponse } from "../types";
+import { UserIdentifier, LoanIdentifier } from "@/components/ui/business-id";
 
 
 const PAGE_SIZE = 20;
@@ -220,8 +222,27 @@ export function PaymentsPage() {
       </section>
 
       <FilterCard>
-        <label className="text-sm">Từ ngày <input aria-label="Payments từ ngày" type="date" className="rounded border bg-background p-2" value={fromDate} max={toDate || undefined} onChange={event => updateQuery({fromDate:event.target.value,page:"1"})}/></label>
-        <label className="text-sm">Đến ngày <input aria-label="Payments đến ngày" type="date" className="rounded border bg-background p-2" value={toDate} min={fromDate || undefined} onChange={event => updateQuery({toDate:event.target.value,page:"1"})}/></label>
+        <div className="flex items-center gap-2">
+          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className="whitespace-nowrap text-sm text-muted-foreground">Từ ngày</span>
+          <AdminDatePicker
+            aria-label="Payments từ ngày"
+            className="h-9 w-[135px] text-xs"
+            value={fromDate}
+            maxDate={toDate || undefined}
+            onChange={(value) => updateQuery({ fromDate: value, page: "1" })}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="whitespace-nowrap text-sm text-muted-foreground">Đến ngày</span>
+          <AdminDatePicker
+            aria-label="Payments đến ngày"
+            className="h-9 w-[135px] text-xs"
+            value={toDate}
+            minDate={fromDate || undefined}
+            onChange={(value) => updateQuery({ toDate: value, page: "1" })}
+          />
+        </div>
         <FilterSearch
           label={t("filters.search")}
           onChange={(value) => {
@@ -270,6 +291,16 @@ export function PaymentsPage() {
             </SelectContent>
           </Select>
         </div>
+        {(Boolean(search) || Boolean(status) || Boolean(type) || Boolean(fromDate) || Boolean(toDate)) && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 px-3 text-xs"
+            onClick={() => router.replace("/payments")}
+          >
+            Đặt lại
+          </Button>
+        )}
         <RefreshToolbarButton loading={loading} onClick={() => void load()} />
         <ExportExcelButton disabled={loading || !data?.items.length} onClick={handleExport} />
         <ImportExcelButton
@@ -315,16 +346,22 @@ export function PaymentsPage() {
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                         {formatDate(item.createdAt)}
                       </td>
-                      <td className="min-w-[140px] px-4 py-3">
-                        <p className="text-sm font-medium text-foreground">{item.payerName ?? "—"}</p>
-                        <p className="font-mono text-xs text-muted-foreground">{item.payerEmail ?? item.userId}</p>
+                      <td className="min-w-[160px] px-4 py-3">
+                        <UserIdentifier
+                          id={item.userId}
+                          name={item.payerName}
+                          email={item.payerEmail}
+                          href={`/borrowers/${encodeURIComponent(item.userId)}`}
+                          kind="borrower"
+                        />
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="max-w-40 truncate font-mono text-xs text-foreground/80" title={item.loanId ?? ""}>{item.loanId ?? "—"}</p>
-                        {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground">Kỳ trả nợ {item.installmentNumber}</p> : null}
-                        {item.loanStatus ? (
-                          <Badge className="mt-1 text-[10px]" variant="outline">{item.loanStatus}</Badge>
-                        ) : null}
+                      <td className="min-w-[160px] px-4 py-3">
+                        <LoanIdentifier
+                          loanId={item.loanId}
+                          status={item.loanStatus}
+                          href={item.loanId ? `/loans/${encodeURIComponent(item.loanId)}` : undefined}
+                        />
+                        {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground font-medium">Kỳ trả nợ {item.installmentNumber}</p> : null}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs font-medium">{t(`type.${item.type}`)}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-foreground">{formatMoney(item.amount)}</td>

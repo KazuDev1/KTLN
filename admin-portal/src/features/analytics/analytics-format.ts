@@ -1,4 +1,3 @@
-import { formatMoney } from "@/lib/business-format";
 export function vietnamToday(now = new Date()) {
   return new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
 }
@@ -14,7 +13,7 @@ export function datePreset(days: number, now = new Date()) {
     bucket: "day" as const,
   };
 }
-export function money(value: string | null | undefined) { return formatMoney(value); }
+
 export function spreadsheetCell(value: unknown): string {
   const text =
     value == null

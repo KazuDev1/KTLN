@@ -39,7 +39,7 @@ import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { styles } from '@/styles/home-screen.styles';
 
-const CARD_BACKGROUND = require('@/assets/images/card_background.png');
+const CARD_BACKGROUND = require('@/assets/backgrounds/card_background.png');
 
 interface HighlightLoanItem {
   id: string;

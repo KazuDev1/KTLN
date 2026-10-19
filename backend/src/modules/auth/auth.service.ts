@@ -19,7 +19,6 @@ import { FineractClientMapping } from '../fineract/schemas/fineract-client.schem
 import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
 import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
 import { PasswordResetOtp } from './schemas/password-reset-otp.schema';
-import { RoleDefinition } from './schemas/role-definition.schema';
 import { CustomerRoleCode } from '@infra/database/schemas/database.enums';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import {
@@ -34,6 +33,7 @@ import type {
 import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
 import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.service';
 import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
+import { StaffRefreshToken } from '@modules/staff/schemas/staff-refresh-token.schema';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto, RegistrationRole } from './dto/register.dto';
 import type { PasswordResetConfirmDto } from '@modules/auth/dto/password-reset.dto';
@@ -41,9 +41,7 @@ import type {
   ChangePasswordDto,
   SetTransactionPinDto,
 } from '@modules/auth/dto/account-security.dto';
-import type {
-  VerifySmartOtpDto,
-} from '@modules/auth/dto/smart-otp.dto';
+import type { VerifySmartOtpDto } from '@modules/auth/dto/smart-otp.dto';
 import { PermissionService } from './permission.service';
 import { assertValidTestRegistrationOtp } from './registration-otp.policy';
 import { decryptAes256Gcm, encryptAes256Gcm } from '@common/utils/aes-256-gcm';
@@ -110,6 +108,9 @@ export class AuthService {
     private readonly passwordResetOtps?: Model<PasswordResetOtp>,
     @Optional()
     private readonly passwordResetOtpDelivery?: PasswordResetOtpDeliveryService,
+    @Optional()
+    @InjectModel(StaffRefreshToken.name)
+    private readonly staffRefreshTokens?: Model<StaffRefreshToken>,
   ) {}
 
   async register(input: RegisterDto) {
@@ -568,7 +569,10 @@ export class AuthService {
       )
       .select('+otpHash')
       .exec();
-    if (!attempted || !(await this.passwordHasher.compare(input.otpCode, attempted.otpHash))) {
+    if (
+      !attempted ||
+      !(await this.passwordHasher.compare(input.otpCode, attempted.otpHash))
+    ) {
       if (attempted) {
         await this.audit(
           attempted.userId,
@@ -1029,7 +1033,10 @@ export class AuthService {
       throw new AppException(ErrorCode.TRANSACTION_PIN_LOCKED);
     }
 
-    const valid = await this.passwordHasher.compare(pin, user.transactionPinHash);
+    const valid = await this.passwordHasher.compare(
+      pin,
+      user.transactionPinHash,
+    );
     if (valid) {
       await this.users.updateOne(
         { id: userId },
@@ -1048,7 +1055,9 @@ export class AuthService {
     const failedUser = await this.users.findOneAndUpdate(
       {
         id: userId,
-        transactionPinFailedAttempts: { $lt: TRANSACTION_PIN_MAX_FAILED_ATTEMPTS },
+        transactionPinFailedAttempts: {
+          $lt: TRANSACTION_PIN_MAX_FAILED_ATTEMPTS,
+        },
         transactionPinHash: user.transactionPinHash,
         $or: [
           { transactionPinLockedUntil: null },
@@ -1292,6 +1301,7 @@ export class AuthService {
       role?: string;
       roles?: string[];
       securityVersion?: number;
+      sessionId?: string;
       status?: string;
       sub?: string;
       tokenType?: string;
@@ -1305,6 +1315,7 @@ export class AuthService {
         role?: string;
         roles?: string[];
         securityVersion?: number;
+        sessionId?: string;
         status?: string;
         sub?: string;
         tokenType?: string;
@@ -1334,6 +1345,20 @@ export class AuthService {
         ? await this.staffUsers.findOne({ id: payload.sub }).exec()
         : null;
       if (!staff || staff.status !== 'ACTIVE') {
+        throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
+      }
+      if (
+        payload.sessionId &&
+        (!this.staffRefreshTokens ||
+          !(await this.staffRefreshTokens
+            .exists({
+              expiresAt: { $gt: new Date() },
+              id: payload.sessionId,
+              revokedAt: null,
+              staffUserId: staff.id,
+            })
+            .exec()))
+      ) {
         throw new AppException(ErrorCode.AUTH_TOKEN_INVALID);
       }
       return {

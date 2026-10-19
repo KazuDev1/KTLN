@@ -8,6 +8,11 @@ export const ErrorCode = {
   AUTH_USER_INACTIVE: 'AUTH_USER_INACTIVE',
   AUTH_USER_LOCKED: 'AUTH_USER_LOCKED',
   AUTHORIZATION_FORBIDDEN: 'AUTHORIZATION_FORBIDDEN',
+  STAFF_ADMIN_SELF_DEMOTION_FORBIDDEN: 'STAFF_ADMIN_SELF_DEMOTION_FORBIDDEN',
+  STAFF_SELF_DISABLE_FORBIDDEN: 'STAFF_SELF_DISABLE_FORBIDDEN',
+  STAFF_LAST_ADMIN_REQUIRED: 'STAFF_LAST_ADMIN_REQUIRED',
+  STAFF_ACCOUNT_CHANGED: 'STAFF_ACCOUNT_CHANGED',
+  STAFF_AUDIT_WRITE_FAILED: 'STAFF_AUDIT_WRITE_FAILED',
   EKYC_NOT_APPROVED: 'EKYC_NOT_APPROVED',
   INVALID_PHONE_NUMBER: 'INVALID_PHONE_NUMBER',
   FIREBASE_PHONE_REQUIRED: 'FIREBASE_PHONE_REQUIRED',
@@ -219,6 +224,31 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
     ErrorCode.AUTHORIZATION_FORBIDDEN,
     'Bạn không có quyền thực hiện thao tác này',
     HttpStatus.FORBIDDEN,
+  ),
+  STAFF_ADMIN_SELF_DEMOTION_FORBIDDEN: definition(
+    ErrorCode.STAFF_ADMIN_SELF_DEMOTION_FORBIDDEN,
+    'Bạn không thể tự hạ vai trò quản trị của chính mình',
+    HttpStatus.FORBIDDEN,
+  ),
+  STAFF_SELF_DISABLE_FORBIDDEN: definition(
+    ErrorCode.STAFF_SELF_DISABLE_FORBIDDEN,
+    'Bạn không thể vô hiệu hóa tài khoản đang đăng nhập',
+    HttpStatus.FORBIDDEN,
+  ),
+  STAFF_LAST_ADMIN_REQUIRED: definition(
+    ErrorCode.STAFF_LAST_ADMIN_REQUIRED,
+    'Không thể thay đổi vai trò hoặc trạng thái vì hệ thống phải duy trì ít nhất một quản trị viên đang hoạt động',
+    HttpStatus.CONFLICT,
+  ),
+  STAFF_ACCOUNT_CHANGED: definition(
+    ErrorCode.STAFF_ACCOUNT_CHANGED,
+    'Tài khoản nhân viên đã thay đổi. Vui lòng tải lại danh sách trước khi thử lại',
+    HttpStatus.CONFLICT,
+  ),
+  STAFF_AUDIT_WRITE_FAILED: definition(
+    ErrorCode.STAFF_AUDIT_WRITE_FAILED,
+    'Không thể hoàn tất thao tác vì hệ thống kiểm toán đang tạm thời không khả dụng',
+    HttpStatus.SERVICE_UNAVAILABLE,
   ),
   EKYC_NOT_APPROVED: definition(
     ErrorCode.EKYC_NOT_APPROVED,

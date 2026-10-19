@@ -14,17 +14,13 @@ import { useRouter } from 'expo-router';
 import {
   Activity,
   AlertCircle,
-  ArrowUpDown,
   Check,
   CheckCircle,
-  ChevronDown,
   ChevronRight,
   Clock,
-  Eye,
   Plus,
   ShieldCheck,
   SlidersHorizontal,
-  Tag,
   TrendingUp,
   X,
   Zap,
@@ -190,7 +186,6 @@ function getStatusBadge(status: string) {
 
 type SortOption = 'NEWEST' | 'AMOUNT_DESC' | 'AMOUNT_ASC' | 'RATE_DESC';
 
-type InvestmentFilter = 'ALL' | 'INVESTED' | 'NOT_INVESTED';
 
 const STATUS_PRIORITY: Record<string, number> = {
   ACTIVE: 10,
@@ -318,10 +313,10 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     setCurrentPage(1);
   };
 
-  const loadLoans = useCallback(async (isRefresh = false) => {
+  const loadLoans = useCallback(async (isRefresh = false, isInitial = false) => {
     const gen = ++generationRef.current;
-    if (!isRefresh) setLoading(true);
-    setError(null);
+    if (!isRefresh && !isInitial) setLoading(true);
+    if (!isInitial) setError(null);
 
     try {
       const response = await financeApi.borrowerLoans({ page: 1, limit: 50 });
@@ -338,7 +333,10 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   }, []);
 
   useEffect(() => {
-    void loadLoans();
+    const timer = setTimeout(() => {
+      void loadLoans(false, true);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadLoans]);
 
   const refresh = useCallback(() => {
@@ -378,17 +376,15 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   }, [items, selectedFilter, sortOption]);
 
   const totalPages = Math.max(1, Math.ceil(displayLoans.length / PAGE_SIZE));
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  if (currentPage > totalPages) {
+    setCurrentPage(totalPages);
+  }
 
   const paginatedLoans = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
+    const start = (safeCurrentPage - 1) * PAGE_SIZE;
     return displayLoans.slice(start, start + PAGE_SIZE);
-  }, [displayLoans, currentPage]);
+  }, [displayLoans, safeCurrentPage]);
 
   const getSortLabel = () => {
     switch (sortOption) {

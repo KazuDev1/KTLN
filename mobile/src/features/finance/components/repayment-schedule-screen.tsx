@@ -1,7 +1,6 @@
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -22,7 +21,6 @@ import {
   ReceiptText,
   RefreshCw,
   ShieldCheck,
-  Wallet,
   X,
   Zap,
 } from 'lucide-react-native';
@@ -111,7 +109,7 @@ export function RepaymentScheduleScreen() {
   }, [router, loanId]);
 
   const fetchSchedule = useCallback(
-    async (isRefresh = false) => {
+    async (isRefresh = false, isInitial = false) => {
       if (!loanId) {
         setError(new Error('LOAN_ID_REQUIRED'));
         setLoading(false);
@@ -119,8 +117,8 @@ export function RepaymentScheduleScreen() {
         return;
       }
       const gen = ++generationRef.current;
-      if (!isRefresh) setLoading(true);
-      setError(null);
+      if (!isRefresh && !isInitial) setLoading(true);
+      if (!isInitial) setError(null);
 
       try {
         const [data] = await Promise.all([
@@ -144,7 +142,10 @@ export function RepaymentScheduleScreen() {
   );
 
   useEffect(() => {
-    void fetchSchedule();
+    const timer = setTimeout(() => {
+      void fetchSchedule(false, true);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchSchedule]);
 
   const onRefresh = useCallback(() => {
@@ -185,8 +186,6 @@ export function RepaymentScheduleScreen() {
   const paidAmount = useMemo(() => {
     return schedule?.totalPaid ?? 0;
   }, [schedule]);
-
-  const loanCode = loanId ? `#${loanId.slice(-6).toUpperCase()}` : '#0000';
 
   // ==================== LOADING STATE ====================
   if (loading && !schedule) {

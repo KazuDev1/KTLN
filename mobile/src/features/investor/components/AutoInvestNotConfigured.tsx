@@ -6,8 +6,8 @@ import { Check, ChevronRight, Lightbulb } from 'lucide-react-native';
 import { AppText } from '@/components/ui/app-text';
 import { styles } from '@/styles/auto-invest-not-configured-content.styles';
 
-const emptyStateImage = require('@/assets/images/empty_state.png');
-const roboImage = require('@/assets/images/robo_with_coin.png');
+const emptyStateImage = require('@/assets/illustrations/empty_state.png');
+const roboImage = require('@/assets/illustrations/robo_with_coin.png');
 
 const BENEFITS = [
   'Tiết kiệm thời gian tìm kiếm khoản vay',

@@ -69,6 +69,12 @@ const statuses: Record<string, string> = {
   LOAN_APPLICATION_CONTRACT_GENERATED: "Lập hợp đồng hồ sơ vay", LOAN_APPLICATION_SIGN: "Ký hồ sơ vay",
   LOAN_APPLICATION_SMART_CA_TRANSACTION_CREATED: "Tạo giao dịch ký SmartCA", LOAN_APPLICATION_SMART_CA_SIGNED: "Ký hồ sơ vay bằng SmartCA",
   CONTRACT_SIGNED: "Đã ký hợp đồng", FUNDED_ORCHESTRATION_DEFERRED: "Hoãn điều phối khoản vay đã đủ vốn", LOAN_FUNDING_EXTENDED: "Gia hạn gọi vốn",
+  INVESTOR_TRANSFER_MVP_V1: "Quy chế chuyển nhượng v1", TRANSACTION_PIN_AND_SMART_OTP: "Mã PIN giao dịch & Smart OTP",
+  SMART_OTP: "Smart OTP", TRANSACTION_PIN: "Mã PIN giao dịch", INVESTOR_REQUEST: "Đề nghị từ nhà đầu tư",
+  INVESTMENT_TRANSFER_PAYMENT: "Thanh toán chuyển nhượng đầu tư", INVESTMENT_TRANSFER_PAYOUT: "Chi trả tiền bán đầu tư",
+  INVESTOR_TRANSFER: "Chuyển nhượng đầu tư", SAVINGS_ACCOUNT_NOT_ACTIVE: "Tài khoản nhận tiền chưa kích hoạt",
+  EARLY_SETTLEMENT_QUOTE: "Dự toán tất toán sớm", BORROWER_DECISION: "Quyết định của người vay",
+  PAYMENT_PENDING: "Chờ thanh toán", TRANSFER_PENDING: "Chờ chuyển nhượng",
 };
 const sources: Record<string, string> = {
   "funding-lifecycle": "Quản lý vòng đời gọi vốn", "loan-servicing": "Theo dõi trả nợ", "credit-scoring-recovery": "Khôi phục đánh giá tín dụng", "auto-invest": "Đầu tư tự động",
@@ -76,13 +82,16 @@ const sources: Record<string, string> = {
   "Fineract servicing / overdue reconciliation": "Theo dõi trả nợ và đối soát quá hạn với Fineract",
   "Resume pending credit assessments": "Tiếp tục các đánh giá tín dụng đang chờ",
   "Automatic matching of funding loans": "Tự động ghép vốn với các khoản vay đang gọi vốn",
-  "VND records only for monetary metrics": "Chỉ các bản ghi tiền Việt Nam được dùng cho chỉ tiêu tiền",
-  "Canonical idempotency/provider reference; one source per economic event": "Khử trùng bằng mã chống xử lý trùng hoặc tham chiếu nguồn; mỗi giao dịch kinh tế dùng một nguồn",
-  "Exclude non-completed, REVERSED, REFUNDED and repaymentRefunded records; no synthetic reversal history": "Loại trừ bản ghi chưa hoàn tất, đã đảo hoặc hoàn tiền; không tự tạo lịch sử đảo giao dịch",
-  "Authoritative Fineract disbursement events (not persisted)": "Giao dịch giải ngân chuẩn từ Fineract (chưa được lưu)",
-  "Fee-ledger grossPrincipal is settlement context, not a complete authoritative disbursement population; core verification unavailable": "Gốc tại sổ phí là thông tin tất toán, không bao quát toàn bộ giao dịch giải ngân chuẩn; chưa xác minh được với hệ thống lõi",
-  "sum feeAmount POSTED; fee configuration is excluded": "Tổng phí đã ghi nhận; không tính cấu hình phí",
-  "sum COMPLETED BORROWER_DISBURSEMENT; gross and net are independent": "Tổng giao dịch giải ngân cho người vay đã hoàn tất; gốc giải ngân và tiền thực nhận là hai chỉ tiêu riêng",
+  "VND records only for monetary metrics": "Toàn bộ giao dịch bằng đồng Việt Nam (VND) hợp lệ trên hệ thống",
+  "Canonical idempotency/provider reference; one source per economic event": "Mỗi giao dịch chỉ ghi nhận một lần duy nhất theo mã chống trùng hoặc mã tham chiếu chuẩn của hệ thống",
+  "Exclude non-completed, REVERSED, REFUNDED and repaymentRefunded records; no synthetic reversal history": "Tự động loại trừ các giao dịch chưa hoàn tất, giao dịch đã bị hủy hoặc hoàn tiền",
+  "Authoritative Fineract disbursement events (not persisted)": "Dữ liệu sự kiện giải ngân gốc từ Fineract (Chưa đồng bộ)",
+  "Fee-ledger grossPrincipal is settlement context, not a complete authoritative disbursement population; core verification unavailable": "Sổ phí chỉ ghi nhận phí sau giải ngân, chưa có mô hình sự kiện giải ngân gốc từ Fineract để đối soát tự động",
+  "sum feeAmount POSTED; fee configuration is excluded": "Tổng phí nền tảng từ các giao dịch đã ghi nhận thành công; không tính cấu hình phí dự kiến",
+  "sum COMPLETED BORROWER_DISBURSEMENT; gross and net are independent": "Tổng số tiền thực chuyển đến tài khoản người vay từ các lệnh giải ngân đã hoàn tất thành công",
+  "Live servicing balance requires per-loan provider synchronization evidence; no such timestamp is persisted": "Chưa có bằng chứng đồng bộ dư nợ từ hệ thống lõi. Chưa thể xác nhận số dư hiện tại.",
+  "FUNDING snapshot; fundedAmount excludes secondary transfers; reserved is separate": "Số liệu thời điểm từ các hồ sơ vay đang gọi vốn; vốn đã gọi không tính giao dịch chuyển nhượng thứ cấp, tiền giữ chỗ được quản lý riêng",
+  "Source query failed; value is unknown": "Truy vấn nguồn dữ liệu thất bại; chưa thể xác định giá trị",
   loans: "Khoản vay", payments: "Giao dịch thanh toán", investments: "Khoản đầu tư", financial_movements: "Biến động tài chính",
   platform_fee_transactions: "Giao dịch phí nền tảng", SELECTED_PERIOD: "Trong kỳ đã chọn", CURRENT_SNAPSHOT: "Dữ liệu tại thời điểm hiện tại",
   "all history; completedAt": "Toàn bộ lịch sử, theo ngày hoàn tất",
@@ -117,10 +126,13 @@ export function displayText(value: unknown): string {
   if (value == null || value === "") return "—";
   if (typeof value === "boolean") return value ? "Có" : "Không";
   const text = String(value);
+  if (/^[*\u2022•]+\d+$/.test(text)) {
+    return text.replace(/^[*\u2022•]+/, (chars) => "0".repeat(chars.length));
+  }
   const repayment = /^sum (\w+), type REPAYMENT COMPLETED; recipient of charges is not inferred$/.exec(text);
-  if (repayment) return `Tổng ${fieldLabel(repayment[1]).toLowerCase()} của thu nợ hoàn tất; không suy luận bên nhận phí`;
+  if (repayment) return `Tổng ${fieldLabel(repayment[1]).toLowerCase()} từ các giao dịch thu nợ đã hoàn tất; loại trừ các giao dịch đã bị hoàn tiền`;
   const payout = /^sum (\w+), COMPLETED INVESTOR_RETURN; excludes unpaid allocations$/.exec(text);
-  if (payout) return `Tổng ${fieldLabel(payout[1]).toLowerCase()} đã chi trả nhà đầu tư; loại trừ phân bổ chưa trả`;
+  if (payout) return `Tổng ${fieldLabel(payout[1]).toLowerCase()} đã chi trả thực tế cho nhà đầu tư; loại trừ các phân bổ chưa thanh toán`;
   const missingSource = /^Metric source (\d+) unavailable$/.exec(text);
   if (missingSource) return `Nguồn chỉ tiêu ${missingSource[1]} chưa khả dụng`;
   if (sources[text]) return sources[text];

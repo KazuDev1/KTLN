@@ -15,6 +15,7 @@ import en_staff from "./messages/en/staff.json";
 import en_fineract from "./messages/en/fineract.json";
 import en_storage from "./messages/en/storage.json";
 import en_oversight from "./messages/en/oversight.json";
+import en_policy_history from "./messages/en/policy-history.json";
 import vi_workspace from "./messages/vi/workspace.json";
 import vi_auth from "./messages/vi/auth.json";
 import vi_common from "./messages/vi/common.json";
@@ -32,6 +33,7 @@ import vi_staff from "./messages/vi/staff.json";
 import vi_fineract from "./messages/vi/fineract.json";
 import vi_storage from "./messages/vi/storage.json";
 import vi_oversight from "./messages/vi/oversight.json";
+import vi_policy_history from "./messages/vi/policy-history.json";
 
 import type { AbstractIntlMessages } from "next-intl";
 import type { AppLocale } from "./config";
@@ -55,6 +57,7 @@ const messagesByLocale = {
     fineract: en_fineract,
     storage: en_storage,
     oversight: en_oversight,
+    "policy-history": en_policy_history,
   },
   vi: {
     workspace: vi_workspace,
@@ -74,6 +77,7 @@ const messagesByLocale = {
     fineract: vi_fineract,
     storage: vi_storage,
     oversight: vi_oversight,
+    "policy-history": vi_policy_history,
   },
 } satisfies Record<AppLocale, AbstractIntlMessages>;
 

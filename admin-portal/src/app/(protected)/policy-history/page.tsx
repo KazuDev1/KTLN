@@ -1,2 +1,5 @@
-import { MonitoringPanel } from "@/features/analytics/monitoring-panel";
-export default function PolicyHistoryPage() { return <MonitoringPanel policy/>; }
+import { PolicyHistoryPage } from "@/features/analytics/policy-history-page";
+
+export default function Page() {
+  return <PolicyHistoryPage />;
+}

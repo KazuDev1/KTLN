@@ -54,21 +54,16 @@ export function InvestPaymentSourceScreen() {
     : 0;
 
   const accounts = useFinanceResource(useCallback(() => financeApi.bankAccounts(), []));
-  const linkedAccounts = accounts.data?.accounts ?? [];
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
-  const selectedAccount = useMemo(
-    () =>
-      linkedAccounts.find((account) => account.id === selectedWalletId) ??
-      linkedAccounts.find((account) => account.isDefault) ??
-      linkedAccounts[0] ??
-      null,
-    [linkedAccounts, selectedWalletId],
-  );
-
-  const idempotencyKey = useMemo(
-    () => `mobile-investment-${loanId ?? 'unknown'}-${investmentAmount}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-    [loanId, investmentAmount],
-  );
+  const selectedAccount = useMemo(() => {
+    const list = accounts.data?.accounts ?? [];
+    return (
+      list.find((account) => account.id === selectedWalletId) ??
+      list.find((account) => account.isDefault) ??
+      list[0] ??
+      null
+    );
+  }, [accounts.data?.accounts, selectedWalletId]);
 
   const walletBalance = selectedAccount?.availableBalance ?? 0;
   const isSufficient = Boolean(selectedAccount) && walletBalance >= investmentAmount;
@@ -83,6 +78,7 @@ export function InvestPaymentSourceScreen() {
       Alert.alert(t('ui.investor.insufficientBalanceTitle'), t('ui.investor.paymentBalanceMessage'));
       return;
     }
+    const idempotencyKey = `mobile-investment-${loanId ?? 'unknown'}-${investmentAmount}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     router.push({
       pathname: '/(app)/investments/confirmation',
       params: {

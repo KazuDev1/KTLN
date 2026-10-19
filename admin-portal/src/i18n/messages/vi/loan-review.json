@@ -95,6 +95,31 @@
   "error": "Không thể tải danh sách hồ sơ vay.",
   "notAllowed": "Tài khoản cần có vai trò duyệt hồ sơ vay của nhân viên.",
   "detail": {
+    "blockchainEvidence": {
+      "title": "Bằng chứng Blockchain",
+      "statusLabel": "Trạng thái bằng chứng",
+      "typeLabel": "Loại bằng chứng",
+      "transactionLabel": "Mã giao dịch Fabric",
+      "eventLabel": "Mã sự kiện",
+      "blockLabel": "Số block",
+      "recordedAtLabel": "Thời điểm ghi nhận",
+      "status": {
+        "notRecorded": "Chưa có bằng chứng",
+        "pending": "Đang ghi nhận",
+        "confirmed": "Đã xác nhận khi ghi nhận",
+        "failed": "Ghi nhận thất bại",
+        "skipped": "Không áp dụng / đã bỏ qua",
+        "unknown": "Chưa thể xác minh"
+      },
+      "type": {
+        "loanApplicationSnapshot": "Snapshot hồ sơ vay khi nộp",
+        "unknown": "Không xác định"
+      },
+      "noEvidence": "Hệ thống hiện ghi nhận chưa có bằng chứng Blockchain cho khoản vay này.",
+      "unknownStatus": "API không cung cấp trạng thái bằng chứng có thể nhận diện.",
+      "storedStatusNotice": "Trạng thái được đọc từ dữ liệu API đã lưu; màn hình này không đối chiếu lại với mạng Fabric.",
+      "scopeNotice": "Bằng chứng hiện có chỉ đại diện snapshot hồ sơ khi nộp. Dữ liệu này không chứng minh PDF hợp đồng, chữ ký hoặc giải ngân đã được ghi lên Fabric."
+    },
     "disbursement": "Duyệt giải ngân",
     "disbursementMode": "Chế độ giải ngân",
     "disbursementApprovalStatus": "Trạng thái phê duyệt",

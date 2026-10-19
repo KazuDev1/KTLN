@@ -1,39 +1,38 @@
 "use client";
 import { formatDate } from "@/lib/business-format";
-import { displayCell, fieldLabel, displayText } from "@/lib/display-labels";
+import { displayText } from "@/lib/display-labels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/auth/auth-context";
 import { PageContainer } from "@/components/layout/page-container";
 import { SectionCard } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
-import { jobs, policies, type Jobs } from "./analytics-api";
+import { jobs, type Jobs } from "./analytics-api";
+import { PolicyHistoryPage } from "./policy-history-page";
+
 export function MonitoringPanel({ policy = false }: { policy?: boolean }) {
+  if (policy) return <PolicyHistoryPage />;
+  return <JobsMonitoringPanel />;
+}
+
+function JobsMonitoringPanel() {
   const auth = useAuth();
   const allowed = auth.hasPermission("SYSTEM_CONFIG_MANAGE");
   const [data, setData] = useState<Jobs | null>(null);
-  const [history, setHistory] = useState<Awaited<
-    ReturnType<typeof policies>
-  > | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const sequence = useRef(0);
+
   const load = useCallback(async () => {
     if (!allowed) return;
     const current = ++sequence.current;
     setLoading(true);
     setError("");
     try {
-      if (policy) {
-        const value = await policies();
-        if (current === sequence.current) setHistory(value);
-      } else {
-        const value = await jobs();
-        if (current === sequence.current) setData(value);
-      }
+      const value = await jobs();
+      if (current === sequence.current) setData(value);
     } catch {
       if (current === sequence.current) {
         setData(null);
-        setHistory(null);
         setError(
           "Nguồn giám sát chưa khả dụng. Không suy luận tác vụ nền đang nghỉ hoặc tự tạo lịch sử.",
         );
@@ -41,10 +40,12 @@ export function MonitoringPanel({ policy = false }: { policy?: boolean }) {
     } finally {
       if (current === sequence.current) setLoading(false);
     }
-  }, [allowed, policy]);
+  }, [allowed]);
+
   const cancelRequests = useCallback(() => {
     sequence.current++;
   }, []);
+
   useEffect(() => {
     const timer = setTimeout(() => void load(), 0);
     return () => {
@@ -52,19 +53,19 @@ export function MonitoringPanel({ policy = false }: { policy?: boolean }) {
       cancelRequests();
     };
   }, [load, cancelRequests]);
+
   if (!allowed)
     return (
       <PageContainer>
         <p role="alert">Bạn không có quyền xem cấu hình hệ thống.</p>
       </PageContainer>
     );
+
   return (
     <PageContainer>
       <div className="space-y-5">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">
-            {policy ? "Lịch sử và phiên bản chính sách" : "Giám sát tác vụ"}
-          </h1>
+          <h1 className="text-2xl font-semibold">Giám sát tác vụ</h1>
           <Button
             variant="outline"
             disabled={loading}
@@ -142,47 +143,6 @@ export function MonitoringPanel({ policy = false }: { policy?: boolean }) {
               </SectionCard>
             ))}
             {data.warnings.map((w) => (
-              <p key={w} title={w} className="text-sm text-muted-foreground">
-                {displayText(w)}
-              </p>
-            ))}
-          </>
-        )}
-        {history && (
-          <>
-            <p className="text-xs">Thời điểm quan sát: {formatDate(history.asOf)}</p>
-            <SectionCard
-              title="Phiên bản chính sách quá hạn"
-              description="Chỉ phiên bản đã lưu thật."
-            >
-              <div className="space-y-2">
-                {history.versions.map((version, index) => (
-                  <pre
-                    key={index}
-                    className="overflow-auto rounded bg-muted p-3 text-xs"
-                  >
-                    {Object.entries(version).map(([key, value]) => `${fieldLabel(key)}: ${displayCell(key, value)}`).join("\n")}
-                  </pre>
-                ))}
-                {!history.versions.length && <p>Không có lịch sử phiên bản.</p>}
-              </div>
-            </SectionCard>
-            <SectionCard
-              title="Chính sách lưu theo khoản vay"
-              description="Dữ liệu quan sát được; không suy luận lịch sử hiệu lực chính sách."
-            >
-              <div className="space-y-2">
-                {history.snapshots.map((snapshot, index) => (
-                  <pre
-                    key={index}
-                    className="overflow-auto rounded bg-muted p-3 text-xs"
-                  >
-                    {Object.entries(snapshot).map(([key, value]) => `${fieldLabel(key)}: ${displayCell(key, value)}`).join("\n")}
-                  </pre>
-                ))}
-              </div>
-            </SectionCard>
-            {history.warnings.map((w) => (
               <p key={w} title={w} className="text-sm text-muted-foreground">
                 {displayText(w)}
               </p>

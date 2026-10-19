@@ -2,6 +2,15 @@
 import { useState } from "react";
 import type { Period } from "./analytics-api";
 import { datePreset, vietnamToday } from "./analytics-format";
+import { AdminDatePicker } from "@/components/ui/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 export function PeriodFilter({
   value,
   onChange,
@@ -32,61 +41,75 @@ export function PeriodFilter({
   }
   return (
     <div className="grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
-      <label className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">
-        Khoảng thời gian{" "}
-        <select
-          aria-label="Khoảng thời gian"
-          className="h-10 min-w-0 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+      <div className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">
+        <span>Khoảng thời gian</span>
+        <Select
           value={preset}
-          onChange={(e) => {
-            if (e.target.value !== "custom")
-              change(datePreset(Number(e.target.value)));
+          onValueChange={(val) => {
+            if (val !== "custom") {
+              change(datePreset(Number(val)));
+            }
           }}
         >
-          <option value="custom">Tùy chỉnh</option>
-          {[1, 7, 30, 90].map((days) => (
-            <option key={days} value={days}>
-              {days === 1 ? "Hôm nay" : `${days} ngày`}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">
-        Từ{" "}
-        <input
+          <SelectTrigger aria-label="Khoảng thời gian" className="h-10 min-w-0 w-full">
+            <SelectValue placeholder="Chọn khoảng thời gian" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="custom">Tùy chỉnh</SelectItem>
+            <SelectItem value="1">Hôm nay</SelectItem>
+            <SelectItem value="7">7 ngày</SelectItem>
+            <SelectItem value="30">30 ngày</SelectItem>
+            <SelectItem value="90">90 ngày</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">
+        <span>Từ</span>
+        <AdminDatePicker
           aria-label="Từ ngày"
-          className="h-10 min-w-0 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-          type="date"
+          className="h-10 min-w-0 w-full"
           value={value.from}
-          max={value.to}
-          onChange={(e) => change({ ...value, from: e.target.value })}
+          maxDate={value.to}
+          onChange={(nextFrom) => {
+            if (nextFrom) change({ ...value, from: nextFrom });
+          }}
         />
-      </label>
-      <label className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">
-        Đến{" "}
-        <input
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">
+        <span>Đến</span>
+        <AdminDatePicker
           aria-label="Đến ngày"
-          className="h-10 min-w-0 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-          type="date"
+          className="h-10 min-w-0 w-full"
           value={value.to}
-          min={value.from}
-          max={vietnamToday()}
-          onChange={(e) => change({ ...value, to: e.target.value })}
+          minDate={value.from}
+          maxDate={vietnamToday()}
+          onChange={(nextTo) => {
+            if (nextTo) change({ ...value, to: nextTo });
+          }}
         />
-      </label>
-      <label className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">Nhóm biểu đồ
-      <select
-        aria-label="Nhóm theo"
-        className="h-10 min-w-0 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-        value={value.bucket}
-        onChange={(e) =>
-          change({ ...value, bucket: e.target.value as Period["bucket"] })
-        }
-      >
-        <option value="day">Ngày</option>
-        <option value="week">Tuần</option>
-        <option value="month">Tháng</option>
-      </select></label>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">
+        <span>Nhóm biểu đồ</span>
+        <Select
+          value={value.bucket}
+          onValueChange={(val) =>
+            change({ ...value, bucket: val as Period["bucket"] })
+          }
+        >
+          <SelectTrigger aria-label="Nhóm theo" className="h-10 min-w-0 w-full">
+            <SelectValue placeholder="Chọn nhóm" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="day">Ngày</SelectItem>
+            <SelectItem value="week">Tuần</SelectItem>
+            <SelectItem value="month">Tháng</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {error && (
         <p role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-4">
           {error}

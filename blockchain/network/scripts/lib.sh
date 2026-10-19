@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BLOCKCHAIN_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 NETWORK_DIR="${BLOCKCHAIN_DIR}/network"
 COMPOSE_FILE="${NETWORK_DIR}/compose/compose-network.yaml"
+COMPOSE_ENV_FILE="${NETWORK_DIR}/compose/.env"
 FABRIC_VERSION="${FABRIC_VERSION:-2.5.14}"
 CHANNEL_NAME="${CHANNEL_NAME:-p2pchannel}"
 CC_NAME="${CC_NAME:-p2p-loan}"
@@ -13,7 +14,13 @@ CC_SEQUENCE="${CC_SEQUENCE:-2}"
 TOOLS_IMAGE="hyperledger/fabric-tools:${FABRIC_VERSION}"
 
 log() { printf '\n[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
-compose() { docker compose -f "${COMPOSE_FILE}" "$@"; }
+compose() {
+  if [[ -f "${COMPOSE_ENV_FILE}" ]]; then
+    docker compose --env-file "${COMPOSE_ENV_FILE}" -f "${COMPOSE_FILE}" "$@"
+  else
+    docker compose -f "${COMPOSE_FILE}" "$@"
+  fi
+}
 # Git Bash otherwise rewrites the Linux container path /workspace to a host path.
 tools() { MSYS_NO_PATHCONV=1 docker run --rm --name "p2p-tools-$RANDOM" --network p2p-fabric-network -v "${BLOCKCHAIN_DIR}:/workspace" -w /workspace "${TOOLS_IMAGE}" "$@"; }
 tools_bootstrap() { MSYS_NO_PATHCONV=1 docker run --rm --name "p2p-tools-bootstrap-$RANDOM" -v "${BLOCKCHAIN_DIR}:/workspace" -w /workspace "${TOOLS_IMAGE}" "$@"; }

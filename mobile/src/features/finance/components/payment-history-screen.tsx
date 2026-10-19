@@ -13,19 +13,13 @@ import {
   AlertCircle,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
   Clock,
   Coins,
-  CreditCard,
   FileText,
   History,
   Info,
-  Layers,
-  Receipt,
   RefreshCw,
-  ShieldAlert,
   ShieldCheck,
-  TrendingUp,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -42,10 +36,6 @@ import {
   type ApiOfficialRepaymentSchedule,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
-import {
-  loanCompletionLabel,
-  repaymentHistoryStatus,
-} from '@/features/finance/utils/loan-completion-display';
 import { getVietnameseStatus } from '@/features/finance/components/my-loans-screen';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -146,15 +136,15 @@ export function PaymentHistoryScreen() {
   const [error, setError] = useState<unknown>(null);
   const [activeFilter, setActiveFilter] = useState<FilterTab>('ALL');
 
-  const loadData = useCallback(async (isRefresh = false) => {
+  const loadData = useCallback(async (isRefresh = false, isInitial = false) => {
     if (!loanId) {
       setError(new Error('LOAN_ID_REQUIRED'));
       setLoading(false);
       setRefreshing(false);
       return;
     }
-    if (!isRefresh) setLoading(true);
-    setError(null);
+    if (!isRefresh && !isInitial) setLoading(true);
+    if (!isInitial) setError(null);
 
     try {
       const [loanDetail] = await Promise.all([
@@ -176,7 +166,10 @@ export function PaymentHistoryScreen() {
   }, [loanId]);
 
   React.useEffect(() => {
-    void loadData();
+    const timer = setTimeout(() => {
+      void loadData(false, true);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const onRefresh = useCallback(() => {
@@ -220,7 +213,7 @@ export function PaymentHistoryScreen() {
       return schedule.totalPaid;
     }
     return historyList.reduce((acc, row) => acc + (row.totalPaid || 0), 0);
-  }, [schedule?.totalPaid, historyList]);
+  }, [schedule, historyList]);
 
   const totalRemainingAmount = useMemo(() => {
     if (['REPAID', 'SETTLED'].includes(loan?.status ?? '')) {
@@ -238,7 +231,7 @@ export function PaymentHistoryScreen() {
         const lateI = row.lateInterestOnUnpaidInterest || 0;
         return acc + principalLeft + interestLeft + overdueP + lateI;
       }, 0);
-  }, [loan?.status, schedule?.remainingTotal, historyList]);
+  }, [loan?.status, schedule, historyList]);
 
   const progressPercent = useMemo(() => {
     if (totalInstallments > 0) {

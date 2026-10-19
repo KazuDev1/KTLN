@@ -42,7 +42,7 @@ import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { styles } from '@/styles/home-screen.styles';
 
-const CARD_BACKGROUND = require('@/assets/images/card_background.png');
+const CARD_BACKGROUND = require('@/assets/backgrounds/card_background.png');
 
 interface DueRepaymentItem {
   id: string;
@@ -70,6 +70,7 @@ export function BorrowerDashboardScreen() {
   const currentUser = useAuthStore((state) => state.currentUser);
 
   const [showBalance, setShowBalance] = useState(true);
+  const [now] = useState(() => Date.now());
 
   // Fetch danh sách khoản vay của người vay
   const loansResource = useFinanceResource(
@@ -153,7 +154,7 @@ export function BorrowerDashboardScreen() {
           const dayDiff =
             isValidDueDate && dueDate
               ? Math.ceil(
-                  (dueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+                  (dueDate.getTime() - now) / (1000 * 60 * 60 * 24),
                 )
               : null;
           const isOverdue =

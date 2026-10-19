@@ -32,6 +32,7 @@ import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { getStaffContracts } from "../services/oversight-api";
 import type { ContractListResponse } from "../types";
+import { UserIdentifier, LoanIdentifier, TransactionIdentifier } from "@/components/ui/business-id";
 
 const PAGE_SIZE = 20;
 
@@ -252,15 +253,21 @@ export function ContractsPage() {
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                         {formatDate(item.createdAt)}
                       </td>
-                      <td className="min-w-[140px] px-4 py-3">
-                        <p className="text-sm font-medium text-foreground">{item.borrowerName ?? "—"}</p>
-                        <p className="font-mono text-xs text-muted-foreground">{item.borrowerEmail ?? item.userId}</p>
+                      <td className="min-w-[160px] px-4 py-3">
+                        <UserIdentifier
+                          id={item.userId}
+                          name={item.borrowerName}
+                          email={item.borrowerEmail}
+                          href={`/borrowers/${encodeURIComponent(item.userId)}`}
+                          kind="borrower"
+                        />
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="max-w-40 truncate font-mono text-xs text-foreground/80" title={item.loanId ?? ""}>{item.loanId ?? "—"}</p>
-                        {item.loanStatus ? (
-                          <Badge className="mt-1 text-[10px]" variant="outline">{item.loanStatus}</Badge>
-                        ) : null}
+                      <td className="min-w-[160px] px-4 py-3">
+                        <LoanIdentifier
+                          loanId={item.loanId}
+                          status={item.loanStatus}
+                          href={item.loanId ? `/loans/${encodeURIComponent(item.loanId)}` : undefined}
+                        />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs">{t(`scope.${item.scope}`)}</td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">v{item.version}</td>
@@ -272,8 +279,13 @@ export function ContractsPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-xs">
                         {item.signatureMethod ? t(`signature.${item.signatureMethod}`) : "—"}
                       </td>
-                      <td className="max-w-36 px-4 py-3 font-mono text-xs text-muted-foreground" title={item.smartCaTransactionId ?? ""}>
-                        {item.smartCaTransactionId ? `${item.smartCaTransactionId.slice(0, 14)}…` : "—"}
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <TransactionIdentifier
+                          hash={item.smartCaTransactionId}
+                          label="mã giao dịch SmartCA"
+                          prefixLength={8}
+                          suffixLength={5}
+                        />
                       </td>
                     </tr>
                   ))}

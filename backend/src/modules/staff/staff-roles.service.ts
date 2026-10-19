@@ -12,9 +12,9 @@ import { StaffUser } from './schemas/staff-user.schema';
 
 const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   ADMIN:
-    'Full platform administration: staff accounts, system configuration, financial data and reviews.',
+    'Administrator staff role. Receives the fixed permission mapping and can access ADMIN-guarded staff account management.',
   EMPLOYEE:
-    'Operational access: customer directories, loan and eKYC reviews, read-only financial data, and funding refund retries.',
+    'Operational staff role. Receives the fixed permission mapping and role-guarded customer, eKYC, and loan review access subject to business state checks.',
 };
 
 const P2P_ROLE_DESCRIPTIONS: Record<string, string> = {
@@ -25,15 +25,26 @@ const P2P_ROLE_DESCRIPTIONS: Record<string, string> = {
 
 const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   SUPPORT_MANAGE: 'Manage support cases without financial actions',
-  USER_CREATE: 'Create staff accounts',
-  USER_READ: 'View staff accounts',
-  USER_UPDATE: 'Edit staff accounts',
-  USER_MANAGE: 'Manage roles and account status',
-  FINANCIAL_DATA_READ: 'View Fineract financial data',
-  SYSTEM_CONFIG_MANAGE: 'Manage storage and system audit configuration',
+  USER_CREATE:
+    'Create staff accounts; the endpoint also requires the ADMIN role.',
+  USER_READ: 'Read staff accounts; the endpoint also requires the ADMIN role.',
+  USER_UPDATE:
+    'Change staff roles and account status; the endpoints also require the ADMIN role.',
+  USER_MANAGE:
+    'Read the fixed staff role catalog; staff role and status changes remain ADMIN-role guarded.',
+  FINANCIAL_DATA_READ:
+    'Read staff financial data, analytics, and reports protected by this permission.',
+  SYSTEM_CONFIG_MANAGE:
+    'Manage staff-facing system settings, storage, and analytics configuration protected by this permission.',
   DISBURSEMENT_APPROVE: 'Approve manual loan disbursements',
   DISBURSEMENT_RETRY: 'Retry failed loan disbursements',
+  FINANCIAL_ORCHESTRATION:
+    'Run financial orchestration actions protected by this permission.',
+  FUNDING_RETRY: 'Retry funding processing protected by this permission.',
   FUNDING_REFUND_RETRY: 'Retry failed funding refund batches',
+  INVESTMENT_REFUND: 'Process investment refunds protected by this permission.',
+  INVESTOR_RETURN_RECONCILE:
+    'Reconcile investor returns protected by this permission.',
 };
 
 @Injectable()

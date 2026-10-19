@@ -45,6 +45,7 @@ export interface EnvironmentVariables {
   EKYC_BASE_URL?: string;
   BLOCKCHAIN_ENABLED?: string;
   BLOCKCHAIN_GATEWAY_URL?: string;
+  BLOCKCHAIN_GATEWAY_AUTH_TOKEN?: string;
   BLOCKCHAIN_REQUEST_TIMEOUT_MS?: string;
   CREDIT_SCORING_PROVIDER?: string;
   CREDIT_SCORING_API_URL?: string;
@@ -145,6 +146,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const blockchainEnabled = readOptionalString(config.BLOCKCHAIN_ENABLED);
   const blockchainGatewayUrl = readOptionalString(
     config.BLOCKCHAIN_GATEWAY_URL,
+  );
+  const blockchainGatewayAuthToken = readOptionalString(
+    config.BLOCKCHAIN_GATEWAY_AUTH_TOKEN,
   );
   const blockchainRequestTimeoutMs = readOptionalString(
     config.BLOCKCHAIN_REQUEST_TIMEOUT_MS,
@@ -488,6 +492,46 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   ) {
     errors.push('BLOCKCHAIN_GATEWAY_URL must be an HTTP(S) URL');
   }
+  if (blockchainEnabled === 'true' && !blockchainGatewayUrl) {
+    errors.push(
+      'BLOCKCHAIN_GATEWAY_URL is required when BLOCKCHAIN_ENABLED=true',
+    );
+  }
+  if (blockchainEnabled === 'true' && !blockchainGatewayAuthToken) {
+    errors.push(
+      'BLOCKCHAIN_GATEWAY_AUTH_TOKEN is required when BLOCKCHAIN_ENABLED=true',
+    );
+  }
+  if (
+    blockchainEnabled === 'true' &&
+    isProductionLike &&
+    blockchainGatewayUrl
+  ) {
+    try {
+      const gatewayUrl = new URL(blockchainGatewayUrl);
+      const loopbackHost =
+        gatewayUrl.hostname === 'localhost' ||
+        gatewayUrl.hostname === '127.0.0.1' ||
+        gatewayUrl.hostname === '[::1]';
+      if (!loopbackHost && gatewayUrl.protocol !== 'https:') {
+        errors.push(
+          'BLOCKCHAIN_GATEWAY_URL must use HTTPS outside loopback in staging and production',
+        );
+      }
+    } catch {
+      // The generic URL format check below reports invalid URLs.
+    }
+  }
+  if (
+    blockchainEnabled === 'true' &&
+    blockchainGatewayAuthToken &&
+    (blockchainGatewayAuthToken.length < 32 ||
+      /\s/.test(blockchainGatewayAuthToken))
+  ) {
+    errors.push(
+      'BLOCKCHAIN_GATEWAY_AUTH_TOKEN must be at least 32 characters and contain no whitespace',
+    );
+  }
   if (
     blockchainRequestTimeoutMs !== undefined &&
     (!/^\d+$/.test(blockchainRequestTimeoutMs) ||
@@ -559,6 +603,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     EKYC_BASE_URL: ekycBaseUrl,
     BLOCKCHAIN_ENABLED: blockchainEnabled,
     BLOCKCHAIN_GATEWAY_URL: blockchainGatewayUrl,
+    BLOCKCHAIN_GATEWAY_AUTH_TOKEN: blockchainGatewayAuthToken,
     BLOCKCHAIN_REQUEST_TIMEOUT_MS: blockchainRequestTimeoutMs,
     CREDIT_SCORING_PROVIDER: creditScoringProvider,
     CREDIT_SCORING_API_URL: creditScoringApiUrl,

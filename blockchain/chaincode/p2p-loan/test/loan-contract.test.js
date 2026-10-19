@@ -70,6 +70,78 @@ test('legacy CreateLoan, ReadLoan and VerifyLoanHash remain compatible', async (
   assert.equal(JSON.parse(await contract.VerifyLoanHash(context, 'LOAN-2026-000001', 'b'.repeat(64))).matches, false);
 });
 
+test('Platform-only write transactions reject Auditor identities before touching ledger state', async () => {
+  const contract = new LoanContract();
+  const auditor = ctx('AuditorOrgMSP');
+  const before = auditor.stub.state.size;
+
+  await assert.rejects(createLegacy(contract, auditor, 'AUDITOR-LEGACY'), /PLATFORM_PERMISSION_REQUIRED/);
+  await assert.rejects(
+    contract.RecordLoanApplicationSubmitted(auditor, 'AUDITOR-SUBMISSION', hash, '1', 'VND', '1', hash, '2026-01-01T00:00:00.000Z'),
+    /PLATFORM_PERMISSION_REQUIRED/,
+  );
+  await assert.rejects(
+    contract.CreateLoanV2(auditor, 'AUDITOR-V2', 'BORROWER', 'LENDER', '1', 'VND', '1', '1', 'P', 'A', '1', hash, '2026-02-01T00:00:00.000Z'),
+    /PLATFORM_PERMISSION_REQUIRED/,
+  );
+  await assert.rejects(contract.Transfer(auditor, 'AUDITOR-TRANSFER', 'A', 'B', '1', hash), /PLATFORM_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.RepayLoan(auditor, 'AUDITOR-REPAYMENT', 'MISSING-LOAN', 'A', '1', hash), /PLATFORM_PERMISSION_REQUIRED/);
+
+  assert.equal(auditor.stub.state.size, before);
+  assert.equal(auditor.stub.events.length, 0);
+});
+
+test('Auditor-only writes continue to reject Platform identities before touching ledger state', async () => {
+  const contract = new LoanContract();
+  const platform = ctx('PlatformOrgMSP');
+  const before = platform.stub.state.size;
+
+  await assert.rejects(contract.PutRuleConfig(platform, '1', '1', '2', '1', '1', 'APPROVED'), /AUDITOR_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.RegisterBorrower(platform, 'BORROWER', 'APPROVED', '1', 'false', 'false'), /AUDITOR_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.ApproveLoan(platform, 'MISSING', hash), /AUDITOR_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.RejectLoan(platform, 'MISSING', hash), /AUDITOR_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.AuditTransaction(platform, 'AUDIT', 'LOAN', 'MISSING', 'REVIEW', hash), /AUDITOR_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.PutPenaltyPolicy(platform, 'POLICY', 'LateFeePenalty', '1', '1', '0', 'false', 'false', 'false', 'false'), /AUDITOR_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.DisablePenaltyPolicy(platform, 'POLICY'), /AUDITOR_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.ApplyPenalty(platform, 'PENALTY', 'MISSING', 'POLICY', 'TEST'), /AUDITOR_PERMISSION_REQUIRED/);
+
+  assert.equal(platform.stub.state.size, before);
+  assert.equal(platform.stub.events.length, 0);
+});
+
+test('shared legacy lifecycle writes remain available to both consortium MSPs only', async () => {
+  const contract = new LoanContract();
+  const platform = ctx('PlatformOrgMSP');
+  const auditor = ctx('AuditorOrgMSP');
+  const outsider = ctx('OrdererMSP');
+  auditor.stub = platform.stub;
+  outsider.stub = platform.stub;
+  const loanId = 'SHARED-LIFECYCLE-LOAN';
+
+  await createLegacy(contract, platform, loanId);
+  await contract.UpdateLoanStatus(auditor, loanId, 'APPROVED', hash, '2026-01-02T00:00:00.000Z');
+  await contract.UpdateLoanStatus(platform, loanId, 'FUNDING', hash, '2026-01-03T00:00:00.000Z');
+  await contract.RecordFunding(auditor, loanId, 'FUNDING-1', '1', hash, '2026-01-04T00:00:00.000Z');
+  await contract.UpdateLoanStatus(platform, loanId, 'FUNDED', hash, '2026-01-05T00:00:00.000Z');
+  await contract.UpdateLoanStatus(auditor, loanId, 'DISBURSED', hash, '2026-01-06T00:00:00.000Z');
+  await contract.RecordDisbursement(platform, loanId, 'DISBURSEMENT-1', hash, '2026-01-07T00:00:00.000Z');
+  await contract.UpdateLoanStatus(auditor, loanId, 'REPAYING', hash, '2026-01-08T00:00:00.000Z');
+  await contract.RecordRepayment(platform, loanId, 'LEGACY-REPAYMENT-1', hash, '2026-01-09T00:00:00.000Z');
+  await contract.SettleLoan(auditor, loanId, hash, '2026-01-10T00:00:00.000Z');
+
+  const beforeOutsider = platform.stub.state.size;
+  await assert.rejects(
+    contract.UpdateLoanStatus(outsider, loanId, 'DEFAULTED', hash, '2026-01-11T00:00:00.000Z'),
+    /CONSORTIUM_PERMISSION_REQUIRED/,
+  );
+  await assert.rejects(contract.RecordFunding(outsider, loanId, 'OUTSIDER-FUNDING', '1', hash, '2026-01-11T00:00:00.000Z'), /CONSORTIUM_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.RecordDisbursement(outsider, loanId, 'OUTSIDER-DISBURSEMENT', hash, '2026-01-11T00:00:00.000Z'), /CONSORTIUM_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.RecordRepayment(outsider, loanId, 'OUTSIDER-REPAYMENT', hash, '2026-01-11T00:00:00.000Z'), /CONSORTIUM_PERMISSION_REQUIRED/);
+  await assert.rejects(contract.SettleLoan(outsider, loanId, hash, '2026-01-11T00:00:00.000Z'), /CONSORTIUM_PERMISSION_REQUIRED/);
+  assert.equal(platform.stub.state.size, beforeOutsider);
+  assert.equal(JSON.parse(await contract.ReadLoan(outsider, loanId)).status, 'SETTLED');
+});
+
 test('submission evidence is deterministic and idempotent without storing PII', async () => {
   const contract = new LoanContract();
   const context = ctx();

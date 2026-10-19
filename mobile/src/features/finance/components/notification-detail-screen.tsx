@@ -44,7 +44,6 @@ export function NotificationDetailScreen() {
 
   useEffect(() => {
     if (!notification && params.id) {
-      setLoading(true);
       financeApi
         .notifications()
         .then((list) => {

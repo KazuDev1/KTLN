@@ -143,10 +143,10 @@ export function InvestorSettlementProposalScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(
-    async (isRefresh = false) => {
+    async (isRefresh = false, isInitial = false) => {
       if (!investmentId) return;
-      if (!isRefresh) setLoading(true);
-      setError(null);
+      if (!isRefresh && !isInitial) setLoading(true);
+      if (!isInitial) setError(null);
       try {
         const data = await financeApi.investorSettlementPreview(investmentId);
         setPreview(data);
@@ -161,7 +161,10 @@ export function InvestorSettlementProposalScreen() {
   );
 
   useEffect(() => {
-    void reload();
+    const timer = setTimeout(() => {
+      void reload();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [reload]);
 
   const handleAuthSubmit = async ({ pin: pinValue, otp: otpValue }: { pin: string; otp: string }) => {
@@ -859,8 +862,8 @@ export function InvestorSettlementListScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async (isRefresh = false) => {
-    if (!isRefresh) setLoading(true);
+  const load = useCallback(async (isRefresh = false, isInitial = false) => {
+    if (!isRefresh && !isInitial) setLoading(true);
     try {
       setItems(await financeApi.investorSettlementRequests());
     } catch (e) {
@@ -872,7 +875,10 @@ export function InvestorSettlementListScreen() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   return (
@@ -1131,9 +1137,9 @@ export function InvestorSettlementRequestScreen() {
   }, []);
   const busy = authState !== 'IDLE';
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isInitial = false) => {
     if (!id) return;
-    setLoading(true);
+    if (!isInitial) setLoading(true);
     try {
       setItem(await financeApi.investorSettlementRequest(id));
     } catch (e) {
@@ -1144,7 +1150,10 @@ export function InvestorSettlementRequestScreen() {
   }, [id]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const voteProgress = settlementVoteProgress(item?.voters ?? []);
@@ -1467,8 +1476,8 @@ export function BorrowerSettlementListScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async (isRefresh = false) => {
-    if (!isRefresh) setLoading(true);
+  const load = useCallback(async (isRefresh = false, isInitial = false) => {
+    if (!isRefresh && !isInitial) setLoading(true);
     try {
       setItems(await financeApi.borrowerInvestorSettlementRequests());
     } catch (e) {
@@ -1480,7 +1489,10 @@ export function BorrowerSettlementListScreen() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   return (
@@ -1662,9 +1674,9 @@ export function BorrowerSettlementDetailScreen() {
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#F1F5F9';
   const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0';
 
-  const load = useCallback(async (silent = false) => {
+  const load = useCallback(async (silent = false, isInitial = false) => {
     if (!id) return;
-    if (!silent) setLoading(true);
+    if (!silent && !isInitial) setLoading(true);
     try {
       setItem(await financeApi.borrowerInvestorSettlementRequest(id));
     } catch (e) {
@@ -1676,7 +1688,10 @@ export function BorrowerSettlementDetailScreen() {
   }, [id]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const onRefresh = useCallback(() => {

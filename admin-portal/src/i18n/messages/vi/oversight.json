@@ -153,6 +153,20 @@
     "title": "Vai trò & quyền hạn",
     "description": "Danh mục vai trò nhân viên kèm ma trận quyền được máy chủ kiểm soát.",
     "error": "Không tải được danh mục vai trò. Vui lòng thử lại.",
+    "notAllowed": "Chỉ quản trị viên mới có thể xem danh mục vai trò nhân viên.",
+    "baselineMismatch": "Danh mục API khác ma trận cố định ADMIN/EMPLOYEE. Hãy xem quyền thực tế bên dưới và xin phê duyệt trước khi thay đổi quyền nhân viên.",
+    "roleOnlyTitle": "Quyền bổ sung được kiểm tra bằng role guard",
+    "roleOnly": {
+      "ADMIN": "Vai trò này đáp ứng các endpoint kiểm tra trực tiếp ADMIN, bao gồm quản lý tài khoản nhân viên. Các luồng xét duyệt được bảo vệ bằng role vẫn giữ nguyên điều kiện trạng thái nghiệp vụ.",
+      "EMPLOYEE": "Bao gồm danh bạ khách hàng, xét duyệt eKYC, rà soát và quyết định hồ sơ vay, mở gọi vốn và xem giấy tờ hỗ trợ khoản vay. Các điều kiện trạng thái nghiệp vụ vẫn được áp dụng."
+    },
+    "permissionGroups": {
+      "staffManagement": "Danh mục người dùng và nhân sự",
+      "support": "Hỗ trợ",
+      "financialRead": "Dữ liệu tài chính",
+      "financialOperations": "Thao tác tài chính",
+      "systemConfiguration": "Cấu hình hệ thống"
+    },
     "p2pTitle": "Vai trò phía khách hàng",
     "p2pDescription": "Vai trò gán cho người dùng ứng dụng di động; không có quyền nhân viên.",
     "manageTitle": "Phân vai",

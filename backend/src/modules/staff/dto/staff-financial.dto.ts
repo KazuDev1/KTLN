@@ -68,7 +68,7 @@ export interface StaffChargeDto {
 
 export function mapStaffClient(client: FineractClient): StaffClientDto {
   return {
-    accountNo: maskAccountNumber(client.accountNo),
+    accountNo: client.accountNo ?? null,
     externalId: client.externalId,
     id: client.id,
     officeId: client.officeId,
@@ -107,7 +107,7 @@ export function mapStaffSavingsAccount(
   account: FineractSavingsAccount,
 ): StaffSavingsAccountDto {
   return {
-    accountNo: maskAccountNumber(account.accountNo),
+    accountNo: account.accountNo ?? null,
     availableBalance: account.availableBalance,
     clientId: account.clientId,
     currencyCode: account.currencyCode,

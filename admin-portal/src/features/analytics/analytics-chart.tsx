@@ -11,8 +11,7 @@ import {
 } from "recharts";
 import { SectionCard } from "@/components/cards/section-card";
 import type { Point } from "./analytics-api";
-import { formatDate } from "@/lib/business-format";
-import { money } from "./analytics-format";
+import { formatDate, formatMoney } from "@/lib/business-format";
 import { chartHasValues } from "./dashboard-model";
 const colors = ["#a78bfa", "#34d399", "#38bdf8"];
 export function AnalyticsChart({
@@ -69,7 +68,7 @@ export function AnalyticsChart({
                   contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 12, color: "var(--foreground)", fontSize: 12 }}
                   formatter={(value, _name, item) =>
                     monetary
-                      ? money(
+                      ? formatMoney(
                           String(item.payload.__exact[String(item.dataKey)]),
                         )
                       : String(value)
@@ -108,7 +107,7 @@ export function AnalyticsChart({
                       <td>{label === "date" ? formatDate(row[label]) : row[label]}</td>
                       {series.map((s) => (
                         <td key={s.key}>
-                          {monetary ? money(String(row[s.key])) : row[s.key]}
+                          {monetary ? formatMoney(String(row[s.key])) : row[s.key]}
                         </td>
                       ))}
                     </tr>

@@ -12,6 +12,7 @@
     "lint": "eslint",
     "architecture:check": "node scripts/check-financial-boundary.mjs",
     "test:terminology": "node --experimental-strip-types --test scripts/terminology.test.mjs",
+    "test:staff-rbac-baseline": "node --experimental-strip-types --test scripts/staff-rbac-baseline.test.mjs",
     "test:admin-remediation": "node --experimental-strip-types --test scripts/business-format.test.mjs scripts/bounded-poll.test.mjs scripts/latest-request.test.mjs scripts/terminology.test.mjs scripts/investor-exit.test.mjs scripts/early-settlement.test.mjs",
     "test:workspace": "node --experimental-strip-types --test scripts/workspace.test.mjs"
   },

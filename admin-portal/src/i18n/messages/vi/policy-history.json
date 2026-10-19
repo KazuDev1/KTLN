@@ -1,0 +1,158 @@
+{
+  "eyebrow": "Cấu hình hệ thống",
+  "title": "Lịch sử chính sách",
+  "description": "Tra cứu các phiên bản chính sách và cấu hình đã lưu.",
+  "readOnly": "Chỉ đọc",
+  "refresh": "Làm mới",
+  "dataAsOf": "Thời điểm dữ liệu:",
+  "noPermission": {
+    "title": "Không có quyền truy cập",
+    "description": "Tài khoản của bạn chưa được cấp quyền quản lý cấu hình hệ thống (SYSTEM_CONFIG_MANAGE)."
+  },
+  "loadError": "Không thể tải dữ liệu lịch sử chính sách. Vui lòng thử lại sau.",
+  "retry": "Thử lại",
+  "tabs": {
+    "overdue": "Chính sách xử lý khoản vay quá hạn",
+    "overdueCount": "{count} phiên bản",
+    "snapshots": "Chính sách lưu theo khoản vay",
+    "snapshotsCount": "{count} mẫu ghi nhận"
+  },
+  "search": {
+    "placeholder": "Tìm theo tên, mã hoặc lần sửa đổi...",
+    "versionList": "Danh sách phiên bản ({filtered}/{total})",
+    "newestOnTop": "Mới nhất ở trên",
+    "noMatch": "Không tìm thấy phiên bản phù hợp."
+  },
+  "card": {
+    "revision": "Lần sửa đổi {revision}",
+    "enabled": "Đang bật",
+    "disabled": "Đã tắt",
+    "technicalCode": "Mã: {code}",
+    "legalPolicy": "Quy định: {legal}"
+  },
+  "detail": {
+    "auditRecordSubtitle": "Bản ghi cấu hình tại thời điểm lưu phục vụ kiểm toán",
+    "overdueStatus": {
+      "enabled": "Xử lý quá hạn: Đang bật",
+      "disabled": "Xử lý quá hạn: Đang tắt"
+    },
+    "penaltyStatus": {
+      "enabled": "Phí phạt: Đang bật",
+      "disabled": "Phí phạt: Đang tắt"
+    },
+    "fields": {
+      "technicalCode": "Mã kỹ thuật",
+      "savedAt": "Thời điểm lưu bản ghi",
+      "legalPolicy": "Phiên bản quy định",
+      "createdBy": "Người tạo lập",
+      "systemCreator": "Hệ thống",
+      "referenceCode": "Mã tham chiếu: {code}"
+    },
+    "noSelectedTitle": "Chưa chọn phiên bản",
+    "noSelectedDescription": "Vui lòng chọn một phiên bản từ danh sách bên trái để xem chi tiết."
+  },
+  "parameters": {
+    "title": "Cấu hình tính phí phạt và phí chậm trả",
+    "multiplier": {
+      "label": "Hệ số phí phạt trên gốc quá hạn",
+      "multiplierValue": "{val} lần",
+      "note": "(Tương đương {pct}% lãi trong hạn)"
+    },
+    "lateInterestRate": {
+      "label": "Tỷ lệ phí chậm trả trên phần lãi",
+      "rateValue": "{val}%/năm",
+      "note": "Áp dụng trên phần tiền lãi đến hạn chưa trả"
+    },
+    "penaltyBase": {
+      "label": "Cơ sở tính phí phạt",
+      "installmentRemaining": "Dư nợ gốc còn lại của kỳ quá hạn",
+      "loanOutstanding": "Dư nợ gốc thực tế toàn bộ khoản vay",
+      "technicalCode": "Mã kỹ thuật: {code}"
+    },
+    "gracePeriod": {
+      "label": "Thời gian ân hạn",
+      "days": "{count} ngày",
+      "note": "Miễn phí phạt trong thời gian ân hạn"
+    },
+    "penaltyStart": {
+      "label": "Ngày bắt đầu tính phí phạt",
+      "afterDays": "Sau {count} ngày",
+      "note": "Ngày đầu tiên tính phạt sau thời gian ân hạn"
+    },
+    "defaultThreshold": {
+      "label": "Ngưỡng chuyển nợ xấu nội bộ",
+      "afterDays": "Sau {count} ngày",
+      "note": "Phân loại nợ xấu theo chính sách nội bộ của hệ thống"
+    },
+    "capPercent": {
+      "label": "Trần phí phạt theo tỷ lệ",
+      "value": "{val}% gốc ban đầu",
+      "unlimited": "Không giới hạn"
+    },
+    "capAmount": {
+      "label": "Trần phí phạt bằng số tiền",
+      "unlimited": "Không giới hạn số tiền"
+    },
+    "defaultRules": {
+      "label": "Quy tắc khi chuyển nợ xấu",
+      "stopNormalInterest": "Dừng tính lãi trong hạn:",
+      "stopPenalty": "Dừng phát sinh phí phạt mới:",
+      "yes": "Có",
+      "no": "Không"
+    }
+  },
+  "tiers": {
+    "title": "Phân tầng các mức xử lý quá hạn ({count} mức)",
+    "columns": {
+      "tier": "Mức xử lý",
+      "daysRange": "Khoảng ngày quá hạn",
+      "status": "Trạng thái phân loại",
+      "creditScore": "Trừ điểm tín dụng",
+      "allowLoan": "Tạo khoản vay mới"
+    },
+    "tierLabel": "Mức {num}",
+    "daysRangeFrom": "Từ {min} ngày trở lên (≥ {min} ngày)",
+    "daysRangeBetween": "{min} – {max} ngày",
+    "daysRangeExact": "{min} ngày",
+    "scorePenalty": "{score} điểm",
+    "allowed": "Được phép",
+    "blocked": "Bị chặn",
+    "statuses": {
+      "OVERDUE": "Quá hạn",
+      "DELINQUENT": "Chậm trả cần theo dõi",
+      "SERIOUS_DELINQUENT": "Quá hạn nghiêm trọng",
+      "CRITICAL": "Quá hạn rất nghiêm trọng",
+      "DEFAULTED": "Nợ xấu theo chính sách"
+    }
+  },
+  "extraConfig": {
+    "title": "Thông số cấu hình bổ sung khác ({count})"
+  },
+  "snapshots": {
+    "title": "Lịch sử phiên bản chính sách ghi nhận theo khoản vay",
+    "description": "Dữ liệu ghi nhận thực tế từ các khoản vay trong hệ thống; không đại diện cho ngày hiệu lực chính thức.",
+    "columns": {
+      "index": "STT",
+      "overdueRule": "Quy tắc quá hạn",
+      "platformFee": "Chính sách phí nền tảng",
+      "loanRisk": "Chính sách rủi ro",
+      "disbursement": "Chính sách giải ngân",
+      "loanCount": "Số khoản vay",
+      "firstObserved": "Lần đầu ghi nhận",
+      "lastObserved": "Gần nhất ghi nhận"
+    },
+    "empty": "Chưa có dữ liệu lịch sử chính sách được ghi nhận theo khoản vay."
+  },
+  "audit": {
+    "title": "Lưu ý kiểm toán hệ thống"
+  },
+  "naming": {
+    "overdueVersion": "Phiên bản quá hạn {num}",
+    "overdueDefault": "Phiên bản quá hạn mặc định",
+    "lendingSimulation": "Mô phỏng cho vay (v{num})",
+    "lendingSimulationBase": "Mô phỏng cho vay",
+    "platformFee": "Phí sàn v{num}",
+    "loanRisk": "Chấm điểm rủi ro v{num}",
+    "disbursement": "Giải ngân v{num}"
+  }
+}
