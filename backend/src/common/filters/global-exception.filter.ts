@@ -9,7 +9,7 @@ import {
 import { Request, Response } from 'express';
 import { Error as MongooseError, mongo } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
-import { ErrorCatalog, ErrorCode } from '@common/constants/error-code.constant';
+import { ErrorCatalog } from '@common/constants/error-code.constant';
 
 interface ErrorResponseBody {
   error?: string;
@@ -26,6 +26,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const context = host.switchToHttp();
     const response = context.getResponse<Response>();
     const request = context.getRequest<Request>();
+    const requestUrl = this.safeRequestUrl(request.url);
 
     const mongoStatus = this.mongoStatus(exception);
     const isAppException = exception instanceof AppException;
@@ -47,12 +48,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       const message =
         exception instanceof Error ? exception.message : 'Unknown exception';
       this.logger.error(
-        `[${request.method} ${request.url}] ${message}`,
+        `[${request.method} ${requestUrl}] ${message}`,
         exception instanceof Error ? exception.stack : undefined,
       );
     } else {
       this.logger.warn(
-        `[${request.method} ${request.url}] HTTP ${status}: ${JSON.stringify(body?.message ?? body ?? exceptionResponse)}`,
+        `[${request.method} ${requestUrl}] HTTP ${status}: ${JSON.stringify(body?.message ?? body ?? exceptionResponse)}`,
       );
     }
 
@@ -82,8 +83,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         statusCode: status,
       },
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: requestUrl,
     });
+  }
+
+  private safeRequestUrl(url: string): string {
+    const path = url.split('?')[0];
+    // OAuth codes and state must not enter logs or error-response URLs.
+    return /\/integrations\/smart-ca\/oauth(?:\/|$)/.test(path) ? path : url;
   }
 
   private httpStatusCode(status: number): string {
