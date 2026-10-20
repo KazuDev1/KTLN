@@ -2699,7 +2699,7 @@ export class LoanService {
       // Only fail closed when an active/overdue loan exists but its servicing
       // snapshot is missing.
       const currentDebtCount = await this.loans
-        .countDocuments({ borrowerId, status: { $in: ['ACTIVE', 'OVERDUE'] } })
+        .countDocuments({ borrowerId, status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] } })
         .exec();
       if (Number(currentDebtCount) > 0) reasons.push('RISK_DATA_UNAVAILABLE');
     } else {
@@ -3484,7 +3484,7 @@ export class LoanService {
     const query = model.countDocuments({
       borrowerId,
       repaymentStatus: 'DEFAULTED',
-      status: { $in: ['ACTIVE', 'OVERDUE'] },
+      status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
     });
     const result = typeof query?.exec === 'function' ? await query.exec() : await query;
     return Number.isFinite(Number(result)) ? Number(result) : 0;
@@ -4797,6 +4797,7 @@ export class LoanService {
     }
     if (
       loan.status !== 'ACTIVE' &&
+      loan.status !== 'RESCHEDULED' &&
       loan.status !== 'OVERDUE' &&
       loan.status !== 'REPAID' &&
       loan.status !== 'SETTLED'
@@ -4968,8 +4969,8 @@ export class LoanService {
    */
   private normalizeOfficialRepaymentSchedule(loan: any, coreLoan: any) {
     const rawPeriods = (coreLoan.repaymentSchedule?.periods ?? [])
-      .filter((period: any) => Number(period.period) > 0)
-      .sort((a: any, b: any) => Number(a.period) - Number(b.period));
+      .filter((period: any) => Number(period.period ?? period.installmentNumber) > 0)
+      .sort((a: any, b: any) => Number(a.period ?? a.installmentNumber) - Number(b.period ?? b.installmentNumber));
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -4981,6 +4982,10 @@ export class LoanService {
       return Math.round(parsed);
     };
     const date = (value: unknown): string | null => {
+      if (typeof value === 'string') {
+        const parsed = new Date(value);
+        return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+      }
       if (!Array.isArray(value) || value.length < 3) return null;
       const [year, month, day] = value.map(Number);
       if (![year, month, day].every(Number.isInteger)) return null;
@@ -5000,16 +5005,16 @@ export class LoanService {
     let remainingPenalties = 0;
     let remainingTotal = 0;
     const installments = rawPeriods.map((period: any) => {
-      const principalDue = money(period.principalDue);
-      const interestDue = money(period.interestDue);
-      const feesDue = money(period.feeChargesDue);
-      const penaltyDue = money(period.penaltyChargesDue);
+      const principalDue = money(period.principalDue ?? period.principal);
+      const interestDue = money(period.interestDue ?? period.interest);
+      const feesDue = money(period.feeChargesDue ?? period.fees);
+      const penaltyDue = money(period.penaltyChargesDue ?? period.penalties);
       const principalPaid = Math.min(principalDue, money(period.principalPaid));
       const interestPaid = Math.min(interestDue, money(period.interestPaid));
       const feesPaid = Math.min(feesDue, money(period.feeChargesPaid));
       const penaltyPaid = Math.min(penaltyDue, money(period.penaltyChargesPaid));
       const componentTotal = principalDue + interestDue + feesDue + penaltyDue;
-      const reportedTotal = money(period.totalDueForPeriod);
+      const reportedTotal = money(period.totalDueForPeriod ?? period.total);
       // Prefer the provider's period total when it contains a charge that is
       // not represented by a component field, while never undercharging the
       // sum of the known obligations.
@@ -5031,7 +5036,7 @@ export class LoanService {
       remainingTotal += periodRemaining;
 
       return {
-        installmentNumber: Number(period.period),
+        installmentNumber: Number(period.period ?? period.installmentNumber),
         dueDate,
         principal: principalDue,
         interest: interestDue,
@@ -5174,7 +5179,7 @@ export class LoanService {
     if (loan.repaymentStatus === 'DEFAULTED' || loan.defaultedAt) {
       throw new AppException(ErrorCode.EARLY_SETTLEMENT_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
     }
-    if (!['ACTIVE', 'OVERDUE'].includes(loan.status)) {
+    if (!['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status)) {
       throw new AppException(ErrorCode.PAYOFF_NOT_AVAILABLE);
     }
     if (!loan.fineractLoanId) {
@@ -5460,6 +5465,8 @@ export class LoanService {
   ) {
     const loan = await this.loans.findOne({ id: loanId }).exec();
     if (!loan || !loan.fineractLoanId) return null;
+    const hasBeenRescheduled =
+      loan.status === 'RESCHEDULED' || Number(loan.rescheduleCount ?? 0) > 0;
 
     let coreLoan: any;
     try {
@@ -5484,7 +5491,7 @@ export class LoanService {
     } else if (coreLoan.status?.code === 'loanStatusType.overdue') {
       loan.status = 'OVERDUE';
     } else if (coreLoan.status?.code === 'loanStatusType.active') {
-      loan.status = 'ACTIVE';
+      loan.status = hasBeenRescheduled ? 'RESCHEDULED' : 'ACTIVE';
     }
 
     if (this.overdueServicing && !loan.overduePolicySnapshot) {
@@ -5560,7 +5567,10 @@ export class LoanService {
       loan.overdueType = overdue.overdueType ?? null;
       loan.overdueDays = overdue.overdueDays;
       loan.overdueTierId = overdue.overdueTier?.id ?? null;
-      if (overdue.repaymentStatus && loan.status === 'ACTIVE') {
+      if (
+        overdue.repaymentStatus &&
+        (loan.status === 'ACTIVE' || loan.status === 'RESCHEDULED')
+      ) {
         loan.status = 'OVERDUE';
       }
       if (overdue.repaymentStatus === 'DEFAULTED') {
@@ -5576,10 +5586,10 @@ export class LoanService {
       }
       await loan.save();
     }
-    if (loan.status === 'ACTIVE') {
+    if (loan.status === 'ACTIVE' || loan.status === 'RESCHEDULED') {
       await this.activateLoanInvestments(loan.id);
     }
-    if (['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status)) {
+    if (['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status)) {
       await this.borrowingCapacity?.releaseApplication(String(loan.id));
     }
 
@@ -5594,7 +5604,7 @@ export class LoanService {
     const cursor = this.loans
       .find({
         fineractLoanId: { $type: 'string' },
-        status: { $in: ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'] },
+        status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'] },
       })
       .select('id borrowerId')
       .sort({ _id: 1 })
@@ -5649,7 +5659,7 @@ export class LoanService {
     const activeLoans = await this.loans
       .find({
         borrowerId,
-        status: { $in: ['ACTIVE', 'OVERDUE'] },
+        status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
       })
       .exec();
 
@@ -5739,7 +5749,7 @@ export class LoanService {
         repaymentMode,
       );
     }
-    if (!payment && loan.status !== 'ACTIVE' && loan.status !== 'OVERDUE') {
+    if (!payment && !['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status)) {
       throw new AppException(ErrorCode.LOAN_NOT_ACTIVE);
     }
     if (!loan.fineractLoanId) {
@@ -5976,7 +5986,7 @@ export class LoanService {
         // if the subsequent read-after-write sync is temporarily unavailable.
         await this.loans
           .updateOne(
-            { id: loan.id, status: { $in: ['ACTIVE', 'OVERDUE'] } },
+            { id: loan.id, status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] } },
             { $set: { status: 'REPAID', outstandingPrincipal: toDecimal128(0) } },
           )
           .exec();
@@ -6009,7 +6019,7 @@ export class LoanService {
           if (repaymentMode === 'FULL_PAYOFF') {
             await this.loans
               .updateOne(
-                { id: loan.id, status: { $in: ['ACTIVE', 'OVERDUE'] } },
+                { id: loan.id, status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] } },
                 { $set: { status: 'REPAID', outstandingPrincipal: toDecimal128(0) } },
               )
               .exec();

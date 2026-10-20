@@ -15,9 +15,9 @@ function baseEnvironment() {
 }
 
 describe('environment validation', () => {
-  it('defaults SmartCA sandbox networking to disabled', () => {
+  it('defaults SmartCA to the mock provider', () => {
     const result = validateEnv({ ...baseEnvironment(), SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64') });
-    expect(result.SMART_CA_ENABLED).toBe('false');
+    expect(result.SMART_CA_PROVIDER).toBe('mock');
   });
 
   it('allows the documented token placeholder while Blockchain integration is disabled', () => {
@@ -30,9 +30,14 @@ describe('environment validation', () => {
     expect(result.BLOCKCHAIN_GATEWAY_AUTH_TOKEN).toBe('REPLACE_ME');
   });
 
-  it('requires a real provider for explicit SmartCA sandbox opt-in', () => {
-    expect(() => validateEnv({ ...baseEnvironment(), SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'), SMART_CA_ENABLED: 'true' }))
-      .toThrow('SMART_CA_ENABLED=true requires SMART_CA_PROVIDER=vnpt');
+  it('rejects an unsupported SmartCA provider', () => {
+    expect(() =>
+      validateEnv({
+        ...baseEnvironment(),
+        SMART_CA_PROVIDER: 'unsupported',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }),
+    ).toThrow('SMART_CA_PROVIDER must be either "mock" or "vnpt"');
   });
 
   it('requires a real AES-256 key for Smart OTP', () => {
@@ -102,6 +107,7 @@ describe('environment validation', () => {
       FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID: '100',
       FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID: '101',
       FINERACT_PLATFORM_FEE_CHARGE_ID: '1',
+      FINERACT_LOAN_RESCHEDULE_REASON_ID: '100',
       SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     };
 

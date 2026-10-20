@@ -20,10 +20,11 @@ import {
   UserRound,
   X,
 } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -44,6 +45,8 @@ import {
   apiErrorMessage,
   financeApi,
   type ApiLoanApplicationContract,
+  type ApiSmartCaConnection,
+  type ApiSmartCaCredential,
   type ApiSmartCaSigningTransaction,
   type LoanApplicationSignatureMethod,
   useFinanceResource,
@@ -57,6 +60,31 @@ import { useI18n } from '@/i18n/i18n-provider';
 
 function fillTemplate(template: string, value: string | number) {
   return template.replace('{{version}}', String(value)).replace('{{date}}', String(value));
+}
+
+const SMART_CA_TERMINAL_STATUSES = new Set<ApiSmartCaSigningTransaction['status']>([
+  'SIGNED',
+  'FAILED',
+  'CANCELLED',
+  'EXPIRED',
+]);
+
+function smartCaTransactionIdentifier(transaction: ApiSmartCaSigningTransaction): string | undefined {
+  const legacyId = (transaction as ApiSmartCaSigningTransaction & { id?: unknown }).id;
+  return [
+    transaction.transactionId,
+    legacyId,
+    transaction.refTranId,
+    transaction.providerTransactionId,
+  ].find(
+    (value): value is string => typeof value === 'string' && value.length > 0,
+  );
+}
+
+function smartCaTransactionReference(transaction: ApiSmartCaSigningTransaction): string | undefined {
+  return [transaction.refTranId, transaction.providerTransactionId, smartCaTransactionIdentifier(transaction)].find(
+    (value): value is string => typeof value === 'string' && value.length > 0,
+  );
 }
 
 export function LoanApplicationReviewScreen() {
@@ -80,10 +108,14 @@ export function LoanApplicationReviewScreen() {
   const [signatureMethod, setSignatureMethod] = useState<LoanApplicationSignatureMethod>('HANDWRITTEN');
   const [signModalVisible, setSignModalVisible] = useState(false);
   const [smartCaTransaction, setSmartCaTransaction] = useState<ApiSmartCaSigningTransaction>();
-  const [smartCaCitizenId, setSmartCaCitizenId] = useState('');
-  const [smartCaReadiness, setSmartCaReadiness] = useState<string>();
+  const [smartCaConnection, setSmartCaConnection] = useState<ApiSmartCaConnection>();
+  const [smartCaCredentials, setSmartCaCredentials] = useState<ApiSmartCaCredential[]>([]);
+  const [selectedCredentialId, setSelectedCredentialId] = useState<string>();
+  // const [smartCaCitizenId, setSmartCaCitizenId] = useState('');
+  // const [smartCaReadiness, setSmartCaReadiness] = useState<string>();
   const signaturePadRef = useRef<LoanSignaturePadHandle>(null);
   const actionLockRef = useRef(false);
+  const smartCaPollLockRef = useRef(false);
 
   const resource = useFinanceResource(
     useCallback(() => {
@@ -101,6 +133,15 @@ export function LoanApplicationReviewScreen() {
   const review = resource.data;
   const contract = signedContract ?? review?.contract;
   const isSigned = contract?.status === 'ACTIVE';
+
+  const handleSignatureCommitted = useCallback(async () => {
+    if (!review) return;
+    Alert.alert(
+      t('finance.loanApplicationReview.submittedTitle'),
+      t('finance.loanApplicationReview.submittedMessage'),
+      [{ onPress: () => router.replace('/(app)/(tabs)/loans'), text: t('finance.loanApplicationReview.done') }],
+    );
+  }, [review, router, t]);
 
   const formatDateTime = (value: string | null | undefined) => {
     if (!value) return '';
@@ -121,7 +162,7 @@ export function LoanApplicationReviewScreen() {
     });
   };
 
-  const sign = async (input: {
+  const sign = useCallback(async (input: {
     signatureMethod: LoanApplicationSignatureMethod;
     transactionId?: string;
     providerTransactionId?: string;
@@ -146,16 +187,107 @@ export function LoanApplicationReviewScreen() {
       actionLockRef.current = false;
       setActionInProgress(false);
     }
-  };
+  }, [consentAccepted, contract, handleSignatureCommitted, loanId]);
 
-  const initializeSmartCa = async () => {
+  const loadSmartCaConnection = useCallback(async () => {
+    const connection = await financeApi.smartCaConnection();
+    setSmartCaConnection(connection);
+    return connection;
+  }, []);
+
+  const completeSmartCaSignature = useCallback(async (transaction: ApiSmartCaSigningTransaction) => {
+    if (transaction.status !== 'SIGNED') return;
+    const transactionId = smartCaTransactionIdentifier(transaction);
+    if (!transactionId) {
+      setActionError(t('finance.loanApplicationReview.smartCaInvalidResponse'));
+      return;
+    }
+    await sign({
+      providerTransactionId: transaction.providerTransactionId ?? undefined,
+      signatureMethod: 'SMART_CA',
+      transactionId,
+    });
+  }, [sign, t]);
+
+  const refreshSmartCaTransaction = useCallback(async () => {
+    if (!loanId || !smartCaTransaction || smartCaPollLockRef.current || actionLockRef.current) return;
+    const transactionId = smartCaTransactionIdentifier(smartCaTransaction);
+    if (!transactionId) {
+      setActionError(t('finance.loanApplicationReview.smartCaInvalidResponse'));
+      return;
+    }
+    smartCaPollLockRef.current = true;
+    try {
+      const refreshed = await financeApi.getSmartCaSigningTransaction(loanId, transactionId);
+      setSmartCaTransaction(refreshed);
+      if (refreshed.status === 'SIGNED') await completeSmartCaSignature(refreshed);
+    } catch (reason) {
+      setActionError(apiErrorMessage(reason));
+      void loadSmartCaConnection().catch(() => undefined);
+    } finally {
+      smartCaPollLockRef.current = false;
+    }
+  }, [completeSmartCaSignature, loadSmartCaConnection, loanId, smartCaTransaction, t]);
+
+  const initializeSmartCa = async (credentialId?: string) => {
     if (!loanId || !contract || actionLockRef.current) return;
+    let signedTransaction: ApiSmartCaSigningTransaction | undefined;
     actionLockRef.current = true;
     setActionInProgress(true);
     setActionError(undefined);
     try {
-      const transaction = await financeApi.createSmartCaSigningTransaction(loanId, contract.id);
+      const connection = await loadSmartCaConnection();
+      if (!connection.connected || connection.status !== 'ACTIVE') return;
+      const current = await financeApi.getCurrentSmartCaSigningTransaction(loanId);
+      if (current) {
+        setSmartCaTransaction(current);
+        if (current.status === 'SIGNED') signedTransaction = current;
+        return;
+      }
+      const credentials = await financeApi.smartCaCredentials();
+      setSmartCaCredentials(credentials);
+      const resolvedCredentialId = credentialId ?? selectedCredentialId ?? connection.defaultCredentialId ?? undefined;
+      if (!resolvedCredentialId && credentials.length !== 1) return;
+      const selected = resolvedCredentialId ?? credentials[0]?.credentialId;
+      setSelectedCredentialId(selected);
+      const transaction = await financeApi.createSmartCaSigningTransaction(loanId, contract.id, selected);
       setSmartCaTransaction(transaction);
+    } catch (reason) {
+      setActionError(apiErrorMessage(reason));
+    } finally {
+      actionLockRef.current = false;
+      setActionInProgress(false);
+      if (signedTransaction) void completeSmartCaSignature(signedTransaction);
+    }
+  };
+
+  const linkSmartCa = async () => {
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
+    setActionInProgress(true);
+    setActionError(undefined);
+    try {
+      const authorization = await financeApi.startSmartCaAuthorization();
+      await WebBrowser.openBrowserAsync(authorization.authorizationUrl);
+
+      // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
+      let connection = await loadSmartCaConnection();
+      if (!connection.connected) {
+        for (let i = 0; i < 4; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          connection = await loadSmartCaConnection();
+          if (connection.connected) break;
+        }
+      }
+
+      if (!connection.connected) {
+        setActionError(t('finance.loanApplicationReview.smartCaLinkIncomplete'));
+        return;
+      }
+      setActionError(undefined);
+      actionLockRef.current = false;
+      setActionInProgress(false);
+      await initializeSmartCa();
     } catch (reason) {
       setActionError(apiErrorMessage(reason));
     } finally {
@@ -164,15 +296,62 @@ export function LoanApplicationReviewScreen() {
     }
   };
 
+  const retrySmartCa = () => {
+    setSmartCaTransaction(undefined);
+    setActionError(undefined);
+    void initializeSmartCa(selectedCredentialId);
+  };
+
   const handleSelectMethod = (method: LoanApplicationSignatureMethod) => {
     setSignatureMethod(method);
     setActionError(undefined);
     if (method === 'HANDWRITTEN') {
       signaturePadRef.current?.clear();
-    } else if (method === 'SMART_CA' && !smartCaTransaction) {
-      void initializeSmartCa();
     }
   };
+
+  useEffect(() => {
+    if (!signModalVisible || signatureMethod !== 'SMART_CA') return;
+
+    if (smartCaTransaction && !SMART_CA_TERMINAL_STATUSES.has(smartCaTransaction.status)) {
+      const interval = setInterval(() => {
+        if (AppState.currentState === 'active') void refreshSmartCaTransaction();
+      }, 5_000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refreshSmartCaTransaction();
+      });
+      return () => {
+        clearInterval(interval);
+        subscription.remove();
+      };
+    }
+
+    if (!smartCaTransaction) {
+      const subscription = AppState.addEventListener('change', async (state) => {
+        if (state === 'active' && !actionLockRef.current) {
+          try {
+            const conn = await loadSmartCaConnection();
+            if (conn.connected && conn.status === 'ACTIVE') {
+              setActionError(undefined);
+              void initializeSmartCa();
+            }
+          } catch {
+            // ignore background error
+          }
+        }
+      });
+      return () => {
+        subscription.remove();
+      };
+    }
+  }, [
+    initializeSmartCa,
+    loadSmartCaConnection,
+    refreshSmartCaTransaction,
+    signModalVisible,
+    signatureMethod,
+    smartCaTransaction,
+  ]);
 
   const beginSelectedSignature = () => {
     if (!review || !contract || !consentAccepted) return;
@@ -204,13 +383,16 @@ export function LoanApplicationReviewScreen() {
 
   const confirmSmartCaSignature = async () => {
     if (!loanId || !smartCaTransaction || actionLockRef.current) return;
+    const transactionId = smartCaTransactionIdentifier(smartCaTransaction);
+    if (!transactionId) {
+      setActionError(t('finance.loanApplicationReview.smartCaInvalidResponse'));
+      return;
+    }
     actionLockRef.current = true;
     setActionError(undefined);
     setActionInProgress(true);
     try {
-      const confirmed = smartCaTransaction.provider === 'VNPT_SMART_CA_MOCK'
-        ? await financeApi.confirmSmartCaSigningTransaction(loanId, smartCaTransaction.transactionId)
-        : await financeApi.getSmartCaSigningTransaction(loanId, smartCaTransaction.transactionId);
+      const confirmed = await financeApi.confirmSmartCaSigningTransaction(loanId, transactionId);
       setSmartCaTransaction(confirmed);
       if (confirmed.status !== 'SIGNED') {
         setActionError(`VNPT SmartCA: ${confirmed.status}. Hãy xác nhận trên ứng dụng SmartCA Demo rồi kiểm tra lại.`);
@@ -228,33 +410,24 @@ export function LoanApplicationReviewScreen() {
     }
   };
 
-  const checkSmartCaCertificate = async () => {
-    if (!loanId || actionLockRef.current) return;
-    actionLockRef.current = true;
-    setActionInProgress(true);
-    setActionError(undefined);
-    try {
-      const result = await financeApi.checkSmartCaCertificate(loanId, smartCaCitizenId.trim());
-      setSmartCaCitizenId('');
-      setSmartCaReadiness(result.available
-        ? `Đã tìm thấy chứng thư. Chưa thể hoàn tất ký PDF: ${result.blocker}.`
-        : 'Chưa có chứng thư SmartCA. Hãy kích hoạt tài khoản và chứng thư trên SmartCA Demo.');
-    } catch (reason) {
-      setActionError(apiErrorMessage(reason));
-    } finally {
-      actionLockRef.current = false;
-      setActionInProgress(false);
-    }
-  };
-
-  const handleSignatureCommitted = async () => {
-    if (!review) return;
-    Alert.alert(
-      t('finance.loanApplicationReview.submittedTitle'),
-      t('finance.loanApplicationReview.submittedMessage'),
-      [{ onPress: () => router.replace('/(app)/(tabs)/loans'), text: t('finance.loanApplicationReview.done') }],
-    );
-  };
+  // const checkSmartCaCertificate = async () => {
+  //   if (!loanId || actionLockRef.current) return;
+  //   actionLockRef.current = true;
+  //   setActionInProgress(true);
+  //   setActionError(undefined);
+  //   try {
+  //     const result = await financeApi.checkSmartCaCertificate(loanId, smartCaCitizenId.trim());
+  //     setSmartCaCitizenId('');
+  //     setSmartCaReadiness(result.available
+  //       ? `Đã tìm thấy chứng thư. Chưa thể hoàn tất ký PDF: ${result.blocker}.`
+  //       : 'Chưa có chứng thư SmartCA. Hãy kích hoạt tài khoản và chứng thư trên SmartCA Demo.');
+  //   } catch (reason) {
+  //     setActionError(apiErrorMessage(reason));
+  //   } finally {
+  //     actionLockRef.current = false;
+  //     setActionInProgress(false);
+  //   }
+  // };
 
   if (resource.loading) {
     return (
@@ -1144,34 +1317,55 @@ export function LoanApplicationReviewScreen() {
                   <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                     <ShieldCheck color={theme.primary} size={16} />
                     <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>
-                      {t('finance.loanApplicationReview.smartCaPending')}
+                      {smartCaTransaction?.status === 'SIGNED'
+                        ? t('finance.loanApplicationReview.smartCaSigned')
+                        : smartCaTransaction?.status === 'CANCELLED'
+                          ? t('finance.loanApplicationReview.smartCaCancelled')
+                          : smartCaTransaction?.status === 'EXPIRED'
+                            ? t('finance.loanApplicationReview.smartCaExpired')
+                            : smartCaTransaction?.status === 'FAILED'
+                              ? t('finance.loanApplicationReview.smartCaFailed')
+                              : t('finance.loanApplicationReview.smartCaPending')}
                     </AppText>
                   </View>
                   <AppText color="mutedForeground" style={{ fontSize: 10.5 }}>
-                    {smartCaTransaction?.providerTransactionId
-                      ? `${t('finance.loanApplicationReview.smartCaTransaction')}: ${smartCaTransaction.providerTransactionId.slice(0, 24)}…`
-                      : 'Đang chuẩn bị phiên ký số SmartCA…'}
+                    {smartCaTransaction
+                      ? `${t('finance.loanApplicationReview.smartCaTransaction')}: ${smartCaTransactionReference(smartCaTransaction)?.slice(0, 18) ?? t('finance.loanApplicationReview.smartCaReferenceUnavailable')}…`
+                      : smartCaConnection?.connected
+                        ? t('finance.loanApplicationReview.smartCaPreparing')
+                        : t('finance.loanApplicationReview.smartCaLinkRequired')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
-                    {smartCaTransaction?.provider === 'VNPT_SMART_CA_MOCK'
-                      ? 'Môi trường mô phỏng phát triển; không có chữ ký số VNPT thật.'
-                      : 'VNPT SmartCA Sandbox. Cần kích hoạt chứng thư trên SmartCA Demo. Việc kiểm tra chứng thư chưa xác nhận hợp đồng đã ký.'}
-                  </AppText>
-                  <TextInput
-                    accessibilityLabel="CCCD đã xác minh eKYC"
-                    autoComplete="off"
-                    keyboardType="number-pad"
-                    maxLength={12}
-                    placeholder="CCCD đã xác minh eKYC"
-                    placeholderTextColor={theme.mutedForeground}
-                    value={smartCaCitizenId}
-                    onChangeText={setSmartCaCitizenId}
-                    style={{ color: theme.foreground, borderColor: theme.border, borderWidth: 1, borderRadius: 8, padding: 10 }}
-                  />
-                  <TouchableOpacity disabled={actionInProgress || !/^[0-9]{9,12}$/.test(smartCaCitizenId)} onPress={() => void checkSmartCaCertificate()}>
-                    <AppText style={{ color: theme.primary }}>Kiểm tra chứng thư VNPT SmartCA</AppText>
-                  </TouchableOpacity>
-                  {smartCaReadiness ? <AppText color="mutedForeground">{smartCaReadiness}</AppText> : null}
+                  {smartCaTransaction?.expiresAt ? (
+                    <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                      {t('finance.loanApplicationReview.smartCaExpiresAt')}: {formatDateTime(smartCaTransaction.expiresAt)}
+                    </AppText>
+                  ) : null}
+                  {smartCaTransaction?.guidance ? (
+                    <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                      {smartCaTransaction.guidance}
+                    </AppText>
+                  ) : null}
+                  {!smartCaTransaction && smartCaConnection?.connected && smartCaCredentials.length > 1 ? (
+                    <View style={{ gap: 6 }}>
+                      <AppText style={{ fontSize: 10.5, fontWeight: '700' }}>
+                        {t('finance.loanApplicationReview.smartCaSelectCredential')}
+                      </AppText>
+                      {smartCaCredentials.map((credential) => (
+                        <TouchableOpacity
+                          key={credential.credentialId}
+                          onPress={() => {
+                            setSelectedCredentialId(credential.credentialId);
+                            void initializeSmartCa(credential.credentialId);
+                          }}
+                          style={[styles.clearBtn, { borderColor: theme.border }]}
+                        >
+                          <AppText numberOfLines={2} style={{ fontSize: 10.5 }}>
+                            {credential.certificate.subject ?? credential.credentialId.slice(0, 16)}
+                          </AppText>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
               )}
 
@@ -1237,8 +1431,19 @@ export function LoanApplicationReviewScreen() {
                 onPress={() => {
                   if (signatureMethod === 'HANDWRITTEN') {
                     void confirmHandwrittenSignature();
-                  } else {
+                  } else if (!smartCaConnection?.connected) {
+                    void linkSmartCa();
+                  } else if (smartCaTransaction?.provider === 'VNPT_SMART_CA_MOCK') {
                     void confirmSmartCaSignature();
+                  } else if (
+                    smartCaTransaction &&
+                    ['CANCELLED', 'EXPIRED', 'FAILED'].includes(smartCaTransaction.status)
+                  ) {
+                    retrySmartCa();
+                  } else if (smartCaTransaction) {
+                    void refreshSmartCaTransaction();
+                  } else {
+                    void initializeSmartCa(selectedCredentialId);
                   }
                 }}
                 style={[
@@ -1256,7 +1461,15 @@ export function LoanApplicationReviewScreen() {
                   <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
                     <Check color={theme.primaryForeground} size={15} strokeWidth={2.4} />
                     <AppText style={{ color: theme.primaryForeground, fontSize: 12.5, fontWeight: '700' }}>
-                      {t('finance.loanApplicationReview.confirm')}
+                      {signatureMethod === 'HANDWRITTEN'
+                        ? t('finance.loanApplicationReview.confirm')
+                        : !smartCaConnection?.connected
+                          ? t('finance.loanApplicationReview.smartCaLink')
+                          : smartCaTransaction && ['CANCELLED', 'EXPIRED', 'FAILED'].includes(smartCaTransaction.status)
+                            ? t('finance.loanApplicationReview.smartCaRetry')
+                            : smartCaTransaction
+                              ? t('finance.loanApplicationReview.smartCaCheck')
+                              : t('finance.loanApplicationReview.smartCaPrepare')}
                     </AppText>
                   </View>
                 )}

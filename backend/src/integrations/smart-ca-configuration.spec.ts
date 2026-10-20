@@ -1,18 +1,19 @@
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { integrationsConfig } from '../config/app.config';
-import { SmartCaWebApiClient } from './smart-ca-web-api.client';
+import { SmartCaHttpClient } from './smart-ca-http.client';
+import { VnptSmartCaSigningProvider } from './smart-ca-signing.provider';
 
 describe('SmartCA NestJS environment injection', () => {
   it('maps the exact SMART_CA variables through the real configuration factory', async () => {
     const fixtures = {
-      SMART_CA_ENABLED: 'true',
       SMART_CA_PROVIDER: 'vnpt',
       SMART_CA_ENVIRONMENT: 'development',
       SMART_CA_CLIENT_ID: 'unit-test-client',
       SMART_CA_CLIENT_SECRET: 'unit-test-secret',
       SMART_CA_BASE_URL: 'https://rmgateway.vnptit.vn/sca/sp769',
       SMART_CA_TOKEN_URL: 'https://rmgateway-mobile.vnptit.vn/auth/token',
+      SMART_CA_OAUTH_REDIRECT_URI: 'http://localhost:3000/api/v1/smart-ca/callback',
     };
     const previous = Object.fromEntries(
       Object.keys(fixtures).map((key) => [key, process.env[key]]),
@@ -26,21 +27,26 @@ describe('SmartCA NestJS environment injection', () => {
             load: [integrationsConfig],
           }),
         ],
-        providers: [SmartCaWebApiClient],
+        providers: [SmartCaHttpClient],
       }).compile();
       try {
         const config = module.get(ConfigService);
-        expect(config.get<boolean>('integrations.smartCaEnabled')).toBe(true);
         expect(config.get<string>('integrations.smartCaProvider')).toBe('vnpt');
+        expect(config.get<string>('integrations.smartCaEnvironment')).toBe(
+          'development',
+        );
         expect(config.get<string>('integrations.smartCaClientId')).toBe(
           fixtures.SMART_CA_CLIENT_ID,
         );
         expect(config.get<string>('integrations.smartCaClientSecret')).toBe(
           fixtures.SMART_CA_CLIENT_SECRET,
         );
-        expect(module.get(SmartCaWebApiClient)).toBeInstanceOf(
-          SmartCaWebApiClient,
+        expect(config.get<string>('integrations.smartCaOauthRedirectUri')).toBe(
+          fixtures.SMART_CA_OAUTH_REDIRECT_URI,
         );
+        expect(
+          new VnptSmartCaSigningProvider(config, module.get(SmartCaHttpClient)).name,
+        ).toBe('VNPT_SMART_CA');
       } finally {
         await module.close();
       }

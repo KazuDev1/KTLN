@@ -105,7 +105,13 @@ export function EkycIntroductionScreen() {
     <EkycRouteShell>
       {(profile) => (
         <EkycStepLayout
-          onBack={() => router.back()}
+          onBack={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/(app)/(tabs)/profile');
+            }
+          }}
           scrollable={false}
           step="introduction"
           subtitle={t('ui.auth.verificationLimitSubtitle')}
@@ -438,6 +444,7 @@ export function EkycOcrProcessingScreen() {
   if (!profile) return <EkycLoading />;
   return (
     <EkycStepLayout
+      onBack={() => router.replace(getStepRoute('document-back'))}
       step="review"
       subtitle="Hệ thống AI đang đọc dữ liệu từ hai mặt CCCD."
       title="Đang trích xuất thông tin AI"
@@ -946,7 +953,7 @@ export function EkycConsentScreen() {
         };
 
         return (
-          <EkycStepLayout onBack={() => router.replace(getStepRoute('selfie-capture'))} step="consent" subtitle={t('ui.ekyc.consentSubtitle')} title={t('ui.ekyc.consentTitle')}>
+          <EkycStepLayout onBack={() => router.replace(getStepRoute('review'))} step="consent" subtitle={t('ui.ekyc.consentSubtitle')} title={t('ui.ekyc.consentTitle')}>
             <View style={{ width: '100%' }}>
               <View
                 style={{
@@ -1015,7 +1022,11 @@ export function EkycApprovedScreen() {
   const { locale, t } = useI18n();
   if (!profile) return <EkycLoading />;
   return (
-    <EkycStepLayout step="consent" title={t('ui.ekyc.verificationComplete')}>
+    <EkycStepLayout
+      onBack={() => router.replace('/home')}
+      step="consent"
+      title={t('ui.ekyc.verificationComplete')}
+    >
       <VerificationStatusCard message={t('ui.ekyc.investBorrowAvailable')} title={t('ui.ekyc.verificationSuccessTitle')} tone="success" />
       <View style={{ width: '100%', alignItems: 'center', paddingVertical: 18, gap: 8 }}>
         <CheckCircle2 color={theme.success} size={48} />
@@ -1050,7 +1061,17 @@ export function EkycRejectedScreen() {
   const { t } = useI18n();
   if (!profile || !currentUser) return <EkycLoading />;
   return (
-    <EkycStepLayout step="consent" title={t('ui.ekyc.verificationRejectedTitle')}>
+    <EkycStepLayout
+      onBack={() => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(app)/(tabs)/profile');
+        }
+      }}
+      step="consent"
+      title={t('ui.ekyc.verificationRejectedTitle')}
+    >
       <RejectionReasonCard reason={profile.rejectionReason ?? t('ui.ekyc.verificationRejectedDefault')} />
       <AppButton
         onPress={async () => {
@@ -1071,7 +1092,17 @@ export function EkycExpiredScreen() {
   const { t } = useI18n();
   if (!profile || !currentUser) return <EkycLoading />;
   return (
-    <EkycStepLayout step="introduction" title={t('ui.ekyc.verificationExpiredTitle')}>
+    <EkycStepLayout
+      onBack={() => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(app)/(tabs)/profile');
+        }
+      }}
+      step="introduction"
+      title={t('ui.ekyc.verificationExpiredTitle')}
+    >
       <VerificationStatusCard message={t('ui.ekyc.verificationExpiredMessage')} title={t('ui.ekyc.needsVerificationAgain')} tone="warning" />
       <AppButton
         onPress={async () => {

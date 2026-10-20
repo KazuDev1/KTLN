@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  AppState,
   Keyboard,
   Modal,
   Platform,
@@ -14,10 +16,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import {
   Check,
+  CircleAlert,
   LockKeyhole,
   PenTool,
+  RotateCcw,
   ShieldCheck,
   X,
 } from 'lucide-react-native';
@@ -30,6 +35,9 @@ import {
   apiErrorMessage,
   financeApi,
   useFinanceResource,
+  type ApiSmartCaConnection,
+  type ApiSmartCaCredential,
+  type ApiSmartCaSigningTransaction,
 } from '@/features/finance/api/finance.api';
 import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/finance/components/loan-signature-pad';
 import { formatVnd } from '@/features/finance/utils/formatters';
@@ -38,6 +46,24 @@ import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
 import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useI18n } from '@/i18n/i18n-provider';
+
+const SMART_CA_TERMINAL_STATUSES = new Set(['SIGNED', 'CANCELLED', 'EXPIRED', 'FAILED']);
+
+function smartCaTransactionIdentifier(transaction: ApiSmartCaSigningTransaction): string | undefined {
+  const legacyId = (transaction as ApiSmartCaSigningTransaction & { id?: unknown }).id;
+  return [
+    transaction.transactionId,
+    legacyId,
+    transaction.refTranId,
+    transaction.providerTransactionId,
+  ].find((value): value is string => typeof value === 'string' && value.length > 0);
+}
+
+function smartCaTransactionReference(transaction: ApiSmartCaSigningTransaction): string | undefined {
+  return [transaction.refTranId, transaction.providerTransactionId, smartCaTransactionIdentifier(transaction)].find(
+    (value): value is string => typeof value === 'string' && value.length > 0,
+  );
+}
 
 export function InvestConfirmationScreen() {
   const router = useRouter();
@@ -123,13 +149,255 @@ export function InvestConfirmationScreen() {
 
   const currentUserId = useAuthStore((state) => state.currentUser?.id ?? null);
   const [signatureModalVisible, setSignatureModalVisible] = useState<boolean>(false);
+  const [signatureMethod, setSignatureMethod] = useState<'HANDWRITTEN' | 'SMART_CA'>('HANDWRITTEN');
   const [signatureData, setSignatureData] = useState<string | null>(null);
+  const [smartCaConnection, setSmartCaConnection] = useState<ApiSmartCaConnection | undefined>(undefined);
+  const [smartCaCredentials, setSmartCaCredentials] = useState<ApiSmartCaCredential[]>([]);
+  const [selectedCredentialId, setSelectedCredentialId] = useState<string | undefined>(undefined);
+  const [smartCaTransaction, setSmartCaTransaction] = useState<ApiSmartCaSigningTransaction | undefined>(undefined);
+  const [smartCaActionInProgress, setSmartCaActionInProgress] = useState<boolean>(false);
+  const smartCaPollLockRef = useRef(false);
+  const smartCaActionLockRef = useRef(false);
+
   const [pinVerifying, setPinVerifying] = useState<boolean>(false);
   const signaturePadRef = useRef<LoanSignaturePadHandle>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
+
+  const formatDateTime = (value: string | null | undefined) => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
+  };
+
+  const loadSmartCaConnection = useCallback(async () => {
+    const connection = await financeApi.smartCaConnection();
+    setSmartCaConnection(connection);
+    return connection;
+  }, []);
+
+  const initializeSmartCa = useCallback(async (credentialId?: string) => {
+    if (!loanId || smartCaActionLockRef.current) return;
+    smartCaActionLockRef.current = true;
+    setSmartCaActionInProgress(true);
+    setErrorMessage(null);
+    try {
+      const connection = await loadSmartCaConnection();
+      if (!connection.connected || connection.status !== 'ACTIVE') return;
+      const current = await financeApi.getCurrentInvestorSmartCaSigningTransaction(loanId);
+      if (current) {
+        setSmartCaTransaction(current);
+        return;
+      }
+      const credentials = await financeApi.smartCaCredentials();
+      setSmartCaCredentials(credentials);
+      const resolvedCredentialId = credentialId ?? selectedCredentialId ?? connection.defaultCredentialId ?? undefined;
+      if (!resolvedCredentialId && credentials.length !== 1) return;
+      const selected = resolvedCredentialId ?? credentials[0]?.credentialId;
+      setSelectedCredentialId(selected);
+      const transaction = await financeApi.createInvestorSmartCaSigningTransaction(loanId, {
+        credentialId: selected,
+      });
+      setSmartCaTransaction(transaction);
+    } catch (reason) {
+      setErrorMessage(apiErrorMessage(reason));
+    } finally {
+      smartCaActionLockRef.current = false;
+      setSmartCaActionInProgress(false);
+    }
+  }, [loadSmartCaConnection, loanId, selectedCredentialId]);
+
+  const handleExecuteSmartCaInvestment = async (tx?: ApiSmartCaSigningTransaction) => {
+    if (submitting) return;
+    const currentTx = tx ?? smartCaTransaction;
+    if (!currentTx || currentTx.status !== 'SIGNED') return;
+    if (!loanId) {
+      setErrorMessage(t('ui.investor.loanNotFound'));
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const smartCaTxId = smartCaTransactionIdentifier(currentTx);
+      const investment = await financeApi.createInvestment(
+        loanId,
+        investmentAmount,
+        undefined,
+        undefined,
+        'SMART_CA',
+        sourceSavingsAccountId,
+        idempotencyKey,
+        undefined,
+        smartCaTxId,
+      );
+
+      setPin('');
+      setPinModalVisible(false);
+      setSignatureData(null);
+      setSmartCaTransaction(undefined);
+      router.replace({
+        pathname: '/(app)/investments/contract',
+        params: {
+          loanId,
+          quantity: String(quantity),
+          amount: String(investmentAmount),
+          investmentId: investment.id,
+        },
+      });
+    } catch (reason) {
+      setErrorMessage(apiErrorMessage(reason));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const refreshSmartCaTransaction = useCallback(async () => {
+    if (!loanId || !smartCaTransaction || smartCaPollLockRef.current || smartCaActionLockRef.current) return;
+    const transactionId = smartCaTransactionIdentifier(smartCaTransaction);
+    if (!transactionId) {
+      setErrorMessage(t('finance.loanApplicationReview.smartCaInvalidResponse'));
+      return;
+    }
+    smartCaPollLockRef.current = true;
+    try {
+      const refreshed = await financeApi.getInvestorSmartCaSigningTransaction(loanId, transactionId);
+      setSmartCaTransaction(refreshed);
+      if (refreshed.status === 'SIGNED') {
+        setSignatureModalVisible(false);
+        void handleExecuteSmartCaInvestment(refreshed);
+      }
+    } catch (reason) {
+      setErrorMessage(apiErrorMessage(reason));
+      void loadSmartCaConnection().catch(() => undefined);
+    } finally {
+      smartCaPollLockRef.current = false;
+    }
+  }, [loadSmartCaConnection, loanId, smartCaTransaction, t]);
+
+  const linkSmartCa = async () => {
+    if (smartCaActionLockRef.current) return;
+    smartCaActionLockRef.current = true;
+    setSmartCaActionInProgress(true);
+    setErrorMessage(null);
+    try {
+      const authorization = await financeApi.startSmartCaAuthorization();
+      await WebBrowser.openBrowserAsync(authorization.authorizationUrl);
+
+      // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
+      let connection = await loadSmartCaConnection();
+      if (!connection.connected) {
+        for (let i = 0; i < 4; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          connection = await loadSmartCaConnection();
+          if (connection.connected) break;
+        }
+      }
+
+      if (!connection.connected) {
+        setErrorMessage(t('finance.loanApplicationReview.smartCaLinkIncomplete'));
+        return;
+      }
+      setErrorMessage(null);
+      smartCaActionLockRef.current = false;
+      setSmartCaActionInProgress(false);
+      await initializeSmartCa();
+    } catch (reason) {
+      setErrorMessage(apiErrorMessage(reason));
+    } finally {
+      smartCaActionLockRef.current = false;
+      setSmartCaActionInProgress(false);
+    }
+  };
+
+  const retrySmartCa = () => {
+    setSmartCaTransaction(undefined);
+    setErrorMessage(null);
+    void initializeSmartCa(selectedCredentialId);
+  };
+
+  const confirmSmartCaSignature = async () => {
+    if (!loanId || !smartCaTransaction || smartCaActionLockRef.current) return;
+    const transactionId = smartCaTransactionIdentifier(smartCaTransaction);
+    if (!transactionId) {
+      setErrorMessage(t('finance.loanApplicationReview.smartCaInvalidResponse'));
+      return;
+    }
+    smartCaActionLockRef.current = true;
+    setErrorMessage(null);
+    setSmartCaActionInProgress(true);
+    try {
+      const confirmed = await financeApi.confirmInvestorSmartCaSigningTransaction(loanId, transactionId);
+      setSmartCaTransaction(confirmed);
+      if (confirmed.status === 'SIGNED') {
+        setSignatureModalVisible(false);
+        void handleExecuteSmartCaInvestment(confirmed);
+      }
+    } catch (reason) {
+      setErrorMessage(apiErrorMessage(reason));
+    } finally {
+      smartCaActionLockRef.current = false;
+      setSmartCaActionInProgress(false);
+    }
+  };
+
+  const handleSelectMethod = (method: 'HANDWRITTEN' | 'SMART_CA') => {
+    setSignatureMethod(method);
+    setErrorMessage(null);
+    if (method === 'HANDWRITTEN') {
+      signaturePadRef.current?.clear();
+    } else if (method === 'SMART_CA') {
+      if (!smartCaTransaction) {
+        void initializeSmartCa();
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!signatureModalVisible || signatureMethod !== 'SMART_CA') return;
+
+    if (smartCaTransaction && !SMART_CA_TERMINAL_STATUSES.has(smartCaTransaction.status)) {
+      const interval = setInterval(() => {
+        if (AppState.currentState === 'active') void refreshSmartCaTransaction();
+      }, 5_000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refreshSmartCaTransaction();
+      });
+      return () => {
+        clearInterval(interval);
+        subscription.remove();
+      };
+    }
+
+    if (!smartCaTransaction) {
+      const subscription = AppState.addEventListener('change', async (state) => {
+        if (state === 'active' && !smartCaActionLockRef.current) {
+          try {
+            const conn = await loadSmartCaConnection();
+            if (conn.connected && conn.status === 'ACTIVE') {
+              setErrorMessage(null);
+              void initializeSmartCa();
+            }
+          } catch {
+            // ignore background error
+          }
+        }
+      });
+      return () => {
+        subscription.remove();
+      };
+    }
+  }, [
+    initializeSmartCa,
+    loadSmartCaConnection,
+    refreshSmartCaTransaction,
+    signatureModalVisible,
+    signatureMethod,
+    smartCaTransaction,
+  ]);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -177,26 +445,40 @@ export function InvestConfirmationScreen() {
       return;
     }
     setPin('');
-    setSignatureData(null);
     setErrorMessage(null);
-    signaturePadRef.current?.clear();
+    setSmartCaTransaction(undefined);
     setSignatureModalVisible(true);
+    if (signatureMethod === 'HANDWRITTEN') {
+      signaturePadRef.current?.clear();
+    } else if (signatureMethod === 'SMART_CA') {
+      void initializeSmartCa();
+    }
   };
 
   const handleSignatureConfirmed = async () => {
-    if (!signaturePadRef.current?.hasSignature()) {
-      setErrorMessage(t('ui.investor.signatureRequired'));
-      return;
-    }
-    try {
-      const captured = await signaturePadRef.current.capture();
-      setSignatureData(captured);
+    if (signatureMethod === 'HANDWRITTEN') {
+      if (!signaturePadRef.current?.hasSignature()) {
+        setErrorMessage(t('ui.investor.signatureRequired'));
+        return;
+      }
+      try {
+        const captured = await signaturePadRef.current.capture();
+        setSignatureData(captured);
+        setErrorMessage(null);
+        setSignatureModalVisible(false);
+        setPinModalVisible(true);
+        setTimeout(() => pinInputRef.current?.focus(), 120);
+      } catch {
+        setErrorMessage(t('ui.investor.signatureCaptureFailed'));
+      }
+    } else {
+      if (!smartCaTransaction || smartCaTransaction.status !== 'SIGNED') {
+        setErrorMessage(t('finance.loanApplicationReview.smartCaPending'));
+        return;
+      }
       setErrorMessage(null);
       setSignatureModalVisible(false);
-      setPinModalVisible(true);
-      setTimeout(() => pinInputRef.current?.focus(), 120);
-    } catch {
-      setErrorMessage(t('ui.investor.signatureCaptureFailed'));
+      void handleExecuteSmartCaInvestment(smartCaTransaction);
     }
   };
 
@@ -210,7 +492,9 @@ export function InvestConfirmationScreen() {
   };
 
   const handleExecuteInvestment = async (pinValue: string) => {
-    if (submitting || pinVerifying || !signatureData) return;
+    if (submitting || pinVerifying) return;
+    if (signatureMethod === 'HANDWRITTEN' && !signatureData) return;
+    if (signatureMethod === 'SMART_CA' && (!smartCaTransaction || smartCaTransaction.status !== 'SIGNED')) return;
     if (!loanId) {
       setErrorMessage(t('ui.investor.loanNotFound'));
       return;
@@ -247,20 +531,25 @@ export function InvestConfirmationScreen() {
         smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
         throw new Error(smartOtpSetupMessage);
       }
+
+      const smartCaTxId = signatureMethod === 'SMART_CA' ? smartCaTransactionIdentifier(smartCaTransaction!) : undefined;
+
       const investment = await financeApi.createInvestment(
         loanId,
         investmentAmount,
         currentOtp,
         pinValue,
-        'HANDWRITTEN',
+        signatureMethod,
         sourceSavingsAccountId,
         idempotencyKey,
-        signatureData,
+        signatureMethod === 'HANDWRITTEN' ? (signatureData ?? undefined) : undefined,
+        smartCaTxId,
       );
 
       setPin('');
       setPinModalVisible(false);
       setSignatureData(null);
+      setSmartCaTransaction(undefined);
       router.replace({
         pathname: '/(app)/investments/contract',
         params: {
@@ -537,14 +826,18 @@ export function InvestConfirmationScreen() {
           <View style={[styles.signatureCard, { backgroundColor: theme.surface }]}>
             <View style={styles.signatureTitleRow}>
               <View style={[styles.signatureIcon, { backgroundColor: `${theme.primary}18` }]}>
-                <PenTool color={theme.primary} size={18} />
+                {signatureMethod === 'SMART_CA' ? (
+                  <ShieldCheck color={theme.primary} size={18} />
+                ) : (
+                  <PenTool color={theme.primary} size={18} />
+                )}
               </View>
               <View style={{ flex: 1 }}>
                 <AppText style={[styles.signatureTitle, { color: theme.foreground }]}>
                   {t('ui.investor.signatureTitle')}
                 </AppText>
                 <AppText style={[styles.signatureSubtitle, { color: theme.mutedForeground }]}>
-                  {t('ui.investor.signatureSubtitle')}
+                  {t('finance.loanApplicationReview.signatureMethod')}
                 </AppText>
               </View>
               <TouchableOpacity onPress={() => setSignatureModalVisible(false)} style={styles.closeBtn}>
@@ -552,23 +845,202 @@ export function InvestConfirmationScreen() {
               </TouchableOpacity>
             </View>
 
-            <LoanSignaturePad
-              backgroundColor={theme.input}
-              borderColor={theme.border}
-              placeholder={t('ui.investor.signaturePlaceholder')}
-              placeholderColor={theme.mutedForeground}
-              ref={signaturePadRef}
-              strokeColor={theme.foreground}
-            />
+            <View style={styles.methodSelectorWrap}>
+              <View style={styles.methodTabsRow}>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => handleSelectMethod('HANDWRITTEN')}
+                  style={[
+                    styles.methodTab,
+                    {
+                      backgroundColor:
+                        signatureMethod === 'HANDWRITTEN'
+                          ? isDark
+                            ? 'rgba(240, 167, 56, 0.18)'
+                            : '#FEF3C7'
+                          : theme.input,
+                      borderColor: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.border,
+                    },
+                  ]}
+                >
+                  <PenTool
+                    color={signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground}
+                    size={13}
+                  />
+                  <AppText
+                    style={{
+                      color: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground,
+                      fontSize: 11.5,
+                      fontWeight: signatureMethod === 'HANDWRITTEN' ? '700' : '500',
+                    }}
+                  >
+                    {t('finance.loanApplicationReview.handwritten')}
+                  </AppText>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => handleSelectMethod('SMART_CA')}
+                  style={[
+                    styles.methodTab,
+                    {
+                      backgroundColor:
+                        signatureMethod === 'SMART_CA'
+                          ? isDark
+                            ? 'rgba(240, 167, 56, 0.18)'
+                            : '#FEF3C7'
+                          : theme.input,
+                      borderColor: signatureMethod === 'SMART_CA' ? theme.primary : theme.border,
+                    },
+                  ]}
+                >
+                  <ShieldCheck
+                    color={signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground}
+                    size={13}
+                  />
+                  <AppText
+                    style={{
+                      color: signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground,
+                      fontSize: 11.5,
+                      fontWeight: signatureMethod === 'SMART_CA' ? '700' : '500',
+                    }}
+                  >
+                    {t('finance.loanApplicationReview.smartCa')}
+                  </AppText>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {signatureMethod === 'HANDWRITTEN' ? (
+              <View style={{ gap: 8 }}>
+                <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <AppText style={{ fontSize: 11, fontWeight: '700', color: theme.foreground }}>
+                    {t('finance.loanApplicationReview.handwrittenTitle')}
+                  </AppText>
+                  <TouchableOpacity
+                    hitSlop={8}
+                    onPress={() => signaturePadRef.current?.clear()}
+                    style={[
+                      styles.clearBtn,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#FFFFFF',
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <RotateCcw color={theme.mutedForeground} size={11} />
+                    <AppText color="mutedForeground" style={{ fontSize: 10.5, fontWeight: '600' }}>
+                      {t('finance.loanApplicationReview.clearSignature')}
+                    </AppText>
+                  </TouchableOpacity>
+                </View>
+
+                <LoanSignaturePad
+                  backgroundColor={theme.input}
+                  borderColor={theme.border}
+                  height={140}
+                  placeholder={t('ui.investor.signaturePlaceholder')}
+                  placeholderColor={theme.mutedForeground}
+                  ref={signaturePadRef}
+                  strokeColor={theme.foreground}
+                />
+
+                <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                  {t('finance.loanApplicationReview.handwrittenDescription')}
+                </AppText>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.smartCaCard,
+                  {
+                    backgroundColor: isDark ? 'rgba(240, 167, 56, 0.08)' : '#FFFBEB',
+                    borderColor: isDark ? 'rgba(240, 167, 56, 0.25)' : '#FDE68A',
+                  },
+                ]}
+              >
+                <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+                  <ShieldCheck color={theme.primary} size={16} />
+                  <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>
+                    {smartCaTransaction?.status === 'SIGNED'
+                      ? t('finance.loanApplicationReview.smartCaSigned')
+                      : smartCaTransaction?.status === 'CANCELLED'
+                        ? t('finance.loanApplicationReview.smartCaCancelled')
+                        : smartCaTransaction?.status === 'EXPIRED'
+                          ? t('finance.loanApplicationReview.smartCaExpired')
+                          : smartCaTransaction?.status === 'FAILED'
+                            ? t('finance.loanApplicationReview.smartCaFailed')
+                            : t('finance.loanApplicationReview.smartCaPending')}
+                  </AppText>
+                </View>
+
+                <AppText color="mutedForeground" style={{ fontSize: 10.5 }}>
+                  {smartCaTransaction
+                    ? `${t('finance.loanApplicationReview.smartCaTransaction')}: ${smartCaTransactionReference(smartCaTransaction)?.slice(0, 18) ?? t('finance.loanApplicationReview.smartCaReferenceUnavailable')}…`
+                    : smartCaConnection?.connected
+                      ? t('finance.loanApplicationReview.smartCaPreparing')
+                      : t('finance.loanApplicationReview.smartCaLinkRequired')}
+                </AppText>
+
+                {smartCaTransaction?.expiresAt ? (
+                  <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                    {t('finance.loanApplicationReview.smartCaExpiresAt')}: {formatDateTime(smartCaTransaction.expiresAt)}
+                  </AppText>
+                ) : null}
+
+                {smartCaTransaction?.guidance ? (
+                  <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                    {smartCaTransaction.guidance}
+                  </AppText>
+                ) : null}
+
+                {!smartCaTransaction && smartCaConnection?.connected && smartCaCredentials.length > 1 ? (
+                  <View style={{ gap: 6 }}>
+                    <AppText style={{ fontSize: 10.5, fontWeight: '700' }}>
+                      {t('finance.loanApplicationReview.smartCaSelectCredential')}
+                    </AppText>
+                    {smartCaCredentials.map((credential) => (
+                      <TouchableOpacity
+                        key={credential.credentialId}
+                        onPress={() => {
+                          setSelectedCredentialId(credential.credentialId);
+                          void initializeSmartCa(credential.credentialId);
+                        }}
+                        style={[styles.clearBtn, { borderColor: theme.border }]}
+                      >
+                        <AppText numberOfLines={2} style={{ fontSize: 10.5 }}>
+                          {credential.certificate.subject ?? credential.credentialId.slice(0, 16)}
+                        </AppText>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            )}
 
             {errorMessage ? (
-              <AppText color="destructive" style={styles.signatureError}>
-                {errorMessage}
-              </AppText>
+              <View
+                style={{
+                  alignItems: 'center',
+                  backgroundColor: `${theme.destructive}12`,
+                  borderColor: `${theme.destructive}35`,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  flexDirection: 'row',
+                  gap: 6,
+                  padding: 8,
+                }}
+              >
+                <CircleAlert color={theme.destructive} size={14} />
+                <AppText color="destructive" style={[styles.signatureError, { flex: 1, textAlign: 'left' }]}>
+                  {errorMessage}
+                </AppText>
+              </View>
             ) : null}
 
             <View style={styles.signatureActions}>
               <TouchableOpacity
+                disabled={smartCaActionInProgress || submitting}
                 onPress={() => setSignatureModalVisible(false)}
                 style={[styles.signatureCancelButton, { backgroundColor: theme.input }]}
               >
@@ -577,13 +1049,54 @@ export function InvestConfirmationScreen() {
                 </AppText>
               </TouchableOpacity>
               <TouchableOpacity
-                disabled={submitting}
-                onPress={() => void handleSignatureConfirmed()}
-                style={[styles.signatureConfirmButton, { backgroundColor: theme.primary }]}
+                disabled={smartCaActionInProgress || submitting}
+                onPress={() => {
+                  if (signatureMethod === 'HANDWRITTEN') {
+                    void handleSignatureConfirmed();
+                  } else if (!smartCaConnection?.connected) {
+                    void linkSmartCa();
+                  } else if (smartCaTransaction?.status === 'SIGNED') {
+                    void handleSignatureConfirmed();
+                  } else if (smartCaTransaction?.provider === 'VNPT_SMART_CA_MOCK') {
+                    void confirmSmartCaSignature();
+                  } else if (
+                    smartCaTransaction &&
+                    ['CANCELLED', 'EXPIRED', 'FAILED'].includes(smartCaTransaction.status)
+                  ) {
+                    retrySmartCa();
+                  } else if (smartCaTransaction) {
+                    void refreshSmartCaTransaction();
+                  } else {
+                    void initializeSmartCa(selectedCredentialId);
+                  }
+                }}
+                style={[
+                  styles.signatureConfirmButton,
+                  {
+                    backgroundColor: theme.primary,
+                    opacity: smartCaActionInProgress || submitting ? 0.65 : 1,
+                  },
+                ]}
               >
-                <AppText style={styles.signatureConfirmText}>
-                  {t('ui.investor.signatureContinue')}
-                </AppText>
+                {smartCaActionInProgress ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <AppText style={styles.signatureConfirmText}>
+                    {signatureMethod === 'HANDWRITTEN'
+                      ? t('ui.investor.signatureContinue')
+                      : !smartCaConnection?.connected
+                        ? t('finance.loanApplicationReview.smartCaLink')
+                        : smartCaTransaction?.status === 'SIGNED'
+                          ? t('ui.investor.signatureContinue')
+                          : smartCaTransaction?.provider === 'VNPT_SMART_CA_MOCK'
+                            ? (locale === 'vi' ? 'Xác nhận ký (Mô phỏng)' : 'Confirm Sign (Mock)')
+                            : smartCaTransaction && ['CANCELLED', 'EXPIRED', 'FAILED'].includes(smartCaTransaction.status)
+                              ? t('finance.loanApplicationReview.smartCaRetry')
+                              : smartCaTransaction
+                                ? t('finance.loanApplicationReview.smartCaCheck')
+                                : t('finance.loanApplicationReview.smartCaPrepare')}
+                  </AppText>
+                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -908,5 +1421,37 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
+  },
+  methodSelectorWrap: {
+    gap: 6,
+  },
+  methodTabsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  methodTab: {
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'center',
+    paddingVertical: 9,
+  },
+  clearBtn: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  smartCaCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 8,
+    padding: 12,
   },
 });

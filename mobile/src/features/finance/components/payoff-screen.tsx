@@ -126,7 +126,7 @@ export function PayoffScreen() {
       let targetLoanId = loanId;
       if (!targetLoanId) {
         const loansRes = await financeApi.borrowerLoans({ limit: 10 });
-        const activeLoan = loansRes.items?.find((l) => ['ACTIVE', 'OVERDUE'].includes(l.status));
+        const activeLoan = loansRes.items?.find((l) => ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(l.status));
         if (activeLoan) {
           targetLoanId = activeLoan.id;
           setLoanId(activeLoan.id);

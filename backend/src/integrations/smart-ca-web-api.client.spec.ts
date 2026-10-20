@@ -1,6 +1,8 @@
 import { ConfigService } from '@nestjs/config';
 import { SmartCaWebApiClient } from './smart-ca-web-api.client';
 import { VnptSmartCaSigningProvider } from './smart-ca-signing.provider';
+import { SmartCaHttpClient } from './smart-ca-http.client';
+import { SmartCaAccountService } from '@modules/smart-ca/smart-ca-account.service';
 
 const configuration = (extra: Record<string, unknown> = {}) =>
   new ConfigService({
@@ -109,31 +111,48 @@ describe('SmartCA documented sp769 sandbox client', () => {
     expect(renewalUrl).toBe('https://rmgateway-mobile.vnptit.vn/auth/token');
   });
 
-  it('uses documented certificate body and reports missing test certificate honestly', async () => {
-    fetchMock
-      .mockResolvedValueOnce(response(token))
-      .mockResolvedValueOnce(
-        response({ status_code: 200, data: { user_certificates: [] } }),
-      );
-    const provider = new VnptSmartCaSigningProvider(
-      configuration(),
-      new SmartCaWebApiClient(configuration()),
+  it('lists only valid credentials and does not expose the access token', async () => {
+    const oauth = { getAccessToken: jest.fn().mockResolvedValue('private-token') };
+    const http = {
+      postJson: jest
+        .fn()
+        .mockResolvedValueOnce({ code: 0, content: ['credential-1'] })
+        .mockResolvedValueOnce({
+          code: 0,
+          content: {
+            key: { status: 'ENABLED', alg: ['RSA'], len: 2048 },
+            cert: {
+              status: 'VALID',
+              serialNumber: 'serial-1',
+              subjectDN: 'CN=Borrower',
+              issuerDN: 'CN=VNPT',
+              validFrom: '2025-01-01T00:00:00Z',
+              validTo: '20990101000000Z',
+            },
+          },
+        }),
+    };
+    const account = new SmartCaAccountService(oauth as any, http as any);
+
+    await expect(account.listValidCredentials('user-1')).resolves.toEqual([
+      expect.objectContaining({
+        credentialId: 'credential-1',
+        certificate: expect.objectContaining({ status: 'VALID' }),
+        key: expect.objectContaining({ status: 'ENABLED' }),
+      }),
+    ]);
+    expect(http.postJson).toHaveBeenNthCalledWith(
+      1,
+      '/csc/credentials/list',
+      {},
+      'private-token',
     );
-    await expect(
-      provider.checkCertificate('123456789012', 'request-1'),
-    ).resolves.toMatchObject({
-      available: false,
-      signingReadiness: 'BLOCKED_BY_DOCUMENTATION',
-    });
-    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
-    expect(url).toContain('/v1/credentials/get_certificate');
-    expect(JSON.parse(init.body as string) as unknown).toEqual({
-      sp_id: 'test-client',
-      sp_password: 'test-secret',
-      user_id: '123456789012',
-      transaction_id: 'request-1',
-      serial_number: '',
-    });
+    expect(http.postJson).toHaveBeenNthCalledWith(
+      2,
+      '/csc/credentials/info',
+      expect.objectContaining({ credentialId: 'credential-1' }),
+      'private-token',
+    );
   });
 
   it('does not retry ambiguous sign timeout or expose secrets in errors', async () => {
@@ -157,30 +176,45 @@ describe('SmartCA documented sp769 sandbox client', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('does not treat HTTP 200 or raw signatures as a signed business contract', async () => {
-    fetchMock.mockResolvedValueOnce(response(token)).mockResolvedValueOnce(
+  it('does not treat raw signatures in a provider response as a signed contract', async () => {
+    fetchMock.mockResolvedValueOnce(
       response({
-        status_code: 200,
-        data: {
+        code: 0,
+        content: {
+          tranId: 'transaction-1',
           signatures: [{ doc_id: 'contract-1', signature_value: 'raw' }],
+          status: 'SIGNED',
         },
       }),
     );
-    const client = new SmartCaWebApiClient(configuration());
-    const result = await client.transactionStatus('transaction-1');
-    expect(result).not.toHaveProperty('status', 'SIGNED');
-    const provider = new VnptSmartCaSigningProvider(configuration(), client);
-    await expect(
-      provider.createSigningTransaction({
-        action: 'LOAN_APPLICATION_SIGN',
-        borrowerId: 'b',
-        loanId: 'l',
-        contractId: 'c',
-        contractVersion: 1,
-        contractHash: 'a'.repeat(64),
-      }),
-    ).rejects.toMatchObject({ code: 'SMART_CA_BLOCKED_BY_DOCUMENTATION' });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const smartCaConfig = configuration({
+      smartCaResourceBaseUrl: 'https://rmgateway.vnptit.vn/sca/sp769',
+    });
+    const provider = new VnptSmartCaSigningProvider(
+      smartCaConfig,
+      new SmartCaHttpClient(smartCaConfig),
+    );
+    const result = await provider.createSigningTransaction({
+      action: 'LOAN_APPLICATION_SIGN',
+      borrowerId: 'b',
+      loanId: 'l',
+      contractId: 'c',
+      contractVersion: 1,
+      contractHash: 'a'.repeat(64),
+      accessToken: 'private-token',
+      credentialId: 'credential-1',
+      refTranId: 'reference-1',
+      documents: [{ name: 'contract.pdf', dataBase64: 'JVBERi0xLjQ=' }],
+    });
+    expect(result.status).toBe('PENDING_USER_CONFIRMATION');
+    expect(result).not.toHaveProperty('signedDocumentBase64');
+    expect(result).not.toHaveProperty('signatureValueReference', 'raw');
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://rmgateway.vnptit.vn/sca/sp769/csc/signature/sign');
+    expect(new Headers(init.headers).get('Authorization')).toBe(
+      'Bearer private-token',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('retries read operations once on 503', async () => {

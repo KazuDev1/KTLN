@@ -182,6 +182,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (payload.data ?? payload) as T;
 }
 
+function normalizeMimeType(mime?: string | null): 'image/jpeg' | 'image/png' | 'image/webp' {
+  if (mime === 'image/png') return 'image/png';
+  if (mime === 'image/webp') return 'image/webp';
+  return 'image/jpeg';
+}
+
 async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'camera'): Promise<string> {
   let result;
   if (source === 'camera') {
@@ -190,6 +196,7 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     result = await ImagePicker.launchCameraAsync({
       allowsEditing: false,
       base64: true,
+      quality: 0.85,
     });
   } else {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -204,16 +211,11 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
   if (result.canceled || !result.assets[0]) throw new Error('EKYC_CAPTURE_CANCELLED');
   const asset = result.assets[0];
   const side = path.endsWith('/front') ? 'front' : 'back';
-  const form = new FormData();
-  form.append('file', {
-    name: asset.fileName ?? 'ekyc.jpg',
-    type: asset.mimeType ?? 'image/jpeg',
-    uri: asset.uri,
-  } as never);
 
-  const uploadBase64 = async () => {
+  const uploadBase64 = async (b64Data: string) => {
+    const mimeType = normalizeMimeType(asset.mimeType);
     const upload = () => request(`/api/v1/ekyc/documents/${side}/base64`, {
-      body: JSON.stringify({ image: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg' }),
+      body: JSON.stringify({ image: b64Data, mimeType }),
       method: 'POST',
     });
 
@@ -228,6 +230,34 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     }
   };
 
+  // 1. Ưu tiên upload JSON Base64 trực tiếp khi có base64 (tránh hoàn toàn lỗi Unsupported FormDataPart trên Android)
+  if (asset.base64) {
+    try {
+      await uploadBase64(asset.base64);
+      console.log('[ekyc.document] upload completed', { side, transport: 'base64' });
+      return asset.uri;
+    } catch (base64Err) {
+      console.warn('[ekyc.document] base64 upload failed, attempting multipart fallback', base64Err);
+    }
+  }
+
+  // 2. Fallback sang multipart nếu không có base64 hoặc base64 gặp lỗi
+  const form = new FormData();
+  try {
+    const fileResponse = await fetch(asset.uri);
+    const sourceBlob = await fileResponse.blob();
+    const blob = sourceBlob.type === 'image/jpeg'
+      ? sourceBlob
+      : new Blob([sourceBlob], { type: 'image/jpeg' });
+    form.append('file', blob, asset.fileName ?? `${side}.jpg`);
+  } catch {
+    form.append('file', {
+      name: asset.fileName ?? 'ekyc.jpg',
+      type: asset.mimeType ?? 'image/jpeg',
+      uri: asset.uri,
+    } as never);
+  }
+
   try {
     await request(path, { body: form, method: 'POST' });
     console.log('[ekyc.document] upload completed', { side, transport: 'multipart' });
@@ -235,11 +265,9 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
       await request('/api/v1/ekyc/sessions', { method: 'POST' });
       await request(path, { body: form, method: 'POST' });
-    } else if (asset.base64 && error instanceof TypeError) {
-      // Android native fetch can reject multipart file:// bodies before they
-      // leave the device. Send JSON Base64 through the same authenticated API.
-      console.warn('[ekyc.document] multipart upload failed; retrying Base64', { side });
-      await uploadBase64();
+    } else if (asset.base64) {
+      console.warn('[ekyc.document] multipart upload failed; retrying Base64', { side, error });
+      await uploadBase64(asset.base64);
       console.log('[ekyc.document] upload completed', { side, transport: 'base64' });
     } else {
       throw error;

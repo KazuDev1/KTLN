@@ -47,20 +47,31 @@ describe('MockSmartCaSigningProvider', () => {
   });
 
   it('fails closed until the real VNPT contract and credentials are configured', async () => {
+    const http = {
+      postJson: jest
+        .fn()
+        .mockRejectedValue(new AppException(ErrorCode.SMART_CA_NOT_CONFIGURED)),
+    };
     const provider = new VnptSmartCaSigningProvider(
       {
         get: jest.fn().mockReturnValue('development'),
       } as any,
-      {
-        connectivity: jest
-          .fn()
-          .mockRejectedValue(
-            new AppException(ErrorCode.SMART_CA_NOT_CONFIGURED),
-          ),
-      } as any,
+      http as any,
     );
     await expect(
-      provider.createSigningTransaction(input),
+      provider.createSigningTransaction({
+        ...input,
+        accessToken: 'test-access-token',
+        credentialId: 'test-credential',
+        refTranId: 'test-reference',
+        documents: [{ name: 'contract.pdf', dataBase64: 'JVBERi0xLjQ=' }],
+      }),
     ).rejects.toMatchObject({ code: ErrorCode.SMART_CA_NOT_CONFIGURED });
+    expect(http.postJson).toHaveBeenCalledWith(
+      '/csc/signature/sign',
+      expect.objectContaining({ credentialId: 'test-credential' }),
+      'test-access-token',
+      expect.objectContaining({ correlationId: 'test-reference' }),
+    );
   });
 });

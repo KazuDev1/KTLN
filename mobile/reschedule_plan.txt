@@ -1,0 +1,406 @@
+giữ nguyên thời hạn cho phép cơ cấu như hiện tại. Nếu được phép cơ cấu thì tực hiện như sau:
+Người vay tạo yêu cầu cơ cấu lại lịch trả nợ
+→ Chọn Ngày thanh toán mới của kỳ bắt đầu cơ cấu (ngày đề xuất phải cách ngày gửi yêu cầu ít nhất 3 ngày)
+→ Chọn Số kỳ bổ sung: 0, 1, 2 hoặc 3 kỳ (mặc định 0; tổng thời hạn khoản vay sau cơ cấu không được vượt quá 24 tháng)
+→ Nhập lý do chi tiết
+→ Hệ thống xác định các kỳ trả nợ chưa thanh toán và dư nợ còn lại
+→ Xác định tổng số kỳ sau cơ cấu = số kỳ chưa thanh toán + số kỳ bổ sung
+→ Ngày thanh toán do người vay đề xuất trở thành ngày đến hạn của kỳ đầu tiên sau cơ cấu; các kỳ tiếp theo được xác định theo chu kỳ hàng tháng
+→ Hệ thống phân bổ lại dư nợ còn lại và tính lại tiền gốc, tiền lãi của từng kỳ
+→ Kiểm tra tổng thời hạn khoản vay sau cơ cấu không vượt quá 24 tháng
+→ Hệ thống tạo RepaymentSchedule dự kiến sau cơ cấu
+→ Người vay xem phương án và chọn “Xác nhận & gửi yêu cầu”
+→ Hệ thống kiểm tra lại điều kiện và snapshot/khóa phương án
+→ Mở phiên biểu quyết 48 giờ
+→ Gửi thông báo cho các NĐT có quyền biểu quyết; tại chi tiết thông báo có nút “Đến biểu quyết”
+→ Giao diện biểu quyết hiển thị lịch trả nợ hiện tại và lịch dự kiến sau cơ cấu, gốc/lãi từng kỳ, tổng gốc/lãi, tiến độ biểu quyết và thời gian còn lại
+→ NĐT biểu quyết Đồng ý/Từ chối, trọng số phiếu được tính theo tỷ lệ vốn góp
+→ Nếu tổng trọng số Đồng ý > 50% tổng quyền biểu quyết → kết thúc sớm → APPROVED
+→ Nếu tổng trọng số Từ chối > 50% tổng quyền biểu quyết → kết thúc sớm → REJECTED
+→ Nếu chưa đạt ngưỡng quyết định sớm → tiếp tục biểu quyết đến hết 48 giờ
+→ Khi hết 48 giờ: nếu tổng trọng số Đồng ý > 50% tổng quyền biểu quyết → APPROVED; ngược lại → REJECTED
+→ REJECTED: giữ nguyên lịch trả nợ hiện tại → thông báo kết quả
+→ APPROVED: sinh phụ lục → thực hiện reschedule trên Fineract → nếu thành công, cập nhật lịch trả nợ → chuyển khoản vay sang RESCHEDULED → thông báo kết quả.
+
+================================================================================
+KẾ HOẠCH TRIỂN KHAI
+================================================================================
+
+Quy ước tiến độ
+- [ ] Chưa thực hiện
+- [~] Đang thực hiện
+- [x] Đã hoàn tất và đã kiểm tra
+- [!] Bị chặn, cần ghi rõ nguyên nhân ngay dưới bước
+
+Nguyên tắc cập nhật file
+- Chỉ đổi một bước sang [x] sau khi code, kiểm thử liên quan và kiểm tra kiểu dữ liệu đã đạt.
+- Sau mỗi bước hoàn tất phải ghi ngày hoàn tất và kết quả kiểm tra ngay dưới bước.
+- Không đánh dấu hoàn tất toàn bộ giai đoạn nếu còn tiêu chí nghiệm thu chưa đạt.
+
+Quy tắc nghiệp vụ đã chốt
+- Giữ nguyên điều kiện được phép cơ cấu hiện tại:
+  + Nếu có kỳ quá hạn chưa thanh toán: lấy kỳ quá hạn gần nhất và chỉ cho phép khi quá hạn không quá 7 ngày.
+  + Nếu không có kỳ quá hạn: lấy kỳ chưa thanh toán sắp tới, không giới hạn số ngày trước hạn.
+  + Không được bỏ qua một kỳ quá hạn trên 7 ngày để chọn kỳ kế tiếp.
+- Ngày thanh toán mới phải cách ngày gửi yêu cầu ít nhất 3 ngày theo ngày lịch.
+- Số kỳ bổ sung chỉ nhận 0, 1, 2 hoặc 3; mặc định 0.
+- Tổng thời hạn khoản vay sau cơ cấu không vượt quá 24 tháng.
+- Một khoản vay chỉ có tối đa một yêu cầu ở trạng thái DRAFT/PENDING_VOTE tại một thời điểm.
+- Ngưỡng quyết định là lớn hơn 50% tổng quyền biểu quyết, không phải lớn hơn hoặc bằng 50%.
+- Quyền biểu quyết được snapshot tại thời điểm mở phiên; chuyển nhượng khoản đầu tư sau đó không làm thay đổi trọng số của phiên đang mở.
+- Số tiền và lịch dự kiến được backend tính; mobile chỉ hiển thị kết quả, không tự tính làm nguồn dữ liệu chính thức.
+
+Giai đoạn 0 — Khảo sát và thiết kế
+
+[x] 0.1 Khảo sát cấu trúc hiện tại và xác định điểm tích hợp
+    Hoàn tất: 2026-10-05
+    Kết quả:
+    - Mobile dùng Expo Router; màn hình chi tiết khoản vay đã tải lịch trả nợ chính thức.
+    - Backend dùng NestJS + MongoDB/Mongoose.
+    - Lịch trả nợ chính thức được đồng bộ/lấy từ Fineract.
+    - Đã có Investment để xác định vốn góp và Notification để gửi thông báo.
+    - Chưa có model/API cho yêu cầu cơ cấu, phương án snapshot và biểu quyết.
+
+[x] 0.2 Lập kế hoạch triển khai và quy ước theo dõi tiến độ trong file này
+    Hoàn tất: 2026-10-05
+    Kiểm tra: kế hoạch bao phủ mobile, backend, Fineract, phụ lục, thông báo và kiểm thử.
+
+Giai đoạn 1 — Chuẩn hóa miền dữ liệu và chính sách nghiệp vụ backend
+
+[x] 1.1 Tạo policy thuần cho điều kiện cơ cấu
+    Phạm vi:
+    - Chọn kỳ bắt đầu cơ cấu theo quy tắc đã chốt.
+    - Kiểm tra quá hạn tối đa 7 ngày.
+    - Kiểm tra ngày đề xuất tối thiểu ngày gửi + 3 ngày.
+    - Kiểm tra số kỳ bổ sung thuộc 0..3.
+    - Kiểm tra thời hạn sau cơ cấu không quá 24 tháng.
+    Tiêu chí hoàn tất:
+    - Có unit test cho biên 7/8 ngày, ngày +2/+3, 0/3/4 kỳ và thời hạn 24/25 tháng.
+    Hoàn tất: 2026-10-05
+    Kết quả kiểm tra: 7/7 unit test đạt; backend TypeScript typecheck đạt.
+
+[x] 1.2 Tạo schema RescheduleRequest
+    Trường chính:
+    - id, loanId, borrowerId, status, reason, requestedFirstDueDate, additionalPeriods.
+    - startInstallmentNumber, unpaidPeriodCount, resultingPeriodCount.
+    - currentScheduleSnapshot, proposedScheduleSnapshot, outstandingSnapshot.
+    - annualInterestRateSnapshot, currency, proposalHash, snapshotAt.
+    - votingStartedAt, votingEndsAt, resolvedAt, approvedAt, rejectedAt.
+    - fineractRequestId/status/error, addendumId, createdAt, updatedAt.
+    Trạng thái dự kiến:
+    - DRAFT, PENDING_VOTE, APPROVED, REJECTED, APPLYING, APPLIED, APPLY_FAILED, CANCELLED.
+    Tiêu chí hoàn tất:
+    - Index chống nhiều yêu cầu đang mở trên cùng loanId.
+    - Snapshot lưu số tiền theo Decimal128 hoặc integer minor-unit nhất quán với dự án.
+    Hoàn tất: 2026-10-05
+    Kết quả kiểm tra: 2/2 schema test đạt; backend TypeScript typecheck đạt.
+
+[x] 1.3 Tạo schema RescheduleVote
+    Trường chính:
+    - requestId, loanId, investorId, investmentId, decision.
+    - votingPrincipalSnapshot, votingWeight, votedAt.
+    Tiêu chí hoàn tất:
+    - Unique index theo requestId + investorId.
+    - Không cho sửa phiếu sau khi đã ghi nhận.
+    Hoàn tất: 2026-10-05
+    Kết quả kiểm tra: unique index và các trường phiếu immutable; 3/3 schema test đạt; backend TypeScript typecheck đạt.
+
+[x] 1.4 Bổ sung trạng thái/metadata cơ cấu cho Loan
+    Phạm vi:
+    - Bổ sung RESCHEDULED nếu trạng thái này được dùng như trạng thái vận hành.
+    - Lưu activeRescheduleRequestId, rescheduleCount, lastRescheduledAt.
+    - Rà tất cả nơi đang hard-code ACTIVE/OVERDUE để RESCHEDULED vẫn được thanh toán và theo dõi quá hạn.
+    Tiêu chí hoàn tất:
+    - Không làm mất các hành vi hiện có của khoản vay ACTIVE/OVERDUE.
+    Hoàn tất: 2026-10-05
+    Kết quả kiểm tra:
+    - Bổ sung RESCHEDULED, activeRescheduleRequestId, rescheduleCount và lastRescheduledAt.
+    - RESCHEDULED được tính vào dư nợ/credit score và vẫn hỗ trợ lịch trả nợ, thanh toán, tất toán, servicing.
+    - 183/183 test hồi quy LoanService/borrowing capacity đạt; backend build/typecheck và mobile typecheck đạt.
+
+Trạng thái Giai đoạn 1: [x] HOÀN TẤT — 2026-10-05
+Tổng kiểm tra Giai đoạn 1:
+- 14/14 test policy/schema mới đạt.
+- 183/183 test hồi quy LoanService và borrowing capacity đạt.
+- Backend TypeScript typecheck và Nest build đạt.
+- Mobile TypeScript typecheck đạt.
+- git diff --check đạt; chỉ có cảnh báo chuyển đổi LF/CRLF của Git.
+
+Giai đoạn 2 — API tạo và xem trước phương án
+
+[x] 2.1 Tạo API kiểm tra điều kiện
+    API dự kiến: GET /api/v1/borrower/loans/:id/reschedule/eligibility
+    Response:
+    - eligible, blockedReason, startInstallment, earliestAllowedDate.
+    - unpaidPeriodCount, maxAdditionalPeriods, currentMaturityDate.
+    Tiêu chí hoàn tất:
+    - Backend là nguồn quyết định cuối cùng; mobile không tự suy luận để gửi yêu cầu.
+    Đã hoàn tất:
+    - Đã thêm GET /api/v1/borrower/loans/:id/reschedule/eligibility; truy vấn theo đúng borrower đang đăng nhập.
+    - Backend chọn kỳ bắt đầu, kiểm tra giới hạn quá hạn 7 ngày, yêu cầu đang mở, ngày giải ngân và giới hạn 24 tháng.
+    - Response trả đủ kỳ bắt đầu, ngày sớm nhất (+3 ngày), số kỳ chưa trả, số kỳ được bổ sung tối đa và ngày đáo hạn hiện tại.
+
+[x] 2.2 Tạo dịch vụ tính RepaymentSchedule dự kiến
+    Thuật toán:
+    - Lấy các kỳ chưa thanh toán và dư nợ thực tế còn lại từ lịch chính thức.
+    - resultingPeriodCount = unpaidPeriodCount + additionalPeriods.
+    - Kỳ đầu dùng requestedFirstDueDate; các kỳ sau tăng theo tháng và xử lý ngày cuối tháng ổn định.
+    - Phân bổ lại gốc/lãi theo phương pháp dư nợ giảm dần và lãi suất snapshot của khoản vay.
+    - Kỳ cuối điều chỉnh sai số làm tròn để tổng gốc đúng bằng dư nợ gốc snapshot.
+    Quy tắc phí/phạt đã chốt:
+    - Không có chức năng đề nghị miễn hoặc xóa tiền phạt trong yêu cầu cơ cấu.
+    - Trong thời gian yêu cầu đang chờ biểu quyết hoặc chờ áp dụng, tiền phạt vẫn tiếp tục được tính theo chính sách hiện hành.
+    - Chỉ dừng tính phạt đối với kỳ quá hạn cũ sau khi phương án APPROVED đã được áp dụng thành công trên Fineract.
+    - Tiền phạt đã phát sinh đến thời điểm áp dụng thành công được giữ nguyên; không miễn, không nhập vào dư nợ gốc và không dùng làm cơ sở tính lãi cho lịch mới.
+    - Tiền phạt đã phát sinh tiếp tục được theo dõi và thanh toán riêng theo cơ chế hiện tại.
+    - Nếu yêu cầu REJECTED hoặc áp dụng thất bại, việc tính phạt của lịch hiện tại tiếp tục bình thường.
+    - Nếu một kỳ của lịch mới bị quá hạn, hệ thống tính phạt mới theo chính sách quá hạn hiện hành.
+    Tiêu chí hoàn tất:
+    - Tổng gốc lịch dự kiến bằng dư nợ gốc còn lại.
+    - Tổng thanh toán của lịch mới bằng tổng gốc + tổng lãi và không bao gồm tiền phạt cũ.
+    - Tiền phạt cũ được trả về như một nghĩa vụ riêng để giao diện hiển thị minh bạch.
+    - Có test cho ngày 28/29/30/31 và năm nhuận.
+    Đã hoàn tất:
+    - Đã thêm LoanRescheduleService và hàm tính lịch thuần theo dư nợ giảm dần, dùng dư nợ gốc thực tế và lãi suất snapshot.
+    - Tiền phạt còn lại được tách riêng, không nhập gốc và không tham gia tính lãi của lịch mới.
+    - Kỳ cuối hấp thụ sai số làm tròn; test xác nhận tổng gốc bằng dư nợ snapshot.
+    - Test ngày 28/29/30/31, tháng 2 và năm nhuận đã đạt.
+
+[x] 2.3 Tạo API preview phương án
+    API dự kiến: POST /api/v1/borrower/loans/:id/reschedule/preview
+    Input: requestedFirstDueDate, additionalPeriods, reason.
+    Output:
+    - Lịch hiện tại chưa thanh toán.
+    - Lịch dự kiến; tổng gốc, lãi, số kỳ, ngày đáo hạn mới.
+    - proposalToken/proposalHash có thời hạn ngắn để chống gửi phương án cũ.
+    Tiêu chí hoàn tất:
+    - Kiểm tra lại toàn bộ điều kiện ở backend.
+    - Không ghi dữ liệu bền vững khi chỉ preview.
+    Đã hoàn tất:
+    - Đã thêm POST /api/v1/borrower/loans/:id/reschedule/preview và DTO kiểm tra ngày, số kỳ bổ sung, lý do.
+    - API kiểm tra lại quyền sở hữu, trạng thái khoản vay, điều kiện quá hạn, ngày tối thiểu +3, số kỳ 0-3 và trần 24 tháng.
+    - Response trả lịch chưa thanh toán, lịch dự kiến, tổng gốc/lãi, dư nợ snapshot, tiền phạt tách riêng và ngày đáo hạn mới.
+    - proposalHash SHA-256 và proposalToken ký HMAC có hiệu lực 15 phút; preview chỉ đọc và không ghi dữ liệu bền vững.
+    - Backend typecheck/build đạt; test service/policy/controller và regression LoanService đạt.
+
+Giai đoạn 3 — Mobile: nhập yêu cầu và xem phương án
+
+[x] 3.1 Tách RestructuringRequestForm thành component riêng
+    Props dự kiến:
+    - eligibility, defaultFirstDueDate, maxAdditionalPeriods.
+    - onPreview(values), loading và lỗi từ server.
+    Trường nhập:
+    - Ngày thanh toán mới.
+    - Số kỳ bổ sung dạng lựa chọn 0/1/2/3, mặc định 0.
+    - Lý do chi tiết.
+    Tiêu chí hoàn tất:
+    - Component không tự tải khoản vay và có thể test độc lập.
+    Đã hoàn tất:
+    - Đã tách RestructuringRequestForm; component chỉ nhận eligibility, ngày mặc định, giới hạn kỳ, trạng thái tải/lỗi và callback preview.
+    - Form chọn ngày cụ thể bằng date picker native, chọn 0/1/2/3 kỳ (mặc định 0) và lý do tối thiểu 10 ký tự.
+    - Date picker khóa các ngày trước earliestAllowedDate do backend trả về; dữ liệu gửi API vẫn được chuẩn hóa thành YYYY-MM-DD.
+
+[x] 3.2 Cập nhật màn hình yêu cầu cơ cấu
+    Phạm vi:
+    - Thay “ngày trả nợ hằng tháng” bằng ngày thanh toán cụ thể.
+    - Validation ngày tối thiểu +3 ngày và lý do chi tiết.
+    - Hiển thị kỳ bắt đầu, dư nợ, số kỳ chưa thanh toán và giới hạn kỳ bổ sung.
+    - Không hiển thị checkbox đề nghị miễn/xóa tiền phạt.
+    - Nếu có phạt đã phát sinh, hiển thị riêng số tiền và giải thích rằng khoản này không nằm trong lịch mới, không được miễn và vẫn phải thanh toán.
+    Tiêu chí hoàn tất:
+    - Form tương tác bình thường; điều kiện gửi do API eligibility/preview quyết định.
+    Đã hoàn tất:
+    - Màn hình tải song song chi tiết khoản vay, lịch chính thức và eligibility từ backend; nút tại chi tiết khoản vay cũng hỏi eligibility API trước khi chuyển trang.
+    - Hiển thị kỳ bắt đầu, dư nợ gốc, số kỳ chưa trả, giới hạn kỳ bổ sung và lý do backend chặn yêu cầu.
+    - Đã bỏ hoàn toàn checkbox miễn phạt; tiền phạt hiện có được hiển thị riêng cùng giải thích không miễn/không nhập lịch mới.
+    - Submit gọi API preview thật và chỉ chuyển màn hình khi backend chấp nhận phương án.
+
+[x] 3.3 Tạo màn hình xem phương án dự kiến
+    Route dự kiến: /loans/restructuring-preview
+    Nội dung:
+    - So sánh lịch hiện tại và lịch dự kiến.
+    - Gốc/lãi từng kỳ, tổng gốc/lãi, ngày đáo hạn cũ/mới.
+    - Cảnh báo đây là phương án chờ nhà đầu tư biểu quyết.
+    - Nút “Xác nhận & gửi yêu cầu”.
+    Đã hoàn tất:
+    - Đã thêm route /loans/restructuring-preview và store tạm thời chỉ giữ phương án preview trong phiên ứng dụng.
+    - Hiển thị lịch hiện tại/lịch mới, gốc-lãi từng kỳ, tổng gốc-lãi, số kỳ, ngày đáo hạn cũ/mới, tiền phạt tách riêng và lý do.
+    - Có cảnh báo phương án còn chờ biểu quyết; nút xác nhận đã hiện nhưng chưa gọi submit vì API snapshot thuộc Giai đoạn 4.
+    - Mở route trực tiếp hoặc mất state sẽ yêu cầu người dùng quay lại lập phương án mới.
+    - Mobile TypeScript typecheck đạt; ESLint các file liên quan không có lỗi.
+
+Giai đoạn 4 — Snapshot yêu cầu và mở biểu quyết
+
+[ ] 4.1 Tạo API xác nhận gửi yêu cầu
+    API dự kiến: POST /api/v1/borrower/loans/:id/reschedule-requests
+    Input: proposalToken/proposalHash và lý do xác nhận.
+    Xử lý nguyên tử:
+    - Kiểm tra lại eligibility và dữ liệu khoản vay/lịch chưa thay đổi.
+    - Tính lại và so proposalHash.
+    - Snapshot lịch hiện tại, lịch dự kiến, dư nợ và quyền biểu quyết.
+    - Tạo yêu cầu PENDING_VOTE với votingEndsAt = now + 48 giờ.
+    - Chặn yêu cầu trùng/đang mở.
+
+[ ] 4.2 Snapshot danh sách nhà đầu tư và trọng số
+    Công thức:
+    - votingPrincipal = dư nợ gốc mà NĐT đang sở hữu tại thời điểm mở phiên.
+    - Với vị thế đầu tư hiện tại: votingPrincipal = amount - principalReturned - transferredPrincipal.
+    - Vị thế mới của người mua sau chuyển nhượng được tính độc lập theo số dư gốc của vị thế đó.
+    - votingWeight = votingPrincipal / totalVotingPrincipal.
+    Quy tắc đã chốt:
+    - Việc trả nợ gốc thông thường được phân bổ cho tất cả NĐT theo đúng tỷ lệ nên không làm thay đổi tỷ trọng biểu quyết.
+    - Chuyển nhượng toàn bộ hoặc một phần khoản đầu tư có thể làm thay đổi trọng số giữa người bán và người mua.
+    - Chỉ NĐT có votingPrincipal > 0 tại thời điểm mở phiên mới có quyền biểu quyết.
+    - Danh sách, votingPrincipal và votingWeight được snapshot khi mở phiên và giữ cố định trong suốt 48 giờ, kể cả khi có hoàn trả hoặc chuyển nhượng phát sinh sau đó.
+    Tiêu chí hoàn tất:
+    - Tổng trọng số snapshot xấp xỉ 1 sau xử lý làm tròn.
+    - Không dùng số vốn đã hoàn trả/chuyển nhượng như quyền biểu quyết còn hiệu lực.
+
+[ ] 4.3 Gửi thông báo mở biểu quyết
+    - Tạo notification riêng cho từng nhà đầu tư có quyền biểu quyết.
+    - data chứa rescheduleRequestId, loanId và action = RESCHEDULE_VOTE.
+    - Dùng deduplicationKey để không gửi trùng khi retry.
+
+Giai đoạn 5 — Biểu quyết của nhà đầu tư
+
+[ ] 5.1 Tạo API lấy chi tiết phiên biểu quyết
+    API dự kiến: GET /api/v1/investor/reschedule-votes/:requestId
+    Trả về:
+    - Lịch hiện tại, lịch dự kiến, tổng gốc/lãi.
+    - Quyền biểu quyết của NĐT, lựa chọn đã gửi.
+    - Tổng trọng số đồng ý/từ chối, thời gian còn lại và trạng thái.
+
+[ ] 5.2 Tạo API ghi nhận phiếu
+    API dự kiến: POST /api/v1/investor/reschedule-votes/:requestId
+    Input: APPROVE hoặc REJECT.
+    Yêu cầu:
+    - Idempotent, chống double vote và race condition.
+    - Chỉ nhận phiếu trước votingEndsAt và khi trạng thái PENDING_VOTE.
+    - Sau mỗi phiếu, tính ngưỡng kết thúc sớm trong transaction/critical section.
+
+[ ] 5.3 Tạo giao diện biểu quyết mobile
+    Route dự kiến: /investments/reschedule-votes/[id]
+    Nội dung:
+    - Lịch hiện tại và dự kiến, gốc/lãi từng kỳ, tổng gốc/lãi.
+    - Tiến độ đồng ý/từ chối, trọng số cá nhân, đồng hồ còn lại.
+    - Nút Đồng ý/Từ chối và xác nhận trước khi gửi.
+
+[ ] 5.4 Thêm nút “Đến biểu quyết” trong chi tiết thông báo
+    - Chỉ hiện khi notification.data.action = RESCHEDULE_VOTE.
+    - Điều hướng đúng requestId.
+
+Giai đoạn 6 — Đóng phiên và áp dụng kết quả
+
+[ ] 6.1 Tạo worker đóng phiên biểu quyết hết hạn
+    - Quét PENDING_VOTE có votingEndsAt <= now.
+    - APPROVED khi approveWeight > 50%; còn lại REJECTED.
+    - Có khóa phân tán/atomic compare-and-set để nhiều instance không xử lý trùng.
+
+[ ] 6.2 Xử lý kết thúc sớm
+    - APPROVED ngay khi approveWeight > 50% tổng quyền.
+    - REJECTED ngay khi rejectWeight > 50% tổng quyền.
+    - Trạng thái kết quả chỉ được chuyển một lần.
+
+[ ] 6.3 Xử lý REJECTED
+    - Giữ nguyên lịch trả nợ.
+    - Xóa activeRescheduleRequestId nếu có.
+    - Thông báo kết quả cho người vay và các nhà đầu tư có quyền biểu quyết.
+
+[ ] 6.4 Sinh phụ lục cho yêu cầu APPROVED
+    - Tạo tài liệu bất biến từ snapshot đã biểu quyết.
+    - Ghi mã yêu cầu, lịch cũ/mới, kết quả và bằng chứng biểu quyết.
+    - Lưu hash/version và liên kết addendumId với RescheduleRequest.
+    Cơ chế chấp thuận điện tử đã chốt:
+    - Người vay xem đúng phương án/phụ lục dự kiến và xác nhận bằng Smart OTP khi gửi yêu cầu; hành vi này là chấp thuận điện tử của người vay đối với proposalHash/documentHash tương ứng.
+    - NĐT chọn APPROVE và xác nhận bằng Smart OTP; phiếu này đồng thời là biểu quyết thuận và chấp thuận điện tử đối với đúng phiên bản phương án/phụ lục được hiển thị.
+    - Phiếu REJECT được xác nhận bằng Smart OTP là bằng chứng từ chối, không phải chữ ký chấp thuận phụ lục.
+    - Không yêu cầu NĐT APPROVE ký lại lần thứ hai sau khi phiên biểu quyết kết thúc.
+    - Nếu nội dung, lịch dự kiến, proposalHash hoặc documentHash thay đổi thì các chấp thuận cũ không được tái sử dụng; phải tạo phương án/phiên biểu quyết mới.
+    - Bằng chứng phải lưu userId, vai trò, quyết định, proposalHash, documentHash, phiên bản tài liệu, thời gian phía server, Smart OTP transaction ID/kết quả xác thực, nội dung tuyên bố chấp thuận, thiết bị/IP phù hợp và audit log.
+    - Phụ lục cuối cùng tham chiếu phiên biểu quyết, snapshot quyền biểu quyết và bằng chứng xác nhận của người vay/NĐT.
+    - Phương án chỉ có hiệu lực thi hành sau khi phụ lục được tạo, kiểm tra toàn vẹn và lịch mới được áp dụng thành công trên Fineract; đạt ngưỡng biểu quyết chưa tự động thay thế lịch hiện hành.
+
+[ ] 6.4a Bổ sung điều khoản biểu quyết cơ cấu vào hợp đồng đầu tư ban đầu trước khi phát hành tính năng
+    Nội dung tối thiểu:
+    - Quyết định theo tỷ trọng quyền biểu quyết được snapshot tại thời điểm mở phiên.
+    - APPROVE > 50% tổng quyền biểu quyết thì phương án được thông qua và ràng buộc tất cả NĐT của khoản vay, gồm NĐT từ chối hoặc không tham gia, theo cơ chế đã thỏa thuận.
+    - REJECT > 50% được kết thúc sớm; hết 48 giờ mà APPROVE không vượt 50% thì phương án bị từ chối.
+    - Phiếu đã xác nhận bằng Smart OTP không được thay đổi/rút lại.
+    - Smart OTP và thông điệp dữ liệu là cơ chế chấp thuận điện tử đã được các bên thỏa thuận.
+    - Phương án thay đổi nội dung/hash phải được biểu quyết lại.
+    - Dùng thuật ngữ “được các Nhà đầu tư thông qua theo cơ chế biểu quyết đã thỏa thuận”, không dùng “cộng đồng NĐT”.
+    Ghi chú: nội dung hợp đồng cụ thể sẽ được thực hiện sau và cần rà soát pháp lý trước khi phát hành tính năng.
+
+[ ] 6.5 Bổ sung lệnh reschedule trong Fineract adapter
+    - Mở rộng FineractClientApi, FineractHttpClient và DevelopmentFineractClient.
+    - Tạo/approve Fineract reschedule request theo API tương ứng.
+    - Dùng idempotency/correlation key; lưu request ID và phản hồi.
+    - Nếu lỗi: chuyển APPLY_FAILED, không giả định lịch đã đổi, cho phép retry an toàn.
+    Kết quả kiểm tra môi trường Fineract — 2026-10-05:
+    - Container đang chạy: fineract-dev-fineract-1, image fineract-local:dev.
+    - Build thực tế: 0.1.0-SNAPSHOT; commit 8a7f1f90803562a15753ed7b65cd4d272c7db260; build dirty/customized.
+    - Base URL đã cấu hình: http://127.0.0.1:8082/fineract-provider/api/v1; tenant: default.
+    - Backend hiện dùng FINERACT_PROVIDER=development, vì vậy phải chuyển sang provider=fineract trong bài kiểm thử tích hợp thật.
+    - API tạo yêu cầu: POST /rescheduleloans.
+    - API xem lịch preview của yêu cầu: GET /rescheduleloans/{scheduleId}?command=previewLoanReschedule.
+    - API phê duyệt và áp dụng: POST /rescheduleloans/{scheduleId}?command=approve.
+    - API từ chối: POST /rescheduleloans/{scheduleId}?command=reject.
+    - API đọc yêu cầu: GET /rescheduleloans/{scheduleId}; danh sách/template: GET /rescheduleloans và GET /rescheduleloans/template.
+    Mapping payload dự kiến:
+    - loanId = fineractLoanId của khoản vay.
+    - submittedOnDate = ngày hệ thống gửi yêu cầu sang Fineract sau khi biểu quyết APPROVED.
+    - rescheduleFromDate = ngày đến hạn của kỳ bắt đầu cơ cấu hiện tại.
+    - adjustedDueDate = ngày thanh toán mới đã được biểu quyết.
+    - extraTerms = số kỳ bổ sung 0..3.
+    - recalculateInterest = true để Fineract tính lại lãi/lịch chính thức.
+    - rescheduleReasonId = Code Value thuộc code LoanRescheduleReason; phải bootstrap và lưu ID cấu hình thay vì hard-code.
+    - rescheduleReasonComment = lý do đã snapshot trong yêu cầu.
+    - locale/dateFormat phải nhất quán với adapter hiện tại.
+    Quy trình áp dụng:
+    - Tạo Fineract reschedule request → lưu resourceId → gọi preview và đối chiếu với snapshot đã biểu quyết → approve → tải lại loan/repaymentSchedule chính thức để xác nhận.
+    - Không gọi approve nếu preview Fineract lệch snapshot vượt quy tắc làm tròn cho phép; chuyển APPLY_FAILED để điều tra/retry.
+    - Môi trường hiện dùng OAuth cho container nên kiểm thử trực tiếp phải dùng cấu hình xác thực tương ứng; Basic từ backend .env hiện trả HTTP 401.
+
+[ ] 6.6 Đồng bộ sau khi Fineract áp dụng thành công
+    - Tải lại lịch chính thức từ Fineract và đối chiếu với snapshot dự kiến.
+    - Cập nhật metadata khoản vay, trạng thái RESCHEDULED và lastRescheduledAt.
+    - Chỉ đánh dấu APPLIED sau khi đối chiếu thành công.
+    - Thông báo kết quả cho người vay và nhà đầu tư.
+
+Giai đoạn 7 — Theo dõi yêu cầu và hoàn thiện trải nghiệm
+
+[ ] 7.1 Thêm API/màn hình người vay xem trạng thái yêu cầu
+    - PENDING_VOTE, APPROVED/APPLYING, APPLIED, REJECTED, APPLY_FAILED.
+    - Hiển thị tiến độ biểu quyết nhưng không lộ danh tính/lựa chọn của từng NĐT.
+
+[ ] 7.2 Cập nhật nút ở chi tiết khoản vay
+    - Nếu không đủ điều kiện: cảnh báo và không điều hướng (đã có phần xử lý mobile, cần chuyển nguồn quyết định sang API).
+    - Nếu có yêu cầu đang mở: đổi thành “Xem yêu cầu cơ cấu”.
+    - Nếu đủ điều kiện và không có yêu cầu mở: “Xin cơ cấu”.
+
+[ ] 7.3 Hoàn thiện lỗi, retry, audit và bảo mật
+    - Audit các sự kiện preview, submit, vote, resolve, apply và retry.
+    - Rate limit API submit/vote.
+    - Không tin loanId/investorId từ client; luôn lấy danh tính từ access token.
+    - Chuẩn hóa thông báo lỗi tiếng Việt và mã lỗi API.
+
+Giai đoạn 8 — Kiểm thử và nghiệm thu
+
+[ ] 8.1 Unit test policy và bộ tính lịch dự kiến
+[ ] 8.2 Integration test submit + snapshot + chống yêu cầu trùng
+[ ] 8.3 Concurrency test biểu quyết và kết thúc sớm
+[ ] 8.4 Test worker hết 48 giờ và tính ngưỡng đúng tại 50%/trên 50%
+[ ] 8.5 Contract test adapter Fineract thành công, lỗi và retry
+[ ] 8.6 Mobile test validation, điều hướng thông báo và màn hình biểu quyết
+[ ] 8.7 Chạy lint, TypeScript, backend test/build và mobile test liên quan
+[ ] 8.8 Nghiệm thu end-to-end cả nhánh APPROVED và REJECTED
+
+Thứ tự thực hiện bắt buộc
+1. Giai đoạn 1 → 2: backend policy, schema và preview là nền tảng.
+2. Giai đoạn 3: mobile nhập/xem phương án dựa trên API thật.
+3. Giai đoạn 4 → 5: snapshot và biểu quyết.
+4. Giai đoạn 6: đóng phiên, phụ lục và Fineract.
+5. Giai đoạn 7 → 8: theo dõi, hardening và nghiệm thu.
+
+Các điểm cần xác nhận trước khi bắt đầu bước tương ứng
+- Hiện không còn điểm nghiệp vụ/kỹ thuật mở trong danh sách này. Nếu phát sinh khác biệt khi chạy integration test Fineract thật, phải ghi lại tại bước 6.5 trước khi thay đổi mapping.

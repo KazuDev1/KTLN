@@ -44,16 +44,82 @@ export class SmartCaSigningTransaction extends PublicDocument {
 
   @Prop({
     default: 'LOAN_APPLICATION_SIGN',
-    enum: ['LOAN_APPLICATION_SIGN', 'LOAN_FUNDED_SIGN'],
+    enum: ['LOAN_APPLICATION_SIGN', 'LOAN_FUNDED_SIGN', 'INVESTMENT_SIGN'],
     type: String,
   })
-  action!: 'LOAN_APPLICATION_SIGN' | 'LOAN_FUNDED_SIGN';
+  action!: 'LOAN_APPLICATION_SIGN' | 'LOAN_FUNDED_SIGN' | 'INVESTMENT_SIGN';
 
   @Prop({ required: true, type: String })
   provider!: 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';
 
-  @Prop({ required: true, unique: true, type: String })
-  providerTransactionId!: string;
+  @Prop({ sparse: true, unique: true, type: String })
+  providerTransactionId?: string | null;
+
+  @Prop({ required: true, sparse: true, unique: true, type: String })
+  refTranId!: string;
+
+  @Prop({ default: null, type: String })
+  credentialId!: string | null;
+
+  @Prop({ default: null, type: Number })
+  providerStatus!: number | null;
+
+  @Prop({ default: null, type: String })
+  providerStatusDescription!: string | null;
+
+  @Prop({ default: null, type: Date })
+  notifyReceivedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  lastPolledAt!: Date | null;
+
+  @Prop({ default: 0, min: 0, type: Number })
+  pollAttempts!: number;
+
+  @Prop({ default: null, type: Date })
+  completedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  signedDocumentObjectKey!: string | null;
+
+  @Prop({ default: null, type: String })
+  signedDocumentHash!: string | null;
+
+  @Prop({ default: null, min: 0, type: Number })
+  signedDocumentSizeBytes!: number | null;
+
+  @Prop({
+    default: null,
+    enum: ['DATA_SIGNED', 'URL', 'DETACHED_SIGNATURE'],
+    type: String,
+  })
+  signedDocumentSource!: 'DATA_SIGNED' | 'URL' | 'DETACHED_SIGNATURE' | null;
+
+  @Prop({
+    default: 'NOT_VERIFIED',
+    enum: ['NOT_VERIFIED', 'STRUCTURALLY_VALID', 'CRYPTOGRAPHICALLY_VERIFIED'],
+    type: String,
+  })
+  signedDocumentVerificationStatus!:
+    | 'NOT_VERIFIED'
+    | 'STRUCTURALLY_VALID'
+    | 'CRYPTOGRAPHICALLY_VERIFIED';
+
+  @Prop({ default: null, type: Date })
+  signedDocumentStorageVerifiedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  failureCode!: string | null;
+
+  @Prop({ default: null, type: Date })
+  reconciliationRequiredAt!: Date | null;
+
+  @Prop({
+    default: 'NOT_REQUIRED',
+    enum: ['NOT_REQUIRED', 'REQUIRED', 'COMPLETED'],
+    type: String,
+  })
+  reconciliationStatus!: 'NOT_REQUIRED' | 'REQUIRED' | 'COMPLETED';
 
   @Prop({
     default: 'PENDING_USER_CONFIRMATION',
@@ -107,8 +173,6 @@ export const SmartCaSigningTransactionSchema = configureSchema(
   SchemaFactory.createForClass(SmartCaSigningTransaction),
 );
 
-// expiresAt is a business deadline, not a deletion deadline. Retain signature
-// evidence and transaction history. Existing TTL indexes need the explicit migration.
 SmartCaSigningTransactionSchema.index({
   borrowerId: 1,
   loanId: 1,
@@ -116,3 +180,13 @@ SmartCaSigningTransactionSchema.index({
   status: 1,
   createdAt: -1,
 });
+SmartCaSigningTransactionSchema.index(
+  { borrowerId: 1, loanId: 1, contractId: 1, contractVersion: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['CREATED', 'PENDING_USER_CONFIRMATION'] },
+    },
+    name: 'unique_active_smart_ca_contract_transaction',
+  },
+);

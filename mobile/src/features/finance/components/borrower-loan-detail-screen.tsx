@@ -2,6 +2,7 @@ import { loanCompletionLabel, repaymentHistoryStatus } from '../utils/loan-compl
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useRef, useState } from 'react';
 import {
+  Alert,
   Platform,
   RefreshControl,
   ScrollView,
@@ -48,6 +49,7 @@ import {
   financeApi,
   type ApiOfficialRepaymentSchedule,
   type ApiLoanDetail,
+  type ApiRescheduleEligibility,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
@@ -131,6 +133,7 @@ export function BorrowerLoanDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [officialSchedule, setOfficialSchedule] = useState<ApiOfficialRepaymentSchedule | null>(null);
+  const [rescheduleEligibility, setRescheduleEligibility] = useState<ApiRescheduleEligibility | null>(null);
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
   const generationRef = useRef(0);
 
@@ -158,12 +161,16 @@ export function BorrowerLoanDetailScreen() {
         financeApi.borrowerLoanDetail(loanId),
         isRefresh ? new Promise((resolve) => setTimeout(resolve, 400)) : Promise.resolve(),
       ]);
-      const schedule = ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(data.status)
+      const schedule = ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(data.status)
         ? await financeApi.officialSchedule(loanId).catch(() => null)
+        : null;
+      const eligibility = ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(data.status)
+        ? await financeApi.rescheduleEligibility(loanId).catch(() => null)
         : null;
       if (gen !== generationRef.current) return;
       setLoan(data);
       setOfficialSchedule(schedule);
+      setRescheduleEligibility(eligibility);
     } catch (err) {
       if (gen === generationRef.current && !isRefresh) {
         setError(err);
@@ -289,7 +296,7 @@ export function BorrowerLoanDetailScreen() {
     (loan.status === 'SUBMITTED' && !isApplicationSigned);
   const hasBottomActions =
     isPendingSignature ||
-    ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status);
+    ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status);
 
   const bottomInset = Math.max(insets.bottom, 12);
   const defaultBottomPadding = !hasBottomActions
@@ -374,7 +381,7 @@ export function BorrowerLoanDetailScreen() {
   const hasDisbursed = Boolean(
     loan.actualDisbursementDate ||
       loan.disbursementStatus === 'COMPLETED' ||
-      ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status),
+      ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status),
   );
   const platformFeeLabel = 'Phí nền tảng:';
   const netDisbursementLabel = hasDisbursed
@@ -433,7 +440,7 @@ export function BorrowerLoanDetailScreen() {
     loan.disbursementDecisionMode === 'MANUAL' &&
     loan.disbursementApprovalStatus === 'PENDING';
   const disbursementCompleted =
-    ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status) ||
+    ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status) ||
     loan.disbursementStatus === 'COMPLETED';
   const stages = [
     {
@@ -519,7 +526,7 @@ export function BorrowerLoanDetailScreen() {
         ? (loan.completion?.type === 'EARLY_SETTLEMENT' ? 'Đã tất toán trước hạn ✓' : 'Đã hoàn tất khoản vay ✓')
         : isDefaulted
           ? 'Khoản vay đã chuyển nợ xấu theo chính sách hệ thống; nghĩa vụ trả nợ vẫn còn'
-        : loan.status === 'ACTIVE'
+        : loan.status === 'ACTIVE' || loan.status === 'RESCHEDULED'
           ? `Đang trả nợ · Dư nợ: ${formatVnd(outstandingAmount || amount, locale)}`
           : loan.status === 'OVERDUE'
             ? 'Khoản vay đang có kỳ hạn quá hạn'
@@ -527,7 +534,7 @@ export function BorrowerLoanDetailScreen() {
       date: formatDate(repaymentJourneyDate, locale),
       status: ['REPAID', 'SETTLED'].includes(loan.status)
         ? 'DONE'
-        : ['ACTIVE', 'OVERDUE'].includes(loan.status)
+        : ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status)
           ? 'CURRENT'
           : 'PENDING',
     },
@@ -1394,7 +1401,7 @@ export function BorrowerLoanDetailScreen() {
               <FileCheck color="#FFFFFF" size={15} />
               <AppText style={styles.primaryActionBtnText}>Kiểm tra & ký hồ sơ</AppText>
             </TouchableOpacity>
-          ) : loan.status === 'ACTIVE' || loan.status === 'OVERDUE' ? (
+          ) : ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status) ? (
             <View style={{ gap: 8 }}>
               <View style={styles.twoButtonsRow}>
                 <TouchableOpacity
@@ -1417,11 +1424,47 @@ export function BorrowerLoanDetailScreen() {
               </View>
               <TouchableOpacity
                 activeOpacity={0.8}
+                onPress={() => {
+                  if (rescheduleEligibility?.activeRequest) {
+                    router.push(`/loans/reschedule-status?loanId=${loan.id}&requestId=${rescheduleEligibility.activeRequest.id}`);
+                    return;
+                  }
+                  if (!rescheduleEligibility?.eligible) {
+                      const messages: Record<string, string> = {
+                        OPEN_REQUEST_EXISTS: 'Khoản vay đang có một yêu cầu cơ cấu chưa kết thúc.',
+                        DISBURSEMENT_DATE_UNAVAILABLE: 'Chưa xác định được ngày giải ngân của khoản vay.',
+                        NO_UNPAID_INSTALLMENT: 'Khoản vay không còn kỳ chưa thanh toán.',
+                        OVERDUE_LIMIT_EXCEEDED: 'Kỳ bắt đầu đã quá hạn hơn 7 ngày. Vui lòng liên hệ bộ phận hỗ trợ để được hướng dẫn.',
+                        MAX_TERM_EXCEEDED: 'Không thể lập phương án trong giới hạn thời hạn khoản vay tối đa 24 tháng.',
+                      };
+                    Alert.alert(
+                      'Không thể gửi yêu cầu cơ cấu',
+                      rescheduleEligibility
+                        ? messages[rescheduleEligibility.blockedReason ?? ''] ?? 'Khoản vay hiện không đủ điều kiện cơ cấu.'
+                        : 'Chưa thể kiểm tra điều kiện cơ cấu. Vui lòng tải lại trang.',
+                    );
+                    return;
+                  }
+                  router.push(`/loans/restructuring-request?loanId=${loan.id}`);
+                }}
+                style={[
+                  styles.restructuringActionBtn,
+                  {
+                    backgroundColor: isDark ? 'rgba(139, 92, 246, 0.12)' : '#F5F3FF',
+                    borderColor: isDark ? 'rgba(139, 92, 246, 0.35)' : '#C4B5FD',
+                  },
+                ]}
+              >
+                <Repeat2 color="#8B5CF6" size={15} />
+                <AppText numberOfLines={1} style={styles.restructuringActionBtnText}>{rescheduleEligibility?.activeRequest ? 'Xem yêu cầu cơ cấu' : 'Xin cơ cấu thời hạn trả nợ'}</AppText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.8}
                 onPress={() => router.push(`/loans/payoff?loanId=${loan.id}`)}
                 style={[styles.payoffActionBtn, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5', borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0' }]}
               >
                 <CheckCircle2 color="#10B981" size={15} />
-                <AppText style={styles.payoffActionBtnText}>Tất toán khoản vay</AppText>
+                <AppText numberOfLines={1} style={styles.payoffActionBtnText}>Tất toán khoản vay</AppText>
               </TouchableOpacity>
             </View>
           ) : loan.status === 'REPAID' || loan.status === 'SETTLED' ? (
@@ -1844,11 +1887,33 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 10,
     borderWidth: 1,
+    paddingHorizontal: 12,
+  },
+  restructuringActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+  },
+  restructuringActionBtnText: {
+    color: '#8B5CF6',
+    fontSize: 12.5,
+    fontWeight: '700',
+    flexShrink: 1,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   payoffActionBtnText: {
     color: '#059669',
     fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   secondaryActionBtn: {
     flex: 1,

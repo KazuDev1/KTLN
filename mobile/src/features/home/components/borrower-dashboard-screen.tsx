@@ -38,6 +38,7 @@ import {
 } from '@/features/finance/api/finance.api';
 import { creditScoreApi } from '@/features/credit-score/api/credit-score.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { styles } from '@/styles/home-screen.styles';
@@ -64,17 +65,35 @@ interface LoanPackageItem {
 
 export function BorrowerDashboardScreen() {
   const router = useRouter();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
   const currentUser = useAuthStore((state) => state.currentUser);
 
   const [showBalance, setShowBalance] = useState(true);
-  const [now] = useState(() => Date.now());
+  const [referenceTime, setReferenceTime] = useState(() => Date.now());
 
   // Fetch danh sách khoản vay của người vay
   const loansResource = useFinanceResource(
-    useCallback(() => financeApi.borrowerLoans({ page: 1, limit: 20 }), []),
+    useCallback(async () => {
+      const loans = await financeApi.borrowerLoans({ page: 1, limit: 20 });
+      const activeLoans = loans.items.filter((loan) =>
+        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status),
+      );
+      const scheduleResults = await Promise.allSettled(
+        activeLoans.map((loan) => financeApi.officialSchedule(loan.id)),
+      );
+      const scheduleByLoanId = Object.fromEntries(
+        activeLoans.map((loan, index) => [
+          loan.id,
+          scheduleResults[index].status === 'fulfilled'
+            ? scheduleResults[index].value
+            : null,
+        ]),
+      );
+
+      return { ...loans, scheduleByLoanId };
+    }, []),
   );
 
   // Fetch gói vay sản phẩm
@@ -97,6 +116,7 @@ export function BorrowerDashboardScreen() {
     borrowingCapacityResource.loading;
 
   const handleRefresh = useCallback(() => {
+    setReferenceTime(Date.now());
     loansResource.reload();
     productsResource.reload();
     creditSummaryResource.reload();
@@ -116,7 +136,7 @@ export function BorrowerDashboardScreen() {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const active = items.filter((l) =>
-        ['ACTIVE', 'OVERDUE'].includes(l.status),
+        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(l.status),
       );
       if (active.length > 0) {
         return active.reduce(
@@ -128,57 +148,64 @@ export function BorrowerDashboardScreen() {
     return 0;
   }, [borrowingCapacityResource.data, loansResource.data]);
 
-  // Danh sách khoản vay đang hoạt động / cần thanh toán
+  // Danh sách khoản vay đang hoạt động / cần thanh toán (chỉ hiển thị khi đã giải ngân)
   const activeLoans: DueRepaymentItem[] = useMemo(() => {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const filtered = items.filter((l) =>
-        ['ACTIVE', 'OVERDUE'].includes(l.status),
+        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(l.status),
       );
       if (filtered.length > 0) {
         return filtered.map((loan) => {
-          const amt = Number(loan.amount) || 0;
-          const term = loan.termMonths || 12;
-          const rate = Number(loan.annualInterestRate) || 0;
-          const firstInstallment = loan.acceptedRepaymentPreview?.installments?.[0];
-          const installment =
-            firstInstallment?.total ??
-            Math.round(amt / term + (amt * (rate / 100)) / 12);
+          const officialSchedule = loansResource.data?.scheduleByLoanId[loan.id];
+          const nextInstallment = officialSchedule?.nextInstallment;
 
-          const firstDueDateRaw =
-            firstInstallment?.dueDate ?? loan.expectedDisbursementDate;
-          const dueDate = firstDueDateRaw ? new Date(firstDueDateRaw) : null;
+          const dueDateRaw = nextInstallment?.dueDate;
+          const parsedDueDate = dueDateRaw ? new Date(dueDateRaw) : null;
+
           const isValidDueDate = Boolean(
-            dueDate && !Number.isNaN(dueDate.getTime()),
+            parsedDueDate && !Number.isNaN(parsedDueDate.getTime())
           );
+
           const dayDiff =
-            isValidDueDate && dueDate
+            isValidDueDate && parsedDueDate
               ? Math.ceil(
-                  (dueDate.getTime() - now) / (1000 * 60 * 60 * 24),
+                  (parsedDueDate.getTime() - referenceTime) /
+                    (1000 * 60 * 60 * 24),
                 )
               : null;
+
           const isOverdue =
-            loan.status === 'OVERDUE' || (dayDiff !== null && dayDiff < 0);
-          const remainingDaysText =
-            loan.status === 'OVERDUE'
-              ? 'Quá hạn'
-              : dayDiff === null
-                ? 'Chờ cập nhật'
-                : dayDiff > 0
-                  ? 'Còn ' + dayDiff + ' ngày'
-                  : dayDiff === 0
-                    ? 'Hôm nay'
-                    : 'Quá hạn ' + Math.abs(dayDiff) + ' ngày';
+            loan.status === 'OVERDUE' ||
+            (dayDiff !== null && dayDiff < 0);
+
           return {
             id: loan.id,
             title: loan.purpose?.trim() || loan.loanProductName || 'Khoản vay',
-            code: loan.referenceCode ? `#${loan.referenceCode}` : `#${loan.id.slice(0, 5).toUpperCase()}`,
-            dueAmount: installment,
+            code: loan.referenceCode
+              ? `#${loan.referenceCode}`
+              : `#${loan.id.slice(0, 5).toUpperCase()}`,
+
+            dueAmount: nextInstallment?.remainingTotal ?? 0,
+
             dueDateFormatted:
-              isValidDueDate && dueDate
-                ? formatLocaleDate(dueDate, locale)
-                : 'Chờ cập nhật',
-            remainingDaysText,
+              isValidDueDate && parsedDueDate
+                ? formatLocaleDate(parsedDueDate, locale)
+                : officialSchedule && !nextInstallment
+                  ? 'Đã hoàn tất'
+                  : 'Chờ cập nhật',
+
+            remainingDaysText:
+              officialSchedule && !nextInstallment
+                ? 'Không còn kỳ phải trả'
+                : dayDiff === null
+                  ? 'Chờ cập nhật'
+                  : dayDiff > 0
+                    ? `Còn ${dayDiff} ngày`
+                    : dayDiff === 0
+                      ? 'Hôm nay'
+                      : `Quá hạn ${Math.abs(dayDiff)} ngày`,
+
             isOverdue,
           };
         });
@@ -186,23 +213,29 @@ export function BorrowerDashboardScreen() {
     }
 
     return [];
-  }, [loansResource.data, locale]);
+  }, [loansResource.data, locale, referenceTime]);
 
   // Danh sách gói vay đề xuất
   const recommendedPackages: LoanPackageItem[] = useMemo(() => {
     const products = productsResource.data;
     if (Array.isArray(products) && products.length > 0) {
-      return products.map((p) => ({
-        id: String(p.id),
-        name: p.name || 'Gói vay',
-        limitText: formatVnd(p.maxPrincipal || p.principal?.default || 0, locale),
-        interestText: `Từ ${p.interest?.min ?? p.interest?.default ?? 0}%/năm`,
-        termText: `${p.term?.min ?? 1}-${p.term?.max ?? 12} tháng`,
-      }));
+      return products
+        .filter((product) => product.eligibleForProduct)
+        .map((product) => {
+          const nameTranslationKey = getLoanProductNameTranslationKey(product.shortName);
+
+          return {
+            id: String(product.id),
+            name: nameTranslationKey ? t(nameTranslationKey) : product.name || 'Gói vay',
+            limitText: formatVnd(product.effectiveMaxPrincipal, locale),
+            interestText: `Từ ${product.interest?.min ?? product.interest?.default ?? 0}%/năm`,
+            termText: `${product.term?.min ?? 1}-${product.term?.max ?? 12} tháng`,
+          };
+        });
     }
 
     return [];
-  }, [productsResource.data, locale]);
+  }, [productsResource.data, locale, t]);
 
   // Có khoản vay đang hoạt động hay không
   const hasActiveLoans = activeLoans.length > 0;
@@ -224,7 +257,11 @@ export function BorrowerDashboardScreen() {
         router.push('/(app)/profile/financial-risk' as Href);
         break;
       case 'REPAYMENT_SCHEDULE':
-        router.push('/(app)/loans/repayment-schedule' as Href);
+        if (activeLoans.length > 0) {
+          router.push('/(app)/loans/repayment-schedule' as Href);
+        } else {
+          router.push('/(app)/(tabs)/loans' as Href);
+        }
         break;
       case 'PAYOFF':
         router.push('/(app)/loans/payoff' as Href);
@@ -248,11 +285,11 @@ export function BorrowerDashboardScreen() {
     } as Href);
   };
 
-  // Nút Xem chi tiết gói vay
-  const handleViewPackage = (packageId: string) => {
+  // Đăng ký trực tiếp gói vay được đề xuất
+  const handleApplyLoan = (productId: string) => {
     router.push({
       pathname: '/(app)/loans/apply',
-      params: { productId: packageId },
+      params: { productId },
     } as Href);
   };
 
@@ -754,12 +791,10 @@ export function BorrowerDashboardScreen() {
 
                   <TouchableOpacity
                     activeOpacity={0.85}
-                    onPress={() => handleViewPackage(item.id)}
-                    style={[styles.investButton, { backgroundColor: theme.primary }]}
+                    onPress={() => handleApplyLoan(item.id)}
+                    style={[styles.cardActionButton, { backgroundColor: theme.primary }]}
                   >
-                    <AppText style={styles.investButtonText}>
-                      XEM CHI TIẾT
-                    </AppText>
+                    <AppText numberOfLines={1} style={styles.cardActionButtonText}>ĐĂNG KÝ VAY</AppText>
                   </TouchableOpacity>
                 </View>
               ))}

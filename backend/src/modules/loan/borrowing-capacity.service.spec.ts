@@ -232,8 +232,12 @@ describe('BorrowingCapacityService', () => {
   });
 
   it('21. includes OVERDUE in outstanding exposure and concurrent count', () => {
-    const parts = splitBorrowingCapacityLoans([{ status: 'OVERDUE' }, { status: 'ACTIVE' }]);
-    expect(parts.outstanding).toHaveLength(2);
+    const parts = splitBorrowingCapacityLoans([
+      { status: 'OVERDUE' },
+      { status: 'ACTIVE' },
+      { status: 'RESCHEDULED' },
+    ]);
+    expect(parts.outstanding).toHaveLength(3);
   });
 
   it('22. reserves every submitted lifecycle state', () => {

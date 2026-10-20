@@ -26,8 +26,8 @@ import {
   XCircle,
 } from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -50,6 +50,7 @@ import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
   apiErrorMessage,
   financeApi,
+  type ApiLoanProduct,
   type LocalLoanSupportingDocument,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
@@ -585,8 +586,23 @@ export function LoanApplySkeleton() {
   );
 }
 
+function getInitialProductFormValues(product: ApiLoanProduct) {
+  const initialAmount = alignLoanAmountMin(product.effectiveMinPrincipal);
+
+  return {
+    amount: initialAmount <= product.effectiveMaxPrincipal ? String(initialAmount) : '',
+    interestRate: String(product.interest.default || product.interest.min || ''),
+    termMonths: String(product.term.default || product.term.min || ''),
+  };
+}
+
 export function LoanApplyScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ productId?: string | string[] }>();
+  const rawProductId = Array.isArray(params.productId) ? params.productId[0] : params.productId;
+  const requestedProductId = rawProductId && /^\d+$/.test(rawProductId)
+    ? Number(rawProductId)
+    : undefined;
   const theme = useTheme();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
@@ -611,7 +627,7 @@ export function LoanApplyScreen() {
     }, [eligibilityResource.reload, productResource.reload])
   );
 
-  const [selectedProductId, setSelectedProductId] = useState<number>();
+  const [selectedProductId, setSelectedProductId] = useState<number | undefined>(requestedProductId);
   const [amount, setAmount] = useState('');
   const [purpose, setPurpose] = useState('');
   const [termMonths, setTermMonths] = useState('');
@@ -619,14 +635,38 @@ export function LoanApplyScreen() {
   const [supportingDocuments, setSupportingDocuments] = useState<LocalLoanSupportingDocument[]>([]);
   const [error, setError] = useState<string>();
   const [previewing, setPreviewing] = useState(false);
+  const initializedRouteProductRef = useRef<number | undefined>(undefined);
 
-  const selectedProduct = productResource.data?.find((p) => p.id === selectedProductId);
+  const selectedProduct = productResource.data?.find(
+    (product) => product.id === selectedProductId && product.eligibleForProduct,
+  );
   const applicationConstraints = selectedProduct?.applicationConstraints;
 
   const canonicalLoanIntent = selectedProduct?.loanIntent ?? selectedProduct?.purposeCategory ?? null;
   const purposeCategoryLabel = canonicalLoanIntent
     ? t(loanIntentTranslationKeys[canonicalLoanIntent] ?? 'finance.loanApply.form.purposeCategoryUnavailable')
     : '';
+
+  useEffect(() => {
+    if (
+      !requestedProductId ||
+      !selectedProduct ||
+      !selectedProduct.eligibleForProduct ||
+      initializedRouteProductRef.current === selectedProduct.id
+    ) {
+      return;
+    }
+
+    initializedRouteProductRef.current = selectedProduct.id;
+    const timer = setTimeout(() => {
+      const initialValues = getInitialProductFormValues(selectedProduct);
+      setAmount(initialValues.amount);
+      setTermMonths(initialValues.termMonths);
+      setRequestedInterestRate(initialValues.interestRate);
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [requestedProductId, selectedProduct]);
 
   const formatFrequency = (value: string | undefined, plural: boolean) =>
     t(frequencyTranslationKeys[getFrequencyKey(value, plural)]);
@@ -1202,12 +1242,10 @@ export function LoanApplyScreen() {
                   onPress={() => {
                     if (!p.eligibleForProduct) return;
                     setSelectedProductId(p.id);
-                    const initialAmount = alignLoanAmountMin(p.effectiveMinPrincipal);
-                    setAmount(
-                      initialAmount <= p.effectiveMaxPrincipal ? String(initialAmount) : '',
-                    );
-                    setTermMonths(String(p.term.default || p.term.min || ''));
-                    setRequestedInterestRate(String(p.interest.default || p.interest.min || ''));
+                    const initialValues = getInitialProductFormValues(p);
+                    setAmount(initialValues.amount);
+                    setTermMonths(initialValues.termMonths);
+                    setRequestedInterestRate(initialValues.interestRate);
                   }}
                   style={{
                     ...styles.flatActionBtn,

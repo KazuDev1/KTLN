@@ -142,6 +142,15 @@ export class InvestmentController {
     @Param('loanId') loanId: string,
     @Body() input: CreateInvestmentDto,
   ) {
+    if (input.signatureMethod === 'SMART_CA') {
+      return this.investments.create(user.id, loanId, input);
+    }
+    if (!input.transactionPin) {
+      throw new BadRequestException('Transaction PIN is required');
+    }
+    if (!input.smartOtp) {
+      throw new BadRequestException('Smart OTP is required');
+    }
     await this.authService.verifyTransactionPin(user.id, input.transactionPin);
     const otpVerification = await this.authService.verifySmartOtp(user.id, {
       otp: input.smartOtp,
@@ -167,6 +176,15 @@ export class InvestmentController {
     const targetLoanId = input.loanId;
     if (!targetLoanId) {
       throw new BadRequestException('loanId is required');
+    }
+    if (input.signatureMethod === 'SMART_CA') {
+      return this.investments.create(user.id, targetLoanId, input);
+    }
+    if (!input.transactionPin) {
+      throw new BadRequestException('Transaction PIN is required');
+    }
+    if (!input.smartOtp) {
+      throw new BadRequestException('Smart OTP is required');
     }
     await this.authService.verifyTransactionPin(user.id, input.transactionPin);
     const otpVerification = await this.authService.verifySmartOtp(user.id, {

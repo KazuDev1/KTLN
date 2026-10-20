@@ -123,6 +123,7 @@ export type ApiLoanStatus =
   | 'FUNDING'
   | 'FUNDED'
   | 'ACTIVE'
+  | 'RESCHEDULED'
   | 'OVERDUE'
   | 'REPAID'
   | 'SETTLED'
@@ -161,15 +162,29 @@ export type ApiLoanApplicationRecovery = {
 
 export type ApiSmartCaSigningTransaction = {
   transactionId: string;
-  providerTransactionId: string;
+  providerTransactionId: string | null;
+  refTranId: string;
   provider: 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';
   environment: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
   status: 'CREATED' | 'PENDING_USER_CONFIRMATION' | 'SIGNED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
+  reconciliationStatus: 'NOT_REQUIRED' | 'REQUIRED' | 'COMPLETED';
   contractId: string;
   contractVersion: number;
   contractHash: string;
   expiresAt: string;
   signedAt: string | null;
+  credentialId: string | null;
+  providerStatus: number | null;
+  providerStatusDescription: string | null;
+  guidance: string | null;
+  signedDocumentEvidence: {
+    failureCode: string | null;
+    hash: string | null;
+    sizeBytes: number | null;
+    source: 'DATA_SIGNED' | 'URL' | 'DETACHED_SIGNATURE' | null;
+    storageVerifiedAt: string | null;
+    verificationStatus: 'NOT_VERIFIED' | 'STRUCTURALLY_VALID' | 'CRYPTOGRAPHICALLY_VERIFIED';
+  };
   certificateEnvironment: 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
   certificateStatus: 'NOT_AVAILABLE_IN_MOCK' | 'PROVIDER_ISSUED' | null;
 };
@@ -304,6 +319,122 @@ export type ApiOfficialRepaymentInstallment = Omit<ApiRepaymentPreviewInstallmen
   totalPaid: number;
   remainingTotal: number;
   status: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
+};
+
+export type ApiSmartCaConnection = {
+  connected: boolean;
+  connectedAt?: string;
+  defaultCredentialId?: string | null;
+  scope?: string;
+  status: 'NOT_CONNECTED' | 'ACTIVE' | 'REAUTH_REQUIRED';
+};
+
+export type ApiSmartCaAuthorization = {
+  authorizationUrl: string;
+  expiresAt: string;
+  method: 'GET';
+};
+
+export type ApiSmartCaCredential = {
+  authMode: string | null;
+  certificate: {
+    issuer: string | null;
+    serialNumber: string | null;
+    status: string | null;
+    subject: string | null;
+    validFrom: string | null;
+    validTo: string | null;
+  };
+  credentialId: string;
+  key: {
+    algorithms: string[];
+    length: number | null;
+    status: string | null;
+  };
+  scal: string | null;
+  status: string | null;
+};
+
+export type ApiRescheduleEligibility = {
+  eligible: boolean;
+  blockedReason: 'OPEN_REQUEST_EXISTS' | 'DISBURSEMENT_DATE_UNAVAILABLE' | 'NO_UNPAID_INSTALLMENT' | 'OVERDUE_LIMIT_EXCEEDED' | 'MAX_TERM_EXCEEDED' | null;
+  startInstallment: {
+    installmentNumber: number;
+    dueDate: string;
+    status: 'PENDING' | 'DUE' | 'OVERDUE';
+  } | null;
+  earliestAllowedDate: string;
+  unpaidPeriodCount: number;
+  maxAdditionalPeriods: number;
+  currentMaturityDate: string | null;
+  activeRequest: {
+    id: string;
+    status: ApiRescheduleStatus;
+    votingEndsAt: string | null;
+  } | null;
+};
+
+export type ApiRescheduleStatus = 'PENDING_VOTE' | 'APPROVED' | 'REJECTED' | 'APPLYING' | 'APPLIED' | 'APPLY_FAILED' | 'CANCELLED';
+
+export type ReschedulePreviewInput = {
+  requestedFirstDueDate: string;
+  additionalPeriods: number;
+  reason: string;
+};
+
+export type ApiRescheduleScheduleItem = {
+  installmentNumber: number;
+  dueDate: string | null;
+  principal: number;
+  interest: number;
+  total: number;
+  status?: 'PENDING' | 'DUE' | 'OVERDUE' | 'PAID';
+  fees?: number;
+  penalty?: number;
+};
+
+export type ApiReschedulePreview = {
+  currentUnpaidSchedule: ApiRescheduleScheduleItem[];
+  proposedSchedule: ApiRescheduleScheduleItem[];
+  totals: { principal: number; interest: number; total: number };
+  resultingPeriodCount: number;
+  newMaturityDate: string;
+  outstandingPrincipal: number;
+  legacyPenaltyOutstanding: number;
+  annualInterestRate: number;
+  proposalHash: string;
+  proposalToken: string;
+  proposalExpiresAt: string;
+};
+
+export type ApiRescheduleRequest = {
+  id: string;
+  loanId: string;
+  status: 'PENDING_VOTE';
+  votingStartedAt: string;
+  votingEndsAt: string;
+};
+
+export type ApiBorrowerRescheduleRequest = {
+  id: string;
+  loanId: string;
+  status: ApiRescheduleStatus;
+  reason: string;
+  requestedFirstDueDate: string;
+  additionalPeriods: number;
+  proposalHash: string;
+  currency: string;
+  votingStartedAt: string;
+  votingEndsAt: string;
+  resolvedAt: string | null;
+  remainingSeconds: number;
+  approveWeight: number;
+  rejectWeight: number;
+  pendingWeight: number;
+  currentSchedule: ApiRescheduleScheduleItem[];
+  proposedSchedule: ApiRescheduleScheduleItem[];
+  addendumId: string | null;
+  applicationMessage: string | null;
 };
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string } | string; message?: string; success?: boolean };
@@ -874,7 +1005,34 @@ export type ApiNotification = {
   readAt: string | null;
   title: string;
   type: string;
-  data?: Record<string, unknown> | null;
+  data?: {
+    action?: string;
+    loanId?: string;
+    rescheduleRequestId?: string;
+    [key: string]: unknown;
+  } | null;
+};
+
+export type ApiRescheduleVoteDetail = {
+  requestId: string;
+  loanId: string;
+  status: 'PENDING_VOTE' | 'APPROVED' | 'REJECTED' | 'APPLYING' | 'APPLIED' | 'APPLY_FAILED' | 'CANCELLED';
+  reason: string;
+  proposalHash: string;
+  currency: string;
+  votingStartedAt: string;
+  votingEndsAt: string;
+  remainingSeconds: number;
+  currentSchedule: (ApiRescheduleScheduleItem & { fees: number; penalties: number })[];
+  proposedSchedule: (ApiRescheduleScheduleItem & { fees: number; penalties: number })[];
+  currentTotals: { principal: number; interest: number; fees: number; penalties: number; total: number };
+  proposedTotals: { principal: number; interest: number; fees: number; penalties: number; total: number };
+  currentMaturityDate: string | null;
+  proposedMaturityDate: string | null;
+  approveWeight: number;
+  rejectWeight: number;
+  pendingWeight: number;
+  voter: { votingPrincipal: number; votingWeight: number; decision: 'APPROVE' | 'REJECT' | null; votedAt: string | null };
 };
 
 export type ApiAutoInvestConfig = {
@@ -941,6 +1099,59 @@ export class FinanceApiError extends Error {
   }
 }
 
+function unwrapSmartCaResponse(response: unknown): unknown {
+  let candidate = response;
+  const visited = new Set<object>();
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (!candidate || typeof candidate !== 'object') return candidate;
+    if (visited.has(candidate)) return candidate;
+    visited.add(candidate);
+    const record = candidate as Record<string, unknown>;
+    if (
+      typeof record.status === 'string' ||
+      typeof record.transactionId === 'string' ||
+      typeof record.refTranId === 'string' ||
+      typeof record.providerTransactionId === 'string'
+    ) {
+      return candidate;
+    }
+    if (!Object.prototype.hasOwnProperty.call(record, 'data')) return candidate;
+    candidate = record.data;
+  }
+  return candidate;
+}
+
+function normalizeSmartCaTransaction(
+  response: ApiSmartCaSigningTransaction | { data?: unknown },
+): ApiSmartCaSigningTransaction {
+  const candidate = unwrapSmartCaResponse(response);
+  const transaction = candidate as ApiSmartCaSigningTransaction & {
+    _id?: unknown;
+    id?: unknown;
+  };
+  const transactionId = [
+    transaction.transactionId,
+    transaction.id,
+    transaction._id,
+    transaction.refTranId,
+    transaction.providerTransactionId,
+  ].find((value): value is string => typeof value === 'string' && value.length > 0);
+  if (!transactionId) {
+    console.warn('[smartca] transaction response has no identifier', {
+      keys: candidate && typeof candidate === 'object' ? Object.keys(candidate) : [],
+      status: transaction?.status ?? null,
+    });
+  }
+  return { ...transaction, transactionId: transactionId ?? '' };
+}
+
+function normalizeOptionalSmartCaTransaction(
+  response: ApiSmartCaSigningTransaction | { data?: unknown } | null,
+): ApiSmartCaSigningTransaction | null {
+  const candidate = unwrapSmartCaResponse(response);
+  return candidate === null ? null : normalizeSmartCaTransaction(candidate as ApiSmartCaSigningTransaction);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedRequest(path, init);
   const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
@@ -993,12 +1204,13 @@ export const financeApi = {
   createInvestment: (
     loanId: string,
     amount: number,
-    smartOtp: string,
-    transactionPin: string,
+    smartOtp?: string,
+    transactionPin?: string,
     signatureMethod?: string,
     sourceSavingsAccountId?: string,
     idempotencyKey?: string,
     signatureData?: string,
+    smartCaTransactionId?: string,
   ) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
     body: JSON.stringify({
       amount,
@@ -1006,6 +1218,7 @@ export const financeApi = {
       loanId,
       signatureMethod,
       signatureData,
+      smartCaTransactionId,
       smartOtp,
       transactionPin,
       sourceSavingsAccountId,
@@ -1061,8 +1274,24 @@ export const financeApi = {
   investorLoanApplicationContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/application-contract/content`, {
     method: 'GET',
   }),
-  createSmartCaSigningTransaction: (loanId: string, contractId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {
-    body: JSON.stringify({ contractId }),
+  createInvestorSmartCaSigningTransaction: (
+    loanId: string,
+    payload?: { contractId?: string; credentialId?: string },
+  ) => request<ApiSmartCaSigningTransaction>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/transactions`, {
+    body: JSON.stringify(payload ?? {}),
+    method: 'POST',
+  }).then(normalizeSmartCaTransaction),
+  getCurrentInvestorSmartCaSigningTransaction: (loanId: string) => request<ApiSmartCaSigningTransaction | null>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/current-transaction`).then(normalizeOptionalSmartCaTransaction),
+  getInvestorSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`).then(normalizeSmartCaTransaction),
+  confirmInvestorSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/investor/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}/confirm`, {
+    method: 'POST',
+  }).then(normalizeSmartCaTransaction),
+  createSmartCaSigningTransaction: (loanId: string, contractId: string, credentialId?: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions`, {
+    body: JSON.stringify({ contractId, credentialId }),
+    method: 'POST',
+  }).then(normalizeSmartCaTransaction),
+  smartCaConnection: () => request<ApiSmartCaConnection>('/api/v1/borrower/smart-ca/connection'),
+  startSmartCaAuthorization: () => request<ApiSmartCaAuthorization>('/api/v1/borrower/smart-ca/authorization', {
     method: 'POST',
   }),
   checkSmartCaCertificate: (loanId: string, citizenId: string) => request<{
@@ -1072,10 +1301,15 @@ export const financeApi = {
   }>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/certificate`, {
     method: 'POST', body: JSON.stringify({ citizenId }),
   }),
-  getSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`),
+  disconnectSmartCa: () => request<ApiSmartCaConnection>('/api/v1/borrower/smart-ca/connection', {
+    method: 'DELETE',
+  }),
+  smartCaCredentials: () => request<ApiSmartCaCredential[]>('/api/v1/borrower/smart-ca/credentials'),
+  getCurrentSmartCaSigningTransaction: (loanId: string) => request<ApiSmartCaSigningTransaction | null>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/current-transaction`).then(normalizeOptionalSmartCaTransaction),
+  getSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}`).then(normalizeSmartCaTransaction),
   confirmSmartCaSigningTransaction: (loanId: string, transactionId: string) => request<ApiSmartCaSigningTransaction>(`/api/v1/borrower/loans/${loanId}/application-contract/smart-ca/transactions/${transactionId}/confirm`, {
     method: 'POST',
-  }),
+  }).then(normalizeSmartCaTransaction),
   signLoanApplicationContract: (
     loanId: string,
     contractId: string,
@@ -1112,6 +1346,26 @@ export const financeApi = {
     method: 'GET',
   }),
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
+  rescheduleEligibility: (loanId: string) => request<ApiRescheduleEligibility>(`/api/v1/borrower/loans/${loanId}/reschedule/eligibility`),
+  previewReschedule: (loanId: string, input: ReschedulePreviewInput) => request<ApiReschedulePreview>(`/api/v1/borrower/loans/${loanId}/reschedule/preview`, {
+    body: JSON.stringify(input),
+    method: 'POST',
+  }),
+  submitRescheduleRequest: (loanId: string, input: { proposalToken: string; proposalHash: string; reason: string; smartOtp: string }) =>
+    request<ApiRescheduleRequest>(`/api/v1/borrower/loans/${loanId}/reschedule-requests`, {
+      body: JSON.stringify(input),
+      method: 'POST',
+    }),
+  borrowerRescheduleRequest: (loanId: string, requestId?: string) => {
+    const query = requestId ? `?requestId=${encodeURIComponent(requestId)}` : '';
+    return request<ApiBorrowerRescheduleRequest>(`/api/v1/borrower/loans/${loanId}/reschedule-requests/current${query}`);
+  },
+  rescheduleVoteDetail: (requestId: string) => request<ApiRescheduleVoteDetail>(`/api/v1/investor/reschedule-votes/${requestId}`),
+  castRescheduleVote: (requestId: string, decision: 'APPROVE' | 'REJECT', smartOtp: string) =>
+    request<ApiRescheduleVoteDetail>(`/api/v1/investor/reschedule-votes/${requestId}`, {
+      body: JSON.stringify({ decision, smartOtp }),
+      method: 'POST',
+    }),
   payoffQuote: (loanId: string) => request<ApiPayoffQuote>(`/api/v1/borrower/loans/${loanId}/payoff-quote`),
   requestFullPayoff: (loanId: string, input: { quoteToken: string; idempotencyKey: string; transactionPin: string; smartOtp: string }) => request<ApiPayoffResult>(`/api/v1/borrower/loans/${loanId}/payoff`, {
     body: JSON.stringify(input),
@@ -1269,9 +1523,16 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'INVESTMENT_EXIT_BLOCKED_BY_PENDING_PAYOUT') return 'Khoản chi trả gốc hoặc lãi trước đó chưa hoàn tất. Vui lòng chờ đối soát trước khi chuyển nhượng.';
     if (error.code === 'INVESTMENT_TRANSFER_IN_PROGRESS') return 'Chuyển nhượng đang được xử lý hoặc đối soát. Vui lòng thử lại sau.';
     if (error.code === 'SMART_CA_TRANSACTION_NOT_FOUND') return 'SmartCA signing transaction was not found.';
-    if (error.code === 'SMART_CA_TRANSACTION_EXPIRED') return 'SmartCA signing transaction has expired. Start again.';
-    if (error.code === 'SMART_CA_TRANSACTION_NOT_SIGNED') return 'Confirm the SmartCA signing transaction first.';
-    if (error.code === 'SMART_CA_CONTRACT_MISMATCH') return 'The SmartCA transaction does not match the current contract.';
+    if (error.code === 'SMART_CA_CONNECTION_REQUIRED') return 'Bạn cần liên kết lại tài khoản VNPT SmartCA.';
+    if (error.code === 'SMART_CA_OAUTH_STATE_INVALID') return 'Phiên liên kết SmartCA đã hết hạn. Vui lòng liên kết lại.';
+    if (error.code === 'SMART_CA_OAUTH_FAILED') return 'Không thể hoàn tất liên kết SmartCA. Vui lòng thử lại.';
+    if (error.code === 'SMART_CA_CREDENTIAL_INVALID') return 'Chứng thư SmartCA đã chọn không còn hợp lệ.';
+    if (error.code === 'SMART_CA_CREDENTIAL_SELECTION_REQUIRED') return 'Vui lòng chọn một chứng thư SmartCA để ký.';
+    if (error.code === 'SMART_CA_TRANSACTION_EXPIRED') return 'Giao dịch SmartCA đã hết hạn. Vui lòng tạo giao dịch mới.';
+    if (error.code === 'SMART_CA_TRANSACTION_NOT_SIGNED') return 'Giao dịch chưa được xác nhận trên ứng dụng VNPT SmartCA.';
+    if (error.code === 'SMART_CA_CONTRACT_MISMATCH') return 'Hợp đồng đã thay đổi. Vui lòng tải lại và tạo giao dịch ký mới.';
+    if (error.code === 'SMART_CA_PROVIDER_UNAVAILABLE') return 'VNPT SmartCA đang tạm thời không khả dụng. Vui lòng thử lại sau.';
+    if (error.code === 'SMART_CA_PROVIDER_REJECTED') return 'Yêu cầu ký đã bị từ chối trên VNPT SmartCA.';
     if (error.code === 'SMART_CA_PROVIDER_UNAVAILABLE' || error.code === 'SMART_CA_NOT_CONFIGURED') return 'SmartCA is temporarily unavailable.';
     if (error.code === 'BANK_NOT_SUPPORTED') return 'Ngân hàng mô phỏng này chưa được hỗ trợ.';
     if (error.code === 'BANK_SAVINGS_PRODUCT_NOT_FOUND') return 'Tài khoản HD Bank mô phỏng chưa sẵn sàng. Vui lòng thử lại sau.';
@@ -1290,6 +1551,14 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'LOAN_NOT_FOUND') return 'Không tìm thấy khoản vay.';
     if (error.code === 'LOAN_NOT_PROVISIONED') return 'Khoản vay chưa được giải ngân.';
     if (error.code === 'REPAYMENT_SCHEDULE_UNAVAILABLE') return 'Lịch trả nợ chính thức chưa sẵn sàng từ Core Banking.';
+    if (error.code === 'RESCHEDULE_REQUEST_NOT_FOUND') return 'Không tìm thấy yêu cầu cơ cấu của khoản vay.';
+    if (error.code === 'RESCHEDULE_REQUEST_EXISTS') return 'Khoản vay đang có một yêu cầu cơ cấu chưa kết thúc.';
+    if (error.code === 'RESCHEDULE_NOT_ELIGIBLE') return 'Khoản vay hiện không đủ điều kiện cơ cấu.';
+    if (error.code === 'RESCHEDULE_PROPOSED_DATE_INVALID') return 'Ngày thanh toán mới phải sau hạn ban đầu và cách ngày gửi ít nhất 3 ngày.';
+    if (error.code === 'RESCHEDULE_MAX_TERM_EXCEEDED') return 'Tổng thời hạn sau cơ cấu không được vượt quá 24 tháng.';
+    if (error.code === 'RESCHEDULE_PROPOSAL_EXPIRED' || error.code === 'RESCHEDULE_PROPOSAL_STALE') return 'Phương án đã hết hiệu lực. Vui lòng lập lại phương án mới.';
+    if (error.code === 'RESCHEDULE_VOTING_CLOSED') return 'Phiên biểu quyết đã kết thúc.';
+    if (error.code === 'RESCHEDULE_VOTE_ALREADY_CAST') return 'Phiếu đã được ghi nhận và không thể thay đổi.';
     if (error.code === 'FINERACT_UNAVAILABLE') return 'Không thể kết nối đến hệ thống Core Banking. Vui lòng thử lại sau.';
     if (error.code === 'REPAYMENT_NOT_DUE') return 'Khoản vay hiện không có kỳ phải thanh toán.';
     if (error.code === 'REPAYMENT_INSTALLMENT_INVALID') return 'Kỳ thanh toán không hợp lệ.';

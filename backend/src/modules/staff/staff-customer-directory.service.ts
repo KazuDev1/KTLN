@@ -22,6 +22,7 @@ const ACTIVE_LOAN_STATUSES = [
   'FUNDING',
   'FUNDED',
   'ACTIVE',
+  'RESCHEDULED',
   'OVERDUE',
 ] as const;
 const INVESTMENT_VALUE_STATUSES = [

@@ -45,6 +45,7 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
 import { AutoInvestModule } from '@modules/auto-invest/auto-invest.module';
 import { JobMonitorModule } from '@modules/job-monitor/job-monitor.module';
 import { InvestorSettlementModule } from '@modules/investor-settlement/investor-settlement.module';
+import { SmartCaModule } from '@modules/smart-ca/smart-ca.module';
 
 @Module({
   imports: [
@@ -97,6 +98,7 @@ import { InvestorSettlementModule } from '@modules/investor-settlement/investor-
     FinancialMovementModule,
     AutoInvestModule,
     InvestorSettlementModule,
+    SmartCaModule,
   ],
   providers: [
     {

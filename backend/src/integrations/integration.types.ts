@@ -220,7 +220,25 @@ export interface FineractLoanSchedule {
   periods?: FineractLoanSchedulePeriod[];
 }
 
+export interface FineractLoanRescheduleInput {
+  loanId: string;
+  submittedOnDate: string;
+  rescheduleFromDate: string;
+  adjustedDueDate: string;
+  extraTerms: number;
+  recalculateInterest: boolean;
+  rescheduleReasonId: number;
+  rescheduleReasonComment: string;
+  correlationKey: string;
+  proposedSchedule?: Array<{ installmentNumber: number; dueDate: string; principal: number; interest: number; total: number }>;
+}
+
 export interface FineractClientApi {
+  createLoanReschedule(input: FineractLoanRescheduleInput): Promise<{ resourceId: string }>;
+  getLoanReschedule(requestId: string): Promise<any>;
+  previewLoanReschedule(requestId: string): Promise<any>;
+  approveLoanReschedule(requestId: string, approvedOnDate: string): Promise<any>;
+  rejectLoanReschedule(requestId: string, rejectedOnDate: string): Promise<any>;
   calculateLoanSchedule(input: any): Promise<FineractLoanSchedule>;
   activateClient(clientId: string, activationDate?: string): Promise<FineractClient>;
   createSavingsAccount(input: {
@@ -400,12 +418,18 @@ export type SmartCaProviderName = 'VNPT_SMART_CA' | 'VNPT_SMART_CA_MOCK';
 export type SmartCaEnvironment = 'MOCK' | 'DEVELOPMENT' | 'PRODUCTION';
 
 export interface SmartCaSigningTransactionInput {
-  action: 'LOAN_APPLICATION_SIGN';
+  action: 'LOAN_APPLICATION_SIGN' | 'INVESTMENT_SIGN';
   borrowerId: string;
   contractHash: string;
   contractId: string;
   contractVersion: number;
   loanId: string;
+  accessToken?: string;
+  credentialId?: string;
+  refTranId?: string;
+  notifyUrl?: string;
+  description?: string;
+  documents?: Array<{ name: string; dataBase64: string }>;
 }
 
 export interface SmartCaSigningTransactionResult {
@@ -418,6 +442,13 @@ export interface SmartCaSigningTransactionResult {
   expiresAt: Date;
   provider: SmartCaProviderName;
   providerTransactionId: string;
+  credentialId?: string | null;
+  providerStatus?: number | null;
+  providerStatusDescription?: string | null;
+  signedDocumentBase64?: string | null;
+  signedDocumentUrl?: string | null;
+  signedDocumentSignaturePresent?: boolean;
+  refTranId?: string | null;
   signatureValueReference?: string | null;
   signedAt?: Date | null;
   status: SmartCaTransactionStatus;
@@ -452,6 +483,7 @@ export interface SmartCaSigningProvider {
   ): Promise<SmartCaSigningTransactionResult>;
   getSigningTransaction(
     providerTransactionId: string,
+    accessToken?: string,
   ): Promise<SmartCaSigningTransactionResult>;
 }
 

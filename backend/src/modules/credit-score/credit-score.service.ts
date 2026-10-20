@@ -51,7 +51,7 @@ export class CreditScoreService {
         ? this.loans
             .countDocuments({
               borrowerId: userId,
-              status: { $in: ['ACTIVE', 'OVERDUE'] },
+              status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
             })
             .exec()
         : Promise.resolve(0),
@@ -60,7 +60,7 @@ export class CreditScoreService {
             .countDocuments({
               borrowerId: userId,
               repaymentStatus: 'DEFAULTED',
-              status: { $in: ['ACTIVE', 'OVERDUE'] },
+              status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
             })
             .exec()
         : Promise.resolve(0),

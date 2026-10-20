@@ -99,7 +99,7 @@ export function InvestmentDetailScreen() {
 
   const viewFinalAgreement = () => {
     if (!investment?.loanId) return;
-    const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(
+    const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(
       investment.loan?.status ?? '',
     );
     router.push({
