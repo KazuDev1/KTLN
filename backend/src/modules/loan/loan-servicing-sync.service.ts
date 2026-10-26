@@ -48,11 +48,8 @@ export class LoanServicingSyncService implements OnModuleInit, OnModuleDestroy {
           );
         }
       })
-      .catch((error) => {
-        this.logger.error(
-          'Disbursement recovery startup pass failed',
-          error instanceof Error ? error.stack : String(error),
-        );
+      .catch(() => {
+        this.logger.error('Disbursement recovery startup pass failed');
       });
   }
 
@@ -74,12 +71,9 @@ export class LoanServicingSyncService implements OnModuleInit, OnModuleDestroy {
           `Fineract servicing sync completed: ${JSON.stringify(result)}`,
         );
       }
-    } catch (error) {
+    } catch {
       observedFailure = true;
-      this.logger.error(
-        'Fineract servicing sync batch failed',
-        error instanceof Error ? error.stack : String(error),
-      );
+      this.logger.error('Fineract servicing sync batch failed');
     } finally {
       if (observedRun) this.monitor?.finish(observedRun, observedFailure);
       this.running = false;

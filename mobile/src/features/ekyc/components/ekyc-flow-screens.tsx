@@ -493,11 +493,40 @@ function OcrReviewForm({
   onContinue: (profile: EkycProfile) => Promise<void>;
 }) {
   const theme = useTheme();
-  const { router, setProfile } = useEkycContext();
+  const { setProfile } = useEkycContext();
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
-  const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
+
+  const sessionRevision = useAuthStore((state) => state.sessionRevision);
+  const extractionGeneration = useRef(0);
+  const extractionScope = JSON.stringify([
+    profile.id,
+    profile.userId,
+    profile.documentType,
+    profile.frontDocumentUri,
+    profile.backDocumentUri,
+    profile.frontRemoteAvailable,
+    profile.backRemoteAvailable,
+    sessionRevision,
+  ]);
+  const [extractionState, setExtractionState] = useState({
+    scope: extractionScope,
+    active: false,
+  });
+  // Reset when scope changes, including A -> B -> A before B dispatches.
+  if (extractionState.scope !== extractionScope) {
+    setExtractionState({ scope: extractionScope, active: false });
+  }
+  const extracting = extractionState.scope === extractionScope && extractionState.active;
+
+  // Keep request ownership separate: extracting itself reruns the recovery effect.
+  useEffect(() => {
+    extractionGeneration.current += 1;
+    return () => {
+      extractionGeneration.current += 1;
+    };
+  }, [extractionScope]);
 
   const cleanId = (profile.citizenId ?? '').replace(/\s+/g, '');
   const canContinue = Boolean(
@@ -514,32 +543,40 @@ function OcrReviewForm({
       !extracting
     ) {
       const timeout = setTimeout(() => {
-        setExtracting(true);
+        const generation = extractionGeneration.current;
+        const snapshot = JSON.stringify(profile);
+        const ownsRequest = () => {
+          const auth = useAuthStore.getState();
+          return (
+            generation === extractionGeneration.current &&
+            auth.sessionRevision === sessionRevision &&
+            auth.currentUser?.id === profile.userId
+          );
+        };
+        if (!ownsRequest()) return;
+        setExtractionState({ scope: extractionScope, active: true });
         setExtractError(null);
         void ekycService
           .extractDocumentData(profile)
-          .then((updated) => setProfile(updated))
-          .catch((err) => console.warn('[ekyc.review] auto extract failed:', err))
-          .finally(() => setExtracting(false));
+          .then((updated) => {
+            // Equivalent store updates are safe; newer profile edits must win.
+            if (
+              ownsRequest() &&
+              JSON.stringify(useEkycStore.getState().profile) === snapshot
+            ) {
+              setProfile(updated);
+            }
+          })
+          .catch(() => {
+            if (ownsRequest()) console.warn("Automatic document extraction failed");
+          })
+          .finally(() => {
+            if (ownsRequest()) setExtractionState({ scope: extractionScope, active: false });
+          });
       }, 0);
       return () => clearTimeout(timeout);
     }
-  }, [canContinue, extracting, profile, setProfile]);
-
-  const handleRetryOcr = async () => {
-    setExtracting(true);
-    setExtractError(null);
-    try {
-      const updated = await ekycService.extractDocumentData(profile);
-      setProfile(updated);
-    } catch {
-      setExtractError(t('ui.ekyc.reextractError'));
-    } finally {
-      setExtracting(false);
-    }
-  };
-
-  const currentAddress = profile.currentAddress || profile.permanentAddress;
+  }, [canContinue, extracting, extractionScope, profile, sessionRevision, setProfile]);
 
   const formatGender = (g?: string | null) => {
     if (!g) return null;

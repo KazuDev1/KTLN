@@ -20,9 +20,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const isHydrated = useAuthStore((state) => state.isHydrated);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const currentUser = useAuthStore((state) => state.currentUser);
+  const sessionRevision = useAuthStore((state) => state.sessionRevision);
   const setHydratedSession = useAuthStore((state) => state.setHydratedSession);
   const isEkycHydrated = useEkycStore((state) => state.isHydrated);
-  const ekycProfile = useEkycStore((state) => state.profile);
   const setHydratedEkycProfile = useEkycStore((state) => state.setHydratedProfile);
   const clearEkyc = useEkycStore((state) => state.clear);
   const isAuthRoute = segments[0] === '(auth)';
@@ -30,16 +30,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
+    const initialAuth = useAuthStore.getState();
+    const isCurrent = () => {
+      const auth = useAuthStore.getState();
+      return mounted && auth.sessionRevision === initialAuth.sessionRevision && auth.currentUser === initialAuth.currentUser;
+    };
 
     authService
       .restoreSession()
       .then((session) => {
-        if (mounted) {
+        if (isCurrent()) {
           setHydratedSession(session);
         }
       })
       .catch(() => {
-        if (mounted) {
+        if (isCurrent()) {
           setHydratedSession(null);
         }
       });
@@ -58,20 +63,26 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return () => { mounted = false; };
     }
 
+    const isCurrent = () => {
+      const auth = useAuthStore.getState();
+      return mounted && auth.sessionRevision === sessionRevision && auth.currentUser === currentUser;
+    };
+
     // Prevent a document preview from a previous account appearing while the
     // new account's eKYC profile is still being fetched.
-    if (ekycProfile && ekycProfile.userId !== currentUser.id) {
+    const profile = useEkycStore.getState().profile;
+    if (profile && profile.userId !== currentUser.id) {
       clearEkyc();
     }
 
     ekycService.getEkycStatus(currentUser).then((profile) => {
-      if (mounted) setHydratedEkycProfile(profile);
+      if (isCurrent()) setHydratedEkycProfile(profile);
     }).catch(() => {
-      if (mounted) setHydratedEkycProfile(null);
+      if (isCurrent()) setHydratedEkycProfile(null);
     });
 
     return () => { mounted = false; };
-  }, [clearEkyc, currentUser, ekycProfile, isHydrated, setHydratedEkycProfile]);
+  }, [clearEkyc, currentUser, isHydrated, sessionRevision, setHydratedEkycProfile]);
 
   useEffect(() => {
     if (!isHydrated || (isAuthenticated && !isEkycHydrated)) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { authenticatedRequest } from '@/services/api/authenticated-request';
 
@@ -1478,28 +1478,30 @@ export const financeApi = {
 };
 
 export function useFinanceResource<T>(load: () => Promise<T>) {
+  const requestSequence = useRef({ value: 0 });
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const reload = useCallback(() => {
-    let active = true;
+    const sequence = ++requestSequence.current.value;
+    const isCurrent = () => sequence === requestSequence.current.value;
     setLoading(true);
     setError(null);
     void load()
-      .then((value) => { if (active) setData(value); })
-      .catch((reason: unknown) => { if (active) setError(reason); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .then((value) => { if (isCurrent()) setData(value); })
+      .catch((reason: unknown) => { if (isCurrent()) setError(reason); })
+      .finally(() => { if (isCurrent()) setLoading(false); });
+    return () => { if (isCurrent()) requestSequence.current.value++; };
   }, [load]);
 
   useEffect(() => {
-    let cleanup: (() => void) | undefined;
+    const sequence = requestSequence.current;
     const timeout = setTimeout(() => {
-      cleanup = reload();
+      reload();
     }, 0);
     return () => {
       clearTimeout(timeout);
-      cleanup?.();
+      sequence.value++;
     };
   }, [reload]);
   return { data, error, loading, reload };

@@ -1,3 +1,6 @@
+// Keep the former analytics export compatible with the shared precise formatter.
+export { formatMoney as money } from "@/lib/business-format";
+
 export function vietnamToday(now = new Date()) {
   return new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
 }
