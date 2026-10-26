@@ -36,16 +36,6 @@ function bufferToDataUrl(buffer: ArrayBuffer, contentType: string): string {
   return `data:${contentType};base64,${btoa(binary)}`;
 }
 
-function safeHost(value: string | undefined): string {
-  if (!value) return 'unknown';
-  try {
-    return new URL(value).host || 'inline';
-  } catch {
-    const match = /^https?:\/\/([^/?#]+)/i.exec(value);
-    return match?.[1] ?? 'inline';
-  }
-}
-
 const pdfViewerScriptAsset = Asset.fromModule(pdfViewerScriptModule);
 const pdfWorkerScriptAsset = Asset.fromModule(pdfWorkerScriptModule);
 
@@ -161,13 +151,6 @@ export function LoanContractViewerScreen() {
         : isInvestor
           ? await financeApi.investorLoanApplicationReview(loanId)
           : await financeApi.loanApplicationReview(loanId);
-      const contract = review.contract;
-      console.info('[loan-contract-viewer] contract metadata', {
-        contractId: contract.id,
-        contractVersion: contract.version,
-        hasPresignedUrl: Boolean(contract.documentUrl),
-        loanId,
-      });
       const response = isFinal
         ? isInvestor
           ? await financeApi.investorFinalContractContent(loanId)
@@ -175,12 +158,6 @@ export function LoanContractViewerScreen() {
         : isInvestor
           ? await financeApi.investorLoanApplicationContractContent(loanId)
           : await financeApi.loanApplicationContractContent(loanId);
-      console.info('[loan-contract-viewer] contract content response', {
-        contractId: contract.id,
-        contractVersion: contract.version,
-        loanId,
-        status: response.status,
-      });
       if (!response.ok) {
         throw new FinanceApiError(response.status, 'LOAN_DOCUMENT_UNAVAILABLE');
       }
@@ -251,28 +228,16 @@ export function LoanContractViewerScreen() {
         allowsBackForwardNavigationGestures
         domStorageEnabled
         javaScriptEnabled
-        onError={(event) => {
-          console.warn('[loan-contract-viewer] webview error', {
-            description: event.nativeEvent.description,
-            domain: event.nativeEvent.domain,
-            host: safeHost(event.nativeEvent.url),
-          });
+        onError={() => {
           setViewerError(true);
         }}
         onHttpError={({ nativeEvent }) => {
-          console.warn('[loan-contract-viewer] webview http error', {
-            host: safeHost(nativeEvent.url),
-            status: nativeEvent.statusCode,
-          });
           if (nativeEvent.statusCode >= 400) setViewerError(true);
         }}
-        onLoadEnd={(event) => console.info('[loan-contract-viewer] webview load end', { host: safeHost(event.nativeEvent.url) })}
-        onLoadStart={(event) => console.info('[loan-contract-viewer] webview load start', { host: safeHost(event.nativeEvent.url) })}
         onMessage={(event) => {
           try {
             const message = JSON.parse(event.nativeEvent.data) as { message?: string; type?: string };
             if (message.type === 'error') {
-              console.warn('[loan-contract-viewer] pdf renderer error', { message: message.message ?? 'UNKNOWN' });
               setViewerError(true);
             }
           } catch {

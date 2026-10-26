@@ -114,12 +114,6 @@ export class IntegrationsModule {
             );
             const logger = new Logger('CreditScoringProvider');
             if (provider === 'http') {
-              const apiUrl = config.get<string>(
-                'integrations.creditScoringApiUrl',
-              );
-              logger.log(
-                `Credit scoring provider: HTTP REAL MODEL (${apiUrl ?? 'unconfigured'})`,
-              );
               return http;
             }
             if (provider === 'development') {

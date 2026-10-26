@@ -132,9 +132,3 @@ export function mapStaffSavingsProduct(
 export function mapStaffCharge(charge: FineractCharge): StaffChargeDto {
   return { ...charge };
 }
-
-function maskAccountNumber(value: string | null | undefined): string | null {
-  if (!value) return null;
-  if (value.length <= 4) return '*'.repeat(value.length);
-  return `${'*'.repeat(Math.max(4, value.length - 4))}${value.slice(-4)}`;
-}

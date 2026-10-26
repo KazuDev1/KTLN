@@ -82,22 +82,9 @@ export async function authenticatedRequest(
           ...init.headers,
         },
       });
-      if (path.includes('/ekyc/selfie')) {
-        console.log('[ekyc.liveness] transport response received', {
-          contentType: response.headers.get('content-type') ?? 'unknown',
-          status: response.status,
-          url,
-        });
-      }
+
       return response;
     } catch (error) {
-      console.warn('[api.transport] request failed before server response', {
-        bodyType: formData ? 'multipart/form-data' : typeof init.body,
-        error: error instanceof Error ? error.message : String(error),
-        method: init.method ?? 'GET',
-        path,
-        url,
-      });
       throw error;
     }
   };

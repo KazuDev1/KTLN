@@ -111,9 +111,9 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       await this.sendFundingWarnings(now);
       await this.expireDueLoans(now);
       await this.processRefundBatches();
-    } catch (error) {
+    } catch {
       observedFailure = true;
-      this.logger.error('Funding lifecycle reconciliation failed', error);
+      this.logger.error('Funding lifecycle reconciliation failed');
     } finally {
       if (observedRun) this.monitor?.finish(observedRun, observedFailure);
       this.running = false;
@@ -150,8 +150,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
           'Funding deadline expired before target amount was reached',
           now,
         );
-      } catch (error) {
-        this.logger.warn(`Funding expiry deferred for loan ${candidate.id}`, error);
+      } catch {
+        this.logger.warn('Funding expiry deferred for loan [redacted]');
       }
     }
   }

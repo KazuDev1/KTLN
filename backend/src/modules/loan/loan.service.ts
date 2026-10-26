@@ -711,18 +711,6 @@ export class LoanService {
     };
     const isIdempotentlyReusable = (status: unknown) =>
       status === 'DRAFT' || status === 'SUBMITTED';
-    const logCreateDecision = (
-      existing: any,
-      action: 'REUSE' | 'CREATE_NEW',
-      newLoanId?: unknown,
-    ) => {
-      this.logger.log(
-        `[CREATE_LOAN_DRAFT] borrowerId=${borrowerId} fingerprint=${fingerprint ?? 'none'} ` +
-          `existingLoanId=${existing?.id ?? existing?._id ?? 'none'} ` +
-          `existingStatus=${existing?.status ?? 'none'} action=${action} ` +
-          `newLoanId=${newLoanId ?? 'pending'}`,
-      );
-    };
 
     // Legacy /draft callers only reuse an actual draft or an already-submitted
     // record. The final-submission endpoint owns full active-application
@@ -730,11 +718,9 @@ export class LoanService {
     // mutable draft.
     const existing = await findExistingByFingerprint();
     if (existing && isIdempotentlyReusable(existing.status)) {
-      logCreateDecision(existing, 'REUSE', existing.id ?? existing._id);
+
       return existing;
     }
-    if (existing) logCreateDecision(existing, 'CREATE_NEW');
-
     try {
       const created = await this.loans.create({
         ...loanData,
@@ -742,7 +728,7 @@ export class LoanService {
           ? { ...draftPreview, currency: product.currency?.code ?? 'VND' }
           : null,
       });
-      logCreateDecision(existing, 'CREATE_NEW', created?.id ?? created?._id);
+
       return created;
     } catch (error: any) {
       // A concurrent retry can win the unique active-draft index between the
@@ -751,11 +737,7 @@ export class LoanService {
       if (error?.code === 11000 && fingerprint) {
         const concurrent = await findExistingByFingerprint();
         if (concurrent && isIdempotentlyReusable(concurrent.status)) {
-          logCreateDecision(
-            concurrent,
-            'REUSE',
-            concurrent.id ?? concurrent._id,
-          );
+
           return concurrent;
         }
 
@@ -772,11 +754,7 @@ export class LoanService {
               ? { ...draftPreview, currency: product.currency?.code ?? 'VND' }
               : null,
           });
-          logCreateDecision(
-            concurrent,
-            'CREATE_NEW',
-            created?.id ?? created?._id,
-          );
+
           return created;
         }
       }
@@ -1000,11 +978,8 @@ export class LoanService {
         loan.aiScoringStatus !== 'RUNNING' &&
         loan.aiScoringStatus !== 'COMPLETED'
       ) {
-        this.executeAiScoring(String(loan._id)).catch((err) => {
-          this.logger.error(
-            `Background AI scoring failed for loan ${loan.id}`,
-            err instanceof Error ? err.stack : String(err),
-          );
+        this.executeAiScoring(String(loan._id)).catch(() => {
+          this.logger.error('Background AI scoring failed for loan [redacted]');
         });
       }
       return (await this.recordLoanApplicationEvidence(loan)) ?? loan;
@@ -1340,11 +1315,8 @@ export class LoanService {
       },
     });
 
-    this.executeAiScoring(String(updated._id)).catch((err) => {
-      this.logger.error(
-        `Background AI scoring failed for loan ${updated._id}`,
-        err.stack,
-      );
+    this.executeAiScoring(String(updated._id)).catch(() => {
+      this.logger.error('Background AI scoring failed for loan [redacted]');
     });
 
     return (await this.recordLoanApplicationEvidence(updated)) ?? updated;
@@ -1362,9 +1334,6 @@ export class LoanService {
     }
     const loan = await this.claimAiScoring(loanStorageId);
     if (!loan) {
-      this.logger.log(
-        `Loan ${loanStorageId} is not eligible for a new AI risk assessment.`,
-      );
       return;
     }
     await this.runAiScoring(loan);
@@ -1394,10 +1363,9 @@ export class LoanService {
         : outcome === 'FAILED'
           ? 'FAILED'
           : 'RETRY_REQUIRED';
-    } catch (error) {
+    } catch {
       this.logger.error(
-        `[CREDIT_SCORING_RECOVERY] worker failed for loan ${loanStorageId}`,
-        error instanceof Error ? error.stack : String(error),
+        '[CREDIT_SCORING_RECOVERY] worker failed for loan [redacted]',
       );
       return 'FAILED';
     }
@@ -1550,10 +1518,9 @@ export class LoanService {
         correlationId: loanPublicId,
         metadata: { source: 'STAFF_REVIEW' },
       });
-      void this.runAiScoring(claimed).catch((error) => {
+      void this.runAiScoring(claimed).catch(() => {
         this.logger.error(
-          `Unexpected AI scoring worker failure for loan ${loanPublicId}`,
-          error instanceof Error ? error.stack : String(error),
+          'Unexpected AI scoring worker failure for loan [redacted]',
         );
       });
     }
@@ -1578,12 +1545,11 @@ export class LoanService {
     let autoApprovedCount = 0;
     try {
       autoApprovedCount = await this.applyAutoApprovalPolicy();
-    } catch (error) {
+    } catch {
       // The threshold is still saved. Existing applications remain reviewable
       // and can be picked up by a later save/retry if the bulk pass fails.
       this.logger.warn(
         'Unable to apply the updated auto-approval threshold to existing loans',
-        error instanceof Error ? error.message : String(error),
       );
     }
     return { ...saved, autoApprovedCount };
@@ -1698,7 +1664,7 @@ export class LoanService {
     loanStorageId: string,
     failureCode: string,
   ): Promise<void> {
-    const pending = await this.loans.findOneAndUpdate(
+    await this.loans.findOneAndUpdate(
       {
         _id: loanStorageId,
         status: { $in: ['SUBMITTED', LOAN_REVIEWABLE_STATUS] },
@@ -1740,11 +1706,7 @@ export class LoanService {
       },
       { returnDocument: 'after' },
     );
-    if (pending) {
-      this.logger.log(
-        `[CREDIT_SCORING_RECOVERY] loan=${String(pending.id ?? loanStorageId)} status=RETRY_REQUIRED reason=${failureCode}`,
-      );
-    }
+
   }
 
   private async markAiScoringExhausted(
@@ -1819,7 +1781,6 @@ export class LoanService {
     const loanStorageId = String(loan._id);
     const loanPublicId = String(loan.id ?? loanStorageId);
     try {
-      this.logger.log(`[AI Scoring] Starting for loan ${loanPublicId}`);
       let [profile, borrower] = await Promise.all([
         this.borrowerProfiles
           .findOne({ userId: loan.borrowerId })
@@ -1909,12 +1870,11 @@ export class LoanService {
           loanPublicId,
           aiResponse.probabilityOfDefault,
         );
-      } catch (error) {
+      } catch {
         // A settings/decision write failure must not turn a valid AI result into
         // a retryable scoring failure. The application remains reviewable.
         this.logger.warn(
-          `[AI Scoring] Auto-approval was not completed for ${loanPublicId}`,
-          error instanceof Error ? error.message : String(error),
+          '[AI Scoring] Auto-approval was not completed for [redacted]',
         );
         await this.deferDecisionToManualReview(
           loanStorageId,
@@ -1922,7 +1882,6 @@ export class LoanService {
           'DECISION_POLICY_UNAVAILABLE',
         );
       }
-      this.logger.log(`[AI Scoring] Completed for loan ${loanPublicId}`);
       return 'COMPLETED';
     } catch (error) {
       const failureCode = this.aiScoringFailureCode(error);
@@ -1951,7 +1910,7 @@ export class LoanService {
             ? 'RETRY_REQUIRED'
             : 'FAILED';
       this.logger.warn(
-        `[AI Scoring] Failed for loan ${loanPublicId}: ${failureCode} (${failureCategory})`,
+        '[AI Scoring] Failed for loan [redacted]: [redacted] ([redacted])',
       );
       const failedAssessment = await this.loans.findOneAndUpdate(
         {
@@ -2150,9 +2109,6 @@ export class LoanService {
     });
     if (evaluation.outcome === 'APPROVED') {
       await this.notifyReviewDecision(decided.borrowerId, 'APPROVED', 'AUTO');
-      this.logger.log(
-        `[AI Scoring] Auto-approved loan ${loanPublicId} directly into FUNDING`,
-      );
     } else {
       await this.notifyPendingReview(decided.borrowerId);
     }
@@ -2198,10 +2154,9 @@ export class LoanService {
         },
         { returnDocument: 'after' },
       );
-    } catch (error) {
+    } catch {
       this.logger.error(
-        `[AI Scoring] Unable to queue manual decision for ${loanPublicId}`,
-        error instanceof Error ? error.stack : String(error),
+        '[AI Scoring] Unable to queue manual decision for [redacted]',
       );
       return;
     }
@@ -2221,10 +2176,9 @@ export class LoanService {
           source: 'DECISION_POLICY_FAILURE',
         },
       });
-    } catch (error) {
+    } catch {
       this.logger.warn(
-        `[AI Scoring] Manual decision audit failed for ${loanPublicId}`,
-        error instanceof Error ? error.message : String(error),
+        '[AI Scoring] Manual decision audit failed for [redacted]',
       );
     }
     if (pending.borrowerId) {
@@ -3074,10 +3028,7 @@ export class LoanService {
         );
         coreLoanAccountNo = createdFineractLoan.loanAccountNo;
       } catch (err: any) {
-        this.logger.error(
-          `Fineract Loan Provisioning Failed: ${err.message}`,
-          err.stack,
-        );
+        this.logger.error('Fineract Loan Provisioning Failed: [redacted]');
         activeLoan.fineractProvisioningStatus = 'FAILED';
         await activeLoan.save();
         await this.auditLogs.create([
@@ -3831,7 +3782,7 @@ export class LoanService {
     let coreLoan: any = null;
     try {
       coreLoan = await this.fineract.getLoan(activeLoan.fineractLoanId!);
-    } catch (e) {
+    } catch {
       activeLoan.fineractDisbursementStatus = 'FAILED';
       await activeLoan.save();
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
@@ -3992,7 +3943,7 @@ export class LoanService {
     let finalCoreLoan: any = null;
     try {
       finalCoreLoan = await this.fineract.getLoan(activeLoan.fineractLoanId!);
-    } catch (e) {
+    } catch {
       activeLoan.fineractDisbursementStatus = 'RECONCILIATION_REQUIRED';
       await activeLoan.save();
       throw new AppException(ErrorCode.FINERACT_UNAVAILABLE, {
@@ -4160,11 +4111,10 @@ export class LoanService {
         );
         if (result.disbursementDecisionMode) evaluated += 1;
         else skipped += 1;
-      } catch (error) {
+      } catch {
         failed += 1;
         this.logger.warn(
-          `Legacy disbursement reconciliation failed for ${candidate.id}`,
-          error instanceof Error ? error.message : String(error),
+          'Legacy disbursement reconciliation failed for [redacted]',
         );
       }
     }
@@ -4527,10 +4477,9 @@ export class LoanService {
       loan.aiScoringStatus !== 'RUNNING' &&
       loan.aiScoringStatus !== 'COMPLETED'
     ) {
-      void this.executeAiScoring(String(loan._id ?? loan.id)).catch((error) => {
+      void this.executeAiScoring(String(loan._id ?? loan.id)).catch(() => {
         this.logger.error(
-          `Background AI scoring failed after application signature for loan ${loan.id}`,
-          error instanceof Error ? error.stack : String(error),
+          'Background AI scoring failed after application signature for loan [redacted]',
         );
       });
     }
@@ -4550,10 +4499,9 @@ export class LoanService {
           { returnDocument: 'after' },
         );
         return typeof query?.exec === 'function' ? await query.exec() : query;
-      } catch (error) {
+      } catch {
         this.logger.error(
-          `Unable to persist blockchain mapping for loan ${input.loanId}`,
-          error,
+          'Unable to persist blockchain mapping for loan [redacted]',
         );
         return null;
       }
@@ -4581,9 +4529,7 @@ export class LoanService {
       // Never persist a gateway error body: it may include implementation
       // details, endpoints, credentials or an upstream stack trace.
       const failureCode = this.blockchainFailureCode(error);
-      this.logger.error(
-        `Blockchain evidence recording failed for loan ${input.loanId}: ${failureCode}`,
-      );
+      this.logger.error(`Blockchain evidence recording failed: ${failureCode}`);
       return (
         (await executeUpdate({
           blockchainStatus: 'FAILED',
@@ -4661,8 +4607,8 @@ export class LoanService {
         const projection = this.overdueServicing && core
           ? await this.overdueServicing.project(evidenceLoan, core).catch(() => null) : null;
         repaymentEvidence = deriveLoanCompletionType(core ? { ...core, transactions } : null, payments, projection?.installments);
-      } catch (error) {
-        this.logger.warn(`Repayment history unavailable for ${loanId}`);
+      } catch {
+        this.logger.warn('Repayment history unavailable for [redacted]');
       }
     }
     const publicLoan = typeof loan.toJSON === 'function' ? loan.toJSON() : loan;
@@ -5471,8 +5417,8 @@ export class LoanService {
     let coreLoan: any;
     try {
       coreLoan = await this.fineract.getLoan(loan.fineractLoanId);
-    } catch (e) {
-      this.logger.error(`Failed to sync loan servicing for ${loanId}`, e);
+    } catch {
+      this.logger.error('Failed to sync loan servicing for [redacted]');
       return null;
     }
 
@@ -5623,23 +5569,17 @@ export class LoanService {
           synced += 1;
           borrowerIds.add(syncedLoan.borrowerId);
         }
-      } catch (error) {
+      } catch {
         failed += 1;
-        this.logger.warn(
-          `Servicing sync failed for ${candidate.id}`,
-          error instanceof Error ? error.message : String(error),
-        );
+        this.logger.warn('Servicing sync failed for [redacted]');
       }
     }
     for (const borrowerId of borrowerIds) {
       try {
         await this.recalculateBorrowerDebtGroup(borrowerId);
-      } catch (error) {
+      } catch {
         failed += 1;
-        this.logger.warn(
-          `Debt group sync failed for ${borrowerId}`,
-          error instanceof Error ? error.message : String(error),
-        );
+        this.logger.warn('Debt group sync failed for [redacted]');
       }
     }
     return { scanned, synced, failed, borrowers: borrowerIds.size };
@@ -5678,10 +5618,9 @@ export class LoanService {
               maxGroup = group;
             }
           }
-        } catch (e) {
+        } catch {
           this.logger.error(
-            `Failed to fetch core loan for debt group calc: ${activeLoan.fineractLoanId}`,
-            e,
+            'Failed to fetch core loan for debt group calc: [redacted]',
           );
         }
       }
@@ -5995,8 +5934,8 @@ export class LoanService {
       await this.syncLoanServicing(loan.id);
 
       return payment;
-    } catch (e: any) {
-      this.logger.error(`Repayment failed for ${loanId}`, e);
+    } catch {
+      this.logger.error('Repayment failed for [redacted]');
       const reconciled = await this.findRepaymentTransaction(
         loan.fineractLoanId,
         idempotencyKey,
@@ -7124,10 +7063,9 @@ export class LoanService {
             : 'Hồ sơ vay của bạn đã được phê duyệt và đang mở gọi vốn.'
           : 'Khoản vay của bạn đã bị từ chối. Vui lòng xem lý do trong ứng dụng.',
       );
-    } catch (error) {
+    } catch {
       this.logger.warn(
-        `Unable to notify borrower ${borrowerId} after loan review`,
-        error,
+        'Unable to notify borrower [redacted] after loan review',
       );
     }
   }
@@ -7139,10 +7077,9 @@ export class LoanService {
         'Hồ sơ đang được xét duyệt',
         'Hồ sơ vay của bạn đang được xét duyệt. Bạn sẽ được thông báo khi có kết quả.',
       );
-    } catch (error) {
+    } catch {
       this.logger.warn(
-        `Unable to notify borrower ${borrowerId} about pending loan review`,
-        error,
+        'Unable to notify borrower [redacted] about pending loan review',
       );
     }
   }
@@ -7217,11 +7154,8 @@ export class LoanService {
           status: loan.status,
         },
       });
-    } catch (error) {
-      this.logger.warn(
-        `Unable to write approval audit for loan ${loanId}`,
-        error,
-      );
+    } catch {
+      this.logger.warn('Unable to write approval audit for loan [redacted]');
     }
     await this.notifyReviewDecision(loan.borrowerId, 'APPROVED', 'STAFF');
 
@@ -7286,11 +7220,8 @@ export class LoanService {
           status: loan.status,
         },
       });
-    } catch (error) {
-      this.logger.warn(
-        `Unable to write rejection audit for loan ${loanId}`,
-        error,
-      );
+    } catch {
+      this.logger.warn('Unable to write rejection audit for loan [redacted]');
     }
     await this.notifyReviewDecision(loan.borrowerId, 'REJECTED', 'STAFF');
 

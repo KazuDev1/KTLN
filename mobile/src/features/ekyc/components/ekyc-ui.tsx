@@ -12,28 +12,7 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Barcode,
-  Calendar,
-  Camera,
-  Check,
-  CheckCircle2,
-  Contact,
-  Globe,
-  Home,
-  IdCard,
-  MapPin,
-  RefreshCw,
-  Scan,
-  ShieldCheck,
-  Smartphone,
-  Sun,
-  User,
-  Users,
-  X,
-} from 'lucide-react-native';
+import { AlertTriangle, ArrowLeft, Barcode, Calendar, Camera, Check, Contact, Globe, Home, IdCard, MapPin, RefreshCw, Scan, ShieldCheck, Smartphone, Sun, User, Users, X } from 'lucide-react-native';
 import { cloneElement, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -722,7 +701,6 @@ export function RealtimeFaceDetectionCamera({
     // Some Android CameraView builds render a preview without firing
     // onCameraReady. Arm the retry-safe sequence after the preview mounts.
     const fallback = setTimeout(() => {
-      console.log('[ekyc.liveness] camera-ready fallback armed');
       setCameraReady(true);
     }, 1200);
     return () => clearTimeout(fallback);
@@ -742,7 +720,6 @@ export function RealtimeFaceDetectionCamera({
       if (cancelled || isCapturingRef.current) return;
       const camera = cameraRef.current;
       if (!camera) {
-        console.log('[ekyc.liveness] camera ref unavailable; retrying');
         schedule(700);
         return;
       }
@@ -755,7 +732,6 @@ export function RealtimeFaceDetectionCamera({
         capturedPhotosRef.current.push(photo.uri);
         if (photo.base64) capturedPhotosBase64Ref.current.push(photo.base64);
         const photoCount = capturedPhotosRef.current.length;
-        console.log('[ekyc.liveness] capture step completed', { photoCount });
 
         if (photoCount < steps.length) {
           setCurrentStep(photoCount);
@@ -765,12 +741,8 @@ export function RealtimeFaceDetectionCamera({
 
         const allPhotos = [...capturedPhotosRef.current];
         const allBase64 = [...capturedPhotosBase64Ref.current];
-        console.log('[ekyc.liveness] capture completed', { photoCount: allPhotos.length });
         onCompletedRef.current(allPhotos[0], allPhotos, allBase64);
-      } catch (captureError) {
-        console.warn('[ekyc.liveness] auto capture failed; retrying current step', {
-          reason: captureError instanceof Error ? captureError.message : 'UNKNOWN_ERROR',
-        });
+      } catch {
         schedule(700);
       } finally {
         isCapturingRef.current = false;
@@ -901,7 +873,6 @@ export function RealtimeFaceDetectionCamera({
           <CameraView
             facing="front"
             onCameraReady={() => {
-              console.log('[ekyc.liveness] camera ready; auto capture armed');
               setCameraReady(true);
             }}
             ref={cameraRef}

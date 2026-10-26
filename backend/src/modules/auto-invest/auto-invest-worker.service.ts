@@ -57,11 +57,9 @@ export class AutoInvestWorkerService implements OnModuleInit, OnModuleDestroy {
     let observedFailure = false;
     try {
       await this.processLoans();
-    } catch (error) {
+    } catch {
       observedFailure = true;
-      this.logger.error(
-        `Auto Invest worker failed: ${error instanceof Error ? error.message : 'UNKNOWN_ERROR'}`,
-      );
+      this.logger.error('Auto Invest worker failed: [redacted]');
     } finally {
       if (observedRun) this.monitor?.finish(observedRun, observedFailure);
       this.running = false;
@@ -87,11 +85,9 @@ export class AutoInvestWorkerService implements OnModuleInit, OnModuleDestroy {
       if (Date.now() >= deadline) return;
       try {
         await this.matching.matchLoan(loan.id);
-      } catch (error) {
+      } catch {
         this.logger.error(
-          `Auto Invest matching failed for loan ${loan.id}: ${
-            error instanceof Error ? error.message : 'UNKNOWN_ERROR'
-          }`,
+          'Auto Invest matching failed for loan [redacted]: [redacted]',
         );
       } finally {
         await this.loans
@@ -100,11 +96,9 @@ export class AutoInvestWorkerService implements OnModuleInit, OnModuleDestroy {
             { $set: { autoInvestLastScannedAt: new Date() } },
           )
           .exec()
-          .catch((error: unknown) => {
+          .catch(() => {
             this.logger.error(
-              `Could not mark auto-invest scan for loan ${loan.id}: ${
-                error instanceof Error ? error.message : 'UNKNOWN_ERROR'
-              }`,
+              'Could not mark auto-invest scan for loan [redacted]: [redacted]',
             );
           });
       }

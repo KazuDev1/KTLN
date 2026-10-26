@@ -1136,12 +1136,7 @@ function normalizeSmartCaTransaction(
     transaction.refTranId,
     transaction.providerTransactionId,
   ].find((value): value is string => typeof value === 'string' && value.length > 0);
-  if (!transactionId) {
-    console.warn('[smartca] transaction response has no identifier', {
-      keys: candidate && typeof candidate === 'object' ? Object.keys(candidate) : [],
-      status: transaction?.status ?? null,
-    });
-  }
+
   return { ...transaction, transactionId: transactionId ?? '' };
 }
 
@@ -1374,7 +1369,7 @@ export const financeApi = {
   investments: async () => {
     const res = await request<ApiInvestment[] | ApiPaginatedInvestments>('/api/v1/investor/investments');
     if (Array.isArray(res)) return res;
-    if (res && Array.isArray((res as any).items)) return (res as any).items as ApiInvestment[];
+    if (res && Array.isArray(res.items)) return res.items;
     return [];
   },
   investmentsPage: (params: { page: number; limit: number; status?: string }) => {
@@ -1456,7 +1451,7 @@ export const financeApi = {
   marketplace: async () => {
     const res = await request<ApiLoan[] | { items: ApiLoan[] }>('/api/v1/investor/loans');
     if (Array.isArray(res)) return res;
-    if (res && Array.isArray((res as any).items)) return (res as any).items as ApiLoan[];
+    if (res && Array.isArray(res.items)) return res.items;
     return [];
   },
   marketplacePage: (params: { page: number; limit: number; sortBy: string; sortOrder: 'asc' | 'desc' }) => {

@@ -8,15 +8,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  CircleDollarSign,
-  Filter,
-  Landmark,
-  PiggyBank,
-  ReceiptText,
-} from 'lucide-react-native';
+import { ArrowDownToLine, ArrowUpFromLine, CircleDollarSign, Landmark, PiggyBank, ReceiptText } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';

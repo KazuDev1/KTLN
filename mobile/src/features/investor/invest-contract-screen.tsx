@@ -2,7 +2,7 @@ import React, { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CircleCheck, FileText, Landmark, LockKeyhole, ShieldCheck } from 'lucide-react-native';
+import { CircleCheck, Landmark, LockKeyhole, ShieldCheck } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';

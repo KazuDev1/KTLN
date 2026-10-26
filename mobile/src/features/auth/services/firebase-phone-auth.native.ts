@@ -2,10 +2,6 @@ import type { PhoneVerificationConfirmation } from '@/features/auth/services/fir
 import { AuthError } from '@/features/auth/types/auth.types';
 
 function unavailableInExpoGo(): never {
-  console.warn('[firebase.phone-auth]', {
-    code: 'FIREBASE_NATIVE_MODULE_UNAVAILABLE',
-    platform: 'expo-go',
-  });
   throw new AuthError('FIREBASE_NATIVE_MODULE_UNAVAILABLE');
 }
 

@@ -1,16 +1,6 @@
 import { isHistoricalInvestment, TRANSFERRED_INVESTMENT_LABEL } from './investor-exit-actions';
 import React, { useState, useMemo, useCallback } from 'react';
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Modal, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Href, useRouter } from 'expo-router';
 import {

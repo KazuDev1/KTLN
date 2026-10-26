@@ -1,7 +1,7 @@
 import { Href, useRouter } from 'expo-router';
 import { ArrowLeft, ChevronRight, CircleAlert, LucideIcon, RefreshCw } from 'lucide-react-native';
 import { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 
 import { ScreenContainer } from '@/components/layouts/screen-container';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';

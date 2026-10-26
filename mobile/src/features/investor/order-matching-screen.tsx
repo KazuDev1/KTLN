@@ -1,26 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import {
-  Check,
-  CheckCircle2,
-  Clock,
-  Coins,
-  Filter,
-  Percent,
-  SlidersHorizontal,
-  Sparkles,
-  Zap,
-} from 'lucide-react-native';
+import { Check, Clock, Coins, Filter, Percent, Sparkles, Zap } from 'lucide-react-native';
 import * as SecureStore from 'expo-secure-store';
 
 import { AppText } from '@/components/ui/app-text';

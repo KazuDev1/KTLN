@@ -1,36 +1,7 @@
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  Calendar,
-  ChevronRight,
-  CircleAlert,
-  CircleDollarSign,
-  Contact,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  Globe,
-  Home,
-  IdCard,
-  KeyRound,
-  Landmark,
-  LockKeyhole,
-  LogOut,
-  MonitorCog,
-  Moon,
-  Phone,
-  Settings,
-  ShieldCheck,
-  Smartphone,
-  Sun,
-  UserRoundPen,
-  Users,
-  WalletCards,
-  X,
-} from 'lucide-react-native';
+import { ArrowLeftRight, Calendar, ChevronRight, CircleAlert, CircleDollarSign, Contact, Eye, EyeOff, Fingerprint, Globe, Home, IdCard, KeyRound, Landmark, LockKeyhole, LogOut, MonitorCog, Moon, Phone, Settings, ShieldCheck, Smartphone, Sun, UserRoundPen, Users, WalletCards, X } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Animated, Image, Pressable, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,7 +22,7 @@ import { formatLocaleDateTime, formatSignedVnd } from '@/features/finance/utils/
 import { useAppTheme, type ThemeMode } from '@/theme/theme-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
-import { radii, spacing, typography, iconSizes } from '@/theme/tokens';
+import { radii, spacing, typography } from '@/theme/tokens';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import { LogoutConfirmModal } from '@/components/ui/logout-confirm-modal';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';

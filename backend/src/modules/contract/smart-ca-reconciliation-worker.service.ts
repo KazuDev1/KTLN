@@ -92,9 +92,9 @@ export class SmartCaReconciliationWorkerService
             transaction.loanId,
             transaction.id,
           );
-        } catch (error) {
+        } catch {
           this.logger.warn(
-            `SmartCA reconciliation deferred for transaction ${transaction.id}: ${error instanceof Error ? error.name : 'unknown error'}`,
+            'SmartCA reconciliation deferred for transaction [redacted]: [redacted]',
           );
         }
       }

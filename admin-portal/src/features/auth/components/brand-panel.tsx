@@ -3,11 +3,7 @@
 import {
   Activity,
   BarChart3,
-  Building2,
-  CircleDollarSign,
-  HandCoins,
   Landmark,
-  LockKeyhole,
   ShieldCheck,
   Users,
 } from "lucide-react";

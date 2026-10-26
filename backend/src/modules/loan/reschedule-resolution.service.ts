@@ -47,8 +47,8 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
       await this.closeExpiredVotingSessions(now);
       await this.finalizeRejectedRequests();
       await this.applyApprovedRequests(now);
-    } catch (error) {
-      this.logger.error('Reschedule resolution reconciliation failed', error);
+    } catch {
+      this.logger.error('Reschedule resolution reconciliation failed');
     } finally {
       this.running = false;
     }
@@ -185,7 +185,9 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
         await this.writeAudit('RESCHEDULE_APPLY_FAILED', candidate.id, {
           loanId: candidate.loanId, attempt, nextApplyAttemptAt, error: message.slice(0, 1000),
         });
-        this.logger.warn(`Could not apply reschedule request ${candidate.id}: ${message}`);
+        this.logger.warn(
+          'Could not apply reschedule request [redacted]: [redacted]',
+        );
       }
     }
   }
@@ -286,8 +288,8 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
         actorUserId: null, action, targetType: 'RESCHEDULE_REQUEST', targetId: requestId,
         result: action.endsWith('_FAILED') ? 'FAILED' : 'SUCCESS', correlationId: requestId, metadata,
       });
-    } catch (error) {
-      this.logger.warn(`Could not write ${action} audit for ${requestId}`, error);
+    } catch {
+      this.logger.warn('Could not write [redacted] audit for [redacted]');
     }
   }
 }

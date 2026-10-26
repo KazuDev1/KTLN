@@ -1303,7 +1303,7 @@ export class InvestmentService {
         if (!this.contractService) {
           throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
         }
-        const fundedContract = await this.contractService.createForLoan(
+        await this.contractService.createForLoan(
           loan.borrowerId,
           finalized.loanId,
         );
@@ -1313,9 +1313,6 @@ export class InvestmentService {
             { $set: { fundedOrchestrationStep: 'DISBURSEMENT_POLICY' } },
           )
           .exec();
-        this.logger.log(
-          `Final loan agreement ${fundedContract.id} finalized for ${finalized.loanId}`,
-        );
         const orchestrated = await this.loanService.orchestrateFundedLoan(
           finalized.loanId,
           actorUserId,
@@ -1358,9 +1355,7 @@ export class InvestmentService {
             ? error.code
             : ErrorCode.INTERNAL_SERVER_ERROR;
         this.logger.error(
-          `Funded loan orchestration deferred for ${finalized.loanId}: ${
-            error instanceof AppException ? error.code : 'UNKNOWN_ERROR'
-          }`,
+          'Funded loan orchestration deferred for [redacted]: [redacted]',
         );
         await this.loans
           .updateOne(

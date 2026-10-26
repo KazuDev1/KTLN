@@ -89,7 +89,6 @@ export function EkycAuthImage({ localUri, remoteAvailable, side, style }: Props)
     } catch (err) {
       if (mountedRef.current) {
         const msg = err instanceof Error ? err.message : 'UNKNOWN';
-        console.warn(`[EkycAuthImage] Failed to load ${side}: ${msg}`);
         setError(msg);
       }
     } finally {

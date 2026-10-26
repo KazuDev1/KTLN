@@ -234,10 +234,9 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
   if (asset.base64) {
     try {
       await uploadBase64(asset.base64);
-      console.log('[ekyc.document] upload completed', { side, transport: 'base64' });
       return asset.uri;
-    } catch (base64Err) {
-      console.warn('[ekyc.document] base64 upload failed, attempting multipart fallback', base64Err);
+    } catch {
+      // The multipart fallback below handles this failed Base64 attempt.
     }
   }
 
@@ -260,15 +259,12 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
 
   try {
     await request(path, { body: form, method: 'POST' });
-    console.log('[ekyc.document] upload completed', { side, transport: 'multipart' });
   } catch (error) {
     if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
       await request('/api/v1/ekyc/sessions', { method: 'POST' });
       await request(path, { body: form, method: 'POST' });
     } else if (asset.base64) {
-      console.warn('[ekyc.document] multipart upload failed; retrying Base64', { side, error });
       await uploadBase64(asset.base64);
-      console.log('[ekyc.document] upload completed', { side, transport: 'base64' });
     } else {
       throw error;
     }
@@ -300,10 +296,6 @@ export function getDocumentStreamPath(side: 'front' | 'back' | 'selfie'): string
 
 async function uploadImageUris(path: string, uris: string[]): Promise<LivenessResult> {
   const form = new FormData();
-  console.log('[ekyc.liveness] upload started', {
-    photoCount: uris.length,
-    uriSchemes: uris.map((uri) => uri.split(':', 1)[0] || 'unknown'),
-  });
   try {
     for (const [index, uri] of uris.entries()) {
       // Expo Camera returns file:// URIs. Converting them to Blobs avoids an
@@ -315,50 +307,24 @@ async function uploadImageUris(path: string, uris: string[]): Promise<LivenessRe
         ? source
         : new Blob([source], { type: 'image/jpeg' });
       form.append('file', blob, `selfie_${index + 1}.jpg`);
-      console.log('[ekyc.liveness] selfie payload prepared', {
-        byteSize: blob.size,
-        index: index + 1,
-        mimeType: blob.type || 'image/jpeg',
-      });
     }
   } catch (error) {
-    console.warn('[ekyc.liveness] failed to prepare selfie payload', {
-      reason: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
-    });
     throw error;
   }
   try {
     const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
-    console.log('[ekyc.liveness] server response received', {
-      faceMatched: result.faceMatched === true,
-      livenessPassed: result.livenessPassed === true,
-      verificationStatus: result.verificationStatus ?? 'invalid',
-    });
     return result;
   } catch (error) {
     if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
       await request('/api/v1/ekyc/sessions', { method: 'POST' });
       const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
-      console.log('[ekyc.liveness] server response received', {
-        faceMatched: result.faceMatched === true,
-        livenessPassed: result.livenessPassed === true,
-        verificationStatus: result.verificationStatus ?? 'invalid',
-      });
       return result;
     }
-    console.warn('[ekyc.liveness] upload failed', {
-      reason: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
-      stage: 'multipart-request',
-    });
     throw error;
   }
 }
 
 async function uploadSelfieBase64(images: string[]): Promise<LivenessResult> {
-  console.log('[ekyc.liveness] Base64 upload started', {
-    encodedByteSizes: images.map((image) => image.length),
-    photoCount: images.length,
-  });
   const submit = () => request<LivenessResult>('/api/v1/ekyc/selfie/base64', {
     body: JSON.stringify({ images }),
     method: 'POST',
@@ -373,7 +339,6 @@ async function uploadSelfieBase64(images: string[]): Promise<LivenessResult> {
 
     // Sessions expire after a short period. Create a fresh session, then the
     // backend safely reuses the account's stored front CCCD for face matching.
-    console.log('[ekyc.liveness] session expired; creating a new session and retrying');
     await request('/api/v1/ekyc/sessions', { method: 'POST' });
     return submit();
   }
@@ -471,7 +436,6 @@ export const ekycService = {
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.includes('EKYC_SESSION_NOT_FOUND') || msg.includes('phiên eKYC') || msg.includes('404')) {
-        console.log('[ekyc.submit] Session expired; creating a new session and retrying submit');
         await request('/api/v1/ekyc/sessions', { method: 'POST' });
         result = await doSubmit();
       } else {

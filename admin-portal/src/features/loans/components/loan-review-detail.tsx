@@ -69,6 +69,7 @@ import {
   retryLoanDisbursement,
 } from "../services/loan-review-api";
 import type { LoanReviewDetail as LoanReviewDetailData } from "../types";
+import { formatProbability, formatProductName } from "../loan-formatters";
 import { getBlockchainEvidenceView } from "../blockchain-evidence";
 
 type DisbursementAction = "retry";
@@ -125,38 +126,8 @@ function enumLabel(value: string | null | undefined, t: Translate) {
   return key ? t(key) : humanize(value);
 }
 
-function formatProductName(name: string | null | undefined, fallbackId?: number | string, t?: Translate): string {
-  if (!name) return fallbackId ? `#${fallbackId}` : "—";
-  if (t) {
-    try {
-      const key = `products.${name}`;
-      const translated = t(key);
-      if (translated && translated !== key) return translated;
-    } catch {
-      // ignore
-    }
-  }
-  const map: Record<string, string> = {
-    "P2P Consumer Loan": "Vay tiêu dùng P2P",
-    "P2P Salary Loan": "Vay theo lương P2P",
-    "P2P Home Loan": "Vay mua nhà P2P",
-    "P2P Auto Loan": "Vay mua ô tô P2P",
-    "P2P Business Loan": "Vay kinh doanh P2P",
-    "Consumer Loan": "Vay tiêu dùng",
-    "Salary Loan": "Vay theo lương",
-    "Home Loan": "Vay mua nhà",
-    "Auto Loan": "Vay mua ô tô",
-    "Business Loan": "Vay kinh doanh",
-  };
-  return map[name] ?? name;
-}
-
 function valueOrDash(value: unknown) {
   return value === null || value === undefined || value === "" ? "—" : String(value);
-}
-
-function formatProbability(value: number | null) {
-  return value === null ? "—" : `${(value * 100).toFixed(1)}%`;
 }
 
 function formatFileSize(value: number) {

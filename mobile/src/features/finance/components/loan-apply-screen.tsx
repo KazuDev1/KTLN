@@ -1,30 +1,4 @@
-import {
-  ArrowRight,
-  Briefcase,
-  Calendar,
-  CheckCircle2,
-  ChevronRight,
-  CircleAlert,
-  CircleDollarSign,
-  Clock,
-  Coins,
-  Compass,
-  FileText,
-  GraduationCap,
-  HeartPulse,
-  Home,
-  Info,
-  Landmark,
-  Minus,
-  PenLine,
-  Percent,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  X,
-  XCircle,
-} from 'lucide-react-native';
+import { Briefcase, Calendar, CheckCircle2, ChevronRight, CircleAlert, CircleDollarSign, Clock, Coins, Compass, FileText, GraduationCap, HeartPulse, Home, Info, Minus, PenLine, Percent, Plus, ShieldCheck, Sparkles, TrendingUp, X, XCircle } from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';

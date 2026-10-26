@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
-import { getPaginationPages } from "@/lib/pagination";
+import { PaginationPageButtons } from "@/components/ui/pagination-page-buttons";
 import { cn } from "@/lib/utils";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
 import { AdminDatePicker } from "@/components/ui/date-picker";
@@ -435,28 +435,7 @@ export function PaymentsPage() {
                   {tSection("pagination.previous")}
                 </Button>
 
-                {getPaginationPages(data.page, Math.max(1, data.totalPages)).map((pageItem, idx) =>
-                  typeof pageItem === "number" ? (
-                    <Button
-                      className={cn(
-                        "h-8 min-w-8 px-2 text-xs font-medium",
-                        pageItem === data.page
-                          ? "bg-primary font-semibold text-primary-foreground shadow-xs"
-                          : "hover:bg-muted",
-                      )}
-                      key={pageItem}
-                      onClick={() => setPage(pageItem)}
-                      size="sm"
-                      variant={pageItem === data.page ? "default" : "outline"}
-                    >
-                      {pageItem}
-                    </Button>
-                  ) : (
-                    <span className="select-none px-1 text-xs text-muted-foreground" key={`ellipsis-${idx}`}>
-                      ...
-                    </span>
-                  ),
-                )}
+                <PaginationPageButtons page={data.page} totalPages={Math.max(1, data.totalPages)} onPageChange={setPage} />
 
                 <Button
                   className="h-8 gap-1 px-2.5 text-xs font-medium"

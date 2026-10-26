@@ -155,24 +155,6 @@ export function LoanPreviewScreen() {
     return t('finance.loanPreview.supportingDocumentsUploadFailed');
   };
 
-  const logSupportingDocumentUpload = (
-    loanId: string,
-    document: Pick<LocalLoanSupportingDocument, 'name'>,
-    status: 'success' | 'failure',
-    reason?: unknown,
-  ) => {
-    if (process.env.NODE_ENV === 'production') return;
-    const error = reason instanceof FinanceApiError ? reason : undefined;
-    const writeLog = status === 'failure' ? console.warn : console.log;
-    writeLog('[LOAN_DOCUMENT_UPLOAD]', {
-      errorCode: error?.code ?? (reason ? 'NETWORK_ERROR' : undefined),
-      fileName: document.name,
-      httpStatus: error?.status ?? null,
-      loanId,
-      status,
-    });
-  };
-
   const uploadSingleSupportingDocument = async (loanId: string, localId: string): Promise<boolean> => {
     const document = supportingDocuments.find((item) => item.localId === localId);
     if (!document || document.status === 'UPLOADED') return true;
@@ -181,13 +163,11 @@ export function LoanPreviewScreen() {
     );
     try {
       await financeApi.uploadSupportingDocument(loanId, document);
-      logSupportingDocumentUpload(loanId, document, 'success');
       setSupportingDocuments((current) =>
         current.map((item) => (item.localId === localId ? { ...item, status: 'UPLOADED', error: undefined } : item))
       );
       return true;
     } catch (reason) {
-      logSupportingDocumentUpload(loanId, document, 'failure', reason);
       setSupportingDocuments((current) =>
         current.map((item) =>
           item.localId === localId

@@ -1,3 +1,4 @@
+import { toFundedContractResponse } from './funded-contract-response.mapper';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
@@ -290,7 +291,7 @@ export class ContractService {
       .sort({ createdAt: -1 })
       .exec();
     if (!contract) throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
-    return this.toFundedContractResponse(contract);
+    return toFundedContractResponse(contract);
   }
 
   async getFinalContractForInvestor(investorId: string, loanId: string) {
@@ -328,7 +329,7 @@ export class ContractService {
     ) {
       throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
-    return this.toFundedContractResponse(contract);
+    return toFundedContractResponse(contract);
   }
 
   async streamFinalContractForBorrower(userId: string, loanId: string) {
@@ -1814,7 +1815,7 @@ export class ContractService {
       .sort({ version: -1, createdAt: -1 })
       .exec();
     if (existing?.status === 'ACTIVE')
-      return this.toFundedContractResponse(existing);
+      return toFundedContractResponse(existing);
 
     if (!this.investments || !this.investorAcceptances) {
       throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
@@ -2003,7 +2004,7 @@ export class ContractService {
           .session(session)
           .exec();
         if (current?.status === 'ACTIVE')
-          return this.toFundedContractResponse(current);
+          return toFundedContractResponse(current);
 
         const contract =
           current ??
@@ -2041,7 +2042,7 @@ export class ContractService {
           ],
           { session },
         );
-        return this.toFundedContractResponse(contract);
+        return toFundedContractResponse(contract);
       })
       .catch(async (error: unknown) => {
         if ((error as { code?: unknown })?.code === 11000) {
@@ -2053,7 +2054,7 @@ export class ContractService {
               status: 'ACTIVE',
             })
             .exec();
-          if (concurrent) return this.toFundedContractResponse(concurrent);
+          if (concurrent) return toFundedContractResponse(concurrent);
         }
         throw error;
       });
@@ -2093,7 +2094,7 @@ export class ContractService {
       .exec();
     if (!contract) throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
     if (contract.status === 'ACTIVE')
-      return this.toFundedContractResponse(contract);
+      return toFundedContractResponse(contract);
     if (contract.status !== 'PENDING')
       throw new AppException(ErrorCode.CONTRACT_NOT_SIGNABLE);
     if (loan.status !== 'FUNDED') {
@@ -2176,7 +2177,7 @@ export class ContractService {
         .findOne({ id: contract.id, userId, loanId, type: 'LOAN' })
         .exec();
       if (refreshed?.status === 'ACTIVE') {
-        return this.toFundedContractResponse(refreshed);
+        return toFundedContractResponse(refreshed);
       }
       throw new AppException(ErrorCode.CONTRACT_STATE_INVALID);
     }
@@ -2199,9 +2200,7 @@ export class ContractService {
       // Signing is durable even when a downstream core/payout dependency is
       // temporarily unavailable; the staff orchestration endpoint retries it.
       this.logger.error(
-        `Funded loan orchestration deferred for ${loanId}: ${
-          error instanceof AppException ? error.code : 'UNKNOWN_ERROR'
-        }`,
+        'Funded loan orchestration deferred for [redacted]: [redacted]',
       );
       await this.auditLogs
         .create([
@@ -2221,57 +2220,7 @@ export class ContractService {
         ])
         .catch(() => undefined);
     }
-    return this.toFundedContractResponse(signed);
-  }
-
-  private toFundedContractResponse(contract: Contract) {
-    const terms = (contract.termsSnapshot ?? {}) as Record<string, unknown>;
-    const borrowerAcceptance = contract.borrowerAcceptance ?? null;
-    const publicBorrowerAcceptance = borrowerAcceptance
-      ? (() => {
-          const {
-            signatureHash: _signatureHash,
-            signatureObjectKey: _signatureObjectKey,
-            ...safeAcceptance
-          } = borrowerAcceptance;
-          return safeAcceptance;
-        })()
-      : null;
-    const publicInvestorAcceptances = (contract.investorAcceptancesSnapshot ?? []).map(
-      (acceptance) => {
-        const {
-          signatureHash: _signatureHash,
-          signatureObjectKey: _signatureObjectKey,
-          ...safeAcceptance
-        } = acceptance;
-        return safeAcceptance;
-      },
-    );
-    const borrowerSignatureMethod = borrowerAcceptance
-      ? borrowerAcceptance.verificationMethod === 'SMART_CA'
-        ? 'SMART_CA'
-        : 'HANDWRITTEN'
-      : contract.signatureMethod;
-    return {
-      id: contract.id,
-      contractNumber: contract.referenceCode ?? contract.id,
-      loanId: contract.loanId,
-      version: contract.version,
-      amount: String(terms.amount ?? 0),
-      termMonths: Number(terms.termMonths ?? 0),
-      currency: String(terms.currency ?? 'VND'),
-      status: contract.status,
-      signatureMethod: borrowerSignatureMethod,
-      signedAt: borrowerAcceptance?.signedAt ?? contract.signedAt ?? null,
-      signedByUserId: borrowerAcceptance
-        ? contract.userId
-        : contract.signedByUserId ?? contract.userId ?? null,
-      documentHash: contract.documentHash,
-      finalizedAt: contract.finalizedAt ?? null,
-      borrowerAcceptance: publicBorrowerAcceptance,
-      investorAcceptances: publicInvestorAcceptances,
-      createdAt: contract.createdAt,
-    };
+    return toFundedContractResponse(signed);
   }
 
   private async buildFinalAgreementDocumentData(

@@ -477,8 +477,10 @@ export class OverdueServicingService {
       (item) => item.overdueDays > 0 && item.remainingBase > 0,
     );
     const fineractCharges = hasCurrentOverdue || hasPostedOverdueCharge
-      ? await this.fineract.listLoanCharges(loan.fineractLoanId!).catch((error) => {
-          this.logger.warn(`Fineract loan charges unavailable for ${loan.id}: ${error instanceof Error ? error.message : String(error)}`);
+      ? await this.fineract.listLoanCharges(loan.fineractLoanId!).catch(() => {
+          this.logger.warn(
+            'Fineract loan charges unavailable for [redacted]: [redacted]',
+          );
           return [];
         })
       : [];
@@ -762,7 +764,7 @@ export class OverdueServicingService {
     checkpoint.outstandingAmount = expectedAmount;
     checkpoint.reconciliationError = reconciliationError;
     this.logger.warn(
-      `Overdue penalty is NOT_READY for loan ${checkpoint.loanId}: ${reconciliationError}`,
+      'Overdue penalty is NOT_READY for loan [redacted]: [redacted]',
     );
   }
 
@@ -796,7 +798,9 @@ export class OverdueServicingService {
       checkpoint.postingAt = null;
       checkpoint.outstandingAmount = amount(checkpoint.accruedDelta);
       checkpoint.reconciliationError = reconciliationError;
-      this.logger.warn(`Overdue penalty is NOT_READY for loan ${checkpoint.loanId}: ${reconciliationError}`);
+      this.logger.warn(
+        'Overdue penalty is NOT_READY for loan [redacted]: [redacted]',
+      );
       return;
     }
     const hasUntrackedProviderPenalty = charges.some(
@@ -827,11 +831,11 @@ export class OverdueServicingService {
     let chargeDefinitions: any[] = [];
     try {
       chargeDefinitions = (await this.fineract.listCharges()) ?? [];
-    } catch (error) {
+    } catch {
       // A configured charge ID remains usable when the Fineract role can post
       // loan charges but does not have global `/charges` read permission.
       this.logger.warn(
-        `Fineract charge definitions unavailable for ${checkpoint.loanId}: ${error instanceof Error ? error.message : String(error)}`,
+        'Fineract charge definitions unavailable for [redacted]: [redacted]',
       );
     }
     const chargeDefinition = chargeDefinitions.find(
@@ -940,7 +944,7 @@ export class OverdueServicingService {
           checkpoint.outstandingAmount = expectedAmount;
           checkpoint.reconciliationError = reconciliationError;
           this.logger.warn(
-            `Overdue penalty is NOT_READY for loan ${checkpoint.loanId}: ${reconciliationError}`,
+            'Overdue penalty is NOT_READY for loan [redacted]: [redacted]',
           );
           return;
         }
@@ -1014,7 +1018,9 @@ export class OverdueServicingService {
             reconciliationError: errorMessage,
           } },
         ).exec();
-        this.logger.warn(`Could not post overdue charge for loan ${checkpoint.loanId}: ${errorMessage}`);
+        this.logger.warn(
+          'Could not post overdue charge for loan [redacted]: [redacted]',
+        );
       }
     }
   }

@@ -522,41 +522,8 @@ export class FineractHttpClient implements FineractClientApi {
       },
     );
     if (response.status === 400) {
-      const errorText = await response.text().catch(() => '');
-      let errorBody: any = null;
-      try {
-        errorBody = errorText ? JSON.parse(errorText) : null;
-      } catch {
-        // Keep the mobile-facing error generic when Fineract returns HTML or
-        // another non-JSON response.
-      }
-      const rawErrors = Array.isArray(errorBody?.errors)
-        ? errorBody.errors
-        : [errorBody].filter(Boolean);
-      const diagnostics = rawErrors
-        .map((item: any) => ({
-          developerMessage:
-            typeof item?.developerMessage === 'string'
-              ? item.developerMessage.slice(0, 500)
-              : undefined,
-          parameterName:
-            typeof item?.parameterName === 'string'
-              ? item.parameterName.slice(0, 200)
-              : undefined,
-          defaultUserMessage:
-            typeof item?.defaultUserMessage === 'string'
-              ? item.defaultUserMessage.slice(0, 500)
-              : undefined,
-        }))
-        .filter(
-          (item: any) =>
-            item.developerMessage ||
-            item.parameterName ||
-            item.defaultUserMessage,
-        );
-      this.logger.error(
-        `[Fineract schedule validation] ${JSON.stringify({ diagnostics })}`,
-      );
+      await response.text().catch(() => '');
+      this.logger.error('[Fineract schedule validation] [redacted]');
       throw new AppException(ErrorCode.FINERACT_SCHEDULE_VALIDATION_FAILED);
     }
     if (!response.ok) {
@@ -1595,9 +1562,9 @@ export class FineractHttpClient implements FineractClientApi {
       body,
     });
     if (!response.ok) {
-      const errText = await response.text().catch(() => '');
+      await response.text().catch(() => '');
       this.logger.error(
-        `[Fineract OAuth] Cannot get token from Keycloak: ${response.status} ${errText}`,
+        '[Fineract OAuth] Cannot get token from Keycloak: [redacted] [redacted]',
       );
       throw this.unavailable('Không thể lấy OAuth token cho Fineract');
     }
@@ -1664,20 +1631,14 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<Partial<ExtractedEkycData>> {
-    this.logger.log('[RemoteEkycProvider] Reading front document from private storage');
     const front = await this.storage.readPrivateObject(
       input.frontDocumentReference,
-    );
-
-    this.logger.log(
-      `[RemoteEkycProvider] Sending Front CCCD image to python eKYC service (/ekyc/frontID)...`,
     );
     const frontResponse = await this.requestMultipart<PythonOcrPayload>(
       '/ekyc/frontID',
       'frontID',
       front,
     );
-    this.logger.log('[RemoteEkycProvider] Front OCR response received');
     const frontData = this.extractOcrData(frontResponse);
 
     const extracted: Partial<ExtractedEkycData> = {
@@ -1693,7 +1654,6 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         'address',
       ]),
     };
-    this.logger.log('[RemoteEkycProvider] Front OCR extraction completed');
     return extracted;
   }
 
@@ -1701,20 +1661,14 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     backDocumentReference: string;
     providerSessionId: string;
   }): Promise<Partial<ExtractedEkycData>> {
-    this.logger.log('[RemoteEkycProvider] Reading back document from private storage');
     const back = await this.storage.readPrivateObject(
       input.backDocumentReference,
-    );
-
-    this.logger.log(
-      `[RemoteEkycProvider] Sending Back CCCD image to python eKYC service (/ekyc/backID)...`,
     );
     const backResponse = await this.requestMultipart<PythonOcrPayload>(
       '/ekyc/backID',
       'backID',
       back,
     );
-    this.logger.log('[RemoteEkycProvider] Back OCR response received');
     const backData = this.extractOcrData(backResponse);
 
     const extracted: Partial<ExtractedEkycData> = {
@@ -1729,7 +1683,6 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
           'place',
         ]) || 'Cục Cảnh sát QLHC về TTXH',
     };
-    this.logger.log('[RemoteEkycProvider] Back OCR extraction completed');
     return extracted;
   }
 
@@ -1738,14 +1691,10 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     frontDocumentReference: string;
     providerSessionId: string;
   }): Promise<ExtractedEkycData> {
-    this.logger.log('[RemoteEkycProvider] Reading documents from private storage');
     const [front, back] = await Promise.all([
       this.storage.readPrivateObject(input.frontDocumentReference),
       this.storage.readPrivateObject(input.backDocumentReference),
     ]);
-    this.logger.log(
-      `[RemoteEkycProvider] Sending Front CCCD image to python eKYC service (/ekyc/frontID)...`,
-    );
     const [frontResponse, backResponse] = await Promise.all([
       this.requestMultipart<PythonOcrPayload>(
         '/ekyc/frontID',
@@ -1754,7 +1703,6 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       ),
       this.requestMultipart<PythonOcrPayload>('/ekyc/backID', 'backID', back),
     ]);
-    this.logger.log('[RemoteEkycProvider] OCR responses received');
     const frontData = this.extractOcrData(frontResponse);
     const backData = this.extractOcrData(backResponse);
     const extracted = {
@@ -1784,7 +1732,6 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         'address',
       ]),
     };
-    this.logger.log('[RemoteEkycProvider] OCR extraction completed');
     return extracted;
   }
 
@@ -1812,10 +1759,7 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
     const matching = result.results?.face_matching;
     const liveness = result.results?.liveness;
     if (matching === undefined || liveness === undefined) {
-      this.logger.error(
-        `[RemoteEkycProvider] Invalid liveness response: hasResults=${Boolean(result.results)} ` +
-          `hasFaceMatching=${matching !== undefined} hasLiveness=${liveness !== undefined}`,
-      );
+      this.logger.error('Operational failure');
       this.rejected();
     }
     const matchingPassed =
@@ -1835,10 +1779,6 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
       : !matchingPassed
         ? (result.results?.error ?? 'Khuôn mặt chưa khớp với ảnh trên CCCD.')
         : undefined;
-    this.logger.log(
-      `[RemoteEkycProvider] Liveness result livenessPassed=${livenessPassed} ` +
-        `faceMatched=${matchingPassed} portraitCount=${selfies.length}`,
-    );
     return {
       faceMatchScore:
         total > 0 ? (matchCount / total) * 100 : matchingPassed ? 100 : 0,
@@ -1919,13 +1859,13 @@ export class RemoteEkycProviderClient implements EkycProviderClient {
         });
         if (response.ok) return (await response.json()) as T;
         this.logger.error(
-          `[RemoteEkycProvider] API request failed with HTTP ${response.status}`,
+          '[RemoteEkycProvider] API request failed with HTTP [redacted]',
         );
         if (response.status < 500) this.rejected();
       } catch (err) {
         if (err instanceof AppException) throw err;
         this.logger.error(
-          `[RemoteEkycProvider] Network/fetch error (attempt ${attempt}/2)`,
+          '[RemoteEkycProvider] Network/fetch error (attempt [redacted]/2)',
         );
         if (attempt === 2) throw this.unavailable();
       } finally {

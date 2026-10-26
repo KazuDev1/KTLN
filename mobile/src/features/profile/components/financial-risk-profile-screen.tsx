@@ -10,27 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  Briefcase,
-  Building,
-  Calendar,
-  Check,
-  CheckCircle2,
-  CircleAlert,
-  CircleDollarSign,
-  Compass,
-  Contact,
-  Home,
-  IdCard,
-  Landmark,
-  Minus,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  WalletCards,
-  X,
-} from 'lucide-react-native';
+import { Briefcase, Building, Calendar, Check, CheckCircle2, CircleAlert, CircleDollarSign, Compass, Contact, Home, Landmark, Minus, Plus, ShieldCheck, Sparkles, TrendingUp, WalletCards, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';

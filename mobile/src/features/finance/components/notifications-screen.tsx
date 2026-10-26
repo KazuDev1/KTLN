@@ -9,19 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  AlertCircle,
-  AlertTriangle,
-  Bell,
-  BellOff,
-  CheckCheck,
-  ChevronRight,
-  Clock,
-  Gauge,
-  HandCoins,
-  ReceiptText,
-  ShieldCheck,
-} from 'lucide-react-native';
+import { AlertCircle, AlertTriangle, Bell, BellOff, CheckCheck, ChevronRight, Gauge, HandCoins, ReceiptText, ShieldCheck } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import {
@@ -34,7 +22,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import type { Locale, TranslationKey } from '@/i18n/types';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/components/navigation/app-header';
-import { formatLocaleDate, formatLocaleDateTime } from '@/features/finance/utils/formatters';
+import { formatLocaleDate } from '@/features/finance/utils/formatters';
 import { settlementNotificationRoute } from '@/features/investor/investor-settlement-actions';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 
@@ -293,8 +281,8 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
       );
       try {
         await financeApi.markNotificationRead(notif.id);
-      } catch (e) {
-        console.warn('Failed to mark read on server:', e);
+      } catch {
+        console.warn("Notification read acknowledgement failed");
       }
     }
     const settlementRoute = settlementNotificationRoute(notif.type, notif.data, currentRole);
@@ -325,8 +313,8 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
 
     try {
       await financeApi.markAllNotificationsRead();
-    } catch (e) {
-      console.warn('Failed to mark all read:', e);
+    } catch {
+      console.warn("Notification read acknowledgement failed");
     }
   };
 

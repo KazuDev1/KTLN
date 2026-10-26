@@ -64,6 +64,7 @@ import {
   type LoanReviewQuery,
 } from "../services/loan-review-api";
 import type { LoanReviewItem, LoanReviewListResponse, LoanReviewSummary } from "../types";
+import { formatProbability, formatProductName } from "../loan-formatters";
 import { cn } from "@/lib/utils";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
 
@@ -103,10 +104,6 @@ const LOAN_TABLE_COLUMNS = [
 type LoanTableColumn = (typeof LOAN_TABLE_COLUMNS)[number];
 
 const dateValue = formatDate;
-
-function formatProbability(value: number | null) {
-  return value === null ? "—" : (value * 100).toFixed(1) + "%";
-}
 
 function statusClass(status: string) {
   if (status === "FUNDING")
@@ -176,31 +173,6 @@ function enumLabel(value: string | null | undefined, t: (key: string) => string)
   if (!value) return "—";
   const key = enumTranslationKeys[value];
   return key ? t(key) : humanize(value);
-}
-
-function formatProductName(name: string | null | undefined, fallbackId?: number | string, t?: (key: string) => string): string {
-  if (!name) return fallbackId ? `#${fallbackId}` : "—";
-  if (t) {
-    try {
-      const key = `products.${name}`;
-      const translated = t(key);
-      if (translated && translated !== key) return translated;
-    } catch {
-    }
-  }
-  const map: Record<string, string> = {
-    "P2P Consumer Loan": "Vay tiêu dùng P2P",
-    "P2P Salary Loan": "Vay theo lương P2P",
-    "P2P Home Loan": "Vay mua nhà P2P",
-    "P2P Auto Loan": "Vay mua ô tô P2P",
-    "P2P Business Loan": "Vay kinh doanh P2P",
-    "Consumer Loan": "Vay tiêu dùng",
-    "Salary Loan": "Vay theo lương",
-    "Home Loan": "Vay mua nhà",
-    "Auto Loan": "Vay mua ô tô",
-    "Business Loan": "Vay kinh doanh",
-  };
-  return map[name] ?? name;
 }
 
 function TableSkeleton() {

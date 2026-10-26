@@ -1,40 +1,8 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import {
-  ArrowRight,
-  Calendar,
-  Check,
-  CheckCircle2,
-  CircleAlert,
-  CreditCard,
-  ExternalLink,
-  Eye,
-  FileText,
-  Landmark,
-  LockKeyhole,
-  Paperclip,
-  PenTool,
-  Phone,
-  RotateCcw,
-  ShieldCheck,
-  UserRound,
-  X,
-} from 'lucide-react-native';
+import { ArrowRight, Check, CheckCircle2, CircleAlert, ExternalLink, FileText, Landmark, Paperclip, PenTool, RotateCcw, ShieldCheck, UserRound, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

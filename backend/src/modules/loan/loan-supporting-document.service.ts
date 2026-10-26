@@ -73,7 +73,7 @@ export class LoanSupportingDocumentService {
       this.assertMutable(loan);
       this.validateFile(file);
     } catch (error) {
-      this.logUploadEvent(loanId, documentId, 'validation', 'failure', error);
+      this.logUploadEvent(loanId, documentId, 'validation', 'failure');
       throw error;
     }
 
@@ -92,7 +92,7 @@ export class LoanSupportingDocumentService {
       const error = new AppException(
         ErrorCode.LOAN_SUPPORTING_DOCUMENT_LIMIT_EXCEEDED,
       );
-      this.logUploadEvent(loanId, documentId, 'validation', 'failure', error);
+      this.logUploadEvent(loanId, documentId, 'validation', 'failure');
       throw error;
     }
 
@@ -112,7 +112,7 @@ export class LoanSupportingDocumentService {
       });
       this.logUploadEvent(loanId, documentId, 'storage', 'success');
     } catch (error) {
-      this.logUploadEvent(loanId, documentId, 'storage', 'failure', error);
+      this.logUploadEvent(loanId, documentId, 'storage', 'failure');
       throw error;
     }
 
@@ -134,7 +134,7 @@ export class LoanSupportingDocumentService {
         deletedAt: null,
       });
     } catch (error) {
-      this.logUploadEvent(loanId, documentId, 'database', 'failure', error);
+      this.logUploadEvent(loanId, documentId, 'database', 'failure');
       const compensated =
         await this.storage.deleteLoanSupportingDocument(objectKey);
       if (!compensated) {
@@ -143,7 +143,6 @@ export class LoanSupportingDocumentService {
           documentId,
           'compensation',
           'failure',
-          error,
         );
       }
       if (
@@ -176,23 +175,14 @@ export class LoanSupportingDocumentService {
   }
 
   private logUploadEvent(
-    loanId: string,
-    documentId: string,
-    stage: 'validation' | 'storage' | 'database' | 'compensation',
-    status: 'success' | 'failure',
-    error?: unknown,
+    _loanId: string,
+    _documentId: string,
+    _stage: 'validation' | 'storage' | 'database' | 'compensation',
+    status: 'success' | 'failure'
   ) {
-    const errorCode =
-      error instanceof AppException
-        ? error.code
-        : error
-          ? 'UNKNOWN'
-          : undefined;
-    const message =
-      `[LOAN_DOCUMENT_UPLOAD] loanId=${loanId} documentId=${documentId} ` +
-      `stage=${stage} status=${status}${errorCode ? ` errorCode=${errorCode}` : ''}`;
-    if (status === 'failure') this.logger.warn(message);
-    else this.logger.debug(message);
+    if (status === 'failure') {
+      this.logger.warn({ event: 'loan_document.failed', stage: _stage });
+    }
   }
 
   async listForBorrower(
@@ -384,10 +374,9 @@ export class LoanSupportingDocumentService {
         targetType: 'LOAN_SUPPORTING_DOCUMENT',
         metadata,
       });
-    } catch (error) {
+    } catch {
       this.logger.warn(
-        `Unable to write supporting-document audit for ${targetId}`,
-        error,
+        'Unable to write supporting-document audit for [redacted]',
       );
     }
   }

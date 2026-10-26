@@ -7,27 +7,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  Calendar,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  Coins,
-  FileCheck,
-  FileText,
-  Landmark,
-  Percent,
-  RefreshCw,
-  ShieldCheck,
-  TrendingUp,
-  UserRound,
-  Wallet,
-  X,
-  Zap,
-} from 'lucide-react-native';
+import { CheckCircle2, ChevronRight, Clock, FileText, RefreshCw, ShieldCheck, TrendingUp, UserRound, Wallet, X } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';

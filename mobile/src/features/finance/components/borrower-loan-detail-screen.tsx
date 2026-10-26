@@ -1,9 +1,8 @@
-import { loanCompletionLabel, repaymentHistoryStatus } from '../utils/loan-completion-display';
+import { loanCompletionLabel } from '../utils/loan-completion-display';
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Alert,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,11 +14,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
-  Banknote,
   Calendar,
   CheckCircle2,
   ChevronRight,
-  Clock,
   Coins,
   CreditCard,
   FileCheck,
@@ -32,7 +29,6 @@ import {
   Repeat2,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   X,
   Zap,
 } from 'lucide-react-native';
@@ -51,17 +47,12 @@ import {
   type ApiLoanDetail,
   type ApiRescheduleEligibility,
 } from '@/features/finance/api/finance.api';
-import { formatLocaleDate, formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
+import { formatLocaleDate as formatDate, formatVnd } from '@/features/finance/utils/formatters';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
 import { FinancialExplanationSheet, type FinancialExplanationLine } from '@/features/finance/components/financial-explanation-sheet';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
-
-function formatDate(value: string | null | undefined, locale: 'en' | 'vi') {
-  if (!value) return '—';
-  return formatLocaleDate(value, locale);
-}
 
 function fundingTimeRemaining(value: string | null | undefined) {
   if (!value) return null;

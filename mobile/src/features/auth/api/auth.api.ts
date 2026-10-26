@@ -17,7 +17,6 @@ import {
 import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const AUTH_API_LOG_PREFIX = '[auth.api]';
 
 type ApiEnvelope<T> = { data?: T; error?: { code?: string } | string; message?: string; success?: boolean };
 
@@ -60,12 +59,6 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  console.log(`${AUTH_API_LOG_PREFIX} request`, {
-    body: sanitizeForLog(body),
-    method: 'POST',
-    path,
-  });
-
   try {
     const response = await fetch(`${getApiBaseUrl()}${path}`, {
       body: JSON.stringify(body),
@@ -75,14 +68,6 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     });
     const payload = await response.json().catch(() => ({})) as ApiEnvelope<T>;
 
-    console.log(`${AUTH_API_LOG_PREFIX} response`, {
-      body: sanitizeForLog(payload),
-      method: 'POST',
-      ok: response.ok,
-      path,
-      status: response.status,
-    });
-
     if (!response.ok || payload.success === false) {
       const code = typeof payload.error === 'string' ? payload.error : payload.error?.code ?? 'SERVER_ERROR';
       throw new AuthError(code as AuthErrorCode);
@@ -91,11 +76,6 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     return payload.data ?? payload as T;
   } catch (error) {
     if (error instanceof AuthError) throw error;
-    console.log(`${AUTH_API_LOG_PREFIX} network error`, {
-      error: error instanceof Error ? error.name : 'UnknownError',
-      method: 'POST',
-      path,
-    });
     if (error instanceof Error && error.name === 'AbortError') {
       throw new AuthError('REQUEST_TIMEOUT');
     }
@@ -103,31 +83,6 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   } finally {
     clearTimeout(timeout);
   }
-}
-
-function sanitizeForLog(value: unknown): unknown {
-  if (!value || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((entry) => sanitizeForLog(entry));
-
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]): [string, unknown] => {
-    const normalizedKey = key.toLowerCase();
-    if (typeof entry === 'string' && normalizedKey.includes('phone')) return [key, maskPhoneNumber(entry)];
-    if (
-      typeof entry === 'string' &&
-      ['code', 'otp', 'password', 'secret', 'token'].some((secretKey) => normalizedKey.includes(secretKey))
-    ) return [key, maskSecret(entry)];
-    return [key, sanitizeForLog(entry)];
-  }));
-}
-
-function maskPhoneNumber(phoneNumber: string) {
-  if (phoneNumber.length <= 8) return phoneNumber;
-  return `${phoneNumber.slice(0, 5)}****${phoneNumber.slice(-3)}`;
-}
-
-function maskSecret(value: string) {
-  if (value.length <= 8) return '****';
-  return `${value.slice(0, 4)}****${value.slice(-4)}`;
 }
 
 function validatePhoneNumber(phoneNumber: string) {
@@ -207,7 +162,6 @@ async function exchangeFirebaseIdToken(idToken: string): Promise<FirebaseAuthent
 export const authService = {
   async sendPhoneVerification(phoneNumber: string): Promise<PhoneVerificationConfirmation> {
     const normalizedPhone = validatePhoneNumber(phoneNumber);
-    console.log(`${AUTH_API_LOG_PREFIX} firebase phone verification requested`, { phoneNumber: maskPhoneNumber(normalizedPhone) });
     return sendPhoneVerification(normalizedPhone);
   },
 

@@ -1,7 +1,7 @@
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 import { BorrowingCapacityService } from '@modules/loan/borrowing-capacity.service';
 import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { BorrowerProfile } from '@modules/borrower/schemas/borrower-profile.schema';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { FineractClientMapping } from '@modules/fineract/schemas/fineract-client.schema';
@@ -24,7 +24,13 @@ function query<T>(value: T) {
 }
 
 describe('StaffCustomerDirectoryService', () => {
-  it('keeps borrower pagination server-side at seven records per page', async () => {
+  it.each([
+    { label: 'normal', score: 520, amount: 1250000, expectedScore: 520, expectedAmount: 1250000 },
+    { label: 'nullable', score: null, amount: null, expectedScore: null, expectedAmount: 0 },
+    { label: 'missing', score: undefined, amount: undefined, expectedScore: null, expectedAmount: 0 },
+    { label: 'legacy string', score: '520', amount: '1250000.25', expectedScore: 520, expectedAmount: 1250000.25 },
+    { label: 'Decimal128', score: Types.Decimal128.fromString('520'), amount: Types.Decimal128.fromString('1250000.25'), expectedScore: 520, expectedAmount: 1250000.25 },
+  ])('keeps borrower pagination and projected values: $label', async ({ score, amount, expectedScore, expectedAmount }) => {
     const aggregate = jest
       .fn()
       .mockReturnValueOnce(
@@ -34,7 +40,8 @@ describe('StaffCustomerDirectoryService', () => {
               {
                 id: 'borrower-1',
                 fullName: 'Borrower',
-                creditScore: 520,
+                creditScore: score,
+                totalBorrowedAmount: amount,
                 status: 'ACTIVE',
                 ekycStatus: 'NOT_STARTED',
               },
@@ -77,7 +84,14 @@ describe('StaffCustomerDirectoryService', () => {
       $facet: { items: Array<Record<string, unknown>> };
     };
 
-    expect(result.items[0]).toMatchObject({ creditRating: 'FAIR', creditLimit: 99000000 });
+    expect(result.items[0]).toMatchObject({
+      creditScore: expectedScore,
+      creditRating: expectedScore === null ? null : 'FAIR',
+      creditLimit: expectedScore === null ? null : 99000000,
+      totalBorrowedAmount: expectedAmount,
+      phoneNumber: null,
+      email: null,
+    });
     const ratingIndex = pipeline.findIndex((stage) => JSON.stringify(stage).includes('510'));
     const paginationIndex = pipeline.findIndex((stage) => stage.$facet);
     expect(ratingIndex).toBeGreaterThanOrEqual(0);

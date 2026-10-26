@@ -1,6 +1,4 @@
-import { Prop } from '@nestjs/mongoose';
 import { Schema as MongooseSchema, Types } from 'mongoose';
-import { generateCanonicalId } from '@common/utils/id-generator';
 
 export function normalizeBson(value: unknown): unknown {
   if (value instanceof Types.Decimal128) return value.toString();

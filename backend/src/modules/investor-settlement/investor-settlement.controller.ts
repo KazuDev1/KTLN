@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import { RequireApprovedEkyc } from '@common/decorators/require-approved-ekyc.decorator';

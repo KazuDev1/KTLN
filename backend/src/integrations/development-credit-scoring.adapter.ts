@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   AiScoringResult,
   CreditScoringPort,
@@ -7,17 +7,14 @@ import {
 
 @Injectable()
 export class DevelopmentCreditScoringAdapter implements CreditScoringPort {
-  private readonly logger = new Logger(DevelopmentCreditScoringAdapter.name);
 
   async scoreLoan(
-    loanId: string,
-    input: LoanRiskPredictionInput,
+    _loanId: string,
+    _input: LoanRiskPredictionInput,
   ): Promise<AiScoringResult> {
-    this.logger.log(
-      `[Development Mock] Scoring loan ${loanId} with validated risk input ` +
-        `(intent=${input.loanIntent}, amount=${input.loanAmountVnd})`,
-    );
 
+    void _loanId;
+    void _input;
     await new Promise((resolve) => setTimeout(resolve, 1500));
 
     // Deterministic mock values required for Phase 06

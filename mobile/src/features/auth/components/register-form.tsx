@@ -50,8 +50,6 @@ const DEFAULT_VALUES: RegisterFormValues = {
   phoneNumber: '0900000001',
 };
 
-type FocusedField = 'fullName' | 'phoneNumber' | 'password' | 'confirmPassword' | null;
-
 export function RegisterForm({ role }: { role: RegistrationRole }) {
   const router = useRouter();
   const theme = useTheme();
