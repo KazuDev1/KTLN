@@ -1523,6 +1523,7 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'SMART_CA_CONNECTION_REQUIRED') return 'Bạn cần liên kết lại tài khoản VNPT SmartCA.';
     if (error.code === 'SMART_CA_OAUTH_STATE_INVALID') return 'Phiên liên kết SmartCA đã hết hạn. Vui lòng liên kết lại.';
     if (error.code === 'SMART_CA_OAUTH_FAILED') return 'Không thể hoàn tất liên kết SmartCA. Vui lòng thử lại.';
+    if (error.code === 'SMART_CA_IDENTITY_NOT_MATCHED') return 'Thông tin tài khoản SmartCA không phù hợp với hồ sơ eKYC. Vui lòng sử dụng tài khoản SmartCA cá nhân đăng ký bằng CCCD chính chủ.';
     if (error.code === 'SMART_CA_CREDENTIAL_INVALID') return 'Chứng thư SmartCA đã chọn không còn hợp lệ.';
     if (error.code === 'SMART_CA_CREDENTIAL_SELECTION_REQUIRED') return 'Vui lòng chọn một chứng thư SmartCA để ký.';
     if (error.code === 'SMART_CA_TRANSACTION_EXPIRED') return 'Giao dịch SmartCA đã hết hạn. Vui lòng tạo giao dịch mới.';
