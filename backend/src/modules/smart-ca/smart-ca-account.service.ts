@@ -17,10 +17,48 @@ type SmartCaEnvelope<T> = {
 
 export interface SmartCaUserInfo {
   accType?: number;
+  accTypeDesc?: string;
   uidPre?: string;
   uid?: string;
+  username?: string;
+  fullName?: string;
   email?: string;
   phone?: string;
+  status?: number;
+  statusDesc?: string;
+}
+
+export async function fetchSmartCaUserInfo(
+  http: SmartCaHttpClient,
+  token: string,
+): Promise<SmartCaUserInfo> {
+  try {
+    const response = await http.postJson<
+      SmartCaEnvelope<SmartCaUserInfo> | SmartCaUserInfo
+    >('/identityapi/userinfo/info', {}, token);
+    return unwrapSmartCaResponse(response);
+  } catch (error) {
+    throw mapSmartCaProviderError(error);
+  }
+}
+
+function unwrapSmartCaResponse<T>(response: SmartCaEnvelope<T> | T): T {
+  if (!response || typeof response !== 'object') {
+    throw new SmartCaHttpError('INVALID_RESPONSE');
+  }
+  const envelope = response as SmartCaEnvelope<T>;
+  if ('code' in envelope) {
+    if (envelope.code !== 0 || envelope.content === undefined) {
+      throw new SmartCaHttpError(
+        'HTTP',
+        400,
+        envelope.code,
+        envelope.codeDesc ?? undefined,
+      );
+    }
+    return envelope.content;
+  }
+  return response as T;
 }
 
 export interface SmartCaCredentialInfo {
@@ -52,14 +90,7 @@ export class SmartCaAccountService {
 
   async getUserInfo(userId: string): Promise<SmartCaUserInfo> {
     const token = await this.oauth.getAccessToken(userId);
-    try {
-      const response = await this.http.postJson<
-        SmartCaEnvelope<SmartCaUserInfo> | SmartCaUserInfo
-      >('/identityapi/userinfo/info', {}, token);
-      return this.unwrap(response);
-    } catch (error) {
-      throw mapSmartCaProviderError(error);
-    }
+    return fetchSmartCaUserInfo(this.http, token);
   }
 
   async listCredentialIds(userId: string): Promise<string[]> {
@@ -198,22 +229,7 @@ export class SmartCaAccountService {
   }
 
   private unwrap<T>(response: SmartCaEnvelope<T> | T): T {
-    if (!response || typeof response !== 'object') {
-      throw new SmartCaHttpError('INVALID_RESPONSE');
-    }
-    const envelope = response as SmartCaEnvelope<T>;
-    if ('code' in envelope) {
-      if (envelope.code !== 0 || envelope.content === undefined) {
-        throw new SmartCaHttpError(
-          'HTTP',
-          400,
-          envelope.code,
-          envelope.codeDesc ?? undefined,
-        );
-      }
-      return envelope.content;
-    }
-    return response as T;
+    return unwrapSmartCaResponse(response);
   }
 
   private parseCertificateTime(value?: string): Date | null {

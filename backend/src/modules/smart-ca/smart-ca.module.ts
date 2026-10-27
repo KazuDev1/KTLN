@@ -19,6 +19,11 @@ import {
   AuditLog,
   AuditLogSchema,
 } from '@infra/database/schemas/audit/audit-log.schema';
+import {
+  EkycProfile,
+  EkycProfileSchema,
+} from '@modules/ekyc/schemas/ekyc-profile.schema';
+import { SmartCaIdentityVerificationService } from './smart-ca-identity-verification.service';
 
 @Module({
   controllers: [SmartCaController, SmartCaOAuthController],
@@ -29,8 +34,13 @@ import {
       { name: SmartCaConnection.name, schema: SmartCaConnectionSchema },
       { name: SmartCaOAuthState.name, schema: SmartCaOAuthStateSchema },
       { name: AuditLog.name, schema: AuditLogSchema },
+      { name: EkycProfile.name, schema: EkycProfileSchema },
     ]),
   ],
-  providers: [SmartCaAccountService, SmartCaOAuthService],
+  providers: [
+    SmartCaAccountService,
+    SmartCaIdentityVerificationService,
+    SmartCaOAuthService,
+  ],
 })
 export class SmartCaModule {}

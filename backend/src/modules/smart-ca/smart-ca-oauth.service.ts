@@ -14,6 +14,10 @@ import { mapSmartCaProviderError } from '@integrations/smart-ca-response.mapper'
 import { SmartCaConnection } from './schemas/smart-ca-connection.schema';
 import { SmartCaOAuthState } from './schemas/smart-ca-oauth-state.schema';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
+import {
+  SmartCaIdentityMismatchError,
+  SmartCaIdentityVerificationService,
+} from './smart-ca-identity-verification.service';
 
 interface SmartCaTokenResponse {
   access_token: string;
@@ -40,6 +44,7 @@ export class SmartCaOAuthService {
     private readonly auditLogs: Model<AuditLog>,
     private readonly config: ConfigService,
     private readonly http: SmartCaHttpClient,
+    private readonly identityVerification: SmartCaIdentityVerificationService,
   ) {}
 
   async startAuthorization(userId: string) {
@@ -120,6 +125,10 @@ export class SmartCaOAuthService {
         grant_type: 'authorization_code',
         redirect_uri: this.required('integrations.smartCaOauthRedirectUri'),
       });
+      await this.identityVerification.verify(
+        oauthState.userId,
+        tokens.access_token,
+      );
       await this.saveTokens(oauthState.userId, tokens, now);
       await this.auditLogs.create({
         action: 'SMART_CA_CONNECTED',
@@ -136,7 +145,12 @@ export class SmartCaOAuthService {
         action: 'SMART_CA_CONNECTION_FAILED',
         actorUserId: oauthState.userId,
         correlationId: null,
-        metadata: { reasonCode: this.safeReasonCode(error) },
+        metadata: {
+          reasonCode: this.safeReasonCode(error),
+          ...(error instanceof SmartCaIdentityMismatchError
+            ? { identityMismatchReason: error.reason }
+            : {}),
+        },
         result: 'FAILURE',
         targetId: oauthState.userId,
         targetType: 'SMART_CA_CONNECTION',
@@ -303,6 +317,7 @@ export class SmartCaOAuthService {
   }
 
   private oauthError(error: unknown): AppException {
+    if (error instanceof AppException) return error;
     if (
       error instanceof SmartCaHttpError &&
       ['invalid_grant', 'invalid_client', 'invalid_scope'].includes(

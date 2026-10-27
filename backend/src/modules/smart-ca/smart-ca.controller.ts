@@ -16,6 +16,8 @@ import { Roles } from '@common/decorators/roles.decorator';
 import { P2pRole } from '@common/constants/role.constant';
 import { Public } from '@common/decorators/public.decorator';
 import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
+import { AppException } from '@common/exceptions/app.exception';
+import { ErrorCode } from '@common/constants/error-code.constant';
 import { SmartCaOAuthService } from './smart-ca-oauth.service';
 import { SmartCaAccountService } from './smart-ca-account.service';
 import {
@@ -119,9 +121,15 @@ export class SmartCaOAuthController {
     @Req() request: Request,
   ) {
     try {
-      const result = await this.service.completeAuthorization(input.code, input.state);
+      const result = await this.service.completeAuthorization(
+        input.code,
+        input.state,
+      );
 
-      if (request.headers.accept?.includes('application/json') && !request.headers.accept?.includes('text/html')) {
+      if (
+        request.headers.accept?.includes('application/json') &&
+        !request.headers.accept?.includes('text/html')
+      ) {
         return response.json(result);
       }
 
@@ -199,12 +207,21 @@ export class SmartCaOAuthController {
 </body>
 </html>`);
     } catch (error) {
-      if (request.headers.accept?.includes('application/json') && !request.headers.accept?.includes('text/html')) {
+      if (
+        request.headers.accept?.includes('application/json') &&
+        !request.headers.accept?.includes('text/html')
+      ) {
         throw error;
       }
       response.status(400);
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
       response.setHeader('Cache-Control', 'no-store');
+      const identityMismatch =
+        error instanceof AppException &&
+        error.code === ErrorCode.SMART_CA_IDENTITY_NOT_MATCHED;
+      const failureMessage = identityMismatch
+        ? 'Thông tin tài khoản SmartCA không phù hợp với hồ sơ eKYC. Vui lòng sử dụng tài khoản SmartCA cá nhân đăng ký bằng CCCD chính chủ.'
+        : 'Không thể hoàn tất liên kết tài khoản VNPT SmartCA. Phiên liên kết có thể đã hết hạn hoặc bị hủy.';
       return response.send(`<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -272,7 +289,7 @@ export class SmartCaOAuthController {
       </svg>
     </div>
     <h1>Liên kết không thành công</h1>
-    <p>Không thể hoàn tất liên kết tài khoản VNPT SmartCA. Phiên liên kết có thể đã hết hạn hoặc bị hủy.</p>
+    <p>${failureMessage}</p>
   </div>
 </body>
 </html>`);
