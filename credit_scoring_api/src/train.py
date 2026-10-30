@@ -15,7 +15,10 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     roc_auc_score,
+    average_precision_score,
+    fbeta_score,
 )
+from scipy.stats import ks_2samp
 from sklearn.model_selection import train_test_split
 
 try:
@@ -74,16 +77,26 @@ def train_and_save(model, x_train, y_train, x_test, y_test):
         save_confusion_matrix(y_test, prediction, "xgboost", CHARTS)
         save_grade_distribution(grades, "xgboost", CHARTS)
 
+    pos_probs = probability[y_test == 1]
+    neg_probs = probability[y_test == 0]
+    ks_stat = float(ks_2samp(pos_probs, neg_probs).statistic)
+
     metrics = {
         "roc_auc": roc_auc_score(y_test, probability),
+        "average_precision": average_precision_score(y_test, probability), # PR AUC
+        "ks_statistic": ks_stat,                                           # KS
         "accuracy": accuracy_score(y_test, prediction),
         "balanced_accuracy": balanced_accuracy_score(y_test, prediction),
         "precision": precision_score(y_test, prediction, zero_division=0),
         "recall": recall_score(y_test, prediction, zero_division=0),
         "f1": f1_score(y_test, prediction, zero_division=0),
+        "f2": fbeta_score(y_test, prediction, beta=2, zero_division=0),    # F2
     }
-    print(f"ROC-AUC: {metrics['roc_auc']:.4f}")
-    print(classification_report(y_test, prediction, target_names=["Non-default", "Default"]))
+    print(f"ROC-AUC: {metrics['roc_auc']:.5f}")
+    print(f"PR AUC (Average Precision): {metrics['average_precision']:.5f}")
+    print(f"KS Statistic: {metrics['ks_statistic']:.5f}")
+    print(f"F2-Score: {metrics['f2']:.5f}")
+    print(classification_report(y_test, prediction, target_names=["Non-default", "Default"], digits=5))
     joblib.dump(model, MODELS / "model.joblib")
     training_metadata = {
         "model_name": "xgboost",
