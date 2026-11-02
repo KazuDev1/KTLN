@@ -7351,4 +7351,13 @@ export class LoanService {
     };
     return response;
   }
+
+  async getBorrowerCreditScoreForLoan(loanId: string) {
+    const loan = await this.loans.findOne({ id: loanId }).select('borrowerId').lean().exec();
+    if (!loan) {
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    }
+    return this.creditScore.getCreditSummary(loan.borrowerId);
+  }
+
 }

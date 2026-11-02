@@ -219,6 +219,16 @@ export function InvestAmountScreen() {
     { id: 'set-maximum', label: t('ui.investor.max'), action: handleSetMax, isMax: true },
   ];
 
+  const handleViewCreditScore = () => {
+    router.push({
+      pathname: '/(app)/borrower-credit-score',
+      params: {
+        loanId: loanId || '',
+        borrowerName: currentLoan?.borrowerName || '',
+      },
+    });
+  };
+
   const handleContinue = () => {
     if (!isValid || unitStep <= 0) return;
     const quantity = Math.max(1, Math.round(numericAmount / unitStep));
@@ -266,6 +276,28 @@ export function InvestAmountScreen() {
                   <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
                     {t('ui.investor.borrower')}<AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{currentLoan?.borrowerName || t('ui.common.unknown')}</AppText>
                   </AppText>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    onPress={handleViewCreditScore}
+                    style={[
+                      styles.creditScoreBtn,
+                      {
+                        backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : 'rgba(37, 99, 235, 0.08)',
+                        borderColor: isDark ? 'rgba(59, 130, 246, 0.35)' : 'rgba(37, 99, 235, 0.25)',
+                      },
+                    ]}
+                  >
+                    <AppText
+                      numberOfLines={1}
+                      style={[
+                        styles.creditScoreBtnText,
+                        { color: isDark ? '#60A5FA' : '#2563EB' },
+                      ]}
+                    >
+                      {t('ui.investor.viewCreditScore')}
+                    </AppText>
+                  </TouchableOpacity>
                 </View>
               </View>
 
@@ -504,7 +536,8 @@ const styles = StyleSheet.create({
   borrowerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    flexWrap: 'wrap',
+    gap: 4,
     marginTop: 1.5,
   },
   borrowerNameText: {
@@ -698,4 +731,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.2,
   },
+  creditScoreBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 0.8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+  },
+  creditScoreBtnText: {
+    fontSize: 10,
+    fontWeight: '600',
+  }
 });

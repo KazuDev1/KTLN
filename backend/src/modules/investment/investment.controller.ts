@@ -46,6 +46,12 @@ export class InvestmentController {
     return this.loans.marketplace(query);
   }
 
+  @Get('loans/:loanId/credit-score')
+  borrowerCreditScore(@Param('loanId') loanId: string) {
+    return this.loans.getBorrowerCreditScoreForLoan(loanId);
+  }
+
+
   @Get('constraints')
   constraints() {
     return INVESTMENT_POLICY;
