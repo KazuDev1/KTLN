@@ -221,7 +221,7 @@ export function InvestAmountScreen() {
 
   const handleViewCreditScore = () => {
     router.push({
-      pathname: '/(app)/borrower-credit-score',
+      pathname: '/(app)/profile/borrower-credit-score',
       params: {
         loanId: loanId || '',
         borrowerName: currentLoan?.borrowerName || '',
