@@ -182,7 +182,8 @@
     "goal": "Mục tiêu thăng hạng",
     "nextLimit": "Hạn mức sẽ đạt",
     "guideTitle": "Ý nghĩa & Thang điểm tín dụng",
-    "guideSubtitle": "Xem cách tính điểm và quyền lợi từng hạng"
+    "guideSubtitle": "Xem cách tính điểm và quyền lợi từng hạng",
+    "borrowerSubtitle": "Điểm tín dụng của người vay"
   },
   "home": {
     "title": "Tổng quan vay vốn",
@@ -470,7 +471,6 @@
       "supportingDocumentsPending": "Chờ tải lên",
       "supportingDocumentsRemove": "Xóa",
       "supportingDocumentsRetry": "Thử tải tài liệu lại",
-
       "supportingDocumentsNetworkFailed": "Không thể tải tệp lên. Vui lòng kiểm tra kết nối.",
       "supportingDocumentsStorageFailed": "Tải tài liệu thất bại. Vui lòng thử lại.",
       "loanOverview": "Tổng quan khoản vay",
@@ -689,17 +689,17 @@
       "verificationWaitingMessage": "Kết quả eKYC chỉ được hiển thị sau khi hệ thống nhận phản hồi từ nhà cung cấp xác minh.",
       "unverified": "Chưa xác minh",
       "goHome": "Về trang chủ",
-      "loginToContinue": "Đăng nhập để tiếp tục"
-      ,"verifyAgain": "Xác minh lại"
-      ,"needsVerificationAgain": "Cần xác minh lại"
-      ,"verificationExpired": "Xác minh đã hết hạn"
-      ,"continueVerification": "Tiếp tục xác minh"
-      ,"verificationIncomplete": "Xác minh chưa hoàn tất"
-      ,"notVerifiedIdentity": "Chưa xác minh danh tính"
-      ,"hideVerificationReminder": "Ẩn lời nhắc xác minh"
-      ,"verificationLimitSubtitle": "Nâng cấp giới hạn giao dịch lên 500 triệu/tháng"
-      ,"startEkyc": "Bắt đầu xác thực eKYC"
-      ,"pciSecurity": "Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS.",
+      "loginToContinue": "Đăng nhập để tiếp tục",
+      "verifyAgain": "Xác minh lại",
+      "needsVerificationAgain": "Cần xác minh lại",
+      "verificationExpired": "Xác minh đã hết hạn",
+      "continueVerification": "Tiếp tục xác minh",
+      "verificationIncomplete": "Xác minh chưa hoàn tất",
+      "notVerifiedIdentity": "Chưa xác minh danh tính",
+      "hideVerificationReminder": "Ẩn lời nhắc xác minh",
+      "verificationLimitSubtitle": "Nâng cấp giới hạn giao dịch lên 500 triệu/tháng",
+      "startEkyc": "Bắt đầu xác thực eKYC",
+      "pciSecurity": "Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS.",
       "financeAvailableAfterEkyc": "Tính năng tài chính này sẽ khả dụng sau khi eKYC được phê duyệt.",
       "invalidCredentials": "Tài khoản hoặc mật khẩu không chính xác",
       "inactiveUser": "Tài khoản hiện đang bị khóa",
@@ -780,19 +780,19 @@
       "availableAfterApproval": "Tính năng này sẽ sẵn sàng ngay sau khi hồ sơ eKYC được phê duyệt.",
       "verifyNow": "Xác thực ngay",
       "later": "Để sau",
-      "retry": "Thử lại"
-      ,"identityEkycDescription": "Xác thực danh tính điện tử giúp bảo vệ tài khoản và nâng cấp hạn mức giao dịch. Chỉ mất khoảng {{minutes}} phút."
-      ,"startEkycVerification": "Bắt đầu xác thực eKYC"
-      ,"pciDssNote": "Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS."
-      ,"preparingFront": "Đang chuẩn bị màn hình chụp CCCD mặt trước"
-      ,"preparingBack": "Đang chuẩn bị màn hình chụp CCCD mặt sau"
-      ,"documentStepFront": "Bước 1/3: Chụp hoặc tải ảnh mặt trước CCCD"
-      ,"documentStepBack": "Bước 2/3: Chụp hoặc tải ảnh mặt sau CCCD"
-      ,"documentInfoFront": "Thông tin mặt trước"
-      ,"documentInfoBack": "Thông tin mặt sau"
-      ,"documentProcessError": "Không thể xử lý ảnh giấy tờ. Vui lòng thử lại."
-      ,"documentExtractionError": "Không thể trích xuất thông tin từ CCCD. Vui lòng chụp lại ảnh rõ hơn."
-      ,"reextractError": "Không thể trích xuất lại tự động. Vui lòng chụp lại ảnh CCCD rõ nét hơn.",
+      "retry": "Thử lại",
+      "identityEkycDescription": "Xác thực danh tính điện tử giúp bảo vệ tài khoản và nâng cấp hạn mức giao dịch. Chỉ mất khoảng {{minutes}} phút.",
+      "startEkycVerification": "Bắt đầu xác thực eKYC",
+      "pciDssNote": "Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS.",
+      "preparingFront": "Đang chuẩn bị màn hình chụp CCCD mặt trước",
+      "preparingBack": "Đang chuẩn bị màn hình chụp CCCD mặt sau",
+      "documentStepFront": "Bước 1/3: Chụp hoặc tải ảnh mặt trước CCCD",
+      "documentStepBack": "Bước 2/3: Chụp hoặc tải ảnh mặt sau CCCD",
+      "documentInfoFront": "Thông tin mặt trước",
+      "documentInfoBack": "Thông tin mặt sau",
+      "documentProcessError": "Không thể xử lý ảnh giấy tờ. Vui lòng thử lại.",
+      "documentExtractionError": "Không thể trích xuất thông tin từ CCCD. Vui lòng chụp lại ảnh rõ hơn.",
+      "reextractError": "Không thể trích xuất lại tự động. Vui lòng chụp lại ảnh CCCD rõ nét hơn.",
       "reviewSubtitle": "Kiểm tra lại thông tin đã xác thực.",
       "reviewTitle": "Xác nhận thông tin",
       "extractedInfo": "Thông tin trích xuất eKYC",
@@ -923,6 +923,7 @@
       "borrower": "Người vay: ",
       "fundingProgress": "Tiến độ gọi vốn",
       "enterAmount": "NHẬP SỐ TIỀN ĐẦU TƯ",
+      "viewCreditScore": "Xem điểm tín dụng",
       "walletBalance": "Số dư ví: ",
       "investmentRule": "Số tiền đầu tư phải là bội số của {{amount}} đ",
       "minimumInvestmentError": "Số tiền đầu tư tối thiểu là {{amount}} VND",
@@ -1105,14 +1106,14 @@
       "investmentFailed": "Không thể hoàn tất giao dịch đầu tư. Vui lòng thử lại.",
       "termsAgreement": "Tôi đã đọc và đồng ý với",
       "and": "&",
-      "otpAutoGenerated": "M\u00e3 Smart OTP \u0111\u00e3 \u0111\u01b0\u1ee3c t\u1ea1o an to\u00e0n tr\u00ean thi\u1ebft b\u1ecb n\u00e0y",
-      "otpConfirmInstruction": "Ki\u1ec3m tra m\u00e3 6 ch\u1eef s\u1ed1, sau \u0111\u00f3 x\u00e1c nh\u1eadn \u0111\u1ea7u t\u01b0",
-      "pinVerifying": "\u0110ang x\u00e1c th\u1ef1c PIN v\u00e0 chu\u1ea9n b\u1ecb Smart OTP...",
-      "smartOtpNotActive": "Smart OTP ch\u01b0a \u0111\u01b0\u1ee3c k\u00edch ho\u1ea1t. Vui l\u00f2ng k\u00edch ho\u1ea1t l\u1ea1i trong C\u00e0i \u0111\u1eb7t b\u1ea3o m\u1eadt.",
-      "smartOtpCredentialMissing": "Kh\u00f4ng t\u00ecm th\u1ea5y credential Smart OTP tr\u00ean thi\u1ebft b\u1ecb. Vui l\u00f2ng k\u00edch ho\u1ea1t l\u1ea1i Smart OTP.",
-      "smartOtpGenerationFailed": "Kh\u00f4ng th\u1ec3 t\u1ea1o m\u00e3 Smart OTP tr\u00ean thi\u1ebft b\u1ecb. Vui l\u00f2ng k\u00edch ho\u1ea1t l\u1ea1i Smart OTP.",
-      "smartOtpUnavailableTitle": "Smart OTP ch\u01b0a s\u1eb5n s\u00e0ng",
-      "smartOtpReactivate": "K\u00edch ho\u1ea1t l\u1ea1i",
+      "otpAutoGenerated": "Mã Smart OTP đã được tạo an toàn trên thiết bị này",
+      "otpConfirmInstruction": "Kiểm tra mã 6 chữ số, sau đó xác nhận đầu tư",
+      "pinVerifying": "Đang xác thực PIN và chuẩn bị Smart OTP...",
+      "smartOtpNotActive": "Smart OTP chưa được kích hoạt. Vui lòng kích hoạt lại trong Cài đặt bảo mật.",
+      "smartOtpCredentialMissing": "Không tìm thấy credential Smart OTP trên thiết bị. Vui lòng kích hoạt lại Smart OTP.",
+      "smartOtpGenerationFailed": "Không thể tạo mã Smart OTP trên thiết bị. Vui lòng kích hoạt lại Smart OTP.",
+      "smartOtpUnavailableTitle": "Smart OTP chưa sẵn sàng",
+      "smartOtpReactivate": "Kích hoạt lại",
       "signatureTitle": "Ký xác nhận tham gia",
       "signatureSubtitle": "Vui lòng ký tay trước khi nhập PIN và Smart OTP.",
       "signaturePlaceholder": "Ký tay vào vùng này",

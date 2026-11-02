@@ -6,14 +6,15 @@ import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n';
 import { useCreditScore } from '../api/credit-score.api';
 import { GradientHeader } from '@/components/navigation/app-header';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatVnd } from '@/features/finance/utils/formatters';
 
 export function CreditScoreInfoScreen() {
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
   const { locale, t } = useI18n();
-  const { data } = useCreditScore();
+  const { loanId } = useLocalSearchParams<{ loanId?: string }>();
+  const { data } = useCreditScore(loanId);
   const router = useRouter();
 
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
@@ -22,6 +23,7 @@ export function CreditScoreInfoScreen() {
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar style="light" />
       <GradientHeader 
+        onBack={() => router.back()}
         onRightPress={() => router.back()} 
         rightIcon={X}
         title="Ý nghĩa điểm tín dụng" 
