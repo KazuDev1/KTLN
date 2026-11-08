@@ -212,10 +212,7 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
 
             {!isInvestorView && (
               <>
-                <View style={{ borderWidth: 0.5,
-                borderRadius: 8,
-                marginBottom: 8,
-                backgroundColor: theme.surface, borderBottomColor: dividerColor, marginTop: 12, marginBottom: 14 }} />
+                <View style={{ borderBottomWidth: 0.5, borderBottomColor: dividerColor, marginTop: 12, marginBottom: 14 }} />
 
                 <View style={{ gap: 14 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
