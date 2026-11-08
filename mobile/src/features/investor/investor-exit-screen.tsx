@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -169,7 +170,7 @@ export function InvestorExitMarketScreen() {
             Đang hoạt động · Trả nợ đúng hạn
           </AppText>
         </View>
-        <ShieldCheck color="#10B981" size={18} />
+        <ShieldCheck color={modernBankingColors.success} size={18} />
       </View>
       <View style={styles.metrics}>
         <Metric label="Giá chuyển nhượng" value={amount(item.transferPrice)} color={theme.primary} />
@@ -215,7 +216,7 @@ export function InvestorExitMarketScreen() {
           </Pressable>
         ))}
       </View>
-      {error ? <AppText style={[styles.error, { color: '#DC2626' }]}>{error}</AppText> : null}
+      {error ? <AppText style={[styles.error, { color: modernBankingColors.error }]}>{error}</AppText> : null}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={theme.primary} />
@@ -419,7 +420,7 @@ export function InvestorExitMarketScreen() {
               Nếu thanh toán đang được đối soát, listing được giữ cho bạn; hãy thử lại sau hoặc liên hệ hỗ trợ.
             </AppText>
             {error ? (
-              <AppText style={{ color: '#DC2626' }} variant="caption">
+              <AppText style={{ color: modernBankingColors.error }} variant="caption">
                 {error}
               </AppText>
             ) : null}
@@ -461,8 +462,8 @@ export function CreateInvestorExitScreen() {
   const [error, setError] = useState('');
   const [authModalVisible, setAuthModalVisible] = useState(false);
 
-  const dividerColor = isDark ? '#374151' : '#E5E7EB';
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.12)' : '#CBD5E1';
+  const dividerColor = isDark ? '#374151' : modernBankingColors.border;
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.12)' : modernBankingColors.border;
 
   useEffect(() => {
     let active = true;
@@ -526,7 +527,7 @@ export function CreateInvestorExitScreen() {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={theme.primary} size="large" />
-          <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 12 }}>
+          <AppText color="mutedForeground" style={{ fontSize: 14, marginTop: 12 }}>
             Đang tải dữ liệu vị thế...
           </AppText>
         </View>
@@ -547,8 +548,8 @@ export function CreateInvestorExitScreen() {
                     style={[
                       styles.badgePill,
                       {
-                        backgroundColor: isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7',
-                        borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+                        backgroundColor: isDark ? 'rgba(245, 158, 11, 0.16)' : modernBankingColors.warningBackground,
+                        borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : modernBankingColors.border,
                       },
                     ]}
                   >
@@ -595,7 +596,7 @@ export function CreateInvestorExitScreen() {
                   <AppText color="mutedForeground" style={styles.metricColLabel}>
                     LÃI ĐÃ NHẬN
                   </AppText>
-                  <AppText style={[styles.metricColVal, { color: '#10B981' }]}>
+                  <AppText style={[styles.metricColVal, { color: modernBankingColors.success }]}>
                     +{formatVnd(preview.interestReceived, locale)}
                   </AppText>
                 </View>
@@ -606,14 +607,14 @@ export function CreateInvestorExitScreen() {
                   <AppText color="mutedForeground" style={styles.metricColLabel}>
                     LÃI SUẤT NĂM
                   </AppText>
-                  <AppText style={[styles.metricColVal, { color: '#F59E0B' }]}>
+                  <AppText style={[styles.metricColVal, { color: modernBankingColors.warning }]}>
                     {preview.annualInterestRate ?? '—'}%
                   </AppText>
                 </View>
               </View>
 
               {/* SECTION 3: SPECIFICATIONS LIST (KHÔNG DÙNG CARD, ROW BORDER ĐỨT) */}
-              <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: dividerColor }]}>
                 <View style={styles.sectionHeaderRow}>
                   <View
                     style={[
@@ -650,22 +651,22 @@ export function CreateInvestorExitScreen() {
               </View>
 
               {/* SECTION 4: TRANSFER POLICY CALLOUT */}
-              <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: dividerColor }]}>
                 <View
                   style={[
                     styles.policyNoticeBox,
                     {
-                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : '#EFF6FF',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : modernBankingColors.primaryLight,
                       borderColor: isDark ? 'rgba(59, 130, 246, 0.22)' : '#BFDBFE',
                     },
                   ]}
                 >
-                  <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={18} style={{ marginTop: 2 }} />
+                  <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={18} style={{ marginTop: 2 }} />
                   <View style={{ flex: 1 }}>
-                    <AppText style={[styles.policyNoticeTitle, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>
-                      Quy định chuyển nhượng vị thế LendMate
+                    <AppText style={[styles.policyNoticeTitle, { color: isDark ? '#93C5FD' : modernBankingColors.primary }]}>
+                      Quy định chuyển nhượng vị thế PERA
                     </AppText>
-                    <AppText style={[styles.policyNoticeText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+                    <AppText style={[styles.policyNoticeText, { color: isDark ? modernBankingColors.textMuted : modernBankingColors.textPrimary }]}>
                       Giá chuyển nhượng bằng đúng dư nợ gốc còn lại thuộc sở hữu của bạn. Không áp dụng chiết khấu,
                       phụ phí, phí nền tảng và không làm thay đổi lịch trả nợ của người vay.
                     </AppText>
@@ -674,7 +675,7 @@ export function CreateInvestorExitScreen() {
               </View>
 
               {/* SECTION 5: COMMITMENT TERMS & CHECKBOXES */}
-              <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: dividerColor }]}>
                 <AppText style={[styles.sectionTitle, { color: theme.foreground, marginBottom: 12 }]}>
                   Điều khoản cam kết của bên chuyển nhượng
                 </AppText>
@@ -686,7 +687,7 @@ export function CreateInvestorExitScreen() {
                       accepted && { backgroundColor: theme.primary, borderColor: theme.primary },
                     ]}
                   >
-                    {accepted ? <Check color="#FFFFFF" size={14} strokeWidth={2.8} /> : null}
+                    {accepted ? <Check color={modernBankingColors.white} size={14} strokeWidth={2.8} /> : null}
                   </View>
                   <AppText style={[styles.termText, { color: theme.foreground }]}>
                     Tôi xác nhận chuyển toàn bộ quyền sở hữu gốc còn lại và quyền nhận gốc, lãi trong tương lai;
@@ -701,7 +702,7 @@ export function CreateInvestorExitScreen() {
                       acceptedWaiver && { backgroundColor: theme.primary, borderColor: theme.primary },
                     ]}
                   >
-                    {acceptedWaiver ? <Check color="#FFFFFF" size={14} strokeWidth={2.8} /> : null}
+                    {acceptedWaiver ? <Check color={modernBankingColors.white} size={14} strokeWidth={2.8} /> : null}
                   </View>
                   <AppText style={[styles.termText, { color: theme.foreground }]}>
                     Tôi đồng ý: Lãi chưa đến kỳ thanh toán phát sinh trước ngày chuyển nhượng không được thanh toán
@@ -717,8 +718,8 @@ export function CreateInvestorExitScreen() {
                   style={[
                     styles.authNoticeBox,
                     {
-                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFBEB',
-                      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FDE68A',
+                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : modernBankingColors.warningBackground,
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : modernBankingColors.border,
                     },
                   ]}
                 >
@@ -738,14 +739,14 @@ export function CreateInvestorExitScreen() {
                     style={[
                       styles.errorBanner,
                       {
-                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
+                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : modernBankingColors.errorBackground,
                         borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FCA5A5',
                         marginTop: 12,
                       },
                     ]}
                   >
-                    <AlertCircle color="#EF4444" size={16} />
-                    <AppText style={{ color: '#EF4444', flex: 1, fontSize: 12.5, fontWeight: '600' }}>
+                    <AlertCircle color={modernBankingColors.error} size={16} />
+                    <AppText style={{ color: modernBankingColors.error, flex: 1, fontSize: 14, fontWeight: '600' }}>
                       {error}
                     </AppText>
                   </View>
@@ -768,10 +769,10 @@ export function CreateInvestorExitScreen() {
                   ]}
                 >
                   {working ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <ActivityIndicator color={modernBankingColors.white} size="small" />
                   ) : (
                     <>
-                      <Send color="#FFFFFF" size={17} />
+                      <Send color={modernBankingColors.white} size={17} />
                       <AppText style={styles.primaryActionBtnText}>
                         Đưa lên danh sách chuyển nhượng
                       </AppText>
@@ -824,7 +825,7 @@ function SpecRow({
           <View
             style={[
               styles.freePill,
-              { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.18)' : '#D1FAE5' },
+              { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.18)' : modernBankingColors.successBackground },
             ]}
           >
             <AppText style={styles.freePillText}>Miễn phí</AppText>
@@ -946,7 +947,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontWeight: '800',
     textAlign: 'center',
   },
@@ -998,7 +999,7 @@ const styles = StyleSheet.create({
   },
   checkbox: {
     alignItems: 'center',
-    borderColor: '#94A3B8',
+    borderColor: modernBankingColors.border,
     borderRadius: 6,
     borderWidth: 1,
     height: 22,
@@ -1016,8 +1017,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderBottomWidth: 1,
     gap: 4,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   badgePillRow: {
     flexDirection: 'row',
@@ -1033,22 +1034,22 @@ const styles = StyleSheet.create({
     paddingVertical: 3.5,
   },
   badgePillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '600',
     letterSpacing: 0.4,
   },
   heroMicroLabel: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '500',
     letterSpacing: 0.5,
   },
   heroBigAmount: {
     fontSize: 28,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: -0.6,
   },
   heroSubText: {
-    fontSize: 11.5,
+    fontSize: 13,
     marginTop: 2,
     textAlign: 'center',
   },
@@ -1060,8 +1061,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   metricCol: {
     alignItems: 'center',
@@ -1069,12 +1070,12 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   metricColLabel: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
   metricColVal: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
   },
   metricColDivider: {
@@ -1084,7 +1085,9 @@ const styles = StyleSheet.create({
 
   // Section Blocks
   sectionBlock: {
-    borderBottomWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     paddingHorizontal: 18,
     paddingVertical: 18,
   },
@@ -1102,11 +1105,11 @@ const styles = StyleSheet.create({
     width: 30,
   },
   sectionTitle: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
   },
   sectionSubtitle: {
-    fontSize: 11,
+    fontSize: 13,
     marginTop: 0.5,
   },
 
@@ -1122,7 +1125,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   specLabel: {
-    fontSize: 12,
+    fontSize: 14,
   },
   specValueGroup: {
     alignItems: 'center',
@@ -1130,7 +1133,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   specValue: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '600',
   },
   freePill: {
@@ -1139,8 +1142,8 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
   },
   freePillText: {
-    color: '#059669',
-    fontSize: 9.5,
+    color: modernBankingColors.success,
+    fontSize: 13,
     fontWeight: '700',
   },
   dashedDivider: {
@@ -1158,13 +1161,13 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   policyNoticeTitle: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     marginBottom: 2,
   },
   policyNoticeText: {
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
   },
 
   // Terms & Commitments
@@ -1175,7 +1178,7 @@ const styles = StyleSheet.create({
   },
   checkboxBox: {
     alignItems: 'center',
-    borderColor: '#94A3B8',
+    borderColor: modernBankingColors.border,
     borderRadius: 6,
     borderWidth: 1.5,
     height: 22,
@@ -1185,8 +1188,8 @@ const styles = StyleSheet.create({
   },
   termText: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 19,
   },
 
   // Auth Inputs
@@ -1199,7 +1202,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   inputLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
@@ -1210,7 +1213,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   autoOtpText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   inputContainer: {
@@ -1238,18 +1241,18 @@ const styles = StyleSheet.create({
   },
   primaryActionBtn: {
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 12,
     flexDirection: 'row',
     gap: 8,
     justifyContent: 'center',
     minHeight: 48,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 12,
   },
   primaryActionBtnText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   authNoticeBox: {
     borderRadius: 12,
@@ -1259,12 +1262,12 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   authNoticeTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     marginBottom: 2,
   },
   authNoticeText: {
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
   },
 });

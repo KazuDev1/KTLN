@@ -35,17 +35,17 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 22,
     lineHeight: 30,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   body: {
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   bodyStrong: {
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   caption: {
     fontSize: 12,
@@ -53,13 +53,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '500',
   },
   link: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
 });

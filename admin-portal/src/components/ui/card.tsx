@@ -7,7 +7,8 @@ export function Card({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("rounded-[var(--radius-lg)] border border-border bg-card text-card-foreground shadow-[var(--shadow-xs)]", className)}
+      data-ui="app-card"
+      className={cn("rounded-[var(--radius-lg)] border border-border bg-card text-card-foreground shadow-[var(--shadow-sm)]", className)}
       {...props}
     />
   );

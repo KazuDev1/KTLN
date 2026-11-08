@@ -1,3 +1,4 @@
+import { modernBankingColors, typography } from '@/theme/tokens';
 import { isHistoricalInvestment, TRANSFERRED_INVESTMENT_LABEL } from './investor-exit-actions';
 import React, { useState, useMemo, useCallback } from 'react';
 import { Modal, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
@@ -44,7 +45,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { TranslationKey } from '@/i18n/types';
-import { typography } from '@/theme/tokens';
 
 type FilterTab = 'ALL' | 'ACTIVE' | 'FUNDING' | 'COMPLETED';
 
@@ -56,17 +56,17 @@ function getStatusDisplay(status: string, t: Translate) {
     case 'ACTIVE':
       return {
         label: t('ui.investor.earningInvestments'),
-        bg: '#10B98118',
-        border: '#10B98135',
-        color: '#10B981',
+        bg: modernBankingColors.successBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.success,
         icon: CheckCircle2,
       };
     case 'CONFIRMED':
       return {
         label: t('ui.investor.confirmed'),
-        bg: '#3B82F618',
-        border: '#3B82F635',
-        color: '#3B82F6',
+        bg: modernBankingColors.primaryLight,
+        border: modernBankingColors.border,
+        color: modernBankingColors.primary,
         icon: CheckCircle2,
       };
     case 'COMMITTED':
@@ -74,53 +74,53 @@ function getStatusDisplay(status: string, t: Translate) {
     case 'FUNDING':
       return {
         label: t('ui.investor.fundingInvestments'),
-        bg: '#F59E0B18',
-        border: '#F59E0B35',
-        color: '#F59E0B',
+        bg: modernBankingColors.warningBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.warning,
         icon: Clock,
       };
     case 'REFUND_PENDING':
       return {
         label: t('ui.investor.refundPending'),
-        bg: '#F59E0B18',
-        border: '#F59E0B35',
-        color: '#F59E0B',
+        bg: modernBankingColors.warningBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.warning,
         icon: Clock,
       };
     case 'REFUND_RECONCILIATION':
       return {
         label: t('ui.investor.refundReconciliation'),
-        bg: '#F59E0B18',
-        border: '#F59E0B35',
-        color: '#F59E0B',
+        bg: modernBankingColors.warningBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.warning,
         icon: Clock,
       };
     case 'REFUNDED':
       return {
         label: t('ui.investor.refunded'),
-        bg: '#10B98118',
-        border: '#10B98135',
-        color: '#10B981',
+        bg: modernBankingColors.successBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.success,
         icon: CheckCircle2,
       };
     case 'TRANSFERRED':
-      return { label: TRANSFERRED_INVESTMENT_LABEL, bg: '#3B82F618', border: '#3B82F635', color: '#3B82F6', icon: FileCheck };
+      return { label: TRANSFERRED_INVESTMENT_LABEL, bg: modernBankingColors.primaryLight, border: modernBankingColors.border, color: modernBankingColors.primary, icon: FileCheck };
     case 'COMPLETED':
     case 'REPAID':
     case 'SETTLED':
       return {
         label: t('ui.investor.settledInvestments'),
-        bg: '#3B82F618',
-        border: '#3B82F635',
-        color: '#3B82F6',
+        bg: modernBankingColors.primaryLight,
+        border: modernBankingColors.border,
+        color: modernBankingColors.primary,
         icon: FileCheck,
       };
     default:
       return {
         label: status || t('ui.investor.active'),
-        bg: '#8B5CF618',
-        border: '#8B5CF635',
-        color: '#8B5CF6',
+        bg: modernBankingColors.primaryLight,
+        border: modernBankingColors.border,
+        color: modernBankingColors.primary,
         icon: CheckCircle2,
       };
   }
@@ -247,7 +247,7 @@ export function PortfolioScreen() {
           style={{ alignItems: 'center', backgroundColor: `${theme.primary}12`, borderColor: `${theme.primary}35`, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'center', padding: 11 }}
         >
           <ArrowUpRight color={theme.primary} size={16} />
-          <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '800' }}>Chợ chuyển nhượng đầu tư</AppText>
+          <AppText style={{ color: theme.primary, fontSize: 14, fontWeight: '800' }}>Chợ chuyển nhượng đầu tư</AppText>
         </TouchableOpacity>
       </View>
 
@@ -270,7 +270,7 @@ export function PortfolioScreen() {
           style={[
             styles.overviewCard,
             {
-              borderBottomColor: isDark ? '#374151' : '#E5E7EB',
+              borderBottomColor: isDark ? '#374151' : modernBankingColors.border,
             },
           ]}
         >
@@ -309,12 +309,12 @@ export function PortfolioScreen() {
           <View style={styles.subStatsRow}>
             <View style={styles.subStatItem}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <TrendingUp color="#10B981" size={11} />
+                <TrendingUp color={modernBankingColors.success} size={11} />
                 <AppText color="mutedForeground" style={styles.subStatLabel}>
                   {t('ui.investor.portfolioInterestReceived')}
                 </AppText>
               </View>
-              <AppText style={[styles.subStatValue, { color: '#10B981' }]}>
+              <AppText style={[styles.subStatValue, { color: modernBankingColors.success }]}>
                 {showBalance ? `+${formatVnd(stats.interestEarned, locale)}` : '•••••• ₫'}
               </AppText>
             </View>
@@ -337,12 +337,12 @@ export function PortfolioScreen() {
 
             <View style={styles.subStatItem}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <Percent color="#F59E0B" size={11} />
+                <Percent color={modernBankingColors.warning} size={11} />
                 <AppText color="mutedForeground" style={styles.subStatLabel}>
                   {t('ui.investor.portfolioAverageRate')}
                 </AppText>
               </View>
-              <AppText style={[styles.subStatValue, { color: '#F59E0B' }]}>
+              <AppText style={[styles.subStatValue, { color: modernBankingColors.warning }]}>
                 {stats.avgRate.toFixed(1)}%/năm
               </AppText>
             </View>
@@ -404,7 +404,7 @@ export function PortfolioScreen() {
               <AppText
                 style={[
                   styles.tabText,
-                  { color: activeTab === 'ALL' ? '#FFFFFF' : theme.mutedForeground },
+                  { color: activeTab === 'ALL' ? modernBankingColors.white : theme.mutedForeground },
                 ]}
               >
                 {t('ui.investor.allInvestments')} ({counts.all})
@@ -424,7 +424,7 @@ export function PortfolioScreen() {
               <AppText
                 style={[
                   styles.tabText,
-                  { color: activeTab === 'ACTIVE' ? '#FFFFFF' : theme.mutedForeground },
+                  { color: activeTab === 'ACTIVE' ? modernBankingColors.white : theme.mutedForeground },
                 ]}
               >
                 {t('ui.investor.earningInvestments')} ({counts.active})
@@ -444,7 +444,7 @@ export function PortfolioScreen() {
               <AppText
                 style={[
                   styles.tabText,
-                  { color: activeTab === 'FUNDING' ? '#FFFFFF' : theme.mutedForeground },
+                  { color: activeTab === 'FUNDING' ? modernBankingColors.white : theme.mutedForeground },
                 ]}
               >
                 {t('ui.investor.fundingInvestments')} ({counts.funding})
@@ -464,7 +464,7 @@ export function PortfolioScreen() {
               <AppText
                 style={[
                   styles.tabText,
-                  { color: activeTab === 'COMPLETED' ? '#FFFFFF' : theme.mutedForeground },
+                  { color: activeTab === 'COMPLETED' ? modernBankingColors.white : theme.mutedForeground },
                 ]}
               >
                 {t('ui.investor.settledInvestments')} ({counts.completed})
@@ -478,7 +478,7 @@ export function PortfolioScreen() {
             <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
               {t('ui.investor.contractList')}
             </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: 11 }}>
+            <AppText color="mutedForeground" style={{ fontSize: 13 }}>
               {t('ui.investor.contractCount', { count: filteredInvestments.length })}
             </AppText>
           </View>
@@ -486,24 +486,24 @@ export function PortfolioScreen() {
           {resource.loading ? (
             <View style={styles.loadingBox}>
               <IosSpokesSpinner color={theme.primary} size={36} />
-              <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 12 }}>
+              <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 14 }}>
                 {t('ui.investor.loadingPortfolio')}
               </AppText>
             </View>
           ) : resource.error ? (
             <View style={[styles.errorBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <AppText style={{ color: '#EF4444', fontWeight: '600', fontSize: 13 }}>
+              <AppText style={{ color: modernBankingColors.error, fontWeight: '600', fontSize: 14 }}>
                 {t('ui.investor.portfolioLoadError')}
               </AppText>
-              <AppText color="mutedForeground" style={{ fontSize: 11, marginVertical: 4 }}>
+              <AppText color="mutedForeground" style={{ fontSize: 13, marginVertical: 4 }}>
                 {apiErrorMessage(resource.error)}
               </AppText>
               <TouchableOpacity
                 onPress={resource.reload}
                 style={[styles.retryBtn, { backgroundColor: theme.primary }]}
               >
-                <RefreshCw color="#FFFFFF" size={12} />
-                <AppText style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                <RefreshCw color={modernBankingColors.white} size={12} />
+                <AppText style={{ color: modernBankingColors.white, fontSize: 13, fontWeight: '700' }}>
                   {t('ui.investor.retry')}
                 </AppText>
               </TouchableOpacity>
@@ -533,7 +533,7 @@ export function PortfolioScreen() {
                   style={[
                     styles.contractCard,
                     {
-                      borderBottomColor: isDark ? '#374151' : '#E5E7EB',
+                      borderBottomColor: isDark ? '#374151' : modernBankingColors.border,
                     },
                   ]}
                 >
@@ -582,7 +582,7 @@ export function PortfolioScreen() {
                       </View>
 
                       <View style={styles.verifiedTag}>
-                        <ShieldCheck color="#10B981" size={12} />
+                        <ShieldCheck color={modernBankingColors.success} size={12} />
                         <AppText style={styles.verifiedTagText}>{t('ui.investor.ekycValidShort')}</AppText>
                       </View>
                     </View>
@@ -602,7 +602,7 @@ export function PortfolioScreen() {
                       <AppText color="mutedForeground" style={styles.gridLabel}>
                         {t('ui.investor.interestRateUpper')}
                       </AppText>
-                      <AppText style={[styles.gridValue, { color: '#F59E0B' }]}>
+                      <AppText style={[styles.gridValue, { color: modernBankingColors.warning }]}>
                         {rate.toFixed(1)}%/năm
                       </AppText>
                     </View>
@@ -620,7 +620,7 @@ export function PortfolioScreen() {
                       <AppText color="mutedForeground" style={styles.gridLabel}>
                         {t('ui.investor.interestReceivedUpper')}
                       </AppText>
-                      <AppText style={[styles.gridValue, { color: '#10B981' }]}> 
+                      <AppText style={[styles.gridValue, { color: modernBankingColors.success }]}>
                         +{formatVnd(interestReceived, locale)}
                       </AppText>
                     </View>
@@ -644,7 +644,7 @@ export function PortfolioScreen() {
                     </View>
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <ShieldCheck color="#10B981" size={11} />
+                      <ShieldCheck color={modernBankingColors.success} size={11} />
                       <AppText style={styles.legalNoticeText}>
                         {t('ui.investor.acceptanceEvidence')}
                       </AppText>
@@ -682,7 +682,7 @@ export function PortfolioScreen() {
                       <AppText style={styles.contractBtnPriText}>
                         {t('ui.investor.detail')}
                       </AppText>
-                      <ChevronRight color="#FFFFFF" size={13} />
+                      <ChevronRight color={modernBankingColors.white} size={13} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -709,7 +709,7 @@ export function PortfolioScreen() {
                 onPress={() => router.push('/marketplace' as Href)}
                 style={[styles.exploreMarketplaceBtn, { backgroundColor: theme.primary }]}
               >
-                <Zap color="#FFFFFF" fill="#FFFFFF" size={13} />
+                <Zap color={modernBankingColors.white} fill={modernBankingColors.white} size={13} />
                 <AppText style={styles.exploreBtnText}>
                   {t('ui.investor.discoverInvestmentsNow')}
                 </AppText>
@@ -736,7 +736,7 @@ export function PortfolioScreen() {
                   <AppText style={[styles.modalTitle, { color: theme.foreground }]}>
                     {t('ui.investor.p2pInvestmentContract')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 11 }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 13 }}>
                     {t('ui.investor.codeLabel', { code: selectedContract?.referenceCode || selectedContract?.id || '' })}
                   </AppText>
                 </View>
@@ -753,14 +753,14 @@ export function PortfolioScreen() {
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
               {selectedContract && (
-                <View style={{ gap: 14, paddingVertical: 12 }}>
-                  <View style={[styles.legalBanner, { backgroundColor: '#10B98115', borderColor: '#10B98135' }]}>
-                    <ShieldCheck color="#10B981" size={16} />
+                <View style={{ gap: 8, paddingVertical: 12 }}>
+                  <View style={[styles.legalBanner, { backgroundColor: modernBankingColors.successBackground, borderColor: modernBankingColors.border }]}>
+                    <ShieldCheck color={modernBankingColors.success} size={16} />
                     <View style={{ flex: 1 }}>
-                      <AppText style={{ color: '#10B981', fontWeight: '700', fontSize: 12 }}>
+                      <AppText style={{ color: modernBankingColors.success, fontWeight: '700', fontSize: 14 }}>
                         {t('ui.investor.legalP2pContract')}
                       </AppText>
-                      <AppText style={{ color: '#047857', fontSize: 10.5, marginTop: 1 }}>
+                      <AppText style={{ color: modernBankingColors.success, fontSize: 13, marginTop: 1 }}>
                         {t('ui.investor.legalP2pDescription')}
                       </AppText>
                     </View>
@@ -796,7 +796,7 @@ export function PortfolioScreen() {
                     </View>
                     <View style={styles.detailRow}>
                       <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.appliedInterestRate')}</AppText>
-                      <AppText style={[styles.detailValue, { color: '#F59E0B', fontWeight: '700' }]}>
+                      <AppText style={[styles.detailValue, { color: modernBankingColors.warning, fontWeight: '700' }]}>
                         {Number(selectedContract.loan?.annualInterestRate || 0).toFixed(1)}%/năm
                       </AppText>
                     </View>
@@ -808,7 +808,7 @@ export function PortfolioScreen() {
                   </View>
                   <View style={styles.detailRow}>
                       <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.interestReceivedModal')}</AppText>
-                      <AppText style={[styles.detailValue, { color: '#10B981', fontWeight: '700' }]}> 
+                      <AppText style={[styles.detailValue, { color: modernBankingColors.success, fontWeight: '700' }]}>
                         +{formatVnd(Number(selectedContract.interestReceived) || 0, locale)}
                       </AppText>
                   </View>
@@ -848,7 +848,7 @@ export function PortfolioScreen() {
                     </View>
                     <View style={styles.detailRow}>
                       <AppText color="mutedForeground" style={styles.detailLabel}>{t('ui.investor.contractEffectiveStatus')}</AppText>
-                      <AppText style={[styles.detailValue, { color: '#10B981', fontWeight: '700' }]}>
+                      <AppText style={[styles.detailValue, { color: modernBankingColors.success, fontWeight: '700' }]}>
                         {t('ui.investor.contractEffectiveUpper')}
                       </AppText>
                     </View>
@@ -863,7 +863,7 @@ export function PortfolioScreen() {
                 onPress={() => setSelectedContract(null)}
                 style={[styles.closeBottomBtn, { backgroundColor: theme.primary }]}
               >
-                <AppText style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                <AppText style={{ color: modernBankingColors.white, fontWeight: '700', fontSize: 14 }}>
                   {t('ui.investor.understoodAndClose')}
                 </AppText>
               </TouchableOpacity>
@@ -880,17 +880,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 0,
-    paddingTop: 0,
+    paddingHorizontal: 12,
+    paddingTop: 8,
     paddingBottom: 36,
   },
 
   overviewCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   overviewTopRow: {
     flexDirection: 'row',
@@ -905,7 +906,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   overviewLabel: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -936,11 +937,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   subStatLabel: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '500',
   },
   subStatValue: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     marginTop: 1,
   },
@@ -950,7 +951,7 @@ const styles = StyleSheet.create({
   },
   quickActionRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
     marginTop: 12,
   },
   quickBtn: {
@@ -964,12 +965,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   quickBtnText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
   },
 
   filterSection: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     marginBottom: 8,
     gap: 8,
   },
@@ -984,7 +985,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 14,
     paddingVertical: 0,
   },
   tabsScroll: {
@@ -998,7 +999,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tabText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
   },
 
@@ -1009,7 +1010,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 10,
   },
   sectionTitle: {
@@ -1018,11 +1019,13 @@ const styles = StyleSheet.create({
   },
 
   contractCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    gap: 8,
   },
   contractHeader: {
     flexDirection: 'row',
@@ -1043,11 +1046,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   contractCodeText: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   loanCodeText: {
-    fontSize: 10,
+    fontSize: 13,
     marginTop: 1,
   },
   statusBadge: {
@@ -1060,7 +1063,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   statusText: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '700',
   },
 
@@ -1068,9 +1071,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   purposeText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    lineHeight: 18,
+    lineHeight: 19,
   },
   borrowerBadgeRow: {
     flexDirection: 'row',
@@ -1086,26 +1089,26 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   borrowerName: {
-    fontSize: 11,
+    fontSize: 13,
     flex: 1,
   },
   borrowerNameBold: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
   },
   verifiedTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3.5,
-    backgroundColor: '#10B98118',
+    backgroundColor: modernBankingColors.successBackground,
     paddingHorizontal: 6,
     paddingVertical: 2.5,
     borderRadius: 5,
     flexShrink: 0,
   },
   verifiedTagText: {
-    color: '#10B981',
-    fontSize: 10,
+    color: modernBankingColors.success,
+    fontSize: 13,
     fontWeight: '600',
   },
 
@@ -1122,12 +1125,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   gridLabel: {
-    fontSize: 8.5,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
   gridValue: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
   },
 
@@ -1138,11 +1141,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   signDateText: {
-    fontSize: 10,
+    fontSize: 13,
   },
   legalNoticeText: {
-    color: '#10B981',
-    fontSize: 10,
+    color: modernBankingColors.success,
+    fontSize: 13,
     fontWeight: '500',
   },
 
@@ -1163,7 +1166,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   contractBtnSecText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
   },
   contractBtnPrimary: {
@@ -1176,8 +1179,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   contractBtnPriText: {
-    color: '#FFFFFF',
-    fontSize: 11,
+    color: modernBankingColors.white,
+    fontSize: 13,
     fontWeight: '700',
   },
 
@@ -1201,31 +1204,26 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptyStateDesc: {
-    fontSize: 11.5,
+    fontSize: 13,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
     paddingHorizontal: 10,
   },
   exploreMarketplaceBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 42,
+    gap: 8,
+    height: 44,
     borderRadius: 10,
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     marginTop: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
   },
   exploreBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    color: modernBankingColors.white,
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
 
   loadingBox: {
@@ -1264,7 +1262,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -1280,7 +1278,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalScroll: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   legalBanner: {
     flexDirection: 'row',
@@ -1297,7 +1295,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   modalSectionTitle: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.5,
     marginBottom: 2,
@@ -1308,14 +1306,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   detailLabel: {
-    fontSize: 11,
+    fontSize: 13,
   },
   detailValue: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '600',
   },
   modalFooter: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },

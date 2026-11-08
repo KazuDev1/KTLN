@@ -28,7 +28,7 @@ export function formatDate(value: unknown): string {
 export const LOAN_STATUS_LABELS: Record<string, string> = {
  DRAFT: 'Bản nháp', PENDING_SIGNATURE: 'Chờ người vay ký', SUBMITTED: 'Chờ đánh giá', CREDIT_ASSESSMENT: 'Đang đánh giá',
  APPROVED: 'Đã phê duyệt (cơ chế cũ)', FUNDING: 'Đang gọi vốn', FUNDED: 'Đã đủ vốn / Chờ giải ngân', ACTIVE: 'Đang vay',
- OVERDUE: 'Quá hạn', DEFAULTED: 'Nợ xấu', REPAID: 'Đã tất toán', SETTLED: 'Đã tất toán', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy', CLOSED: 'Đã đóng (cơ chế cũ)', DISBURSING: 'Đang giải ngân',
+ RESCHEDULED: 'Đã cơ cấu lại', OVERDUE: 'Quá hạn', DEFAULTED: 'Nợ xấu', REPAID: 'Đã tất toán', SETTLED: 'Đã tất toán', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy', CLOSED: 'Đã đóng (cơ chế cũ)', DISBURSING: 'Đang giải ngân',
 };
 export function loanStatusLabel(status: string, reason?: string | null) {
  return status === 'CANCELLED' && reason === 'FUNDING_EXPIRED' ? 'Hết hạn gọi vốn' : LOAN_STATUS_LABELS[status] ?? status;

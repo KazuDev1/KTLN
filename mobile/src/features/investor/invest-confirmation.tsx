@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
   ActivityIndicator,
@@ -603,7 +604,7 @@ export function InvestConfirmationScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={[styles.summaryCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
           <AppText style={[styles.cardHeading, { color: theme.foreground }]}>
             {t('ui.investor.confirmationInfo')}
           </AppText>
@@ -642,7 +643,7 @@ export function InvestConfirmationScreen() {
             <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
               {t('ui.investor.expectedIncome')}
             </AppText>
-            <AppText style={[styles.infoValue, { color: '#10B981', fontWeight: '700' }]}>
+            <AppText style={[styles.infoValue, { color: modernBankingColors.success, fontWeight: '700' }]}>
               {formatVnd(totalExpectedIncome, locale)}
             </AppText>
           </View>
@@ -673,7 +674,7 @@ export function InvestConfirmationScreen() {
               },
             ]}
           >
-            {agreed ? <Check color="#FFFFFF" size={9} strokeWidth={3} /> : null}
+            {agreed ? <Check color={modernBankingColors.white} size={9} strokeWidth={3} /> : null}
           </View>
 
           <AppText style={[styles.agreementText, { color: theme.mutedForeground }]}>
@@ -689,7 +690,7 @@ export function InvestConfirmationScreen() {
           </AppText>
         </TouchableOpacity>
 
-        <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
+        <View style={{ paddingHorizontal: 12, marginTop: 12 }}>
           <TouchableOpacity
             activeOpacity={0.8}
             disabled={!agreed}
@@ -857,7 +858,7 @@ export function InvestConfirmationScreen() {
                         signatureMethod === 'HANDWRITTEN'
                           ? isDark
                             ? 'rgba(240, 167, 56, 0.18)'
-                            : '#FEF3C7'
+                            : modernBankingColors.warningBackground
                           : theme.input,
                       borderColor: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.border,
                     },
@@ -870,7 +871,7 @@ export function InvestConfirmationScreen() {
                   <AppText
                     style={{
                       color: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground,
-                      fontSize: 11.5,
+                      fontSize: 13,
                       fontWeight: signatureMethod === 'HANDWRITTEN' ? '700' : '500',
                     }}
                   >
@@ -888,7 +889,7 @@ export function InvestConfirmationScreen() {
                         signatureMethod === 'SMART_CA'
                           ? isDark
                             ? 'rgba(240, 167, 56, 0.18)'
-                            : '#FEF3C7'
+                            : modernBankingColors.warningBackground
                           : theme.input,
                       borderColor: signatureMethod === 'SMART_CA' ? theme.primary : theme.border,
                     },
@@ -901,7 +902,7 @@ export function InvestConfirmationScreen() {
                   <AppText
                     style={{
                       color: signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground,
-                      fontSize: 11.5,
+                      fontSize: 13,
                       fontWeight: signatureMethod === 'SMART_CA' ? '700' : '500',
                     }}
                   >
@@ -914,7 +915,7 @@ export function InvestConfirmationScreen() {
             {signatureMethod === 'HANDWRITTEN' ? (
               <View style={{ gap: 8 }}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <AppText style={{ fontSize: 11, fontWeight: '700', color: theme.foreground }}>
+                  <AppText style={{ fontSize: 13, fontWeight: '700', color: theme.foreground }}>
                     {t('finance.loanApplicationReview.handwrittenTitle')}
                   </AppText>
                   <TouchableOpacity
@@ -923,13 +924,13 @@ export function InvestConfirmationScreen() {
                     style={[
                       styles.clearBtn,
                       {
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#FFFFFF',
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.surface,
                         borderColor: theme.border,
                       },
                     ]}
                   >
                     <RotateCcw color={theme.mutedForeground} size={11} />
-                    <AppText color="mutedForeground" style={{ fontSize: 10.5, fontWeight: '600' }}>
+                    <AppText color="mutedForeground" style={{ fontSize: 13, fontWeight: '600' }}>
                       {t('finance.loanApplicationReview.clearSignature')}
                     </AppText>
                   </TouchableOpacity>
@@ -945,7 +946,7 @@ export function InvestConfirmationScreen() {
                   strokeColor={theme.foreground}
                 />
 
-                <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                <AppText color="mutedForeground" style={{ fontSize: 13 }}>
                   {t('finance.loanApplicationReview.handwrittenDescription')}
                 </AppText>
               </View>
@@ -954,14 +955,14 @@ export function InvestConfirmationScreen() {
                 style={[
                   styles.smartCaCard,
                   {
-                    backgroundColor: isDark ? 'rgba(240, 167, 56, 0.08)' : '#FFFBEB',
-                    borderColor: isDark ? 'rgba(240, 167, 56, 0.25)' : '#FDE68A',
+                    backgroundColor: isDark ? 'rgba(240, 167, 56, 0.08)' : modernBankingColors.warningBackground,
+                    borderColor: isDark ? 'rgba(240, 167, 56, 0.25)' : modernBankingColors.border,
                   },
                 ]}
               >
                 <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                   <ShieldCheck color={theme.primary} size={16} />
-                  <AppText style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>
+                  <AppText style={{ color: theme.primary, fontSize: 14, fontWeight: '700' }}>
                     {smartCaTransaction?.status === 'SIGNED'
                       ? t('finance.loanApplicationReview.smartCaSigned')
                       : smartCaTransaction?.status === 'CANCELLED'
@@ -974,7 +975,7 @@ export function InvestConfirmationScreen() {
                   </AppText>
                 </View>
 
-                <AppText color="mutedForeground" style={{ fontSize: 10.5 }}>
+                <AppText color="mutedForeground" style={{ fontSize: 13 }}>
                   {smartCaTransaction
                     ? `${t('finance.loanApplicationReview.smartCaTransaction')}: ${smartCaTransactionReference(smartCaTransaction)?.slice(0, 18) ?? t('finance.loanApplicationReview.smartCaReferenceUnavailable')}…`
                     : smartCaConnection?.connected
@@ -983,20 +984,20 @@ export function InvestConfirmationScreen() {
                 </AppText>
 
                 {smartCaTransaction?.expiresAt ? (
-                  <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 13 }}>
                     {t('finance.loanApplicationReview.smartCaExpiresAt')}: {formatDateTime(smartCaTransaction.expiresAt)}
                   </AppText>
                 ) : null}
 
                 {smartCaTransaction?.guidance ? (
-                  <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 13 }}>
                     {smartCaTransaction.guidance}
                   </AppText>
                 ) : null}
 
                 {!smartCaTransaction && smartCaConnection?.connected && smartCaCredentials.length > 1 ? (
                   <View style={{ gap: 6 }}>
-                    <AppText style={{ fontSize: 10.5, fontWeight: '700' }}>
+                    <AppText style={{ fontSize: 13, fontWeight: '700' }}>
                       {t('finance.loanApplicationReview.smartCaSelectCredential')}
                     </AppText>
                     {smartCaCredentials.map((credential) => (
@@ -1008,7 +1009,7 @@ export function InvestConfirmationScreen() {
                         }}
                         style={[styles.clearBtn, { borderColor: theme.border }]}
                       >
-                        <AppText numberOfLines={2} style={{ fontSize: 10.5 }}>
+                        <AppText numberOfLines={2} style={{ fontSize: 13 }}>
                           {credential.certificate.subject ?? credential.credentialId.slice(0, 16)}
                         </AppText>
                       </TouchableOpacity>
@@ -1079,7 +1080,7 @@ export function InvestConfirmationScreen() {
                 ]}
               >
                 {smartCaActionInProgress ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <ActivityIndicator color={modernBankingColors.white} size="small" />
                 ) : (
                   <AppText style={styles.signatureConfirmText}>
                     {signatureMethod === 'HANDWRITTEN'
@@ -1117,7 +1118,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingBottom: 12,
   },
   backButton: {
@@ -1144,7 +1145,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   stepTrack: {
@@ -1155,38 +1156,40 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   scrollContent: {
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    gap: 8,
     paddingBottom: 24,
   },
 
   summaryCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   cardHeading: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 10,
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 8,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: 8,
-    gap: 12,
+    gap: 8,
   },
   infoLabel: {
-    fontSize: 11.5,
-    fontWeight: '500',
+    fontSize: 14,
+    fontWeight: '400',
     flexShrink: 0,
   },
   infoValue: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     flex: 1,
     textAlign: 'right',
   },
@@ -1201,39 +1204,39 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   totalLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   totalValue: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 18,
+    fontWeight: '700',
     letterSpacing: -0.3,
   },
 
   agreementRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     marginTop: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   checkboxBox: {
-    width: 14,
-    height: 14,
-    borderRadius: 3.5,
+    width: 18,
+    height: 18,
+    borderRadius: 4,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   agreementText: {
     flex: 1,
-    fontSize: 9.5,
-    lineHeight: 13,
+    fontSize: 14,
+    lineHeight: 19,
   },
   agreementHighlight: {
-    fontSize: 9.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
 
   confirmButton: {
@@ -1245,7 +1248,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   confirmButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,
@@ -1292,7 +1295,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetSubtitle: {
-    fontSize: 13,
+    fontSize: 14,
     textAlign: 'center',
     marginTop: 4,
   },
@@ -1318,7 +1321,7 @@ const styles = StyleSheet.create({
   pinBoxesRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
     width: '100%',
   },
   pinBox: {
@@ -1345,11 +1348,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   forgotPinText: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   pinGuideText: {
-    fontSize: 12,
+    fontSize: 14,
     textAlign: 'center',
     marginTop: 10,
   },
@@ -1361,19 +1364,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   signatureCard: {
-    borderRadius: 24,
-    padding: 18,
-    gap: 14,
+    borderRadius: 16,
+    padding: 12,
+    gap: 8,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
   },
   signatureTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   signatureIcon: {
     width: 36,
@@ -1384,43 +1387,43 @@ const styles = StyleSheet.create({
   },
   signatureTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   signatureSubtitle: {
-    fontSize: 11.5,
+    fontSize: 14,
     marginTop: 3,
   },
   signatureError: {
-    fontSize: 12.5,
+    fontSize: 14,
     textAlign: 'center',
   },
   signatureActions: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
     width: '100%',
   },
   signatureCancelButton: {
     flex: 1,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   signatureCancelText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
   signatureConfirmButton: {
     flex: 1,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   signatureConfirmText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
+    color: modernBankingColors.white,
+    fontSize: 15,
+    fontWeight: '600',
   },
   methodSelectorWrap: {
     gap: 6,

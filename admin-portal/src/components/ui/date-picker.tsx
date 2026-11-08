@@ -22,6 +22,7 @@ interface DatePickerProps {
   disabled?: boolean;
   minDate?: string;
   maxDate?: string;
+  showClear?: boolean;
   "aria-label"?: string;
 }
 
@@ -33,6 +34,7 @@ export function AdminDatePicker({
   disabled = false,
   minDate,
   maxDate,
+  showClear = true,
   "aria-label": ariaLabel,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
@@ -65,11 +67,11 @@ export function AdminDatePicker({
     setOpen(false);
   };
 
-  const handleClear = (e: React.MouseEvent) => {
+  const handleClear = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
     e.stopPropagation();
-    if (onChange) {
-      onChange("");
-    }
+    onChange?.("");
+    setOpen(false);
   };
 
   const disabledMatchers = React.useMemo(() => {
@@ -81,31 +83,39 @@ export function AdminDatePicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant={"outline"}
-          disabled={disabled}
-          aria-label={ariaLabel}
-          className={cn(
-            "w-full justify-between text-left font-normal bg-card px-3 hover:bg-primary-soft/45 hover:text-foreground",
-            !date && "text-muted-foreground",
-            className
-          )}
-        >
-          <div className="flex items-center gap-2 overflow-hidden">
-            <CalendarIcon className="h-4 w-4 opacity-50 shrink-0" />
-            <span className="truncate">
-              {date ? format(date, "dd/MM/yyyy") : placeholder}
-            </span>
-          </div>
-          {date && !disabled && (
-            <X
-              className="h-4 w-4 opacity-50 hover:opacity-100 shrink-0 cursor-pointer ml-1"
-              onClick={handleClear}
-            />
-          )}
-        </Button>
-      </PopoverTrigger>
+      <div className="relative shrink-0">
+        <PopoverTrigger asChild>
+          <Button
+            variant={"outline"}
+            disabled={disabled}
+            aria-label={ariaLabel}
+            className={cn(
+              "w-full justify-between text-left font-normal bg-card px-3 hover:bg-primary-soft/45 hover:text-foreground",
+              !date && "text-muted-foreground",
+              className,
+              date && !disabled && showClear && "pr-8",
+            )}
+          >
+            <div className="flex items-center gap-2 overflow-hidden">
+              <CalendarIcon className="h-4 w-4 opacity-50 shrink-0" />
+              <span className="truncate">
+                {date ? format(date, "dd/MM/yyyy") : placeholder}
+              </span>
+            </div>
+          </Button>
+        </PopoverTrigger>
+        {date && !disabled && showClear && (
+          <button
+            type="button"
+            aria-label={`Xóa ${ariaLabel?.toLowerCase() ?? "ngày"}`}
+            title="Xóa ngày đã chọn"
+            onClick={handleClear}
+            className="absolute right-1 top-1/2 z-10 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"

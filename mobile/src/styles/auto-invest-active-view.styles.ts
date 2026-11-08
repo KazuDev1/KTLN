@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -8,7 +9,7 @@ export const styles = StyleSheet.create({
   },
   // 1. Budget Card
   budgetCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 20,
     padding: 18,
     shadowColor: '#000000',
@@ -17,7 +18,7 @@ export const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: modernBankingColors.borderSubtle,
     marginBottom: 20,
   },
   budgetHeader: {
@@ -43,18 +44,18 @@ export const styles = StyleSheet.create({
     gap: 2,
   },
   budgetLabel: {
-    fontSize: 13,
-    color: '#64748B',
+    fontSize: 14,
+    color: modernBankingColors.textSecondary,
     fontWeight: '500',
   },
   budgetValue: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
   },
   progressTrack: {
     height: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: 16,
@@ -76,16 +77,16 @@ export const styles = StyleSheet.create({
     paddingRight: 8,
   },
   statLabel: {
-    fontSize: 11.5,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
     minHeight: 34,
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
     fontWeight: '500',
   },
   statValue: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
   },
 
   // 2. Action Row
@@ -117,9 +118,9 @@ export const styles = StyleSheet.create({
     elevation: 1,
   },
   actionLabel: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '600',
-    color: '#475569',
+    color: modernBankingColors.textSecondary,
   },
 
   // 3. Settings Section
@@ -135,7 +136,7 @@ export const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     flex: 1,
   },
   seeAllBtn: {
@@ -144,16 +145,16 @@ export const styles = StyleSheet.create({
     gap: 2,
   },
   seeAllText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   settingsCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: modernBankingColors.borderSubtle,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -166,7 +167,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
+    borderBottomColor: modernBankingColors.borderSubtle,
   },
   settingRowLast: {
     borderBottomWidth: 0,
@@ -186,16 +187,16 @@ export const styles = StyleSheet.create({
   },
   settingLabel: {
     flexShrink: 1,
-    fontSize: 13.5,
-    color: '#475569',
+    fontSize: 14,
+    color: modernBankingColors.textSecondary,
     fontWeight: '500',
   },
   settingValue: {
     flexShrink: 1,
     maxWidth: '46%',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     lineHeight: 19,
     textAlign: 'right',
   },
@@ -210,7 +211,7 @@ export const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 22,
     padding: 22,
     alignItems: 'center',
@@ -232,25 +233,25 @@ export const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     marginBottom: 8,
     textAlign: 'center',
   },
   modalDescription: {
-    fontSize: 13.5,
-    color: '#64748B',
+    fontSize: 14,
+    color: modernBankingColors.textSecondary,
     lineHeight: 20,
     textAlign: 'center',
     marginBottom: 16,
   },
   modalSummaryCard: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 14,
     padding: 12,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: modernBankingColors.border,
     gap: 8,
   },
   modalSummaryRow: {
@@ -259,14 +260,14 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalSummaryLabel: {
-    fontSize: 12.5,
-    color: '#64748B',
+    fontSize: 14,
+    color: modernBankingColors.textSecondary,
     fontWeight: '500',
   },
   modalSummaryValue: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
   },
   modalActions: {
     flexDirection: 'row',
@@ -277,14 +278,14 @@ export const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalCancelText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#475569',
+    color: modernBankingColors.textSecondary,
   },
   modalConfirmBtn: {
     flex: 1,
@@ -296,11 +297,11 @@ export const styles = StyleSheet.create({
   modalConfirmText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
   },
   topUpSummary: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 14,
     padding: 12,
     marginBottom: 14,
@@ -312,7 +313,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: modernBankingColors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     marginBottom: 8,
@@ -321,17 +322,17 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
   },
   topUpCurrency: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
   },
   topUpError: {
     width: '100%',
-    fontSize: 12,
-    color: '#DC2626',
+    fontSize: 14,
+    color: modernBankingColors.error,
     marginBottom: 12,
   },
 });

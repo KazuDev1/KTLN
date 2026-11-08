@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useMemo, useCallback, useState } from 'react';
 import {
   ScrollView,
@@ -232,8 +233,8 @@ export function InvestPreviewScreen() {
                 {t('ui.investor.period', { period: item.period })}
               </AppText>
               {item.isLast ? (
-                <View style={[styles.lastPeriodTag, { backgroundColor: '#10B98118' }]}>
-                  <AppText style={[styles.lastPeriodTagText, { color: '#10B981' }]}>
+                <View style={[styles.lastPeriodTag, { backgroundColor: modernBankingColors.successBackground }]}>
+                  <AppText style={[styles.lastPeriodTagText, { color: modernBankingColors.success }]}>
                     {t('ui.investor.finalSettlement')}
                   </AppText>
                 </View>
@@ -275,7 +276,7 @@ export function InvestPreviewScreen() {
         style={styles.scrollView}
         {...SMOOTH_SCROLL_PROPS}
       >
-        <View style={[styles.summaryCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
           <View style={styles.cardHeaderRow}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
               {t('ui.investor.totalExpectedIncome')}
@@ -301,7 +302,7 @@ export function InvestPreviewScreen() {
 
             <View style={[styles.summaryCardCol, { alignItems: 'center' }]}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.profit')}</AppText>
-              <AppText style={[styles.statValue, { color: '#10B981' }]}>
+              <AppText style={[styles.statValue, { color: modernBankingColors.success }]}>
                 +{formatVnd(totalProfit, locale)}
               </AppText>
             </View>
@@ -367,7 +368,7 @@ export function InvestPreviewScreen() {
                   <AppText
                     style={[
                       styles.yearChipText,
-                      { color: active ? '#FFFFFF' : theme.mutedForeground, fontWeight: active ? '700' : '500' },
+                      { color: active ? modernBankingColors.white : theme.mutedForeground, fontWeight: active ? '700' : '500' },
                     ]}
                   >
                     {tab.label}
@@ -378,7 +379,7 @@ export function InvestPreviewScreen() {
           </ScrollView>
         ) : null}
 
-        <View style={[styles.tableCard, { borderTopColor: isDark ? '#374151' : '#E5E7EB', borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+        <View style={[styles.tableCard, { borderTopColor: isDark ? '#374151' : modernBankingColors.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
           <View style={[styles.tableHeaderRow, { borderBottomColor: `${theme.border}60`, backgroundColor: `${theme.primary}04` }]}>
             <AppText style={[styles.tableHeaderLabel, { color: theme.mutedForeground }]}>
               {t('ui.investor.tablePrincipal')}
@@ -424,7 +425,7 @@ export function InvestPreviewScreen() {
 
                 <View style={[styles.expandPill, { backgroundColor: theme.primary }]}>
                   <AppText style={styles.expandPillText}>{t('ui.investor.viewAll')}</AppText>
-                  <ChevronDown color="#FFFFFF" size={11} />
+                  <ChevronDown color={modernBankingColors.white} size={11} />
                 </View>
               </TouchableOpacity>
 
@@ -460,7 +461,7 @@ export function InvestPreviewScreen() {
           ) : null}
         </View>
 
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
+        <View style={{ paddingHorizontal: 12, marginTop: 16 }}>
           <AppButton
             disabled={!currentLoan || investmentAmount <= 0}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -484,17 +485,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    gap: 8,
     paddingBottom: 24,
   },
 
   summaryCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -502,8 +505,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   microLabel: {
-    fontSize: 8.5,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     letterSpacing: 0.2,
     marginBottom: 2,
   },
@@ -513,12 +516,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   shareBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '500',
   },
   summaryCardAmount: {
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.5,
     marginTop: 6,
     marginBottom: 8,
@@ -533,8 +536,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statValue: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
 
   scheduleHeader: {
@@ -542,15 +545,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 4,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   scheduleTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
   },
   scheduleCount: {
-    fontSize: 10.5,
-    fontWeight: '500',
+    fontSize: 14,
+    fontWeight: '400',
   },
   headerToggleBtn: {
     flexDirection: 'row',
@@ -561,14 +564,14 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   headerToggleText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
   },
 
   yearTabsContainer: {
     flexDirection: 'row',
     gap: 6,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 2,
   },
   yearChip: {
@@ -578,25 +581,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   yearChipText: {
-    fontSize: 11,
+    fontSize: 13,
   },
 
   tableCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
   },
   tableHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   tableHeaderLabel: {
-    fontSize: 9,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '500',
     letterSpacing: 0.3,
   },
 
@@ -604,13 +608,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 9,
   },
   rowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   periodBadge: {
     width: 26,
@@ -620,7 +624,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   periodBadgeText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
   },
   periodTitleRow: {
@@ -629,8 +633,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   periodTitle: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   lastPeriodTag: {
     paddingHorizontal: 5,
@@ -638,11 +642,11 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   lastPeriodTagText: {
-    fontSize: 9,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '500',
   },
   periodSub: {
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -650,24 +654,25 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   periodTotalText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   periodInterestText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#10B981',
+    fontSize: 14,
+    fontWeight: '500',
+    color: modernBankingColors.success,
     marginTop: 1,
   },
 
   collapsedIntervalCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 10,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
     borderStyle: 'dashed',
   },
   collapsedIntervalLeft: {
@@ -684,11 +689,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   collapsedTitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
   },
   collapsedSubtitle: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -701,9 +706,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   expandPillText: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
   },
 
   toggleExpandButton: {
@@ -715,7 +720,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   toggleExpandButtonText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
   },
 
@@ -728,7 +733,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   continueButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,

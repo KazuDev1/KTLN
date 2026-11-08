@@ -14,7 +14,7 @@ export function RegularTabButton({
   onPress: () => void;
   onLongPress?: () => void;
   label: string;
-  icon: (props: { color: string; size: number }) => React.ReactNode;
+  icon: (props: { color: string; focused: boolean; size: number }) => React.ReactNode;
 }) {
   const { isDark, theme } = useAppTheme();
   const [pressAnim] = useState(() => new Animated.Value(0));
@@ -51,12 +51,12 @@ export function RegularTabButton({
                 style={[
                   styles.activeCircle,
                   {
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3F4F6',
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.primaryLight,
                   },
                 ]}
               />
             ) : null}
-            {icon({ color: iconColor, size: 20 })}
+            {icon({ color: iconColor, focused: isFocused, size: 22 })}
           </View>
           <AppText
             adjustsFontSizeToFit
@@ -93,12 +93,12 @@ const styles = StyleSheet.create({
   childrenWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 1,
+    gap: 0,
     width: '100%',
   },
   iconWrap: {
     width: 34,
-    height: 34,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     borderRadius: 17,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
     width: '100%',

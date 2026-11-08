@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 /**
  * EkycAuthImage — Hiển thị ảnh eKYC được bảo vệ bởi access token.
  *
@@ -188,7 +189,7 @@ const styles = StyleSheet.create({
     width: '28%',
   },
   errorText: {
-    color: '#EF4444',
+    color: modernBankingColors.error,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   retryText: {
-    color: '#7C3AED',
+    color: modernBankingColors.primary,
     fontSize: 12,
     marginTop: 4,
     textDecorationLine: 'underline',

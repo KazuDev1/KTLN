@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useState, useEffect } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -34,9 +35,9 @@ const AMOUNT_PRESETS = [1000000, 2000000, 5000000, 10000000];
 const RATE_PRESETS = [12, 14, 16, 18];
 const TERM_OPTIONS = [3, 6, 9, 12];
 const RISK_OPTIONS: { key: 'LOW' | 'MEDIUM' | 'HIGH'; labelKey: 'ui.investor.lowGrade' | 'ui.investor.mediumGrade' | 'ui.investor.highGrade'; descKey: 'ui.investor.lowRiskCapital' | 'ui.investor.balancedStableReturn' | 'ui.investor.highReturnRisk'; tone: string }[] = [
-  { key: 'LOW', labelKey: 'ui.investor.lowGrade', descKey: 'ui.investor.lowRiskCapital', tone: '#10B981' },
-  { key: 'MEDIUM', labelKey: 'ui.investor.mediumGrade', descKey: 'ui.investor.balancedStableReturn', tone: '#F59E0B' },
-  { key: 'HIGH', labelKey: 'ui.investor.highGrade', descKey: 'ui.investor.highReturnRisk', tone: '#EF4444' },
+  { key: 'LOW', labelKey: 'ui.investor.lowGrade', descKey: 'ui.investor.lowRiskCapital', tone: modernBankingColors.success },
+  { key: 'MEDIUM', labelKey: 'ui.investor.mediumGrade', descKey: 'ui.investor.balancedStableReturn', tone: modernBankingColors.warning },
+  { key: 'HIGH', labelKey: 'ui.investor.highGrade', descKey: 'ui.investor.highReturnRisk', tone: modernBankingColors.error },
 ];
 
 export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean } = {}) {
@@ -86,7 +87,7 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Header chuẩn nhận diện thương hiệu LENDMATE */}
+      {/* Header chuẩn nhận diện thương hiệu PERA */}
       <GradientHeader
         onBack={showBack ? () => (router.canGoBack() ? router.back() : router.replace('/settings')) : undefined}
         subtitle={t('ui.investor.autoInvestSubtitle')}
@@ -94,15 +95,15 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={{ width: '100%', maxWidth: 520, gap: 16 }}>
+        <View style={{ width: '100%', maxWidth: 520, gap: 8 }}>
           {/* Section 1: Chế độ khớp lệnh */}
-          <View style={styles.sectionBlock}>
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.headerLeft}>
                 <View
                   style={[
                     styles.iconSquare,
-                    { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7' },
+                    { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : modernBankingColors.warningBackground },
                   ]}
                 >
                   <Zap color={theme.primary} size={16} />
@@ -118,25 +119,25 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
               </View>
               <Switch
                 onValueChange={(val) => setCriteria((prev) => ({ ...prev, enabled: val }))}
-                thumbColor="#FFFFFF"
+                thumbColor={modernBankingColors.white}
                 trackColor={{ false: isDark ? '#4B5563' : '#D1D5DB', true: theme.primary }}
                 value={criteria.enabled}
               />
             </View>
-            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]} />
+            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : modernBankingColors.disabled }]} />
           </View>
 
           {/* Section 2: Số tiền mỗi khoản vay */}
-          <View style={styles.sectionBlock}>
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.headerLeft}>
                 <View
                   style={[
                     styles.iconSquare,
-                    { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF' },
+                    { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight },
                   ]}
                 >
-                  <Coins color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+                  <Coins color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -148,7 +149,7 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
                 </View>
               </View>
             </View>
-            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]} />
+            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : modernBankingColors.disabled }]} />
 
             <View style={[styles.amountDisplayBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.amountPerLoanUpper')}</AppText>
@@ -193,16 +194,16 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
           </View>
 
           {/* Section 3: Lãi suất kỳ vọng tối thiểu */}
-          <View style={styles.sectionBlock}>
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.headerLeft}>
                 <View
                   style={[
                     styles.iconSquare,
-                    { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' },
+                    { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : modernBankingColors.successBackground },
                   ]}
                 >
-                  <Percent color="#10B981" size={16} />
+                  <Percent color={modernBankingColors.success} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -214,7 +215,7 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
                 </View>
               </View>
             </View>
-            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]} />
+            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : modernBankingColors.disabled }]} />
 
             <View style={styles.presetRow}>
               {RATE_PRESETS.map((rate) => {
@@ -252,7 +253,7 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
           </View>
 
           {/* Section 4: Khẩu vị rủi ro & Đánh giá AI */}
-          <View style={styles.sectionBlock}>
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.headerLeft}>
                 <View
@@ -273,7 +274,7 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
                 </View>
               </View>
             </View>
-            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]} />
+            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : modernBankingColors.disabled }]} />
 
             <View style={{ gap: 8, marginTop: 4 }}>
               {RISK_OPTIONS.map((opt, idx) => {
@@ -303,12 +304,12 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
                       style={[
                         styles.radioBox,
                         {
-                          borderColor: selected ? opt.tone : (isDark ? '#4B5563' : '#CBD5E1'),
+                          borderColor: selected ? opt.tone : (isDark ? '#4B5563' : modernBankingColors.border),
                           backgroundColor: selected ? opt.tone : 'transparent',
                         },
                       ]}
                     >
-                      {selected ? <Check color="#FFFFFF" size={12} strokeWidth={3} /> : null}
+                      {selected ? <Check color={modernBankingColors.white} size={12} strokeWidth={3} /> : null}
                     </View>
                   </TouchableOpacity>
                 );
@@ -317,7 +318,7 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
           </View>
 
           {/* Section 5: Kỳ hạn khoản vay */}
-          <View style={styles.sectionBlock}>
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.headerLeft}>
                 <View
@@ -338,7 +339,7 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
                 </View>
               </View>
             </View>
-            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]} />
+            <View style={[styles.hairline, { backgroundColor: isDark ? '#374151' : modernBankingColors.disabled }]} />
 
             <View style={styles.presetRow}>
               {TERM_OPTIONS.map((term) => {
@@ -381,7 +382,7 @@ export function OrderMatchingScreen({ showBack = false }: { showBack?: boolean }
             onPress={handleSave}
             style={[styles.saveButton, { backgroundColor: theme.primary, marginTop: 8 }]}
           >
-            <Sparkles color="#FFFFFF" size={15} />
+            <Sparkles color={modernBankingColors.white} size={15} />
             <AppText style={styles.saveButtonText}>
               {isSaved ? t('ui.investor.savedCriteriaShort') : t('ui.investor.saveCriteria')}
             </AppText>
@@ -399,12 +400,16 @@ const styles = StyleSheet.create({
   scrollContent: {
     alignItems: 'center',
     paddingBottom: 36,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 14,
   },
 
   /* Phân mục chuẩn phẳng */
   sectionBlock: {
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
   },
   sectionHeaderRow: {
@@ -427,11 +432,11 @@ const styles = StyleSheet.create({
     width: 32,
   },
   sectionTitle: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   sectionSubtitle: {
-    fontSize: 10.5,
+    fontSize: 13,
     marginTop: 1,
   },
   hairline: {
@@ -448,7 +453,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   microLabel: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.3,
     marginBottom: 3,
@@ -474,7 +479,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   presetChipText: {
-    fontSize: 11.5,
+    fontSize: 13,
   },
 
   riskRow: {
@@ -487,11 +492,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   riskTitle: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   riskDesc: {
-    fontSize: 10.5,
+    fontSize: 13,
     marginTop: 2,
   },
   radioBox: {
@@ -513,7 +518,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   saveButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14,
     fontWeight: '700',
   },

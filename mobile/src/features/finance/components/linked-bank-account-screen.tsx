@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Animated, Image, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -124,12 +125,12 @@ export function LinkedBankAccountScreen() {
             const isAccountActive = account.status.toUpperCase() === 'ACTIVE';
             const statusConfig = {
               bg: isAccountActive
-                ? isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5'
-                : isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
+                ? isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground
+                : isDark ? 'rgba(245, 158, 11, 0.12)' : modernBankingColors.warningBackground,
               border: isAccountActive
-                ? isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0'
-                : isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
-              color: isAccountActive ? '#10B981' : '#F59E0B',
+                ? isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border
+                : isDark ? 'rgba(245, 158, 11, 0.3)' : modernBankingColors.border,
+              color: isAccountActive ? modernBankingColors.success : modernBankingColors.warning,
               label: isAccountActive ? t('banking.active') : account.status,
             };
             const accountDisplayNo = getMaskedAccountNo(account);
@@ -141,8 +142,8 @@ export function LinkedBankAccountScreen() {
                   style={[
                     styles.heroBanner,
                     {
-                      backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : '#FEF3C7',
-                      borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : '#FDE68A',
+                      backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : modernBankingColors.warningBackground,
+                      borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : modernBankingColors.border,
                     },
                   ]}
                 >
@@ -152,7 +153,7 @@ export function LinkedBankAccountScreen() {
                         style={[
                           styles.bankLogoWrap,
                           {
-                            borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0',
+                            borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : modernBankingColors.border,
                           },
                         ]}
                       >
@@ -228,7 +229,7 @@ export function LinkedBankAccountScreen() {
                     </View>
 
                     <View style={styles.coreTagRow}>
-                      <ShieldCheck color="#10B981" size={11} />
+                      <ShieldCheck color={modernBankingColors.success} size={11} />
                       <AppText style={styles.coreTagText}>
                         Số dư khả dụng đồng bộ Fineract Core Banking
                       </AppText>
@@ -260,7 +261,7 @@ export function LinkedBankAccountScreen() {
                       <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
                         TIỀN TỆ
                       </AppText>
-                      <AppText style={[styles.metricVal, { color: '#10B981' }]}>
+                      <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
                         {account.currency || 'VND'}
                       </AppText>
                     </View>
@@ -292,7 +293,7 @@ export function LinkedBankAccountScreen() {
                           },
                         ]}
                       >
-                        <CreditCard color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                        <CreditCard color={isDark ? '#60A5FA' : modernBankingColors.primary} size={13} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -309,7 +310,7 @@ export function LinkedBankAccountScreen() {
                     style={[
                       styles.cardBox,
                       {
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#FFFFFF',
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : modernBankingColors.surface,
                         borderColor: dividerColor,
                       },
                     ]}
@@ -417,13 +418,13 @@ export function LinkedBankAccountScreen() {
                       },
                     ]}
                   >
-                    <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                    <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={13} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText
                       style={[
                         styles.securityTitle,
-                        { color: isDark ? '#93C5FD' : '#1D4ED8' },
+                        { color: isDark ? '#93C5FD' : modernBankingColors.primary },
                       ]}
                     >
                       {t('banking.simulatedAccount')}
@@ -431,7 +432,7 @@ export function LinkedBankAccountScreen() {
                     <AppText
                       style={[
                         styles.securityText,
-                        { color: isDark ? '#94A3B8' : '#475569' },
+                        { color: isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary },
                       ]}
                     >
                       {t('banking.simulationDisclaimer')}
@@ -451,8 +452,8 @@ export function LinkedBankAccountScreen() {
               style={[
                 styles.heroBanner,
                 {
-                  backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : '#FEF3C7',
-                  borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : '#FDE68A',
+                  backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : modernBankingColors.warningBackground,
+                  borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : modernBankingColors.border,
                 },
               ]}
             >
@@ -462,7 +463,7 @@ export function LinkedBankAccountScreen() {
                     style={[
                       styles.bankLogoWrap,
                       {
-                        borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0',
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : modernBankingColors.border,
                       },
                     ]}
                   >
@@ -487,12 +488,12 @@ export function LinkedBankAccountScreen() {
                   style={[
                     styles.statusBadge,
                     {
-                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
-                      borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : modernBankingColors.warningBackground,
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : modernBankingColors.border,
                     },
                   ]}
                 >
-                  <AppText style={[styles.statusBadgeText, { color: '#F59E0B' }]}>
+                  <AppText style={[styles.statusBadgeText, { color: modernBankingColors.warning }]}>
                     Chưa liên kết
                   </AppText>
                 </View>
@@ -522,7 +523,7 @@ export function LinkedBankAccountScreen() {
                       },
                     ]}
                   >
-                    <Landmark color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                    <Landmark color={isDark ? '#60A5FA' : modernBankingColors.primary} size={13} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -539,7 +540,7 @@ export function LinkedBankAccountScreen() {
                 style={[
                   styles.cardBox,
                   {
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#FFFFFF',
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : modernBankingColors.surface,
                     borderColor: dividerColor,
                   },
                 ]}
@@ -568,7 +569,7 @@ export function LinkedBankAccountScreen() {
                   <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                     Trạng thái kết nối:
                   </AppText>
-                  <AppText style={[styles.detailVal, { color: '#10B981' }]}>
+                  <AppText style={[styles.detailVal, { color: modernBankingColors.success }]}>
                     Sẵn sàng kết nối
                   </AppText>
                 </View>
@@ -578,7 +579,7 @@ export function LinkedBankAccountScreen() {
                   <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                     Chi phí liên kết:
                   </AppText>
-                  <AppText style={[styles.detailVal, { color: '#10B981' }]}>
+                  <AppText style={[styles.detailVal, { color: modernBankingColors.success }]}>
                     Miễn phí 100%
                   </AppText>
                 </View>
@@ -605,13 +606,13 @@ export function LinkedBankAccountScreen() {
                   },
                 ]}
               >
-                <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={13} />
+                <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={13} />
               </View>
               <View style={{ flex: 1 }}>
                 <AppText
                   style={[
                     styles.securityTitle,
-                    { color: isDark ? '#93C5FD' : '#1D4ED8' },
+                    { color: isDark ? '#93C5FD' : modernBankingColors.primary },
                   ]}
                 >
                   {t('banking.simulatedAccount')}
@@ -619,7 +620,7 @@ export function LinkedBankAccountScreen() {
                 <AppText
                   style={[
                     styles.securityText,
-                    { color: isDark ? '#94A3B8' : '#475569' },
+                    { color: isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary },
                   ]}
                 >
                   {t('banking.simulationDisclaimer')}
@@ -640,7 +641,7 @@ export function LinkedBankAccountScreen() {
                 },
               ]}
             >
-              <CreditCard color="#FFFFFF" size={15} />
+              <CreditCard color={modernBankingColors.white} size={15} />
               <AppText style={styles.confirmButtonText}>
                 {linking ? t('banking.linking') : t('banking.linkBank')}
               </AppText>
@@ -661,7 +662,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
 
-  // Hero Banner (Khối card vàng hổ phách chuẩn LendMate)
+  // Hero Banner (Khối card vàng hổ phách chuẩn PERA)
   heroBanner: {
     borderRadius: 12,
     borderWidth: 1,
@@ -681,7 +682,7 @@ const styles = StyleSheet.create({
   },
   bankLogoWrap: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 7,
     borderWidth: 1,
     height: 28,
@@ -748,7 +749,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   coreTagText: {
-    color: '#10B981',
+    color: modernBankingColors.success,
     fontSize: 11.5,
     fontWeight: '600',
   },
@@ -857,7 +858,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   confirmButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14,
     fontWeight: '700',
   },

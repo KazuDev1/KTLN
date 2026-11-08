@@ -8,7 +8,6 @@ import en_table from "./messages/en/table.json";
 import en_users from "./messages/en/users.json";
 import en_validation from "./messages/en/validation.json";
 import en_settings from "./messages/en/settings.json";
-import en_audit_logs from "./messages/en/audit-logs.json";
 import en_loan_review from "./messages/en/loan-review.json";
 import en_customer_directory from "./messages/en/customer-directory.json";
 import en_staff from "./messages/en/staff.json";
@@ -26,7 +25,6 @@ import vi_table from "./messages/vi/table.json";
 import vi_users from "./messages/vi/users.json";
 import vi_validation from "./messages/vi/validation.json";
 import vi_settings from "./messages/vi/settings.json";
-import vi_audit_logs from "./messages/vi/audit-logs.json";
 import vi_loan_review from "./messages/vi/loan-review.json";
 import vi_customer_directory from "./messages/vi/customer-directory.json";
 import vi_staff from "./messages/vi/staff.json";
@@ -50,7 +48,6 @@ const messagesByLocale = {
     users: en_users,
     validation: en_validation,
     settings: en_settings,
-    "audit-logs": en_audit_logs,
     "loan-review": en_loan_review,
     "customer-directory": en_customer_directory,
     staff: en_staff,
@@ -70,7 +67,6 @@ const messagesByLocale = {
     users: vi_users,
     validation: vi_validation,
     settings: vi_settings,
-    "audit-logs": vi_audit_logs,
     "loan-review": vi_loan_review,
     "customer-directory": vi_customer_directory,
     staff: vi_staff,

@@ -138,13 +138,13 @@ export function RiskNotice() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 1 }, content: { alignSelf: 'center', gap: spacing.lg, maxWidth: 760, padding: spacing.lg, paddingBottom: spacing.xxxl, width: '100%' },
-  header: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between', minHeight: 52 }, headerLead: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.sm }, headerCopy: { flex: 1, gap: 2 }, back: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
-  sectionHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
-  card: { borderRadius: radii.lg, borderWidth: 1, gap: spacing.md, padding: spacing.md }, badge: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs },
+  scroll: { flexGrow: 1 }, content: { alignSelf: 'center', gap: spacing.componentGap, maxWidth: 760, paddingBottom: spacing.xxxl, paddingTop: spacing.screenHorizontal, width: '100%' },
+  header: { alignItems: 'center', flexDirection: 'row', gap: spacing.componentGap, justifyContent: 'space-between', minHeight: 48 }, headerLead: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.componentGap }, headerCopy: { flex: 1, gap: 2 }, back: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
+  sectionHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sectionGap },
+  card: { borderRadius: radii.md, borderWidth: 1, gap: spacing.componentGap, padding: spacing.cardPadding }, badge: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1, paddingHorizontal: spacing.xs, paddingVertical: spacing.xxs },
   progressTrack: { borderRadius: 99, height: 8, overflow: 'hidden', width: '100%' }, progressFill: { borderRadius: 99, height: '100%' },
   statCard: { flex: 1, minWidth: 145 }, statTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, iconWrap: { alignItems: 'center', borderRadius: radii.sm, height: 34, justifyContent: 'center', width: 34 },
-  listRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 54 }, rowIcon: { alignItems: 'center', borderRadius: radii.sm, height: 36, justifyContent: 'center', width: 36 }, rowCopy: { flex: 1, gap: 2 },
-  empty: { alignItems: 'center', padding: spacing.xl }, center: { textAlign: 'center' }, risk: { alignItems: 'flex-start', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, padding: spacing.md }, riskText: { flex: 1 },
+  listRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.componentGap, minHeight: 48 }, rowIcon: { alignItems: 'center', borderRadius: radii.sm, height: 36, justifyContent: 'center', width: 36 }, rowCopy: { flex: 1, gap: 2 },
+  empty: { alignItems: 'center', gap: spacing.componentGap, padding: spacing.cardPadding }, center: { textAlign: 'center' }, risk: { alignItems: 'flex-start', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.componentGap, padding: spacing.cardPadding }, riskText: { flex: 1 },
   skeletonLine: { borderRadius: 6, height: 14 },
 });

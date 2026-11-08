@@ -1,28 +1,25 @@
+import type { ComponentType, SVGProps } from "react";
 import {
-  FileSearch,
-  FileSignature,
-  Fingerprint,
-  Gauge,
-  HandCoins,
-  HardDrive,
-  History,
-  PiggyBank,
-  Settings,
-  ShieldCheck,
-  UserCog,
-  Users,
-  Boxes,
-  ReceiptText,
-  WalletCards,
-  ArrowLeftRight,
-  Handshake,
-} from "lucide-react";
+  ArrowsRightLeftIcon,
+  BanknotesIcon,
+  BuildingLibraryIcon,
+  ChartPieIcon,
+  ClockIcon,
+  Cog6ToothIcon,
+  DocumentCheckIcon,
+  DocumentTextIcon,
+  FingerPrintIcon,
+  ShieldCheckIcon,
+  UserGroupIcon,
+  UsersIcon,
+  WalletIcon,
+} from "@heroicons/react/24/solid";
 import type { Permission, UserRole } from "@/types/auth";
 
 export interface NavigationItem {
   children?: NavigationItem[];
   href: string;
-  icon: typeof Gauge;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
   permission?: Permission;
   roles?: UserRole[];
   titleKey: string;
@@ -35,7 +32,7 @@ export interface NavigationGroup {
 
 const item = (
   href: string,
-  icon: typeof Gauge,
+  icon: ComponentType<SVGProps<SVGSVGElement>>,
   titleKey: string,
   permission: Permission = "FINANCIAL_DATA_READ",
 ): NavigationItem => ({
@@ -47,87 +44,57 @@ const item = (
 export const navigationGroups: NavigationGroup[] = [
   {
     titleKey: "groups.overview",
-    items: [item("/dashboard", Gauge, "dashboard")],
+    items: [item("/dashboard", ChartPieIcon, "dashboard")],
   },
   {
     titleKey: "groups.users",
     items: [
-      item("/borrowers", Users, "borrowers", "USER_READ"),
-      item("/investors", PiggyBank, "investors", "USER_READ"),
+      item("/borrowers", UsersIcon, "borrowers", "USER_READ"),
+      item("/investors", BanknotesIcon, "investors", "USER_READ"),
     ],
   },
   {
     titleKey: "groups.lending",
     items: [
-      item("/loan-applications", FileSearch, "loanApplications"),
-      item("/contracts", FileSignature, "contracts"),
+      item("/loan-applications", DocumentTextIcon, "loanApplications"),
+      item("/contracts", DocumentCheckIcon, "contracts"),
     ],
   },
   {
     titleKey: "groups.investment",
     items: [
-      item("/investments", HandCoins, "investments"),
-      item("/investor-exits", ArrowLeftRight, "investorExits"),
-      item("/investor-settlements", Handshake, "investorSettlements"),
+      item("/investments", BanknotesIcon, "investments"),
+      item("/investor-exits", ArrowsRightLeftIcon, "investorExits"),
+      item("/investor-settlements", BuildingLibraryIcon, "investorSettlements"),
     ],
   },
   {
     titleKey: "groups.financial",
     items: [
-      item("/payments", History, "repayments"),
-      item("/fineract/savings-accounts", WalletCards, "savingsAccounts"),
+      item("/payments", ClockIcon, "repayments"),
+      item("/fineract/savings-accounts", WalletIcon, "savingsAccounts"),
     ],
   },
   {
     titleKey: "groups.verification",
-    items: [item("/ekyc-reviews", Fingerprint, "ekycReviews", "USER_READ")],
-  },
-  {
-    titleKey: "groups.support",
-    items: [
-      item("/support", Handshake, "support", "SUPPORT_MANAGE"),
-      item("/notifications", ReceiptText, "notifications"),
-    ],
-  },
-  {
-    titleKey: "groups.reports",
-    items: [item("/reports", ReceiptText, "reports")],
-  },
-  {
-    titleKey: "groups.monitoring",
-    items: [
-      item("/jobs", Gauge, "jobs", "SYSTEM_CONFIG_MANAGE"),
-      item("/sync-drift", History, "syncDrift", "SYSTEM_CONFIG_MANAGE"),
-      item("/blockchain", Boxes, "blockchain"),
-      item("/audit-logs", History, "auditLogs", "SYSTEM_CONFIG_MANAGE"),
-    ],
-  },
-  {
-    titleKey: "groups.fineract",
-    items: [
-      item("/fineract/users", Users, "fineractUsers"),
-      item("/fineract/loan-products", Boxes, "loanProducts"),
-      item("/fineract/savings-products", PiggyBank, "savingsProducts"),
-      item("/fineract/charges", ReceiptText, "charges"),
-    ],
+    items: [item("/ekyc-reviews", FingerPrintIcon, "ekycReviews", "USER_READ")],
   },
   {
     titleKey: "groups.configuration",
     items: [
-      item("/documents", FileSearch, "documents", "SYSTEM_CONFIG_MANAGE"),
-      item("/policy-history", History, "policyHistory", "SYSTEM_CONFIG_MANAGE"),
-      item("/settings", Settings, "settings", "SYSTEM_CONFIG_MANAGE"),
-      item("/storage", HardDrive, "storage", "SYSTEM_CONFIG_MANAGE"),
+      item("/policy-history", ClockIcon, "policyHistory", "SYSTEM_CONFIG_MANAGE"),
+      item("/settings", Cog6ToothIcon, "settings", "SYSTEM_CONFIG_MANAGE"),
+      item("/storage", BuildingLibraryIcon, "storage", "SYSTEM_CONFIG_MANAGE"),
     ],
   },
   {
     titleKey: "groups.staff",
     items: [
       {
-        ...item("/users", ShieldCheck, "staffAccounts", "USER_READ"),
+        ...item("/users", ShieldCheckIcon, "staffAccounts", "USER_READ"),
         roles: ["ADMIN"],
       },
-      { ...item("/roles", UserCog, "roles", "USER_MANAGE"), roles: ["ADMIN"] },
+      { ...item("/roles", UserGroupIcon, "roles", "USER_MANAGE"), roles: ["ADMIN"] },
     ],
   },
 ];

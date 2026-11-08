@@ -1,7 +1,8 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
-  container: { backgroundColor: '#FFFFFF', flex: 1 },
+  container: { backgroundColor: modernBankingColors.surface, flex: 1 },
   navigationBar: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -20,9 +21,9 @@ export const styles = StyleSheet.create({
     marginBottom: 16,
     padding: 13,
   },
-  noticeText: { color: '#425066', flex: 1, fontSize: 11, lineHeight: 17 },
+  noticeText: { color: '#425066', flex: 1, fontSize: 13, lineHeight: 19 },
   card: {
-    borderColor: '#E2E8F0',
+    borderColor: modernBankingColors.border,
     borderRadius: 11,
     borderWidth: 1,
     marginBottom: 16,
@@ -46,13 +47,13 @@ export const styles = StyleSheet.create({
     minHeight: 38,
     paddingVertical: 10,
   },
-  summaryLabel: { color: '#718096', fontSize: 11 },
-  summaryValue: { color: '#223049', flex: 1, fontSize: 11, fontWeight: '700', textAlign: 'right' },
+  summaryLabel: { color: '#718096', fontSize: 13 },
+  summaryValue: { color: '#223049', flex: 1, fontSize: 13, fontWeight: '700', textAlign: 'right' },
 
   // Mandate Agreement Section
   mandateCard: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#CBD5E1',
+    backgroundColor: modernBankingColors.surfaceSecondary,
+    borderColor: modernBankingColors.border,
     borderRadius: 12,
     borderWidth: 1,
     marginBottom: 16,
@@ -78,14 +79,14 @@ export const styles = StyleSheet.create({
     width: 32,
   },
   mandateTitle: {
-    color: '#0F172A',
-    fontSize: 13.5,
+    color: modernBankingColors.textPrimary,
+    fontSize: 14,
     fontWeight: '700',
   },
   mandateDescription: {
-    color: '#475569',
-    fontSize: 11.5,
-    lineHeight: 18,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
     marginBottom: 10,
   },
   viewDocumentButton: {
@@ -97,7 +98,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   viewDocumentText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
@@ -108,7 +109,7 @@ export const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: modernBankingColors.border,
   },
   checkbox: {
     alignItems: 'center',
@@ -119,10 +120,10 @@ export const styles = StyleSheet.create({
     width: 20,
   },
   agreementLabel: {
-    color: '#334155',
+    color: modernBankingColors.textPrimary,
     flex: 1,
-    fontSize: 11.5,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
   },
   agreementHighlight: {
     fontWeight: '700',
@@ -130,10 +131,10 @@ export const styles = StyleSheet.create({
 
   notesCard: { backgroundColor: '#F7F7F8', borderRadius: 11, marginBottom: 20, padding: 14 },
   notesTitleRow: { alignItems: 'center', flexDirection: 'row', gap: 8, marginBottom: 8 },
-  notesTitle: { color: '#334155', fontSize: 13, fontWeight: '700' },
+  notesTitle: { color: modernBankingColors.textPrimary, fontSize: 14, fontWeight: '700' },
   noteRow: { alignItems: 'flex-start', flexDirection: 'row', marginTop: 8 },
   bullet: { borderRadius: 2, height: 4, marginRight: 9, marginTop: 6, width: 4 },
-  noteText: { color: '#64748B', flex: 1, fontSize: 10.5, lineHeight: 16 },
+  noteText: { color: modernBankingColors.textSecondary, flex: 1, fontSize: 13, lineHeight: 19 },
 
   activateButton: {
     alignItems: 'center',
@@ -146,17 +147,17 @@ export const styles = StyleSheet.create({
   activateButtonDisabled: {
     opacity: 0.5,
   },
-  activateButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  activateButtonText: { color: modernBankingColors.white, fontSize: 14, fontWeight: '700' },
   cancelButton: {
     alignItems: 'center',
-    borderColor: '#CBD5E1',
+    borderColor: modernBankingColors.border,
     borderRadius: 24,
     borderWidth: 1,
     height: 46,
     justifyContent: 'center',
     marginTop: 10,
   },
-  cancelButtonText: { color: '#334155', fontSize: 14, fontWeight: '700' },
+  cancelButtonText: { color: modernBankingColors.textPrimary, fontSize: 14, fontWeight: '700' },
   pressed: { opacity: 0.7 },
 
   // Legal Document Modal
@@ -167,14 +168,14 @@ export const styles = StyleSheet.create({
     padding: 16,
   },
   docModalCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 18,
     maxHeight: '85%',
     overflow: 'hidden',
   },
   docModalHeader: {
     alignItems: 'center',
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: modernBankingColors.border,
     borderBottomWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -188,7 +189,7 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   docModalTitle: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 14.5,
     fontWeight: '800',
   },
@@ -203,45 +204,45 @@ export const styles = StyleSheet.create({
   },
   docHeaderBox: {
     alignItems: 'center',
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: modernBankingColors.border,
     borderBottomWidth: 1,
     marginBottom: 14,
     paddingBottom: 14,
   },
   docMainTitle: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 14,
     fontWeight: '800',
     textAlign: 'center',
   },
   docSubTitle: {
-    color: '#64748B',
-    fontSize: 11,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
     marginTop: 4,
     textAlign: 'center',
   },
   docSectionTitle: {
-    color: '#1E293B',
-    fontSize: 12.5,
+    color: modernBankingColors.textPrimary,
+    fontSize: 14,
     fontWeight: '700',
     marginBottom: 6,
     marginTop: 12,
   },
   docParagraph: {
-    color: '#475569',
-    fontSize: 11.5,
-    lineHeight: 18,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
     marginBottom: 6,
   },
   docBulletItem: {
-    color: '#475569',
-    fontSize: 11.5,
-    lineHeight: 18,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
     paddingLeft: 8,
     marginBottom: 4,
   },
   docModalFooter: {
-    borderTopColor: '#E2E8F0',
+    borderTopColor: modernBankingColors.border,
     borderTopWidth: 1,
     padding: 14,
   },
@@ -252,8 +253,8 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   docCloseButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
+    color: modernBankingColors.white,
+    fontSize: 14,
     fontWeight: '700',
   },
 
@@ -297,7 +298,7 @@ export const styles = StyleSheet.create({
     width: 32,
   },
   sheetSubtitle: {
-    fontSize: 12.5,
+    fontSize: 14,
     marginTop: 4,
     textAlign: 'center',
   },
@@ -350,7 +351,7 @@ export const styles = StyleSheet.create({
     top: 0,
   },
   pinGuideText: {
-    fontSize: 11.5,
+    fontSize: 13,
     marginTop: 12,
     textAlign: 'center',
   },
@@ -408,26 +409,26 @@ export const styles = StyleSheet.create({
     width: 36,
   },
   otpHeaderTitle: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 15.5,
     fontWeight: '800',
   },
   otpHeaderSub: {
     color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 11.5,
+    fontSize: 13,
     marginTop: 1,
   },
   otpTimerBadge: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 16,
     height: 32,
     justifyContent: 'center',
     width: 32,
   },
   otpTimerBadgeText: {
-    color: '#0F172A',
-    fontSize: 13.5,
+    color: modernBankingColors.textPrimary,
+    fontSize: 14,
     fontWeight: '800',
   },
   otpBody: {
@@ -444,11 +445,11 @@ export const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   autoFillText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
   },
   otpActionLabel: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     marginBottom: 14,
   },
@@ -493,12 +494,12 @@ export const styles = StyleSheet.create({
     height: '100%',
   },
   otpTimerText: {
-    fontSize: 11.5,
+    fontSize: 13,
     marginTop: 6,
   },
   otpErrorMessage: {
-    color: '#EF4444',
-    fontSize: 12,
+    color: modernBankingColors.error,
+    fontSize: 14,
     marginTop: 8,
     textAlign: 'center',
   },
@@ -527,7 +528,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   otpConfirmText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14,
     fontWeight: '800',
   },

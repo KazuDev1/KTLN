@@ -42,6 +42,7 @@
     "FUNDING": "Đang gọi vốn",
     "FUNDED": "Đã đủ vốn / Chờ giải ngân",
     "ACTIVE": "Đang vay",
+    "RESCHEDULED": "Đã cơ cấu lại",
     "OVERDUE": "Quá hạn",
     "DELINQUENT": "Quá hạn cần theo dõi",
     "SERIOUS_DELINQUENT": "Quá hạn nghiêm trọng",

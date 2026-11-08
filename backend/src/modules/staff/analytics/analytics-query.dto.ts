@@ -2,17 +2,6 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 import { BadRequestException } from '@nestjs/common';
 
-export const REPORT_KINDS = [
-  'loans',
-  'funding',
-  'repayments',
-  'investments',
-  'revenue',
-  'operations',
-  'disbursements',
-  'payouts',
-] as const;
-export type ReportKind = (typeof REPORT_KINDS)[number];
 export const TIMEZONE = 'Asia/Ho_Chi_Minh';
 const DAY = 86_400_000;
 

@@ -80,14 +80,14 @@ export function LoanOperationsCard({
 
   return (
     <>
-      <Card className="border shadow-xs">
-        <CardHeader className="pb-3 border-b border-border/60">
-          <CardTitle className="text-sm font-semibold">Gọi vốn và hoàn tiền</CardTitle>
+      <Card className="border-border/80 shadow-xs">
+        <CardHeader className="border-b border-border/60 px-4 py-3">
+          <CardTitle className="text-base font-semibold">Gọi vốn và hoàn tiền</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 pt-4">
+        <CardContent className="space-y-4 p-4">
           {funding ? (
             <>
-              <dl className="grid gap-3 sm:grid-cols-3">
+              <dl className="grid gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
                 {(
                   [
                     ["Bắt đầu", formatDate(funding.startedAt)],
@@ -102,15 +102,15 @@ export function LoanOperationsCard({
                     ["Lý do hủy", funding.cancellationReason ?? "—"],
                   ] as const
                 ).map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className="text-sm font-medium text-foreground">{value ?? "—"}</dd>
+                  <div className="min-w-0" key={label}>
+                    <dt className="text-sm text-muted-foreground">{label}</dt>
+                    <dd className="mt-0.5 break-words text-base font-medium text-foreground">{value ?? "—"}</dd>
                   </div>
                 ))}
               </dl>
 
               {funding.refund ? (
-                <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-1 text-xs">
+                <div className="space-y-1.5 rounded-md border border-border bg-muted/20 p-3 text-sm">
                   <p className="font-semibold text-foreground">
                     Đợt hoàn tiền: {funding.refund.id} · {displayText(funding.refund.status)}
                   </p>
@@ -125,7 +125,7 @@ export function LoanOperationsCard({
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {funding.refundBatchId
                     ? `Refund batch ${funding.refundBatchId}: chưa có dữ liệu đối soát.`
                     : "Chưa có refund batch."}
@@ -134,17 +134,17 @@ export function LoanOperationsCard({
 
               <div className="flex flex-wrap gap-2 pt-1">
                 {hasPermission("FINANCIAL_ORCHESTRATION") && funding.canExtend ? (
-                  <Button disabled={busy} onClick={() => setAction("extend")} size="sm" variant="outline">
+                  <Button className="h-9 text-sm" disabled={busy} onClick={() => setAction("extend")} size="sm" variant="outline">
                     Gia hạn gọi vốn
                   </Button>
                 ) : null}
                 {hasPermission("FINANCIAL_ORCHESTRATION") && funding.canCancel ? (
-                  <Button disabled={busy} onClick={() => setAction("cancel")} size="sm" variant="destructive">
+                  <Button className="h-9 text-sm" disabled={busy} onClick={() => setAction("cancel")} size="sm" variant="destructive">
                     Hủy gọi vốn
                   </Button>
                 ) : null}
                 {hasPermission("FUNDING_REFUND_RETRY") && funding.refund?.canRetry ? (
-                  <Button disabled={busy} onClick={() => setAction("refund")} size="sm" variant="outline">
+                  <Button className="h-9 text-sm" disabled={busy} onClick={() => setAction("refund")} size="sm" variant="outline">
                     Thử lại hoàn tiền
                   </Button>
                 ) : null}
@@ -249,12 +249,12 @@ export function LoanOperationsCard({
         </CardContent>
       </Card>
 
-      <Card className="border shadow-xs">
-        <CardHeader className="pb-3 border-b border-border/60">
-          <CardTitle className="text-sm font-semibold">Tình trạng nghĩa vụ</CardTitle>
+      <Card className="border-border/80 shadow-xs">
+        <CardHeader className="border-b border-border/60 px-4 py-3">
+          <CardTitle className="text-base font-semibold">Tình trạng nghĩa vụ</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 pt-4 text-sm">
-          <p className="font-medium text-foreground">
+        <CardContent className="space-y-4 p-4">
+          <p className="text-base font-semibold text-foreground">
             {servicing.repaymentStatus === "DEFAULTED"
               ? "Nợ xấu / DEFAULTED"
               : servicing.repaymentStatus
@@ -265,26 +265,29 @@ export function LoanOperationsCard({
                     : "Đúng hạn"
                   : "Chưa đồng bộ tình trạng nghĩa vụ"}
           </p>
-          <div className="grid gap-2 sm:grid-cols-2 text-xs text-muted-foreground pt-1">
+          <dl className="grid gap-x-4 gap-y-4 border-t border-border/50 pt-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              Nhóm quá hạn: <span className="font-medium text-foreground">{servicing.overdueTier ?? "—"}</span>
+              <dt className="text-sm text-muted-foreground">Nhóm quá hạn</dt>
+              <dd className="mt-0.5 text-base font-medium text-foreground">{servicing.overdueTier ?? "—"}</dd>
             </div>
             <div>
-              Ngày chuyển nợ xấu: <span className="font-medium text-foreground">{formatDate(servicing.defaultedAt)}</span>
+              <dt className="text-sm text-muted-foreground">Ngày chuyển nợ xấu</dt>
+              <dd className="mt-0.5 text-base font-medium text-foreground">{formatDate(servicing.defaultedAt)}</dd>
             </div>
             <div>
-              Gốc quá hạn: <span className="font-medium text-foreground">{formatMoney(servicing.overduePrincipal)}</span>
+              <dt className="text-sm text-muted-foreground">Gốc quá hạn</dt>
+              <dd className="mt-0.5 text-base font-medium text-foreground">{formatMoney(servicing.overduePrincipal)}</dd>
             </div>
             <div>
-              Lãi đến hạn chưa thanh toán:{" "}
-              <span className="font-medium text-foreground">{formatMoney(servicing.unpaidDueInterest)}</span>
+              <dt className="text-sm text-muted-foreground">Lãi đến hạn chưa thanh toán</dt>
+              <dd className="mt-0.5 text-base font-medium text-foreground">{formatMoney(servicing.unpaidDueInterest)}</dd>
             </div>
             <div>
-              Phí phạt còn lại:{" "}
-              <span className="font-medium text-foreground">{formatMoney(servicing.penaltyOutstanding)}</span>
+              <dt className="text-sm text-muted-foreground">Phí phạt còn lại</dt>
+              <dd className="mt-0.5 text-base font-medium text-foreground">{formatMoney(servicing.penaltyOutstanding)}</dd>
             </div>
-          </div>
-          <p className="text-xs text-muted-foreground pt-2 border-t border-border/50">
+          </dl>
+          <p className="border-t border-border/50 pt-3 text-sm text-muted-foreground">
             Nguồn: {servicing.source}. Policy dừng lãi khi DEFAULTED:{" "}
             {servicing.stopNormalInterestAtDefault == null
               ? "—"

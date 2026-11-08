@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const productTabStyles = StyleSheet.create({
@@ -22,7 +23,7 @@ export const productTabStyles = StyleSheet.create({
   tabLabel: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
   },
   circularHalo: {
     position: 'absolute',
@@ -56,7 +57,7 @@ export const productTabStyles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#06B6D4',
+    backgroundColor: modernBankingColors.primaryLight,
     zIndex: -1,
   },
   centerIconCircle: {
@@ -65,8 +66,8 @@ export const productTabStyles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 3,
     borderColor: '#FFFFFF',
-    backgroundColor: '#0284C7',
-    shadowColor: '#0284C7',
+    backgroundColor: modernBankingColors.primary,
+    shadowColor: modernBankingColors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.45,
     shadowRadius: 7,
@@ -74,8 +75,8 @@ export const productTabStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   centerIconCircleActive: {
-    borderColor: '#E0F2FE',
-    shadowColor: '#06B6D4',
+    borderColor: modernBankingColors.primaryLight,
+    shadowColor: modernBankingColors.primary,
     shadowOpacity: 0.65,
   },
   centerIconGradient: {
@@ -87,29 +88,29 @@ export const productTabStyles = StyleSheet.create({
   centerTabLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
     marginTop: 2,
   },
   centerTabLabelActive: {
-    color: '#0284C7',
+    color: modernBankingColors.primary,
     fontWeight: '800',
   },
 
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: modernBankingColors.surfaceSecondary,
   },
   filterSection: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: modernBankingColors.borderSubtle,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 10,
     paddingHorizontal: 12,
     height: 40,
@@ -120,7 +121,7 @@ export const productTabStyles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     paddingVertical: 0,
   },
   clearBtn: {
@@ -137,7 +138,7 @@ export const productTabStyles = StyleSheet.create({
   },
   countText: {
     fontSize: 12,
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
   },
   countNumber: {
     fontWeight: '700',
@@ -145,13 +146,13 @@ export const productTabStyles = StyleSheet.create({
   },
 
   fundCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 14,
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
+    borderColor: modernBankingColors.border,
+    shadowColor: modernBankingColors.textPrimary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 6,
@@ -179,7 +180,7 @@ export const productTabStyles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   marketBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -187,10 +188,10 @@ export const productTabStyles = StyleSheet.create({
   marketBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
   },
   investedBadge: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: modernBankingColors.primaryLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -198,7 +199,7 @@ export const productTabStyles = StyleSheet.create({
   investedBadgeText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#2563EB',
+    color: modernBankingColors.primary,
   },
   trendRight: {
     flexDirection: 'row',
@@ -220,7 +221,7 @@ export const productTabStyles = StyleSheet.create({
   fundFullName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1E293B',
+    color: modernBankingColors.textPrimary,
     marginBottom: 12,
     lineHeight: 20,
   },
@@ -228,7 +229,7 @@ export const productTabStyles = StyleSheet.create({
   priceTrioRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 8,
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -240,7 +241,7 @@ export const productTabStyles = StyleSheet.create({
   },
   priceTrioLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
     marginBottom: 2,
   },
   priceTrioVal: {
@@ -250,7 +251,7 @@ export const productTabStyles = StyleSheet.create({
   priceTrioDivider: {
     width: 1,
     height: 18,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: modernBankingColors.disabled,
   },
 
   metricsRow: {
@@ -261,13 +262,13 @@ export const productTabStyles = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 11,
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
     marginBottom: 2,
   },
   metricValue: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: modernBankingColors.textPrimary,
   },
   metricValueHighlight: {
     fontSize: 15,
@@ -280,7 +281,7 @@ export const productTabStyles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: modernBankingColors.borderSubtle,
     paddingTop: 12,
   },
   detailButton: {
@@ -290,7 +291,7 @@ export const productTabStyles = StyleSheet.create({
     justifyContent: 'center',
     height: 38,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     gap: 4,
   },
   detailButtonText: {
@@ -313,7 +314,7 @@ export const productTabStyles = StyleSheet.create({
   buyButtonText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
   },
 
   emptyContainer: {
@@ -325,20 +326,20 @@ export const productTabStyles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#334155',
+    color: modernBankingColors.textPrimary,
     marginTop: 12,
     marginBottom: 6,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
 });
 
 export const productGradients = {
-  heroTabSelected: ['#06B6D4', '#0284C7', '#006D77'] as const,
-  heroTabUnselected: ['#00B4D8', '#007A85', '#004D55'] as const,
-  buyButton: ['#006d77', '#004e55'] as const,
+  heroTabSelected: [modernBankingColors.primary, modernBankingColors.primary, modernBankingColors.primary] as const,
+  heroTabUnselected: [modernBankingColors.textSecondary, modernBankingColors.textSecondary, modernBankingColors.textSecondary] as const,
+  buyButton: [modernBankingColors.primary, modernBankingColors.primary] as const,
 };

@@ -30,11 +30,15 @@ async function main() {
     ['loans', 'analytics_funding_deadline', { status: 1, fundingExpiresAt: 1 }],
     ['loans', 'analytics_overdue_risk', { status: 1, overdueDays: 1 }],
     [
-      'job_execution_history',
-      'analytics_job_recent',
-      { name: 1, startedAt: -1 },
+      'loans',
+      'analytics_servicing_snapshot',
+      {
+        status: 1,
+        servicingScheduleAvailable: 1,
+        servicingScheduleSyncedAt: 1,
+        nextInstallmentDueAt: 1,
+      },
     ],
-    ['job_execution_history', 'analytics_all_job_recent', { startedAt: -1 }],
   ];
   try {
     for (const [collection, name, keys] of specs) {

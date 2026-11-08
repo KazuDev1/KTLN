@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { modernBankingColors } from '@/theme/tokens';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -32,7 +32,7 @@ export function RegistrationTypeScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <View style={[styles.headerContainer, { height: headerHeight }]}>
         <ImageBackground
@@ -40,24 +40,21 @@ export function RegistrationTypeScreen() {
           source={require('@/assets/backgrounds/auth-bg.jpg')}
           style={StyleSheet.absoluteFill}
         >
-          <LinearGradient
-            colors={['rgba(15, 23, 42, 0.4)', 'rgba(15, 23, 42, 0.72)']}
-            style={StyleSheet.absoluteFill}
-          />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: modernBankingColors.surface }]} />
 
           <Pressable
             accessibilityLabel="Quay lại đăng nhập"
             accessibilityRole="button"
             onPress={() => router.replace('/login')}
-            style={[styles.backButton, { top: insets.top + 10 }]}
+            style={[styles.backButton, { backgroundColor: modernBankingColors.primaryLight, top: insets.top + 10 }]}
           >
-            <ArrowLeft color="#FFFFFF" size={19} strokeWidth={2.5} />
+            <ArrowLeft color={modernBankingColors.primary} size={19} strokeWidth={2.5} />
           </Pressable>
 
           <View style={[styles.logoSafeArea, { height: cardTopOffset, paddingTop: insets.top + 12 }]}>
             <View style={styles.logoWrapper}>
               <View style={styles.brandTitleRow}>
-                <AppText style={[styles.logoLend, { color: theme.primary }]}>LEND</AppText>
+                <AppText style={[styles.logoLend, { color: theme.primary }]}>PERA</AppText>
                 <AppText style={styles.logoMate}>Mate</AppText>
               </View>
               <View style={styles.dotsRow}>
@@ -101,15 +98,15 @@ export function RegistrationTypeScreen() {
                 style={styles.cardPressable}
               >
                 <View style={[styles.roleCard, styles.borrowerCard]}>
-                  <View style={[styles.iconContainer, { backgroundColor: '#FEF3C7' }]}>
-                    <HandCoins color="#D97706" size={22} strokeWidth={2.2} />
+                  <View style={[styles.iconContainer, { backgroundColor: modernBankingColors.warningBackground }]}>
+                    <HandCoins color={modernBankingColors.warning} size={22} strokeWidth={2.2} />
                   </View>
 
                   <View style={styles.headerInfo}>
                     <View style={styles.roleTitleRow}>
                       <AppText style={styles.roleTitle}>Tôi muốn vay</AppText>
-                      <View style={[styles.roleBadge, { backgroundColor: '#FEF3C7' }]}>
-                        <AppText style={[styles.roleBadgeText, { color: '#B45309' }]}>
+                      <View style={[styles.roleBadge, { backgroundColor: modernBankingColors.warningBackground }]}>
+                        <AppText style={[styles.roleBadgeText, { color: modernBankingColors.warning }]}>
                           Người vay
                         </AppText>
                       </View>
@@ -119,7 +116,7 @@ export function RegistrationTypeScreen() {
                     </AppText>
                   </View>
 
-                  <ChevronRight color="#CBD5E1" size={18} strokeWidth={2.2} />
+                  <ChevronRight color={modernBankingColors.textMuted} size={18} strokeWidth={2.2} />
                 </View>
               </AnimatedPressable>
 
@@ -130,15 +127,15 @@ export function RegistrationTypeScreen() {
                 style={styles.cardPressable}
               >
                 <View style={[styles.roleCard, styles.investorCard]}>
-                  <View style={[styles.iconContainer, { backgroundColor: '#D1FAE5' }]}>
-                    <TrendingUp color="#059669" size={22} strokeWidth={2.2} />
+                  <View style={[styles.iconContainer, { backgroundColor: modernBankingColors.successBackground }]}>
+                    <TrendingUp color={modernBankingColors.success} size={22} strokeWidth={2.2} />
                   </View>
 
                   <View style={styles.headerInfo}>
                     <View style={styles.roleTitleRow}>
                       <AppText style={styles.roleTitle}>Tôi muốn đầu tư</AppText>
-                      <View style={[styles.roleBadge, { backgroundColor: '#D1FAE5' }]}>
-                        <AppText style={[styles.roleBadgeText, { color: '#047857' }]}>
+                      <View style={[styles.roleBadge, { backgroundColor: modernBankingColors.successBackground }]}>
+                        <AppText style={[styles.roleBadgeText, { color: modernBankingColors.success }]}>
                           Nhà đầu tư
                         </AppText>
                       </View>
@@ -148,7 +145,7 @@ export function RegistrationTypeScreen() {
                     </AppText>
                   </View>
 
-                  <ChevronRight color="#CBD5E1" size={18} strokeWidth={2.2} />
+                  <ChevronRight color={modernBankingColors.textMuted} size={18} strokeWidth={2.2} />
                 </View>
               </AnimatedPressable>
             </View>
@@ -187,7 +184,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerContainer: {
-    backgroundColor: '#0F172A',
+    backgroundColor: modernBankingColors.surface,
     left: 0,
     overflow: 'hidden',
     position: 'absolute',
@@ -225,7 +222,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   logoMate: {
-    color: '#FFFFFF',
+    color: modernBankingColors.textPrimary,
     fontSize: 28,
     fontWeight: '700',
     letterSpacing: -0.5,
@@ -242,8 +239,8 @@ const styles = StyleSheet.create({
     width: 3,
   },
   sloganText: {
-    color: '#FFFFFF',
-    fontSize: 8.5,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 1.1,
     marginTop: 3,
@@ -258,7 +255,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     flex: 1,
     overflow: 'hidden',
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingTop: 18,
     width: '100%',
     ...(Platform.OS === 'ios'
@@ -279,15 +276,15 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   title: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 21,
     fontWeight: '700',
     lineHeight: 25,
   },
   subtitle: {
-    color: '#64748B',
-    fontSize: 12.5,
-    lineHeight: 17,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
+    lineHeight: 19,
     marginTop: 3,
   },
   optionsList: {
@@ -299,7 +296,7 @@ const styles = StyleSheet.create({
   },
   roleCard: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 14,
     borderWidth: 1.2,
     flexDirection: 'row',
@@ -310,7 +307,7 @@ const styles = StyleSheet.create({
     width: '100%',
     ...(Platform.OS === 'ios'
       ? {
-          shadowColor: '#0F172A',
+          shadowColor: modernBankingColors.textPrimary,
           shadowOffset: { height: 1, width: 0 },
           shadowOpacity: 0.05,
           shadowRadius: 6,
@@ -320,10 +317,10 @@ const styles = StyleSheet.create({
         }),
   },
   borrowerCard: {
-    borderColor: '#FDE68A',
+    borderColor: modernBankingColors.border,
   },
   investorCard: {
-    borderColor: '#A7F3D0',
+    borderColor: modernBankingColors.border,
   },
   iconContainer: {
     alignItems: 'center',
@@ -342,7 +339,7 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   roleTitle: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -352,13 +349,13 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
   },
   roleBadgeText: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '700',
   },
   roleSubtitle: {
-    color: '#64748B',
-    fontSize: 12,
-    lineHeight: 16,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
+    lineHeight: 19,
   },
   loginRow: {
     alignItems: 'center',
@@ -368,14 +365,14 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   loginPrompt: {
-    color: '#64748B',
-    fontSize: 13,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
   },
   linkButton: {
     justifyContent: 'center',
   },
   loginLink: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   appFooter: {
@@ -386,20 +383,20 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   versionText: {
-    color: '#94A3B8',
-    fontSize: 11,
+    color: modernBankingColors.textMuted,
+    fontSize: 13,
     fontWeight: '500',
     letterSpacing: 0.3,
   },
   creditsText: {
-    color: '#94A3B8',
-    fontSize: 11,
+    color: modernBankingColors.textMuted,
+    fontSize: 13,
     fontWeight: '400',
     marginTop: 2,
     textAlign: 'center',
   },
   creditsBrand: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
   },
 });

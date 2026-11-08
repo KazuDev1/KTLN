@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -68,31 +69,31 @@ function getStatusConfig(status?: ApiOfficialRepaymentInstallment['status'], isD
     case 'PAID':
       return {
         label: 'Đã thanh toán',
-        color: '#10B981',
-        bg: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-        border: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+        color: modernBankingColors.success,
+        bg: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground,
+        border: isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border,
       };
     case 'OVERDUE':
       return {
         label: 'Quá hạn',
-        color: '#EF4444',
-        bg: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
-        border: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECACA',
+        color: modernBankingColors.error,
+        bg: isDark ? 'rgba(239, 68, 68, 0.12)' : modernBankingColors.errorBackground,
+        border: isDark ? 'rgba(239, 68, 68, 0.3)' : modernBankingColors.border,
       };
     case 'DUE':
       return {
         label: 'Đến hạn',
-        color: '#F59E0B',
-        bg: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
-        border: isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+        color: modernBankingColors.warning,
+        bg: isDark ? 'rgba(245, 158, 11, 0.12)' : modernBankingColors.warningBackground,
+        border: isDark ? 'rgba(245, 158, 11, 0.3)' : modernBankingColors.border,
       };
     case 'PENDING':
     default:
       return {
         label: 'Trong hạn',
-        color: isDark ? '#94A3B8' : '#64748B',
-        bg: isDark ? 'rgba(148, 163, 184, 0.1)' : '#F1F5F9',
-        border: isDark ? 'rgba(148, 163, 184, 0.25)' : '#E2E8F0',
+        color: isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary,
+        bg: isDark ? 'rgba(148, 163, 184, 0.1)' : modernBankingColors.surfaceSecondary,
+        border: isDark ? 'rgba(148, 163, 184, 0.25)' : modernBankingColors.border,
       };
   }
 }
@@ -417,7 +418,7 @@ export function MakePaymentScreen() {
             onPress={() => void fetchData()}
             style={[styles.retryBtn, { backgroundColor: theme.primary }]}
           >
-            <RefreshCw color="#FFFFFF" size={13} />
+            <RefreshCw color={modernBankingColors.white} size={13} />
             <AppText style={styles.retryBtnText}>Thử lại</AppText>
           </TouchableOpacity>
         </View>
@@ -440,12 +441,12 @@ export function MakePaymentScreen() {
             style={[
               styles.completedCircle,
               {
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-                borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground,
+                borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border,
               },
             ]}
           >
-            <CheckCircle2 color="#10B981" size={42} />
+            <CheckCircle2 color={modernBankingColors.success} size={42} />
           </View>
           <AppText style={{ fontSize: 15, fontWeight: '700', marginTop: 16 }}>
             Khoản vay đã hoàn tất
@@ -482,7 +483,7 @@ export function MakePaymentScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Header chuẩn LENDMATE */}
+      {/* Header chuẩn PERA */}
       <GradientHeader
         rightIcon={X}
         onRightPress={handleBack}
@@ -548,7 +549,7 @@ export function MakePaymentScreen() {
                 {formatVnd(installment.remainingTotal, locale)}
               </AppText>
               <View style={styles.coreTagRow}>
-                <ShieldCheck color="#10B981" size={11} />
+                <ShieldCheck color={modernBankingColors.success} size={11} />
                 <AppText style={styles.coreTagText}>
                   Xác lập từ hệ thống Core Banking Fineract
                 </AppText>
@@ -580,7 +581,7 @@ export function MakePaymentScreen() {
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
                   LÃI KỲ NÀY
                 </AppText>
-                <AppText style={[styles.metricVal, { color: '#10B981' }]}>
+                <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
                   {formatVnd(interestAmount, locale)}
                 </AppText>
               </View>
@@ -594,7 +595,7 @@ export function MakePaymentScreen() {
                 <AppText
                   style={[
                     styles.metricVal,
-                    { color: feePenaltyAmount > 0 ? '#EF4444' : theme.foreground },
+                    { color: feePenaltyAmount > 0 ? modernBankingColors.error : theme.foreground },
                   ]}
                 >
                   {formatVnd(feePenaltyAmount, locale)}
@@ -605,10 +606,10 @@ export function MakePaymentScreen() {
 
           {/* Cảnh báo quá hạn (nếu có) */}
           {(overdueDays > 0 || remainingOverdueCharges > 0) ? (
-            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: '#FECACA', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#FEF2F2' }}>
+            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: modernBankingColors.border, backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : modernBankingColors.errorBackground }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <AlertCircle color="#DC2626" size={14} />
-                <AppText style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
+                <AlertCircle color={modernBankingColors.error} size={14} />
+                <AppText style={{ color: modernBankingColors.error, fontSize: 12, fontWeight: '700' }}>
                   {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có lãi và nghĩa vụ quá hạn'}
                 </AppText>
               </View>
@@ -642,7 +643,7 @@ export function MakePaymentScreen() {
                     },
                   ]}
                 >
-                  <CalendarClock color={isDark ? '#60A5FA' : '#2563EB'} size={15} />
+                  <CalendarClock color={isDark ? '#60A5FA' : modernBankingColors.primary} size={15} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -718,7 +719,7 @@ export function MakePaymentScreen() {
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                   Tiền lãi kỳ này:
                 </AppText>
-                <AppText style={[styles.detailVal, { color: '#10B981', fontWeight: '600' }]}>
+                <AppText style={[styles.detailVal, { color: modernBankingColors.success, fontWeight: '600' }]}>
                   {formatVnd(interestAmount, locale)}
                 </AppText>
               </View>
@@ -734,7 +735,7 @@ export function MakePaymentScreen() {
                     <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                       Phí và khoản quá hạn phát sinh:
                     </AppText>
-                    <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '600' }]}>
+                    <AppText style={[styles.detailVal, { color: modernBankingColors.error, fontWeight: '600' }]}>
                       {formatVnd(feePenaltyAmount, locale)}
                     </AppText>
                   </View>
@@ -759,8 +760,8 @@ export function MakePaymentScreen() {
               style={[
                 styles.aiNoteBox,
                 {
-                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFBEB',
-                  borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : '#FDE68A',
+                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : modernBankingColors.warningBackground,
+                  borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : modernBankingColors.border,
                 },
               ]}
             >
@@ -777,7 +778,7 @@ export function MakePaymentScreen() {
                 <AppText
                   style={[
                     styles.aiNoteText,
-                    { color: isDark ? '#E2E8F0' : '#78350F' },
+                    { color: isDark ? '#E2E8F0' : modernBankingColors.warning },
                   ]}
                 >
                   Bảo mật 2 lớp qua mã PIN giao dịch & Smart OTP Core Banking Fineract. Tiền thanh toán sẽ được trừ trực tiếp từ ví và ghi nhận tức thì trên lịch trả nợ.
@@ -809,7 +810,7 @@ export function MakePaymentScreen() {
           <AppText
             style={[
               styles.bottomInfoAmount,
-              { color: installment.status === 'OVERDUE' ? '#EF4444' : theme.primary },
+              { color: installment.status === 'OVERDUE' ? modernBankingColors.error : theme.primary },
             ]}
           >
             {formatVnd(installment.remainingTotal, locale)}
@@ -823,12 +824,12 @@ export function MakePaymentScreen() {
           style={[
             styles.primaryActionBtn,
             {
-              backgroundColor: installment.status === 'OVERDUE' ? '#EF4444' : theme.primary,
+              backgroundColor: installment.status === 'OVERDUE' ? modernBankingColors.error : theme.primary,
               opacity: submitting ? 0.6 : 1,
             },
           ]}
         >
-          <CheckCircle2 color="#FFFFFF" size={15} />
+          <CheckCircle2 color={modernBankingColors.white} size={15} />
           <AppText style={styles.primaryActionBtnText}>
             {submitting ? 'Đang xử lý...' : 'Xác nhận thanh toán'}
           </AppText>
@@ -856,14 +857,14 @@ export function MakePaymentScreen() {
             style={[
               styles.pinSheetCard,
               {
-                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
                 borderColor: dividerColor,
               },
             ]}
           >
             {/* Sheet Handle */}
             <View style={styles.sheetHandleWrap}>
-              <View style={[styles.sheetHandle, { backgroundColor: isDark ? '#475569' : '#CBD5E1' }]} />
+              <View style={[styles.sheetHandle, { backgroundColor: isDark ? '#475569' : modernBankingColors.disabled }]} />
             </View>
 
             <View style={styles.sheetTitleRow}>
@@ -884,7 +885,7 @@ export function MakePaymentScreen() {
               <View
                 style={[
                   styles.pinShieldIconBox,
-                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : '#F1F5F9' },
+                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : modernBankingColors.surfaceSecondary },
                 ]}
               >
                 <LockKeyhole color={theme.foreground} size={22} />
@@ -903,11 +904,11 @@ export function MakePaymentScreen() {
                       style={[
                         styles.pinBox,
                         {
-                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary,
                           borderColor: isFocused
                             ? theme.primary
                             : char
-                            ? '#10B981'
+                            ? modernBankingColors.success
                             : dividerColor,
                         },
                       ]}
@@ -973,13 +974,13 @@ export function MakePaymentScreen() {
             style={[
               styles.successCard,
               {
-                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
                 borderColor: dividerColor,
               },
             ]}
           >
             <View style={styles.successIconCircle}>
-              <CheckCircle2 color="#10B981" size={48} />
+              <CheckCircle2 color={modernBankingColors.success} size={48} />
             </View>
 
             <AppText style={[styles.successTitle, { color: theme.foreground }]}>
@@ -993,7 +994,7 @@ export function MakePaymentScreen() {
               style={[
                 styles.successSummaryBox,
                 {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary,
                   borderColor: dividerColor,
                 },
               ]}
@@ -1026,7 +1027,7 @@ export function MakePaymentScreen() {
                 <AppText style={[styles.summaryKey, { color: theme.mutedForeground }]}>
                   Trạng thái Core:
                 </AppText>
-                <AppText style={[styles.summaryVal, { color: '#10B981', fontWeight: '700' }]}>
+                <AppText style={[styles.summaryVal, { color: modernBankingColors.success, fontWeight: '700' }]}>
                   Đã quyết toán ✓
                 </AppText>
               </View>
@@ -1081,7 +1082,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   retryBtnText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1168,7 +1169,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   coreTagText: {
-    color: '#10B981',
+    color: modernBankingColors.success,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -1257,16 +1258,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     elevation: 6,
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
     left: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 8,
     position: 'absolute',
     right: 0,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
   },
   bottomInfoCol: {
     flex: 1,
@@ -1281,23 +1278,18 @@ const styles = StyleSheet.create({
   },
   primaryActionBtn: {
     alignItems: 'center',
-    borderRadius: 8,
-    elevation: 2,
+    borderRadius: 10,
     flexDirection: 'row',
     gap: 6,
-    height: 42,
+    height: 44,
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
+    paddingHorizontal: 12,
   },
   primaryActionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    color: modernBankingColors.white,
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
 
   // PIN Sheet Modal
@@ -1476,7 +1468,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   finishBtnText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 12.5,
     fontWeight: '700',
   },

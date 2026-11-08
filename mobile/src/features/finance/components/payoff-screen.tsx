@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -289,8 +290,8 @@ export function PayoffScreen() {
         <StatusBar style="light" />
         <GradientHeader rightIcon={X} onRightPress={handleBack} title="Tất toán khoản vay" subtitle="Không có khoản vay cần tất toán" />
         <View style={styles.center}>
-          <View style={[styles.emptyIconBox, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5' }]}>
-            <CheckCircle2 color="#10B981" size={36} />
+          <View style={[styles.emptyIconBox, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground }]}>
+            <CheckCircle2 color={modernBankingColors.success} size={36} />
           </View>
           <AppText style={[styles.errorTitle, { color: theme.foreground }]}>Không có khoản vay cần tất toán</AppText>
           <AppText color="mutedForeground" style={styles.errorText}>
@@ -320,7 +321,7 @@ export function PayoffScreen() {
             style={[styles.retryButton, { backgroundColor: theme.primary }]}
             onPress={() => void fetchQuote()}
           >
-            <RefreshCw color="#FFFFFF" size={15} />
+            <RefreshCw color={modernBankingColors.white} size={15} />
             <AppText style={styles.retryText}>Thử lại</AppText>
           </TouchableOpacity>
         </View>
@@ -390,7 +391,7 @@ export function PayoffScreen() {
             style={[
               styles.policyNoticeCard,
               {
-                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : '#EFF6FF',
+                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : modernBankingColors.primaryLight,
                 borderColor: isDark ? 'rgba(59, 130, 246, 0.22)' : '#BFDBFE',
               },
             ]}
@@ -401,13 +402,13 @@ export function PayoffScreen() {
                 { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : '#DBEAFE' },
               ]}
             >
-              <Info color={isDark ? '#60A5FA' : '#2563EB'} size={14} strokeWidth={2.4} />
+              <Info color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} strokeWidth={2.4} />
             </View>
             <View style={{ flex: 1 }}>
-              <AppText style={[styles.policyNoticeTitle, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>
+              <AppText style={[styles.policyNoticeTitle, { color: isDark ? '#93C5FD' : modernBankingColors.primary }]}>
                 Quy định phí tất toán trước hạn
               </AppText>
-              <AppText style={[styles.policyNoticeText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+              <AppText style={[styles.policyNoticeText, { color: isDark ? modernBankingColors.textMuted : modernBankingColors.textPrimary }]}>
                 Phí trả nợ trước hạn được áp dụng nhằm bù đắp một phần lợi ích của nhà đầu tư khi khoản vay kết thúc trước ngày đáo hạn.
               </AppText>
             </View>
@@ -448,23 +449,23 @@ export function PayoffScreen() {
                   styles.statusBadge,
                   {
                     backgroundColor: expired
-                      ? (isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2')
-                      : (isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5'),
+                      ? (isDark ? 'rgba(239, 68, 68, 0.12)' : modernBankingColors.errorBackground)
+                      : (isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground),
                     borderColor: expired
-                      ? (isDark ? 'rgba(239, 68, 68, 0.28)' : '#FECACA')
-                      : (isDark ? 'rgba(16, 185, 129, 0.28)' : '#A7F3D0'),
+                      ? (isDark ? 'rgba(239, 68, 68, 0.28)' : modernBankingColors.border)
+                      : (isDark ? 'rgba(16, 185, 129, 0.28)' : modernBankingColors.border),
                   },
                 ]}
               >
                 {expired ? (
-                  <AlertCircle color="#EF4444" size={11} strokeWidth={2.4} />
+                  <AlertCircle color={modernBankingColors.error} size={11} strokeWidth={2.4} />
                 ) : (
-                  <CheckCircle2 color="#10B981" size={11} strokeWidth={2.4} />
+                  <CheckCircle2 color={modernBankingColors.success} size={11} strokeWidth={2.4} />
                 )}
                 <AppText
                   style={[
                     styles.statusBadgeText,
-                    { color: expired ? '#EF4444' : '#10B981' },
+                    { color: expired ? modernBankingColors.error : modernBankingColors.success },
                   ]}
                 >
                   {expired ? 'Hết hiệu lực' : 'Báo giá hợp lệ'}
@@ -507,7 +508,7 @@ export function PayoffScreen() {
 
               <View style={[styles.metricCol, { alignItems: 'center' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI CHƯA ĐẾN HẠN</AppText>
-                <AppText style={[styles.metricVal, { color: '#10B981' }]}>
+                <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
                   {formatVnd(quote.accruedNotDueInterest ?? quote.accruedInterest, locale)}
                 </AppText>
               </View>
@@ -519,7 +520,7 @@ export function PayoffScreen() {
                 <AppText
                   style={[
                     styles.metricVal,
-                    { color: quote.lateFees > 0 ? '#EF4444' : theme.foreground },
+                    { color: quote.lateFees > 0 ? modernBankingColors.error : theme.foreground },
                   ]}
                 >
                   {formatVnd(quote.lateFees, locale)}
@@ -607,7 +608,7 @@ export function PayoffScreen() {
             <View style={styles.detailList}>
               <View style={styles.detailRow}>
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Nguồn tiền thanh toán:</AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>Ví LendMate</AppText>
+                <AppText style={[styles.detailVal, { color: theme.foreground }]}>Ví PERA</AppText>
               </View>
 
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
@@ -625,12 +626,12 @@ export function PayoffScreen() {
               style={[
                 styles.aiNoteBox,
                 {
-                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFBEB',
-                  borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : '#FDE68A',
+                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : modernBankingColors.warningBackground,
+                  borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : modernBankingColors.border,
                 },
               ]}
             >
-              <AlertCircle color={isDark ? '#FBBF24' : '#D97706'} size={15} style={{ marginTop: 1 }} />
+              <AlertCircle color={isDark ? '#FBBF24' : modernBankingColors.warning} size={15} style={{ marginTop: 1 }} />
               <View style={{ flex: 1 }}>
                 <AppText
                   style={[
@@ -643,7 +644,7 @@ export function PayoffScreen() {
                 <AppText
                   style={[
                     styles.aiNoteText,
-                    { color: isDark ? '#E2E8F0' : '#78350F' },
+                    { color: isDark ? '#E2E8F0' : modernBankingColors.warning },
                   ]}
                 >
                   Sau khi tất toán thành công, hợp đồng vay sẽ được hoàn tất và đóng vĩnh viễn. Bạn không cần tiếp tục thanh toán các kỳ tiếp theo.
@@ -683,9 +684,9 @@ export function PayoffScreen() {
           ]}
         >
           {loading || submitting ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
+            <ActivityIndicator color={modernBankingColors.white} size="small" />
           ) : (
-            <CheckCircle2 color="#FFFFFF" size={16} />
+            <CheckCircle2 color={modernBankingColors.white} size={16} />
           )}
           <AppText style={styles.primaryActionBtnText}>
             {submitting ? 'Đang xử lý...' : 'Xác nhận tất toán'}
@@ -714,14 +715,14 @@ export function PayoffScreen() {
             style={[
               styles.pinSheetCard,
               {
-                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
                 borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
               },
             ]}
           >
             {/* Sheet Handle */}
             <View style={styles.sheetHandleWrap}>
-              <View style={[styles.sheetHandle, { backgroundColor: isDark ? '#475569' : '#CBD5E1' }]} />
+              <View style={[styles.sheetHandle, { backgroundColor: isDark ? '#475569' : modernBankingColors.disabled }]} />
             </View>
 
             <View style={styles.sheetTitleRow}>
@@ -742,7 +743,7 @@ export function PayoffScreen() {
               <View
                 style={[
                   styles.pinShieldIconBox,
-                  { backgroundColor: isDark ? 'rgba(217, 119, 6, 0.15)' : '#FEF3C7' },
+                  { backgroundColor: isDark ? 'rgba(217, 119, 6, 0.15)' : modernBankingColors.warningBackground },
                 ]}
               >
                 <LockKeyhole color={theme.primary} size={22} />
@@ -761,11 +762,11 @@ export function PayoffScreen() {
                       style={[
                         styles.pinBox,
                         {
-                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary,
                           borderColor: isFocused
                             ? theme.primary
                             : char
-                            ? '#10B981'
+                            ? modernBankingColors.success
                             : (message ? theme.destructive : (isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border)),
                         },
                       ]}
@@ -819,14 +820,14 @@ export function PayoffScreen() {
       {/* ==================== MODAL TẤT TOÁN THÀNH CÔNG ==================== */}
       <Modal visible={success} transparent animationType="fade" onRequestClose={() => {}}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.successCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border }]}>
-            <View style={styles.successIcon}><CheckCircle2 color="#10B981" size={34} /></View>
+          <View style={[styles.successCard, { backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface, borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border }]}>
+            <View style={styles.successIcon}><CheckCircle2 color={modernBankingColors.success} size={34} /></View>
             <AppText style={[styles.successTitle, { color: theme.foreground }]}>Tất toán thành công</AppText>
             <AppText color="mutedForeground" style={styles.successBody}>
               {allocationPending ? 'Khoản vay đã được thanh toán. Hệ thống đang hoàn tất đối soát và phân bổ cho nhà đầu tư.' : 'Khoản vay đã được thanh toán toàn bộ và hoàn tất thủ tục đóng hợp đồng.'}
             </AppText>
             <TouchableOpacity
-              style={[styles.primaryActionBtn, { backgroundColor: '#10B981', marginTop: 20, width: '100%' }]}
+              style={[styles.primaryActionBtn, { backgroundColor: modernBankingColors.success, marginTop: 20, width: '100%' }]}
               onPress={() => {
                 setSuccess(false);
                 if (effectiveLoanId) router.replace(`/loans/${effectiveLoanId}`);
@@ -854,9 +855,9 @@ const styles = StyleSheet.create({
   },
   sectionBlock: {
     width: '100%',
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 14,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 12,
     borderBottomWidth: 1,
   },
   center: {
@@ -899,7 +900,7 @@ const styles = StyleSheet.create({
     height: 42,
   },
   retryText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1099,7 +1100,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 10,
     borderTopWidth: 1,
   },
@@ -1112,9 +1113,9 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   primaryActionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
+    color: modernBankingColors.white,
+    fontSize: 14,
+    fontWeight: '600',
   },
 
   // Modal 1: 6-Box PIN Sheet Modal

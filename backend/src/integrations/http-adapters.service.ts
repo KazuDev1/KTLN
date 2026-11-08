@@ -934,28 +934,6 @@ export class FineractHttpClient implements FineractClientApi {
       : null;
   }
 
-  async listClients(): Promise<FineractClient[]> {
-    const response = await fetch(
-      `${this.baseUrl()}/clients?limit=2000&tenantIdentifier=${encodeURIComponent(this.tenant())}`,
-      { headers: await this.headers() },
-    );
-    if (!response.ok)
-      throw this.unavailable('Không thể truy vấn Fineract clients');
-    const data =
-      (await response.json()) as FineractListResponse<FineractClientSummary>;
-    return (data.pageItems ?? []).map((client) => ({
-      accountNo: client.accountNo,
-      activatedAt: client.activationDate
-        ? new Date(client.activationDate)
-        : null,
-      externalId: client.externalId,
-      id: String(client.id),
-      officeId: client.officeId ?? null,
-      phoneNumber: client.mobileNo,
-      status: client.status?.value ?? (client.active ? 'ACTIVE' : 'PENDING'),
-    }));
-  }
-
   async verifySavingsAccountOwnership(
     clientId: string,
     accountId: string,

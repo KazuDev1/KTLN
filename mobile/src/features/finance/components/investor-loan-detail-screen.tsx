@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import {
   Landmark,
   ShieldCheck,
@@ -70,12 +71,12 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
             style={[
               styles.verifiedBadge,
               {
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-                borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : '#A7F3D0',
+                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground,
+                borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : modernBankingColors.border,
               },
             ]}
           >
-            <ShieldCheck color="#10B981" size={10} strokeWidth={2.4} />
+            <ShieldCheck color={modernBankingColors.success} size={10} strokeWidth={2.4} />
             <AppText style={styles.verifiedText}>Mã {loanCode}</AppText>
           </View>
         </View>
@@ -92,7 +93,7 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
         <View style={[styles.metricsStrip, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
           <View style={styles.metricCol}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
-            <AppText style={[styles.metricVal, { color: '#10B981' }]}>
+            <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
               {Number(loan.annualInterestRate).toFixed(1)}%/năm
             </AppText>
           </View>
@@ -159,7 +160,7 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
             onPress={onInvest}
             style={[styles.primaryActionBtn, { backgroundColor: theme.primary, marginTop: 14 }]}
           >
-            <Zap color="#FFFFFF" fill="#FFFFFF" size={13} />
+            <Zap color={modernBankingColors.white} fill={modernBankingColors.white} size={13} />
             <AppText style={styles.primaryActionBtnText}>Đầu tư vào khoản vay</AppText>
           </TouchableOpacity>
         ) : null}
@@ -244,7 +245,7 @@ const styles = StyleSheet.create({
   },
   sectionBlock: {
     width: '100%',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 14,
     paddingBottom: 14,
     borderBottomWidth: 1,
@@ -293,7 +294,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   verifiedText: {
-    color: '#10B981',
+    color: modernBankingColors.success,
     fontSize: 9.5,
     fontWeight: '600',
   },
@@ -394,7 +395,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   primaryActionBtnText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 12.5,
     fontWeight: '700',
     letterSpacing: 0.2,

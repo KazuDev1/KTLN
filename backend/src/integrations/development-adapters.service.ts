@@ -346,10 +346,6 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(null);
   }
 
-  listClients(): Promise<FineractClient[]> {
-    return Promise.resolve([...this.clients.values()]);
-  }
-
   async verifySavingsAccountOwnership(
     clientId: string,
     accountId: string,

@@ -1,4 +1,4 @@
-export type DetailModal = "account" | "credit" | "ekyc" | "loans" | "investments" | null;
+export type DetailModal = "account" | "ekyc" | "loans" | "investments" | null;
 
 export const documentTypeLabels: Record<string, string> = {
   NATIONAL_ID: "Căn cước công dân (CCCD)",

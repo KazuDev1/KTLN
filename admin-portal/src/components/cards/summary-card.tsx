@@ -6,11 +6,13 @@ export function SummaryCard({
   children,
   label,
   className,
+  labelClassName,
   onClick,
 }: {
   children: ReactNode;
   label: string;
   className?: string;
+  labelClassName?: string;
   onClick?: () => void;
 }) {
   return (
@@ -30,7 +32,7 @@ export function SummaryCard({
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
     >
-      <p className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className={cn("text-[13px] font-semibold uppercase tracking-wider text-muted-foreground", labelClassName)}>
         {label}
       </p>
       <div className="mt-2.5 text-sm">{children}</div>

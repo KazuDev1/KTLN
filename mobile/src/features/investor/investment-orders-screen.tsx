@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Href, useRouter } from 'expo-router';
@@ -40,70 +41,70 @@ function statusDisplay(status: string, t: Translate) {
   switch (normalized) {
     case 'CONFIRMED':
       return {
-        color: '#3B82F6',
+        color: modernBankingColors.primary,
         label: t('ui.investor.confirmed') || 'Đã xác nhận',
-        bg: '#3B82F615',
-        border: '#3B82F635',
+        bg: modernBankingColors.primaryLight,
+        border: modernBankingColors.border,
       };
     case 'ACTIVE':
       return {
-        color: '#10B981',
+        color: modernBankingColors.success,
         label: t('ui.investor.earningInvestments') || 'Đang sinh lời',
-        bg: '#10B98115',
-        border: '#10B98135',
+        bg: modernBankingColors.successBackground,
+        border: modernBankingColors.border,
       };
     case 'COMMITTED':
     case 'PENDING':
     case 'FUNDING':
       return {
-        color: '#F59E0B',
+        color: modernBankingColors.warning,
         label: t('ui.investor.fundingInvestments') || 'Đang huy động',
-        bg: '#F59E0B15',
-        border: '#F59E0B35',
+        bg: modernBankingColors.warningBackground,
+        border: modernBankingColors.border,
       };
     case 'COMPLETED':
     case 'REPAID':
     case 'SETTLED':
       return {
-        color: '#10B981',
+        color: modernBankingColors.success,
         label: t('ui.investor.settledInvestments') || 'Đã tất toán',
-        bg: '#10B98115',
-        border: '#10B98135',
+        bg: modernBankingColors.successBackground,
+        border: modernBankingColors.border,
       };
     case 'REFUNDED':
       return {
-        color: '#6B7280',
+        color: modernBankingColors.textSecondary,
         label: t('ui.investor.refunded') || 'Đã hoàn tiền',
         bg: '#6B728015',
         border: '#6B728035',
       };
     case 'REFUND_PENDING':
       return {
-        color: '#F59E0B',
+        color: modernBankingColors.warning,
         label: t('ui.investor.refundPending'),
-        bg: '#F59E0B15',
-        border: '#F59E0B35',
+        bg: modernBankingColors.warningBackground,
+        border: modernBankingColors.border,
       };
     case 'REFUND_RECONCILIATION':
       return {
-        color: '#F59E0B',
+        color: modernBankingColors.warning,
         label: t('ui.investor.refundReconciliation'),
-        bg: '#F59E0B15',
-        border: '#F59E0B35',
+        bg: modernBankingColors.warningBackground,
+        border: modernBankingColors.border,
       };
     case 'FAILED':
       return {
-        color: '#EF4444',
+        color: modernBankingColors.error,
         label: t('ui.investor.failed') || 'Thất bại',
-        bg: '#EF444415',
-        border: '#EF444435',
+        bg: modernBankingColors.errorBackground,
+        border: modernBankingColors.border,
       };
     default:
       return {
-        color: '#3B82F6',
+        color: modernBankingColors.primary,
         label: status,
-        bg: '#3B82F615',
-        border: '#3B82F635',
+        bg: modernBankingColors.primaryLight,
+        border: modernBankingColors.border,
       };
   }
 }
@@ -161,7 +162,7 @@ export function InvestmentOrdersScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       {/* Header chuẩn Main Tab */}
       <GradientHeader
@@ -199,9 +200,9 @@ export function InvestmentOrdersScreen() {
                       {
                         backgroundColor:
                           tab.key === 'CONFIRMED'
-                            ? '#3B82F6'
+                            ? modernBankingColors.primary
                             : tab.key === 'ACTIVE'
-                              ? '#10B981'
+                              ? modernBankingColors.success
                               : '#6B7280',
                       },
                     ]}
@@ -212,7 +213,7 @@ export function InvestmentOrdersScreen() {
                   style={[
                     styles.filterTabPillText,
                     {
-                      color: isActive ? '#FFFFFF' : theme.foreground,
+                      color: isActive ? modernBankingColors.white : theme.foreground,
                       fontWeight: isActive ? '700' : '500',
                     },
                   ]}
@@ -222,7 +223,7 @@ export function InvestmentOrdersScreen() {
                     style={{
                       color: isActive ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
                       fontWeight: isActive ? '700' : '500',
-                      fontSize: 10.5,
+                      fontSize: 13,
                     }}
                   >
                     ({statusCounts[tab.key] ?? (tab.key === activeTab ? totalCount : '—')})
@@ -290,7 +291,7 @@ export function InvestmentOrdersScreen() {
                   onPress={() => router.push(`/investments/${investment.id}` as Href)}
                   style={[
                     styles.orderItem,
-                    { borderBottomColor: isDark ? '#374151' : '#E5E7EB' },
+                    { backgroundColor: theme.surface, borderColor: theme.border },
                   ]}
                 >
                   {/* Hàng trên: Tên khoản vay & Badge trạng thái */}
@@ -301,14 +302,14 @@ export function InvestmentOrdersScreen() {
                       </AppText>
                       <View style={styles.orderMetaRow}>
                         <View style={styles.codeBadge}>
-                          <Tag color={isDark ? '#9CA3AF' : '#6B7280'} size={9.5} />
+                          <Tag color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={9.5} />
                           <AppText style={[styles.codeText, { color: theme.mutedForeground }]}>
                             {orderCode}
                           </AppText>
                         </View>
-                        <AppText style={{ color: theme.mutedForeground, fontSize: 10 }}>·</AppText>
+                        <AppText style={{ color: theme.mutedForeground, fontSize: 13 }}>·</AppText>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                          <Clock3 color={isDark ? '#9CA3AF' : '#6B7280'} size={9.5} />
+                          <Clock3 color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={9.5} />
                           <AppText color="mutedForeground" style={styles.orderDateText}>
                             {orderDate(investment, locale, t)}
                           </AppText>
@@ -339,8 +340,8 @@ export function InvestmentOrdersScreen() {
                     style={[
                       styles.infoBox,
                       {
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F9FAFB',
-                        borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB',
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : modernBankingColors.surfaceSecondary,
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.border,
                       },
                     ]}
                   >
@@ -376,10 +377,10 @@ export function InvestmentOrdersScreen() {
                   <View style={styles.orderFooterRow}>
                     {investment.loan?.borrowerName ? (
                       <View style={styles.borrowerRow}>
-                        <UserRound color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
+                        <UserRound color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={10} />
                         <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
                           {t('ui.investor.borrower')}
-                          <AppText style={{ fontSize: 10.5, fontWeight: '600', color: theme.foreground }}>
+                          <AppText style={{ fontSize: 13, fontWeight: '600', color: theme.foreground }}>
                             {investment.loan.borrowerName}
                           </AppText>
                         </AppText>
@@ -430,8 +431,8 @@ const styles = StyleSheet.create({
   scrollContent: {
     gap: 0,
     paddingBottom: 8,
-    paddingHorizontal: 0,
-    paddingTop: 0,
+    paddingHorizontal: 12,
+    paddingTop: 8,
   },
 
   /* Dải bộ lọc trạng thái */
@@ -439,7 +440,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   filterTabsBar: {
     paddingVertical: 8,
@@ -451,11 +452,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     paddingHorizontal: 12,
     paddingVertical: 5.5,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
   },
   filterTabPillText: {
-    fontSize: 11,
+    fontSize: 13,
   },
   filterStatusDot: {
     width: 6,
@@ -470,8 +471,10 @@ const styles = StyleSheet.create({
 
   /* Dòng đơn hàng Edge-to-Edge */
   orderItem: {
-    borderBottomWidth: 1,
-    paddingHorizontal: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    marginBottom: 8,
+    paddingHorizontal: 12,
     paddingVertical: 12,
     width: '100%',
   },
@@ -481,11 +484,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   orderTitle: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
   orderMetaRow: {
+    flexWrap: 'wrap',
     alignItems: 'center',
     flexDirection: 'row',
     gap: 6,
@@ -497,11 +501,11 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   codeText: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '600',
   },
   orderDateText: {
-    fontSize: 10,
+    fontSize: 13,
   },
 
   statusBadge: {
@@ -514,9 +518,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   statusText: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
-    lineHeight: 13,
+    lineHeight: 19,
   },
 
   /* Khung thông số 3 cột */
@@ -533,17 +537,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   infoLabel: {
-    fontSize: 8.5,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.25,
     marginBottom: 2,
   },
   infoValueAmount: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
   infoValue: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
 
@@ -561,7 +565,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   borrowerNameText: {
-    fontSize: 10.5,
+    fontSize: 13,
   },
 
   detailPill: {
@@ -574,7 +578,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3.5,
   },
   detailPillText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
   },
 });

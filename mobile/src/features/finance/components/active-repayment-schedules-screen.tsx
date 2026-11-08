@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
@@ -130,7 +131,7 @@ export function ActiveRepaymentSchedulesScreen() {
           <AppText style={styles.errorTitle}>Không thể tải lịch trả nợ</AppText>
           <AppText color="mutedForeground" style={styles.errorMessage}>{apiErrorMessage(error)}</AppText>
           <TouchableOpacity onPress={() => void loadSchedules()} style={[styles.retryButton, { backgroundColor: theme.primary }]}>
-            <RefreshCw color="#FFFFFF" size={14} />
+            <RefreshCw color={modernBankingColors.white} size={14} />
             <AppText style={styles.retryText}>Thử lại</AppText>
           </TouchableOpacity>
         </View>
@@ -164,8 +165,8 @@ export function ActiveRepaymentSchedulesScreen() {
         <SmoothRefreshHeader refreshing={refreshing} />
 
         {items.length > 0 ? (
-          <View style={[styles.summary, { backgroundColor: isDark ? '#1E293B' : '#FFF7E6', borderColor: theme.borderWarm }]}>
-            <View style={[styles.summaryIcon, { backgroundColor: isDark ? 'rgba(245,158,11,0.16)' : '#FEF3C7' }]}>
+          <View style={[styles.summary, { backgroundColor: isDark ? '#1E293B' : modernBankingColors.warningBackground, borderColor: theme.borderWarm }]}>
+            <View style={[styles.summaryIcon, { backgroundColor: isDark ? 'rgba(245,158,11,0.16)' : modernBankingColors.warningBackground }]}>
               <WalletCards color={theme.primary} size={22} />
             </View>
             <View style={styles.summaryText}>
@@ -203,14 +204,14 @@ export function ActiveRepaymentSchedulesScreen() {
                   </View>
                 </View>
 
-                <View style={[styles.remainingBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.035)' : '#F8FAFC' }]}>
+                <View style={[styles.remainingBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.035)' : modernBankingColors.surfaceSecondary }]}>
                   <AppText color="mutedForeground" style={styles.metricLabel}>Còn phải trả</AppText>
                   <AppText style={[styles.remainingValue, { color: accent }]}>{formatVnd(remaining, locale)}</AppText>
                   <AppText color="mutedForeground" style={styles.originalValue}>Khoản vay ban đầu: {formatVnd(Number(loan.amount), locale)}</AppText>
                 </View>
 
                 <View style={styles.nextRow}>
-                  <View style={[styles.calendarIcon, { backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : '#FFFBEB' }]}>
+                  <View style={[styles.calendarIcon, { backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : modernBankingColors.warningBackground }]}>
                     <CalendarClock color={accent} size={18} />
                   </View>
                   <View style={styles.nextDetails}>
@@ -226,7 +227,7 @@ export function ActiveRepaymentSchedulesScreen() {
                 <View style={[styles.actions, { borderTopColor: theme.border }]}>
                   {next && next.remainingTotal > 0 ? (
                     <TouchableOpacity onPress={() => router.push(`/loans/make-payment?loanId=${loan.id}`)} style={[styles.payButton, { backgroundColor: accent }]}>
-                      <CreditCard color="#FFFFFF" size={15} />
+                      <CreditCard color={modernBankingColors.white} size={15} />
                       <AppText style={styles.payText}>Thanh toán</AppText>
                     </TouchableOpacity>
                   ) : null}
@@ -252,7 +253,7 @@ const styles = StyleSheet.create({
   errorTitle: { fontSize: 14, fontWeight: '700', marginTop: 12 },
   errorMessage: { fontSize: 11, marginTop: 5, textAlign: 'center' },
   retryButton: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, marginTop: 16, paddingHorizontal: 16, paddingVertical: 10 },
-  retryText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  retryText: { color: modernBankingColors.white, fontSize: 12, fontWeight: '700' },
   summary: { alignItems: 'center', borderRadius: 14, borderWidth: 1, flexDirection: 'row', padding: 15 },
   summaryIcon: { alignItems: 'center', borderRadius: 12, height: 46, justifyContent: 'center', width: 46 },
   summaryText: { flex: 1, marginLeft: 12 },
@@ -280,7 +281,7 @@ const styles = StyleSheet.create({
   scheduleWarning: { fontSize: 9.5, marginTop: 10 },
   actions: { borderTopWidth: 1, flexDirection: 'row', gap: 8, marginTop: 13, paddingTop: 12 },
   payButton: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, justifyContent: 'center', minHeight: 40, paddingHorizontal: 13 },
-  payText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  payText: { color: modernBankingColors.white, fontSize: 11, fontWeight: '700' },
   detailButton: { alignItems: 'center', borderRadius: 9, borderWidth: 1, flex: 1, flexDirection: 'row', justifyContent: 'center', minHeight: 40 },
   detailText: { fontSize: 11, fontWeight: '700' },
   emptyCard: { alignItems: 'center', borderRadius: 14, borderWidth: 1, marginTop: 40, padding: 28 },

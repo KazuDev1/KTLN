@@ -241,8 +241,9 @@
     "title": "Tài khoản",
     "subtitle": "Quản lý bảo mật tài khoản và tùy chọn cá nhân.",
     "headerTitle": "Thông tin cá nhân & Thiết lập tài khoản",
-    "logoutTitle": "Đăng xuất",
-    "logoutMessage": "Bạn có chắc chắn muốn đăng xuất khỏi tài khoản LENDMATE?",
+    "logoutTitle": "Đăng xuất tài khoản",
+    "logoutMessage": "Bạn có chắc chắn muốn đăng xuất khỏi tài khoản PERA?",
+    "activeStatus": "• Đang dùng",
     "cancel": "Hủy",
     "logout": "Đăng xuất",
     "verified": "Đã xác minh",
@@ -260,8 +261,8 @@
     "linked": "Đã liên kết",
     "personalInfoTitle": "Thông tin cá nhân",
     "personalInfoSubtitle": "Xác thực giúp bảo vệ tài khoản",
-    "settingsTitle": "Cài đặt & Tiện ích",
-    "settingsSubtitle": "Tùy chỉnh tài khoản & liên kết",
+    "settingsTitle": "Cài đặt & Bảo mật",
+    "settingsSubtitle": "Quản lý tùy chọn và hồ sơ tài chính",
     "ekycVerification": "Xác thực eKYC",
     "linkedBank": "Liên kết tài khoản ngân hàng",
     "language": "Ngôn ngữ",
@@ -319,6 +320,9 @@
         "active": "Đang hoạt động"
       },
       "changePassword": {
+        "safetyHint": "Sử dụng mật khẩu tối thiểu 12 ký tự. Không chia sẻ mật khẩu cho bất kỳ ai.",
+        "showPassword": "Hiện mật khẩu",
+        "hidePassword": "Ẩn mật khẩu",
         "title": "Đổi mật khẩu",
         "headerSubtitle": "Dùng mật khẩu mới mạnh để bảo vệ tài khoản",
         "cardTitle": "Thông tin mật khẩu",
@@ -335,6 +339,7 @@
         "submit": "Lưu thay đổi"
       },
       "transactionPin": {
+        "safetyHint": "Mã PIN gồm 6 chữ số, dùng để xác nhận giao dịch. Không chia sẻ mã PIN cho bất kỳ ai.",
         "title": "Thiết lập mã PIN giao dịch",
         "headerSubtitle": "Mã PIN được yêu cầu khi xác nhận giao dịch",
         "cardTitle": "Thông tin mã PIN 6 số",

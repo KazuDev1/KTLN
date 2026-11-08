@@ -1,8 +1,9 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     flex: 1,
   },
   navigationBar: {
@@ -53,9 +54,9 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
   },
   description: {
-    color: '#64748B',
-    fontSize: 12,
-    lineHeight: 18,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
+    lineHeight: 19,
     marginTop: 8,
     maxWidth: 320,
     textAlign: 'center',
@@ -63,8 +64,8 @@ export const styles = StyleSheet.create({
 
   // Mandate Receipt Card
   receiptCard: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+    backgroundColor: modernBankingColors.surfaceSecondary,
+    borderColor: modernBankingColors.border,
     borderRadius: 14,
     borderWidth: 1,
     marginTop: 20,
@@ -94,21 +95,21 @@ export const styles = StyleSheet.create({
     width: 30,
   },
   receiptTitle: {
-    color: '#0F172A',
-    fontSize: 13,
+    color: modernBankingColors.textPrimary,
+    fontSize: 14,
     fontWeight: '700',
   },
   stampBadge: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+    backgroundColor: modernBankingColors.successBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 6,
     borderWidth: 1,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   stampBadgeText: {
-    color: '#059669',
-    fontSize: 10,
+    color: modernBankingColors.success,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -120,19 +121,19 @@ export const styles = StyleSheet.create({
     gap: 12,
   },
   receiptLabel: {
-    color: '#64748B',
-    fontSize: 11.5,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
   },
   receiptValue: {
-    color: '#1E293B',
-    fontSize: 11.5,
+    color: modernBankingColors.textPrimary,
+    fontSize: 13,
     fontWeight: '600',
     textAlign: 'right',
     flex: 1,
   },
   receiptValueMono: {
-    color: '#0F172A',
-    fontSize: 11.5,
+    color: modernBankingColors.textPrimary,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
@@ -145,18 +146,18 @@ export const styles = StyleSheet.create({
     marginTop: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
+    borderColor: modernBankingColors.border,
+    backgroundColor: modernBankingColors.surface,
   },
   viewSignedBtnText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
 
   // Status Note
   statusCard: {
     alignItems: 'flex-start',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: 'row',
@@ -176,13 +177,13 @@ export const styles = StyleSheet.create({
   },
   statusTitle: {
     color: '#263246',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
   statusDescription: {
     color: '#7A8495',
-    fontSize: 10.5,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 4,
   },
 
@@ -200,7 +201,7 @@ export const styles = StyleSheet.create({
     width: '100%',
   },
   homeButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -216,14 +217,14 @@ export const styles = StyleSheet.create({
     padding: 16,
   },
   modalCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 18,
     maxHeight: '85%',
     overflow: 'hidden',
   },
   modalHeader: {
     alignItems: 'center',
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: modernBankingColors.border,
     borderBottomWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -237,7 +238,7 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   modalTitle: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 14.5,
     fontWeight: '800',
   },
@@ -251,7 +252,7 @@ export const styles = StyleSheet.create({
     padding: 16,
   },
   digitalStampBox: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: modernBankingColors.successBackground,
     borderColor: '#86EFAC',
     borderRadius: 10,
     borderWidth: 1.5,
@@ -265,18 +266,18 @@ export const styles = StyleSheet.create({
     marginBottom: 6,
   },
   digitalStampTitle: {
-    color: '#15803D',
-    fontSize: 12,
+    color: modernBankingColors.success,
+    fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   digitalStampLine: {
     color: '#166534',
-    fontSize: 10.5,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
   },
   modalFooter: {
-    borderTopColor: '#E2E8F0',
+    borderTopColor: modernBankingColors.border,
     borderTopWidth: 1,
     padding: 14,
   },
@@ -287,8 +288,8 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalFooterBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
+    color: modernBankingColors.white,
+    fontSize: 14,
     fontWeight: '700',
   },
 });

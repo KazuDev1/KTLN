@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import {
   Calendar,
   CreditCard,
@@ -48,9 +49,9 @@ export function LoanPreviewScreen() {
   const insets = useSafeAreaInsets();
 
   // Clear line divider colors matching user's flat design preference
-  const solidDividerColor = isDark ? 'rgba(255, 255, 255, 0.18)' : '#CBD5E1';
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.22)' : '#94A3B8';
-  const rowDividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0';
+  const solidDividerColor = isDark ? 'rgba(255, 255, 255, 0.18)' : modernBankingColors.border;
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.22)' : modernBankingColors.border;
+  const rowDividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.border;
 
   const {
     amount,
@@ -386,7 +387,7 @@ export function LoanPreviewScreen() {
 
       {/* Segmented Tab Switcher (Flat) */}
       <View style={[styles.tabBarContainer, { borderBottomColor: solidDividerColor }]}>
-        <View style={[styles.tabBarShell, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9' }]}>
+        <View style={[styles.tabBarShell, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : modernBankingColors.surfaceSecondary }]}>
           <Pressable
             onPress={() => setActiveTab('overview')}
             style={[
@@ -394,8 +395,8 @@ export function LoanPreviewScreen() {
               activeTab === 'overview' && [
                 styles.tabItemActive,
                 {
-                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                  borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#CBD5E1',
+                  backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
+                  borderColor: isDark ? 'rgba(255,255,255,0.12)' : modernBankingColors.border,
                 },
               ],
             ]}
@@ -425,8 +426,8 @@ export function LoanPreviewScreen() {
               activeTab === 'schedule' && [
                 styles.tabItemActive,
                 {
-                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                  borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#CBD5E1',
+                  backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
+                  borderColor: isDark ? 'rgba(255,255,255,0.12)' : modernBankingColors.border,
                 },
               ],
             ]}
@@ -467,8 +468,8 @@ export function LoanPreviewScreen() {
               style={[
                 styles.heroBanner,
                 {
-                  backgroundColor: isDark ? 'rgba(240, 167, 56, 0.12)' : '#FEF3C7',
-                  borderColor: isDark ? 'rgba(240, 167, 56, 0.3)' : '#FDE68A',
+                  backgroundColor: isDark ? 'rgba(240, 167, 56, 0.12)' : modernBankingColors.warningBackground,
+                  borderColor: isDark ? 'rgba(240, 167, 56, 0.3)' : modernBankingColors.border,
                 },
               ]}
             >
@@ -489,7 +490,7 @@ export function LoanPreviewScreen() {
                     <AppText style={[styles.heroAmount, { color: theme.primary }]} variant="title">
                       ~{formatVnd(firstInstallmentTotal, locale)}
                     </AppText>
-                    <AppText style={{ color: theme.primary, fontSize: 11, fontWeight: '600' }}>
+                    <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '600' }}>
                       / {periodUnit}
                     </AppText>
                   </View>
@@ -500,7 +501,7 @@ export function LoanPreviewScreen() {
                     { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.25)' : '#FDE68A' },
                   ]}
                 >
-                  <AppText style={{ color: theme.primary, fontSize: 10, fontWeight: '700' }}>
+                  <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '700' }}>
                     {preview.numberOfRepayments} kỳ
                   </AppText>
                 </View>
@@ -532,7 +533,7 @@ export function LoanPreviewScreen() {
 
                 <View style={[styles.kpiBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
                   <AppText style={styles.kpiLabel}>TỔNG TIỀN LÃI</AppText>
-                  <AppText numberOfLines={1} style={[styles.kpiValue, { color: '#D97706' }]}>
+                  <AppText numberOfLines={1} style={[styles.kpiValue, { color: modernBankingColors.warning }]}>
                     {formatVnd(preview.totalInterest, locale)}
                   </AppText>
                 </View>
@@ -550,16 +551,16 @@ export function LoanPreviewScreen() {
             <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
 
             {/* SECTION 1: Thông số khoản vay (Flat) */}
-            <View style={styles.sectionBlock}>
+            <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={styles.sectionTitleRow}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
                   <View
                     style={[
                       styles.sectionIconBox,
-                      { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF' },
+                      { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight },
                     ]}
                   >
-                    <CreditCard color={isDark ? '#60A5FA' : '#2563EB'} size={14} />
+                    <CreditCard color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
@@ -576,7 +577,7 @@ export function LoanPreviewScreen() {
                     { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.18)' : '#DBEAFE' },
                   ]}
                 >
-                  <AppText style={{ color: isDark ? '#93C5FD' : '#1D4ED8', fontSize: 9.5, fontWeight: '700' }}>
+                  <AppText style={{ color: isDark ? '#93C5FD' : modernBankingColors.primary, fontSize: 13, fontWeight: '700' }}>
                     Mô phỏng
                   </AppText>
                 </View>
@@ -687,16 +688,16 @@ export function LoanPreviewScreen() {
             <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
 
             {/* SECTION 2: Chi phí & Nghĩa vụ thanh toán (Flat) */}
-            <View style={styles.sectionBlock}>
+            <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={styles.sectionTitleRow}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
                   <View
                     style={[
                       styles.sectionIconBox,
-                      { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' },
+                      { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : modernBankingColors.successBackground },
                     ]}
                   >
-                    <Receipt color={isDark ? '#34D399' : '#059669'} size={14} />
+                    <Receipt color={isDark ? '#34D399' : modernBankingColors.success} size={14} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
@@ -738,7 +739,7 @@ export function LoanPreviewScreen() {
                   <AppText color="mutedForeground" style={styles.rowLabelText}>
                     Bạn thực nhận
                   </AppText>
-                  <AppText style={[styles.rowValueText, { color: '#059669', fontWeight: '700' }]}>
+                  <AppText style={[styles.rowValueText, { color: modernBankingColors.success, fontWeight: '700' }]}>
                     {formatVnd(preview.netDisbursementAmount ?? (preview.principal - preview.platformFee), locale)}
                   </AppText>
                 </View>
@@ -748,7 +749,7 @@ export function LoanPreviewScreen() {
                   <AppText color="mutedForeground" style={styles.rowLabelText}>
                     {t('finance.loanPreview.estimatedTotalInterest')}
                   </AppText>
-                  <AppText style={[styles.rowValueText, { color: '#D97706', fontWeight: '700' }]}>
+                  <AppText style={[styles.rowValueText, { color: modernBankingColors.warning, fontWeight: '700' }]}>
                     {formatVnd(preview.totalInterest, locale)}
                   </AppText>
                 </View>
@@ -767,10 +768,10 @@ export function LoanPreviewScreen() {
                 {/* Highlight Total Repayment */}
                 <View style={[styles.flatRow, { paddingVertical: 9 }]}>
                   <View style={{ flex: 1 }}>
-                    <AppText style={[styles.rowLabelText, { color: theme.foreground, fontWeight: '700', fontSize: 12 }]}>
+                    <AppText style={[styles.rowLabelText, { color: theme.foreground, fontWeight: '700', fontSize: 14 }]}>
                       {t('finance.loanPreview.estimatedTotalRepayment')}
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: 9.5 }}>
+                    <AppText color="mutedForeground" style={{ fontSize: 13 }}>
                       Gồm gốc, lãi và phí theo kỳ; không gồm phí nền tảng đã thu lúc giải ngân
                     </AppText>
                   </View>
@@ -785,7 +786,7 @@ export function LoanPreviewScreen() {
             {supportingDocuments.length > 0 ? (
               <>
                 <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
-                <View style={styles.sectionBlock}>
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.sectionTitleRow}>
                     <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
                       <View
@@ -816,7 +817,7 @@ export function LoanPreviewScreen() {
                       const isPending = status === 'PENDING';
                       const statusColor =
                         status === 'UPLOADED'
-                          ? '#059669'
+                          ? modernBankingColors.success
                           : status === 'FAILED'
                             ? theme.destructive
                             : theme.mutedForeground;
@@ -847,14 +848,14 @@ export function LoanPreviewScreen() {
                             <CircleAlert color={statusColor} size={15} />
                           )}
                           <View style={{ flex: 1, gap: 2 }}>
-                            <AppText numberOfLines={1} style={{ color: theme.foreground, fontSize: 11 }}>
+                            <AppText numberOfLines={1} style={{ color: theme.foreground, fontSize: 13 }}>
                               {doc.name || 'Tài liệu ' + (idx + 1)}
                             </AppText>
-                            <AppText style={{ color: statusColor, fontSize: 9.5, fontWeight: '600' }}>
+                            <AppText style={{ color: statusColor, fontSize: 13, fontWeight: '600' }}>
                               {statusLabel}
                             </AppText>
                             {doc.error ? (
-                              <AppText color="mutedForeground" numberOfLines={2} style={{ fontSize: 9 }}>
+                              <AppText color="mutedForeground" numberOfLines={2} style={{ fontSize: 13 }}>
                                 {doc.error}
                               </AppText>
                             ) : null}
@@ -866,7 +867,7 @@ export function LoanPreviewScreen() {
                               onPress={() => void retrySingleDocument(doc.localId)}
                               style={[styles.documentAction, { borderColor: theme.primary }]}
                             >
-                              <AppText style={{ color: theme.primary, fontSize: 9.5, fontWeight: '700' }}>
+                              <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '700' }}>
                                 {t('finance.loanPreview.supportingDocumentsRetry')}
                               </AppText>
                             </TouchableOpacity>
@@ -878,7 +879,7 @@ export function LoanPreviewScreen() {
                               onPress={() => removeSupportingDocument(doc.localId)}
                               style={[styles.documentAction, { borderColor: theme.border }]}
                             >
-                              <AppText color="mutedForeground" style={{ fontSize: 9.5, fontWeight: '700' }}>
+                              <AppText color="mutedForeground" style={{ fontSize: 13, fontWeight: '700' }}>
                                 {t('finance.loanPreview.supportingDocumentsRemove')}
                               </AppText>
                             </TouchableOpacity>
@@ -899,7 +900,7 @@ export function LoanPreviewScreen() {
               style={[
                 styles.disclaimerBox,
                 {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary,
                   borderColor: theme.border,
                 },
               ]}
@@ -914,7 +915,7 @@ export function LoanPreviewScreen() {
           /* ================= TAB 2: LỊCH TRẢ NỢ CHI TIẾT ================= */
           <View style={styles.tabContentBlock}>
             {/* Header section của Tab Lịch trả nợ */}
-            <View style={styles.sectionBlock}>
+            <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={styles.sectionTitleRow}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
                   <View
@@ -940,7 +941,7 @@ export function LoanPreviewScreen() {
                     { backgroundColor: isDark ? 'rgba(168, 85, 247, 0.2)' : '#F3E8FF' },
                   ]}
                 >
-                  <AppText style={{ color: isDark ? '#D8B4FE' : '#7E22CE', fontSize: 9.5, fontWeight: '700' }}>
+                  <AppText style={{ color: isDark ? '#D8B4FE' : '#7E22CE', fontSize: 13, fontWeight: '700' }}>
                     {preview.installments && preview.installments.length > 10 && !isScheduleExpanded
                       ? `10 / ${preview.numberOfRepayments} kỳ`
                       : `${preview.numberOfRepayments} kỳ`}
@@ -956,7 +957,7 @@ export function LoanPreviewScreen() {
                 style={[
                   styles.tableHeaderRow,
                   {
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary,
                     borderBottomColor: solidDividerColor,
                   },
                 ]}
@@ -997,7 +998,7 @@ export function LoanPreviewScreen() {
                               style={[
                                 styles.periodPill,
                                 {
-                                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.07)' : '#F1F5F9',
+                                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.07)' : modernBankingColors.surfaceSecondary,
                                 },
                               ]}
                             >
@@ -1005,7 +1006,7 @@ export function LoanPreviewScreen() {
                                 numberOfLines={1}
                                 style={{
                                   color: theme.foreground,
-                                  fontSize: 9.5,
+                                  fontSize: 13,
                                   fontWeight: '700',
                                 }}
                               >
@@ -1014,7 +1015,7 @@ export function LoanPreviewScreen() {
                             </View>
                           </View>
 
-                          <AppText color="mutedForeground" numberOfLines={1} style={[styles.tableCell, { width: 66, fontSize: 10 }]}>
+                          <AppText color="mutedForeground" numberOfLines={1} style={[styles.tableCell, { width: 66, fontSize: 13 }]}>
                             {formatLocaleDate(inst.dueDate, locale)}
                           </AppText>
 
@@ -1022,7 +1023,7 @@ export function LoanPreviewScreen() {
                             {formatVnd(inst.principal, locale)}
                           </AppText>
 
-                          <AppText numberOfLines={1} style={[styles.tableCell, { flex: 1, textAlign: 'right', color: '#D97706' }]}>
+                          <AppText numberOfLines={1} style={[styles.tableCell, { flex: 1, textAlign: 'right', color: modernBankingColors.warning }]}>
                             {formatVnd(inst.interest, locale)}
                           </AppText>
 
@@ -1056,12 +1057,12 @@ export function LoanPreviewScreen() {
                         style={[
                           styles.expandCollapseButton,
                           {
-                            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : '#F1F5F9',
+                            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : modernBankingColors.surfaceSecondary,
                             borderColor: theme.border,
                           },
                         ]}
                       >
-                        <AppText style={{ color: theme.primary, fontSize: 11, fontWeight: '700' }}>
+                        <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '700' }}>
                           {isScheduleExpanded
                             ? 'Thu gọn danh sách (chỉ xem 10 kỳ đầu)'
                             : `Xem thêm ${remainingCount} kỳ còn lại`}
@@ -1082,18 +1083,18 @@ export function LoanPreviewScreen() {
                 style={[
                   styles.tableSummaryRow,
                   {
-                    backgroundColor: isDark ? 'rgba(240, 167, 56, 0.1)' : '#FEF3C7',
+                    backgroundColor: isDark ? 'rgba(240, 167, 56, 0.1)' : modernBankingColors.warningBackground,
                     borderTopColor: solidDividerColor,
                   },
                 ]}
               >
-                <AppText numberOfLines={1} style={[styles.tableSummaryText, { width: 90, color: theme.foreground, fontSize: 10 }]}>
+                <AppText numberOfLines={1} style={[styles.tableSummaryText, { width: 90, color: theme.foreground, fontSize: 13 }]}>
                   TỔNG CỘNG
                 </AppText>
                 <AppText numberOfLines={1} style={[styles.tableSummaryText, { flex: 1, textAlign: 'right', color: theme.foreground }]}>
                   {formatVnd(preview.principal, locale)}
                 </AppText>
-                <AppText numberOfLines={1} style={[styles.tableSummaryText, { flex: 1, textAlign: 'right', color: '#D97706' }]}>
+                <AppText numberOfLines={1} style={[styles.tableSummaryText, { flex: 1, textAlign: 'right', color: modernBankingColors.warning }]}>
                   {formatVnd(preview.totalInterest, locale)}
                 </AppText>
                 <AppText numberOfLines={1} style={[styles.tableSummaryText, { flex: 1.15, textAlign: 'right', color: theme.primary, fontWeight: '800' }]}>
@@ -1110,7 +1111,7 @@ export function LoanPreviewScreen() {
               style={[
                 styles.disclaimerBox,
                 {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary,
                   borderColor: theme.border,
                 },
               ]}
@@ -1139,7 +1140,7 @@ export function LoanPreviewScreen() {
             ]}
           >
             <CircleAlert color={theme.destructive} size={15} />
-            <AppText style={{ color: theme.destructive, flex: 1, fontSize: 11 }} variant="body">
+            <AppText style={{ color: theme.destructive, flex: 1, fontSize: 13 }} variant="body">
               {submitError}
             </AppText>
           </View>
@@ -1157,14 +1158,14 @@ export function LoanPreviewScreen() {
                 style={[
                   styles.flatSubmitButton,
                   {
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : modernBankingColors.surfaceSecondary,
                     borderColor: theme.border,
                     borderWidth: 1,
                   },
                 ]}
               >
                 <Calendar color={theme.foreground} size={15} strokeWidth={2.2} />
-                <AppText style={{ color: theme.foreground, fontSize: 13, fontWeight: '700' }}>
+                <AppText style={{ color: theme.foreground, fontSize: 14, fontWeight: '700' }}>
                   Xem chi tiết lịch trả nợ ({preview.numberOfRepayments} kỳ)
                 </AppText>
                 <ArrowRight color={theme.foreground} size={14} strokeWidth={2.2} />
@@ -1188,7 +1189,7 @@ export function LoanPreviewScreen() {
                   <ActivityIndicator color={theme.primaryForeground} size="small" />
                 ) : (
                   <>
-                    <AppText style={{ color: theme.primaryForeground, fontSize: 13.5, fontWeight: '700' }}>
+                    <AppText style={{ color: theme.primaryForeground, fontSize: 14, fontWeight: '700' }}>
                       {supportingDocuments.some((document) => document.status === 'FAILED')
                         ? t('finance.loanPreview.supportingDocumentsRetry')
                         : t('finance.loanPreview.reviewApplication')}
@@ -1217,7 +1218,7 @@ export function LoanPreviewScreen() {
                 <ActivityIndicator color={theme.primaryForeground} size="small" />
               ) : (
                 <>
-                  <AppText style={{ color: theme.primaryForeground, fontSize: 13.5, fontWeight: '700' }}>
+                  <AppText style={{ color: theme.primaryForeground, fontSize: 14, fontWeight: '700' }}>
                     {supportingDocuments.some((document) => document.status === 'FAILED')
                       ? t('finance.loanPreview.supportingDocumentsRetry')
                       : 'Xác nhận dự toán & Xem hồ sơ vay'}
@@ -1267,7 +1268,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   tabText: {
-    fontSize: 12.5,
+    fontSize: 14,
   },
 
   // Main scroll content
@@ -1299,7 +1300,7 @@ const styles = StyleSheet.create({
     width: 36,
   },
   heroLabel: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.3,
   },
@@ -1324,14 +1325,14 @@ const styles = StyleSheet.create({
     width: '48.8%',
   },
   kpiLabel: {
-    color: '#94A3B8',
-    fontSize: 9,
+    color: modernBankingColors.textMuted,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.2,
     marginBottom: 2,
   },
   kpiValue: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
 
@@ -1350,6 +1351,10 @@ const styles = StyleSheet.create({
 
   // Section Blocks
   sectionBlock: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
+    marginBottom: 8,
     gap: 0,
   },
   sectionTitleRow: {
@@ -1365,11 +1370,11 @@ const styles = StyleSheet.create({
     width: 26,
   },
   sectionHeaderTitle: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   sectionHeaderSubtitle: {
-    fontSize: 9.5,
+    fontSize: 13,
     marginTop: 1,
   },
   tagBadge: {
@@ -1397,10 +1402,10 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   rowLabelText: {
-    fontSize: 11.5,
+    fontSize: 13,
   },
   rowValueText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
     textAlign: 'right',
   },
@@ -1442,8 +1447,8 @@ const styles = StyleSheet.create({
   },
   disclaimerText: {
     flex: 1,
-    fontSize: 10,
-    lineHeight: 15,
+    fontSize: 13,
+    lineHeight: 19,
   },
 
   // Installment Table (Flat)
@@ -1455,7 +1460,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   tableColHeader: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
@@ -1474,7 +1479,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   tableCell: {
-    fontSize: 10.5,
+    fontSize: 13,
   },
   tableSummaryRow: {
     alignItems: 'center',
@@ -1486,7 +1491,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7.5,
   },
   tableSummaryText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   expandCollapseButton: {

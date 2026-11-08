@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useMemo, useState } from 'react';
 import { Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
@@ -89,8 +90,8 @@ export function RestructuringRequestForm({
           </TouchableOpacity> : null}
         </View> : null}
       </View>
-      <View style={[styles.dateHint, { backgroundColor: isDark ? 'rgba(59,130,246,0.1)' : '#EFF6FF' }]}>
-        <CalendarDays color="#3B82F6" size={15} />
+      <View style={[styles.dateHint, { backgroundColor: isDark ? 'rgba(59,130,246,0.1)' : modernBankingColors.primaryLight }]}>
+        <CalendarDays color={modernBankingColors.primary} size={15} />
         <AppText style={styles.dateHintText}>
           Ngày sớm nhất: {formatLocaleDate(eligibility.earliestAllowedDate, locale)}
         </AppText>
@@ -141,7 +142,7 @@ export function RestructuringRequestForm({
       </View>
 
       {serverError ? (
-        <View style={[styles.serverError, { backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : '#FEF2F2' }]}>
+        <View style={[styles.serverError, { backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : modernBankingColors.errorBackground }]}>
           <AppText style={styles.serverErrorText}>{serverError}</AppText>
         </View>
       ) : null}
@@ -167,17 +168,17 @@ const styles = StyleSheet.create({
   dateButtonText: { flex: 1, fontSize: 13, fontWeight: '600' },
   iosPicker: { gap: 6 },
   doneButton: { alignItems: 'center', alignSelf: 'flex-end', borderRadius: 8, paddingHorizontal: 18, paddingVertical: 8 },
-  doneText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  doneText: { color: modernBankingColors.white, fontSize: 12, fontWeight: '700' },
   dateHint: { alignItems: 'center', borderRadius: 8, flexDirection: 'row', gap: 7, marginTop: -7, padding: 9 },
-  dateHintText: { color: '#2563EB', fontSize: 10.5, fontWeight: '600' },
+  dateHintText: { color: modernBankingColors.primary, fontSize: 10.5, fontWeight: '600' },
   periodRow: { flexDirection: 'row', gap: 8 },
   periodChoice: { alignItems: 'center', borderRadius: 9, borderWidth: 1, flex: 1, paddingVertical: 10 },
   periodChoiceText: { fontSize: 12, fontWeight: '700' },
-  activeChoiceText: { color: '#FFFFFF' },
+  activeChoiceText: { color: modernBankingColors.white },
   helperText: { fontSize: 10, lineHeight: 14 },
   reasonInput: { borderRadius: 10, borderWidth: 1, fontSize: 13, minHeight: 110, padding: 11 },
   serverError: { borderRadius: 9, padding: 10 },
-  serverErrorText: { color: '#DC2626', fontSize: 10.5, lineHeight: 15 },
+  serverErrorText: { color: modernBankingColors.error, fontSize: 10.5, lineHeight: 15 },
   submitButton: { alignItems: 'center', borderRadius: 10, paddingVertical: 13 },
-  submitText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  submitText: { color: modernBankingColors.white, fontSize: 13, fontWeight: '700' },
 });

@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React from 'react';
 import { Modal, ScrollView, TouchableOpacity, View } from 'react-native';
 import { FileText, X } from 'lucide-react-native';
@@ -31,7 +32,7 @@ export function AutoInvestMandateModal({
               <AppText style={styles.docModalTitle}>Thỏa thuận ủy quyền công nghệ</AppText>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.docModalClose}>
-              <X color="#64748B" size={20} />
+              <X color={modernBankingColors.textSecondary} size={20} />
             </TouchableOpacity>
           </View>
 
@@ -42,17 +43,17 @@ export function AutoInvestMandateModal({
               <AppText style={[styles.docMainTitle, { marginTop: 12, color: primaryColor }]}>
                 THỎA THUẬN ỦY QUYỀN KHỚP LỆNH ĐẦU TƯ TỰ ĐỘNG
               </AppText>
-              <AppText style={styles.docSubTitle}>Số: LENDMATE/P2P-MANDATE/2026</AppText>
+              <AppText style={styles.docSubTitle}>Số: PERA/P2P-MANDATE/2026</AppText>
             </View>
 
             <AppText style={styles.docSectionTitle}>Điều 1. Các bên tham gia thỏa thuận</AppText>
             <AppText style={styles.docParagraph}>
               <AppText style={{ fontWeight: '700' }}>Bên A (Bên ủy quyền): </AppText>
-              Nhà đầu tư đã hoàn tất định danh điện tử (eKYC) trên ứng dụng LendMate.
+              Nhà đầu tư đã hoàn tất định danh điện tử (eKYC) trên ứng dụng PERA.
             </AppText>
             <AppText style={styles.docParagraph}>
               <AppText style={{ fontWeight: '700' }}>Bên B (Bên nhận ủy quyền): </AppText>
-              LendMate - Nền tảng công nghệ kết nối cho vay ngang hàng (P2P Lending).
+              PERA - Nền tảng công nghệ kết nối cho vay ngang hàng (P2P Lending).
             </AppText>
 
             <AppText style={styles.docSectionTitle}>Điều 2. Phạm vi ủy quyền công nghệ khớp lệnh</AppText>
@@ -73,7 +74,7 @@ export function AutoInvestMandateModal({
             <AppText style={styles.docSectionTitle}>Điều 3. Dòng tiền & Chữ ký số</AppText>
             <AppText style={styles.docParagraph}>
               Toàn bộ dòng tiền cho vay được luân chuyển an toàn thông qua Ngân hàng thương mại / Trung gian thanh toán
-              liên kết, tách bạch hoàn toàn với tài khoản của LendMate. Hệ thống đóng dấu chứng thực công nghệ cho giao
+              liên kết, tách bạch hoàn toàn với tài khoản của PERA. Hệ thống đóng dấu chứng thực công nghệ cho giao
               dịch nhằm phục vụ đối soát và lưu trữ bằng chứng điện tử.
             </AppText>
 

@@ -13,7 +13,6 @@ import { AppearanceSection } from "../sections/appearance-section";
 import { LocalizationSection } from "../sections/localization-section";
 import { OrganizationSection } from "../sections/organization-section";
 import { RolesSection } from "../sections/roles-section";
-import { AuditLogSection } from "../sections/audit-log-section";
 import { ApiWebhooksSection } from "../sections/api-webhooks-section";
 import { StorageSection } from "../sections/storage-section";
 import { SystemSection } from "../sections/system-section";
@@ -132,8 +131,6 @@ export function SettingsLayout() {
         return <OrganizationSection />;
       case "roles":
         return <RolesSection />;
-      case "auditLogs":
-        return <AuditLogSection />;
       case "apiWebhooks":
         return <ApiWebhooksSection />;
       case "storage":

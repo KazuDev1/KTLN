@@ -108,7 +108,8 @@
     "refresh": "Làm mới",
     "exportExcel": "Xuất Excel",
     "retry": "Thử lại",
-    "view": "Xem"
+    "view": "Xem",
+    "viewDetails": "Xem chi tiết"
   },
   "pagination": {
     "summary": "Trang {page}/{totalPages} · {total} bản ghi"

@@ -17,15 +17,18 @@ const CreditScoreSkeleton = ({ isInvestorView }: { isInvestorView?: boolean }) =
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: 32, paddingHorizontal: 12, paddingTop: 8 }}>
       <View style={{ width: '100%' }}>
         {/* Section 1 Skeleton */}
         <View
           style={{
-            paddingHorizontal: 16,
+            paddingHorizontal: 12,
             paddingTop: 16,
-            paddingBottom: 20,
-            borderBottomWidth: 1,
+            paddingBottom: 12,
+            borderWidth: 0.5,
+                borderRadius: 8,
+                marginBottom: 8,
+                backgroundColor: theme.surface,
             borderBottomColor: dividerColor,
           }}
         >
@@ -60,10 +63,13 @@ const CreditScoreSkeleton = ({ isInvestorView }: { isInvestorView?: boolean }) =
         {!isInvestorView && (
           <View
             style={{
-              paddingHorizontal: 16,
-              paddingTop: 18,
-              paddingBottom: 20,
-              borderBottomWidth: 1,
+              paddingHorizontal: 12,
+              paddingTop: 12,
+              paddingBottom: 12,
+              borderWidth: 0.5,
+                borderRadius: 8,
+                marginBottom: 8,
+                backgroundColor: theme.surface,
               borderBottomColor: dividerColor,
             }}
           >
@@ -144,10 +150,13 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
           <View
             style={{
               width: '100%',
-              paddingHorizontal: 16,
+              paddingHorizontal: 12,
               paddingTop: 16,
-              paddingBottom: 20,
-              borderBottomWidth: 1,
+              paddingBottom: 12,
+              borderWidth: 0.5,
+                borderRadius: 8,
+                marginBottom: 8,
+                backgroundColor: theme.surface,
               borderBottomColor: dividerColor,
             }}
           >
@@ -203,7 +212,10 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
 
             {!isInvestorView && (
               <>
-                <View style={{ borderBottomWidth: 1, borderBottomColor: dividerColor, marginTop: 12, marginBottom: 14 }} />
+                <View style={{ borderWidth: 0.5,
+                borderRadius: 8,
+                marginBottom: 8,
+                backgroundColor: theme.surface, borderBottomColor: dividerColor, marginTop: 12, marginBottom: 14 }} />
 
                 <View style={{ gap: 14 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -249,10 +261,13 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
             <View
               style={{
                 width: '100%',
-                paddingHorizontal: 16,
-                paddingTop: 18,
-                paddingBottom: 20,
-                borderBottomWidth: 1,
+                paddingHorizontal: 12,
+                paddingTop: 12,
+                paddingBottom: 12,
+                borderWidth: 0.5,
+                borderRadius: 8,
+                marginBottom: 8,
+                backgroundColor: theme.surface,
                 borderBottomColor: dividerColor,
               }}
             >
@@ -309,12 +324,15 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
             onPress={() => router.push({ pathname: '/(app)/credit-score-info', params: loanId ? { loanId } : undefined } as any)}
             style={{
               width: '100%',
-              paddingHorizontal: 16,
+              paddingHorizontal: 12,
               paddingVertical: 18,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
-              borderBottomWidth: 1,
+              borderWidth: 0.5,
+                borderRadius: 8,
+                marginBottom: 8,
+                backgroundColor: theme.surface,
               borderBottomColor: dividerColor,
             }}
           >

@@ -13,7 +13,6 @@ import {
   Globe,
   Building,
   Users,
-  History,
   Webhook,
   HardDrive,
   Server,
@@ -35,7 +34,6 @@ export type SectionId =
   | "localization"
   | "organization"
   | "roles"
-  | "auditLogs"
   | "apiWebhooks"
   | "storage"
   | "system"
@@ -138,12 +136,6 @@ export function SettingsSidebar({ activeSection, onSectionChange, dirtySections 
         titleKey: "navigation.roles",
         icon: Users,
         keywords: ["roles", "permissions", "rbac", "admin", "vai trò", "phân quyền", "quyền"],
-      },
-      {
-        id: "auditLogs",
-        titleKey: "navigation.auditLogs",
-        icon: History,
-        keywords: ["audit logs", "history", "actions", "changes", "nhật ký kiểm toán", "nhật ký"],
       },
       {
         id: "apiWebhooks",

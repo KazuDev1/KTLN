@@ -108,7 +108,8 @@
     "refresh": "Refresh",
     "exportExcel": "Export Excel",
     "retry": "Retry",
-    "view": "View"
+    "view": "View",
+    "viewDetails": "View details"
   },
   "pagination": {
     "summary": "Page {page} of {totalPages} · {total} records"

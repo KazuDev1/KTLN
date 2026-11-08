@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { PanResponder, Text, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -97,12 +98,12 @@ export const LoanSignaturePad = forwardRef<LoanSignaturePadHandle, LoanSignature
             }}
           >
             <View style={{ alignItems: 'center', gap: 6 }}>
-              <Text style={{ color: placeholderColor ?? '#94A3B8', fontSize: 12, fontWeight: '500' }}>
+              <Text style={{ color: placeholderColor ?? modernBankingColors.textMuted, fontSize: 12, fontWeight: '500' }}>
                 {placeholder ?? 'Ký tên tại đây'}
               </Text>
               <View
                 style={{
-                  borderBottomColor: placeholderColor ?? '#94A3B8',
+                  borderBottomColor: placeholderColor ?? modernBankingColors.border,
                   borderBottomWidth: 1,
                   borderStyle: 'dashed',
                   width: 140,

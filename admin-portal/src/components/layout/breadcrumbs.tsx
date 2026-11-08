@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { navigationGroups } from "@/config/navigation";
-import { Button } from "@/components/ui/button";
+import { useCurrentBreadcrumbLabel } from "./breadcrumb-context";
 
 const titleKeyByHref = new Map(
   navigationGroups.flatMap((group) =>
@@ -22,7 +22,6 @@ function isDynamicId(segment: string): boolean {
 /** Localized labels for structural (non-navigation) path segments. */
 const STATIC_SEGMENT_KEYS: Record<string, string> = {
   ekyc: "items.ekycReviews",
-  fineract: "groups.fineract",
   new: "items.createStaff",
 };
 
@@ -40,13 +39,17 @@ interface BreadcrumbItem {
 
 export function Breadcrumbs() {
   const pathname = usePathname();
-  const tCommon = useTranslations("common");
   const tSidebar = useTranslations("sidebar");
+  const tUsers = useTranslations("users");
+  const currentBreadcrumbLabel = useCurrentBreadcrumbLabel();
   const segments = pathname.split("/").filter(Boolean);
+  const isUserDetail =
+    segments.length === 2 &&
+    (segments[0] === "borrowers" || segments[0] === "investors");
+  const isLoanDetail =
+    segments.length === 2 && segments[0] === "loan-applications";
 
-  const items: BreadcrumbItem[] = [
-    { href: "/", label: tCommon("app.admin"), isLink: true },
-  ];
+  const items: BreadcrumbItem[] = [];
 
   let skip = false;
   segments.forEach((segment, index) => {
@@ -55,9 +58,38 @@ export function Breadcrumbs() {
     const isLast = index === segments.length - 1;
     const navTitleKey = titleKeyByHref.get(href);
 
+    if (isUserDetail && index === 0) {
+      items.push({ href, label: tUsers("breadcrumbs.users"), isLink: true });
+      return;
+    }
+
+    if (isUserDetail && index === 1) {
+      if (currentBreadcrumbLabel) {
+        items.push({
+          href,
+          fullLabel: currentBreadcrumbLabel,
+          label: currentBreadcrumbLabel,
+          isLink: false,
+        });
+      }
+      return;
+    }
+
+    if (isLoanDetail && index === 1) {
+      if (currentBreadcrumbLabel) {
+        items.push({
+          href,
+          fullLabel: currentBreadcrumbLabel,
+          label: currentBreadcrumbLabel,
+          isLink: false,
+        });
+      }
+      return;
+    }
+
     if (!navTitleKey && isDynamicId(segment)) {
       // Dynamic ID segment: show the bare identifier as the current page.
-      if (items.length > 1) items[items.length - 1].isLink = true;
+      if (items.length > 0) items[items.length - 1].isLink = true;
       items.push({
         href,
         fullLabel: segment,
@@ -81,22 +113,19 @@ export function Breadcrumbs() {
     items.push({ href, label: prettifySegment(segment), isLink: !isLast });
   });
 
-  const parentItem = items.length > 2 ? items[items.length - 2] : null;
-  const isDetailPage = items.length > 2 && parentItem && parentItem.isLink && parentItem.href !== "/";
-
   return (
-    <div className="hidden items-center justify-between gap-4 text-sm md:flex min-w-0">
-      <nav aria-label="Đường dẫn điều hướng" className="flex items-center text-sm min-w-0">
+    <div className="hidden items-center text-sm md:flex">
+      <nav aria-label="Đường dẫn điều hướng" className="flex items-center whitespace-nowrap text-sm">
         {items.map((item, index) => (
           <span className="flex items-center min-w-0" key={item.href}>
-            {index > 0 && <ChevronRight className="mx-2 h-4 w-4 text-muted-foreground shrink-0" />}
+            {index > 0 && <ChevronRight className="mx-1.5 h-3.5 w-3.5 text-muted-foreground shrink-0" />}
             {item.isLink ? (
-              <Link className="text-muted-foreground hover:text-foreground truncate" href={item.href}>
+              <Link className="text-muted-foreground hover:text-foreground whitespace-nowrap" href={item.href}>
                 {item.label}
               </Link>
             ) : (
               <span
-                className="font-medium text-foreground truncate"
+                className="font-medium text-foreground whitespace-nowrap"
                 title={item.fullLabel ?? undefined}
               >
                 {item.label}
@@ -105,19 +134,6 @@ export function Breadcrumbs() {
           </span>
         ))}
       </nav>
-      {isDetailPage && parentItem ? (
-        <Button
-          asChild
-          size="sm"
-          variant="outline"
-          className="h-7 px-2.5 text-xs gap-1.5 shrink-0 border border-border bg-card shadow-2xs hover:bg-muted"
-        >
-          <Link href={parentItem.href}>
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{tCommon.has?.("actions.back") ? tCommon("actions.back") : "Quay lại"}</span>
-          </Link>
-        </Button>
-      ) : null}
     </div>
   );
 }

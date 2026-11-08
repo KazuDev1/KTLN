@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { modernBankingColors } from '@/theme/tokens';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react-native';
@@ -26,7 +26,7 @@ export function RegisterSuccessScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <View style={[styles.headerContainer, { height: headerHeight }]}>
         <ImageBackground
@@ -34,15 +34,12 @@ export function RegisterSuccessScreen() {
           source={require('@/assets/backgrounds/auth-bg.jpg')}
           style={StyleSheet.absoluteFill}
         >
-          <LinearGradient
-            colors={['rgba(15, 23, 42, 0.4)', 'rgba(15, 23, 42, 0.72)']}
-            style={StyleSheet.absoluteFill}
-          />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: modernBankingColors.surface }]} />
           <View style={[styles.logoSafeArea, { height: cardTopOffset, paddingTop: insets.top + 12 }]}>
             <View style={styles.logoWrapper}>
               <View style={styles.ambientGlow} />
               <View style={styles.brandTitleRow}>
-                <AppText style={[styles.logoLend, { color: theme.primary }]}>LEND</AppText>
+                <AppText style={[styles.logoLend, { color: theme.primary }]}>PERA</AppText>
                 <AppText style={styles.logoMate}>Mate</AppText>
                 <View style={[styles.brandAccentDot, { backgroundColor: theme.primary }]} />
               </View>
@@ -90,7 +87,7 @@ export function RegisterSuccessScreen() {
               <View style={styles.badgeWrapper}>
                 <View style={styles.outerCircle}>
                   <View style={styles.innerCircle}>
-                    <CheckCircle2 color="#059669" size={32} strokeWidth={2.4} />
+                    <CheckCircle2 color={modernBankingColors.success} size={32} strokeWidth={2.4} />
                   </View>
                 </View>
               </View>
@@ -102,14 +99,14 @@ export function RegisterSuccessScreen() {
 
               <View style={styles.tipsBox}>
                 <View style={styles.tipRow}>
-                  <ShieldCheck color="#D97706" size={16} strokeWidth={2.2} />
+                  <ShieldCheck color={modernBankingColors.warning} size={16} strokeWidth={2.2} />
                   <AppText style={styles.tipText}>
                     Đăng nhập bằng số điện thoại và mật khẩu vừa tạo.
                   </AppText>
                 </View>
                 <View style={styles.tipDivider} />
                 <View style={styles.tipRow}>
-                  <ShieldCheck color="#059669" size={16} strokeWidth={2.2} />
+                  <ShieldCheck color={modernBankingColors.success} size={16} strokeWidth={2.2} />
                   <AppText style={styles.tipText}>
                     Hoàn tất eKYC sau khi đăng nhập để kích hoạt hạn mức.
                   </AppText>
@@ -124,7 +121,7 @@ export function RegisterSuccessScreen() {
               >
                 <View style={[styles.primaryButton, { backgroundColor: theme.primary }]}>
                   <AppText style={styles.primaryButtonText}>Đăng nhập ngay</AppText>
-                  <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.4} />
+                  <ArrowRight color={modernBankingColors.white} size={16} strokeWidth={2.4} />
                 </View>
               </AnimatedPressable>
             </View>
@@ -150,7 +147,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerContainer: {
-    backgroundColor: '#0F172A',
+    backgroundColor: modernBankingColors.surface,
     left: 0,
     overflow: 'hidden',
     position: 'absolute',
@@ -168,7 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ambientGlow: {
-    backgroundColor: 'rgba(217, 119, 6, 0.14)',
+    backgroundColor: 'rgba(29, 78, 216, 0.06)',
     borderRadius: 30,
     height: 54,
     position: 'absolute',
@@ -183,16 +180,16 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: '900',
     letterSpacing: 0.8,
-    textShadowColor: 'rgba(217, 119, 6, 0.65)',
+    textShadowColor: 'rgba(29, 78, 216, 0.18)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 12,
   },
   logoMate: {
-    color: '#FFFFFF',
+    color: modernBankingColors.textPrimary,
     fontSize: 32,
     fontWeight: '700',
     letterSpacing: -0.2,
-    textShadowColor: 'rgba(0, 0, 0, 0.55)',
+    textShadowColor: 'rgba(17, 24, 39, 0.12)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
   },
@@ -204,7 +201,7 @@ const styles = StyleSheet.create({
     width: 6,
     ...(Platform.OS === 'ios'
       ? {
-          shadowColor: '#D97706',
+          shadowColor: modernBankingColors.primary,
           shadowOffset: { height: 1, width: 0 },
           shadowOpacity: 0.9,
           shadowRadius: 4,
@@ -224,7 +221,7 @@ const styles = StyleSheet.create({
     height: 3.5,
     ...(Platform.OS === 'ios'
       ? {
-          shadowColor: '#D97706',
+          shadowColor: modernBankingColors.primary,
           shadowOffset: { height: 1, width: 0 },
           shadowOpacity: 0.8,
           shadowRadius: 3,
@@ -238,13 +235,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   sloganLine: {
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+    backgroundColor: modernBankingColors.borderSubtle,
     height: 0.75,
     width: 14,
   },
   sloganText: {
-    color: '#FFFFFF',
-    fontSize: 8.5,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 1.3,
     opacity: 0.9,
@@ -258,7 +255,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     flex: 1,
     overflow: 'hidden',
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingTop: 24,
     width: '100%',
     ...(Platform.OS === 'ios'
@@ -286,7 +283,7 @@ const styles = StyleSheet.create({
   },
   outerCircle: {
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: modernBankingColors.successBackground,
     borderRadius: 36,
     height: 68,
     justifyContent: 'center',
@@ -294,29 +291,29 @@ const styles = StyleSheet.create({
   },
   innerCircle: {
     alignItems: 'center',
-    backgroundColor: '#D1FAE5',
+    backgroundColor: modernBankingColors.successBackground,
     borderRadius: 26,
     height: 50,
     justifyContent: 'center',
     width: 50,
   },
   title: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 21,
     fontWeight: '700',
     lineHeight: 25,
     textAlign: 'center',
   },
   subtitle: {
-    color: '#64748B',
-    fontSize: 12.5,
-    lineHeight: 18,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
+    lineHeight: 19,
     marginTop: 4,
     textAlign: 'center',
   },
   tipsBox: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+    backgroundColor: modernBankingColors.surfaceSecondary,
+    borderColor: modernBankingColors.border,
     borderRadius: 12,
     borderWidth: 1,
     gap: 8,
@@ -330,13 +327,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   tipText: {
-    color: '#334155',
+    color: modernBankingColors.textPrimary,
     flex: 1,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 19,
   },
   tipDivider: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: modernBankingColors.disabled,
     height: 1,
     width: '100%',
   },
@@ -355,7 +352,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14.5,
     fontWeight: '700',
   },
@@ -367,20 +364,20 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   versionText: {
-    color: '#94A3B8',
-    fontSize: 10.5,
+    color: modernBankingColors.textMuted,
+    fontSize: 13,
     fontWeight: '500',
     letterSpacing: 0.3,
   },
   creditsText: {
-    color: '#94A3B8',
-    fontSize: 10.5,
+    color: modernBankingColors.textMuted,
+    fontSize: 13,
     fontWeight: '400',
     marginTop: 2,
     textAlign: 'center',
   },
   creditsBrand: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
   },
 });

@@ -213,6 +213,16 @@ export class Loan extends PublicDocument {
   @Prop({ default: 0, type: Number })
   overdueDays!: number;
 
+  /** Fresh Fineract-derived next unpaid installment used by staff monitoring. */
+  @Prop({ default: null, type: Date })
+  nextInstallmentDueAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  servicingScheduleSyncedAt!: Date | null;
+
+  @Prop({ default: null, type: Boolean })
+  servicingScheduleAvailable!: boolean | null;
+
   @Prop({ default: null, type: String })
   overdueTierId!: string | null;
 
@@ -614,6 +624,12 @@ LoanSchema.index({ borrowerId: 1, repaymentStatus: 1, status: 1 });
 LoanSchema.index({ borrowerId: 1, createdAt: -1 });
 LoanSchema.index({ borrowerId: 1, actualDisbursementDate: 1 });
 LoanSchema.index({ status: 1, createdAt: -1 });
+LoanSchema.index({
+  status: 1,
+  servicingScheduleAvailable: 1,
+  servicingScheduleSyncedAt: 1,
+  nextInstallmentDueAt: 1,
+});
 LoanSchema.index({ status: 1, autoInvestLastScannedAt: 1, id: 1 });
 LoanSchema.index({
   status: 1,

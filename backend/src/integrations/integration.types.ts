@@ -265,7 +265,6 @@ export interface FineractClientApi {
   getClientById(clientId: string): Promise<FineractClient | null>;
   findClientByExternalId(externalId: string): Promise<FineractClient | null>;
   findClientByPhoneNumber(phoneNumber: string): Promise<FineractClient | null>;
-  listClients(): Promise<FineractClient[]>;
   verifySavingsAccountOwnership(
     clientId: string,
     accountId: string,

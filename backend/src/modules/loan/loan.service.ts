@@ -3,6 +3,12 @@ import { installmentDisplayStatus } from './loan-installment-display';
 import { deriveLoanCompletionType } from './loan-completion';
 import { captureOriginalTermSnapshot } from './loan-original-term';
 import {
+  LOAN_DUE_SERVICING_STATUSES,
+  LOAN_SERVICING_STATUSES,
+  servicingSnapshotFreshnessCutoff,
+  upcomingDueWindow,
+} from './loan-servicing-snapshot';
+import {
   Injectable,
   Logger,
   Inject,
@@ -61,6 +67,7 @@ import {
 } from './loan-review.policy';
 import {
   RejectLoanDto,
+  STAFF_LOAN_REVIEW_STATUSES,
   StaffLoanReviewDetail,
   StaffLoanDisbursementSummary,
   StaffLoanReviewListItem,
@@ -5440,6 +5447,35 @@ export class LoanService {
       loan.status = hasBeenRescheduled ? 'RESCHEDULED' : 'ACTIVE';
     }
 
+    loan.servicingScheduleSyncedAt = new Date();
+    loan.nextInstallmentDueAt = null;
+    loan.servicingScheduleAvailable = false;
+    const schedulePeriods = (
+      coreLoan as { repaymentSchedule?: { periods?: unknown[] } }
+    ).repaymentSchedule?.periods;
+    if (Array.isArray(schedulePeriods) && schedulePeriods.length > 0) {
+      try {
+        const schedule = this.normalizeOfficialRepaymentSchedule(
+          loan,
+          coreLoan,
+        ) as {
+          nextInstallment: { dueDate: string | null } | null;
+        };
+        const nextDueDate = schedule.nextInstallment?.dueDate;
+        if (!schedule.nextInstallment) {
+          loan.servicingScheduleAvailable = true;
+        } else if (nextDueDate) {
+          const parsedDueDate = new Date(nextDueDate);
+          if (Number.isFinite(parsedDueDate.getTime())) {
+            loan.nextInstallmentDueAt = parsedDueDate;
+            loan.servicingScheduleAvailable = true;
+          }
+        }
+      } catch {
+        // Schedule data is a monitoring projection; it must not block overdue reconciliation.
+      }
+    }
+
     if (this.overdueServicing && !loan.overduePolicySnapshot) {
       const config = await this.overdueServicing.configurationForLoan(loan);
       const snapshotAt = new Date();
@@ -5599,7 +5635,7 @@ export class LoanService {
     const activeLoans = await this.loans
       .find({
         borrowerId,
-        status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
+        status: { $in: [...LOAN_SERVICING_STATUSES] },
       })
       .exec();
 
@@ -6258,23 +6294,7 @@ export class LoanService {
     );
   }
 
-  private readonly reviewListStatuses = [
-    'PENDING_SIGNATURE',
-    'SUBMITTED',
-    'FUNDING',
-    'FUNDED',
-    'ACTIVE',
-    'OVERDUE',
-    'REPAID',
-    'REJECTED',
-    'CANCELLED',
-    // Legacy values remain visible/searchable in the Admin application list.
-    'DRAFT',
-    'CREDIT_ASSESSMENT',
-    'APPROVED',
-    'SETTLED',
-    'CLOSED',
-  ] as const;
+  private readonly reviewListStatuses = STAFF_LOAN_REVIEW_STATUSES;
 
   private needsHumanReviewFilter(): Record<string, unknown> {
     return {
@@ -6440,8 +6460,13 @@ export class LoanService {
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
     const reviewScope = query.reviewScope ?? 'NEEDS_REVIEW';
     const needsHumanReviewFilter = this.needsHumanReviewFilter();
+    const needsHumanReviewConditions = Array.isArray(
+      needsHumanReviewFilter.$and,
+    )
+      ? (needsHumanReviewFilter.$and as unknown[])
+      : [];
     const filter: Record<string, any> =
-      query.status === 'PENDING_SIGNATURE'
+      query.status === 'PENDING_SIGNATURE' && query.exactStatusOnly !== 'true'
         ? {
             $or: [
               { status: 'PENDING_SIGNATURE' },
@@ -6455,11 +6480,7 @@ export class LoanService {
           ? { status: query.status }
           : {};
     if (reviewScope === 'NEEDS_REVIEW') {
-      filter.$and = [
-        ...(Array.isArray((needsHumanReviewFilter as any).$and)
-          ? (needsHumanReviewFilter as any).$and
-          : []),
-      ];
+      filter.$and = [...needsHumanReviewConditions];
     } else if (reviewScope !== 'ALL') {
       filter.decisionMode = reviewScope;
     }
@@ -6476,6 +6497,30 @@ export class LoanService {
         status: { $in: ['ACTIVE', 'OVERDUE'] },
         overdueDays: { $gt: 0 },
       });
+    if (query.servicingOverdueOnly === 'true')
+      analyticsConditions.push({
+        status: { $in: [...LOAN_SERVICING_STATUSES] },
+        servicingScheduleAvailable: true,
+        servicingScheduleSyncedAt: {
+          $gte: servicingSnapshotFreshnessCutoff(),
+        },
+        $or: [{ overdueDays: { $gt: 0 } }, { status: 'OVERDUE' }],
+      });
+    if (query.upcomingDueOnly === 'true') {
+      const dueWindow = upcomingDueWindow();
+      analyticsConditions.push({
+        status: { $in: [...LOAN_DUE_SERVICING_STATUSES] },
+        servicingScheduleAvailable: true,
+        servicingScheduleSyncedAt: {
+          $gte: servicingSnapshotFreshnessCutoff(),
+        },
+        nextInstallmentDueAt: {
+          $gte: dueWindow.start,
+          $lt: dueWindow.endExclusive,
+        },
+        $or: [{ overdueDays: { $lte: 0 } }, { overdueDays: null }],
+      });
+    }
     if (query.fundingDeadlineDays === '3')
       analyticsConditions.push({
         status: 'FUNDING',

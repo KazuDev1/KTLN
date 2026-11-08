@@ -1,5 +1,5 @@
+import { radii, spacing, modernBankingColors } from '@/theme/tokens';
 import Constants from 'expo-constants';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Eye, EyeOff, LockKeyhole, Phone, ShieldCheck } from 'lucide-react-native';
 import {
@@ -20,13 +20,12 @@ import {
   ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppText } from '@/components/ui/app-text';
 import { formatPhoneInputDisplay, sanitizePhoneInput } from '@/features/auth/utils/normalize-phone-number';
 import { useTheme } from '@/hooks/use-theme';
-import { radii, spacing } from '@/theme/tokens';
+import { useAppTheme } from '@/theme/theme-provider';
 
 export function AuthScaffold({
   children,
@@ -36,33 +35,12 @@ export function AuthScaffold({
   footer?: boolean;
 }) {
   const theme = useTheme();
+  const { isDark } = useAppTheme();
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <View style={[styles.glow, styles.topGlow, { backgroundColor: theme.primary }]} />
-        <View style={[styles.glow, styles.bottomGlow, { backgroundColor: theme.focusRing }]} />
-        <Svg height="100%" style={StyleSheet.absoluteFill} width="100%">
-          <Defs>
-            <Pattern height="20" id="authDots" patternUnits="userSpaceOnUse" width="20">
-              <Circle cx="2" cy="2" fill={theme.mutedForeground} opacity={0.22} r="1.15" />
-            </Pattern>
-          </Defs>
-          <Rect fill="url(#authDots)" height="150" opacity={0.42} width="150" x="20" y="72" />
-          <Circle cx="395" cy="195" fill="none" opacity={0.32} r="158" stroke={theme.border} />
-          <Circle cx="-20" cy="690" fill="none" opacity={0.26} r="180" stroke={theme.border} />
-          <Path
-            d="M-50 270 C 80 205, 176 340, 302 278 S 470 224, 540 310"
-            fill="none"
-            opacity={0.16}
-            stroke={theme.focusRing}
-            strokeWidth="1.2"
-          />
-        </Svg>
-      </View>
-
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView
           bounces={false}
@@ -287,31 +265,37 @@ export function AuthPrimaryButton({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const isDisabled = disabled || loading;
+  const [pressed, setPressed] = useState(false);
+  const isDisabled = Boolean(disabled);
+  const isBusy = isDisabled || Boolean(loading);
+  const backgroundColor = isDisabled
+    ? theme.disabled
+    : pressed
+      ? theme.primaryPressed
+      : theme.primaryButton;
+  const textColor = isDisabled ? theme.disabledForeground : theme.primaryForeground;
 
   return (
     <AnimatedPressable
       accessibilityRole="button"
-      disabled={isDisabled}
+      disabled={isBusy}
       onPress={onPress}
-      scaleTo={isDisabled ? 1 : 0.98}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      scaleTo={isBusy ? 1 : 0.98}
       style={{ width: '100%' }}
     >
-      <LinearGradient
-        colors={isDisabled ? ['#9CA3AF', '#6B7280'] : [theme.primary, `${theme.primary}E0`]}
-        end={{ x: 1, y: 0 }}
-        start={{ x: 0, y: 0 }}
+      <View
         style={[
           styles.primaryButtonGradient,
           {
-            opacity: isDisabled ? 0.6 : 1,
-            shadowColor: theme.primary,
+            backgroundColor,
           },
         ]}
       >
-        {loading ? <ActivityIndicator color="#FFFFFF" style={{ marginRight: 8 }} /> : null}
-        <AppText style={styles.buttonTextGradient}>{children}</AppText>
-      </LinearGradient>
+        {loading ? <ActivityIndicator color={textColor} style={{ marginRight: 8 }} /> : null}
+        <AppText style={[styles.buttonTextGradient, { color: textColor }]}>{children}</AppText>
+      </View>
     </AnimatedPressable>
   );
 }
@@ -352,71 +336,59 @@ export function AuthCheckbox({
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   flex: { flex: 1 },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: spacing.xl },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.screenHorizontal, paddingVertical: spacing.sectionGap },
   content: { alignSelf: 'center', maxWidth: 430, width: '100%' },
-  glow: { borderRadius: 999, opacity: 0.1, position: 'absolute' },
-  topGlow: { height: 330, right: -140, top: -130, width: 330 },
-  bottomGlow: { bottom: -150, height: 380, left: -165, opacity: 0.07, width: 380 },
   brand: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg, paddingHorizontal: 4 },
-  brandMark: { alignItems: 'center', borderRadius: 16, height: 50, justifyContent: 'center', width: 50 },
+  brandMark: { alignItems: 'center', borderRadius: radii.md, height: 44, justifyContent: 'center', width: 44 },
   brandName: { fontSize: 16 },
   card: {
-    borderRadius: 24,
+    borderColor: modernBankingColors.border,
+    borderRadius: radii.md,
     borderWidth: 1,
-    elevation: 8,
-    gap: spacing.lg,
-    paddingHorizontal: 22,
-    paddingVertical: 24,
-    shadowOffset: { height: 10, width: 0 },
-    shadowOpacity: 0.22,
-    shadowRadius: 24,
+    gap: spacing.componentGap,
+    padding: spacing.cardPadding,
   },
   header: { alignItems: 'center', gap: spacing.xs },
   headerCenter: { alignItems: 'center' },
   headerLeft: { alignItems: 'flex-start' },
-  title: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
   titleLeft: { textAlign: 'left' },
   subtitle: { maxWidth: 320, textAlign: 'center' },
   subtitleLeft: { maxWidth: '100%', textAlign: 'left' },
-  field: { gap: spacing.xs },
-  fieldLabel: { fontSize: 12, letterSpacing: 0.15 },
+  field: { gap: spacing.componentGap },
+  fieldLabel: { fontSize: 13, letterSpacing: 0.1 },
   inputShell: {
     alignItems: 'center',
     borderRadius: radii.md,
     borderWidth: 1,
     flexDirection: 'row',
     minHeight: 52,
-    paddingHorizontal: 14,
+    paddingHorizontal: spacing.screenHorizontal,
   },
-  input: { flex: 1, fontSize: 14, fontWeight: '600', minHeight: 50, paddingVertical: 0 },
+  input: { flex: 1, fontSize: 14, fontWeight: '400', minHeight: 48, paddingVertical: 0 },
   error: { lineHeight: 16 },
   phonePrefix: { alignItems: 'center', flexDirection: 'row', gap: 8 },
   prefixDivider: { height: 24, marginHorizontal: 2, width: 1 },
   eyeButton: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 40, marginRight: -6 },
   primaryButtonGradient: {
     alignItems: 'center',
-    borderRadius: 14,
-    elevation: 4,
+    borderRadius: radii.md,
     flexDirection: 'row',
-    height: 52,
+    minHeight: 52,
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    shadowOffset: { height: 4, width: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
+    paddingHorizontal: spacing.screenHorizontal,
     width: '100%',
   },
   buttonTextGradient: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
   checkboxRow: { alignItems: 'center', flexDirection: 'row', gap: 9, minHeight: 44 },
   checkbox: { alignItems: 'center', borderRadius: 7, borderWidth: 1.5, height: 20, justifyContent: 'center', width: 20 },
   checkmark: { fontSize: 12, fontWeight: '900', lineHeight: 14 },
   checkboxLabel: { flexShrink: 1, fontSize: 13 },
   footer: { alignItems: 'center', gap: 2, paddingTop: spacing.lg },
-  footerText: { fontSize: 10, opacity: 0.72, textAlign: 'center' },
+  footerText: { fontSize: 11, opacity: 0.72, textAlign: 'center' },
   loginBrand: {
     alignItems: 'center',
     alignSelf: 'center',

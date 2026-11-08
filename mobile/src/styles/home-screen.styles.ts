@@ -1,3 +1,4 @@
+import { spacing, modernBankingColors } from '@/theme/tokens';
 import { Dimensions, StyleSheet } from 'react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -7,65 +8,135 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingTop: 12,
-    paddingBottom: 32,
+    paddingTop: 8,
+    paddingBottom: 24,
   },
 
-  /* 2. Hero Card Gradient */
+  /* 2. Compact monochrome balance card */
   heroCardShadow: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 16,
+    marginHorizontal: spacing.screenHorizontal,
+    marginBottom: spacing.componentGap,
+    borderRadius: 12,
     overflow: 'hidden',
   },
   heroCard: {
     paddingVertical: 20,
-    paddingHorizontal: 18,
-  },
-  cardPattern: {
-    ...StyleSheet.absoluteFill,
-    width: '100%',
-    height: '100%',
-    opacity: 0.12,
+    paddingHorizontal: spacing.cardPadding,
   },
   heroCardTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#f9f1d4ff',
+    fontSize: 16,
+    fontWeight: '500',
+    color: modernBankingColors.white,
   },
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 8,
-    marginBottom: 14,
+    marginBottom: 10,
   },
   balanceAmount: {
     flex: 1,
-    fontSize: 25,
-    fontWeight: '900',
-    color: '#f9f1d4ff',
-    letterSpacing: -0.5,
+    fontSize: 28,
+    fontWeight: '700',
+    color: modernBankingColors.white,
+    letterSpacing: -0.25,
   },
   eyeButton: {
     paddingLeft: 8,
   },
   interestNote: {
     fontSize: 13,
-    fontWeight: '500',
-    color: '#f9f1d4ff',
+    fontWeight: '400',
+    color: '#F3F4F6',
   },
   heroSubtitleNote: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#f9f1d4ff',
+    fontSize: 15,
+    fontWeight: '400',
+    color: '#F3F4F6',
+  },
+  creditLimitCard: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#DBEAFE',
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+    padding: 12,
+    position: 'relative',
+  },
+  creditLimitHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  creditLimitWalletIcon: {
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    borderRadius: 10,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  creditLimitTitle: {
+    color: '#111827',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  creditLimitBalanceRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    marginTop: 8,
+  },
+  creditLimitAmount: {
+    color: '#111827',
+    flex: 1,
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.25,
+  },
+  creditLimitEyeButton: {
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    marginLeft: 8,
+    width: 36,
+  },
+  creditLimitDivider: {
+    backgroundColor: '#E5E7EB',
+    height: StyleSheet.hairlineWidth,
+    marginBottom: 8,
+  },
+  creditLimitFooter: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 4,
+  },
+  creditLimitDebtLabel: {
+    color: '#374151',
+    fontSize: 15,
+  },
+  creditLimitDebtAmount: {
+    color: '#1D4ED8',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  creditLimitWaves: {
+    bottom: 0,
+    height: 90,
+    position: 'absolute',
+    right: 0,
+    width: 145,
   },
 
   /* 3. Grid 8 nút tiện ích (4 icon/hàng, hiển thị tự nhiên trên nền) */
   featuresWrap: {
-    paddingHorizontal: 8,
-    marginTop: 4,
-    marginBottom: 20,
+    paddingHorizontal: spacing.screenHorizontal,
+    marginTop: 0,
+    marginBottom: spacing.sectionGap,
   },
   featureRow: {
     flexDirection: 'row',
@@ -78,33 +149,33 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   featureIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 13,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 5,
+    marginBottom: 4,
   },
   featureLabel: {
-    fontSize: 10.5,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '500',
     textAlign: 'center',
-    lineHeight: 14,
+    lineHeight: 16,
   },
 
   /* 4. Section: Cơ hội đầu tư nổi bật / Khoản cần thanh toán / Gói vay đề xuất (Không bọc card ngoài) */
   sectionWrap: {
-    marginBottom: 20,
+    marginBottom: spacing.cardGap,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    paddingHorizontal: spacing.screenHorizontal,
+    marginVertical: 4,
   },
   sectionHeading: {
-    fontSize: 12,
+    fontSize: 17,
     fontWeight: '600',
   },
   seeAllButton: {
@@ -112,54 +183,44 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   seeAllText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   },
   horizontalScrollList: {
-    paddingHorizontal: 16,
-    gap: 12,
+    paddingHorizontal: spacing.screenHorizontal,
+    gap: spacing.cardGap,
   },
 
-  /* Card con bên trong scroll ngang - Full chiều ngang (SCREEN_WIDTH - 32) */
+  /* Horizontal cards preserve the 12px viewport inset. */
   opportunityCard: {
-    width: SCREEN_WIDTH - 32,
-    borderRadius: 16,
+    width: SCREEN_WIDTH - 24,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 1,
+    padding: spacing.cardPadding,
   },
   cardItem: {
-    width: SCREEN_WIDTH - 32,
-    borderRadius: 16,
+    width: SCREEN_WIDTH - 24,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: 14,
+    padding: spacing.cardPadding,
     justifyContent: 'space-between',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 1,
   },
 
   cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
     gap: 8,
   },
   loanTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     flex: 1,
   },
   cardItemTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     flex: 1,
   },
   badgePill: {
@@ -173,8 +234,8 @@ export const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   badgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '600',
   },
 
   /* 3 Cột chỉ số (Stats Box) */
@@ -186,7 +247,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 9,
     paddingHorizontal: 8,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   statCol: {
     flex: 1,
@@ -209,20 +270,20 @@ export const styles = StyleSheet.create({
     height: 22,
   },
   statMicroLabel: {
-    fontSize: 9,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '500',
     letterSpacing: 0.3,
     marginBottom: 3,
     textTransform: 'uppercase',
   },
   statValue: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
   },
 
   /* Tiến độ gọi vốn */
   progressSection: {
-    marginBottom: 12,
+    marginBottom: 8,
   },
   progressRow: {
     flexDirection: 'row',
@@ -238,7 +299,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   progressBarTrack: {
-    height: 4,
+    height: 5,
     borderRadius: 2,
     overflow: 'hidden',
   },
@@ -249,33 +310,33 @@ export const styles = StyleSheet.create({
 
   /* Nút hành động trong card */
   investButton: {
-    height: 42,
+    height: 44,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     width: '100%',
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.screenHorizontal,
   },
   investButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    color: modernBankingColors.white,
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0,
     lineHeight: 18,
     textAlign: 'center',
   },
   cardActionButton: {
-    height: 42,
+    height: 44,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
   },
   cardActionButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    color: modernBankingColors.white,
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
 });

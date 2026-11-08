@@ -12,7 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
-  Eye,
   Filter,
   PiggyBank,
   ShieldCheck,
@@ -34,7 +33,6 @@ import {
   ExportExcelButton,
   FilterCard,
   FilterSearch,
-  ImportExcelButton,
   RefreshToolbarButton,
 } from "@/components/toolbar/filter-card";
 import { useAuth } from "@/features/auth/auth-context";
@@ -63,19 +61,19 @@ type DirectoryResponse = CustomerListResponse<BorrowerListItem, BorrowerSummary>
 
 function badgeClass(value: string | null, kind: "status" | "ekyc" | "credit" = "status") {
   if (kind === "ekyc") {
-    if (value === "APPROVED") return "border-success/30 bg-success/10 text-success";
-    if (value === "REJECTED" || value === "EXPIRED") return "border-destructive/30 bg-destructive/10 text-destructive";
-    if (value === "PENDING" || value === "SUBMITTED" || value === "UNDER_REVIEW" || value === "MANUAL_REVIEW" || value === "IN_PROGRESS") return "border-warning/30 bg-warning/10 text-warning";
-    return "border-border bg-muted text-muted-foreground";
+    if (value === "APPROVED") return "border-0 bg-success text-white";
+    if (value === "REJECTED" || value === "EXPIRED") return "border-0 bg-destructive text-white";
+    if (value === "PENDING" || value === "SUBMITTED" || value === "UNDER_REVIEW" || value === "MANUAL_REVIEW" || value === "IN_PROGRESS") return "border-0 bg-warning text-white";
+    return "border-0 bg-muted-foreground text-white";
   }
   if (kind === "credit") {
-    if (value === "GOOD" || value === "VERY_GOOD" || value === "EXCELLENT") return "border-success/30 bg-success/10 text-success";
-    if (value === "FAIR" || value === "AVERAGE") return "border-warning/30 bg-warning/10 text-warning";
-    return "border-destructive/30 bg-destructive/10 text-destructive";
+    if (value === "GOOD" || value === "VERY_GOOD" || value === "EXCELLENT") return "border-0 bg-success text-white";
+    if (value === "FAIR" || value === "AVERAGE") return "border-0 bg-warning text-white";
+    return "border-0 bg-destructive text-white";
   }
-  if (value === "ACTIVE") return "border-success/30 bg-success/10 text-success";
-  if (value === "DISABLED" || value === "SUSPENDED" || value === "LOCKED") return "border-destructive/30 bg-destructive/10 text-destructive";
-  return "border-border bg-muted text-muted-foreground";
+  if (value === "ACTIVE") return "border-0 bg-success text-white";
+  if (value === "DISABLED" || value === "SUSPENDED" || value === "LOCKED") return "border-0 bg-destructive text-white";
+  return "border-0 bg-muted-foreground text-white";
 }
 
 const borrowerExportHeaders = [
@@ -219,18 +217,18 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
     if (kind === "borrower") {
       const summary = data?.summary as BorrowerSummary | undefined;
       return [
-        { icon: Users, label: t("borrower.summary.total"), value: summary?.totalBorrowers ?? "—", className: "border-l-4 border-l-primary bg-primary/5" },
-        { icon: ShieldCheck, label: t("borrower.summary.approved"), value: summary?.ekycApproved ?? "—", className: "border-l-4 border-l-success bg-success/5" },
-        { icon: Filter, label: t("borrower.summary.incomplete"), value: summary?.ekycIncomplete ?? "—", className: "border-l-4 border-l-warning bg-warning/5" },
-        { icon: BriefcaseBusiness, label: t("borrower.summary.activeLoans"), value: summary?.activeBorrowers ?? "—", className: "border-l-4 border-l-info bg-info/5" },
+        { icon: Users, label: t("borrower.summary.total"), value: summary?.totalBorrowers ?? "—", className: "border-border bg-card shadow-none", iconClassName: "text-primary" },
+        { icon: ShieldCheck, label: t("borrower.summary.approved"), value: summary?.ekycApproved ?? "—", className: "border-border bg-card shadow-none", iconClassName: "text-success" },
+        { icon: Filter, label: t("borrower.summary.incomplete"), value: summary?.ekycIncomplete ?? "—", className: "border-border bg-card shadow-none", iconClassName: "text-warning" },
+        { icon: BriefcaseBusiness, label: t("borrower.summary.activeLoans"), value: summary?.activeBorrowers ?? "—", className: "border-border bg-card shadow-none", iconClassName: "text-info" },
       ];
     }
     const summary = data?.summary as InvestorSummary | undefined;
     return [
-      { icon: PiggyBank, label: t("investor.summary.total"), value: summary?.totalInvestors ?? "—", className: "border-l-4 border-l-primary bg-primary/5" },
-      { icon: ShieldCheck, label: t("investor.summary.approved"), value: summary?.ekycApproved ?? "—", className: "border-l-4 border-l-success bg-success/5" },
-      { icon: Users, label: t("investor.summary.active"), value: summary?.activeAccounts ?? "—", className: "border-l-4 border-l-info bg-info/5" },
-      { icon: CircleDollarSign, label: t("investor.summary.totalValue"), value: formatMoney(summary?.totalInvestedAmount), className: "border-l-4 border-l-warning bg-warning/5" },
+      { icon: PiggyBank, label: t("investor.summary.total"), value: summary?.totalInvestors ?? "—", className: "border-primary/25 border-l-4 border-l-primary bg-primary/10 shadow-[var(--shadow-md)]", iconClassName: "text-primary" },
+      { icon: ShieldCheck, label: t("investor.summary.approved"), value: summary?.ekycApproved ?? "—", className: "border-success/25 border-l-4 border-l-success bg-success/10 shadow-[var(--shadow-md)]", iconClassName: "text-success" },
+      { icon: Users, label: t("investor.summary.active"), value: summary?.activeAccounts ?? "—", className: "border-info/25 border-l-4 border-l-info bg-info/10 shadow-[var(--shadow-md)]", iconClassName: "text-info" },
+      { icon: CircleDollarSign, label: t("investor.summary.totalValue"), value: formatMoney(summary?.totalInvestedAmount), className: "border-warning/25 border-l-4 border-l-warning bg-warning/10 shadow-[var(--shadow-md)]", iconClassName: "text-warning" },
     ];
   }, [data?.summary, kind, t]);
 
@@ -239,21 +237,23 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
   }
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5 bg-background">
       <div className="shrink-0 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {summaryCards.map((card) => {
           const Icon = card.icon;
-          return <SummaryCard className={card.className} key={card.label} label={card.label}><div className="flex items-center justify-between"><span className="text-2xl font-semibold tracking-tight">{card.value}</span><Icon className="h-5 w-5 text-primary/70" /></div></SummaryCard>;
+          return <SummaryCard className={cn(card.className, "rounded-[6px]")} key={card.label} label={card.label} labelClassName="font-bold text-foreground/80"><div className="flex items-center justify-between"><span className="text-3xl font-bold tracking-tight text-foreground">{card.value}</span><Icon className={cn("h-5 w-5", card.iconClassName)} /></div></SummaryCard>;
         })}
       </div>
 
+      <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden rounded-[6px] border-border bg-card shadow-none">
       <FilterCard
+        className="rounded-none border-0 bg-transparent shadow-none"
         onSubmit={applySearch}
         secondary={
           <>
             {kind === "borrower" ? (
               <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
-                <SelectTrigger className="h-8 w-[140px] text-[13px]">
+                <SelectTrigger className="h-9 w-[140px] rounded-[4px] border-[0.5px] !border-[#94a3b8] text-[13px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -263,7 +263,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
               </Select>
             ) : null}
             <Select value={query.sortOrder ?? "desc"} onValueChange={(value) => updateQuery("sortOrder", value)}>
-              <SelectTrigger className="h-8 w-[140px] text-[13px]">
+              <SelectTrigger className="h-9 w-[140px] rounded-[4px] border-[0.5px] !border-[#94a3b8] text-[13px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -274,29 +274,21 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
             <div className="flex items-center gap-2">
               <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="whitespace-nowrap text-[13px] text-muted-foreground">{t("filters.from")}</span>
-              <AdminDatePicker className="h-8 w-[130px] text-[13px]" value={query.fromDate ?? ""} onChange={(value) => updateQuery("fromDate", value)} />
+              <AdminDatePicker className="h-9 w-[130px] rounded-[4px] border-[0.5px] !border-[#94a3b8] text-[13px]" value={query.fromDate ?? ""} onChange={(value) => updateQuery("fromDate", value)} />
             </div>
             <div className="flex items-center gap-2">
               <span className="whitespace-nowrap text-[13px] text-muted-foreground">{t("filters.to")}</span>
-              <AdminDatePicker className="h-8 w-[130px] text-[13px]" value={query.toDate ?? ""} onChange={(value) => updateQuery("toDate", value)} />
+              <AdminDatePicker className="h-9 w-[130px] rounded-[4px] border-[0.5px] !border-[#94a3b8] text-[13px]" value={query.toDate ?? ""} onChange={(value) => updateQuery("toDate", value)} />
             </div>
-            <Button size="sm" variant="outline" type="submit">{t("actions.apply")}</Button>
-            <Button size="sm" variant="outline" type="button" onClick={() => { setDraftSearch(""); setQuery({ page: 1, limit: PAGE_SIZE, sortBy: "createdAt", sortOrder: "desc" }); }}>{t("actions.reset")}</Button>
-            <RefreshToolbarButton loading={loading} onClick={() => void load()} />
-            <ExportExcelButton disabled={loading || !data?.items.length} onClick={() => handleExportDirectory(kind, data?.items ?? [])} />
-            <ImportExcelButton
-              entityLabel={kind === "borrower" ? t("borrower.summary.total") : t("investor.summary.total")}
-              sampleRow={kind === "borrower"
-                ? [1, "USR-001", "Nguyễn Văn A", "0901234567", "nguyenvana@mail.com", "APPROVED", 700, "GOOD", 100000000, 2, 1, "23/08/2026", "ACTIVE"]
-                : [1, "USR-001", "Nguyễn Thị B", "0907654321", "nguyenthib@mail.com", "APPROVED", 5, 500000000, 3, "23/08/2026", "ACTIVE"]}
-              templateFilename={kind === "borrower" ? "mau_import_nguoi_vay" : "mau_import_nha_dau_tu"}
-              templateHeaders={kind === "borrower" ? borrowerExportHeaders : investorExportHeaders}
-              templateSheet={kind === "borrower" ? "Người vay" : "Nhà đầu tư"}
-            />
+            <Button className="h-9 rounded-[4px] border-[0.5px] !border-[#94a3b8]" size="sm" variant="outline" type="submit">{t("actions.apply")}</Button>
+            <Button className="h-9 rounded-[4px] border-[0.5px] !border-[#94a3b8]" size="sm" variant="outline" type="button" onClick={() => { setDraftSearch(""); setQuery({ page: 1, limit: PAGE_SIZE, sortBy: "createdAt", sortOrder: "desc" }); }}>{t("actions.reset")}</Button>
+            <RefreshToolbarButton className="h-9 rounded-[4px] border-[0.5px] !border-[#94a3b8]" loading={loading} onClick={() => void load()} />
+            <ExportExcelButton className="h-9 rounded-[4px] border-[0.5px] !border-[#94a3b8]" disabled={loading || !data?.items.length} onClick={() => handleExportDirectory(kind, data?.items ?? [])} />
           </>
         }
       >
         <FilterSearch
+          className="rounded-[4px] border-[0.5px] !border-[#94a3b8]"
           label={t("filters.search")}
           onChange={setDraftSearch}
           placeholder={t("filters.search")}
@@ -304,7 +296,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
         />
         <div className="min-w-[245px] grow sm:grow-0 shrink-0">
           <Select value={query.status ?? "all"} onValueChange={(value) => updateQuery("status", value === "all" ? "" : value)}>
-            <SelectTrigger className="h-9">
+            <SelectTrigger className="h-10 rounded-[4px] border-[0.5px] !border-[#94a3b8]">
               <SelectValue placeholder={t("filters.allStatuses")} />
             </SelectTrigger>
             <SelectContent>
@@ -315,7 +307,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
         </div>
         <div className="min-w-[215px] grow sm:grow-0 shrink-0">
           <Select value={query.ekycStatus ?? "all"} onValueChange={(value) => updateQuery("ekycStatus", value === "all" ? "" : value)}>
-            <SelectTrigger className="h-9">
+            <SelectTrigger className="h-10 rounded-[4px] border-[0.5px] !border-[#94a3b8]">
               <SelectValue placeholder={t("filters.allEkyc")} />
             </SelectTrigger>
             <SelectContent>
@@ -327,7 +319,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
         {kind === "borrower" ? (
           <div className="min-w-[225px] grow sm:grow-0 shrink-0">
             <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateQuery("creditRating", value === "all" ? "" : value)}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger className="h-10 rounded-[4px] border-[0.5px] !border-[#94a3b8]">
                 <SelectValue placeholder={t("filters.allRatings")} />
               </SelectTrigger>
               <SelectContent>
@@ -339,7 +331,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
         ) : (
           <div className="min-w-[190px] grow sm:grow-0 shrink-0">
             <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger className="h-10 rounded-[4px] border-[0.5px] !border-[#94a3b8]">
                 <SelectValue placeholder={t("filters.newest")} />
               </SelectTrigger>
               <SelectContent>
@@ -355,20 +347,20 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
       {loading ? (
         <TableSkeleton rows={PAGE_SIZE} />
       ) : data && data.items.length > 0 ? (
-        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none">
           <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
-            <table className="w-full min-w-[960px] text-left text-sm border-collapse">
-              <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/45 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <table className="w-full min-w-[960px] text-left text-sm border-collapse [&_th]:align-middle [&_td]:align-middle">
+              <thead className="sticky top-0 z-10 border-b border-slate-300 bg-primary-soft text-[13px] font-semibold uppercase tracking-wide text-foreground/80">
                 <tr>
                   <th className="px-4 py-3 text-center w-12">STT</th>
-                  <th className="px-4 py-3">{t("columns.name")}</th>
-                  <th className="px-4 py-3">{t("columns.contact")}</th>
-                  <th className="px-4 py-3">{t("columns.ekyc")}</th>
+                  <th className="px-4 py-3 text-center">{t("columns.name")}</th>
+                  <th className="px-4 py-3 text-center">{t("columns.contact")}</th>
+                  <th className="px-4 py-3 text-center">{t("columns.ekyc")}</th>
                   {kind === "borrower" ? (
                     <>
-                      <th className="px-4 py-3">{t("columns.credit")}</th>
+                      <th className="px-4 py-3 text-center">{t("columns.credit")}</th>
                       <th className="px-4 py-3">{t("columns.limit")}</th>
-                      <th className="px-4 py-3">{t("columns.loans")}</th>
+                      <th className="px-4 py-3 text-center">{t("columns.loans")}</th>
                     </>
                   ) : (
                     <>
@@ -377,36 +369,36 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                       <th className="px-4 py-3">{t("columns.activePortfolio")}</th>
                     </>
                   )}
-                  <th className="px-4 py-3">{t("columns.joined")}</th>
-                  <th className="px-4 py-3">{t("columns.status")}</th>
-                  <th className="px-4 py-3 text-right">{t("columns.actions")}</th>
+                  <th className="px-4 py-3 text-center">{t("columns.joined")}</th>
+                  <th className="px-4 py-3 text-center">{t("columns.status")}</th>
+                  <th className="px-4 py-3 text-center">{t("columns.actions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-slate-300">
                 {data.items.map((item: BorrowerListItem | InvestorListItem, index: number) => (
-                  <tr className="transition-colors hover:bg-primary-soft/25" key={item.id}>
-                    <td className="px-4 py-3 text-center font-mono text-xs text-muted-foreground font-medium">{(page - 1) * PAGE_SIZE + index + 1}</td>
-                    <td className="px-4 py-3">
+                  <tr className="transition-colors hover:bg-primary-soft/75" key={item.id}>
+                    <td className="px-4 py-3 text-center text-foreground font-medium">{(page - 1) * PAGE_SIZE + index + 1}</td>
+                    <td className="px-4 py-3 text-center">
                       <Link
                         href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}
-                        className="font-semibold text-foreground hover:text-primary hover:underline transition-colors block"
+                        className="font-medium text-foreground hover:text-primary hover:underline transition-colors block"
                         title={`Họ tên: ${item.fullName}\nMã kỹ thuật: ${item.id}`}
                       >
                         {item.fullName}
                       </Link>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 text-center">
                       <div className="font-medium text-foreground select-all">{item.phoneNumber || "—"}</div>
-                      <div className="max-w-[200px] truncate text-xs text-muted-foreground select-all" title={item.email || ""}>
+                      <div className="max-w-[200px] truncate text-muted-foreground font-medium select-all" title={item.email || ""}>
                         {item.email || "—"}
                       </div>
                     </td>
-                    <td className="px-4 py-3"><Badge className={badgeClass(item.ekycStatus, "ekyc")}>{t(`ekyc.${item.ekycStatus}`)}</Badge></td>
+                    <td className="px-4 py-3 text-center"><Badge className={cn(badgeClass(item.ekycStatus, "ekyc"), "min-w-[84px] justify-center py-1.5")}>{t(`ekyc.${item.ekycStatus}`)}</Badge></td>
                     {kind === "borrower" && "creditScore" in item ? (
                       <>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-foreground text-[15px] tabular-nums">
+                        <td className="px-4 py-3 text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <span className="font-medium text-foreground tabular-nums">
                               {item.creditScore ?? "—"}
                             </span>
                             {item.creditRating ? (
@@ -416,7 +408,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                                   variant="outline"
                                   className={cn(
                                     badgeClass(item.creditRating, "credit"),
-                                    "px-2 py-0.5 text-[10px] uppercase tracking-wider font-semibold"
+                                    "w-[84px] justify-center px-2 py-1 text-[10px] uppercase tracking-wider font-semibold"
                                   )}
                                 >
                                   {t(`credit.${item.creditRating}`)}
@@ -426,28 +418,27 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                           </div>
                         </td>
                         <td className="px-4 py-3 font-medium">{formatMoney(item.creditLimit)}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 text-center">
                           <div className="font-medium text-foreground">{item.loanCount}</div>
-                          <div className="mt-0.5 text-[13px] text-muted-foreground">{t("table.activeCount", { count: item.activeLoanCount })}</div>
+                          <div className="mt-0.5 text-muted-foreground font-medium">{t("table.activeCount", { count: item.activeLoanCount })}</div>
                         </td>
                       </>
                     ) : null}
-                    {kind === "investor" && "investmentCount" in item ? <><td className="px-4 py-3 font-medium">{item.investmentCount}</td><td className="px-4 py-3 font-medium">{formatMoney(item.totalInvestedAmount)}</td><td className="px-4 py-3">{item.activeInvestmentCount}</td></> : null}
-                    <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(item.createdAt)}</td>
-                    <td className="px-4 py-3"><Badge className={badgeClass(item.status)}>{t(`status.${item.status}`)}</Badge></td>
-                    <td className="px-4 py-3 text-right">
+                    {kind === "investor" && "investmentCount" in item ? <><td className="px-4 py-3 font-medium">{item.investmentCount}</td><td className="px-4 py-3 font-medium">{formatMoney(item.totalInvestedAmount)}</td><td className="px-4 py-3 font-medium">{item.activeInvestmentCount}</td></> : null}
+                    <td className="px-4 py-3 whitespace-nowrap text-center text-foreground font-medium">{formatDate(item.createdAt)}</td>
+                    <td className="px-4 py-3 text-center"><Badge className={cn(badgeClass(item.status), "py-1.5")}>{t(`status.${item.status}`)}</Badge></td>
+                    <td className="px-4 py-3 text-center">
                       <Button
                         asChild
                         size="sm"
                         variant="outline"
-                        className="h-8 px-3 text-xs font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
+                        className="h-8 rounded-[4px] border-[0.5px] !border-[#94a3b8] px-3 text-sm font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
                       >
                         <Link
                           href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}
                           className="inline-flex items-center gap-1.5"
                         >
-                          {t("actions.view")}
-                          <Eye className="h-3.5 w-3.5" />
+                          {t("actions.viewDetails")}
                         </Link>
                       </Button>
                     </td>
@@ -478,11 +469,12 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
           </div>
         </Card>
       ) : !error && !loading && data ? (
-        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
+        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none">
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-8"><EmptyState message={t("empty")} /></div>
           <div className="flex shrink-0 flex-col gap-2.5 border-t border-border px-4 py-2.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>{t("pagination.summary", { page, totalPages, total })}</span><div className="flex items-center gap-1"><Button size="icon" variant="outline" disabled><ChevronLeft className="h-4 w-4" /></Button><span className="px-2 text-[13px] font-medium">{page} / {totalPages}</span><Button size="icon" variant="outline" disabled><ChevronRight className="h-4 w-4" /></Button></div></div>
         </Card>
       ) : null}
+      </Card>
     </PageContainer>
   );
 }

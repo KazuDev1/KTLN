@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -60,7 +61,7 @@ export function RestructuringPreviewScreen() {
 
   if (!valid || !state.preview || !state.input || !state.eligibility) return <View style={[styles.container, { backgroundColor: theme.background }]}>
     <StatusBar style="light" /><GradientHeader onBack={back} title="Phương án cơ cấu" />
-    <View style={styles.empty}><AlertTriangle color="#F59E0B" size={38} />
+    <View style={styles.empty}><AlertTriangle color={modernBankingColors.warning} size={38} />
       <AppText style={styles.emptyTitle}>Phương án không còn khả dụng</AppText>
       <AppText color="mutedForeground" style={styles.emptyText}>Vui lòng quay lại nhập thông tin và lập lại phương án mới.</AppText>
       <TouchableOpacity onPress={back} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><AppText style={styles.primaryText}>Quay lại</AppText></TouchableOpacity>
@@ -99,8 +100,8 @@ export function RestructuringPreviewScreen() {
   return <View style={[styles.container, { backgroundColor: theme.background }]}>
     <StatusBar style="light" /><GradientHeader onBack={back} subtitle={`Khoản vay ${state.loanCode ?? ''}`} title="Phương án cơ cấu" />
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 100 }]}>
-      <View style={[styles.notice, { backgroundColor: isDark ? 'rgba(245,158,11,0.1)' : '#FFFBEB', borderColor: '#FCD34D' }]}>
-        <Info color="#D97706" size={18} /><AppText style={styles.noticeText}>Đây là phương án dự kiến. Sau khi gửi, phương án phải được nhà đầu tư biểu quyết chấp thuận trước khi có hiệu lực.</AppText>
+      <View style={[styles.notice, { backgroundColor: isDark ? 'rgba(245,158,11,0.1)' : modernBankingColors.warningBackground, borderColor: '#FCD34D' }]}>
+        <Info color={modernBankingColors.warning} size={18} /><AppText style={styles.noticeText}>Đây là phương án dự kiến. Sau khi gửi, phương án phải được nhà đầu tư biểu quyết chấp thuận trước khi có hiệu lực.</AppText>
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
@@ -119,14 +120,14 @@ export function RestructuringPreviewScreen() {
         <View style={styles.summaryHeader}><AppText color="mutedForeground" style={styles.summaryLabel}>{' '}</AppText><AppText color="mutedForeground" style={styles.summaryValue}>Hiện tại</AppText><AppText color="mutedForeground" style={styles.summaryValue}>Dự kiến</AppText></View>
         <View style={styles.summaryRow}><AppText style={styles.summaryLabel}>Tổng gốc</AppText><AppText style={styles.summaryValue}>{formatVnd(currentTotals.principal, locale)}</AppText><AppText style={styles.summaryValue}>{formatVnd(preview.totals.principal, locale)}</AppText></View>
         <View style={styles.summaryRow}><AppText style={styles.summaryLabel}>Tổng lãi</AppText><AppText style={styles.summaryValue}>{formatVnd(currentTotals.interest, locale)}</AppText><AppText style={styles.summaryValue}>{formatVnd(preview.totals.interest, locale)}</AppText></View>
-        {preview.legacyPenaltyOutstanding > 0 ? <View style={[styles.penalty, { backgroundColor: isDark ? 'rgba(239,68,68,0.1)' : '#FEF2F2' }]}><AppText style={styles.penaltyText}>Tiền phạt thanh toán riêng: {formatVnd(preview.legacyPenaltyOutstanding, locale)}</AppText></View> : null}
+        {preview.legacyPenaltyOutstanding > 0 ? <View style={[styles.penalty, { backgroundColor: isDark ? 'rgba(239,68,68,0.1)' : modernBankingColors.errorBackground }]}><AppText style={styles.penaltyText}>Tiền phạt thanh toán riêng: {formatVnd(preview.legacyPenaltyOutstanding, locale)}</AppText></View> : null}
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}><AppText style={styles.cardTitle}>Lý do đề nghị</AppText><AppText color="mutedForeground" style={styles.reason}>{state.input.reason}</AppText></View>
     </ScrollView>
     <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: borderColor, paddingBottom: Math.max(insets.bottom, 12) }]}>
       <TouchableOpacity disabled={submitting} onPress={() => void submitRequest()} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: submitting ? 0.6 : 1 }]}>
-        <Send color="#FFFFFF" size={16} /><AppText style={styles.primaryText}>{submitting ? 'Đang xác nhận...' : 'Xác nhận & gửi yêu cầu'}</AppText>
+        <Send color={modernBankingColors.white} size={16} /><AppText style={styles.primaryText}>{submitting ? 'Đang xác nhận...' : 'Xác nhận & gửi yêu cầu'}</AppText>
       </TouchableOpacity>
     </View>
   </View>;
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
   tableHeader: { borderBottomWidth: 1, flexDirection: 'row', paddingBottom: 7 }, tableRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingVertical: 8 },
   cell: { flex: 1, fontSize: 10 }, periodCell: { flex: 0.3 }, dateCell: { flex: 0.85 }, moneyCell: { alignItems: 'flex-end', flex: 1.15, textAlign: 'right' }, totalCell: { flex: 1.05, textAlign: 'right' }, totalText: { fontSize: 10, fontWeight: '700' }, moneyText: { fontSize: 10, fontWeight: '600' }, interestText: { fontSize: 9, marginTop: 2 },
   summaryHeader: { flexDirection: 'row' }, summaryRow: { flexDirection: 'row' }, summaryLabel: { flex: 1, fontSize: 10.5 }, summaryValue: { flex: 1.1, fontSize: 10.5, fontWeight: '600', textAlign: 'right' },
-  penalty: { borderRadius: 8, padding: 9 }, penaltyText: { color: '#DC2626', fontSize: 10.5, fontWeight: '600' }, reason: { fontSize: 11, lineHeight: 17 },
+  penalty: { borderRadius: 8, padding: 9 }, penaltyText: { color: modernBankingColors.error, fontSize: 10.5, fontWeight: '600' }, reason: { fontSize: 11, lineHeight: 17 },
   footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', bottom: 0, left: 0, right: 0 }, primaryButton: { alignItems: 'center', borderRadius: 10, flexDirection: 'row', gap: 7, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 13 },
-  primaryText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  primaryText: { color: modernBankingColors.white, fontSize: 13, fontWeight: '700' },
 });

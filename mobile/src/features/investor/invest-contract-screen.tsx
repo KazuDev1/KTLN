@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -124,7 +125,7 @@ export function InvestContractScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+        <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
           <View style={styles.sectionHeader}>
             <View style={[styles.iconBox, { backgroundColor: `${theme.primary}15` }]}>
               <Landmark color={theme.primary} size={16} />
@@ -153,7 +154,7 @@ export function InvestContractScreen() {
             </View>
             <View style={styles.row}>
               <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.annualRateLabel')}</AppText>
-              <AppText style={[styles.rowVal, { color: '#F59E0B', fontWeight: '700' }]}>{t('ui.investor.annualRate', { rate: annualRate.toFixed(1) })}</AppText>
+              <AppText style={[styles.rowVal, { color: modernBankingColors.warning, fontWeight: '700' }]}>{t('ui.investor.annualRate', { rate: annualRate.toFixed(1) })}</AppText>
             </View>
             <View style={styles.row}>
               <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.monthlyIncome')}</AppText>
@@ -161,18 +162,18 @@ export function InvestContractScreen() {
             </View>
             <View style={styles.row}>
               <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.estimatedProfit', { rate: '' }).replace(/\s*\(.*\)/, '')}</AppText>
-              <AppText style={[styles.rowVal, { color: '#10B981', fontWeight: '700' }]}>+{`${formatVnd(totalProfit, locale)}`}</AppText>
+              <AppText style={[styles.rowVal, { color: modernBankingColors.success, fontWeight: '700' }]}>+{`${formatVnd(totalProfit, locale)}`}</AppText>
             </View>
           </View>
         </View>
 
-        <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+        <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
           <View style={styles.sectionHeader}>
-            <View style={[styles.iconBox, { backgroundColor: accepted ? '#10B98115' : '#F59E0B15' }]}>
+            <View style={[styles.iconBox, { backgroundColor: accepted ? modernBankingColors.successBackground : modernBankingColors.warningBackground }]}>
               {accepted ? (
-                <CircleCheck color="#10B981" size={16} />
+                <CircleCheck color={modernBankingColors.success} size={16} />
               ) : (
-                <LockKeyhole color="#F59E0B" size={16} />
+                <LockKeyhole color={modernBankingColors.warning} size={16} />
               )}
             </View>
             <View style={{ flex: 1 }}>
@@ -214,7 +215,7 @@ export function InvestContractScreen() {
 
           {resourceError ? (
             <View style={[styles.errorBox, { backgroundColor: `${theme.destructive}15` }]}>
-              <AppText color="destructive" style={{ fontSize: 11.5 }}>
+              <AppText color="destructive" style={{ fontSize: 13 }}>
                 {apiErrorMessage(resourceError)}
               </AppText>
             </View>
@@ -234,7 +235,7 @@ export function InvestContractScreen() {
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 onPress={() => router.replace('/portfolio')}
                 style={{ height: 50, minHeight: 50, borderRadius: 12 }}
-                textStyle={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}
+                textStyle={{ color: modernBankingColors.white, fontSize: 15, fontWeight: '700' }}
               >
                 {t('ui.investor.portfolio')}
               </AppButton>
@@ -251,15 +252,15 @@ const styles = StyleSheet.create({
   scrollContent: { paddingBottom: 36 },
   section: {
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    gap: 12,
+    gap: 8,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   iconBox: {
     width: 32,
@@ -269,11 +270,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   sectionSubtitle: {
-    fontSize: 10.5,
+    fontSize: 13,
     marginTop: 1,
   },
   rowsList: {
@@ -286,10 +287,10 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   rowLabel: {
-    fontSize: 11.5,
+    fontSize: 13,
   },
   rowVal: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
     textAlign: 'right',
   },
@@ -302,8 +303,8 @@ const styles = StyleSheet.create({
     padding: 11,
     marginTop: 4,
   },
-  evidenceTitle: { fontSize: 12, fontWeight: '700' },
-  evidenceText: { fontSize: 10.5, lineHeight: 15 },
+  evidenceTitle: { fontSize: 14, fontWeight: '700' },
+  evidenceText: { fontSize: 13, lineHeight: 19 },
   secondaryButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,
@@ -313,7 +314,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   buttonsCol: {
-    gap: 10,
+    gap: 8,
     marginTop: 6,
   },
   errorBox: { borderRadius: 10, marginTop: 4, padding: 10 },

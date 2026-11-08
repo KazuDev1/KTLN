@@ -44,18 +44,20 @@ export function FilterSearch({
   onChange,
   placeholder,
   label,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   label: string;
+  className?: string;
 }) {
   return (
     <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
       <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
       <Input
         aria-label={label}
-        className="w-full pl-9"
+        className={cn("w-full pl-9", className)}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         value={value}
@@ -64,10 +66,10 @@ export function FilterSearch({
   );
 }
 
-export function RefreshToolbarButton({ loading, onClick }: { loading: boolean; onClick: () => void }) {
+export function RefreshToolbarButton({ loading, onClick, className }: { loading: boolean; onClick: () => void; className?: string }) {
   const t = useTranslations("common");
   return (
-    <Button className="gap-1.5" disabled={loading} onClick={onClick} size="sm" type="button" variant="outline">
+    <Button className={cn("gap-1.5", className)} disabled={loading} onClick={onClick} size="sm" type="button" variant="outline">
       <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
       {t("actions.refresh")}
     </Button>
@@ -77,13 +79,15 @@ export function RefreshToolbarButton({ loading, onClick }: { loading: boolean; o
 export function ExportExcelButton({
   onClick,
   disabled,
+  className,
 }: {
   onClick: () => void;
   disabled?: boolean;
+  className?: string;
 }) {
   const t = useTranslations("common");
   return (
-    <Button className="gap-1.5" disabled={disabled} onClick={onClick} size="sm" type="button" variant="outline">
+    <Button className={cn("gap-1.5", className)} disabled={disabled} onClick={onClick} size="sm" type="button" variant="outline">
       <Download className="h-3.5 w-3.5" />
       {t("actions.exportExcel")}
     </Button>

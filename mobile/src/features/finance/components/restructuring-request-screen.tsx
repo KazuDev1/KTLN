@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -99,7 +100,7 @@ export function RestructuringRequestScreen() {
         <AppText style={styles.errorTitle}>Không thể tải thông tin cơ cấu</AppText>
         <AppText color="mutedForeground" style={styles.errorMessage}>{apiErrorMessage(error)}</AppText>
         <TouchableOpacity onPress={() => void fetchData()} style={[styles.retryButton, { backgroundColor: theme.primary }]}>
-          <RefreshCw color="#FFFFFF" size={14} /><AppText style={styles.whiteButtonText}>Thử lại</AppText>
+          <RefreshCw color={modernBankingColors.white} size={14} /><AppText style={styles.whiteButtonText}>Thử lại</AppText>
         </TouchableOpacity></View>
     </View>
   );
@@ -118,9 +119,9 @@ export function RestructuringRequestScreen() {
       <StatusBar style="light" />
       <GradientHeader rightIcon={X} onRightPress={handleBack} subtitle={`Khoản vay ${loanCode}`} title="Yêu cầu cơ cấu" />
       <ScrollView {...SMOOTH_SCROLL_PROPS} contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]} keyboardShouldPersistTaps="handled">
-        <View style={[styles.notice, { backgroundColor: isDark ? 'rgba(139,92,246,0.12)' : '#F5F3FF', borderColor: '#C4B5FD' }]}>
-          <ShieldCheck color="#8B5CF6" size={19} /><View style={styles.flex}>
-            <AppText style={[styles.noticeTitle, { color: '#8B5CF6' }]}>Thông tin cần biết</AppText>
+        <View style={[styles.notice, { backgroundColor: isDark ? 'rgba(139,92,246,0.12)' : modernBankingColors.primaryLight, borderColor: modernBankingColors.border }]}>
+          <ShieldCheck color={modernBankingColors.primary} size={19} /><View style={styles.flex}>
+            <AppText style={[styles.noticeTitle, { color: modernBankingColors.primary }]}>Thông tin cần biết</AppText>
             <AppText color="mutedForeground" style={styles.noticeText}>Lịch mới chỉ có hiệu lực sau khi được nhà đầu tư chấp thuận và áp dụng thành công.</AppText>
           </View>
         </View>
@@ -132,14 +133,14 @@ export function RestructuringRequestScreen() {
           <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Dư nợ gốc còn lại</AppText><AppText style={styles.infoValue}>{formatVnd(outstanding, locale)}</AppText></View>
           <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Số kỳ chưa thanh toán</AppText><AppText style={styles.infoValue}>{eligibility.unpaidPeriodCount} kỳ</AppText></View>
           <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Có thể bổ sung tối đa</AppText><AppText style={styles.infoValue}>{eligibility.maxAdditionalPeriods} kỳ</AppText></View>
-          <View style={[styles.eligibility, { backgroundColor: eligibility.eligible ? (isDark ? 'rgba(16,185,129,0.12)' : '#ECFDF5') : (isDark ? 'rgba(239,68,68,0.12)' : '#FEF2F2') }]}>
-            {eligibility.eligible ? <Check color="#10B981" size={15} /> : <Clock3 color="#EF4444" size={15} />}
-            <AppText style={[styles.eligibilityText, { color: eligibility.eligible ? '#059669' : '#DC2626' }]}>{message}</AppText>
+          <View style={[styles.eligibility, { backgroundColor: eligibility.eligible ? (isDark ? 'rgba(16,185,129,0.12)' : modernBankingColors.successBackground) : (isDark ? 'rgba(239,68,68,0.12)' : modernBankingColors.errorBackground) }]}>
+            {eligibility.eligible ? <Check color={modernBankingColors.success} size={15} /> : <Clock3 color={modernBankingColors.error} size={15} />}
+            <AppText style={[styles.eligibilityText, { color: eligibility.eligible ? modernBankingColors.success : modernBankingColors.error }]}>{message}</AppText>
           </View>
         </View>
 
-        {penalty > 0 ? <View style={[styles.penaltyCard, { backgroundColor: isDark ? 'rgba(245,158,11,0.1)' : '#FFFBEB', borderColor: '#FCD34D' }]}>
-          <AlertCircle color="#D97706" size={17} /><View style={styles.flex}>
+        {penalty > 0 ? <View style={[styles.penaltyCard, { backgroundColor: isDark ? 'rgba(245,158,11,0.1)' : modernBankingColors.warningBackground, borderColor: '#FCD34D' }]}>
+          <AlertCircle color={modernBankingColors.warning} size={17} /><View style={styles.flex}>
             <AppText style={styles.penaltyTitle}>Tiền phạt đã phát sinh: {formatVnd(penalty, locale)}</AppText>
             <AppText style={styles.penaltyText}>Khoản này không nằm trong lịch mới, không được miễn và vẫn phải thanh toán riêng. Tiền phạt tiếp tục được tính cho đến khi phương án được áp dụng thành công.</AppText>
           </View>
@@ -166,7 +167,7 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', gap: 16, justifyContent: 'space-between' }, infoLabel: { fontSize: 11.5 },
   infoValue: { fontSize: 11.5, fontWeight: '700', textAlign: 'right' }, eligibility: { alignItems: 'flex-start', borderRadius: 8, flexDirection: 'row', gap: 7, padding: 9 },
   eligibilityText: { flex: 1, fontSize: 10.5, fontWeight: '600', lineHeight: 14 }, penaltyCard: { borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 9, padding: 12 },
-  penaltyTitle: { color: '#B45309', fontSize: 11.5, fontWeight: '700' }, penaltyText: { color: '#92400E', fontSize: 10.5, lineHeight: 15, marginTop: 3 },
+  penaltyTitle: { color: modernBankingColors.warning, fontSize: 11.5, fontWeight: '700' }, penaltyText: { color: '#92400E', fontSize: 10.5, lineHeight: 15, marginTop: 3 },
   retryButton: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, marginTop: 14, paddingHorizontal: 16, paddingVertical: 10 },
-  whiteButtonText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
+  whiteButtonText: { color: modernBankingColors.white, fontSize: 12.5, fontWeight: '700' },
 });

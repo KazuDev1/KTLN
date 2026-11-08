@@ -508,7 +508,7 @@ export class StaffCustomerDirectoryService {
         this.loans
           .find({ borrowerId: userId })
           .select(
-            'id amount fundedAmount outstandingPrincipal currency termMonths loanProductId purpose status createdAt submittedAt expectedDisbursementDate actualDisbursementDate',
+            'id amount fundedAmount outstandingPrincipal currency termMonths loanProductId purpose status createdAt submittedAt expectedDisbursementDate actualDisbursementDate blockchainStatus blockchainEventId blockchainTxId blockchainBlockNumber blockchainRecordedAt',
           )
           .sort({ createdAt: -1, _id: -1 })
           .limit(20)
@@ -570,6 +570,11 @@ export class StaffCustomerDirectoryService {
           amount: toNumber(loan.amount) ?? 0,
           fundedAmount: toNumber(loan.fundedAmount) ?? 0,
           outstandingPrincipal: toNumber(loan.outstandingPrincipal) ?? 0,
+          blockchainStatus: loan.blockchainStatus ?? 'NOT_RECORDED',
+          blockchainEventId: loan.blockchainEventId ?? null,
+          blockchainTxId: loan.blockchainTxId ?? null,
+          blockchainBlockNumber: loan.blockchainBlockNumber ?? null,
+          blockchainRecordedAt: loan.blockchainRecordedAt ?? null,
         })),
         fineract: this.safeFineract(fineractClient, savingsAccounts),
       };

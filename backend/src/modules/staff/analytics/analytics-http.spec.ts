@@ -8,7 +8,6 @@ import { Reflector } from '@nestjs/core';
 import request from 'supertest';
 import { StaffAnalyticsController } from './staff-analytics.controller';
 import { StaffAnalyticsService } from './staff-analytics.service';
-import { JobMonitorService } from '@modules/job-monitor/job-monitor.service';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
@@ -50,10 +49,6 @@ enabled(
           {
             provide: StaffAnalyticsService,
             useValue: new StaffAnalyticsService(connection),
-          },
-          {
-            provide: JobMonitorService,
-            useValue: new JobMonitorService(connection),
           },
         ],
       }).compile();
@@ -146,28 +141,12 @@ enabled(
       expect(result.text).toContain('123.45');
       expect(result.text).not.toContain('providerSettlementEvidence');
     });
-    it.each(['jobs', 'policies'])('restricts %s to system permission', (path) =>
+    it('restricts policies to system permission', () =>
       request(server)
-        .get(`${route}/${path}`)
+        .get(`${route}/policies`)
         .auth('financial-staff', { type: 'bearer' })
         .expect(403),
     );
-    it('reads jobs without executing or inventing runs', async () => {
-      const result = await request(server)
-        .get(`${route}/jobs`)
-        .auth('system-staff', { type: 'bearer' })
-        .expect(200);
-      expect(
-        (result.body as { jobs: { status: string }[] }).jobs.every(
-          (job) => job.status === 'NOT_OBSERVED',
-        ),
-      ).toBe(true);
-      expect(
-        await connection
-          .db!.collection('job_execution_history')
-          .countDocuments(),
-      ).toBe(0);
-    });
     it.each(['limit=101', 'page=0', 'from=bad', 'kind=unknown'])(
       'validates unsupported query %s',
       (query) =>

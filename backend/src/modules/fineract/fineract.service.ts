@@ -118,10 +118,6 @@ export class FineractService {
       .exec();
   }
 
-  listClients() {
-    return this.client.listClients();
-  }
-
   listLoanProducts() {
     return this.client.listLoanProducts();
   }

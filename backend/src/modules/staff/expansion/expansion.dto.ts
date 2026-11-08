@@ -67,20 +67,3 @@ export class UpdateSupportDto {
   @IsOptional() @IsString() @MaxLength(100) assigneeId?: string;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(2000) note?: string;
 }
-export class DocumentDraftDto {
-  @IsString() @Matches(/^[A-Z][A-Z0-9_]{2,60}$/) code!: string;
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
-  @IsString()
-  @MinLength(3)
-  @MaxLength(160)
-  name!: string;
-  @IsString() @MaxLength(1000) description!: string;
-  @IsString() @MaxLength(60) productReference!: string;
-  @IsIn(['REQUIRED', 'OPTIONAL']) requirement!: string;
-  @Type(() => Number) @IsInt() @Min(0) @Max(1000) displayOrder!: number;
-}
-export class EditDocumentDraftDto extends DocumentDraftDto {
-  @Type(() => Number) @IsInt() @Min(1) version!: number;
-}

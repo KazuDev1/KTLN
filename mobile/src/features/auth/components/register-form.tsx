@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -160,25 +161,25 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
     : isBusiness ? '#EDE9FE' : '#D1FAE5';
 
   const badgeBorder = isBorrower
-    ? isBusiness ? '#BFDBFE' : '#FDE68A'
-    : isBusiness ? '#DDD6FE' : '#A7F3D0';
+    ? isBusiness ? '#BFDBFE' : modernBankingColors.border
+    : isBusiness ? '#DDD6FE' : modernBankingColors.border;
 
   const badgeColor = isBorrower
-    ? isBusiness ? '#1D4ED8' : '#B45309'
-    : isBusiness ? '#6D28D9' : '#047857';
+    ? isBusiness ? modernBankingColors.primary : modernBankingColors.warning
+    : isBusiness ? modernBankingColors.primary : modernBankingColors.success;
 
   const renderBadgeIcon = () => {
     if (isBorrower) {
-      if (isBusiness) return <Building2 color="#1D4ED8" size={12} strokeWidth={2.4} />;
-      return <HandCoins color="#B45309" size={12} strokeWidth={2.4} />;
+      if (isBusiness) return <Building2 color={modernBankingColors.primary} size={12} strokeWidth={2.4} />;
+      return <HandCoins color={modernBankingColors.warning} size={12} strokeWidth={2.4} />;
     }
-    if (isBusiness) return <Landmark color="#6D28D9" size={12} strokeWidth={2.4} />;
-    return <TrendingUp color="#047857" size={12} strokeWidth={2.4} />;
+    if (isBusiness) return <Landmark color={modernBankingColors.primary} size={12} strokeWidth={2.4} />;
+    return <TrendingUp color={modernBankingColors.success} size={12} strokeWidth={2.4} />;
   };
 
   return (
     <View style={styles.container}>
-      <View style={styles.formContent}>
+      <View style={[styles.formContent, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.header}>
           <View style={styles.topMetaRow}>
             <View
@@ -206,7 +207,7 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
               onPress={() => setRoleModalVisible(true)}
               style={styles.changeRoleButton}
             >
-              <RefreshCw color="#64748B" size={11} strokeWidth={2} />
+              <RefreshCw color={modernBankingColors.textSecondary} size={11} strokeWidth={2} />
               <AppText style={styles.changeRoleText}>Đổi vai trò</AppText>
             </Pressable>
           </View>
@@ -265,8 +266,8 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                       focusedField === 'fullName'
                         ? theme.primary
                         : fieldState.error
-                        ? '#EF4444'
-                        : '#94A3B8'
+                        ? modernBankingColors.error
+                        : modernBankingColors.textMuted
                     }
                     size={16}
                     strokeWidth={2}
@@ -282,7 +283,7 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                     onFocus={() => setFocusedField('fullName')}
                     onSubmitEditing={() => phoneRef.current?.focus()}
                     placeholder="Nhập họ và tên đầy đủ"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={modernBankingColors.textMuted}
                     returnKeyType="next"
                     style={styles.textInput}
                     value={field.value}
@@ -318,8 +319,8 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                       focusedField === 'phoneNumber'
                         ? theme.primary
                         : fieldState.error
-                        ? '#EF4444'
-                        : '#94A3B8'
+                        ? modernBankingColors.error
+                        : modernBankingColors.textMuted
                     }
                     size={16}
                     strokeWidth={2}
@@ -336,7 +337,7 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                     onFocus={() => setFocusedField('phoneNumber')}
                     onSubmitEditing={() => passwordRef.current?.focus()}
                     placeholder="Nhập số điện thoại"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={modernBankingColors.textMuted}
                     returnKeyType="next"
                     style={styles.textInput}
                     value={formatPhoneInputDisplay(field.value)}
@@ -372,8 +373,8 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                       focusedField === 'password'
                         ? theme.primary
                         : fieldState.error
-                        ? '#EF4444'
-                        : '#94A3B8'
+                        ? modernBankingColors.error
+                        : modernBankingColors.textMuted
                     }
                     size={16}
                     strokeWidth={2}
@@ -390,7 +391,7 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                     onFocus={() => setFocusedField('password')}
                     onSubmitEditing={() => confirmPasswordRef.current?.focus()}
                     placeholder="Tạo mật khẩu (tối thiểu 12 ký tự)"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={modernBankingColors.textMuted}
                     returnKeyType="next"
                     secureTextEntry={!passwordVisible}
                     style={styles.textInput}
@@ -403,9 +404,9 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                     style={styles.eyeButton}
                   >
                     {passwordVisible ? (
-                      <EyeOff color="#64748B" size={17} strokeWidth={2} />
+                      <EyeOff color={modernBankingColors.textSecondary} size={17} strokeWidth={2} />
                     ) : (
-                      <Eye color="#64748B" size={17} strokeWidth={2} />
+                      <Eye color={modernBankingColors.textSecondary} size={17} strokeWidth={2} />
                     )}
                   </Pressable>
                 </View>
@@ -439,8 +440,8 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                       focusedField === 'confirmPassword'
                         ? theme.primary
                         : fieldState.error
-                        ? '#EF4444'
-                        : '#94A3B8'
+                        ? modernBankingColors.error
+                        : modernBankingColors.textMuted
                     }
                     size={16}
                     strokeWidth={2}
@@ -457,7 +458,7 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                     onFocus={() => setFocusedField('confirmPassword')}
                     onSubmitEditing={form.handleSubmit(submit)}
                     placeholder="Nhập lại mật khẩu"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={modernBankingColors.textMuted}
                     returnKeyType="done"
                     secureTextEntry={!confirmPasswordVisible}
                     style={styles.textInput}
@@ -470,9 +471,9 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                     style={styles.eyeButton}
                   >
                     {confirmPasswordVisible ? (
-                      <EyeOff color="#64748B" size={17} strokeWidth={2} />
+                      <EyeOff color={modernBankingColors.textSecondary} size={17} strokeWidth={2} />
                     ) : (
-                      <Eye color="#64748B" size={17} strokeWidth={2} />
+                      <Eye color={modernBankingColors.textSecondary} size={17} strokeWidth={2} />
                     )}
                   </Pressable>
                 </View>
@@ -491,19 +492,19 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                 <View
                   style={[
                     styles.requirementDot,
-                    { backgroundColor: rule.passed ? '#10B981' : '#EF4444' },
+                    { backgroundColor: rule.passed ? modernBankingColors.success : modernBankingColors.error },
                   ]}
                 >
                   {rule.passed ? (
-                    <Check color="#FFFFFF" size={9} strokeWidth={3} />
+                    <Check color={modernBankingColors.white} size={9} strokeWidth={3} />
                   ) : (
-                    <X color="#FFFFFF" size={9} strokeWidth={3} />
+                    <X color={modernBankingColors.white} size={9} strokeWidth={3} />
                   )}
                 </View>
                 <AppText
                   style={[
                     styles.requirementText,
-                    { color: rule.passed ? '#047857' : '#DC2626' },
+                    { color: rule.passed ? modernBankingColors.success : modernBankingColors.error },
                   ]}
                 >
                   {rule.label}
@@ -532,11 +533,11 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
                       backgroundColor: theme.primary,
                       borderColor: theme.primary,
                     },
-                    fieldState.error && { borderColor: '#EF4444' },
+                    fieldState.error && { borderColor: modernBankingColors.error },
                   ]}
                 >
                   {field.value ? (
-                    <Check color="#FFFFFF" size={11} strokeWidth={3} />
+                    <Check color={modernBankingColors.white} size={11} strokeWidth={3} />
                   ) : null}
                 </View>
                 <AppText style={styles.termsText}>
@@ -572,7 +573,7 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
             ]}
           >
             {isSubmitting ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
+              <ActivityIndicator color={modernBankingColors.white} size="small" />
             ) : (
               <AppText style={styles.primaryButtonText}>Tiếp tục</AppText>
             )}
@@ -613,6 +614,9 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   formContent: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
     width: '100%',
   },
   header: {
@@ -634,7 +638,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   roleBadgeText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   changeRoleButton: {
@@ -645,8 +649,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   changeRoleText: {
-    color: '#64748B',
-    fontSize: 11,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
     fontWeight: '600',
   },
   titleRow: {
@@ -655,17 +659,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 20,
     fontWeight: '700',
     lineHeight: 24,
   },
   stepBadge: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
   },
   progressBarBackground: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 999,
     height: 3,
     marginTop: 8,
@@ -677,8 +681,8 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   errorBanner: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#FECACA',
+    backgroundColor: modernBankingColors.errorBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: 1,
     marginBottom: 10,
@@ -686,8 +690,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   errorBannerText: {
-    color: '#B91C1C',
-    fontSize: 12,
+    color: modernBankingColors.error,
+    fontSize: 14,
     fontWeight: '500',
   },
   fields: {
@@ -697,17 +701,17 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   label: {
-    color: '#1E293B',
-    fontSize: 12.5,
+    color: modernBankingColors.textPrimary,
+    fontSize: 14,
     fontWeight: '600',
   },
   asterisk: {
-    color: '#EF4444',
+    color: modernBankingColors.error,
   },
   inputWrapper: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
     borderRadius: 9,
     borderWidth: 1,
     flexDirection: 'row',
@@ -715,12 +719,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   inputWrapperError: {
-    borderColor: '#EF4444',
+    borderColor: modernBankingColors.error,
   },
   textInput: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     height: '100%',
     paddingHorizontal: 8,
     paddingVertical: 0,
@@ -733,13 +737,13 @@ const styles = StyleSheet.create({
     width: 34,
   },
   fieldError: {
-    color: '#EF4444',
-    fontSize: 11,
+    color: modernBankingColors.error,
+    fontSize: 13,
     marginTop: 0,
   },
   requirementsBox: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+    backgroundColor: modernBankingColors.surfaceSecondary,
+    borderColor: modernBankingColors.border,
     borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'column',
@@ -761,15 +765,15 @@ const styles = StyleSheet.create({
     width: 15,
   },
   dotInactive: {
-    backgroundColor: '#94A3B8',
+    backgroundColor: modernBankingColors.disabled,
     borderRadius: 2,
     height: 3.5,
     width: 3.5,
   },
   requirementText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '500',
-    lineHeight: 16,
+    lineHeight: 19,
   },
   termsContainer: {
     marginTop: 10,
@@ -781,8 +785,8 @@ const styles = StyleSheet.create({
   },
   checkbox: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#CBD5E1',
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
     borderRadius: 5,
     borderWidth: 1.5,
     height: 17,
@@ -790,9 +794,9 @@ const styles = StyleSheet.create({
     width: 17,
   },
   termsText: {
-    color: '#475569',
+    color: modernBankingColors.textSecondary,
     flex: 1,
-    fontSize: 12,
+    fontSize: 14,
   },
   termsLink: {
     fontWeight: '600',
@@ -815,7 +819,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14.5,
     fontWeight: '700',
   },
@@ -827,14 +831,14 @@ const styles = StyleSheet.create({
     minHeight: 28,
   },
   loginPrompt: {
-    color: '#64748B',
-    fontSize: 12.5,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
   },
   linkButton: {
     justifyContent: 'center',
   },
   loginLink: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
   },
 });

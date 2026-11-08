@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -13,13 +14,13 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { useAppTheme } from '@/theme/theme-provider';
 
 const statusCopy: Record<ApiRescheduleStatus, { label: string; description: string; color: string }> = {
-  PENDING_VOTE: { label: 'Đang biểu quyết', description: 'Nhà đầu tư đang xem xét phương án trong phiên biểu quyết 48 giờ.', color: '#8B5CF6' },
+  PENDING_VOTE: { label: 'Đang biểu quyết', description: 'Nhà đầu tư đang xem xét phương án trong phiên biểu quyết 48 giờ.', color: modernBankingColors.primary },
   APPROVED: { label: 'Đã được thông qua', description: 'Phương án đã đạt ngưỡng và đang chờ hệ thống áp dụng.', color: '#0EA5E9' },
-  APPLYING: { label: 'Đang áp dụng', description: 'Hệ thống đang đối chiếu và cập nhật lịch trả nợ mới.', color: '#F59E0B' },
-  APPLIED: { label: 'Đã áp dụng', description: 'Lịch trả nợ mới đã được áp dụng thành công.', color: '#10B981' },
-  REJECTED: { label: 'Không được thông qua', description: 'Lịch trả nợ hiện tại vẫn được giữ nguyên.', color: '#EF4444' },
+  APPLYING: { label: 'Đang áp dụng', description: 'Hệ thống đang đối chiếu và cập nhật lịch trả nợ mới.', color: modernBankingColors.warning },
+  APPLIED: { label: 'Đã áp dụng', description: 'Lịch trả nợ mới đã được áp dụng thành công.', color: modernBankingColors.success },
+  REJECTED: { label: 'Không được thông qua', description: 'Lịch trả nợ hiện tại vẫn được giữ nguyên.', color: modernBankingColors.error },
   APPLY_FAILED: { label: 'Đang chờ xử lý lại', description: 'Lịch hiện tại vẫn có hiệu lực trong khi hệ thống thử lại.', color: '#F97316' },
-  CANCELLED: { label: 'Đã hủy', description: 'Yêu cầu cơ cấu đã được hủy.', color: '#64748B' },
+  CANCELLED: { label: 'Đã hủy', description: 'Yêu cầu cơ cấu đã được hủy.', color: modernBankingColors.textSecondary },
 };
 
 function remainingText(seconds: number) {
@@ -89,7 +90,7 @@ export function BorrowerRescheduleStatusScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 }, flex: { flex: 1 }, center: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 }, content: { gap: 12, padding: 16, paddingBottom: 32 },
   statusCard: { alignItems: 'flex-start', borderRadius: 13, borderWidth: 1, flexDirection: 'row', gap: 11, padding: 14 }, statusTitle: { fontSize: 14, fontWeight: '800' }, description: { fontSize: 11, lineHeight: 17, marginTop: 3 }, remaining: { fontSize: 12, fontWeight: '700', marginTop: 7 },
-  card: { borderRadius: 12, borderWidth: 1, gap: 10, padding: 13 }, cardTitle: { fontSize: 13, fontWeight: '700' }, heading: { alignItems: 'center', flexDirection: 'row', gap: 7 }, progress: { backgroundColor: '#FEE2E2', borderRadius: 5, height: 9, overflow: 'hidden' }, approve: { backgroundColor: '#10B981', height: '100%' }, spread: { flexDirection: 'row', gap: 10, justifyContent: 'space-between' }, approveText: { color: '#059669', fontSize: 10.5, fontWeight: '700' }, rejectText: { color: '#DC2626', fontSize: 10.5, fontWeight: '700' }, privateNote: { fontSize: 9.5, lineHeight: 14 }, reason: { fontSize: 11, lineHeight: 17 },
+  card: { borderRadius: 12, borderWidth: 1, gap: 10, padding: 13 }, cardTitle: { fontSize: 13, fontWeight: '700' }, heading: { alignItems: 'center', flexDirection: 'row', gap: 7 }, progress: { backgroundColor: modernBankingColors.errorBackground, borderRadius: 5, height: 9, overflow: 'hidden' }, approve: { backgroundColor: modernBankingColors.success, height: '100%' }, spread: { flexDirection: 'row', gap: 10, justifyContent: 'space-between' }, approveText: { color: modernBankingColors.success, fontSize: 10.5, fontWeight: '700' }, rejectText: { color: modernBankingColors.error, fontSize: 10.5, fontWeight: '700' }, privateNote: { fontSize: 9.5, lineHeight: 14 }, reason: { fontSize: 11, lineHeight: 17 },
   scheduleRow: { borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 10, paddingVertical: 9 }, scheduleLeft: { flex: 0.8 }, scheduleRight: { alignItems: 'flex-end', flex: 1.4 }, installment: { fontSize: 11, fontWeight: '700' }, amount: { fontSize: 10.5, fontWeight: '700' }, small: { fontSize: 9.5, marginTop: 2 },
   error: { fontSize: 12, marginTop: 10, textAlign: 'center' }, retry: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, marginTop: 14, paddingHorizontal: 16, paddingVertical: 10 }, white: { color: '#FFF', fontSize: 12, fontWeight: '700' },
 });

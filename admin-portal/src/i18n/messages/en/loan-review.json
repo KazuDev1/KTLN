@@ -41,6 +41,7 @@
     "FUNDING": "Funding",
     "FUNDED": "Awaiting disbursement",
     "ACTIVE": "Active",
+    "RESCHEDULED": "Rescheduled",
     "OVERDUE": "Overdue",
     "DELINQUENT": "Delinquent",
     "SERIOUS_DELINQUENT": "Serious delinquent",

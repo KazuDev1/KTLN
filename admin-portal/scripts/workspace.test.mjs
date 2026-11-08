@@ -80,10 +80,10 @@ test("employee menu excludes configuration and staff management", () => {
     "/support",
     "/notifications",
     "/borrowers",
-    "/fineract/loan-products",
+    "/fineract/savings-accounts",
   ])
     assert.ok(visible.includes(path));
-  for (const path of ["/documents", "/sync-drift", "/users", "/roles", "/jobs"])
+  for (const path of ["/policy-history", "/settings", "/storage", "/users", "/roles"])
     assert.ok(!visible.includes(path));
 });
 test("workspace message catalogs have matching keys", () => {

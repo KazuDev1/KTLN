@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { useState } from 'react';
 import { StyleSheet, View, Image, TouchableOpacity, ActivityIndicator } from 'react-native';
 
@@ -123,7 +124,7 @@ export function LoanSupportingDocumentGrid({
           )}
           {isUploading ? (
             <View style={styles.uploadingOverlay}>
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={modernBankingColors.white} />
             </View>
           ) : null}
         </View>
@@ -143,7 +144,7 @@ export function LoanSupportingDocumentGrid({
           onPress={() => onRemove(document.localId)}
           style={[styles.removeButton, { backgroundColor: theme.destructive }]}
         >
-          <XCircle color="#FFFFFF" size={16} />
+          <XCircle color={modernBankingColors.white} size={16} />
         </TouchableOpacity>
         {isFailed ? (
           <View style={[styles.failedOverlay, { backgroundColor: theme.destructive }]}>

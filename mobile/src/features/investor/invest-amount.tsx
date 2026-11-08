@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   Alert,
@@ -264,7 +265,7 @@ export function InvestAmountScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={[styles.loanCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+          <View style={[styles.loanCard, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
             <View style={styles.loanCardHeader}>
               <View style={{ flex: 1, marginRight: 8 }}>
                 <AppText style={[styles.purposeLabel, { color: theme.foreground }]}>{t('ui.investor.purpose')}</AppText>
@@ -274,7 +275,7 @@ export function InvestAmountScreen() {
                 <View style={styles.borrowerRow}>
                   <UserRound color={theme.mutedForeground} size={10} />
                   <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
-                    {t('ui.investor.borrower')}<AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{currentLoan?.borrowerName || t('ui.common.unknown')}</AppText>
+                    {t('ui.investor.borrower')}<AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 13 }}>{currentLoan?.borrowerName || t('ui.common.unknown')}</AppText>
                   </AppText>
                   <TouchableOpacity
                     activeOpacity={0.7}
@@ -302,7 +303,7 @@ export function InvestAmountScreen() {
               </View>
 
               <View style={styles.verifiedBadge}>
-                <ShieldCheck color="#10B981" size={12} />
+                <ShieldCheck color={modernBankingColors.success} size={12} />
                 <AppText style={styles.verifiedText}>{t('ui.investor.loanCode', { code: loanCode })}</AppText>
               </View>
             </View>
@@ -355,7 +356,7 @@ export function InvestAmountScreen() {
             </View>
           </View>
 
-          <View style={[styles.selectorCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+          <View style={[styles.selectorCard, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
             <View style={styles.selectorHeader}>
               <AppText style={[styles.selectorTitle, { color: theme.foreground }]}>
                 {t('ui.investor.enterAmount')}
@@ -364,7 +365,7 @@ export function InvestAmountScreen() {
                 <Wallet color={theme.success} size={11} />
                 <Text style={[styles.walletBadgeText, { color: theme.mutedForeground }]}>
                   {t('ui.investor.walletBalance')}
-                  <Text style={{ color: theme.success, fontSize: 11, fontWeight: '400' }}>
+                  <Text style={{ color: theme.success, fontSize: 13, fontWeight: '400' }}>
                     {formatVnd(walletBalance, locale)}
                   </Text>
                 </Text>
@@ -377,7 +378,7 @@ export function InvestAmountScreen() {
                 {
                   backgroundColor: theme.input,
                   borderColor: validationError
-                    ? '#EF4444'
+                    ? modernBankingColors.error
                     : isFocused
                       ? theme.primary
                       : theme.border,
@@ -417,7 +418,7 @@ export function InvestAmountScreen() {
             <View style={styles.messageContainer}>
               {validationError ? (
                 <View style={styles.errorRow}>
-                  <AlertCircle color="#EF4444" size={13} />
+                  <AlertCircle color={modernBankingColors.error} size={13} />
                   <AppText style={styles.errorText}>{validationError}</AppText>
                 </View>
               ) : (
@@ -471,7 +472,7 @@ export function InvestAmountScreen() {
               <AppText style={[styles.summaryLabel, { color: theme.mutedForeground }]}>
                 {t('ui.investor.estimatedProfit', { rate: annualRate })}
               </AppText>
-              <AppText style={[styles.summaryProfitValue, { color: '#10B981' }]}>
+              <AppText style={[styles.summaryProfitValue, { color: modernBankingColors.success }]}>
                 +{formatVnd(estimatedProfit, locale)}
               </AppText>
             </View>
@@ -499,16 +500,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 0,
-    paddingTop: 0,
+    paddingHorizontal: 12,
+    paddingTop: 8,
     paddingBottom: 32,
     gap: 0,
   },
   loanCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   loanCardHeader: {
     flexDirection: 'row',
@@ -516,21 +519,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   purposeLabel: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '500',
     letterSpacing: 0.2,
     textTransform: 'uppercase',
     marginBottom: 1,
   },
   microLabel: {
-    fontSize: 8.5,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     letterSpacing: 0.2,
     marginBottom: 1,
   },
   purposeTitle: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     letterSpacing: -0.1,
   },
   borrowerRow: {
@@ -541,7 +544,7 @@ const styles = StyleSheet.create({
     marginTop: 1.5,
   },
   borrowerNameText: {
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '500',
   },
   verifiedBadge: {
@@ -551,12 +554,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: '#10B98115',
+    backgroundColor: modernBankingColors.successBackground,
   },
   verifiedText: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#10B981',
+    color: modernBankingColors.success,
   },
   statsRow: {
     flexDirection: 'row',
@@ -567,8 +570,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statValue: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   progressSection: {
     marginTop: 8,
@@ -579,12 +582,12 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   progressCountText: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '500',
   },
   progressBarTrack: {
-    height: 3,
-    borderRadius: 1.5,
+    height: 5,
+    borderRadius: 2.5,
     overflow: 'hidden',
   },
   progressBarFill: {
@@ -592,10 +595,12 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
   },
   selectorCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   selectorHeader: {
     flexDirection: 'row',
@@ -603,8 +608,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   selectorTitle: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '500',
     letterSpacing: 0.2,
     textTransform: 'uppercase',
   },
@@ -614,7 +619,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   walletBadgeText: {
-    fontSize: 11,
+    fontSize: 13,
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -623,7 +628,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === 'ios' ? 8 : 4,
-    height: 44,
+    height: 48,
     marginTop: 10,
   },
   textInput: {
@@ -647,7 +652,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   currencyText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
   messageContainer: {
@@ -656,7 +661,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   subLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '500',
   },
   errorRow: {
@@ -665,9 +670,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   errorText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#EF4444',
+    color: modernBankingColors.error,
   },
   quickRow: {
     flexDirection: 'row',
@@ -685,16 +690,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickChipText: {
-    fontSize: 10.5,
+    fontSize: 14,
     letterSpacing: -0.2,
   },
   summaryCard: {
-    marginHorizontal: 16,
+    marginHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
     padding: 12,
-    gap: 6,
-    marginTop: 14,
+    gap: 8,
+    marginTop: 12,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -702,19 +707,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryLabel: {
-    fontSize: 11.5,
+    fontSize: 14,
     fontWeight: '500',
   },
   summaryValue: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   summaryProfitValue: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   footerWrap: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     marginTop: 14,
   },
   continueButton: {
@@ -726,10 +731,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   continueButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   creditScoreBtn: {
     paddingHorizontal: 8,

@@ -276,8 +276,9 @@
     "title": "Profile",
     "subtitle": "Manage account security and personal preferences.",
     "headerTitle": "Personal Info & Account Settings",
-    "logoutTitle": "Sign Out",
-    "logoutMessage": "Are you sure you want to sign out of your LENDMATE account?",
+    "logoutTitle": "Sign Out Account",
+    "logoutMessage": "Are you sure you want to sign out of your PERA account?",
+    "activeStatus": "• Active",
     "cancel": "Cancel",
     "logout": "Sign Out",
     "verified": "Verified",
@@ -295,8 +296,8 @@
     "linked": "Linked",
     "personalInfoTitle": "Personal Information",
     "personalInfoSubtitle": "Verification helps protect your account",
-    "settingsTitle": "Settings & Utilities",
-    "settingsSubtitle": "Customize account & integrations",
+    "settingsTitle": "Settings & Security",
+    "settingsSubtitle": "Manage preferences and financial profile",
     "ekycVerification": "Identity Verification (eKYC)",
     "linkedBank": "Linked Bank Account",
     "language": "Language",
@@ -354,6 +355,9 @@
         "active": "Active"
       },
       "changePassword": {
+        "safetyHint": "Use at least 12 characters. Never share your password.",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
         "title": "Change Login Password",
         "headerSubtitle": "Use a strong password to protect your account",
         "cardTitle": "Password Information",
@@ -370,6 +374,7 @@
         "submit": "Save Changes"
       },
       "transactionPin": {
+        "safetyHint": "Use a 6-digit PIN to confirm transactions. Never share your PIN with anyone.",
         "title": "Set Transaction PIN",
         "headerSubtitle": "PIN is required to confirm transactions",
         "cardTitle": "6-Digit PIN Information",

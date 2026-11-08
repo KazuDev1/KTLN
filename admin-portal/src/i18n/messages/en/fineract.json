@@ -7,50 +7,20 @@
   "columns": {
     "id": "ID",
     "accountNo": "Account number",
-    "externalId": "External ID",
-    "phoneNumber": "Phone",
-    "officeId": "Office",
     "status": "Status",
-    "name": "Name",
-    "shortName": "Short name",
-    "currency": "Currency",
-    "minPrincipal": "Min principal",
-    "maxPrincipal": "Max principal",
     "clientId": "Client ID",
     "productId": "Product ID",
     "currencyCode": "Currency",
-    "availableBalance": "Available balance",
-    "amount": "Amount",
-    "chargeTimeType": "Charge time",
-    "chargeCalculationType": "Calculation",
-    "active": "Active"
+    "availableBalance": "Available balance"
   },
   "statuses": {
-    "active": "Active",
-    "inactive": "Inactive",
     "yes": "Yes",
     "no": "No"
   },
   "resources": {
-    "users": {
-      "title": "Fineract users",
-      "description": "Clients currently registered in the Fineract core."
-    },
-    "loan-products": {
-      "title": "Loan products",
-      "description": "Loan products available from the Fineract core."
-    },
-    "savings-products": {
-      "title": "Savings products",
-      "description": "Savings products available from the Fineract core."
-    },
     "savings-accounts": {
       "title": "Savings accounts",
       "description": "Savings accounts currently held in the Fineract core."
-    },
-    "charges": {
-      "title": "Fineract charges",
-      "description": "Charges configured in the Fineract core."
     }
   },
   "search": "Search current page…"

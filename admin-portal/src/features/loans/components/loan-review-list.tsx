@@ -75,6 +75,7 @@ const LOAN_STATUS_OPTIONS = [
   "FUNDING",
   "FUNDED",
   "ACTIVE",
+  "RESCHEDULED",
   "OVERDUE",
   "REPAID",
   "REJECTED",
@@ -242,7 +243,7 @@ export function LoanReviewList() {
   const urlSearch = useSearchParams();
   const query = useMemo<LoanReviewQuery>(() => {
     const result: LoanReviewQuery = { page: Math.max(1, Number(urlSearch.get("page")) || 1), limit: 10, reviewScope: "ALL" };
-    for (const key of ["status", "reviewScope", "search", "aiRiskLevel", "creditRating", "fromDate", "toDate", "sortBy", "sortOrder", "repaymentStatus", "reviewReadyOnly", "overdueOnly", "fundingDeadlineDays"] as const) {
+    for (const key of ["status", "reviewScope", "search", "aiRiskLevel", "creditRating", "fromDate", "toDate", "sortBy", "sortOrder", "repaymentStatus", "reviewReadyOnly", "overdueOnly", "servicingOverdueOnly", "upcomingDueOnly", "exactStatusOnly", "fundingDeadlineDays"] as const) {
       const value = urlSearch.get(key); if (value) Object.assign(result, { [key]: value });
     }
     const product = Number(urlSearch.get("loanProductId")); if (product > 0) result.loanProductId = product;
@@ -536,6 +537,7 @@ export function LoanReviewList() {
   const updateFilter = (key: keyof LoanReviewQuery, value: string) => {
     setQuery((current) => {
       const newQuery = { ...current, [key]: value || undefined, page: 1 };
+      if (key === "status") newQuery.exactStatusOnly = undefined;
 
       if (key === "fromDate" || key === "toDate") {
         if (newQuery.fromDate && newQuery.toDate && newQuery.fromDate > newQuery.toDate) {
@@ -606,6 +608,18 @@ export function LoanReviewList() {
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
       {policyError && <p role="alert">{policyError} <Button variant="outline" onClick={() => setPolicyAttempt((attempt) => attempt + 1)}>Thử lại</Button></p>}
+      {query.upcomingDueOnly === "true" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary/[0.03] px-3 py-2 text-sm">
+          <span className="text-foreground">Đang lọc kỳ thanh toán đến hạn trong 3 ngày tới, gồm hôm nay.</span>
+          <Button size="sm" variant="outline" onClick={() => updateFilter("upcomingDueOnly", "")}>Bỏ bộ lọc</Button>
+        </div>
+      )}
+      {query.servicingOverdueOnly === "true" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-destructive/[0.03] px-3 py-2 text-sm">
+          <span className="text-foreground">Đang lọc khoản vay quá hạn theo snapshot lịch trả Fineract còn hiệu lực.</span>
+          <Button size="sm" variant="outline" onClick={() => updateFilter("servicingOverdueOnly", "")}>Bỏ bộ lọc</Button>
+        </div>
+      )}
       <section
         className="shrink-0 grid gap-3.5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
         aria-label={t("summary.title")}

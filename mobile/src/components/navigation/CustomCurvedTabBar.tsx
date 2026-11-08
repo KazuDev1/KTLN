@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React from 'react';
 import {
   View,
@@ -8,7 +9,6 @@ import {
   Dimensions,
   Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { Compass, BriefcaseBusiness, LayoutDashboard, Banknote, ListChecks, UserRound } from 'lucide-react-native';
 
@@ -21,33 +21,33 @@ export interface TabTheme {
 export const TAB_PALETTES: Record<string, TabTheme> = {
   home: {
     icon: LayoutDashboard,
-    activeColor: '#0284C7',
-    activeHalo: 'rgba(2, 132, 199, 0.25)',
+    activeColor: modernBankingColors.primary,
+    activeHalo: modernBankingColors.primaryLight,
   },
   marketplace: {
     icon: Compass,
-    activeColor: '#06B6D4',
-    activeHalo: 'rgba(6, 182, 212, 0.25)',
+    activeColor: modernBankingColors.primary,
+    activeHalo: modernBankingColors.primaryLight,
   },
   portfolio: {
     icon: BriefcaseBusiness,
-    activeColor: '#8B5CF6',
-    activeHalo: 'rgba(139, 92, 246, 0.25)',
+    activeColor: modernBankingColors.primary,
+    activeHalo: modernBankingColors.primaryLight,
   },
   loans: {
     icon: Banknote,
-    activeColor: '#10B981',
-    activeHalo: 'rgba(16, 185, 129, 0.25)',
+    activeColor: modernBankingColors.primary,
+    activeHalo: modernBankingColors.primaryLight,
   },
   transactions: {
     icon: ListChecks,
-    activeColor: '#F59E0B',
-    activeHalo: 'rgba(245, 158, 11, 0.25)',
+    activeColor: modernBankingColors.primary,
+    activeHalo: modernBankingColors.primaryLight,
   },
   profile: {
     icon: UserRound,
-    activeColor: '#7C3AED',
-    activeHalo: 'rgba(124, 58, 237, 0.25)',
+    activeColor: modernBankingColors.primary,
+    activeHalo: modernBankingColors.primaryLight,
   },
 };
 
@@ -70,8 +70,8 @@ export function RegularTabButton({
 
   const palette = TAB_PALETTES[route.name] || {
     icon: Compass,
-    activeColor: '#7C3AED',
-    activeHalo: 'rgba(124, 58, 237, 0.2)',
+    activeColor: modernBankingColors.primary,
+    activeHalo: modernBankingColors.primaryLight,
   };
 
   const IconComponent = palette.icon;
@@ -103,7 +103,7 @@ export function RegularTabButton({
   const haloOpacity = pressAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] });
   const haloScale = pressAnim.interpolate({ inputRange: [0, 1], outputRange: [1.0, 1.18] });
 
-  const iconColor = isFocused ? palette.activeColor : '#64748B';
+  const iconColor = isFocused ? palette.activeColor : modernBankingColors.textSecondary;
 
   return (
     <Pressable
@@ -257,16 +257,16 @@ export function CenterHeroTabButton({
               { transform: [{ scale: heartScale }] },
             ]}
           >
-            <LinearGradient
-              colors={isSelected ? ['#06B6D4', '#0284C7', '#006D77'] : ['#00B4D8', '#007A85', '#004D55']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.centerIconGradient}
+            <View
+              style={[
+                styles.centerIconGradient,
+                { backgroundColor: isSelected ? modernBankingColors.primary : modernBankingColors.textSecondary },
+              ]}
             >
               <Animated.View style={{ transform: [{ rotate: spinRotate }] }}>
-                <Compass color="#FFFFFF" size={24} />
+                <Compass color={modernBankingColors.white} size={24} />
               </Animated.View>
-            </LinearGradient>
+            </View>
           </Animated.View>
         </View>
 
@@ -323,8 +323,8 @@ export const CustomCurvedTabBar: React.FC<any> = ({ state, descriptors, navigati
         }}
       >
         <Svg height={svgH} width={width}>
-          <Path d={pathD} fill="#FFFFFF" />
-          <Path d={borderD} fill="none" stroke="#E2E8F0" strokeWidth={1.2} />
+          <Path d={pathD} fill={modernBankingColors.white} />
+          <Path d={borderD} fill="none" stroke={modernBankingColors.border} strokeWidth={1.2} />
         </Svg>
       </View>
 
@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
   tabLabel: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
   },
   circularHalo: {
     position: 'absolute',
@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#06B6D4',
+    backgroundColor: modernBankingColors.primaryLight,
     zIndex: -1,
   },
   centerIconCircle: {
@@ -451,8 +451,8 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 3,
     borderColor: '#FFFFFF',
-    backgroundColor: '#0284C7',
-    shadowColor: '#0284C7',
+    backgroundColor: modernBankingColors.primary,
+    shadowColor: modernBankingColors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.45,
     shadowRadius: 7,
@@ -460,8 +460,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   centerIconCircleActive: {
-    borderColor: '#E0F2FE',
-    shadowColor: '#06B6D4',
+    borderColor: modernBankingColors.primaryLight,
+    shadowColor: modernBankingColors.primary,
     shadowOpacity: 0.65,
   },
   centerIconGradient: {
@@ -473,11 +473,11 @@ const styles = StyleSheet.create({
   centerTabLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: modernBankingColors.textSecondary,
     marginTop: 2,
   },
   centerTabLabelActive: {
-    color: '#0284C7',
+    color: modernBankingColors.primary,
     fontWeight: '800',
   },
 });

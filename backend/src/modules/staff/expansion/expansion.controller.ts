@@ -6,7 +6,6 @@ import {
   Patch,
   Post,
   Query,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@common/constants/permission.constant';
@@ -19,8 +18,6 @@ import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.in
 import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 import {
   CreateSupportDto,
-  DocumentDraftDto,
-  EditDocumentDraftDto,
   ExpansionQueryDto,
   UpdateSupportDto,
 } from './expansion.dto';
@@ -46,18 +43,7 @@ export class ExpansionController {
   @Get('support/:id/history')
   @Permissions(Permission.SUPPORT_MANAGE)
   supportHistory(@Param('id') id: string, @Query() query: ExpansionQueryDto) {
-    return this.service.history('support', id, query);
-  }
-  @Get('documents/:id/history')
-  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
-  documentHistory(@Param('id') id: string, @Query() query: ExpansionQueryDto) {
-    return this.service.history('documents', id, query);
-  }
-  @Get('products/:kind/:id') product(
-    @Param('kind') kind: string,
-    @Param('id') id: string,
-  ) {
-    return this.service.product(kind, id);
+    return this.service.history(id, query);
   }
   @Get('customers/:kind/:id')
   @Permissions(Permission.USER_READ)
@@ -125,46 +111,6 @@ export class ExpansionController {
   ) {
     return this.service.updateSupport(id, dto, user.id);
   }
-  @Get('documents')
-  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
-  documents(@Query() query: ExpansionQueryDto) {
-    return this.service.documentCatalog(query);
-  }
-  @Post('documents')
-  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
-  createDocument(
-    @Body() dto: DocumentDraftDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.service.createDocument(dto, user.id);
-  }
-  @Patch('documents/:id')
-  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
-  editDocument(
-    @Param('id') id: string,
-    @Body() dto: EditDocumentDraftDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.service.editDocument(id, dto, user.id);
-  }
-  @Post('documents/:id/publish')
-  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
-  publishDocument() {
-    throw new ServiceUnavailableException(
-      'DOCUMENT_POLICY_CONSUMER_UNAVAILABLE',
-    );
-  }
-  @Get('sync-drift')
-  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
-  @SecurityRateLimit({
-    identifiers: ['user'],
-    key: 'sync-drift-read',
-    limit: 6,
-    ttlSeconds: 60,
-  })
-  drift(@Query() query: ExpansionQueryDto) {
-    return this.service.drift(query);
-  }
   @Get('notifications') notifications(
     @Query() query: ExpansionQueryDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -176,8 +122,5 @@ export class ExpansionController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.markRead(user.id, id);
-  }
-  @Get('blockchain') blockchain(@Query() query: ExpansionQueryDto) {
-    return this.service.blockchain(query);
   }
 }

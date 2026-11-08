@@ -12,24 +12,9 @@ import {
   MinLength,
 } from 'class-validator';
 import type { AiInputDiagnostic } from '../loan-ai-input';
+import { LOAN_STATUSES } from '@infra/database/schemas/database.enums';
 
-export const STAFF_LOAN_REVIEW_STATUSES = [
-  'PENDING_SIGNATURE',
-  'SUBMITTED',
-  'FUNDING',
-  'FUNDED',
-  'ACTIVE',
-  'OVERDUE',
-  'REPAID',
-  'REJECTED',
-  'CANCELLED',
-  // Legacy values retained so older records remain searchable.
-  'DRAFT',
-  'CREDIT_ASSESSMENT',
-  'APPROVED',
-  'SETTLED',
-  'CLOSED',
-] as const;
+export const STAFF_LOAN_REVIEW_STATUSES = [...LOAN_STATUSES, 'CLOSED'] as const;
 
 export const STAFF_LOAN_REVIEW_SCOPES = [
   'ALL',
@@ -53,9 +38,11 @@ export class StaffLoanReviewQueryDto {
   @IsOptional()
   limit = 20;
 
+  @IsString()
   @IsIn(STAFF_LOAN_REVIEW_STATUSES)
+  @MaxLength(64)
   @IsOptional()
-  status?: (typeof STAFF_LOAN_REVIEW_STATUSES)[number];
+  status?: string;
 
   @IsIn([
     'OVERDUE',
@@ -74,6 +61,18 @@ export class StaffLoanReviewQueryDto {
   @IsIn(['true'])
   @IsOptional()
   overdueOnly?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  servicingOverdueOnly?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  upcomingDueOnly?: string;
+
+  @IsIn(['true'])
+  @IsOptional()
+  exactStatusOnly?: string;
 
   @IsIn(['3'])
   @IsOptional()
@@ -121,7 +120,9 @@ export class StaffLoanReviewQueryDto {
 
 export class RejectLoanDto {
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : (value as unknown),
+  )
   @MinLength(5)
   @MaxLength(1000)
   reason!: string;

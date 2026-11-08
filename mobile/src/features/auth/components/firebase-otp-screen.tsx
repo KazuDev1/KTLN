@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { CheckCircle2, Clock, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react-native';
@@ -99,7 +100,7 @@ function OtpInputs({
               }
             }}
             placeholder="-"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={modernBankingColors.textMuted}
             selectTextOnFocus
             style={[
               styles.otpDigit,
@@ -183,8 +184,8 @@ export function FirebaseOtpScreen() {
             },
           ]}
         >
-          <View style={[styles.fallbackIconCircle, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
-            <ShieldAlert color="#EF4444" size={38} strokeWidth={2} />
+          <View style={[styles.fallbackIconCircle, { backgroundColor: modernBankingColors.errorBackground, borderColor: modernBankingColors.border }]}>
+            <ShieldAlert color={modernBankingColors.error} size={38} strokeWidth={2} />
           </View>
           <AppText style={styles.fallbackTitle}>{t('ui.auth.otpExpired')}</AppText>
           <AppText style={styles.fallbackDesc}>
@@ -307,7 +308,7 @@ export function FirebaseOtpScreen() {
                   },
                 ]}
               >
-                <CheckCircle2 color="#059669" size={48} strokeWidth={2.2} />
+                <CheckCircle2 color={modernBankingColors.success} size={48} strokeWidth={2.2} />
               </Animated.View>
               <AppText style={styles.successTitle}>{t('ui.auth.otpSuccess')}</AppText>
               <AppText style={styles.successSubtitle}>
@@ -320,13 +321,13 @@ export function FirebaseOtpScreen() {
           ) : (
             /* Standard OTP Input Form - Matching Registration Screen */
             <View style={styles.formContainer}>
-              <View style={styles.formContent}>
+              <View style={[styles.formContent, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 {/* Header with Step 2/2 Badge and 100% Progress Bar */}
                 <View style={styles.header}>
                   <View style={styles.topMetaRow}>
-                    <View style={[styles.roleBadge, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-                      <ShieldCheck color="#B45309" size={12} strokeWidth={2.4} />
-                      <AppText style={[styles.roleBadgeText, { color: '#B45309' }]}>
+                    <View style={[styles.roleBadge, { backgroundColor: modernBankingColors.warningBackground, borderColor: modernBankingColors.border }]}>
+                      <ShieldCheck color={modernBankingColors.warning} size={12} strokeWidth={2.4} />
+                      <AppText style={[styles.roleBadgeText, { color: modernBankingColors.warning }]}>
                         {t('ui.auth.phoneVerification')}
                       </AppText>
                     </View>
@@ -393,7 +394,7 @@ export function FirebaseOtpScreen() {
                           ]}
                         >
                           <Clock
-                            color={secondsLeft <= 10 ? '#DC2626' : '#B45309'}
+                            color={secondsLeft <= 10 ? modernBankingColors.error : modernBankingColors.warning}
                             size={12}
                             strokeWidth={2.4}
                           />
@@ -416,7 +417,7 @@ export function FirebaseOtpScreen() {
                         <AppText
                           style={[
                             styles.timerCountdown,
-                            { color: secondsLeft <= 10 ? '#DC2626' : '#B45309' },
+                            { color: secondsLeft <= 10 ? modernBankingColors.error : modernBankingColors.warning },
                           ]}
                         >
                           {formatCountdown(secondsLeft)}
@@ -433,7 +434,7 @@ export function FirebaseOtpScreen() {
                         style={[
                           styles.timerBarFill,
                           {
-                            backgroundColor: secondsLeft <= 10 ? '#EF4444' : theme.primary,
+                            backgroundColor: secondsLeft <= 10 ? modernBankingColors.error : theme.primary,
                             width: timerWidthPercent,
                           },
                         ]}
@@ -444,7 +445,7 @@ export function FirebaseOtpScreen() {
                   <View style={styles.resendCard}>
                     <View style={styles.resendLeft}>
                       <View style={styles.clockBadge}>
-                        <RotateCcw color="#B45309" size={12} strokeWidth={2.4} />
+                        <RotateCcw color={modernBankingColors.warning} size={12} strokeWidth={2.4} />
                       </View>
                       <AppText style={styles.resendPrompt}>{t('ui.auth.resendPrompt')}</AppText>
                     </View>
@@ -470,13 +471,13 @@ export function FirebaseOtpScreen() {
                   style={({ pressed }) => [
                     styles.primaryButton,
                     {
-                      backgroundColor: code.length !== OTP_LENGTH ? '#CBD5E1' : theme.primary,
+                      backgroundColor: code.length !== OTP_LENGTH ? modernBankingColors.disabled : theme.primary,
                       opacity: pressed ? 0.9 : 1,
                     },
                   ]}
                 >
                   {isSubmitting ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <ActivityIndicator color={modernBankingColors.white} size="small" />
                   ) : (
                     <AppText style={styles.primaryButtonText}>{t('ui.auth.otpConfirm')}</AppText>
                   )}
@@ -528,10 +529,13 @@ const styles = StyleSheet.create({
   formContainer: {
     flex: 1,
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     width: '100%',
   },
   formContent: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
     width: '100%',
   },
   header: {
@@ -553,11 +557,11 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   roleBadgeText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   stepBadge: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
   },
   titleRow: {
@@ -567,13 +571,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   title: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 20,
     fontWeight: '700',
     lineHeight: 24,
   },
   progressBarBackground: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 999,
     height: 3,
     marginTop: 2,
@@ -586,8 +590,8 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   subtitle: {
-    color: '#64748B',
-    fontSize: 13,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
     lineHeight: 19,
   },
   phoneHighlight: {
@@ -595,7 +599,7 @@ const styles = StyleSheet.create({
   },
 
   errorBanner: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: modernBankingColors.errorBackground,
     borderColor: '#FCA5A5',
     borderRadius: 8,
     borderWidth: 1,
@@ -604,9 +608,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   errorBannerText: {
-    color: '#DC2626',
-    fontSize: 12,
-    lineHeight: 16,
+    color: modernBankingColors.error,
+    fontSize: 14,
+    lineHeight: 19,
   },
   otpRow: {
     flexDirection: 'row',
@@ -617,11 +621,11 @@ const styles = StyleSheet.create({
   },
   otpDigit: {
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+    backgroundColor: modernBankingColors.surfaceSecondary,
+    borderColor: modernBankingColors.border,
     borderRadius: 10,
     borderWidth: 1.5,
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     flex: 1,
     fontSize: 22,
     fontWeight: '700',
@@ -632,16 +636,16 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   otpDigitFilled: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#CBD5E1',
-    color: '#0F172A',
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
+    color: modernBankingColors.textPrimary,
   },
   otpDigitFocused: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderWidth: 2,
     ...(Platform.OS === 'ios'
       ? {
-          shadowColor: '#D97706',
+          shadowColor: modernBankingColors.warning,
           shadowOffset: { height: 2, width: 0 },
           shadowOpacity: 0.15,
           shadowRadius: 4,
@@ -651,12 +655,12 @@ const styles = StyleSheet.create({
         }),
   },
   otpDigitError: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#EF4444',
+    backgroundColor: modernBankingColors.errorBackground,
+    borderColor: modernBankingColors.error,
   },
   timerCard: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+    backgroundColor: modernBankingColors.warningBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 12,
     borderWidth: 1,
     marginBottom: 16,
@@ -665,7 +669,7 @@ const styles = StyleSheet.create({
     width: '100%',
     ...(Platform.OS === 'ios'
       ? {
-          shadowColor: '#B45309',
+          shadowColor: modernBankingColors.warning,
           shadowOffset: { height: 1, width: 0 },
           shadowOpacity: 0.06,
           shadowRadius: 3,
@@ -675,11 +679,11 @@ const styles = StyleSheet.create({
         }),
   },
   timerCardWarning: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: modernBankingColors.errorBackground,
+    borderColor: modernBankingColors.border,
     ...(Platform.OS === 'ios'
       ? {
-          shadowColor: '#DC2626',
+          shadowColor: modernBankingColors.error,
         }
       : {}),
   },
@@ -695,8 +699,8 @@ const styles = StyleSheet.create({
   },
   clockBadge: {
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+    backgroundColor: modernBankingColors.warningBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 12,
     borderWidth: 1,
     height: 22,
@@ -704,28 +708,28 @@ const styles = StyleSheet.create({
     width: 22,
   },
   clockBadgeWarning: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: modernBankingColors.errorBackground,
     borderColor: '#FCA5A5',
   },
   timerLabel: {
     color: '#92400E',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
   },
   timerBadge: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+    backgroundColor: modernBankingColors.warningBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 6,
     borderWidth: 1,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
   timerBadgeWarning: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: modernBankingColors.errorBackground,
     borderColor: '#FCA5A5',
   },
   timerCountdown: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -746,8 +750,8 @@ const styles = StyleSheet.create({
   },
   resendCard: {
     alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+    backgroundColor: modernBankingColors.warningBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: 'row',
@@ -758,7 +762,7 @@ const styles = StyleSheet.create({
     width: '100%',
     ...(Platform.OS === 'ios'
       ? {
-          shadowColor: '#B45309',
+          shadowColor: modernBankingColors.warning,
           shadowOffset: { height: 1, width: 0 },
           shadowOpacity: 0.06,
           shadowRadius: 3,
@@ -774,12 +778,12 @@ const styles = StyleSheet.create({
   },
   resendPrompt: {
     color: '#92400E',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
   },
   resendLinkButton: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+    backgroundColor: modernBankingColors.warningBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 6,
     borderWidth: 1,
     justifyContent: 'center',
@@ -787,7 +791,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   resendLinkText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
   primaryButton: {
@@ -800,7 +804,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14.5,
     fontWeight: '700',
   },
@@ -812,14 +816,14 @@ const styles = StyleSheet.create({
     minHeight: 28,
   },
   backPrompt: {
-    color: '#64748B',
-    fontSize: 12.5,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
   },
   linkButton: {
     justifyContent: 'center',
   },
   backLink: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   appFooter: {
@@ -830,20 +834,20 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   versionText: {
-    color: '#94A3B8',
-    fontSize: 10.5,
+    color: modernBankingColors.textMuted,
+    fontSize: 13,
     fontWeight: '500',
     letterSpacing: 0.3,
   },
   creditsText: {
-    color: '#94A3B8',
-    fontSize: 10.5,
+    color: modernBankingColors.textMuted,
+    fontSize: 13,
     fontWeight: '400',
     marginTop: 2,
     textAlign: 'center',
   },
   creditsBrand: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   fallbackContent: {
@@ -862,15 +866,15 @@ const styles = StyleSheet.create({
     width: 72,
   },
   fallbackTitle: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 18,
     fontWeight: '700',
     marginBottom: 8,
     textAlign: 'center',
   },
   fallbackDesc: {
-    color: '#64748B',
-    fontSize: 13,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
     lineHeight: 19,
     textAlign: 'center',
   },
@@ -878,13 +882,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingVertical: 40,
   },
   successIconCircle: {
     alignItems: 'center',
-    backgroundColor: '#D1FAE5',
-    borderColor: '#A7F3D0',
+    backgroundColor: modernBankingColors.successBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 40,
     borderWidth: 2,
     height: 80,
@@ -893,15 +897,15 @@ const styles = StyleSheet.create({
     width: 80,
   },
   successTitle: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 20,
     fontWeight: '700',
     marginBottom: 8,
     textAlign: 'center',
   },
   successSubtitle: {
-    color: '#64748B',
-    fontSize: 13.5,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
     lineHeight: 19,
     textAlign: 'center',
   },

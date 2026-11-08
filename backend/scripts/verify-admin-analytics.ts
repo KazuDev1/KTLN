@@ -4,10 +4,8 @@ import { loadBackendEnvironment } from './lib/load-backend-env';
 import { StaffAnalyticsService } from '../src/modules/staff/analytics/staff-analytics.service';
 import {
   AnalyticsQueryDto,
-  REPORT_KINDS,
   resolvePeriod,
 } from '../src/modules/staff/analytics/analytics-query.dto';
-import { JobMonitorService } from '../src/modules/job-monitor/job-monitor.service';
 import { createHash } from 'crypto';
 import { mkdirSync, writeFileSync } from 'fs';
 import { dirname, resolve } from 'path';
@@ -30,7 +28,6 @@ async function main() {
       'platform_fee_transactions',
       'refund_items',
       'audit_logs',
-      'job_execution_history',
     ];
     const counts = async () =>
       Object.fromEntries(
@@ -59,7 +56,7 @@ async function main() {
     const before = await counts();
     const service = new StaffAnalyticsService(connection);
     const query = new AnalyticsQueryDto();
-    const overview = await service.overview(query, true);
+    const overview = await service.overview(query);
     const period = resolvePeriod(query);
     const cents = (value: unknown) => {
       const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value));
@@ -169,27 +166,9 @@ async function main() {
       }
     }
     const queue = await service.queue(query);
-    const reports = await Promise.all(
-      REPORT_KINDS.map(async (kind) => {
-        const result = await service.report(kind, query);
-        const exported = await service.exportCursor(kind, query);
-        const rows = await exported.cursor.toArray();
-        await exported.cursor.close();
-        return {
-          kind,
-          rows: result.total,
-          exportRows: rows.length,
-          consistent: rows.length === result.total,
-        };
-      }),
-    );
-    const jobs = await new JobMonitorService(connection).read();
     const policies = await service.policyHistory();
     const after = await counts();
-    if (
-      JSON.stringify(before) !== JSON.stringify(after) ||
-      reports.some((report) => !report.consistent)
-    )
+    if (JSON.stringify(before) !== JSON.stringify(after))
       throw new Error('READ_VERIFICATION_MISMATCH');
     const result = JSON.stringify(
       {
@@ -208,13 +187,7 @@ async function main() {
           value: m.value,
         })),
         queueTotal: queue.total,
-        reports,
         independentChecks,
-        jobs: jobs.jobs.map((j) => ({
-          name: j.name,
-          status: j.status,
-          historyCount: j.recentHistory.length,
-        })),
         policyVersionCount: policies.versions.length,
         warnings: overview.warnings,
       },

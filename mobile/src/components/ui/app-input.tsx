@@ -54,22 +54,22 @@ export function AppInput({ label, error, leftAccessory, rightAccessory, style, e
 
 const styles = StyleSheet.create({
   field: {
-    gap: spacing.xs,
+    gap: spacing.componentGap,
   },
   inputShell: {
     alignItems: 'center',
     borderRadius: radii.md,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: spacing.sm,
-    minHeight: 46,
-    paddingHorizontal: spacing.sm,
+    gap: spacing.componentGap,
+    minHeight: 50,
+    paddingHorizontal: spacing.screenHorizontal,
   },
   input: {
     flex: 1,
-    fontSize: 13.5,
-    fontWeight: '500',
-    minHeight: 44,
+    fontSize: 14,
+    fontWeight: '400',
+    minHeight: 48,
     paddingVertical: 0,
   },
 });

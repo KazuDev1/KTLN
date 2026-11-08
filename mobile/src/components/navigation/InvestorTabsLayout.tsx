@@ -1,25 +1,19 @@
 import React from 'react';
 import {
   Platform,
+  StyleSheet,
   View,
 } from 'react-native';
 import { Tabs } from 'expo-router';
-import {
-  Bell,
-  BriefcaseBusiness,
-  LayoutDashboard,
-  TrendingUp,
-  UserRound,
-} from 'lucide-react-native';
-
 import { RegularTabButton } from './regular-tab-button';
+import { FilledTabIcon } from './filled-tab-icon';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
 function InvestorTabBar({ state, descriptors, navigation, insets }: any) {
-  const { isDark, theme } = useAppTheme();
+  const { theme } = useAppTheme();
   const bottomInset = insets?.bottom > 0 ? insets.bottom : (Platform.OS === 'android' ? 10 : 8);
-  const tabContentHeight = 61;
+  const tabContentHeight = 70;
   const totalHeight = tabContentHeight + bottomInset;
 
   const INVESTOR_TAB_NAMES = ['home', 'orders', 'marketplace', 'transactions', 'profile'] as const;
@@ -31,8 +25,8 @@ function InvestorTabBar({ state, descriptors, navigation, insets }: any) {
     <View
       style={{
         backgroundColor: theme.surface,
-        borderTopColor: isDark ? '#374151' : '#CBD5E1',
-        borderTopWidth: 1,
+        borderTopColor: theme.border,
+        borderTopWidth: StyleSheet.hairlineWidth,
         height: totalHeight,
         paddingBottom: bottomInset,
       }}
@@ -66,7 +60,7 @@ function InvestorTabBar({ state, descriptors, navigation, insets }: any) {
 
           const icon =
             options.tabBarIcon ||
-            (({ color, size }: any) => <LayoutDashboard color={color} size={size} />);
+            (({ color, size }: any) => <FilledTabIcon backgroundColor={theme.surface} color={color} name="home" size={size} />);
 
           return (
             <RegularTabButton
@@ -86,6 +80,7 @@ function InvestorTabBar({ state, descriptors, navigation, insets }: any) {
 
 export function InvestorTabsLayout() {
   const { t } = useI18n();
+  const { theme } = useAppTheme();
 
   return (
     <Tabs
@@ -101,7 +96,7 @@ export function InvestorTabsLayout() {
         name="home"
         options={{
           title: t('tabs.home'),
-          tabBarIcon: ({ color, size }) => <LayoutDashboard color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <FilledTabIcon backgroundColor={theme.surface} color={color} name="home" size={size + 3} />,
         }}
       />
 
@@ -109,7 +104,7 @@ export function InvestorTabsLayout() {
         name="orders"
         options={{
           title: t('tabs.orders'),
-          tabBarIcon: ({ color, size }) => <BriefcaseBusiness color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <FilledTabIcon backgroundColor={theme.surface} color={color} name="wallet" size={size} />,
         }}
       />
 
@@ -117,7 +112,7 @@ export function InvestorTabsLayout() {
         name="marketplace"
         options={{
           title: t('tabs.marketplace'),
-          tabBarIcon: ({ color, size }) => <TrendingUp color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <FilledTabIcon backgroundColor={theme.surface} color={color} name="chart" size={size} />,
         }}
       />
 
@@ -125,7 +120,7 @@ export function InvestorTabsLayout() {
         name="transactions"
         options={{
           title: t('tabs.notifications'),
-          tabBarIcon: ({ color, size }) => <Bell color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <FilledTabIcon backgroundColor={theme.surface} color={color} name="receipt" size={size} />,
         }}
       />
 
@@ -133,7 +128,7 @@ export function InvestorTabsLayout() {
         name="profile"
         options={{
           title: t('tabs.profile'),
-          tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <FilledTabIcon backgroundColor={theme.surface} color={color} name="account" size={size} />,
         }}
       />
 

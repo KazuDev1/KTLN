@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { DetailCardsSkeleton } from "@/components/feedback/skeleton-presets";
 import { PageContainer } from "@/components/layout/page-container";
+import { useSetBreadcrumbLabel } from "@/components/layout/breadcrumb-context";
 import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/services/api-client";
@@ -28,7 +29,7 @@ import type { BorrowerDetail, CustomerKind, EkycDetail, FineractDetail, Investor
 
 
 type Translate = ReturnType<typeof useTranslations>;
-type DetailModal = "account" | "credit" | "ekyc" | "loans" | "investments" | null;
+type DetailModal = "account" | "ekyc" | "loans" | "investments" | null;
 
 
 
@@ -204,12 +205,12 @@ function EkycAdditionalDetails({ t, ekyc }: { t: Translate; ekyc: EkycDetail | n
 
 function LoansDetails({ t, data }: { t: Translate; data: BorrowerDetail }) {
   if (!data.recentLoans.length) return <CompactEmpty message={t("detail.noLoans")} />;
-  return <div className="max-h-[520px] overflow-y-auto rounded-lg border border-border scrollbar-thin"><table className="w-full min-w-[820px] text-sm"><thead className="sticky top-0 z-10 border-b border-border bg-slate-100 dark:bg-slate-900 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">{t("detail.loanId")}</th><th className="px-4 py-3">{t("detail.amount")}</th><th className="px-4 py-3">{t("detail.loanStatus")}</th><th className="px-4 py-3">{t("detail.joined")}</th><th className="px-4 py-3 text-right"></th></tr></thead><tbody className="divide-y divide-border bg-card">{data.recentLoans.map((loan) => <tr className="transition-colors hover:bg-muted/30" key={loan.id}><td className="px-4 py-3"><CopyableId id={loan.id} label="mã khoản vay" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3 font-semibold whitespace-nowrap">{formatMoney(loan.amount)}</td><td className="px-4 py-3"><Badge className={statusClass(loan.status)} variant="outline">{enumLabel(t, "loanStatus", loan.status)}</Badge></td><td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{formatDate(loan.createdAt)}</td><td className="px-4 py-3 text-right"><Button asChild className="group/btn h-7.5 gap-1.5 px-3 text-xs font-medium hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150 shadow-2xs" size="sm" variant="outline"><Link href={`/loan-applications/${encodeURIComponent(loan.id)}`}>{t("detail.viewDetails")}<ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:text-primary" /></Link></Button></td></tr>)}</tbody></table></div>;
+  return <div className="max-h-[520px] overflow-y-auto rounded-lg border border-border scrollbar-thin"><table className="w-full min-w-[820px] text-sm"><thead className="sticky top-0 z-10 border-b border-border bg-muted text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">{t("detail.loanId")}</th><th className="px-4 py-3">{t("detail.amount")}</th><th className="px-4 py-3">{t("detail.loanStatus")}</th><th className="px-4 py-3">{t("detail.joined")}</th><th className="px-4 py-3 text-right"></th></tr></thead><tbody className="divide-y divide-border bg-card">{data.recentLoans.map((loan) => <tr className="transition-colors hover:bg-muted/30" key={loan.id}><td className="px-4 py-3"><CopyableId id={loan.id} label="mã khoản vay" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3 font-semibold whitespace-nowrap">{formatMoney(loan.amount)}</td><td className="px-4 py-3"><Badge className={statusClass(loan.status)} variant="outline">{enumLabel(t, "loanStatus", loan.status)}</Badge></td><td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{formatDate(loan.createdAt)}</td><td className="px-4 py-3 text-right"><Button asChild className="group/btn h-7.5 gap-1.5 px-3 text-xs font-medium hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150 shadow-2xs" size="sm" variant="outline"><Link href={`/loan-applications/${encodeURIComponent(loan.id)}`}>{t("detail.viewDetails")}<ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:text-primary" /></Link></Button></td></tr>)}</tbody></table></div>;
 }
 
 function InvestmentsDetails({ t, data }: { t: Translate; data: InvestorDetail }) {
   if (!data.recentInvestments.length) return <CompactEmpty message={t("detail.noInvestments")} />;
-  return <div className="max-h-[520px] overflow-y-auto rounded-lg border border-border scrollbar-thin"><table className="w-full min-w-[820px] text-sm"><thead className="sticky top-0 z-10 border-b border-border bg-slate-100 dark:bg-slate-900 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">{t("detail.investmentId")}</th><th className="px-4 py-3">{t("detail.loanId")}</th><th className="px-4 py-3">{t("detail.amount")}</th><th className="px-4 py-3">{t("detail.investmentStatus")}</th><th className="px-4 py-3">{t("detail.joined")}</th></tr></thead><tbody className="divide-y divide-border bg-card">{data.recentInvestments.map((investment) => <tr className="transition-colors hover:bg-muted/30" key={investment.id}><td className="px-4 py-3"><CopyableId id={investment.id} label="mã đầu tư" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3"><CopyableId id={investment.loanId} label="mã khoản vay" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3 font-semibold whitespace-nowrap">{formatMoney(investment.amount)}</td><td className="px-4 py-3"><Badge className={statusClass(investment.status)} variant="outline">{enumLabel(t, "investmentStatus", investment.status)}</Badge></td><td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{formatDate(investment.createdAt)}</td></tr>)}</tbody></table></div>;
+  return <div className="max-h-[520px] overflow-y-auto rounded-lg border border-border scrollbar-thin"><table className="w-full min-w-[820px] text-sm"><thead className="sticky top-0 z-10 border-b border-border bg-muted text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">{t("detail.investmentId")}</th><th className="px-4 py-3">{t("detail.loanId")}</th><th className="px-4 py-3">{t("detail.amount")}</th><th className="px-4 py-3">{t("detail.investmentStatus")}</th><th className="px-4 py-3">{t("detail.joined")}</th></tr></thead><tbody className="divide-y divide-border bg-card">{data.recentInvestments.map((investment) => <tr className="transition-colors hover:bg-muted/30" key={investment.id}><td className="px-4 py-3"><CopyableId id={investment.id} label="mã đầu tư" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3"><CopyableId id={investment.loanId} label="mã khoản vay" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3 font-semibold whitespace-nowrap">{formatMoney(investment.amount)}</td><td className="px-4 py-3"><Badge className={statusClass(investment.status)} variant="outline">{enumLabel(t, "investmentStatus", investment.status)}</Badge></td><td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{formatDate(investment.createdAt)}</td></tr>)}</tbody></table></div>;
 }
 
 function FineractAdditionalDetails({ t, data }: { t: Translate; data: FineractDetail }) {
@@ -227,6 +228,9 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeModal, setActiveModal] = useState<DetailModal>(null);
+  useSetBreadcrumbLabel(
+    data?.user.id === id ? data.user.fullName : null,
+  );
 
   const load = useCallback(async () => {
     if (!accessToken || !isStaff) return;
@@ -251,16 +255,12 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
 
   const borrower = kind === "borrower" ? data as BorrowerDetail : null;
   const investor = kind === "investor" ? data as InvestorDetail : null;
-  const isBorrower = Boolean(borrower);
-  const title = isBorrower ? t("detail.borrowerTitle") : t("detail.investorTitle");
 
   return (
     <PageContainer className="gap-4 space-y-0 py-3">
       {borrower ? (
         <BorrowerDetailView
           borrower={borrower}
-          onRefresh={() => void load()}
-          isRefreshing={loading}
           onOpenModal={setActiveModal}
         />
       ) : null}
@@ -274,9 +274,17 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
         />
       ) : null}
 
-      <DetailDialog active={activeModal === "account"} onClose={() => setActiveModal(null)} title={title} description={t("detail.accountDetailsDescription")}><AccountDetails t={t} data={data} /></DetailDialog>
-      <DetailDialog active={activeModal === "credit"} onClose={() => setActiveModal(null)} title={t("detail.credit")} description={t("detail.creditDetailsDescription")}>{borrower ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><Metric label={t("detail.score")} value={valueOrDash(borrower.credit.score)} emphasis /><Metric label={t("detail.rating")} value={enumLabel(t, "credit", borrower.credit.rating)} /><Metric label={t("detail.limit")} value={formatMoney(borrower.credit.creditLimit)} /><Metric label={t("detail.debtGroup")} value={valueOrDash(borrower.credit.debtGroup)} /><Metric label={t("detail.scoreUpdated")} value={formatDate(borrower.credit.updatedAt)} /><Metric label={t("detail.monthlyIncome")} value={formatMoney(borrower.profile?.monthlyIncome)} /></div> : null}</DetailDialog>
-      <DetailDialog active={activeModal === "ekyc"} onClose={() => setActiveModal(null)} title={t("detail.verification")} description={t("detail.ekycDetailsDescription")}><EkycDetails t={t} ekyc={data.ekyc} /></DetailDialog>
+      {investor ? (
+        <DetailDialog
+          active={activeModal === "account"}
+          onClose={() => setActiveModal(null)}
+          title={t("detail.investorTitle")}
+          description={t("detail.accountDetailsDescription")}
+        >
+          <AccountDetails t={t} data={investor} />
+        </DetailDialog>
+      ) : null}
+      <DetailDialog active={activeModal === "ekyc" && !borrower} onClose={() => setActiveModal(null)} title={t("detail.verification")} description={t("detail.ekycDetailsDescription")}><EkycDetails t={t} ekyc={data.ekyc} /></DetailDialog>
       <DetailDialog active={activeModal === "loans"} onClose={() => setActiveModal(null)} title={t("detail.loans")} description={t("detail.loanDetailsDescription")}>{borrower ? <LoansDetails t={t} data={borrower} /> : null}</DetailDialog>
       <DetailDialog active={activeModal === "investments"} onClose={() => setActiveModal(null)} title={t("detail.investments")} description={t("detail.investmentDetailsDescription")}>{investor ? <InvestmentsDetails t={t} data={investor} /> : null}</DetailDialog>
     </PageContainer>

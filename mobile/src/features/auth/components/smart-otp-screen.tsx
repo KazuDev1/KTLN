@@ -1,3 +1,4 @@
+import { modernBankingColors, typography } from '@/theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -9,7 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Check, Copy, Lock, ShieldCheck, Smartphone, X, Zap } from 'lucide-react-native';
+import { Check, Copy, Lock, ShieldCheck, Smartphone, Zap } from 'lucide-react-native';
 
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppButton } from '@/components/ui/app-button';
@@ -25,7 +26,6 @@ import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
-import { typography } from '@/theme/tokens';
 
 function SmartOtpSkeleton() {
   const theme = useTheme();
@@ -55,7 +55,7 @@ function SmartOtpSkeleton() {
       contentContainerStyle={styles.skeletonContent}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.contentColumn}>
+      <View style={[styles.contentColumn, styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.skeletonHeader}>
           <View style={styles.skeletonTitleRow}>
             <Animated.View
@@ -236,8 +236,7 @@ export function SmartOtpScreen() {
       <View style={[styles.screen, { backgroundColor: theme.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
-          rightIcon={X}
-          onRightPress={goBack}
+          onBack={goBack}
           title="Smart OTP"
         />
         <SmartOtpSkeleton />
@@ -247,14 +246,13 @@ export function SmartOtpScreen() {
 
   const visibleOtp = status === 'ACTIVE' && localSecret ? currentOtp : '';
   const otpDigits = visibleOtp.split('');
-  const progressPercent = Math.max(0, Math.min(100, (remainingTime / 30) * 100));
+  const progressPercent = Math.max(0, Math.min(100, (remainingTime / (localSecret?.period || 30)) * 100));
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
-        rightIcon={X}
-        onRightPress={goBack}
+        onBack={goBack}
         title="Smart OTP"
       />
 
@@ -262,7 +260,7 @@ export function SmartOtpScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.contentColumn}>
+        <View style={[styles.contentColumn, styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.titleRow}>
             <View style={[styles.titleIcon, { backgroundColor: `${theme.primary}18` }]}>
               <ShieldCheck color={theme.primary} size={18} />
@@ -310,7 +308,7 @@ export function SmartOtpScreen() {
               </AppText>
               <AppText color="mutedForeground" style={styles.centerDescription} variant="caption">
                 Tạo mã OTP 6 chữ số tự động để xác thực các giao dịch quan trọng.
-                Smart OTP được tạo một lần và gắn cố định với tài khoản của bạn.
+                Sau khi kích hoạt, bạn có thể lấy mã trực tiếp tại đây.
               </AppText>
               <AppButton
                 disabled={isActivating}
@@ -324,12 +322,12 @@ export function SmartOtpScreen() {
           ) : (
             <View style={styles.activeBlock}>
               <View style={styles.otpHeaderRow}>
-                <View>
+                <View style={{ flex: 1, paddingRight: 8 }}>
                   <AppText style={styles.heading} variant="bodyStrong">
                     Mã Smart OTP hiện tại
                   </AppText>
                   <AppText color="mutedForeground" style={styles.otpHint} variant="caption">
-                    Mã tự động thay đổi sau mỗi 30 giây
+                    Mã tự động làm mới sau mỗi {localSecret?.period || 30} giây
                   </AppText>
                 </View>
                 <Pressable
@@ -399,9 +397,9 @@ export function SmartOtpScreen() {
               </View>
 
               <View style={styles.infoList}>
-                <InfoRow color="#2563EB" icon={<Zap color="#2563EB" size={14} />} text="Tạo mã trực tiếp, không phụ thuộc SMS" theme={theme} />
-                <InfoRow color={theme.success} icon={<Lock color={theme.success} size={14} />} text="Mã hóa secret theo chuẩn TOTP RFC 6238" theme={theme} />
-                <InfoRow color="#2563EB" icon={<Smartphone color="#2563EB" size={14} />} text="Credential thuộc về tài khoản và được lưu an toàn trên thiết bị" theme={theme} />
+                <InfoRow color={modernBankingColors.primary} icon={<Zap color={modernBankingColors.primary} size={14} />} text="Tạo mã trực tiếp, không phụ thuộc SMS" theme={theme} />
+                <InfoRow color={theme.success} icon={<Lock color={theme.success} size={14} />} text="Chỉ dùng mã để xác nhận giao dịch do bạn thực hiện" theme={theme} />
+                <InfoRow color={modernBankingColors.primary} icon={<Smartphone color={modernBankingColors.primary} size={14} />} text="Không chia sẻ mã OTP cho bất kỳ ai" theme={theme} />
               </View>
             </View>
           )}
@@ -412,7 +410,6 @@ export function SmartOtpScreen() {
 }
 
 function InfoRow({
-  color,
   icon,
   text,
   theme,
@@ -425,7 +422,7 @@ function InfoRow({
   return (
     <View style={[styles.infoRow, { borderBottomColor: theme.border }]}>
       <View style={{ width: 20, alignItems: 'center' }}>{icon}</View>
-      <AppText color="mutedForeground" style={{ color, flex: 1, fontSize: 11 }} variant="body">
+      <AppText color="mutedForeground" style={{ flex: 1, fontSize: 13, lineHeight: 19 }} variant="body">
         {text}
       </AppText>
     </View>
@@ -437,14 +434,15 @@ const styles = StyleSheet.create({
   scrollContent: {
     alignItems: 'center',
     paddingBottom: 32,
-    paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingHorizontal: 12,
+    paddingTop: 8,
   },
   contentColumn: { width: '100%', maxWidth: 520 },
+  sectionCard: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 11 },
   titleRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   titleIcon: {
     alignItems: 'center',
@@ -455,10 +453,10 @@ const styles = StyleSheet.create({
     width: 36,
   },
   titleText: { flex: 1 },
-  title: { fontSize: 14, fontWeight: '700' },
-  subtitle: { fontSize: 10, marginTop: 2 },
+  title: { fontSize: 15.5, fontWeight: '700' },
+  subtitle: { fontSize: 13, marginTop: 2 },
   statusBadge: {
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     paddingHorizontal: 9,
     paddingVertical: 4,
@@ -489,25 +487,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  otpHint: { fontSize: 10, marginTop: 2 },
+  otpHint: { fontSize: 12, marginTop: 3 },
   copyButton: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 10,
   },
   otpCard: {
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
     marginBottom: 18,
     paddingHorizontal: 8,
     paddingVertical: 16,
   },
-  otpDigitsRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center' },
+  otpDigitsRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center', width: '100%' },
   otpDigit: {
     alignItems: 'center',
     borderRadius: 10,
@@ -515,7 +513,9 @@ const styles = StyleSheet.create({
     height: 52,
     justifyContent: 'center',
     marginHorizontal: 3,
-    width: 42,
+    flex: 1,
+    maxWidth: 48,
+    minWidth: 0,
   },
   otpDigitText: { fontSize: 24, fontWeight: '800' },
   otpSeparator: { height: 2, marginHorizontal: 3, width: 6 },
@@ -537,8 +537,8 @@ const styles = StyleSheet.create({
   skeletonContent: {
     alignItems: 'center',
     paddingBottom: 32,
-    paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingHorizontal: 12,
+    paddingTop: 8,
   },
   skeletonHeader: {
     alignItems: 'center',

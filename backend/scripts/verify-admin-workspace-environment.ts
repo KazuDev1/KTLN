@@ -21,7 +21,6 @@ async function main() {
     const workspace: Record<string, unknown>[] = [];
     for (const name of [
       'admin_support_requests',
-      'admin_document_drafts',
       'admin_notification_reads',
     ]) {
       const exists = collections.some((c) => c.name === name);

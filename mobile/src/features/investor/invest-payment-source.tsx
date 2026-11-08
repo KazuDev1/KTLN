@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   Alert,
@@ -109,7 +110,7 @@ export function InvestPaymentSourceScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.amountCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
+        <View style={[styles.amountCard, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
           <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
             {t('ui.investor.paymentAmount')}
           </AppText>
@@ -131,7 +132,7 @@ export function InvestPaymentSourceScreen() {
           style={[
             styles.walletCard,
             {
-              borderBottomColor: isDark ? '#374151' : '#E5E7EB',
+              borderBottomColor: isDark ? '#374151' : modernBankingColors.border,
             },
           ]}
         >
@@ -155,13 +156,13 @@ export function InvestPaymentSourceScreen() {
                 {formatVnd(walletBalance, locale)}
               </AppText>
               {selectedAccount ? (
-                <CheckCircle2 color="#10B981" fill="#10B981" size={16} />
+                <CheckCircle2 color={modernBankingColors.success} fill={modernBankingColors.success} size={16} />
               ) : null}
             </View>
             <AppText
               style={[
                 styles.statusSubText,
-                { color: isSufficient ? '#10B981' : theme.destructive },
+                { color: isSufficient ? modernBankingColors.success : theme.destructive },
               ]}
             >
               {isSufficient ? t('ui.investor.enoughBalance') : t('ui.investor.insufficientBalance')}
@@ -169,7 +170,7 @@ export function InvestPaymentSourceScreen() {
           </View>
         </TouchableOpacity>
 
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
+        <View style={{ paddingHorizontal: 12, marginTop: 12 }}>
           <AppButton
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={handleContinue}
@@ -189,21 +190,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    gap: 8,
     paddingBottom: 24,
   },
 
   amountCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   microLabel: {
-    fontSize: 8.5,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     letterSpacing: 0.2,
     marginBottom: 2,
   },
@@ -213,31 +216,33 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   amountSub: {
-    fontSize: 10.5,
-    fontWeight: '500',
+    fontSize: 14,
+    fontWeight: '400',
     marginTop: 2,
   },
 
   sectionTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     marginTop: 4,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
 
   walletCard: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   walletLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   walletIconBox: {
     width: 36,
@@ -247,11 +252,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   walletName: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   walletAccount: {
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -265,12 +270,12 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   balanceText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   statusSubText: {
-    fontSize: 9.5,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
   },
 
   continueButton: {
@@ -282,7 +287,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   continueButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,

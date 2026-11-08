@@ -40,6 +40,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     return (
       <Comp
+        data-ui="button"
+        data-variant={variant ?? "default"}
         className={cn(buttonVariants({ className, size, variant }))}
         ref={ref}
         {...props}

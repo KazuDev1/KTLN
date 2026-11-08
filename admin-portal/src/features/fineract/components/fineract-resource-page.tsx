@@ -1,15 +1,12 @@
 "use client";
 import { displayError } from "@/lib/display-error";
 import { displayText, statusLabel } from "@/lib/display-labels";
-import Link from 'next/link';
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CopyableId } from "@/components/ui/copyable-id";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeleton-presets";
@@ -26,12 +23,19 @@ import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
-import { getFineractResource } from "../services/fineract-api";
-import type {
-  FinancialResource,
-  FinancialResourceItem,
-  LoanProduct,
-} from "../types";
+import { getSavingsAccounts } from "../services/fineract-api";
+import type { SavingsAccount } from "../types";
+
+const resource = "savings-accounts";
+const columns = [
+  "id",
+  "accountNo",
+  "clientId",
+  "productId",
+  "currencyCode",
+  "availableBalance",
+  "status",
+];
 
 const money = new Intl.NumberFormat("vi-VN");
 
@@ -40,21 +44,11 @@ function formatValue(value: unknown) {
   return typeof value === "number" ? money.format(value) : String(value);
 }
 
-const TRANSLATABLE_STATUSES: Record<string, string> = {
-  "loanproduct.active": "active",
-  "loanproduct.inactive": "inactive",
-};
-
 function displayCell(t: ReturnType<typeof useTranslations>, value: unknown) {
   if (typeof value === "boolean") {
     return value ? t("statuses.yes") : t("statuses.no");
   }
   if (typeof value === "string") {
-    const normalized = value.trim().toLowerCase();
-    const mappedStatus = TRANSLATABLE_STATUSES[normalized];
-    if (mappedStatus) {
-      return t(`statuses.${mappedStatus}`);
-    }
     // Prettify raw Fineract enum labels such as "someEnum.value".
     if (value.includes(".")) {
       const tail = value.split(".").pop() ?? value;
@@ -64,10 +58,10 @@ function displayCell(t: ReturnType<typeof useTranslations>, value: unknown) {
   return typeof value === "string" ? displayText(value) : formatValue(value);
 }
 
-export function FineractResourcePage({ resource }: { resource: FinancialResource }) {
+export function FineractSavingsAccountsPage() {
   const t = useTranslations("fineract");
   const { accessToken } = useAuth();
-  const [items, setItems] = useState<FinancialResourceItem[]>([]);
+  const [items, setItems] = useState<SavingsAccount[]>([]);
   const [pagination, setPagination] = useState({ page: 1, size: 20, total: 0, totalPages: 1 });
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -79,7 +73,7 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
     setLoading(true);
     setError(null);
     try {
-      const response = await getFineractResource(accessToken, resource, page);
+      const response = await getSavingsAccounts(accessToken, page);
       setItems(response.data);
       setPagination(response.pagination);
     } catch (caught) {
@@ -93,36 +87,19 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
     } finally {
       setLoading(false);
     }
-  }, [accessToken, page, resource, t]);
+  }, [accessToken, page, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
-  const columns = useMemo(
-    () =>
-      resource === "users"
-        ? ["id", "accountNo", "externalId", "phoneNumber", "officeId", "status"]
-        : resource === "loan-products"
-          ? ["id", "name", "shortName", "currency", "minPrincipal", "maxPrincipal", "status"]
-          : resource === "savings-products"
-            ? ["id", "name", "shortName", "currencyCode", "active"]
-            : resource === "savings-accounts"
-              ? ["id", "accountNo", "clientId", "productId", "currencyCode", "availableBalance", "status"]
-              : ["id", "name", "amount", "currencyCode", "chargeTimeType", "chargeCalculationType", "active"],
-    [resource],
-  );
-
-  function cell(item: FinancialResourceItem, column: string) {
+  function cell(item: SavingsAccount, column: string) {
     if (column === "accountNo") {
       const raw = (item as unknown as Record<string, unknown>)[column];
       if (raw === null || raw === undefined || raw === "") return "—";
       const str = String(raw);
       return /^[*\u2022•]+\d+$/.test(str) ? str.replace(/^[*\u2022•]+/, (chars) => "0".repeat(chars.length)) : str;
-    }
-    if (resource === "loan-products" && column === "currency") {
-      return formatValue((item as LoanProduct).currencyCode);
     }
     return displayCell(t, (item as unknown as Record<string, unknown>)[column]);
   }
@@ -133,14 +110,14 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
     if (!keyword) return items;
     return items.filter((item) =>
       columns.some((column) =>
-        String((item as unknown as Record<string, unknown>)[column === "currency" ? "currencyCode" : column] ?? "")
+        String((item as unknown as Record<string, unknown>)[column] ?? "")
           .toLowerCase()
           .includes(keyword),
       ),
     );
-  }, [columns, items, search]);
+  }, [items, search]);
 
-  const headerLabels = useMemo(() => columns.map((column) => t(`columns.${column}`)), [columns, t]);
+  const headerLabels = useMemo(() => columns.map((column) => t(`columns.${column}`)), [t]);
 
   const handleExport = () =>
     exportToExcel(
@@ -172,7 +149,7 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
         <ExportExcelButton disabled={loading || !filteredItems.length} onClick={handleExport} />
         <ImportExcelButton
           entityLabel={t(`resources.${resource}.title`)}
-          sampleRow={columns.map((column) => cell({} as FinancialResourceItem, column))}
+          sampleRow={columns.map((column) => cell({} as SavingsAccount, column))}
           templateFilename={`mau_import_${resource}`}
           templateHeaders={headerLabels}
           templateSheet={t(`resources.${resource}.title`)}
@@ -211,13 +188,6 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
                     </td>
                     {columns.map((column) => {
                       const value = cell(item, column);
-                      if (column === 'id' && ['loan-products', 'savings-products'].includes(resource)) {
-                        return (
-                          <td className="whitespace-nowrap px-4 py-3" key={column}>
-                            <Link className="text-primary underline" href={`/fineract/${resource}/${encodeURIComponent(String(item.id))}`}>{value}</Link>
-                          </td>
-                        );
-                      }
                       if (column === "accountNo") {
                         return (
                           <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-foreground" key={column}>
@@ -225,14 +195,7 @@ export function FineractResourcePage({ resource }: { resource: FinancialResource
                           </td>
                         );
                       }
-                      if (column === "externalId" && typeof value === "string" && value.startsWith("usr_")) {
-                        return (
-                          <td className="whitespace-nowrap px-4 py-3" key={column}>
-                            <CopyableId id={value} maxLength={14} />
-                          </td>
-                        );
-                      }
-                      if (column === "status" || column === "active") {
+                      if (column === "status") {
                         return (
                           <td className="whitespace-nowrap px-4 py-3" key={column}>
                             <Badge variant="outline">{value}</Badge>

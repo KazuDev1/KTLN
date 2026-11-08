@@ -8,13 +8,9 @@ import { useTranslations } from "next-intl";
 import {
   Activity,
   AlertTriangle,
-  ArrowLeft,
-  Banknote,
   BrainCircuit,
-  Calendar,
   CalendarDays,
   Check,
-  CheckCircle2,
   CircleCheck,
   Clock,
   Clock3,
@@ -25,8 +21,6 @@ import {
   FileCheck,
   FileText,
   Landmark,
-  Mail,
-  Phone,
   RefreshCw,
   Rocket,
   ShieldCheck,
@@ -35,6 +29,7 @@ import {
 } from "lucide-react";
 
 import { PageContainer } from "@/components/layout/page-container";
+import { useSetBreadcrumbLabel } from "@/components/layout/breadcrumb-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -59,7 +54,6 @@ import { displayError } from "@/lib/display-error";
 import { startBoundedPoll } from "@/lib/bounded-poll";
 import { BorrowingCapacityCard } from "@/components/cards/borrowing-capacity-card";
 import { LoanOperationsCard } from "./loan-operations-card";
-import { RelatedWorkspace } from "@/features/workspace/workspace-panel";
 import {
   approveLoanReview,
   getLoanReviewDetail,
@@ -148,7 +142,7 @@ function documentSideLabel(side: string | null | undefined) {
 function statusClass(status: string | null) {
   if (status === "FUNDING") return "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold";
   if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED") return "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold";
-  if (status === "REPAID" || status === "SETTLED" || status === "CLOSED") return "border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400 font-semibold";
+  if (status === "REPAID" || status === "SETTLED" || status === "CLOSED") return "border-success/30 bg-success/10 text-success font-semibold";
   if (status === "FINALIZING_AGREEMENT" || status === "DISBURSING") return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold";
   if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED" || status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED" || status === "DEFAULTED") return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
   if (status === "PENDING_SIGNATURE" || status === "CREDIT_ASSESSMENT" || status === "PENDING" || status === "SUBMITTED" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold";
@@ -195,8 +189,8 @@ function formatAiRecommendation(aiAssessment: LoanReviewDetailData["aiAssessment
 function Metric({ label, value, emphasis = false }: { label: string; value: ReactNode; emphasis?: boolean }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <div className={emphasis ? "mt-1 truncate text-lg font-semibold tracking-tight text-foreground" : "mt-1 truncate text-sm font-medium text-foreground"}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <div className={emphasis ? "mt-0.5 break-words text-lg font-semibold tracking-tight text-foreground" : "mt-0.5 break-words text-base font-medium text-foreground"}>
         {value}
       </div>
     </div>
@@ -233,13 +227,13 @@ function BlockchainEvidenceCard({
 
   return (
     <Card className="border-border/80">
-      <CardHeader className="border-b border-border/50 pb-3">
+      <CardHeader className="border-b border-border/60 px-4 py-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <ShieldCheck className="h-4 w-4 text-muted-foreground" />
           {t("detail.blockchainEvidence.title")}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4 pt-4">
+      <CardContent className="space-y-4 p-4">
         <Metric
           label={t("detail.blockchainEvidence.statusLabel")}
           value={(
@@ -320,6 +314,10 @@ export function LoanReviewDetail() {
   const [disbursementPending, setDisbursementPending] = useState(false);
   const [reason, setReason] = useState("");
   const [previewDocument, setPreviewDocument] = useState<{ side: string; url: string } | null>(null);
+
+  useSetBreadcrumbLabel(
+    detail?.borrower.fullName ?? null,
+  );
 
   const load = useCallback(async () => {
     if (!accessToken || !canReview) return;
@@ -497,215 +495,94 @@ export function LoanReviewDetail() {
 
   return (
     <PageContainer className="space-y-4 pb-12">
-      {/* 1. Header Toolbar (Back link + Actions) */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Button
-          variant="ghost"
-          size="sm"
-          asChild
-          className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground w-fit"
-        >
-          <Link href="/loan-applications">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Quay lại danh sách hồ sơ vay
-          </Link>
-        </Button>
+      {/* Action buttons */}
+      {(canDecide || detail.status === "APPROVED" || (disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY"))) ? (
+        <div className="flex justify-end">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Contextual Action Buttons */}
+            {canDecide ? (
+              <>
+                <Button
+                  size="sm"
+                  className="h-9 gap-1.5 px-3 text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                  onClick={() => setApproveOpen(true)}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Duyệt hồ sơ
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="h-9 gap-1.5 px-3 text-sm font-medium"
+                  onClick={() => setRejectOpen(true)}
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Từ chối
+                </Button>
+              </>
+            ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void load()}
-            disabled={loading}
-            className="h-8 gap-1.5 px-3 text-xs font-medium"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Làm mới
-          </Button>
-
-          {/* Contextual Action Buttons */}
-          {canDecide ? (
-            <>
+            {detail.status === "APPROVED" ? (
               <Button
                 size="sm"
-                className="h-8 gap-1.5 px-3 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
-                onClick={() => setApproveOpen(true)}
+                className="h-9 gap-1.5 px-3 text-sm font-medium bg-primary text-primary-foreground shadow-xs"
+                disabled={fundingPending}
+                onClick={() => setFundingOpen(true)}
               >
-                <Check className="h-3.5 w-3.5" />
-                Duyệt hồ sơ
+                <Rocket className="h-3.5 w-3.5" />
+                Mở gọi vốn
               </Button>
+            ) : null}
+
+            {disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY") ? (
               <Button
                 size="sm"
-                variant="destructive"
-                className="h-8 gap-1.5 px-3 text-xs font-medium"
-                onClick={() => setRejectOpen(true)}
+                variant="outline"
+                className="h-9 gap-1.5 px-3 text-sm font-medium border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                disabled={disbursementPending}
+                onClick={() => openDisbursementAction("retry")}
               >
-                <X className="h-3.5 w-3.5" />
-                Từ chối
+                <RefreshCw className="h-3.5 w-3.5" />
+                Thử lại giải ngân
               </Button>
-            </>
-          ) : null}
-
-          {detail.status === "APPROVED" ? (
-            <Button
-              size="sm"
-              className="h-8 gap-1.5 px-3 text-xs font-medium bg-primary text-primary-foreground shadow-xs"
-              disabled={fundingPending}
-              onClick={() => setFundingOpen(true)}
-            >
-              <Rocket className="h-3.5 w-3.5" />
-              Mở gọi vốn
-            </Button>
-          ) : null}
-
-          {disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY") ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1.5 px-3 text-xs font-medium border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
-              disabled={disbursementPending}
-              onClick={() => openDisbursementAction("retry")}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Thử lại giải ngân
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      {/* 2. Hero Profile Banner */}
-      <Card className="border-border/80 shadow-xs">
-        <CardContent className="p-4 sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            {/* Avatar / Icon circle */}
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
-              <Banknote className="h-6 w-6" />
-            </div>
-
-            {/* Profile Info */}
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
-                  {productName}
-                </h1>
-
-                {/* Status Badge */}
-                <Badge variant="outline" className={statusClass(detail.status)}>
-                  {loanStatusLabel(detail.status, detail.cancellationReason)}
-                </Badge>
-
-                {/* Operational/Disbursement Status */}
-                {disbursement.operationalStatus ? (
-                  <Badge variant="outline" className={statusClass(disbursement.operationalStatus)}>
-                    {enumLabel(disbursement.operationalStatus, t)}
-                  </Badge>
-                ) : null}
-
-                {/* AI Risk Level */}
-                {detail.aiAssessment.riskLevel ? (
-                  <Badge variant="outline" className={riskClass(detail.aiAssessment.riskLevel)}>
-                    <BrainCircuit className="h-3 w-3 shrink-0 mr-1 text-primary" />
-                    Rủi ro: {enumLabel(detail.aiAssessment.riskLevel, t)}
-                  </Badge>
-                ) : null}
-
-                {/* Credit Rating */}
-                {detail.creditProfile.score != null ? (
-                  <Badge
-                    variant="outline"
-                    className="border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
-                  >
-                    Hạng {detail.creditProfile.rating ?? "—"} · {detail.creditProfile.score} điểm
-                  </Badge>
-                ) : null}
-              </div>
-
-              {/* Metadata row */}
-              <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-xs text-muted-foreground">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground/80">Mã hồ sơ:</span>
-                  <CopyableId id={detail.id} label="mã khoản vay" prefixLength={10} suffixLength={5} />
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                  <span className="text-muted-foreground/80">Người vay:</span>
-                  <Link
-                    href={`/borrowers/${encodeURIComponent(detail.borrower.id)}`}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    {detail.borrower.fullName}
-                  </Link>
-                </div>
-
-                {detail.borrowerProfile.phoneNumber ? (
-                  <div className="flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                    <span className="font-medium text-foreground select-all">
-                      {detail.borrowerProfile.phoneNumber}
-                    </span>
-                  </div>
-                ) : null}
-
-                {detail.borrowerProfile.email ? (
-                  <div className="flex items-center gap-1.5">
-                    <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                    <span className="font-medium text-foreground select-all">
-                      {detail.borrowerProfile.email}
-                    </span>
-                  </div>
-                ) : null}
-
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                  <span>Ngày nộp: {formatDate(detail.submittedAt ?? detail.createdAt)}</span>
-                </div>
-
-                {detail.actualDisbursementDate ? (
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                    <span>Giải ngân: {formatDate(detail.actualDisbursementDate)}</span>
-                  </div>
-                ) : null}
-              </div>
-            </div>
+            ) : null}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      ) : null}
 
       {/* 3. Financial KPI Summary Cards (4 Cards) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Card 1: Gốc khoản vay */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+        <div className="rounded-[6px] border border-border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+          <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Số tiền vay</span>
             <Coins className="h-4 w-4 text-primary shrink-0" />
           </div>
           <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
             {principalFormatted}
           </div>
-          <div className="mt-1 text-[11px] text-muted-foreground truncate">
+          <div className="mt-1 text-sm text-muted-foreground truncate">
             Kỳ hạn: {detail.acceptedTerms.termMonths} tháng ({displayText(detail.acceptedTerms.repaymentType)})
           </div>
         </div>
 
         {/* Card 2: Lãi suất & Chi phí */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+        <div className="rounded-[6px] border border-border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+          <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Lãi suất năm</span>
             <Activity className="h-4 w-4 text-emerald-500 shrink-0" />
           </div>
           <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
             {detail.acceptedTerms.annualInterestRate != null ? `${detail.acceptedTerms.annualInterestRate}%/năm` : "—"}
           </div>
-          <div className="mt-1 text-[11px] text-muted-foreground truncate">
+          <div className="mt-1 text-sm text-muted-foreground truncate">
             Phí nền tảng: {detail.acceptedTerms.platformFee ? formatMoney(detail.acceptedTerms.platformFee) : "0 đ"}
           </div>
         </div>
 
         {/* Card 3: Tiến độ huy động vốn */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+        <div className="rounded-[6px] border border-border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+          <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Tiến độ gọi vốn</span>
             <Landmark className="h-4 w-4 text-blue-500 shrink-0" />
           </div>
@@ -716,21 +593,21 @@ export function LoanReviewDetail() {
                 ? "100%"
                 : "—"}
           </div>
-          <div className="mt-1 text-[11px] text-muted-foreground truncate">
+          <div className="mt-1 text-sm text-muted-foreground truncate">
             {detail.funding?.investorCount ?? 0} nhà đầu tư · Đã gọi {formatMoney(detail.funding?.fundedAmount ?? detail.acceptedTerms.principal)}
           </div>
         </div>
 
         {/* Card 4: Dư nợ & Nghĩa vụ hiện tại */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+        <div className="rounded-[6px] border border-border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+          <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Dư nợ còn lại</span>
             <CreditCard className="h-4 w-4 text-amber-500 shrink-0" />
           </div>
           <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
             {remainingExposureDisplay}
           </div>
-          <div className="mt-1 text-[11px] text-muted-foreground truncate">
+          <div className="mt-1 text-sm text-muted-foreground truncate">
             {isSettled
               ? "Đã tất toán toàn bộ"
               : detail.servicing?.overdueDays
@@ -741,57 +618,72 @@ export function LoanReviewDetail() {
       </div>
 
       {/* 4. Tab Navigation Bar */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2 text-sm font-medium">
+      <nav aria-label="Mục chi tiết hồ sơ vay" role="tablist" className="flex gap-2 overflow-x-auto rounded-[6px] border border-border bg-card px-3">
         <Button
-          variant={activeTab === "overview" ? "default" : "ghost"}
+          variant="ghost"
           size="sm"
           onClick={() => setActiveTab("overview")}
-          className="h-8 gap-1.5 px-3 text-xs"
+          role="tab"
+          aria-selected={activeTab === "overview"}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "overview" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
-          <FileText className="h-3.5 w-3.5" />
+          <FileText className="h-4 w-4" />
           Tổng quan & Điều khoản
+          {activeTab === "overview" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
         </Button>
 
         <Button
-          variant={activeTab === "borrower" ? "default" : "ghost"}
+          variant="ghost"
           size="sm"
           onClick={() => setActiveTab("borrower")}
-          className="h-8 gap-1.5 px-3 text-xs"
+          role="tab"
+          aria-selected={activeTab === "borrower"}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "borrower" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
-          <User className="h-3.5 w-3.5" />
+          <User className="h-4 w-4" />
           Người vay & eKYC
+          {activeTab === "borrower" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
         </Button>
 
         <Button
-          variant={activeTab === "ai" ? "default" : "ghost"}
+          variant="ghost"
           size="sm"
           onClick={() => setActiveTab("ai")}
-          className="h-8 gap-1.5 px-3 text-xs"
+          role="tab"
+          aria-selected={activeTab === "ai"}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "ai" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
-          <BrainCircuit className="h-3.5 w-3.5" />
+          <BrainCircuit className="h-4 w-4" />
           Đánh giá Rủi ro AI & Blockchain
+          {activeTab === "ai" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
         </Button>
 
         <Button
-          variant={activeTab === "schedule" ? "default" : "ghost"}
+          variant="ghost"
           size="sm"
           onClick={() => setActiveTab("schedule")}
-          className="h-8 gap-1.5 px-3 text-xs"
+          role="tab"
+          aria-selected={activeTab === "schedule"}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "schedule" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
-          <CalendarDays className="h-3.5 w-3.5" />
+          <CalendarDays className="h-4 w-4" />
           Kế hoạch trả nợ
+          {activeTab === "schedule" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
         </Button>
 
         <Button
-          variant={activeTab === "activity" ? "default" : "ghost"}
+          variant="ghost"
           size="sm"
           onClick={() => setActiveTab("activity")}
-          className="h-8 gap-1.5 px-3 text-xs"
+          role="tab"
+          aria-selected={activeTab === "activity"}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
-          <Activity className="h-3.5 w-3.5" />
+          <Activity className="h-4 w-4" />
           Nhật ký & Đối soát (Customer 360°)
+          {activeTab === "activity" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
         </Button>
-      </div>
+      </nav>
 
       {/* 5. Tab Content Sections */}
 
@@ -801,14 +693,14 @@ export function LoanReviewDetail() {
           <div className="grid gap-4 md:grid-cols-2">
             {/* Thẻ 1: Điều khoản hồ sơ vay */}
             <Card className="border-border/80">
-              <CardHeader className="pb-3 border-b border-border/50">
+              <CardHeader className="border-b border-border/60 px-4 py-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary" />
                   Điều khoản khoản vay đã chốt
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-4">
-                <div className="grid grid-cols-2 gap-4 text-sm">
+              <CardContent className="p-4">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
                   <Metric label="Mã khoản vay" value={<CopyableId id={detail.id} label="mã khoản vay" prefixLength={8} suffixLength={4} />} />
                   <Metric label="Sản phẩm" value={productName} />
                   <Metric label="Số tiền vay gốc" value={principalFormatted} emphasis />
@@ -830,14 +722,14 @@ export function LoanReviewDetail() {
 
             {/* Thẻ 2: Thông tin Quyết định & Phê duyệt */}
             <Card className="border-border/80">
-              <CardHeader className="pb-3 border-b border-border/50">
+              <CardHeader className="border-b border-border/60 px-4 py-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-primary" />
                   Quyết định & Xét duyệt nhân viên
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-4 space-y-4">
-                <div className="grid grid-cols-2 gap-4 text-sm">
+              <CardContent className="space-y-4 p-4">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
                   <Metric label="Chế độ ra quyết định" value={detail.decision.mode ?? "—"} />
                   <Metric label="Kết quả quyết định" value={displayText(detail.decision.outcome ?? "—")} />
                   <Metric label="Nguồn quyết định" value={detail.decision.source ?? "—"} />
@@ -845,7 +737,7 @@ export function LoanReviewDetail() {
                 </div>
 
                 {decisionComplete ? (
-                  <div className="rounded-lg border border-border/70 bg-muted/30 p-3 space-y-2 text-xs">
+                  <div className="space-y-2 rounded-md border border-border/70 bg-muted/30 p-3 text-sm">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-foreground">
                         {detail.status === "REJECTED" ? "Hồ sơ đã bị từ chối" : "Hồ sơ đã được phê duyệt"}
@@ -867,7 +759,7 @@ export function LoanReviewDetail() {
                     ) : null}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
+                  <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
                     <p className="font-semibold">Hồ sơ đang chờ quyết định của nhân viên</p>
                     <p className="mt-1">
                       {awaitingBorrowerSignature
@@ -881,10 +773,10 @@ export function LoanReviewDetail() {
 
                 {/* Điều kiện giải ngân (Disbursement Guards) */}
                 <div className="border-t border-border/50 pt-3 space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-sm font-semibold text-muted-foreground">
                     Điều kiện giải ngân an toàn (Guards)
                   </p>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                     {([
                       ["fullyFunded", disbursement.guards.fullyFunded, "Đã gọi đủ 100% vốn"],
                       ["finalAgreementFinalized", disbursement.guards.finalAgreementFinalized, "Đã chốt hợp đồng cuối"],
@@ -905,7 +797,7 @@ export function LoanReviewDetail() {
                   </div>
 
                   {disbursement.failureCode ? (
-                    <p className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+                    <p className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm text-destructive">
                       Lỗi giải ngân: {disbursement.failureCode}
                     </p>
                   ) : null}
@@ -915,7 +807,9 @@ export function LoanReviewDetail() {
           </div>
 
           {/* Vận hành gọi vốn & dịch vụ nợ */}
-          <LoanOperationsCard key={id} id={id} funding={detail.funding} servicing={detail.servicing} reload={load} />
+          <div className="grid gap-4 2xl:grid-cols-2">
+            <LoanOperationsCard key={id} id={id} funding={detail.funding} servicing={detail.servicing} reload={load} />
+          </div>
         </div>
       ) : null}
 
@@ -925,7 +819,7 @@ export function LoanReviewDetail() {
           <div className="grid gap-4 md:grid-cols-2">
             {/* Hồ sơ cá nhân người vay */}
             <Card className="border-border/80">
-              <CardHeader className="pb-3 border-b border-border/50">
+              <CardHeader className="border-b border-border/60 px-4 py-3">
                 <CardTitle className="text-base flex items-center justify-between">
                   <span className="flex items-center gap-2">
                     <User className="h-4 w-4 text-primary" />
@@ -939,8 +833,8 @@ export function LoanReviewDetail() {
                   </Button>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-4">
-                <div className="grid grid-cols-2 gap-4 text-sm">
+              <CardContent className="p-4">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
                   <Metric label="Họ và tên" value={detail.borrower.fullName} emphasis />
                   <Metric label="Số điện thoại" value={valueOrDash(detail.borrowerProfile.phoneNumber)} />
                   <Metric label="Email liên hệ" value={valueOrDash(detail.borrowerProfile.email)} />
@@ -952,10 +846,10 @@ export function LoanReviewDetail() {
                 </div>
 
                 <div className="mt-4 border-t border-border/50 pt-3">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                  <p className="mb-2 text-sm font-semibold text-muted-foreground">
                     Hồ sơ tín dụng nội bộ & CIC
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <Metric label="Điểm tín dụng" value={valueOrDash(detail.creditProfile.score)} emphasis />
                     <Metric label="Xếp hạng" value={detail.creditProfile.rating ?? "—"} emphasis />
                     <Metric label="Nhóm nợ hiện tại" value={`Nhóm ${detail.creditProfile.debtGroup ?? 1}`} />
@@ -966,7 +860,7 @@ export function LoanReviewDetail() {
 
             {/* Xác thực eKYC */}
             <Card className="border-border/80">
-              <CardHeader className="pb-3 border-b border-border/50">
+              <CardHeader className="border-b border-border/60 px-4 py-3">
                 <CardTitle className="text-base flex items-center justify-between">
                   <span className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-primary" />
@@ -977,8 +871,8 @@ export function LoanReviewDetail() {
                   </Badge>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-4 space-y-4">
-                <div className="grid grid-cols-2 gap-4 text-sm">
+              <CardContent className="space-y-4 p-4">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
                   <Metric label="Số CCCD / Hộ chiếu" value={valueOrDash(detail.ekyc.maskedCitizenId)} emphasis />
                   <Metric label="Họ tên trên giấy tờ" value={valueOrDash(detail.ekyc.fullName)} />
                   <Metric label="Kiểm tra thực thể sống (Liveness)" value={detail.ekyc.livenessPassed === null ? "—" : detail.ekyc.livenessPassed ? "Đạt yêu cầu" : "Không đạt"} />
@@ -990,22 +884,22 @@ export function LoanReviewDetail() {
                 {/* Danh sách ảnh eKYC */}
                 {detail.ekyc.images.length ? (
                   <div className="border-t border-border/50 pt-3">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                    <p className="mb-3 text-sm font-semibold text-muted-foreground">
                       Ảnh tài liệu eKYC bảo mật
                     </p>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       {detail.ekyc.images.map((img, idx) => (
                         <div
                           key={idx}
-                          className="group relative cursor-pointer overflow-hidden rounded-lg border border-border/80 bg-muted/20 p-2 text-center transition hover:border-primary"
+                          className="group relative cursor-pointer overflow-hidden rounded-md border border-border bg-muted/20 p-3 text-center transition hover:border-primary"
                           onClick={() => setPreviewDocument({ side: img.side, url: img.url })}
                         >
                           <img
                             src={img.url}
                             alt={img.side}
-                            className="h-20 w-full object-cover rounded"
+                            className="h-36 w-full rounded border border-border bg-background object-contain"
                           />
-                          <p className="mt-1 text-[11px] font-medium text-muted-foreground truncate">
+                          <p className="mt-2 text-sm font-medium text-muted-foreground truncate">
                             {documentSideLabel(img.side)}
                           </p>
                           <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 text-white text-xs font-medium">
@@ -1015,20 +909,37 @@ export function LoanReviewDetail() {
                       ))}
                     </div>
                   </div>
-                ) : null}
+                ) : (
+                  <div className="space-y-3 border-t border-border/50 pt-3">
+                    <p className="text-sm font-semibold text-muted-foreground">Ảnh tài liệu eKYC bảo mật</p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      {[
+                        { label: "Mặt trước", icon: CreditCard },
+                        { label: "Mặt sau", icon: CreditCard },
+                        { label: "Khuôn mặt", icon: User },
+                      ].map(({ label, icon: Icon }) => (
+                        <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border bg-muted/20 text-muted-foreground" key={label}>
+                          <Icon className="h-12 w-12 text-primary/35" strokeWidth={1.25} />
+                          <span className="text-sm">{label}</span>
+                          <span className="text-xs">Chưa có ảnh được cấp quyền truy cập</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
 
           {/* Tài liệu chứng minh mục đích vay */}
           <Card className="border-border/80">
-            <CardHeader className="pb-3 border-b border-border/50">
+            <CardHeader className="border-b border-border/60 px-4 py-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <FileCheck className="h-4 w-4 text-primary" />
                 Tài liệu chứng minh mục đích vay ({detail.supportingDocuments.length})
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-4">
+            <CardContent className="p-4">
               {detail.supportingDocuments.length ? (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {detail.supportingDocuments.map((doc) => (
@@ -1040,12 +951,12 @@ export function LoanReviewDetail() {
                         <p className="truncate text-sm font-medium text-foreground" title={doc.originalFileName}>
                           {doc.originalFileName}
                         </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
+                        <p className="mt-0.5 text-sm text-muted-foreground">
                           {formatFileSize(doc.sizeBytes)} · {formatDate(doc.uploadedAt)}
                         </p>
                       </div>
                       {doc.viewUrl ? (
-                        <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs gap-1">
+                        <Button asChild size="sm" variant="outline" className="h-9 gap-1.5 px-3 text-sm">
                           <a href={doc.viewUrl} target="_blank" rel="noreferrer">
                             <Eye className="h-3 w-3" />
                             Xem
@@ -1071,7 +982,7 @@ export function LoanReviewDetail() {
           <div className="grid gap-4 md:grid-cols-2">
             {/* Kết quả chấm điểm AI */}
             <Card className="border-border/80">
-              <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 px-4 py-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <BrainCircuit className="h-4 w-4 text-primary" />
                   Mô hình Trí tuệ Nhân tạo chấm điểm
@@ -1087,16 +998,16 @@ export function LoanReviewDetail() {
                   {aiActionLabel(detail, t)}
                 </Button>
               </CardHeader>
-              <CardContent className="pt-4 space-y-4">
+              <CardContent className="space-y-4 p-4">
                 {detail.aiAssessment.scoringStatus === "COMPLETED" ? (
                   <>
-                    <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <Metric label="Mức rủi ro" value={<Badge className={riskClass(detail.aiAssessment.riskLevel)} variant="outline">{enumLabel(detail.aiAssessment.riskLevel, t)}</Badge>} />
                       <Metric label="Xác suất vỡ nợ (PD)" value={formatProbability(detail.aiAssessment.probabilityOfDefault)} emphasis />
                       <Metric label="Điểm rủi ro AI" value={valueOrDash(detail.aiAssessment.score)} emphasis />
                     </div>
 
-                    <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs space-y-1.5">
+                    <div className="space-y-1.5 rounded-md border border-border/70 bg-muted/20 p-3 text-sm">
                       <p className="font-semibold text-foreground">Khuyến nghị từ mô hình:</p>
                       <p className="text-muted-foreground leading-relaxed">
                         {formatAiRecommendation(detail.aiAssessment, t)}
@@ -1112,7 +1023,7 @@ export function LoanReviewDetail() {
                     <BrainCircuit className="h-6 w-6 text-primary shrink-0" />
                     <div className="text-sm">
                       <p className="font-medium text-foreground">{aiStateMessage(detail, t)}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
+                      <p className="mt-0.5 text-sm text-muted-foreground">
                         Hệ thống tự động phân tích dữ liệu eKYC, thu nhập và lịch sử tín dụng khi hồ sơ được nộp.
                       </p>
                     </div>
@@ -1121,7 +1032,7 @@ export function LoanReviewDetail() {
 
                 {/* Các biến số thiếu hoặc cần lưu ý */}
                 {detail.aiAssessment.missingInputs && detail.aiAssessment.missingInputs.length > 0 ? (
-                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400 space-y-1">
+                  <div className="space-y-1 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
                     <p className="font-semibold flex items-center gap-1.5">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                       Một số dữ liệu đầu vào chưa đầy đủ:
@@ -1149,14 +1060,14 @@ export function LoanReviewDetail() {
           {/* Tóm tắt trả nợ */}
           {detail.repaymentSummary ? (
             <Card className="border-border/80">
-              <CardHeader className="pb-3 border-b border-border/50">
+              <CardHeader className="border-b border-border/60 px-4 py-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <Coins className="h-4 w-4 text-primary" />
                   Tóm tắt tình trạng trả nợ (Từ hệ thống lõi Fineract)
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-4">
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 text-sm">
+              <CardContent className="p-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5">
                   <Metric label="Hình thức trả nợ" value={displayText(detail.repaymentSummary.repaymentType)} />
                   <Metric label="Gốc đã thanh toán" value={formatMoney(detail.repaymentSummary.principalPaid, detail.acceptedTerms.currency ?? "đ")} />
                   <Metric label="Lãi đã thanh toán" value={formatMoney(detail.repaymentSummary.interestPaid, detail.acceptedTerms.currency ?? "đ")} />
@@ -1169,13 +1080,13 @@ export function LoanReviewDetail() {
 
           {/* Bảng chi tiết từng kỳ trả nợ */}
           <Card className="border-border/80 overflow-hidden">
-            <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 px-4 py-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <CalendarDays className="h-4 w-4 text-primary" />
                 Lịch biểu các kỳ thanh toán
               </CardTitle>
               {detail.repaymentPreview?.installments?.length ? (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   Tổng cộng {detail.repaymentPreview.installments.length} kỳ
                 </span>
               ) : null}
@@ -1240,13 +1151,13 @@ export function LoanReviewDetail() {
         <div className="space-y-4">
           {/* Dòng thời gian Timeline */}
           <Card className="border-border/80">
-            <CardHeader className="pb-3 border-b border-border/50">
+            <CardHeader className="border-b border-border/60 px-4 py-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" />
                 Dòng thời gian sự kiện hồ sơ vay ({detail.timeline.length})
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-4">
+            <CardContent className="p-4">
               {detail.timeline.length ? (
                 <ol className="relative border-l border-border/70 ml-3 space-y-4">
                   {detail.timeline.map((entry, idx) => (
@@ -1258,7 +1169,7 @@ export function LoanReviewDetail() {
                         <p className="text-sm font-semibold text-foreground">
                           {t(`timeline.${entry.event}`, { defaultValue: humanize(entry.event) })}
                         </p>
-                        <time className="text-xs text-muted-foreground">{formatDate(entry.occurredAt)}</time>
+                        <time className="text-sm text-muted-foreground">{formatDate(entry.occurredAt)}</time>
                       </div>
                     </li>
                   ))}
@@ -1269,8 +1180,6 @@ export function LoanReviewDetail() {
             </CardContent>
           </Card>
 
-          {/* Không gian làm việc Customer 360° */}
-          <RelatedWorkspace entity="loan" id={id} />
         </div>
       ) : null}
 

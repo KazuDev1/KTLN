@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,7 +18,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
-import { classifyNotificationCategory } from '@/features/finance/components/notifications-screen';
+import { classifyNotificationCategory, getNotificationMeta } from '@/features/finance/components/notifications-screen';
 
 export function NotificationDetailScreen() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export function NotificationDetailScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const params = useLocalSearchParams<{ id?: string; itemJson?: string }>();
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.16)' : '#CBD5E1';
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.16)' : modernBankingColors.border;
   const [notification, setNotification] = useState<ApiNotification | null>(() => {
     if (params.itemJson) {
       try {
@@ -139,7 +140,7 @@ export function NotificationDetailScreen() {
             onPress={() => router.back()}
             style={[styles.backBtn, { backgroundColor: theme.primary }]}
           >
-            <ArrowLeft color="#FFFFFF" size={16} />
+            <ArrowLeft color={modernBankingColors.white} size={16} />
             <AppText style={styles.backBtnText}>Quay lại danh sách</AppText>
           </TouchableOpacity>
         </View>
@@ -147,9 +148,12 @@ export function NotificationDetailScreen() {
     );
   }
 
+  const meta = notification ? getNotificationMeta(notification, theme, t) : null;
+  const IconComponent = meta?.icon || Bell;
+
   return (
     <View style={[styles.screenContainer, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onRightPress={() => router.back()}
@@ -164,105 +168,154 @@ export function NotificationDetailScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Tiêu đề thông báo lớn & uy lực */}
-        <AppText style={[styles.flatTitle, { color: theme.foreground }]}>
-          {notification.title}
-        </AppText>
-
-        <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-        {/* Bảng thông số tóm tắt dạng phẳng (Flat Metadata) */}
-        <View style={styles.infoTable}>
-          <View style={[styles.infoRow, { alignItems: 'flex-start' }]}>
-            <AppText style={[styles.infoLabel, { color: theme.mutedForeground, marginTop: 1 }]}>
-              Nội dung chi tiết
-            </AppText>
-            <AppText
+        {/* Notification Detail Card */}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          {/* Header trong card */}
+          <View style={styles.cardHeaderRow}>
+            <View
               style={[
-                styles.infoValue,
+                styles.iconSquare,
                 {
-                  color: isDark ? 'rgba(255, 255, 255, 0.88)' : '#334155',
-                  flex: 1,
-                  textAlign: 'right',
-                  lineHeight: 18,
+                  backgroundColor: isDark
+                    ? 'rgba(59, 130, 246, 0.15)'
+                    : meta?.iconBg || modernBankingColors.primaryLight,
                 },
               ]}
             >
-              {notification.body}
-            </AppText>
-          </View>
-
-          <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-          <View style={styles.infoRow}>
-            <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Loại thông báo
-            </AppText>
-            <View style={[styles.categoryPill, { backgroundColor: `${theme.primary}18` }]}>
-              <AppText style={[styles.categoryTag, { color: theme.primary }]}>
-                {getCategoryLabel(notification)}
+              <IconComponent
+                color={isDark ? '#60A5FA' : meta?.iconColor || modernBankingColors.primary}
+                size={18}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={[styles.cardTitle, { color: theme.foreground }]} variant="bodyStrong">
+                {notification.title}
+              </AppText>
+              <AppText color="mutedForeground" style={styles.cardSubtitle}>
+                {formatDateTimeDisplay(notification.createdAt)}
               </AppText>
             </View>
           </View>
 
-          <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+          {/* Đường phân cách dưới tiêu đề */}
+          <View
+            style={[
+              styles.headerDivider,
+              { backgroundColor: theme.border },
+            ]}
+          />
 
-          <View style={styles.infoRow}>
-            <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Thời gian
-            </AppText>
-            <AppText style={[styles.infoValue, { color: theme.foreground }]}>
-              {formatDateTimeDisplay(notification.createdAt)}
-            </AppText>
-          </View>
-
-          <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-          <View style={styles.infoRow}>
-            <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Trạng thái
-            </AppText>
-            <View style={styles.statusValueWrap}>
-              <View style={styles.statusDot} />
-              <AppText style={[styles.infoValue, { color: '#10B981', fontWeight: '600' }]}>
-                Đã xem
+          {/* Bảng thông số chi tiết */}
+          <View style={styles.infoTable}>
+            <View style={[styles.infoRow, { alignItems: 'flex-start' }]}>
+              <AppText style={[styles.infoLabel, { color: theme.mutedForeground, marginTop: 1 }]}>
+                Nội dung chi tiết
+              </AppText>
+              <AppText
+                style={[
+                  styles.infoValue,
+                  {
+                    color: isDark ? 'rgba(255, 255, 255, 0.88)' : modernBankingColors.textPrimary,
+                    flex: 1,
+                    textAlign: 'right',
+                    lineHeight: 19,
+                  },
+                ]}
+              >
+                {notification.body}
               </AppText>
             </View>
-          </View>
 
-          <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+            <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-          <View style={styles.infoRow}>
-            <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Mã thông báo
-            </AppText>
-            <AppText
-              ellipsizeMode="middle"
-              numberOfLines={1}
-              style={[styles.infoValue, { color: theme.foreground }]}
-            >
-              #{notification.id}
-            </AppText>
-          </View>
+            <View style={styles.infoRow}>
+              <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
+                Loại thông báo
+              </AppText>
+              <View
+                style={[
+                  styles.categoryPill,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(59, 130, 246, 0.15)'
+                      : `${theme.primary}15`,
+                  },
+                ]}
+              >
+                <AppText style={[styles.categoryTag, { color: theme.primary }]}>
+                  {getCategoryLabel(notification)}
+                </AppText>
+              </View>
+            </View>
 
-          <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+            <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-          <View style={styles.infoRow}>
-            <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
-              Kênh thông báo
-            </AppText>
-            <AppText style={[styles.infoValue, { color: theme.foreground }]}>
-              LendMate In-App
-            </AppText>
+            <View style={styles.infoRow}>
+              <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
+                Thời gian
+              </AppText>
+              <AppText style={[styles.infoValue, { color: theme.foreground }]}>
+                {formatDateTimeDisplay(notification.createdAt)}
+              </AppText>
+            </View>
+
+            <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+            <View style={styles.infoRow}>
+              <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
+                Trạng thái
+              </AppText>
+              <View style={styles.statusValueWrap}>
+                <View style={styles.statusDot} />
+                <AppText style={[styles.infoValue, { color: modernBankingColors.success, fontWeight: '600' }]}>
+                  Đã xem
+                </AppText>
+              </View>
+            </View>
+
+            <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+            <View style={styles.infoRow}>
+              <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
+                Mã thông báo
+              </AppText>
+              <AppText
+                ellipsizeMode="middle"
+                numberOfLines={1}
+                style={[styles.infoValue, { color: theme.foreground }]}
+              >
+                #{notification.id}
+              </AppText>
+            </View>
+
+            <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+
+            <View style={styles.infoRow}>
+              <AppText style={[styles.infoLabel, { color: theme.mutedForeground }]}>
+                Kênh thông báo
+              </AppText>
+              <AppText style={[styles.infoValue, { color: theme.foreground }]}>
+                PERA In-App
+              </AppText>
+            </View>
           </View>
         </View>
+
         {notification.data?.action === 'RESCHEDULE_VOTE' && notification.data.rescheduleRequestId ? (
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => router.push(`/investments/reschedule-votes/${notification.data!.rescheduleRequestId}`)}
             style={[styles.voteButton, { backgroundColor: theme.primary }]}
           >
-            <Scale color="#FFFFFF" size={17} />
+            <Scale color={modernBankingColors.white} size={17} />
             <AppText style={styles.voteButtonText}>Đến biểu quyết</AppText>
           </TouchableOpacity>
         ) : null}
@@ -276,8 +329,45 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 22,
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+  },
+  card: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    maxWidth: 520,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    width: '100%',
+  },
+  cardHeaderRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginBottom: 4,
+  },
+  iconSquare: {
+    alignItems: 'center',
+    borderRadius: 10,
+    height: 36,
+    justifyContent: 'center',
+    marginRight: 10,
+    width: 36,
+  },
+  cardTitle: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    letterSpacing: -0.1,
+  },
+  cardSubtitle: {
+    fontSize: 12.5,
+    marginTop: 1,
+  },
+  headerDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginBottom: 4,
+    marginTop: 8,
   },
   categoryPill: {
     borderRadius: 6,
@@ -285,40 +375,33 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   categoryTag: {
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '700',
-    letterSpacing: 0.6,
-  },
-  flatTitle: {
-    fontSize: 16.5,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-    lineHeight: 23,
-    marginBottom: 4,
-    marginTop: 0,
+    letterSpacing: 0.5,
   },
   dashedDivider: {
     borderBottomWidth: 1,
     borderStyle: 'dashed',
-    marginHorizontal: -20,
-    marginVertical: 12,
+    marginVertical: 6,
   },
   infoTable: {
-    marginTop: 0,
+    marginTop: 2,
   },
   infoRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    justifyContent: 'space-between',
     gap: 12,
+    justifyContent: 'space-between',
+    minHeight: 34,
+    paddingVertical: 4,
   },
   infoLabel: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '400',
     flexShrink: 0,
   },
   infoValue: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '500',
     flexShrink: 1,
     textAlign: 'right',
@@ -329,7 +412,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statusDot: {
-    backgroundColor: '#10B981',
+    backgroundColor: modernBankingColors.success,
     borderRadius: 3.5,
     height: 7,
     width: 7,
@@ -337,52 +420,55 @@ const styles = StyleSheet.create({
   centerBox: {
     alignItems: 'center',
     flex: 1,
+    gap: 12,
     justifyContent: 'center',
     padding: 24,
-    gap: 12,
   },
   loadingText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '500',
   },
   errorIconWrap: {
     alignItems: 'center',
-    borderRadius: 32,
-    height: 64,
+    borderRadius: 16,
+    height: 56,
     justifyContent: 'center',
-    width: 64,
+    width: 56,
   },
   errorTitle: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '600',
     textAlign: 'center',
   },
   backBtn: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 8,
     flexDirection: 'row',
     gap: 8,
     marginTop: 8,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingVertical: 10,
   },
   backBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '700',
+    color: modernBankingColors.white,
+    fontSize: 14,
+    fontWeight: '600',
   },
   voteButton: {
     alignItems: 'center',
-    borderRadius: 11,
+    borderRadius: 8,
     flexDirection: 'row',
     gap: 8,
     justifyContent: 'center',
-    marginTop: 22,
+    maxWidth: 520,
+    minHeight: 46,
+    paddingHorizontal: 12,
     paddingVertical: 12,
+    width: '100%',
   },
   voteButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
+    color: modernBankingColors.white,
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Camera, CheckCircle2, Fingerprint, ShieldCheck } from 'lucide-react-native';
@@ -62,7 +63,7 @@ function EkycLoading() {
 function DocumentFrontLoadingScreen({ step, subtitle, title }: { step: EkycStep; subtitle: string; title: string }) {
   return (
     <EkycStepLayout
-      scrollable={false}
+      scrollable
       step={step}
       subtitle={subtitle}
       title={title}
@@ -112,7 +113,7 @@ export function EkycIntroductionScreen() {
               router.replace('/(app)/(tabs)/profile');
             }
           }}
-          scrollable={false}
+          scrollable
           step="introduction"
           subtitle={t('ui.auth.verificationLimitSubtitle')}
           title={t('ui.auth.identityVerification')}
@@ -130,7 +131,7 @@ export function EkycIntroductionScreen() {
                 <View
                   style={{
                     alignItems: 'center',
-                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
                     borderRadius: 8,
                     height: 32,
                     justifyContent: 'center',
@@ -138,13 +139,13 @@ export function EkycIntroductionScreen() {
                     width: 32,
                   }}
                 >
-                  <Fingerprint color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+                  <Fingerprint color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
                     {t('ui.ekyc.process')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
                     {t('ui.auth.verificationLimitSubtitle')}
                   </AppText>
                 </View>
@@ -153,7 +154,7 @@ export function EkycIntroductionScreen() {
 
             <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 8 }} />
 
-            <AppText color="mutedForeground" style={{ fontSize: 11, lineHeight: 18 }} variant="body">
+            <AppText color="mutedForeground" style={{ fontSize: 13, lineHeight: 19 }} variant="body">
               {t('ui.ekyc.identityEkycDescription', { minutes: 2 })}
             </AppText>
           </View>
@@ -320,7 +321,7 @@ function DocumentCaptureScreen({
           <>
             <EkycStepLayout
               onBack={() => router.replace(getStepRoute(previous))}
-              scrollable={false}
+              scrollable
               step={step}
         subtitle={side === 'front' ? t('ui.ekyc.documentStepFront') : t('ui.ekyc.documentStepBack')}
               title={title}
@@ -454,7 +455,7 @@ export function EkycOcrProcessingScreen() {
         <AppText style={styles.center} variant="bodyStrong">
           Đang nhận diện AI OCR
         </AppText>
-        <AppText color="mutedForeground" style={[styles.center, { fontSize: 11, maxWidth: 320 }]} variant="caption">
+        <AppText color="mutedForeground" style={[styles.center, { fontSize: 13, maxWidth: 320 }]} variant="caption">
           Kiểm tra hình ảnh, trích xuất thông tin và đối chiếu định dạng tự động.
         </AppText>
         <ErrorMessage message={error ?? undefined} />
@@ -620,7 +621,7 @@ function OcrReviewForm({
             <View
               style={{
                 alignItems: 'center',
-                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
                 borderRadius: 8,
                 height: 32,
                 justifyContent: 'center',
@@ -628,13 +629,13 @@ function OcrReviewForm({
                 width: 32,
               }}
             >
-              <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+              <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
             </View>
             <View style={{ flex: 1 }}>
-              <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+              <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
                 {t('ui.ekyc.reviewTitle')}
               </AppText>
-              <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+              <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
                 {t('ui.ekyc.reviewSubtitle')}
               </AppText>
             </View>
@@ -654,13 +655,13 @@ function OcrReviewForm({
                 paddingVertical: 5.5,
               }}
             >
-              <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="body">
+              <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="body">
                 {field.label}
               </AppText>
               <AppText
                 style={{
-                  color: field.value ? theme.foreground : '#9CA3AF',
-                  fontSize: 11,
+                  color: field.value ? theme.foreground : modernBankingColors.textMuted,
+                  fontSize: 13,
                   fontWeight: '600',
                   flex: 1,
                   textAlign: 'right',
@@ -795,7 +796,7 @@ export function EkycSelfieCaptureScreen() {
                   <View
                     style={{
                       alignItems: 'center',
-                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
                       borderRadius: 8,
                       height: 32,
                       justifyContent: 'center',
@@ -803,13 +804,13 @@ export function EkycSelfieCaptureScreen() {
                       width: 32,
                     }}
                   >
-                    <Camera color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+                    <Camera color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                    <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
                       {t('ui.ekyc.verifiedFacePhoto')}
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
                       Ảnh chụp chân dung 3 góc độ đã ghi nhận
                     </AppText>
                   </View>
@@ -833,10 +834,10 @@ export function EkycSelfieCaptureScreen() {
                         />
                       ) : (
                         <View style={{ width: '100%', height: 90, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(148,163,184,0.1)', borderRadius: 8 }}>
-                          <AppText color="placeholder" style={{ fontSize: 10 }} variant="caption">{t('ui.ekyc.noImage')}</AppText>
+                          <AppText color="placeholder" style={{ fontSize: 13 }} variant="caption">{t('ui.ekyc.noImage')}</AppText>
                         </View>
                       )}
-                      <AppText color="mutedForeground" style={{ fontSize: 10, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
+                      <AppText color="mutedForeground" style={{ fontSize: 13, textAlign: 'center', paddingVertical: 4, fontWeight: '600' }} variant="caption">
                         {label}
                       </AppText>
                     </View>
@@ -906,7 +907,7 @@ function FaceLivenessPreview({
               alignItems: 'center',
               backgroundColor: passed
                 ? (isDark ? 'rgba(34, 197, 94, 0.15)' : '#DCFCE7')
-                : (isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2'),
+                : (isDark ? 'rgba(239, 68, 68, 0.15)' : modernBankingColors.errorBackground),
               borderRadius: 8,
               height: 32,
               justifyContent: 'center',
@@ -914,13 +915,13 @@ function FaceLivenessPreview({
               width: 32,
             }}
           >
-            <CheckCircle2 color={passed ? (isDark ? '#4ADE80' : '#16A34A') : (isDark ? '#F87171' : '#DC2626')} size={16} />
+            <CheckCircle2 color={passed ? (isDark ? '#4ADE80' : '#16A34A') : (isDark ? '#F87171' : modernBankingColors.error)} size={16} />
           </View>
           <View style={{ flex: 1 }}>
-            <AppText style={{ color: passed ? theme.success : theme.destructive, fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+            <AppText style={{ color: passed ? theme.success : theme.destructive, fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
               {passed ? 'Xác thực thành công' : failureTitle ?? 'Ảnh chụp chưa đạt yêu cầu'}
             </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
               {message ?? `Độ khớp khuôn mặt: ${scoreText}`}
             </AppText>
           </View>
@@ -929,14 +930,14 @@ function FaceLivenessPreview({
 
       <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 8 }} />
 
-      <AppText style={{ fontSize: 12, fontWeight: '600', marginBottom: 6 }} variant="bodyStrong">
+      <AppText style={{ fontSize: 14, fontWeight: '600', marginBottom: 6 }} variant="bodyStrong">
         Ảnh chụp chân dung 3 góc độ
       </AppText>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {uris.slice(0, 3).map((uri, index) => (
           <View key={`${uri}-${index}`} style={{ flex: 1, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.input }}>
             <Image source={{ uri }} style={{ height: 100, width: '100%' }} />
-            <AppText color="mutedForeground" style={{ fontSize: 10, paddingVertical: 4, textAlign: 'center', fontWeight: '500' }} variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: 13, paddingVertical: 4, textAlign: 'center', fontWeight: '500' }} variant="caption">
               {['Chính diện', 'Nghiêng trái', 'Nghiêng phải'][index]}
             </AppText>
           </View>
@@ -1004,7 +1005,7 @@ export function EkycConsentScreen() {
                   <View
                     style={{
                       alignItems: 'center',
-                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
                       borderRadius: 8,
                       height: 32,
                       justifyContent: 'center',
@@ -1012,13 +1013,13 @@ export function EkycConsentScreen() {
                       width: 32,
                     }}
                   >
-                    <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+                    <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                    <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
                       Điều khoản & Cam kết
                     </AppText>
-                    <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                    <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
                       Xác thực thông tin định danh và bảo mật
                     </AppText>
                   </View>
@@ -1027,7 +1028,7 @@ export function EkycConsentScreen() {
 
               <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 8 }} />
 
-              <AppText color="mutedForeground" style={{ fontSize: 11, lineHeight: 18, marginBottom: 12 }} variant="caption">
+              <AppText color="mutedForeground" style={{ fontSize: 13, lineHeight: 19, marginBottom: 12 }} variant="caption">
                 {t('ui.ekyc.consentDescription')}
               </AppText>
 
@@ -1068,7 +1069,7 @@ export function EkycApprovedScreen() {
       <View style={{ width: '100%', alignItems: 'center', paddingVertical: 18, gap: 8 }}>
         <CheckCircle2 color={theme.success} size={48} />
         <AppText style={{ fontSize: 16, fontWeight: '700' }} variant="bodyStrong">{profile.fullName}</AppText>
-        <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="caption">
+        <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
           {t('ui.ekyc.approvedAt')} {formatRelativeTime(
             profile.approvedAt,
             {
@@ -1178,7 +1179,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   compactLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '500',
   },
   compactRow: {
@@ -1189,7 +1190,7 @@ const styles = StyleSheet.create({
   },
   compactValue: {
     flex: 1,
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '600',
     marginLeft: 12,
     textAlign: 'right',
@@ -1202,8 +1203,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaText: {
-    color: '#FFFFFF',
-    fontSize: 11,
+    color: modernBankingColors.white,
+    fontSize: 13,
     fontWeight: '600',
   },
   ctaWrapper: {
@@ -1217,13 +1218,13 @@ const styles = StyleSheet.create({
   },
   fields: { gap: 10 },
   infoCard: {
-    borderRadius: 15,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 6,
     padding: 12,
   },
   infoCardDesc: {
-    lineHeight: 18,
+    lineHeight: 19,
   },
   infoCardHeader: {
     alignItems: 'center',
@@ -1236,8 +1237,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   livenessPhotoCard: {
-    borderRadius: 11,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
     overflow: 'hidden',
     padding: 3,
@@ -1247,7 +1248,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   livenessPhotoLabel: {
-    fontSize: 10,
+    fontSize: 13,
     paddingVertical: 6,
     textAlign: 'center',
   },
@@ -1256,8 +1257,8 @@ const styles = StyleSheet.create({
   },
   livenessResultCard: {
     alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: 10,
     padding: 14,
@@ -1278,7 +1279,7 @@ const styles = StyleSheet.create({
   },
   securityNoteText: {
     flex: 1,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 13,
+    lineHeight: 19,
   },
 });
