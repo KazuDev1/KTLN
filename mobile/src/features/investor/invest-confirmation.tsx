@@ -661,6 +661,8 @@ export function InvestConfirmationScreen() {
         </View>
 
         <TouchableOpacity
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: agreed }}
           activeOpacity={0.8}
           onPress={() => setAgreed((prev) => !prev)}
           style={styles.agreementRow}
@@ -690,7 +692,7 @@ export function InvestConfirmationScreen() {
           </AppText>
         </TouchableOpacity>
 
-        <View style={{ paddingHorizontal: 12, marginTop: 12 }}>
+        <View style={{ marginTop: 12 }}>
           <TouchableOpacity
             activeOpacity={0.8}
             disabled={!agreed}
@@ -1215,11 +1217,11 @@ const styles = StyleSheet.create({
   },
 
   agreementRow: {
+    marginTop: 10,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 10,
-    paddingHorizontal: 12,
   },
   checkboxBox: {
     width: 18,

@@ -403,16 +403,20 @@
       }
     },
     "loanApply": {
+      "purposeStepTitle": "Mục đích và tài liệu vay",
+      "continue": "Tiếp tục",
       "headerTitle": "Đăng ký vay vốn",
       "chooseProductSubtitle": "Lựa chọn gói vay phù hợp với nhu cầu của bạn",
       "chooseProductHeader": "Chọn gói vay",
-      "productSubtitlePrefix": "Sản phẩm:",
       "noProductsTitle": "Không có gói vay",
       "noProductsMessage": "Hiện không có sản phẩm vay nào phù hợp với bạn.",
       "limit": "Hạn mức",
       "interestRate": "Lãi suất",
       "term": "Thời hạn cho vay",
-      "chooseThisProduct": "Chọn vay gói này",
+      "availableProductCount": "{{count}} gói khả dụng",
+      "creditScoreSummary": "Hạn mức và lãi suất theo điểm tín dụng AI của bạn.",
+      "limitInMillions": "{{min}}–{{max}} triệu đồng",
+      "productSecurityNote": "Khoản vay P2P được giải ngân trực tiếp và minh bạch qua hợp đồng thông minh. Dữ liệu được bảo mật an toàn.",
       "unavailableProduct": "Chưa đủ điều kiện cho sản phẩm này",
       "frequency": {
         "month": "tháng",
@@ -426,7 +430,6 @@
       },
       "form": {
         "amount": "Số tiền cần vay (VNĐ)",
-        "intent": "Nhóm mục đích vay",
         "intentPlaceholder": "Chọn nhóm mục đích vay",
         "purposeCategoryUnavailable": "Sản phẩm này chưa có nhóm mục đích vay hợp lệ. Vui lòng tải lại danh sách sản phẩm.",
         "invalidInput": "Vui lòng kiểm tra lại thông tin khoản vay.",
@@ -438,11 +441,11 @@
           "HOMEIMPROVEMENT": "Cải tạo nhà ở",
           "DEBTCONSOLIDATION": "Hợp nhất khoản nợ"
         },
-        "purpose": "Mục đích vay",
-        "purposePlaceholder": "Nhập mục đích vay",
+        "purpose": "Mục đích vay (không bắt buộc)",
+        "purposePlaceholder": "Nhập mục đích vay nếu có",
         "purposeGenerate": "Tạo gợi ý mục đích vay",
         "purposeSuggestionTemplate": "Sử dụng khoản vay cho nhu cầu {{category}}",
-        "quickSelectHint": "Kéo để chọn nhanh",
+        "amountStepHint": "Bội số {{step}}",
         "supportingDocumentsTitle": "Tài liệu chứng minh mục đích vay",
         "supportingDocumentsSubtitle": "Không bắt buộc, dùng để bổ sung bằng chứng cho mục đích vay",
         "supportingDocumentsAdd": "Thêm tài liệu",
@@ -452,7 +455,7 @@
         "supportingDocumentsMax": "Bạn có thể thêm tối đa 5 tài liệu.",
         "supportingDocumentsRemove": "Xóa tài liệu",
         "supportingDocumentsFailed": "Tải lên thất bại",
-        "term": "Thời hạn cho vay",
+        "term": "Thời hạn vay",
         "interest": "Mức lãi suất yêu cầu",
         "submit": "Nộp yêu cầu vay",
         "preview": "Xem dự toán",
@@ -504,6 +507,7 @@
       "reviewApplication": "Xem hồ sơ vay"
     },
     "loanApplicationReview": {
+      "profileInformation": "Thông tin hồ sơ vay",
       "title": "Xem hồ sơ vay",
       "subtitle": "Kiểm tra và ký trước khi nộp thẩm định",
       "borrowerInformation": "Thông tin người vay",

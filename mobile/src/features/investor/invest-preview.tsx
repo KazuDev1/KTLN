@@ -196,31 +196,36 @@ export function InvestPreviewScreen() {
     });
   };
 
-  const renderScheduleRow = (item: (typeof schedule)[0], isLastInList: boolean) => {
+  const renderScheduleRow = (item: (typeof schedule)[0], hasPrevious: boolean, hasNext = false) => {
     return (
       <View
         key={item.period}
         style={[
           styles.tableRow,
-          !isLastInList && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: `${theme.border}80` },
           item.isLast && { backgroundColor: `${theme.primary}06` },
         ]}
       >
+        {hasPrevious ? (
+          <View style={[styles.timelineLine, { top: 0, bottom: '50%', backgroundColor: theme.border }]} />
+        ) : null}
+        {hasNext ? (
+          <View style={[styles.timelineLine, { top: '50%', bottom: 0, backgroundColor: theme.border }]} />
+        ) : null}
         <View style={styles.rowLeft}>
           <View
             style={[
               styles.periodBadge,
               {
-                backgroundColor: item.isLast ? `${theme.primary}18` : theme.input,
-                borderColor: item.isLast ? theme.primary : 'transparent',
-                borderWidth: item.isLast ? 1 : 0,
+                backgroundColor: item.isLast ? theme.primary : theme.surface,
+                borderColor: theme.primary,
+                borderWidth: 1,
               },
             ]}
           >
             <AppText
               style={[
                 styles.periodBadgeText,
-                { color: item.isLast ? theme.primary : theme.foreground },
+                { color: item.isLast ? theme.primaryForeground : theme.primary },
               ]}
             >
               {item.period}
@@ -276,7 +281,8 @@ export function InvestPreviewScreen() {
         style={styles.scrollView}
         {...SMOOTH_SCROLL_PROPS}
       >
-        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
+        <View style={[styles.planCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={styles.summaryCard}>
           <View style={styles.cardHeaderRow}>
             <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
               {t('ui.investor.totalExpectedIncome')}
@@ -379,20 +385,12 @@ export function InvestPreviewScreen() {
           </ScrollView>
         ) : null}
 
-        <View style={[styles.tableCard, { borderTopColor: isDark ? '#374151' : modernBankingColors.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
-          <View style={[styles.tableHeaderRow, { borderBottomColor: `${theme.border}60`, backgroundColor: `${theme.primary}04` }]}>
-            <AppText style={[styles.tableHeaderLabel, { color: theme.mutedForeground }]}>
-              {t('ui.investor.tablePrincipal')}
-            </AppText>
-            <AppText style={[styles.tableHeaderLabel, { color: theme.mutedForeground, textAlign: 'right' }]}>
-              {t('ui.investor.tableIncome')}
-            </AppText>
-          </View>
-
+        <View style={styles.tableCard}>
           {displayedItems.map((item, index) =>
             renderScheduleRow(
               item,
-              !lastItem && index === displayedItems.length - 1 && !isExpanded,
+              index > 0,
+              index < displayedItems.length - 1,
             ),
           )}
 
@@ -429,7 +427,7 @@ export function InvestPreviewScreen() {
                 </View>
               </TouchableOpacity>
 
-              {lastItem ? renderScheduleRow(lastItem, true) : null}
+              {lastItem ? renderScheduleRow(lastItem, false) : null}
 
               <TouchableOpacity
                 activeOpacity={0.7}
@@ -461,7 +459,9 @@ export function InvestPreviewScreen() {
           ) : null}
         </View>
 
-        <View style={{ paddingHorizontal: 12, marginTop: 16 }}>
+        </View>
+
+        <View style={{ marginTop: 4 }}>
           <AppButton
             disabled={!currentLoan || investmentAmount <= 0}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -485,19 +485,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingTop: 8,
     gap: 8,
     paddingBottom: 24,
   },
 
-  summaryCard: {
-    borderRadius: 8,
+  planCard: {
+    borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 8,
+    padding: 12,
+    gap: 12,
+  },
+  summaryCard: {
     width: '100%',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -585,25 +586,13 @@ const styles = StyleSheet.create({
   },
 
   tableCard: {
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 8,
     width: '100%',
   },
-  tableHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  timelineLine: {
+    position: 'absolute',
+    left: 24,
+    width: 2,
   },
-  tableHeaderLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    letterSpacing: 0.3,
-  },
-
   tableRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -70,12 +70,14 @@ const ROLE_OPTIONS: RoleOptionItem[] = [
 
 type RegistrationRoleModalProps = {
   visible: boolean;
+  showBusinessRoles?: boolean;
   onClose: () => void;
   onSelectRole: (role: RegistrationRole, customerType: CustomerType) => void;
 };
 
 export function RegistrationRoleModal({
   visible,
+  showBusinessRoles = true,
   onClose,
   onSelectRole,
 }: RegistrationRoleModalProps) {
@@ -349,10 +351,12 @@ export function RegistrationRoleModal({
                   {renderButton(ROLE_OPTIONS[0])}
                   {renderButton(ROLE_OPTIONS[1])}
                 </View>
-                <View style={styles.gridRow}>
-                  {renderButton(ROLE_OPTIONS[2])}
-                  {renderButton(ROLE_OPTIONS[3])}
-                </View>
+                {showBusinessRoles && (
+                  <View style={styles.gridRow}>
+                    {renderButton(ROLE_OPTIONS[2])}
+                    {renderButton(ROLE_OPTIONS[3])}
+                  </View>
+                )}
               </View>
             </Animated.View>
           )}

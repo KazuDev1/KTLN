@@ -67,7 +67,6 @@ export function LoanApplicationReviewScreen() {
 
   // Distinct divider colors matching flat design language
   const solidDividerColor = isDark ? 'rgba(255, 255, 255, 0.18)' : modernBankingColors.border;
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.22)' : modernBankingColors.border;
   const rowDividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.border;
 
   const [consentAccepted, setConsentAccepted] = useState(false);
@@ -404,7 +403,7 @@ export function LoanApplicationReviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          subtitle={t('finance.loanApplicationReview.subtitle')}
+          showBrand={false}
           title={t('finance.loanApplicationReview.title')}
         />
         <LoadingState />
@@ -418,7 +417,7 @@ export function LoanApplicationReviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          subtitle={t('finance.loanApplicationReview.subtitle')}
+          showBrand={false}
           title={t('finance.loanApplicationReview.title')}
         />
         <ErrorState
@@ -436,7 +435,7 @@ export function LoanApplicationReviewScreen() {
       {/* Header */}
       <GradientHeader
         onBack={() => router.back()}
-        subtitle={t('finance.loanApplicationReview.subtitle')}
+        showBrand={false}
         title={t('finance.loanApplicationReview.title')}
       />
 
@@ -449,93 +448,9 @@ export function LoanApplicationReviewScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.mainBlock}>
-          {/* Hero KPI Status Banner (Flat) */}
-          <View
-            style={[
-              styles.heroBanner,
-              {
-                backgroundColor: isDark ? 'rgba(240, 167, 56, 0.12)' : modernBankingColors.warningBackground,
-                borderColor: isDark ? 'rgba(240, 167, 56, 0.3)' : modernBankingColors.border,
-              },
-            ]}
-          >
-            <View style={styles.heroBannerTop}>
-              <View
-                style={[
-                  styles.heroIconBox,
-                  { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.22)' : 'rgba(217, 119, 6, 0.14)' },
-                ]}
-              >
-                <Landmark color={theme.primary} size={18} strokeWidth={2.2} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText style={styles.heroLabel} variant="caption">
-                  KHOẢN VAY ĐĂNG KÝ
-                </AppText>
-                <AppText style={[styles.heroAmount, { color: theme.primary }]} variant="title">
-                  {formatVnd(review.loan.amount, locale)}
-                </AppText>
-              </View>
-              <View
-                style={[
-                  styles.tagBadge,
-                  {
-                    backgroundColor: isSigned
-                      ? isDark
-                        ? 'rgba(16, 185, 129, 0.22)'
-                        : '#DCFCE7'
-                      : isDark
-                        ? 'rgba(240, 167, 56, 0.25)'
-                        : '#FDE68A',
-                  },
-                ]}
-              >
-                <AppText
-                  style={{
-                    color: isSigned ? modernBankingColors.success : theme.primary,
-                    fontSize: 13,
-                    fontWeight: '700',
-                  }}
-                >
-                  {isSigned ? 'Đã ký hợp đồng' : 'Chờ người vay ký'}
-                </AppText>
-              </View>
-            </View>
-
-            <View
-              style={[
-                styles.heroDivider,
-                { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.2)' : 'rgba(217, 119, 6, 0.18)' },
-              ]}
-            />
-
-            <View style={styles.kpiRow}>
-              <View style={styles.kpiCol}>
-                <AppText style={styles.kpiColLabel}>KỲ HẠN</AppText>
-                <AppText style={[styles.kpiColVal, { color: theme.foreground }]}>
-                  {review.loan.termMonths} tháng
-                </AppText>
-              </View>
-              <View style={styles.kpiCol}>
-                <AppText style={styles.kpiColLabel}>LÃI SUẤT NĂM</AppText>
-                <AppText style={[styles.kpiColVal, { color: theme.foreground }]}>
-                  {review.loan.annualInterestRate}% / năm
-                </AppText>
-              </View>
-              <View style={styles.kpiCol}>
-                <AppText style={styles.kpiColLabel}>NGƯỜI ĐỨNG TÊN</AppText>
-                <AppText numberOfLines={1} style={[styles.kpiColVal, { color: theme.foreground }]}>
-                  {review.borrower.fullName || '—'}
-                </AppText>
-              </View>
-            </View>
-          </View>
-
-          {/* Phân vùng: Nét đứt sau Hero Banner */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
-
-          {/* SECTION 1: Thông tin người vay (Flat) */}
           <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          {/* SECTION 1: Thông tin người vay (Flat) */}
+          <View style={styles.reviewSection}>
             <View style={styles.sectionTitleRow}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
                 <View
@@ -548,10 +463,7 @@ export function LoanApplicationReviewScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
-                    {t('finance.loanApplicationReview.borrowerInformation')}
-                  </AppText>
-                  <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
-                    Dữ liệu người đứng tên đề nghị vay vốn
+                    {t('finance.loanApplicationReview.profileInformation')}
                   </AppText>
                 </View>
               </View>
@@ -590,40 +502,8 @@ export function LoanApplicationReviewScreen() {
                   {review.borrower.phoneNumber || '—'}
                 </AppText>
               </View>
-            </View>
-          </View>
+              <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
 
-          {/* Phân vùng: Nét đứt giữa Section 1 và 2 */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
-
-          {/* SECTION 2: Thông tin khoản vay (Flat) */}
-          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={styles.sectionTitleRow}>
-              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
-                <View
-                  style={[
-                    styles.sectionIconBox,
-                    { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.18)' : modernBankingColors.warningBackground },
-                  ]}
-                >
-                  <Landmark color={theme.primary} size={14} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
-                    {t('finance.loanApplicationReview.loanInformation')}
-                  </AppText>
-                  <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
-                    Chi tiết số tiền và điều khoản đăng ký
-                  </AppText>
-                </View>
-              </View>
-            </View>
-
-            {/* Đường nét đậm phân cách dưới tiêu đề */}
-            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor }]} />
-
-            {/* Rows */}
-            <View style={styles.detailRowsWrapper}>
               <View style={styles.flatRow}>
                 <AppText color="mutedForeground" style={styles.rowLabelText}>
                   {t('finance.loanApplicationReview.amount')}
@@ -634,6 +514,8 @@ export function LoanApplicationReviewScreen() {
               </View>
               <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
 
+              {review.loan.purpose?.trim() ? (
+                <>
               {/* Mục đích vay: multi-line display để không bao giờ bị cắt thành "Mục ... " */}
               <View style={styles.flatRowStacked}>
                 <AppText color="mutedForeground" style={styles.rowLabelText}>
@@ -644,6 +526,9 @@ export function LoanApplicationReviewScreen() {
                 </AppText>
               </View>
               <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                </>
+              ) : null}
 
               <View style={styles.flatRow}>
                 <AppText color="mutedForeground" style={styles.rowLabelText}>
@@ -667,10 +552,10 @@ export function LoanApplicationReviewScreen() {
           </View>
 
           {/* Phân vùng: Nét đứt giữa Section 2 và 3 */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
 
           {/* SECTION 3: Tài liệu chứng minh mục đích vay (Flat) */}
-          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.reviewSection}>
             <View style={styles.sectionTitleRow}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
                 <View
@@ -684,9 +569,6 @@ export function LoanApplicationReviewScreen() {
                 <View style={{ flex: 1 }}>
                   <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
                     {t('finance.loanApplicationReview.supportingDocumentsTitle')}
-                  </AppText>
-                  <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
-                    {t('finance.loanApplicationReview.supportingDocumentsSubtitle')}
                   </AppText>
                 </View>
               </View>
@@ -767,10 +649,10 @@ export function LoanApplicationReviewScreen() {
           </View>
 
           {/* Phân vùng: Nét đứt giữa Section 3 và 4 */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
 
           {/* SECTION 4: Hợp đồng vay & Ký xác nhận (Flat) */}
-          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.reviewSection, { paddingBottom: 0 }]}>
             <View style={styles.sectionTitleRow}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
                 <View
@@ -877,6 +759,7 @@ export function LoanApplicationReviewScreen() {
                     {t('finance.loanApplicationReview.signatureMethod')}
                   </AppText>
 
+                  <View style={styles.signatureChoices}>
                   {/* Radio 1: Ký viết tay */}
                   <Pressable
                     accessibilityRole="radio"
@@ -905,9 +788,6 @@ export function LoanApplicationReviewScreen() {
                         <View style={[styles.radioInner, { backgroundColor: theme.primary }]} />
                       ) : null}
                     </View>
-                    <View style={styles.methodIconBox}>
-                      <PenTool color={signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground} size={15} />
-                    </View>
                     <View style={{ flex: 1 }}>
                       <AppText
                         style={{
@@ -917,9 +797,6 @@ export function LoanApplicationReviewScreen() {
                         }}
                       >
                         {t('finance.loanApplicationReview.handwritten')}
-                      </AppText>
-                      <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }}>
-                        {t('finance.loanApplicationReview.handwrittenDescription')}
                       </AppText>
                     </View>
                   </Pressable>
@@ -952,9 +829,6 @@ export function LoanApplicationReviewScreen() {
                         <View style={[styles.radioInner, { backgroundColor: theme.primary }]} />
                       ) : null}
                     </View>
-                    <View style={styles.methodIconBox}>
-                      <ShieldCheck color={signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground} size={15} />
-                    </View>
                     <View style={{ flex: 1 }}>
                       <AppText
                         style={{
@@ -965,11 +839,10 @@ export function LoanApplicationReviewScreen() {
                       >
                         {t('finance.loanApplicationReview.smartCa')}
                       </AppText>
-                      <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }}>
-                        {t('finance.loanApplicationReview.smartCaDescription')}
-                      </AppText>
                     </View>
                   </Pressable>
+
+                  </View>
 
                   {/* Consent Checkbox */}
                   <View style={{ marginTop: 6 }}>
@@ -984,8 +857,10 @@ export function LoanApplicationReviewScreen() {
             </View>
           </View>
 
+          </View>
+
           {/* Phân vùng: Nét đứt trước nút hành động */}
-          <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
 
           {/* Thông báo lỗi nếu có */}
           {actionError ? (
@@ -1026,11 +901,9 @@ export function LoanApplicationReviewScreen() {
                   <ActivityIndicator color={theme.primaryForeground} size="small" />
                 ) : (
                   <>
-                    <PenTool color={theme.primaryForeground} size={15} strokeWidth={2.2} />
                     <AppText style={{ color: theme.primaryForeground, fontSize: 14, fontWeight: '700' }}>
                       {t('finance.loanApplicationReview.signApplication')}
                     </AppText>
-                    <ArrowRight color={theme.primaryForeground} size={15} strokeWidth={2.2} />
                   </>
                 )}
               </TouchableOpacity>
@@ -1059,6 +932,8 @@ export function LoanApplicationReviewScreen() {
       {/* Modal Xác nhận ký hồ sơ vay */}
       <Modal
         animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setSignModalVisible(false)}
         transparent
         visible={signModalVisible}
@@ -1078,20 +953,9 @@ export function LoanApplicationReviewScreen() {
           >
             {/* Modal Header */}
             <View style={styles.modalHeaderRow}>
-              <View
-                style={[
-                  styles.modalIconBox,
-                  { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.2)' : modernBankingColors.warningBackground },
-                ]}
-              >
-                <ShieldCheck color={theme.primary} size={18} strokeWidth={2.2} />
-              </View>
               <View style={{ flex: 1 }}>
                 <AppText style={styles.modalTitle} variant="bodyStrong">
                   {t('finance.loanApplicationReview.confirmSignTitle')}
-                </AppText>
-                <AppText color="mutedForeground" style={styles.modalSubtitle} variant="caption">
-                  Kiểm tra cam kết và ký để hoàn tất hồ sơ
                 </AppText>
               </View>
               <TouchableOpacity
@@ -1106,7 +970,6 @@ export function LoanApplicationReviewScreen() {
             </View>
 
             {/* Đường nét đậm phân cách dưới tiêu đề */}
-            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor, marginBottom: 4, marginTop: 0 }]} />
 
             <ScrollView
               contentContainerStyle={{ gap: 10, paddingVertical: 6 }}
@@ -1114,124 +977,31 @@ export function LoanApplicationReviewScreen() {
               showsVerticalScrollIndicator={false}
               style={{ maxHeight: 420 }}
             >
-              {/* Snapshot Tóm tắt khoản vay & hợp đồng */}
-              <View
-                style={[
-                  styles.modalSummaryBox,
-                  { backgroundColor: theme.input, borderColor: theme.border },
-                ]}
-              >
-                <View style={styles.modalSummaryRow}>
-                  <AppText color="mutedForeground" style={{ fontSize: 13 }}>
-                    {t('finance.loanApplicationReview.amount')}
-                  </AppText>
-                  <AppText style={{ color: theme.primary, fontSize: 14, fontWeight: '800' }}>
-                    {formatVnd(review.loan.amount, locale)}
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.modalSummaryRow}>
-                  <AppText color="mutedForeground" style={{ fontSize: 13 }}>
-                    {t('finance.loanApplicationReview.term')} & {t('finance.loanApplicationReview.interestRate')}
-                  </AppText>
-                  <AppText style={{ color: theme.foreground, fontSize: 13, fontWeight: '600' }}>
-                    {review.loan.termMonths} tháng • {review.loan.annualInterestRate}% / năm
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.modalSummaryRow}>
-                  <AppText color="mutedForeground" style={{ fontSize: 13 }}>
-                    {t('finance.loanApplicationReview.fullName')}
-                  </AppText>
-                  <AppText style={{ color: theme.foreground, fontSize: 13, fontWeight: '600' }}>
-                    {review.borrower.fullName || '—'}
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.modalSummaryRow}>
-                  <AppText color="mutedForeground" style={{ fontSize: 13 }}>
-                    {fillTemplate(t('finance.loanApplicationReview.contractVersion'), contract.version)}
-                  </AppText>
-                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 4 }}>
-                    <CheckCircle2 color={modernBankingColors.success} size={12} />
-                    <AppText style={{ color: modernBankingColors.success, fontSize: 13, fontWeight: '700' }}>
-                      Đã xác nhận điều khoản
-                    </AppText>
-                  </View>
-                </View>
-              </View>
-
-              {/* Lựa chọn phương thức ký nhanh trong modal */}
-              <View style={{ gap: 6 }}>
-                <AppText style={{ fontSize: 13, fontWeight: '700' }}>
-                  {t('finance.loanApplicationReview.signatureMethod')}
-                </AppText>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => handleSelectMethod('HANDWRITTEN')}
+              <View style={styles.signatureChoices}>
+                {(['HANDWRITTEN', 'SMART_CA'] as const).map((method) => (
+                  <Pressable
+                    key={method}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: signatureMethod === method, disabled: actionInProgress }}
+                    disabled={actionInProgress}
+                    onPress={() => handleSelectMethod(method)}
                     style={[
-                      styles.methodTab,
+                      styles.methodCard,
                       {
-                        backgroundColor:
-                          signatureMethod === 'HANDWRITTEN'
-                            ? isDark
-                              ? 'rgba(240, 167, 56, 0.18)'
-                              : modernBankingColors.warningBackground
-                            : theme.input,
-                        borderColor: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.border,
+                        backgroundColor: signatureMethod === method ? theme.primaryLight : theme.input,
+                        borderColor: signatureMethod === method ? theme.primary : theme.border,
                       },
                     ]}
                   >
-                    <PenTool
-                      color={signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground}
-                      size={13}
-                    />
                     <AppText
-                      style={{
-                        color: signatureMethod === 'HANDWRITTEN' ? theme.primary : theme.mutedForeground,
-                        fontSize: 13,
-                        fontWeight: signatureMethod === 'HANDWRITTEN' ? '700' : '500',
-                      }}
+                      style={{ flex: 1, textAlign: 'center', fontSize: 13, fontWeight: '600', color: signatureMethod === method ? theme.primary : theme.foreground }}
                     >
-                      {t('finance.loanApplicationReview.handwritten')}
+                      {t(method === 'HANDWRITTEN'
+                        ? 'finance.loanApplicationReview.handwritten'
+                        : 'finance.loanApplicationReview.smartCa')}
                     </AppText>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => handleSelectMethod('SMART_CA')}
-                    style={[
-                      styles.methodTab,
-                      {
-                        backgroundColor:
-                          signatureMethod === 'SMART_CA'
-                            ? isDark
-                              ? 'rgba(240, 167, 56, 0.18)'
-                              : modernBankingColors.warningBackground
-                            : theme.input,
-                        borderColor: signatureMethod === 'SMART_CA' ? theme.primary : theme.border,
-                      },
-                    ]}
-                  >
-                    <ShieldCheck
-                      color={signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground}
-                      size={13}
-                    />
-                    <AppText
-                      style={{
-                        color: signatureMethod === 'SMART_CA' ? theme.primary : theme.mutedForeground,
-                        fontSize: 13,
-                        fontWeight: signatureMethod === 'SMART_CA' ? '700' : '500',
-                      }}
-                    >
-                      {t('finance.loanApplicationReview.smartCa')}
-                    </AppText>
-                  </TouchableOpacity>
-                </View>
+                  </Pressable>
+                ))}
               </View>
 
               {/* Vùng thực hiện ký */}
@@ -1252,8 +1022,7 @@ export function LoanApplicationReviewScreen() {
                         },
                       ]}
                     >
-                      <RotateCcw color={theme.mutedForeground} size={11} />
-                      <AppText color="mutedForeground" style={{ fontSize: 13, fontWeight: '600' }}>
+                      <AppText color="destructive" style={{ fontSize: 13, fontWeight: '600' }}>
                         {t('finance.loanApplicationReview.clearSignature')}
                       </AppText>
                     </TouchableOpacity>
@@ -1268,10 +1037,6 @@ export function LoanApplicationReviewScreen() {
                     ref={signaturePadRef}
                     strokeColor={theme.foreground}
                   />
-
-                  <AppText color="mutedForeground" style={{ fontSize: 13 }}>
-                    {t('finance.loanApplicationReview.handwrittenDescription')}
-                  </AppText>
                 </View>
               ) : (
                 <View
@@ -1338,21 +1103,6 @@ export function LoanApplicationReviewScreen() {
                 </View>
               )}
 
-              {/* Lời cam kết pháp lý */}
-              <View
-                style={[
-                  styles.legalNoteBox,
-                  {
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : modernBankingColors.surfaceSecondary,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <AppText color="mutedForeground" style={{ fontSize: 13, lineHeight: 19 }}>
-                  {t('finance.loanApplicationReview.confirmSignMessage')}
-                </AppText>
-              </View>
-
               {/* Action Error nếu có */}
               {actionError ? (
                 <View
@@ -1373,7 +1123,6 @@ export function LoanApplicationReviewScreen() {
             </ScrollView>
 
             {/* Đường nét đậm phân cách trên các nút thao tác */}
-            <View style={[styles.solidHairline, { backgroundColor: solidDividerColor, marginBottom: 0, marginTop: 4 }]} />
 
             {/* Footer Buttons */}
             <View style={{ flexDirection: 'row', gap: 8, paddingTop: 10 }}>
@@ -1428,7 +1177,6 @@ export function LoanApplicationReviewScreen() {
                   <ActivityIndicator color={theme.primaryForeground} size="small" />
                 ) : (
                   <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
-                    <Check color={theme.primaryForeground} size={15} strokeWidth={2.4} />
                     <AppText style={{ color: theme.primaryForeground, fontSize: 14, fontWeight: '700' }}>
                       {signatureMethod === 'HANDWRITTEN'
                         ? t('finance.loanApplicationReview.confirm')
@@ -1453,71 +1201,17 @@ export function LoanApplicationReviewScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
   mainBlock: {
-    gap: 2,
+    gap: 8,
     width: '100%',
   },
 
   // Hero KPI Status Banner (Flat)
-  heroBanner: {
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 12,
-  },
-  heroBannerTop: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10,
-  },
-  heroIconBox: {
-    alignItems: 'center',
-    borderRadius: 8,
-    height: 36,
-    justifyContent: 'center',
-    width: 36,
-  },
-  heroLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  heroAmount: {
-    fontSize: 18,
-    fontWeight: '800',
-    marginTop: 1,
-  },
-  heroDivider: {
-    height: 1,
-    marginVertical: 10,
-  },
-  kpiRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  kpiCol: {
-    flex: 1,
-  },
-  kpiColLabel: {
-    color: modernBankingColors.textMuted,
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-    marginBottom: 2,
-  },
-  kpiColVal: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
 
   // Section Dividers (Lines)
-  sectionDivider: {
-    borderBottomWidth: 1.2,
-    borderStyle: 'dashed',
-    marginVertical: 10,
-  },
   solidHairline: {
     height: 1.2,
     marginBottom: 10,
@@ -1526,11 +1220,14 @@ const styles = StyleSheet.create({
   },
 
   // Section Blocks
+  reviewSection: {
+    paddingVertical: 8,
+  },
   sectionBlock: {
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
-    marginBottom: 8,
+    paddingBottom: 6,
     gap: 0,
   },
   sectionTitleRow: {
@@ -1589,7 +1286,7 @@ const styles = StyleSheet.create({
   },
   rowDivider: {
     borderBottomWidth: 1,
-    borderStyle: 'dashed',
+    borderStyle: 'solid',
   },
 
   // Documents
@@ -1637,7 +1334,12 @@ const styles = StyleSheet.create({
     gap: 9,
     padding: 10,
   },
+  signatureChoices: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   methodCard: {
+    flex: 1,
     alignItems: 'center',
     borderRadius: 8,
     borderWidth: 1,
@@ -1646,11 +1348,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 10,
     paddingVertical: 8,
-  },
-  methodIconBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 22,
   },
   radioOuter: {
     alignItems: 'center',
@@ -1668,7 +1365,7 @@ const styles = StyleSheet.create({
 
   // Bottom action buttons
   actionButtonsContainer: {
-    marginTop: 2,
+    marginTop: 0,
     width: '100%',
   },
   flatAlert: {
@@ -1712,20 +1409,9 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingBottom: 10,
   },
-  modalIconBox: {
-    alignItems: 'center',
-    borderRadius: 8,
-    height: 32,
-    justifyContent: 'center',
-    width: 32,
-  },
   modalTitle: {
     fontSize: 14,
     fontWeight: '700',
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    marginTop: 1,
   },
   modalCloseBtn: {
     alignItems: 'center',
@@ -1733,29 +1419,6 @@ const styles = StyleSheet.create({
     height: 28,
     justifyContent: 'center',
     width: 28,
-  },
-  modalSummaryBox: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-  },
-  modalSummaryRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    minHeight: 28,
-    paddingVertical: 4,
-  },
-  methodTab: {
-    alignItems: 'center',
-    borderRadius: 7,
-    borderWidth: 1,
-    flex: 1,
-    flexDirection: 'row',
-    gap: 6,
-    height: 36,
-    justifyContent: 'center',
   },
   clearBtn: {
     alignItems: 'center',
@@ -1771,11 +1434,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 6,
     padding: 10,
-  },
-  legalNoteBox: {
-    borderRadius: 7,
-    borderWidth: 1,
-    padding: 8,
   },
   modalActionButton: {
     alignItems: 'center',

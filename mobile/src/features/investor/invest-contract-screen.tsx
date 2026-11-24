@@ -113,7 +113,7 @@ export function InvestContractScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
         onBack={() => router.back()}
-        subtitle={t('ui.investor.acceptanceSubtitle')}
+        showBrand={false}
         title={t('ui.investor.confirmationTitle')}
       />
 
@@ -125,7 +125,23 @@ export function InvestContractScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
+        <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.sectionHeader}>
+            <View style={[styles.iconBox, { backgroundColor: accepted ? modernBankingColors.successBackground : modernBankingColors.warningBackground }]}>
+              {accepted ? (
+                <CircleCheck color={modernBankingColors.success} size={16} />
+              ) : (
+                <LockKeyhole color={modernBankingColors.warning} size={16} />
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                {accepted ? t('ui.investor.acceptanceSaved') : t('ui.investor.acceptancePending')}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
           <View style={styles.sectionHeader}>
             <View style={[styles.iconBox, { backgroundColor: `${theme.primary}15` }]}>
               <Landmark color={theme.primary} size={16} />
@@ -165,36 +181,19 @@ export function InvestContractScreen() {
               <AppText style={[styles.rowVal, { color: modernBankingColors.success, fontWeight: '700' }]}>+{`${formatVnd(totalProfit, locale)}`}</AppText>
             </View>
           </View>
-        </View>
 
-        <View style={[styles.section, { borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}>
-          <View style={styles.sectionHeader}>
-            <View style={[styles.iconBox, { backgroundColor: accepted ? modernBankingColors.successBackground : modernBankingColors.warningBackground }]}>
-              {accepted ? (
-                <CircleCheck color={modernBankingColors.success} size={16} />
-              ) : (
-                <LockKeyhole color={modernBankingColors.warning} size={16} />
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                {accepted ? t('ui.investor.acceptanceSaved') : t('ui.investor.acceptancePending')}
-              </AppText>
-              <AppText color="mutedForeground" style={styles.sectionSubtitle}>
-                {t('ui.investor.acceptanceSubtitle')}
-              </AppText>
-            </View>
-          </View>
-
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
           <View style={[styles.evidenceBox, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}25` }]}>
             <ShieldCheck color={theme.primary} size={16} />
             <View style={{ flex: 1, gap: 2 }}>
               <AppText style={[styles.evidenceTitle, { color: theme.foreground }]}>
                 {t('ui.investor.acceptanceEvidence')}
               </AppText>
-              <AppText color="mutedForeground" style={styles.evidenceText}>
-                {t('ui.investor.acceptanceRule')}
-              </AppText>
+              {!accepted ? (
+                <AppText color="mutedForeground" style={styles.evidenceText}>
+                  {t('ui.investor.acceptanceRule')}
+                </AppText>
+              ) : null}
             </View>
           </View>
 
@@ -208,7 +207,7 @@ export function InvestContractScreen() {
             {acceptanceId ? (
               <View style={styles.row}>
                 <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.evidenceCode')}</AppText>
-                <AppText style={[styles.rowVal, { color: theme.foreground }]}>{acceptanceId}</AppText>
+                <AppText style={[styles.rowVal, { color: theme.foreground }]} selectable>{acceptanceId}</AppText>
               </View>
             ) : null}
           </View>
@@ -220,6 +219,8 @@ export function InvestContractScreen() {
               </AppText>
             </View>
           ) : null}
+
+        </View>
 
           <View style={styles.buttonsCol}>
             <AppButton
@@ -241,7 +242,6 @@ export function InvestContractScreen() {
               </AppButton>
             ) : null}
           </View>
-        </View>
       </ScrollView>
     </View>
   );
@@ -249,12 +249,13 @@ export function InvestContractScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingBottom: 36 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
   section: {
     width: '100%',
     paddingHorizontal: 12,
     paddingVertical: 12,
-    borderBottomWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
     gap: 8,
   },
   sectionHeader: {
@@ -273,10 +274,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  sectionSubtitle: {
-    fontSize: 13,
-    marginTop: 1,
-  },
+  divider: { height: StyleSheet.hairlineWidth, marginVertical: 4 },
   rowsList: {
     gap: 8,
   },
@@ -284,12 +282,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     paddingVertical: 3,
   },
   rowLabel: {
     fontSize: 13,
   },
   rowVal: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'right',
@@ -315,7 +315,6 @@ const styles = StyleSheet.create({
   },
   buttonsCol: {
     gap: 8,
-    marginTop: 6,
   },
   errorBox: { borderRadius: 10, marginTop: 4, padding: 10 },
 });

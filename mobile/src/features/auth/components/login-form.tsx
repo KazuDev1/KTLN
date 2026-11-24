@@ -439,6 +439,7 @@ export function LoginForm() {
       />
 
       <RegistrationRoleModal
+        showBusinessRoles={false}
         onClose={() => setRegistrationRoleModalVisible(false)}
         onSelectRole={(selectedRole, customerType) => {
           setRegistrationRoleModalVisible(false);

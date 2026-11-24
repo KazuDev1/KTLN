@@ -31,6 +31,8 @@ import {
   financeApi,
   useFinanceResource,
 } from '@/features/finance/api/finance.api';
+import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
+import { getInvestmentAmountSuggestions } from './investment-amount-suggestions';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/types';
@@ -203,20 +205,24 @@ export function InvestAmountScreen() {
     setAmountText('');
   };
 
-  const handleAddQuick = (val: number) => {
-    const current = parseVndDigits(amountText);
-    const next = Math.min(maxInputAmount, current + val);
-    setAmountText(formatVndNumber(next, locale));
-  };
-
   const handleSetMax = () => {
     setAmountText(formatVndNumber(maxInputAmount, locale));
   };
 
+  const suggestedAmounts = getInvestmentAmountSuggestions({
+    loanAmount,
+    maximum: maxInputAmount,
+    minimum: minimumInvestment,
+    step: unitStep,
+    riskLevel: currentLoan ? getAiScoringDetails(currentLoan).riskLevel : null,
+  });
   const quickChips = [
-    { id: 'add-5-units', label: `+${formatVnd(unitStep * 5, locale)}`, action: () => handleAddQuick(unitStep * 5) },
-    { id: 'add-10-units', label: `+${formatVnd(unitStep * 10, locale)}`, action: () => handleAddQuick(unitStep * 10) },
-    { id: 'add-20-units', label: `+${formatVnd(unitStep * 20, locale)}`, action: () => handleAddQuick(unitStep * 20) },
+    ...suggestedAmounts.map((amount) => ({
+      id: String(amount),
+      label: formatVnd(amount, locale),
+      action: () => setAmountText(formatVndNumber(amount, locale)),
+      isMax: false,
+    })),
     { id: 'set-maximum', label: t('ui.investor.max'), action: handleSetMax, isMax: true },
   ];
 
@@ -694,7 +700,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   summaryCard: {
-    marginHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
     padding: 12,
@@ -719,7 +724,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footerWrap: {
-    paddingHorizontal: 12,
     marginTop: 14,
   },
   continueButton: {

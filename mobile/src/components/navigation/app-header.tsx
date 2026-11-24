@@ -20,6 +20,7 @@ export interface AppHeaderProps {
   title?: string;
   /** Subtitle or secondary description */
   subtitle?: string;
+  showBrand?: boolean;
   /** Callback when back button is pressed. If undefined, no back button is rendered */
   onBack?: () => void;
   /** Optional icon component to display on the right */
@@ -43,6 +44,7 @@ export interface AppHeaderProps {
 export function AppHeader({
   title,
   subtitle,
+  showBrand = true,
   onBack,
   rightIcon: RightIcon,
   rightIconColor,
@@ -98,15 +100,17 @@ export function AppHeader({
           ) : null}
 
           <View style={styles.titleColumn}>
-            <View style={styles.brandRow}>
-              <AppText style={{ color: theme.primary, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 }}>
-                PERA
-              </AppText>
-            </View>
+            {showBrand ? (
+              <View style={styles.brandRow}>
+                <AppText style={{ color: theme.primary, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 }}>
+                  PERA
+                </AppText>
+              </View>
+            ) : null}
 
             <AppText
               numberOfLines={1}
-              style={[styles.subtitleText, { color: theme.foreground }]}
+              style={[styles.subtitleText, { color: theme.foreground }, !showBrand && { fontWeight: '700' }]}
             >
               {subtitle || title || ''}
             </AppText>

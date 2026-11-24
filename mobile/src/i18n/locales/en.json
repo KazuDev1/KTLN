@@ -438,16 +438,20 @@
       }
     },
     "loanApply": {
+      "purposeStepTitle": "Loan purpose and documents",
+      "continue": "Continue",
       "headerTitle": "Loan Application",
       "chooseProductSubtitle": "Choose a loan product that fits your needs",
       "chooseProductHeader": "Select Loan Package",
-      "productSubtitlePrefix": "Product:",
       "noProductsTitle": "No Loan Packages",
       "noProductsMessage": "There are currently no suitable loan products for you.",
       "limit": "Limit",
       "interestRate": "Interest Rate",
       "term": "Term",
-      "chooseThisProduct": "Select this package",
+      "availableProductCount": "Available packages: {{count}}",
+      "creditScoreSummary": "Limits and rates are based on your AI credit score.",
+      "limitInMillions": "{{min}}–{{max}} million VND",
+      "productSecurityNote": "P2P loans are disbursed directly and transparently through smart contracts. Your data is protected.",
       "unavailableProduct": "You are not eligible for this product yet",
       "frequency": {
         "month": "month",
@@ -461,7 +465,6 @@
       },
       "form": {
         "amount": "Loan Amount",
-        "intent": "Loan category",
         "intentPlaceholder": "Select a loan category",
         "purposeCategoryUnavailable": "This product has no valid loan purpose category. Please reload the product list.",
         "invalidInput": "Please check the loan information again.",
@@ -473,11 +476,11 @@
           "HOMEIMPROVEMENT": "Home improvement",
           "DEBTCONSOLIDATION": "Debt consolidation"
         },
-        "purpose": "Loan Purpose",
-        "purposePlaceholder": "Enter loan purpose",
+        "purpose": "Loan purpose (optional)",
+        "purposePlaceholder": "Enter loan purpose, if any",
         "purposeGenerate": "Generate loan purpose suggestion",
         "purposeSuggestionTemplate": "Use the loan for {{category}}",
-        "quickSelectHint": "Drag to choose quickly",
+        "amountStepHint": "Multiples of {{step}}",
         "supportingDocumentsTitle": "Purpose supporting documents",
         "supportingDocumentsSubtitle": "Optional evidence for the purpose of this loan",
         "supportingDocumentsAdd": "Add document",
@@ -539,6 +542,7 @@
       "reviewApplication": "Review loan application"
     },
     "loanApplicationReview": {
+      "profileInformation": "Loan application information",
       "title": "Review loan application",
       "subtitle": "Review and sign before submitting for assessment",
       "borrowerInformation": "Borrower information",

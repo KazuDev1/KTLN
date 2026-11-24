@@ -1,7 +1,6 @@
 import { modernBankingColors } from '@/theme/tokens';
 import {
   Calendar,
-  CreditCard,
   Banknote,
   TrendingUp,
   Percent,
@@ -9,9 +8,7 @@ import {
   Receipt,
   Info,
   CircleAlert,
-  ArrowRight,
   FileText,
-  Clock,
   Paperclip,
   CheckCircle2,
   ChevronDown,
@@ -50,7 +47,6 @@ export function LoanPreviewScreen() {
 
   // Clear line divider colors matching user's flat design preference
   const solidDividerColor = isDark ? 'rgba(255, 255, 255, 0.18)' : modernBankingColors.border;
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.22)' : modernBankingColors.border;
   const rowDividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.border;
 
   const {
@@ -132,6 +128,7 @@ export function LoanPreviewScreen() {
   const [submitError, setSubmitError] = useState<string>();
   const [supportingDocuments, setSupportingDocuments] = useState<LocalLoanSupportingDocument[]>(initialSupportingDocuments);
   const [preparedLoanId, setPreparedLoanId] = useState<string | null>(null);
+  const [showMore, setShowMore] = useState(false);
   const [isScheduleExpanded, setIsScheduleExpanded] = useState(false);
   const submitLockRef = useRef(false);
 
@@ -318,7 +315,7 @@ export function LoanPreviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          subtitle={t('finance.loanPreview.subtitle')}
+          showBrand={false}
           title={t('finance.loanPreview.title')}
         />
         <LoadingState />
@@ -332,7 +329,7 @@ export function LoanPreviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          subtitle={t('finance.loanPreview.subtitle')}
+          showBrand={false}
           title={t('finance.loanPreview.title')}
         />
         <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} />
@@ -346,7 +343,7 @@ export function LoanPreviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          subtitle={t('finance.loanPreview.subtitle')}
+          showBrand={false}
           title={t('finance.loanPreview.title')}
         />
         <EmptyState message="Không thể tải dự toán." title="Lỗi" />
@@ -381,7 +378,7 @@ export function LoanPreviewScreen() {
       {/* Header */}
       <GradientHeader
         onBack={() => router.back()}
-        subtitle={t('finance.loanPreview.subtitle')}
+        showBrand={false}
         title={t('finance.loanPreview.title')}
       />
 
@@ -495,97 +492,16 @@ export function LoanPreviewScreen() {
                     </AppText>
                   </View>
                 </View>
-                <View
-                  style={[
-                    styles.tagBadge,
-                    { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.25)' : '#FDE68A' },
-                  ]}
-                >
-                  <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '700' }}>
-                    {preview.numberOfRepayments} kỳ
-                  </AppText>
-                </View>
+
               </View>
 
-              {/* Đường kẻ ngang trong banner */}
-              <View
-                style={[
-                  styles.heroDivider,
-                  { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.2)' : 'rgba(217, 119, 6, 0.18)' },
-                ]}
-              />
-
-              {/* 4 Flat KPI Grid Boxes */}
-              <View style={styles.kpiGrid}>
-                <View style={[styles.kpiBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
-                  <AppText style={styles.kpiLabel}>SỐ TIỀN VAY</AppText>
-                  <AppText numberOfLines={1} style={[styles.kpiValue, { color: theme.foreground }]}>
-                    {formatVnd(preview.principal, locale)}
-                  </AppText>
-                </View>
-
-                <View style={[styles.kpiBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
-                  <AppText style={styles.kpiLabel}>LÃI SUẤT</AppText>
-                  <AppText numberOfLines={1} style={[styles.kpiValue, { color: theme.foreground }]}>
-                    {preview.acceptedInterestRatePerPeriod}% / {periodUnit}
-                  </AppText>
-                </View>
-
-                <View style={[styles.kpiBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
-                  <AppText style={styles.kpiLabel}>TỔNG TIỀN LÃI</AppText>
-                  <AppText numberOfLines={1} style={[styles.kpiValue, { color: modernBankingColors.warning }]}>
-                    {formatVnd(preview.totalInterest, locale)}
-                  </AppText>
-                </View>
-
-                <View style={[styles.kpiBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
-                  <AppText style={styles.kpiLabel}>TỔNG PHẢI TRẢ</AppText>
-                  <AppText numberOfLines={1} style={[styles.kpiValue, { color: theme.primary }]}>
-                    {formatVnd(preview.totalRepayment, locale)}
-                  </AppText>
-                </View>
-              </View>
+              <AppText color="mutedForeground" variant="caption">
+                {preview.numberOfRepayments} kỳ · {preview.termMonths || preview.numberOfRepayments} {t('finance.loanPreview.months')}
+              </AppText>
             </View>
-
-            {/* Phân vùng: Nét đứt rõ ràng sau Hero Banner */}
-            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
 
             {/* SECTION 1: Thông số khoản vay (Flat) */}
             <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={styles.sectionTitleRow}>
-                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
-                  <View
-                    style={[
-                      styles.sectionIconBox,
-                      { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight },
-                    ]}
-                  >
-                    <CreditCard color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
-                      {t('finance.loanPreview.loanOverview')}
-                    </AppText>
-                    <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
-                      {t('finance.loanPreview.basicInfo')}
-                    </AppText>
-                  </View>
-                </View>
-                <View
-                  style={[
-                    styles.tagBadge,
-                    { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.18)' : '#DBEAFE' },
-                  ]}
-                >
-                  <AppText style={{ color: isDark ? '#93C5FD' : modernBankingColors.primary, fontSize: 13, fontWeight: '700' }}>
-                    Mô phỏng
-                  </AppText>
-                </View>
-              </View>
-
-              {/* Đường nét đậm phân cách dưới tiêu đề */}
-              <View style={[styles.solidHairline, { backgroundColor: solidDividerColor }]} />
-
               {/* Detail Rows */}
               <View style={styles.detailRowsWrapper}>
                 <View style={styles.flatRow}>
@@ -603,32 +519,6 @@ export function LoanPreviewScreen() {
 
                 <View style={styles.flatRow}>
                   <View style={styles.rowLabelGroup}>
-                    <Calendar color={theme.mutedForeground} size={14} />
-                    <AppText color="mutedForeground" style={styles.rowLabelText}>
-                      {t('finance.loanPreview.loanTerm')}
-                    </AppText>
-                  </View>
-                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
-                    {preview.termMonths || preview.numberOfRepayments} {t('finance.loanPreview.months')}
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.flatRow}>
-                  <View style={styles.rowLabelGroup}>
-                    <Clock color={theme.mutedForeground} size={14} />
-                    <AppText color="mutedForeground" style={styles.rowLabelText}>
-                      Số kỳ thanh toán
-                    </AppText>
-                  </View>
-                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
-                    {preview.numberOfRepayments} kỳ ({periodUnit})
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.flatRow}>
-                  <View style={styles.rowLabelGroup}>
                     <Percent color={theme.mutedForeground} size={14} />
                     <AppText color="mutedForeground" style={styles.rowLabelText}>
                       {t('finance.loanPreview.interestRate')}
@@ -639,6 +529,52 @@ export function LoanPreviewScreen() {
                   </AppText>
                 </View>
 
+                <View style={styles.flatRow}>
+                  <View style={styles.rowLabelGroup}>
+                    <Receipt color={theme.mutedForeground} size={14} />
+                    <AppText color="mutedForeground" style={styles.rowLabelText}>
+                      {t('finance.loanPreview.interestCalculationMethod')}
+                    </AppText>
+                  </View>
+                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
+                    {calcMethod}
+                  </AppText>
+                </View>
+                <View style={styles.flatRow}>
+                  <AppText color="mutedForeground" style={styles.rowLabelText}>
+                    Phí nền tảng (thu một lần khi giải ngân)
+                  </AppText>
+                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
+                    {formatVnd(preview.platformFee ?? 0, locale)}
+                  </AppText>
+                </View>
+                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                <View style={styles.flatRow}>
+                  <AppText color="mutedForeground" style={styles.rowLabelText}>
+                    Bạn thực nhận
+                  </AppText>
+                  <AppText style={[styles.rowValueText, { color: modernBankingColors.success, fontWeight: '700' }]}>
+                    {formatVnd(preview.netDisbursementAmount ?? (preview.principal - preview.platformFee), locale)}
+                  </AppText>
+                </View>
+                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                <View style={styles.flatRow}>
+                  <AppText color="mutedForeground" style={styles.rowLabelText}>
+                    {t('finance.loanPreview.estimatedTotalInterest')}
+                  </AppText>
+                  <AppText style={[styles.rowValueText, { color: modernBankingColors.warning, fontWeight: '700' }]}>
+                    {formatVnd(preview.totalInterest, locale)}
+                  </AppText>
+                </View>
+                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
+
+                <Pressable accessibilityRole="button" onPress={() => setShowMore(!showMore)} style={{ paddingVertical: 8 }}>
+                  <AppText color="primary" variant="caption">{showMore ? 'Thu gọn' : 'Xem thêm'}</AppText>
+                </Pressable>
+                {showMore ? (
+                  <>
                 {preview.annualInterestRate ? (
                   <>
                     <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
@@ -671,91 +607,6 @@ export function LoanPreviewScreen() {
                 <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
 
                 <View style={styles.flatRow}>
-                  <View style={styles.rowLabelGroup}>
-                    <Receipt color={theme.mutedForeground} size={14} />
-                    <AppText color="mutedForeground" style={styles.rowLabelText}>
-                      {t('finance.loanPreview.interestCalculationMethod')}
-                    </AppText>
-                  </View>
-                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
-                    {calcMethod}
-                  </AppText>
-                </View>
-              </View>
-            </View>
-
-            {/* Phân vùng: Nét đứt giữa Section 1 và 2 */}
-            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
-
-            {/* SECTION 2: Chi phí & Nghĩa vụ thanh toán (Flat) */}
-            <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={styles.sectionTitleRow}>
-                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
-                  <View
-                    style={[
-                      styles.sectionIconBox,
-                      { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : modernBankingColors.successBackground },
-                    ]}
-                  >
-                    <Receipt color={isDark ? '#34D399' : modernBankingColors.success} size={14} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
-                      {t('finance.loanPreview.estimatedCostSection')}
-                    </AppText>
-                    <AppText color="mutedForeground" style={styles.sectionHeaderSubtitle} variant="caption">
-                      Chi tiết các khoản phí và tổng nghĩa vụ thanh toán
-                    </AppText>
-                  </View>
-                </View>
-              </View>
-
-              {/* Đường nét đậm phân cách dưới tiêu đề */}
-              <View style={[styles.solidHairline, { backgroundColor: solidDividerColor }]} />
-
-              {/* Detail Rows */}
-              <View style={styles.detailRowsWrapper}>
-                <View style={styles.flatRow}>
-                  <AppText color="mutedForeground" style={styles.rowLabelText}>
-                    Khoản vay (gốc)
-                  </AppText>
-                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
-                    {formatVnd(preview.principal, locale)}
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.flatRow}>
-                  <AppText color="mutedForeground" style={styles.rowLabelText}>
-                    Phí nền tảng (thu một lần khi giải ngân)
-                  </AppText>
-                  <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
-                    {formatVnd(preview.platformFee ?? 0, locale)}
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.flatRow}>
-                  <AppText color="mutedForeground" style={styles.rowLabelText}>
-                    Bạn thực nhận
-                  </AppText>
-                  <AppText style={[styles.rowValueText, { color: modernBankingColors.success, fontWeight: '700' }]}>
-                    {formatVnd(preview.netDisbursementAmount ?? (preview.principal - preview.platformFee), locale)}
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.flatRow}>
-                  <AppText color="mutedForeground" style={styles.rowLabelText}>
-                    {t('finance.loanPreview.estimatedTotalInterest')}
-                  </AppText>
-                  <AppText style={[styles.rowValueText, { color: modernBankingColors.warning, fontWeight: '700' }]}>
-                    {formatVnd(preview.totalInterest, locale)}
-                  </AppText>
-                </View>
-                <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
-
-                <View style={styles.flatRow}>
                   <AppText color="mutedForeground" style={styles.rowLabelText}>
                     {t('finance.loanPreview.totalLoanCost')} (Lãi + Phí)
                   </AppText>
@@ -765,6 +616,8 @@ export function LoanPreviewScreen() {
                 </View>
                 <View style={[styles.rowDivider, { borderBottomColor: rowDividerColor }]} />
 
+                  </>
+                ) : null}
                 {/* Highlight Total Repayment */}
                 <View style={[styles.flatRow, { paddingVertical: 9 }]}>
                   <View style={{ flex: 1 }}>
@@ -785,7 +638,7 @@ export function LoanPreviewScreen() {
             {/* SECTION 3: Tài liệu đính kèm (nếu có) */}
             {supportingDocuments.length > 0 ? (
               <>
-                <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
                 <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.sectionTitleRow}>
                     <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
@@ -893,7 +746,7 @@ export function LoanPreviewScreen() {
             ) : null}
 
             {/* Phân vùng: Nét đứt trước Disclaimer */}
-            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
 
             {/* Flat Disclaimer Box */}
             <View
@@ -907,7 +760,7 @@ export function LoanPreviewScreen() {
             >
               <Info color={theme.mutedForeground} size={14} style={{ marginTop: 1 }} />
               <AppText color="mutedForeground" style={styles.disclaimerText}>
-                {t('finance.loanPreview.repaymentPreviewDisclaimer')}
+                Dự toán ước tính. Lịch chính thức được xác lập khi giải ngân.
               </AppText>
             </View>
           </View>
@@ -1104,7 +957,7 @@ export function LoanPreviewScreen() {
             </View>
 
             {/* Phân vùng: Nét đứt trước Disclaimer */}
-            <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
 
             {/* Disclaimer Box */}
             <View
@@ -1118,14 +971,14 @@ export function LoanPreviewScreen() {
             >
               <Info color={theme.mutedForeground} size={14} style={{ marginTop: 1 }} />
               <AppText color="mutedForeground" style={styles.disclaimerText}>
-                {t('finance.loanPreview.repaymentPreviewDisclaimer')}
+                Dự toán ước tính. Lịch chính thức được xác lập khi giải ngân.
               </AppText>
             </View>
           </View>
         )}
 
         {/* Phân vùng: Nét đứt trước khối nút thao tác */}
-        <View style={[styles.sectionDivider, { borderBottomColor: dashedBorderColor }]} />
+
 
         {/* Thông báo lỗi nếu có */}
         {submitError ? (
@@ -1150,27 +1003,6 @@ export function LoanPreviewScreen() {
         <View style={styles.actionButtonsContainer}>
           {activeTab === 'overview' ? (
             <View style={{ gap: 8 }}>
-              {/* Primary Action Button: Xem lịch trả nợ */}
-              <TouchableOpacity
-                accessibilityLabel="Xem chi tiết lịch trả nợ"
-                accessibilityRole="button"
-                onPress={() => setActiveTab('schedule')}
-                style={[
-                  styles.flatSubmitButton,
-                  {
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : modernBankingColors.surfaceSecondary,
-                    borderColor: theme.border,
-                    borderWidth: 1,
-                  },
-                ]}
-              >
-                <Calendar color={theme.foreground} size={15} strokeWidth={2.2} />
-                <AppText style={{ color: theme.foreground, fontSize: 14, fontWeight: '700' }}>
-                  Xem chi tiết lịch trả nợ ({preview.numberOfRepayments} kỳ)
-                </AppText>
-                <ArrowRight color={theme.foreground} size={14} strokeWidth={2.2} />
-              </TouchableOpacity>
-
               {/* Direct Proceed Button: Tiếp tục nộp hồ sơ */}
               <TouchableOpacity
                 accessibilityLabel={supportingDocuments.some((document) => document.status === 'FAILED') ? t('finance.loanPreview.supportingDocumentsRetry') : t('finance.loanPreview.reviewApplication')}
@@ -1194,7 +1026,6 @@ export function LoanPreviewScreen() {
                         ? t('finance.loanPreview.supportingDocumentsRetry')
                         : t('finance.loanPreview.reviewApplication')}
                     </AppText>
-                    <ArrowRight color={theme.primaryForeground} size={15} strokeWidth={2.2} />
                   </>
                 )}
               </TouchableOpacity>
@@ -1223,7 +1054,6 @@ export function LoanPreviewScreen() {
                       ? t('finance.loanPreview.supportingDocumentsRetry')
                       : 'Xác nhận dự toán & Xem hồ sơ vay'}
                   </AppText>
-                  <ArrowRight color={theme.primaryForeground} size={15} strokeWidth={2.2} />
                 </>
               )}
             </TouchableOpacity>
@@ -1238,7 +1068,7 @@ const styles = StyleSheet.create({
   // Segmented Tab Switcher
   tabBarContainer: {
     borderBottomWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 10,
   },
   tabBarShell: {
@@ -1273,11 +1103,11 @@ const styles = StyleSheet.create({
 
   // Main scroll content
   scrollContent: {
-    paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
   tabContentBlock: {
-    gap: 2,
+    gap: 12,
     width: '100%',
   },
 
@@ -1286,6 +1116,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     padding: 12,
+    gap: 8,
   },
   heroBannerTop: {
     alignItems: 'center',
@@ -1308,40 +1139,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
   },
-  heroDivider: {
-    height: 1,
-    marginVertical: 10,
-  },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  kpiBox: {
-    borderRadius: 7,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    width: '48.8%',
-  },
-  kpiLabel: {
-    color: modernBankingColors.textMuted,
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-    marginBottom: 2,
-  },
-  kpiValue: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
 
   // Section Dividers (Lines)
-  sectionDivider: {
-    borderBottomWidth: 1.2,
-    borderStyle: 'dashed',
-    marginVertical: 10,
-  },
   solidHairline: {
     height: 1.2,
     marginBottom: 10,
@@ -1354,7 +1153,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
-    marginBottom: 8,
     gap: 0,
   },
   sectionTitleRow: {
@@ -1392,7 +1190,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     minHeight: 30,
-    paddingVertical: 5.5,
+    paddingVertical: 8,
   },
   rowLabelGroup: {
     alignItems: 'center',
@@ -1416,7 +1214,7 @@ const styles = StyleSheet.create({
   },
   rowDivider: {
     borderBottomWidth: 1,
-    borderStyle: 'dashed',
+    borderStyle: 'solid',
   },
 
   // Document list
@@ -1508,7 +1306,7 @@ const styles = StyleSheet.create({
 
   // Bottom action buttons
   actionButtonsContainer: {
-    marginTop: 2,
+    marginTop: 16,
     width: '100%',
   },
   flatAlert: {
