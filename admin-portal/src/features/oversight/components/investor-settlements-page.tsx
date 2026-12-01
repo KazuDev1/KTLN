@@ -355,9 +355,9 @@ export function InvestorSettlementsPage() {
                   {/* 4 Financial Highlight Metrics */}
                   <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-border/50">
                     <div className="rounded-lg bg-card/70 border border-border/50 p-2.5">
-                      <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Người vay phải trả</p>
+                      <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">{detail.payment?.status === "COMPLETED" ? "Người vay đã thanh toán" : "Dự toán người vay phải trả"}</p>
                       <p className="mt-1 text-base font-bold text-foreground">
-                        {formatMoney(quote.totalBorrowerPayable ?? quote.estimatedSettlementAmount)}
+                        {formatMoney(detail.payment?.status === "COMPLETED" ? detail.payment.amount : quote.totalBorrowerPayable ?? quote.estimatedSettlementAmount)}
                       </p>
                     </div>
                     <div className="rounded-lg bg-card/70 border border-border/50 p-2.5">
@@ -431,7 +431,7 @@ export function InvestorSettlementsPage() {
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-foreground">Trọng số biểu quyết đã đồng ý:</span>
                       <span className="font-bold text-foreground">
-                        {formatCents(approvedOwnershipCents)} / {formatCents(totalOwnershipCents)} đồng ({approvedPct}%)
+                        {formatCents(approvedOwnershipCents)} / {formatCents(totalOwnershipCents)} ({approvedPct}%)
                       </span>
                     </div>
                     <div className="h-3 w-full rounded-full bg-muted overflow-hidden border border-border/40">
@@ -472,7 +472,7 @@ export function InvestorSettlementsPage() {
                                   <td className="px-3 py-2">
                                     <CopyableId id={String(voter.investorId)} label="mã nhà đầu tư" prefixLength={8} suffixLength={4} maxLength={14} />
                                   </td>
-                                  <td className="px-3 py-2 font-medium">{formatCents(voter.outstandingOwnershipCents)} đồng</td>
+                                  <td className="px-3 py-2 font-medium">{formatCents(voter.outstandingOwnershipCents)}</td>
                                   <td className="px-3 py-2 font-semibold">{String(voter.votingPowerPercent ?? "—")}%</td>
                                   <td className="px-3 py-2">
                                     <Badge
@@ -544,7 +544,7 @@ export function InvestorSettlementsPage() {
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-foreground">Ghi nhận thanh toán tất toán:</span>
                       <Badge variant="outline" className={detail.payment?.status === "COMPLETED" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 font-semibold" : "border-border text-muted-foreground"}>
-                        {displayText(detail.payment?.status ?? "CHƯA THANH TOÁN")}
+                        {detail.payment?.status ? displayText(detail.payment.status) : "Chưa có dữ liệu thanh toán"}
                       </Badge>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/40">
@@ -648,7 +648,7 @@ export function InvestorSettlementsPage() {
                               </Badge>
                             </td>
                             <td className="px-3 py-2 font-semibold">
-                              {formatCents(row.outstandingOwnershipCents)} đồng
+                              {formatCents(row.outstandingOwnershipCents)}
                             </td>
                           </tr>
                         ))}

@@ -1,5 +1,4 @@
-import React from 'react';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg,{ Circle, Path, Rect } from 'react-native-svg';
 
 type FilledTabIconName = 'account' | 'chart' | 'credit' | 'home' | 'loans' | 'notifications' | 'receipt' | 'wallet';
 

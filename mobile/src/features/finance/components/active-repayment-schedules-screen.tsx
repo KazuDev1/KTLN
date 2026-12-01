@@ -1,35 +1,35 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  AlertCircle,
-  CalendarClock,
-  ChevronRight,
-  CreditCard,
-  RefreshCw,
-  WalletCards,
+AlertCircle,
+CalendarClock,
+ChevronRight,
+CreditCard,
+RefreshCw,
+WalletCards,
 } from 'lucide-react-native';
 
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppText } from '@/components/ui/app-text';
 import {
-  IosSpokesSpinner,
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+IosSpokesSpinner,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import {
-  apiErrorMessage,
-  financeApi,
-  type ApiLoan,
-  type ApiOfficialRepaymentSchedule,
+apiErrorMessage,
+financeApi,
+type ApiLoan,
+type ApiOfficialRepaymentSchedule,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';

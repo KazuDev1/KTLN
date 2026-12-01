@@ -1,49 +1,47 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  RefreshControl,
-  ScrollView,
-  TouchableOpacity,
-  View,
+RefreshControl,
+ScrollView,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
 import {
-  ArrowLeftRight,
-  Award,
-  BarChart3,
-  Bell,
-  CalendarDays,
-  CircleDollarSign,
-  Eye,
-  EyeOff,
-  FilePlus,
-  FolderKanban,
-  LockKeyhole,
-  ReceiptText,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Wallet,
+ArrowLeftRight,
+Award,
+BarChart3,
+Bell,
+CalendarDays,
+CircleDollarSign,
+Eye,
+EyeOff,
+FilePlus,
+FolderKanban,
+LockKeyhole,
+ReceiptText,
+RefreshCw,ShieldCheck,
+Wallet
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppHeader } from '@/components/navigation/app-header';
 import { HomeHeaderActions } from '@/components/navigation/home-header-actions';
 import {
-  QuickFeaturesCategory,
-  QuickFeaturesGrid,
-  QuickFeatureItem,
+QuickFeaturesCategory,
+QuickFeaturesGrid,
+QuickFeatureItem,
 } from '@/features/home/components/quick-features-grid';
 import {
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import {
-  ApiLoan,
-  financeApi,
-  useFinanceResource,
+ApiLoan,
+financeApi,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
 import { useAppTheme } from '@/theme/theme-provider';

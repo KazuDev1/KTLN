@@ -1,7 +1,7 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg,{ Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useIsFocused } from 'expo-router';
 
 import { AppText } from '@/components/ui/app-text';

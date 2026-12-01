@@ -1,59 +1,59 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React,{ useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+ActivityIndicator,
+Alert,
+KeyboardAvoidingView,
+Platform,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  AlertCircle,
-  ArrowRight,
-  Calendar,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  FileText,
-  Info,
-  Layers,
-  LockKeyhole,
-  ReceiptText,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
-  Users,
-  XCircle,
+AlertCircle,
+ArrowRight,
+Calendar,
+CheckCircle2,
+ChevronRight,
+Clock,
+FileText,
+Info,
+Layers,
+LockKeyhole,
+ReceiptText,
+Send,
+ShieldAlert,
+ShieldCheck,
+Users,
+XCircle,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  apiErrorMessage,
-  financeApi,
-  type ApiInvestorSettlementPreview,
-  type ApiInvestorSettlementRequest,
+apiErrorMessage,
+financeApi,
+type ApiInvestorSettlementPreview,
+type ApiInvestorSettlementRequest,
 } from '@/features/finance/api/finance.api';
 import {
-  formatLocaleDateTime,
-  formatVnd,
+formatLocaleDateTime,
+formatVnd,
 } from '@/features/finance/utils/formatters';
 import {
-  canBorrowerDecide,
-  canBorrowerResume,
-  canInvestorVote,
-  canOpenBorrowerSettlementAuth,
-  canOpenSettlementProposalAuth,
-  formatShortLoanCode,
-  formatShortUserId,
-  settlementVoteProgress,
+canBorrowerDecide,
+canBorrowerResume,
+canInvestorVote,
+canOpenBorrowerSettlementAuth,
+canOpenSettlementProposalAuth,
+formatShortLoanCode,
+formatShortUserId,
+settlementVoteProgress,
 } from './investor-settlement-actions';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
@@ -813,7 +813,7 @@ export function InvestorSettlementProposalScreen() {
                 ) : null}
 
                 {/* 8. LINK TO PROPOSALS */}
-                <View style={[styles.sectionBlock, { borderBottomWidth: 0, paddingBottom: 24 }]}>
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <TouchableOpacity
                     onPress={() => router.push('/(app)/investor-settlements' as any)}
                     style={[
@@ -2273,21 +2273,28 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   content: {
+    alignSelf: 'center',
     gap: 8,
+    maxWidth: 520,
     paddingHorizontal: 12,
     paddingTop: 8,
+    width: '100%',
   },
   detailContent: {
+    alignSelf: 'center',
     gap: 8,
+    maxWidth: 520,
     paddingHorizontal: 12,
     paddingTop: 8,
+    width: '100%',
   },
   detailSection: {
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   detailStatusRow: {
     alignItems: 'flex-start',
@@ -2319,23 +2326,28 @@ const styles = StyleSheet.create({
 
   // Seamless Card Layout Styles
   seamlessScrollContent: {
+    alignSelf: 'center',
     gap: 8,
+    maxWidth: 520,
     paddingHorizontal: 12,
     paddingTop: 8,
+    width: '100%',
   },
   seamlessEligibilityBanner: {
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   seamlessHero: {
     alignItems: 'center',
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   heroBigAmount: {
     fontSize: 28,
@@ -2344,12 +2356,13 @@ const styles = StyleSheet.create({
   },
   metricsStrip: {
     alignItems: 'center',
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   metricCol: {
     alignItems: 'center',
@@ -2357,7 +2370,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   metricColLabel: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.4,
   },
@@ -2370,11 +2383,12 @@ const styles = StyleSheet.create({
     width: StyleSheet.hairlineWidth,
   },
   sectionBlock: {
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   sectionHeaderRow: {
     alignItems: 'center',

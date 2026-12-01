@@ -1,18 +1,18 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  AppState,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
+ActivityIndicator,
+AppState,
+Keyboard,
+KeyboardAvoidingView,
+Modal,
+Platform,
+Pressable,
+ScrollView,
+StyleSheet,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LockKeyhole, ShieldCheck, X, Zap } from 'lucide-react-native';
@@ -21,11 +21,11 @@ import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import {
-  generateSmartOtp,
+generateSmartOtp,
 } from '@/features/auth/services/smart-otp-generator';
 import {
-  smartOtpStorage,
-  type SmartOtpCredentialLocalData,
+smartOtpStorage,
+type SmartOtpCredentialLocalData,
 } from '@/features/auth/services/smart-otp-storage';
 
 // ============================================================================

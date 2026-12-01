@@ -1089,31 +1089,30 @@ export function ProfileScreen() {
             onPress={handleLogout}
             style={({ pressed }) => ({
               alignItems: 'center',
-              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.16)' : modernBankingColors.errorBackground,
-              borderColor: theme.border,
-              borderRadius: 8,
-              borderWidth: StyleSheet.hairlineWidth,
+              backgroundColor: isDark ? '#DC2626' : modernBankingColors.error,
+              borderRadius: 10,
               flexDirection: 'row',
               gap: 8,
               justifyContent: 'center',
               marginBottom: 8,
-              marginTop: 0,
-              opacity: pressed ? 0.8 : 1,
-              paddingVertical: 12,
+              marginTop: 6,
+              minHeight: 48,
+              opacity: pressed ? 0.85 : 1,
+              paddingVertical: 13,
               width: '100%',
             })}
           >
+            <LogOut color={modernBankingColors.white} size={18} strokeWidth={2.2} />
             <AppText
               style={{
-                color: modernBankingColors.error,
-                fontSize: 14,
+                color: modernBankingColors.white,
+                fontSize: 15.5,
                 fontWeight: '700',
               }}
               variant="bodyStrong"
             >
               {t('profile.logout')}
             </AppText>
-            <LogOut color={modernBankingColors.error} size={16} />
           </Pressable>
         </View>
       </ScrollView>
@@ -1852,6 +1851,10 @@ export function SecurityScreen() {
                 </AppText>
               </View>
             </View>
+          </View>
+
+          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingBottom: 11 }}>
+            <FontPicker />
           </View>
         </View>
       </ScrollView>

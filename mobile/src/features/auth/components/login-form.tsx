@@ -4,21 +4,21 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+ActivityIndicator,
+Pressable,
+StyleSheet,
+Text,
+TextInput,
+View,
 } from 'react-native';
 import {
-  Check,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  Lock,
-  Phone,
+Check,
+CheckCircle2,
+Eye,
+EyeOff,
+Fingerprint,
+Lock,
+Phone,
 } from 'lucide-react-native';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -35,13 +35,13 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { useAppTheme } from '@/theme/theme-provider';
 import type { TranslationKey } from '@/i18n/types';
 import {
-  createLoginSchema,
-  LoginFormValues,
-  LoginSubmitValues,
+createLoginSchema,
+LoginFormValues,
+LoginSubmitValues,
 } from '@/features/auth/schemas/login.schema';
 import {
-  formatPhoneInputDisplay,
-  sanitizePhoneInput,
+formatPhoneInputDisplay,
+sanitizePhoneInput,
 } from '@/features/auth/utils/normalize-phone-number';
 
 const DEFAULT_VALUES: LoginFormValues = {

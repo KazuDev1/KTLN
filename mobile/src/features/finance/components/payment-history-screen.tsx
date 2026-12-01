@@ -1,40 +1,36 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useMemo, useState } from 'react';
+import React,{ useCallback, useMemo, useState } from 'react';
 import {
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  AlertCircle,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Coins,
-  FileText,
-  History,
-  Info,
-  RefreshCw,
-  ShieldCheck,
+AlertCircle,
+CheckCircle2,
+Clock,
+FileText,
+Info,
+RefreshCw,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
-  IosSpokesSpinner,
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+IosSpokesSpinner,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import {
-  apiErrorMessage,
-  financeApi,
-  type ApiLoanDetail,
-  type ApiOfficialRepaymentSchedule,
+apiErrorMessage,
+financeApi,
+type ApiLoanDetail,
+type ApiOfficialRepaymentSchedule,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { getVietnameseStatus } from '@/features/finance/components/my-loans-screen';
@@ -205,10 +201,6 @@ export function PaymentHistoryScreen() {
     return historyList.filter((p) => p.paid).length;
   }, [loan?.completion?.paidInstallments, historyList]);
 
-  const remainingInstallments = useMemo(() => {
-    return Math.max(0, totalInstallments - paidInstallments);
-  }, [totalInstallments, paidInstallments]);
-
   const totalPaidAmount = useMemo(() => {
     if (schedule?.totalPaid !== undefined && schedule.totalPaid > 0) {
       return schedule.totalPaid;
@@ -279,7 +271,6 @@ export function PaymentHistoryScreen() {
 
   const loanCode = loan?.referenceCode || (loan?.id ? `#${loan.id.slice(-4).toUpperCase()}` : '#0000');
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
 
   if (loading && !loan) {
     return (
@@ -365,7 +356,7 @@ export function PaymentHistoryScreen() {
       {/* Header chính */}
       <GradientHeader
         onBack={handleBack}
-        subtitle={`${loanCode} · ${loan.purpose || loan.loanProductName || 'Khoản vay tiêu dùng'}`}
+        subtitle={loanCode}
         title="Lịch sử thanh toán"
       />
 
@@ -389,92 +380,45 @@ export function PaymentHistoryScreen() {
       >
         <SmoothRefreshHeader refreshing={refreshing} />
 
-        {/* Card Header & Hình thức hoàn tất */}
-        <View style={[styles.topSummaryCard, { backgroundColor: theme.surface, borderColor: dividerColor }]}>
-          <View style={styles.topCardHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <AppText style={[styles.loanCodeLabel, { color: theme.mutedForeground }]}>
-                MÃ HỢP ĐỒNG
-              </AppText>
-              <AppText style={[styles.loanCodeText, { color: theme.foreground }]}>
-                {loanCode}
-              </AppText>
-            </View>
+        <View style={styles.contentWrap}>
+          {/* Card tóm tắt tiến độ */}
+          <View style={[styles.topSummaryCard, { backgroundColor: theme.surface, borderColor: dividerColor }]}>
+            <View style={styles.topCardHeaderRow}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <AppText style={[styles.summaryTitle, { color: theme.foreground }]}>
+                  Tiến độ ({paidInstallments}/{totalInstallments} kỳ)
+                </AppText>
+                {isSettledLoan ? (
+                  <AppText style={[styles.completionNote, { color: modernBankingColors.success }]}>
+                    {completionText}
+                  </AppText>
+                ) : null}
+              </View>
 
-            {/* Trạng thái khoản vay */}
-            <View
-              style={[
-                styles.loanStatusBadge,
-                {
-                  backgroundColor: isSettledLoan
-                    ? (isDark ? 'rgba(16, 185, 129, 0.14)' : modernBankingColors.successBackground)
-                    : (isDark ? 'rgba(59, 130, 246, 0.14)' : modernBankingColors.primaryLight),
-                  borderColor: isSettledLoan
-                    ? (isDark ? 'rgba(16, 185, 129, 0.35)' : modernBankingColors.border)
-                    : (isDark ? 'rgba(59, 130, 246, 0.35)' : '#BFDBFE'),
-                },
-              ]}
-            >
-              {isSettledLoan ? (
-                <CheckCircle2 color={modernBankingColors.success} size={11} strokeWidth={2.4} />
-              ) : (
-                <ShieldCheck color={modernBankingColors.primary} size={11} strokeWidth={2.4} />
-              )}
-              <AppText
+              <View
                 style={[
-                  styles.loanStatusText,
-                  { color: isSettledLoan ? modernBankingColors.success : modernBankingColors.primary },
+                  styles.statusPillBadge,
+                  {
+                    backgroundColor: isSettledLoan
+                      ? (isDark ? 'rgba(16, 185, 129, 0.14)' : modernBankingColors.successBackground)
+                      : (isDark ? 'rgba(59, 130, 246, 0.14)' : modernBankingColors.primaryLight),
+                    borderColor: isSettledLoan
+                      ? (isDark ? 'rgba(16, 185, 129, 0.35)' : modernBankingColors.border)
+                      : (isDark ? 'rgba(59, 130, 246, 0.35)' : '#BFDBFE'),
+                  },
                 ]}
               >
-                {getVietnameseStatus(loan.status)}
-              </AppText>
+                <AppText
+                  style={[
+                    styles.statusPillText,
+                    { color: isSettledLoan ? modernBankingColors.success : modernBankingColors.primary },
+                  ]}
+                >
+                  {getVietnameseStatus(loan.status)}
+                </AppText>
+              </View>
             </View>
-          </View>
 
-          {/* Dòng hình thức hoàn tất */}
-          <View
-            style={[
-              styles.completionBanner,
-              {
-                backgroundColor: isSettledLoan
-                  ? (isDark ? 'rgba(16, 185, 129, 0.08)' : modernBankingColors.successBackground)
-                  : (isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary),
-                borderColor: isSettledLoan
-                  ? (isDark ? 'rgba(16, 185, 129, 0.25)' : modernBankingColors.border)
-                  : dividerColor,
-              },
-            ]}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {isSettledLoan ? (
-                <CheckCircle2 color={modernBankingColors.success} size={13} strokeWidth={2.2} />
-              ) : (
-                <History color={theme.primary} size={13} strokeWidth={2.2} />
-              )}
-              <AppText style={[styles.completionLabelText, { color: theme.foreground }]}>
-                Hình thức hoàn tất:
-              </AppText>
-            </View>
-            <AppText
-              style={[
-                styles.completionValText,
-                { color: isSettledLoan ? modernBankingColors.success : theme.mutedForeground },
-              ]}
-            >
-              {completionText}
-            </AppText>
-          </View>
-
-          {/* Progress bar */}
-          <View style={styles.progressRow}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>
-                Tiến độ trả nợ
-              </AppText>
-              <AppText style={[styles.progressPercent, { color: theme.primary }]}>
-                {progressPercent}% ({paidInstallments}/{totalInstallments} kỳ)
-              </AppText>
-            </View>
             <View style={[styles.progressBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : theme.border }]}>
               <View
                 style={[
@@ -483,269 +427,175 @@ export function PaymentHistoryScreen() {
                 ]}
               />
             </View>
-          </View>
 
-          {/* Grid Summary 5 thông số */}
-          <View style={[styles.statsGrid, { borderColor: dividerColor }]}>
-            <View style={[styles.statCol, styles.statBorderRight, { borderColor: dividerColor }]}>
-              <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>TỔNG SỐ KỲ</AppText>
-              <AppText style={[styles.statNumber, { color: theme.foreground }]}>
-                {totalInstallments}
-              </AppText>
-            </View>
+            <View style={[styles.moneyStatsRow, { borderColor: dividerColor }]}>
+              <View style={[styles.moneyCol, styles.statBorderRight, { borderColor: dividerColor }]}>
+                <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>ĐÃ TRẢ</AppText>
+                <AppText style={[styles.moneyValueText, { color: modernBankingColors.success }]}>
+                  {formatVnd(totalPaidAmount, locale)}
+                </AppText>
+              </View>
 
-            <View style={[styles.statCol, styles.statBorderRight, { borderColor: dividerColor }]}>
-              <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>ĐÃ TRẢ</AppText>
-              <AppText style={[styles.statNumber, { color: modernBankingColors.success }]}>
-                {paidInstallments}
-              </AppText>
-            </View>
-
-            <View style={styles.statCol}>
-              <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>CÒN LẠI</AppText>
-              <AppText style={[styles.statNumber, { color: remainingInstallments > 0 ? modernBankingColors.warning : theme.mutedForeground }]}>
-                {remainingInstallments}
-              </AppText>
+              <View style={styles.moneyCol}>
+                <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>CÒN LẠI</AppText>
+                <AppText style={[styles.moneyValueText, { color: totalRemainingAmount > 0 ? theme.primary : modernBankingColors.success }]}>
+                  {formatVnd(totalRemainingAmount, locale)}
+                </AppText>
+              </View>
             </View>
           </View>
 
-          <View style={[styles.moneyStatsRow, { borderColor: dividerColor }]}>
-            <View style={[styles.moneyCol, styles.statBorderRight, { borderColor: dividerColor }]}>
-              <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>TỔNG ĐÃ THANH TOÁN</AppText>
-              <AppText style={[styles.moneyValueText, { color: modernBankingColors.success }]}>
-                {formatVnd(totalPaidAmount, locale)}
-              </AppText>
-            </View>
-
-            <View style={styles.moneyCol}>
-              <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>TỔNG CÒN PHẢI TRẢ</AppText>
-              <AppText style={[styles.moneyValueText, { color: totalRemainingAmount > 0 ? theme.primary : modernBankingColors.success }]}>
-                {formatVnd(totalRemainingAmount, locale)}
-              </AppText>
-            </View>
-          </View>
-        </View>
-
-        {/* Filter Tabs */}
-        <View style={styles.filterTabsRow}>
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={() => setActiveFilter('ALL')}
-            style={[
-              styles.filterTabBtn,
-              {
-                backgroundColor: activeFilter === 'ALL' ? theme.primary : (isDark ? 'rgba(255,255,255,0.04)' : theme.surface),
-                borderColor: activeFilter === 'ALL' ? theme.primary : dividerColor,
-              },
-            ]}
-          >
-            <AppText
-              style={[
-                styles.filterTabText,
-                { color: activeFilter === 'ALL' ? modernBankingColors.white : theme.foreground },
-                activeFilter === 'ALL' && { fontWeight: '700' },
-              ]}
-            >
-              Tất cả ({historyList.length})
-            </AppText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={() => setActiveFilter('PAID')}
-            style={[
-              styles.filterTabBtn,
-              {
-                backgroundColor: activeFilter === 'PAID' ? theme.primary : (isDark ? 'rgba(255,255,255,0.04)' : theme.surface),
-                borderColor: activeFilter === 'PAID' ? theme.primary : dividerColor,
-              },
-            ]}
-          >
-            <AppText
-              style={[
-                styles.filterTabText,
-                { color: activeFilter === 'PAID' ? modernBankingColors.white : theme.foreground },
-                activeFilter === 'PAID' && { fontWeight: '700' },
-              ]}
-            >
-              Đã trả ({paidCount})
-            </AppText>
-          </TouchableOpacity>
-
-          {unpaidCount > 0 ? (
+          {/* Filter Tabs */}
+          <View style={styles.filterTabsRow}>
             <TouchableOpacity
               activeOpacity={0.75}
-              onPress={() => setActiveFilter('UNPAID')}
+              onPress={() => setActiveFilter('ALL')}
               style={[
                 styles.filterTabBtn,
                 {
-                  backgroundColor: activeFilter === 'UNPAID' ? theme.primary : (isDark ? 'rgba(255,255,255,0.04)' : theme.surface),
-                  borderColor: activeFilter === 'UNPAID' ? theme.primary : dividerColor,
+                  backgroundColor: activeFilter === 'ALL' ? theme.primary : (isDark ? 'rgba(255,255,255,0.04)' : theme.surface),
+                  borderColor: activeFilter === 'ALL' ? theme.primary : dividerColor,
                 },
               ]}
             >
               <AppText
                 style={[
                   styles.filterTabText,
-                  { color: activeFilter === 'UNPAID' ? modernBankingColors.white : theme.foreground },
-                  activeFilter === 'UNPAID' && { fontWeight: '700' },
+                  { color: activeFilter === 'ALL' ? modernBankingColors.white : theme.foreground },
+                  activeFilter === 'ALL' && { fontWeight: '700' },
                 ]}
               >
-                Chưa trả ({unpaidCount})
+                Tất cả ({historyList.length})
               </AppText>
             </TouchableOpacity>
-          ) : null}
-        </View>
 
-        {/* Danh sách từng kỳ dạng card */}
-        <View style={styles.installmentListSection}>
-          {filteredList.length === 0 ? (
-            <View style={[styles.emptyContainer, { borderColor: dividerColor, backgroundColor: theme.surface }]}>
-              <Info color={theme.mutedForeground} size={28} />
-              <AppText style={[styles.emptyText, { color: theme.mutedForeground }]}>
-                Không có kỳ thanh toán nào trong mục này.
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => setActiveFilter('PAID')}
+              style={[
+                styles.filterTabBtn,
+                {
+                  backgroundColor: activeFilter === 'PAID' ? theme.primary : (isDark ? 'rgba(255,255,255,0.04)' : theme.surface),
+                  borderColor: activeFilter === 'PAID' ? theme.primary : dividerColor,
+                },
+              ]}
+            >
+              <AppText
+                style={[
+                  styles.filterTabText,
+                  { color: activeFilter === 'PAID' ? modernBankingColors.white : theme.foreground },
+                  activeFilter === 'PAID' && { fontWeight: '700' },
+                ]}
+              >
+                Đã trả ({paidCount})
               </AppText>
-            </View>
-          ) : (
-            filteredList.map((row) => {
-              const statusCfg = getInstallmentStatusConfig(row.status, row.daysLate, isDark);
-              const StatusIcon = statusCfg.icon;
+            </TouchableOpacity>
 
-              return (
-                <View
-                  key={`installment-${row.installmentNumber}`}
+            {unpaidCount > 0 ? (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => setActiveFilter('UNPAID')}
+                style={[
+                  styles.filterTabBtn,
+                  {
+                    backgroundColor: activeFilter === 'UNPAID' ? theme.primary : (isDark ? 'rgba(255,255,255,0.04)' : theme.surface),
+                    borderColor: activeFilter === 'UNPAID' ? theme.primary : dividerColor,
+                  },
+                ]}
+              >
+                <AppText
                   style={[
-                    styles.installmentCard,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: statusCfg.isHighlighted
-                        ? (isDark ? `${statusCfg.highlightColor}60` : `${statusCfg.highlightColor}80`)
-                        : dividerColor,
-                    },
-                    statusCfg.isHighlighted && styles.cardHighlightGlow,
+                    styles.filterTabText,
+                    { color: activeFilter === 'UNPAID' ? modernBankingColors.white : theme.foreground },
+                    activeFilter === 'UNPAID' && { fontWeight: '700' },
                   ]}
                 >
-                  {/* Header của Card: Kỳ số + Badge Trạng thái */}
-                  <View style={styles.cardHeaderRow}>
-                    <View style={styles.installmentBadgeBox}>
-                      <View style={[styles.periodNumberPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : modernBankingColors.surfaceSecondary }]}>
-                        <Calendar color={theme.primary} size={12} />
-                        <AppText style={[styles.periodNumberText, { color: theme.foreground }]}>
-                          Kỳ {row.installmentNumber}
+                  Chưa trả ({unpaidCount})
+                </AppText>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          {/* Danh sách từng kỳ dạng card gọn */}
+          <View style={styles.installmentListSection}>
+            {filteredList.length === 0 ? (
+              <View style={[styles.emptyContainer, { borderColor: dividerColor, backgroundColor: theme.surface }]}>
+                <Info color={theme.mutedForeground} size={28} />
+                <AppText style={[styles.emptyText, { color: theme.mutedForeground }]}>
+                  Không có kỳ thanh toán nào trong mục này.
+                </AppText>
+              </View>
+            ) : (
+              filteredList.map((row) => {
+                const statusCfg = getInstallmentStatusConfig(row.status, row.daysLate, isDark);
+                const mainAmount = row.totalPaid > 0 ? row.totalPaid : row.principalDue + row.interestDue;
+                const overdueTotal = (row.overduePrincipalInterest ?? 0) + (row.lateInterestOnUnpaidInterest ?? 0);
+
+                return (
+                  <View
+                    key={`installment-${row.installmentNumber}`}
+                    style={[
+                      styles.installmentCard,
+                      {
+                        backgroundColor: theme.surface,
+                        borderColor: statusCfg.isHighlighted
+                          ? (isDark ? `${statusCfg.highlightColor}60` : `${statusCfg.highlightColor}80`)
+                          : dividerColor,
+                      },
+                    ]}
+                  >
+                    {/* Dòng 1: Kỳ + Số tiền */}
+                    <View style={styles.rowTop}>
+                      <AppText style={[styles.rowTitle, { color: theme.foreground }]}>
+                        Kỳ {row.installmentNumber}
+                      </AppText>
+                      <AppText
+                        style={[
+                          styles.rowAmount,
+                          { color: row.paid ? modernBankingColors.success : theme.foreground },
+                        ]}
+                      >
+                        {formatVnd(mainAmount, locale)}
+                      </AppText>
+                    </View>
+
+                    {/* Dòng 2: Ngày + Trạng thái */}
+                    <View style={styles.rowMeta}>
+                      <AppText style={[styles.rowMetaText, { color: theme.mutedForeground }]}>
+                        Hạn {formatDate(row.dueDate, locale)}
+                        {row.actualPaidAt ? ` · Trả ${formatDate(row.actualPaidAt, locale)}` : ''}
+                      </AppText>
+                      <View
+                        style={[
+                          styles.statusPillBadge,
+                          {
+                            backgroundColor: statusCfg.bg,
+                            borderColor: statusCfg.border,
+                          },
+                        ]}
+                      >
+                        <AppText style={[styles.statusPillText, { color: statusCfg.color }]}>
+                          {statusCfg.badgeText}
                         </AppText>
                       </View>
                     </View>
 
-                    {/* Badge trạng thái */}
-                    <View
-                      style={[
-                        styles.statusPillBadge,
-                        {
-                          backgroundColor: statusCfg.bg,
-                          borderColor: statusCfg.border,
-                        },
-                      ]}
-                    >
-                      <StatusIcon color={statusCfg.color} size={11} strokeWidth={2.4} />
-                      <AppText style={[styles.statusPillText, { color: statusCfg.color }]}>
-                        {statusCfg.label}
+                    {/* Dòng 3: Chi tiết gốc & lãi gọn */}
+                    <View style={[styles.rowBreakdown, { borderTopColor: dividerColor }]}>
+                      <AppText style={[styles.rowBreakdownText, { color: theme.mutedForeground }]}>
+                        Gốc {formatVnd(row.paid ? row.principalPaid : row.principalDue, locale)} · Lãi {formatVnd(row.paid ? row.interestPaid : row.interestDue, locale)}
                       </AppText>
+                      {overdueTotal > 0 ? (
+                        <AppText style={[styles.rowOverdueText, { color: modernBankingColors.error }]}>
+                          Lãi quá hạn: {formatVnd(overdueTotal, locale)}
+                        </AppText>
+                      ) : null}
                     </View>
                   </View>
-
-                  {/* Thông tin thời gian */}
-                  <View style={[styles.datesBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : modernBankingColors.surfaceSecondary, borderColor: dividerColor }]}>
-                    <View style={styles.dateCol}>
-                      <AppText style={[styles.dateLabel, { color: theme.mutedForeground }]}>HẠN THANH TOÁN</AppText>
-                      <AppText style={[styles.dateValue, { color: theme.foreground }]}>
-                        {formatDate(row.dueDate, locale)}
-                      </AppText>
-                    </View>
-
-                    <View style={[styles.dateDivider, { backgroundColor: dividerColor }]} />
-
-                    <View style={styles.dateCol}>
-                      <AppText style={[styles.dateLabel, { color: theme.mutedForeground }]}>NGÀY TRẢ THỰC TẾ</AppText>
-                      <AppText
-                        style={[
-                          styles.dateValue,
-                          {
-                            color: row.actualPaidAt
-                              ? (statusCfg.isHighlighted && row.daysLate ? modernBankingColors.warning : modernBankingColors.success)
-                              : theme.mutedForeground,
-                          },
-                        ]}
-                      >
-                        {row.actualPaidAt ? formatDate(row.actualPaidAt, locale) : 'Chưa ghi nhận'}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  {/* Bảng chi tiết gốc & lãi */}
-                  <View style={styles.specTableWrap}>
-                    <View style={styles.specRow}>
-                      <AppText style={[styles.specKey, { color: theme.mutedForeground }]}>Gốc phải trả / đã trả:</AppText>
-                      <AppText style={[styles.specVal, { color: theme.foreground }]}>
-                        {formatVnd(row.principalDue, locale)} / <AppText style={{ color: modernBankingColors.success, fontWeight: '700' }}>{formatVnd(row.principalPaid, locale)}</AppText>
-                      </AppText>
-                    </View>
-                    <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
-
-                    <View style={styles.specRow}>
-                      <AppText style={[styles.specKey, { color: theme.mutedForeground }]}>Lãi phải trả / đã trả:</AppText>
-                      <AppText style={[styles.specVal, { color: theme.foreground }]}>
-                        {formatVnd(row.interestDue, locale)} / <AppText style={{ color: modernBankingColors.success, fontWeight: '700' }}>{formatVnd(row.interestPaid, locale)}</AppText>
-                      </AppText>
-                    </View>
-                    <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
-
-                    <View style={styles.specRow}>
-                      <AppText style={[styles.specKey, { color: theme.mutedForeground }]}>Lãi trên gốc quá hạn:</AppText>
-                      <AppText
-                        style={[
-                          styles.specVal,
-                          { color: (row.overduePrincipalInterest ?? 0) > 0 ? modernBankingColors.error : theme.foreground },
-                        ]}
-                      >
-                        {row.overduePrincipalInterest != null ? formatVnd(row.overduePrincipalInterest, locale) : '0 đ'}
-                      </AppText>
-                    </View>
-                    <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
-
-                    <View style={styles.specRow}>
-                      <AppText style={[styles.specKey, { color: theme.mutedForeground }]}>Lãi chậm trả trên tiền lãi:</AppText>
-                      <AppText
-                        style={[
-                          styles.specVal,
-                          { color: (row.lateInterestOnUnpaidInterest ?? 0) > 0 ? modernBankingColors.error : theme.foreground },
-                        ]}
-                      >
-                        {row.lateInterestOnUnpaidInterest != null ? formatVnd(row.lateInterestOnUnpaidInterest, locale) : '0 đ'}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  {/* Footer của Card: Tổng số tiền đã thanh toán */}
-                  <View style={[styles.cardFooterWrap, { borderTopColor: dividerColor }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                      <Coins color={row.totalPaid > 0 ? modernBankingColors.success : theme.mutedForeground} size={14} />
-                      <AppText style={[styles.footerLabel, { color: theme.mutedForeground }]}>
-                        Tổng đã thanh toán:
-                      </AppText>
-                    </View>
-                    <AppText
-                      style={[
-                        styles.footerAmount,
-                        { color: row.totalPaid > 0 ? modernBankingColors.success : theme.mutedForeground },
-                      ]}
-                    >
-                      {formatVnd(row.totalPaid, locale)}
-                    </AppText>
-                  </View>
-                </View>
-              );
-            })
-          )}
+                );
+              })
+            )}
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -757,8 +607,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingTop: 12,
+    paddingTop: 8,
     paddingHorizontal: 12,
+  },
+  contentWrap: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   centerContainer: {
     flex: 1,
@@ -777,121 +632,61 @@ const styles = StyleSheet.create({
   },
   retryBtnText: {
     color: modernBankingColors.white,
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
   },
 
   /* Top Summary Card */
   topSummaryCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    marginBottom: 14,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingTop: 11,
+    paddingBottom: 11,
+    marginBottom: 8,
   },
   topCardHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  loanCodeLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  loanCodeText: {
-    fontSize: 15,
-    fontWeight: '800',
-    marginTop: 1,
-  },
-  loanStatusBadge: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 8,
-    borderWidth: 1,
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
-  loanStatusText: {
-    fontSize: 10,
+  summaryTitle: {
+    fontSize: 15,
     fontWeight: '700',
   },
-
-  /* Completion Banner */
-  completionBanner: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 10,
-    gap: 2,
-  },
-  completionLabelText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  completionValText: {
-    fontSize: 11,
+  completionNote: {
+    fontSize: 12.5,
     fontWeight: '600',
-    paddingLeft: 19,
-  },
-
-  /* Progress Row */
-  progressRow: {
-    marginBottom: 12,
-  },
-  progressLabel: {
-    fontSize: 10,
-    fontWeight: '500',
-  },
-  progressPercent: {
-    fontSize: 10.5,
-    fontWeight: '700',
+    marginTop: 2,
   },
   progressBarTrack: {
     height: 5,
     borderRadius: 3,
     overflow: 'hidden',
+    marginBottom: 10,
   },
   progressBarFill: {
     height: '100%',
     borderRadius: 3,
   },
 
-  /* Stats Grid */
-  statsGrid: {
-    flexDirection: 'row',
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingVertical: 8,
-    marginBottom: 8,
-  },
-  statCol: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   statBorderRight: {
     borderRightWidth: 1,
   },
   statLabel: {
-    fontSize: 8.5,
+    fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.25,
     marginBottom: 2,
-  },
-  statNumber: {
-    fontSize: 14,
-    fontWeight: '800',
   },
 
   /* Money Stats Row */
   moneyStatsRow: {
     flexDirection: 'row',
     borderRadius: 8,
-    borderWidth: 1,
-    paddingVertical: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 9,
   },
   moneyCol: {
     flex: 1,
@@ -900,163 +695,97 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   moneyValueText: {
-    fontSize: 12,
+    fontSize: 16,
     fontWeight: '800',
-    marginTop: 2,
   },
 
   /* Filter Tabs */
   filterTabsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   filterTabBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: 16,
     borderWidth: 1,
   },
   filterTabText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '500',
   },
 
   /* Installment List */
   installmentListSection: {
-    gap: 10,
+    gap: 8,
   },
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 28,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
   },
   emptyText: {
-    fontSize: 12,
+    fontSize: 14,
   },
 
   installmentCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingTop: 11,
+    paddingBottom: 11,
   },
-  cardHighlightGlow: {
-    shadowColor: modernBankingColors.warning,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-  },
-  cardHeaderRow: {
+  rowTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    gap: 8,
   },
-  installmentBadgeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  rowTitle: {
+    fontSize: 15,
+    fontWeight: '700',
   },
-  periodNumberPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  periodNumberText: {
-    fontSize: 12,
+  rowAmount: {
+    fontSize: 15.5,
     fontWeight: '800',
+  },
+  rowMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 5,
+  },
+  rowMetaText: {
+    fontSize: 12.5,
+    flexShrink: 1,
   },
   statusPillBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingVertical: 2.5,
+    borderRadius: 6,
     borderWidth: 1,
+    flexShrink: 0,
   },
   statusPillText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
-
-  /* Dates Box */
-  datesBox: {
-    flexDirection: 'row',
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingVertical: 7,
-    marginBottom: 10,
-  },
-  dateCol: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dateDivider: {
-    width: 1,
-    height: '75%',
-    alignSelf: 'center',
-  },
-  dateLabel: {
-    fontSize: 8.5,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-    marginBottom: 2,
-  },
-  dateValue: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-
-  /* Spec Table */
-  specTableWrap: {
-    gap: 5,
-    marginBottom: 8,
-  },
-  specRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  specKey: {
-    fontSize: 10.5,
-  },
-  specVal: {
-    fontSize: 10.5,
-    fontWeight: '600',
-  },
-  dashedLine: {
-    borderBottomWidth: 1,
-    borderStyle: 'dashed',
-    marginVertical: 2,
-  },
-
-  /* Footer */
-  cardFooterWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
+  rowBreakdown: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 8,
     paddingTop: 8,
-    marginTop: 2,
+    gap: 3,
   },
-  footerLabel: {
-    fontSize: 11,
+  rowBreakdownText: {
+    fontSize: 12.5,
+  },
+  rowOverdueText: {
+    fontSize: 12.5,
     fontWeight: '600',
-  },
-  footerAmount: {
-    fontSize: 13,
-    fontWeight: '800',
   },
 });

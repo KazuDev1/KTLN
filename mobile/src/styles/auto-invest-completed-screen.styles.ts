@@ -25,7 +25,11 @@ export const styles = StyleSheet.create({
     lineHeight: 20,
   },
   content: {
-    paddingHorizontal: 18,
+    alignSelf: 'center',
+    maxWidth: 520,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    width: '100%',
   },
   successContent: {
     alignItems: 'center',
@@ -66,8 +70,10 @@ export const styles = StyleSheet.create({
   receiptCard: {
     backgroundColor: modernBankingColors.surfaceSecondary,
     borderColor: modernBankingColors.border,
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     marginTop: 20,
     padding: 16,
     width: '100%',

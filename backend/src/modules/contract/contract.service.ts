@@ -234,7 +234,9 @@ export class ContractService {
           scope: 1,
           version: 1,
           status: 1,
-          signatureMethod: 1,
+          signatureMethod: {
+            $ifNull: ['$signatureMethod', '$borrowerAcceptance.signatureMethod'],
+          },
           smartCaTransactionId: 1,
           smartCaProviderTransactionId: 1,
           smartCaCertificateStatus: 1,

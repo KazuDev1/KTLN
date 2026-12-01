@@ -1,5 +1,4 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React from 'react';
 import { Modal, ScrollView, TouchableOpacity, View } from 'react-native';
 import { FileText, X } from 'lucide-react-native';
 

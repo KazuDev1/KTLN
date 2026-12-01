@@ -1,5 +1,5 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';

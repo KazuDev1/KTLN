@@ -1,16 +1,16 @@
-import { modernBankingColors, iconSizes, typography } from '@/theme/tokens';
+import { modernBankingColors } from '@/theme/tokens';
 import { useRouter } from 'expo-router';
 import {
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Contact,
-  Home,
-  IdCard,
-  ShieldAlert,
-  ShieldCheck,
-  Users,
-  XCircle,
+Calendar,
+CheckCircle2,
+Clock,
+Contact,
+Home,
+IdCard,
+ShieldAlert,
+ShieldCheck,
+Users,
+XCircle,
 } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';

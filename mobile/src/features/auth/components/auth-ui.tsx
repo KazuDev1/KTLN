@@ -3,21 +3,21 @@ import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { Eye, EyeOff, LockKeyhole, Phone, ShieldCheck } from 'lucide-react-native';
 import {
-  forwardRef,
-  ReactNode,
-  useState,
+forwardRef,
+ReactNode,
+useState,
 } from 'react';
 import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TextInputProps,
-  View,
-  ViewStyle,
+ActivityIndicator,
+KeyboardAvoidingView,
+Platform,
+Pressable,
+ScrollView,
+StyleSheet,
+TextInput,
+TextInputProps,
+View,
+ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 

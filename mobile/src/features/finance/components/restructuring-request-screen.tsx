@@ -1,17 +1,17 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertCircle, CalendarClock, Check, Clock3, RefreshCw, ShieldCheck, X } from 'lucide-react-native';
+import { AlertCircle, CalendarClock, Check, Clock3, RefreshCw, X } from 'lucide-react-native';
 
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppText } from '@/components/ui/app-text';
 import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import {
-  apiErrorMessage, financeApi, type ApiLoanDetail, type ApiOfficialRepaymentSchedule,
-  type ApiRescheduleEligibility, type ReschedulePreviewInput,
+apiErrorMessage,financeApi,type ApiLoanDetail,type ApiOfficialRepaymentSchedule,
+type ApiRescheduleEligibility,type ReschedulePreviewInput,
 } from '@/features/finance/api/finance.api';
 import { RestructuringRequestForm } from '@/features/finance/components/restructuring-request-form';
 import { useReschedulePreviewStore } from '@/features/finance/stores/reschedule-preview.store';
@@ -119,13 +119,6 @@ export function RestructuringRequestScreen() {
       <StatusBar style="light" />
       <GradientHeader rightIcon={X} onRightPress={handleBack} subtitle={`Khoản vay ${loanCode}`} title="Yêu cầu cơ cấu" />
       <ScrollView {...SMOOTH_SCROLL_PROPS} contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]} keyboardShouldPersistTaps="handled">
-        <View style={[styles.notice, { backgroundColor: isDark ? 'rgba(139,92,246,0.12)' : modernBankingColors.primaryLight, borderColor: modernBankingColors.border }]}>
-          <ShieldCheck color={modernBankingColors.primary} size={19} /><View style={styles.flex}>
-            <AppText style={[styles.noticeTitle, { color: modernBankingColors.primary }]}>Thông tin cần biết</AppText>
-            <AppText color="mutedForeground" style={styles.noticeText}>Lịch mới chỉ có hiệu lực sau khi được nhà đầu tư chấp thuận và áp dụng thành công.</AppText>
-          </View>
-        </View>
-
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
           <View style={styles.cardHeading}><CalendarClock color={theme.primary} size={18} /><AppText style={styles.cardTitle}>Thông tin cơ cấu</AppText></View>
           <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Kỳ bắt đầu</AppText><AppText style={styles.infoValue}>{start ? `Kỳ ${start.installmentNumber}` : '—'}</AppText></View>
@@ -159,15 +152,14 @@ export function RestructuringRequestScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 }, flex: { flex: 1 }, center: { alignItems: 'center', flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
-  centerText: { fontSize: 12, marginTop: 12 }, errorTitle: { fontSize: 14, fontWeight: '700', marginTop: 12 },
-  errorMessage: { fontSize: 11, marginTop: 5, textAlign: 'center' }, content: { gap: 12, padding: 16 },
-  notice: { borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 10, padding: 12 }, noticeTitle: { fontSize: 12.5, fontWeight: '700' },
-  noticeText: { fontSize: 10.5, lineHeight: 15, marginTop: 2 }, card: { borderRadius: 12, borderWidth: 1, gap: 12, padding: 14 },
-  cardHeading: { alignItems: 'center', flexDirection: 'row', gap: 8 }, cardTitle: { fontSize: 13.5, fontWeight: '700' },
-  infoRow: { flexDirection: 'row', gap: 16, justifyContent: 'space-between' }, infoLabel: { fontSize: 11.5 },
-  infoValue: { fontSize: 11.5, fontWeight: '700', textAlign: 'right' }, eligibility: { alignItems: 'flex-start', borderRadius: 8, flexDirection: 'row', gap: 7, padding: 9 },
-  eligibilityText: { flex: 1, fontSize: 10.5, fontWeight: '600', lineHeight: 14 }, penaltyCard: { borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 9, padding: 12 },
-  penaltyTitle: { color: modernBankingColors.warning, fontSize: 11.5, fontWeight: '700' }, penaltyText: { color: '#92400E', fontSize: 10.5, lineHeight: 15, marginTop: 3 },
-  retryButton: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, marginTop: 14, paddingHorizontal: 16, paddingVertical: 10 },
-  whiteButtonText: { color: modernBankingColors.white, fontSize: 12.5, fontWeight: '700' },
+  centerText: { fontSize: 14, marginTop: 12 }, errorTitle: { fontSize: 16, fontWeight: '700', marginTop: 12 },
+  errorMessage: { fontSize: 13, marginTop: 5, textAlign: 'center' }, content: { gap: 8, paddingHorizontal: 12, paddingTop: 8 },
+  card: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, gap: 11, paddingHorizontal: 12, paddingVertical: 11 },
+  cardHeading: { alignItems: 'center', flexDirection: 'row', gap: 8 }, cardTitle: { fontSize: 15, fontWeight: '700' },
+  infoRow: { flexDirection: 'row', gap: 16, justifyContent: 'space-between' }, infoLabel: { fontSize: 13.5 },
+  infoValue: { fontSize: 13.5, fontWeight: '700', textAlign: 'right' }, eligibility: { alignItems: 'flex-start', borderRadius: 8, flexDirection: 'row', gap: 7, padding: 10 },
+  eligibilityText: { flex: 1, fontSize: 12.5, fontWeight: '600', lineHeight: 18 }, penaltyCard: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 9, paddingHorizontal: 12, paddingVertical: 11 },
+  penaltyTitle: { color: modernBankingColors.warning, fontSize: 13.5, fontWeight: '700' }, penaltyText: { color: '#92400E', fontSize: 12.5, lineHeight: 18, marginTop: 3 },
+  retryButton: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, marginTop: 14, paddingHorizontal: 16, paddingVertical: 11 },
+  whiteButtonText: { color: modernBankingColors.white, fontSize: 14.5, fontWeight: '700' },
 });

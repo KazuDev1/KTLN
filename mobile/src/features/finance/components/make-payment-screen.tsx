@@ -1,43 +1,41 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
-  Keyboard,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
+Alert,
+Keyboard,
+Modal,
+Platform,
+Pressable,
+ScrollView,
+StyleSheet,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  AlertCircle,
-  Calendar,
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  LockKeyhole,
-  ReceiptText,
-  RefreshCw,
-  ShieldCheck,
-  X,
+AlertCircle,
+Calendar,
+CheckCircle2,
+Clock,
+LockKeyhole,
+ReceiptText,
+RefreshCw,
+X,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
-  apiErrorMessage,
-  financeApi,
-  type ApiLoanDetail,
-  type ApiOfficialRepaymentInstallment,
-  type ApiOfficialRepaymentSchedule,
+apiErrorMessage,
+financeApi,
+type ApiLoanDetail,
+type ApiOfficialRepaymentInstallment,
+type ApiOfficialRepaymentSchedule,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useAppTheme } from '@/theme/theme-provider';
@@ -499,8 +497,8 @@ export function MakePaymentScreen() {
         style={{ flex: 1 }}
       >
         <View style={styles.contentWrap}>
-          {/* ==================== PHẦN 1: TỔNG QUAN KỲ THANH TOÁN (HERO SECTION KHÔNG DẠNG CARD) ==================== */}
-          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+          {/* ==================== PHẦN 1: TỔNG QUAN KỲ THANH TOÁN ==================== */}
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.heroTopRow}>
               <View style={styles.heroHeaderLeft}>
                 <View
@@ -548,12 +546,6 @@ export function MakePaymentScreen() {
               <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
                 {formatVnd(installment.remainingTotal, locale)}
               </AppText>
-              <View style={styles.coreTagRow}>
-                <ShieldCheck color={modernBankingColors.success} size={11} />
-                <AppText style={styles.coreTagText}>
-                  Xác lập từ hệ thống Core Banking Fineract
-                </AppText>
-              </View>
             </View>
 
             {/* 3 Cột chỉ số: GỐC, LÃI, PHÍ/PHẠT */}
@@ -606,22 +598,22 @@ export function MakePaymentScreen() {
 
           {/* Cảnh báo quá hạn (nếu có) */}
           {(overdueDays > 0 || remainingOverdueCharges > 0) ? (
-            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: modernBankingColors.border, backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : modernBankingColors.errorBackground }}>
+            <View style={{ paddingHorizontal: 12, paddingVertical: 11, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: modernBankingColors.border, backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : modernBankingColors.errorBackground }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <AlertCircle color={modernBankingColors.error} size={14} />
-                <AppText style={{ color: modernBankingColors.error, fontSize: 12, fontWeight: '700' }}>
+                <AlertCircle color={modernBankingColors.error} size={15} />
+                <AppText style={{ color: modernBankingColors.error, fontSize: 14, fontWeight: '700' }}>
                   {overdueDays > 0 ? `Kỳ này quá hạn ${overdueDays} ngày` : 'Kỳ này có lãi và nghĩa vụ quá hạn'}
                 </AppText>
               </View>
-              {overdueObligationDisplayRows(installment.obligation).map(row => <AppText key={row.label} style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>{row.label}: {formatVnd(row.amount, locale)}</AppText>)}
+              {overdueObligationDisplayRows(installment.obligation).map(row => <AppText key={row.label} style={{ color: theme.foreground, fontSize: 13, marginTop: 4 }}>{row.label}: {formatVnd(row.amount, locale)}</AppText>)}
               {remainingOverdueCharges > 0 ? (
-                <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 5 }}>
+                <AppText style={{ color: theme.foreground, fontSize: 13, marginTop: 5 }}>
                   {installment.overdueChargeCollectionStatus === 'POSTED'
                     ? `Khoản quá hạn đã ghi nhận trong lịch thanh toán: ${formatVnd(remainingOverdueCharges, locale)}`
                     : `Khoản quá hạn đang theo dõi riêng: ${formatVnd(remainingOverdueCharges, locale)}`}
                 </AppText>
               ) : null}
-              <AppText style={{ color: theme.mutedForeground, fontSize: 10, lineHeight: 15, marginTop: 5 }}>
+              <AppText style={{ color: theme.mutedForeground, fontSize: 12.5, lineHeight: 18, marginTop: 5 }}>
                 {installment.overdueChargeCollectionStatus === 'POSTED'
                   ? 'Khoản lãi đã được ghi nhận tại Core Banking và nằm trong số tiền kỳ.'
                   : 'Giao dịch này thanh toán số tiền kỳ theo Core Banking. Khoản lãi chưa ghi nhận tại Core Banking chưa nằm trong số tiền kỳ.'}
@@ -629,32 +621,11 @@ export function MakePaymentScreen() {
             </View>
           ) : null}
 
-          {/* ==================== PHẦN 2: CHI TIẾT KỲ THANH TOÁN (KHÔNG DÙNG CARD) ==================== */}
-          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionHeaderLeft}>
-                <View
-                  style={[
-                    styles.iconSquare,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(59, 130, 246, 0.12)'
-                        : 'rgba(37, 99, 235, 0.10)',
-                    },
-                  ]}
-                >
-                  <CalendarClock color={isDark ? '#60A5FA' : modernBankingColors.primary} size={15} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                    Chi tiết kỳ thanh toán #{installment.installmentNumber}
-                  </AppText>
-                  <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
-                    Bảng kê phân bổ gốc, lãi và hạn nộp Fineract
-                  </AppText>
-                </View>
-              </View>
-            </View>
+          {/* ==================== PHẦN 2: CHI TIẾT KỲ THANH TOÁN ==================== */}
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <AppText style={[styles.sectionTitle, { color: theme.foreground, marginBottom: 8 }]}>
+              Chi tiết kỳ thanh toán #{installment.installmentNumber}
+            </AppText>
 
             <View style={styles.detailList}>
               <View style={styles.detailRow}>
@@ -673,8 +644,8 @@ export function MakePaymentScreen() {
                 </AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>
                   {schedule.repaymentType === 'BULLET'
-                    ? 'Thanh toán 1 lần (Bullet)'
-                    : 'Trả góp định kỳ (Amortized)'}
+                    ? 'Thanh toán 1 lần'
+                    : 'Trả góp định kỳ'}
                 </AppText>
               </View>
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
@@ -683,8 +654,8 @@ export function MakePaymentScreen() {
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                   Ngày bắt đầu:
                 </AppText>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Calendar color={theme.mutedForeground} size={11} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Calendar color={theme.mutedForeground} size={13} />
                   <AppText style={[styles.detailVal, { color: theme.foreground }]}>
                     {startDate ? formatLocaleDate(startDate, locale) : '—'}
                   </AppText>
@@ -696,92 +667,31 @@ export function MakePaymentScreen() {
                 <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
                   Ngày đến hạn:
                 </AppText>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Clock color={theme.primary} size={11} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Clock color={theme.primary} size={13} />
                   <AppText style={[styles.detailVal, { color: theme.primary, fontWeight: '700' }]}>
                     {installment.dueDate ? formatLocaleDate(installment.dueDate, locale) : '—'}
                   </AppText>
                 </View>
               </View>
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                  Tiền gốc kỳ này:
-                </AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                  {formatVnd(principalAmount, locale)}
-                </AppText>
-              </View>
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                  Tiền lãi kỳ này:
-                </AppText>
-                <AppText style={[styles.detailVal, { color: modernBankingColors.success, fontWeight: '600' }]}>
-                  {formatVnd(interestAmount, locale)}
-                </AppText>
-              </View>
-
-              {installment.feesRemaining != null && installment.feesRemaining > 0 ? <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Các phí khoản vay khác:</AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(installment.feesRemaining, locale)}</AppText>
-              </View> : null}
-              {feePenaltyAmount > 0 ? (
+              {installment.feesRemaining != null && installment.feesRemaining > 0 ? (
                 <>
                   <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                   <View style={styles.detailRow}>
-                    <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                      Phí và khoản quá hạn phát sinh:
-                    </AppText>
-                    <AppText style={[styles.detailVal, { color: modernBankingColors.error, fontWeight: '600' }]}>
-                      {formatVnd(feePenaltyAmount, locale)}
-                    </AppText>
+                    <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Các phí khoản vay khác:</AppText>
+                    <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(installment.feesRemaining, locale)}</AppText>
                   </View>
                 </>
               ) : null}
 
               <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-              <View style={[styles.detailRow, { paddingTop: 6, paddingBottom: 2 }]}>
+              <View style={[styles.detailRow, { paddingTop: 8, paddingBottom: 2 }]}>
                 <AppText style={[styles.detailKeyTotal, { color: theme.foreground }]}>
                   Tổng thanh toán:
                 </AppText>
                 <AppText style={[styles.detailValTotal, { color: theme.primary }]}>
                   {formatVnd(installment.remainingTotal, locale)}
-                </AppText>
-              </View>
-            </View>
-          </View>
-
-          {/* ==================== PHẦN 3: GHI CHÚ BẢO MẬT & HƯỚNG DẪN ==================== */}
-          <View style={[styles.sectionBlock, { borderBottomWidth: 0, paddingBottom: 8 }]}>
-            <View
-              style={[
-                styles.aiNoteBox,
-                {
-                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : modernBankingColors.warningBackground,
-                  borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : modernBankingColors.border,
-                },
-              ]}
-            >
-              <ShieldCheck color={theme.primary} size={15} style={{ marginTop: 1 }} />
-              <View style={{ flex: 1 }}>
-                <AppText
-                  style={[
-                    styles.aiNoteTitle,
-                    { color: isDark ? '#FDE68A' : '#92400E' },
-                  ]}
-                >
-                  Bảo mật giao dịch đa tầng
-                </AppText>
-                <AppText
-                  style={[
-                    styles.aiNoteText,
-                    { color: isDark ? '#E2E8F0' : modernBankingColors.warning },
-                  ]}
-                >
-                  Bảo mật 2 lớp qua mã PIN giao dịch & Smart OTP Core Banking Fineract. Tiền thanh toán sẽ được trừ trực tiếp từ ví và ghi nhận tức thì trên lịch trả nợ.
                 </AppText>
               </View>
             </View>
@@ -1052,9 +962,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 36,
+    paddingBottom: 20,
+    paddingHorizontal: 12,
+    paddingTop: 8,
   },
   contentWrap: {
+    alignSelf: 'center',
+    gap: 8,
+    maxWidth: 520,
     width: '100%',
   },
   centerContainer: {
@@ -1083,37 +998,28 @@ const styles = StyleSheet.create({
   },
   retryBtnText: {
     color: modernBankingColors.white,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
 
   // Sections
   sectionBlock: {
-    borderBottomWidth: 1,
-    paddingBottom: 14,
-    paddingHorizontal: 16,
-    paddingTop: 14,
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 11,
+    paddingHorizontal: 12,
+    paddingTop: 11,
     width: '100%',
   },
-  sectionHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  sectionHeaderLeft: {
-    alignItems: 'center',
-    flex: 1,
-    flexDirection: 'row',
-    gap: 8,
-  },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
   },
   sectionSubtitle: {
-    fontSize: 10,
-    marginTop: 0.5,
+    fontSize: 13,
+    marginTop: 1,
   },
 
   // Hero Section
@@ -1121,7 +1027,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   heroHeaderLeft: {
     alignItems: 'center',
@@ -1131,19 +1037,19 @@ const styles = StyleSheet.create({
   },
   iconSquare: {
     alignItems: 'center',
-    borderRadius: 7,
-    height: 28,
+    borderRadius: 8,
+    height: 30,
     justifyContent: 'center',
-    width: 28,
+    width: 30,
   },
   statusBadge: {
     borderRadius: 6,
     borderWidth: 1,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   statusBadgeText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   amountDisplaySection: {
@@ -1151,50 +1057,39 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   microLabel: {
-    fontSize: 8.5,
+    fontSize: 11.5,
     fontWeight: '600',
     letterSpacing: 0.25,
-    marginBottom: 1,
+    marginBottom: 2,
   },
   bigAmountText: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.4,
     marginVertical: 2,
-  },
-  coreTagRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 5,
-    marginTop: 2,
-  },
-  coreTagText: {
-    color: modernBankingColors.success,
-    fontSize: 11,
-    fontWeight: '600',
   },
 
   // KPI Metrics Strip
   metricsStrip: {
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 8,
+    marginTop: 10,
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 10,
   },
   metricCol: {
     flex: 1,
   },
   metricVal: {
-    fontSize: 11.5,
+    fontSize: 13.5,
     fontWeight: '700',
-    marginTop: 1,
+    marginTop: 2,
   },
   metricDivider: {
-    height: 18,
+    height: 20,
     marginHorizontal: 4,
     opacity: 0.6,
     width: 1,
@@ -1202,53 +1097,33 @@ const styles = StyleSheet.create({
 
   // Detail List
   detailList: {
-    paddingTop: 1,
+    paddingTop: 2,
   },
   detailRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    minHeight: 28,
-    paddingVertical: 4.5,
+    minHeight: 32,
+    paddingVertical: 6,
   },
   dashedDivider: {
     borderBottomWidth: 1,
     borderStyle: 'dashed',
   },
   detailKey: {
-    fontSize: 11,
+    fontSize: 13.5,
   },
   detailVal: {
-    fontSize: 11,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   detailKeyTotal: {
-    fontSize: 12.5,
+    fontSize: 15,
     fontWeight: '700',
   },
   detailValTotal: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
-  },
-
-  // Security / AI Note Box
-  aiNoteBox: {
-    alignItems: 'flex-start',
-    borderRadius: 10,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-  },
-  aiNoteTitle: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  aiNoteText: {
-    fontSize: 10.5,
-    lineHeight: 15,
   },
 
   // Sticky Bottom Action Bar
@@ -1269,10 +1144,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bottomInfoSub: {
-    fontSize: 9.5,
+    fontSize: 12.5,
   },
   bottomInfoAmount: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     marginTop: 1,
   },
@@ -1283,11 +1158,11 @@ const styles = StyleSheet.create({
     gap: 6,
     height: 44,
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
   },
   primaryActionBtnText: {
     color: modernBankingColors.white,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     letterSpacing: 0,
   },

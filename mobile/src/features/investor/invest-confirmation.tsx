@@ -1,31 +1,31 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  Keyboard,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
+ActivityIndicator,
+Alert,
+AppState,
+Keyboard,
+Modal,
+Platform,
+Pressable,
+ScrollView,
+StyleSheet,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
-  Check,
-  CircleAlert,
-  LockKeyhole,
-  PenTool,
-  RotateCcw,
-  ShieldCheck,
-  X,
+Check,
+CircleAlert,
+LockKeyhole,
+PenTool,
+RotateCcw,
+ShieldCheck,
+X,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -33,12 +33,12 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  apiErrorMessage,
-  financeApi,
-  useFinanceResource,
-  type ApiSmartCaConnection,
-  type ApiSmartCaCredential,
-  type ApiSmartCaSigningTransaction,
+apiErrorMessage,
+financeApi,
+useFinanceResource,
+type ApiSmartCaConnection,
+type ApiSmartCaCredential,
+type ApiSmartCaSigningTransaction,
 } from '@/features/finance/api/finance.api';
 import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/finance/components/loan-signature-pad';
 import { formatVnd } from '@/features/finance/utils/formatters';
@@ -1158,19 +1158,21 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   scrollContent: {
+    alignSelf: 'center',
+    gap: 8,
+    maxWidth: 520,
+    paddingBottom: 24,
     paddingHorizontal: 12,
     paddingTop: 8,
-    gap: 8,
-    paddingBottom: 24,
+    width: '100%',
   },
 
   summaryCard: {
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 8,
-    width: '100%',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
+    width: '100%',
   },
   cardHeading: {
     fontSize: 15,
@@ -1242,10 +1244,10 @@ const styles = StyleSheet.create({
   },
 
   confirmButton: {
-    height: 50,
-    minHeight: 50,
+    height: 48,
+    minHeight: 48,
     width: '100%',
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,28 +1,28 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
-  FlatList,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+FlatList,
+Modal,
+Pressable,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import {
-  Activity,
-  AlertCircle,
-  Check,
-  CheckCircle,
-  Clock,
-  Plus,
-  ShieldCheck,
-  SlidersHorizontal,
-  TrendingUp,
-  X,
+Activity,
+AlertCircle,
+Check,
+CheckCircle,
+Clock,
+Plus,
+ShieldCheck,
+SlidersHorizontal,
+TrendingUp,
+X,
 } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,18 +30,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { AppPagination } from '@/components/ui/app-pagination';
 import {
-  IosSpokesSpinner,
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+IosSpokesSpinner,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  ApiLoan,
-  apiErrorMessage,
-  financeApi,
+ApiLoan,
+apiErrorMessage,
+financeApi,
 } from '@/features/finance/api/finance.api';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
@@ -112,22 +112,36 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
 
 function getStatusBadge(status: string) {
   switch (status) {
-    case 'ACTIVE':
-    case 'RESCHEDULED':
-    case 'FUNDED':
-    case 'APPROVED':
+    case 'REPAID':
+    case 'SETTLED':
       return {
         bg: modernBankingColors.successBackground,
         border: modernBankingColors.border,
         color: modernBankingColors.success,
         icon: CheckCircle,
       };
-    case 'FUNDING':
+    case 'ACTIVE':
+    case 'RESCHEDULED':
       return {
         bg: modernBankingColors.primaryLight,
         border: modernBankingColors.border,
         color: modernBankingColors.primary,
         icon: Activity,
+      };
+    case 'FUNDING':
+      return {
+        bg: '#F5F3FF',
+        border: '#DDD6FE',
+        color: '#6D28D9',
+        icon: TrendingUp,
+      };
+    case 'FUNDED':
+    case 'APPROVED':
+      return {
+        bg: '#EEF2FF',
+        border: '#C7D2FE',
+        color: '#4338CA',
+        icon: CheckCircle,
       };
     case 'FINALIZING_AGREEMENT':
     case 'DISBURSING':
@@ -167,14 +181,6 @@ function getStatusBadge(status: string) {
         border: modernBankingColors.border,
         color: modernBankingColors.warning,
         icon: Clock,
-      };
-    case 'REPAID':
-    case 'SETTLED':
-      return {
-        bg: '#6B728018',
-        border: '#6B728035',
-        color: modernBankingColors.textSecondary,
-        icon: CheckCircle,
       };
     default:
       return {
@@ -438,7 +444,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
 
           <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg, borderColor: statusBadge.border }]}>
             <StatusIcon color={statusBadge.color} size={12} />
-            <AppText style={[styles.statusText, { color: statusBadge.color }]}>
+            <AppText numberOfLines={1} style={[styles.statusText, { color: statusBadge.color }]}>
               {getLocalizedLoanStatus(displayStatus, t)}
             </AppText>
           </View>
@@ -997,6 +1003,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 4,
     paddingHorizontal: 8.5,
     paddingVertical: 3.5,

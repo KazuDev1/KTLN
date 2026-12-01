@@ -1,31 +1,31 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Href, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  ChevronRight,
-  Clock3,
-  Tag,
-  UserRound,
+ChevronRight,
+Clock3,
+Tag,
+UserRound,
 } from 'lucide-react-native';
 
 import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  ApiInvestment,
-  apiErrorMessage,
-  financeApi,
-  useFinanceResource,
+ApiInvestment,
+apiErrorMessage,
+financeApi,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { AppPagination } from '@/components/ui/app-pagination';
 import {
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { TranslationKey } from '@/i18n/types';

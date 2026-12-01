@@ -1,22 +1,20 @@
 import { maxFormWidth, modernBankingColors } from '@/theme/tokens';
 import {
-  ActivityIndicator,
-  Animated,
-  BackHandler,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+ActivityIndicator,
+Animated,
+BackHandler,
+KeyboardAvoidingView,
+Platform,
+Pressable,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { LinearGradient } from 'expo-linear-gradient';
 import { AlertTriangle, ArrowLeft, Barcode, Calendar, Camera, Check, Contact, Globe, Home, IdCard, MapPin, RefreshCw, Scan, ShieldCheck, Smartphone, Sun, User, Users, X } from 'lucide-react-native';
 import { cloneElement, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { GradientHeader } from '@/components/navigation/app-header';
 import { useAppTheme } from '@/theme/theme-provider';

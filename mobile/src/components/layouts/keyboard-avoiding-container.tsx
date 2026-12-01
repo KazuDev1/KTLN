@@ -1,12 +1,12 @@
 import { ReactNode } from 'react';
 import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TouchableWithoutFeedback,
-  ViewStyle,
+Keyboard,
+KeyboardAvoidingView,
+Platform,
+ScrollView,
+StyleSheet,
+TouchableWithoutFeedback,
+ViewStyle,
 } from 'react-native';
 
 export function KeyboardAvoidingContainer({

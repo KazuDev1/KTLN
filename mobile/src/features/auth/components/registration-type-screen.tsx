@@ -2,19 +2,19 @@ import { modernBankingColors } from '@/theme/tokens';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  ArrowLeft,
-  ChevronRight,
-  HandCoins,
-  TrendingUp,
+ArrowLeft,
+ChevronRight,
+HandCoins,
+TrendingUp,
 } from 'lucide-react-native';
 import {
-  ImageBackground,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
+ImageBackground,
+Platform,
+Pressable,
+ScrollView,
+StyleSheet,
+Text,
+View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

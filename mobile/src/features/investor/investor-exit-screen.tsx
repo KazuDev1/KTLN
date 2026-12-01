@@ -1,40 +1,40 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React,{ useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
+ActivityIndicator,
+FlatList,
+Modal,
+Pressable,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  AlertCircle,
-  ArrowLeft,
-  Check,
-  Clock3,
-  ReceiptText,
-  Send,
-  ShieldCheck,
-  WalletCards,
+AlertCircle,
+ArrowLeft,
+Check,
+Clock3,
+ReceiptText,
+Send,
+ShieldCheck,
+WalletCards,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  ApiInvestorExitListing,
-  ApiInvestorExitRequest,
-  ApiInvestmentTransfer,
-  FinanceApiError,
-  apiErrorMessage,
-  financeApi,
+ApiInvestorExitListing,
+ApiInvestorExitRequest,
+ApiInvestmentTransfer,
+FinanceApiError,
+apiErrorMessage,
+financeApi,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
@@ -42,10 +42,10 @@ import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import {
-  buyerCanRetryExit,
-  canAcceptBuyerExit,
-  canOpenSellerExitAuth,
-  sellerCanCancelExit,
+buyerCanRetryExit,
+canAcceptBuyerExit,
+canOpenSellerExitAuth,
+sellerCanCancelExit,
 } from './investor-exit-actions';
 import { TransactionAuthModal } from '@/features/auth/components/transaction-auth-modal';
 
@@ -542,7 +542,7 @@ export function CreateInvestorExitScreen() {
           {preview ? (
             <>
               {/* SECTION 1: HERO AMOUNT (GIÁ CHUYỂN NHƯỢNG VỊ THẾ) */}
-              <View style={[styles.seamlessHero, { borderBottomColor: dividerColor }]}>
+              <View style={[styles.seamlessHero, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={styles.badgePillRow}>
                   <View
                     style={[
@@ -613,8 +613,8 @@ export function CreateInvestorExitScreen() {
                 </View>
               </View>
 
-              {/* SECTION 3: SPECIFICATIONS LIST (KHÔNG DÙNG CARD, ROW BORDER ĐỨT) */}
-              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: dividerColor }]}>
+              {/* SECTION 3: SPECIFICATIONS LIST */}
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={styles.sectionHeaderRow}>
                   <View
                     style={[
@@ -651,7 +651,7 @@ export function CreateInvestorExitScreen() {
               </View>
 
               {/* SECTION 4: TRANSFER POLICY CALLOUT */}
-              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: dividerColor }]}>
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View
                   style={[
                     styles.policyNoticeBox,
@@ -675,7 +675,7 @@ export function CreateInvestorExitScreen() {
               </View>
 
               {/* SECTION 5: COMMITMENT TERMS & CHECKBOXES */}
-              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: dividerColor }]}>
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <AppText style={[styles.sectionTitle, { color: theme.foreground, marginBottom: 12 }]}>
                   Điều khoản cam kết của bên chuyển nhượng
                 </AppText>
@@ -713,7 +713,7 @@ export function CreateInvestorExitScreen() {
               </View>
 
               {/* SECTION 6: AUTHENTICATION NOTICE & PRIMARY CTA (NO INLINE PIN/OTP) */}
-              <View style={[styles.sectionBlock, { borderBottomWidth: 0, paddingBottom: 16 }]}>
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View
                   style={[
                     styles.authNoticeBox,
@@ -888,8 +888,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   list: {
-    gap: 12,
-    padding: 16,
+    alignSelf: 'center',
+    gap: 8,
+    maxWidth: 520,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    width: '100%',
   },
   center: {
     alignItems: 'center',
@@ -900,26 +904,31 @@ const styles = StyleSheet.create({
 
   // Segment
   segment: {
-    borderRadius: 12,
+    alignSelf: 'center',
+    borderRadius: 8,
     borderWidth: 1,
     flexDirection: 'row',
-    margin: 16,
     marginBottom: 0,
+    marginHorizontal: 12,
+    marginTop: 8,
+    maxWidth: 496,
     padding: 4,
+    width: '100%',
   },
   segmentButton: {
     alignItems: 'center',
-    borderRadius: 9,
+    borderRadius: 6,
     flex: 1,
     paddingVertical: 10,
   },
 
   // Market Listing Card
   marketCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 12,
-    padding: 16,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
   },
   row: {
     alignItems: 'center',
@@ -928,10 +937,10 @@ const styles = StyleSheet.create({
   },
   icon: {
     alignItems: 'center',
-    borderRadius: 12,
-    height: 38,
+    borderRadius: 10,
+    height: 36,
     justifyContent: 'center',
-    width: 38,
+    width: 36,
   },
   metrics: {
     flexDirection: 'row',
@@ -939,7 +948,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 8,
     justifyContent: 'center',
     minHeight: 46,
     marginTop: 4,
@@ -948,17 +957,17 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     color: modernBankingColors.white,
-    fontWeight: '800',
+    fontWeight: '700',
     textAlign: 'center',
   },
   secondaryButton: {
     alignItems: 'center',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     paddingVertical: 10,
   },
   marketInput: {
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     fontSize: 15,
     minHeight: 46,
@@ -1008,17 +1017,26 @@ const styles = StyleSheet.create({
   },
 
   // ==========================================
-  // SEAMLESS NO-CARD STYLES (CREATE EXIT SCREEN)
+  // CARD LAYOUT STYLES (CREATE EXIT SCREEN)
   // ==========================================
   seamlessContent: {
+    alignSelf: 'center',
+    gap: 8,
+    maxWidth: 520,
     paddingBottom: 40,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    width: '100%',
   },
   seamlessHero: {
     alignItems: 'center',
-    borderBottomWidth: 1,
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 4,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   badgePillRow: {
     flexDirection: 'row',
@@ -1034,18 +1052,18 @@ const styles = StyleSheet.create({
     paddingVertical: 3.5,
   },
   badgePillText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     letterSpacing: 0.4,
   },
   heroMicroLabel: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
     letterSpacing: 0.5,
   },
   heroBigAmount: {
     fontSize: 28,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: -0.6,
   },
   heroSubText: {
@@ -1057,12 +1075,13 @@ const styles = StyleSheet.create({
   // 3-Column Metrics Strip
   metricsStrip: {
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderTopWidth: 1,
+    borderColor: modernBankingColors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   metricCol: {
     alignItems: 'center',
@@ -1070,13 +1089,13 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   metricColLabel: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '600',
     letterSpacing: 0.4,
   },
   metricColVal: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 14.5,
+    fontWeight: '700',
   },
   metricColDivider: {
     height: 26,
@@ -1085,11 +1104,12 @@ const styles = StyleSheet.create({
 
   // Section Blocks
   sectionBlock: {
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
   },
   sectionHeaderRow: {
     alignItems: 'center',

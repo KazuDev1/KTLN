@@ -1,5 +1,4 @@
-import { modernBankingColors, typography } from '@/theme/tokens';
-import React from 'react';
+import { modernBankingColors } from '@/theme/tokens';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';

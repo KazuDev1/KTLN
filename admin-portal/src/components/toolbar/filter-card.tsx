@@ -66,10 +66,10 @@ export function FilterSearch({
   );
 }
 
-export function RefreshToolbarButton({ loading, onClick, className }: { loading: boolean; onClick: () => void; className?: string }) {
+export function RefreshToolbarButton({ loading, onClick, className, variant = "outline" }: { variant?: "default" | "outline"; loading: boolean; onClick: () => void; className?: string }) {
   const t = useTranslations("common");
   return (
-    <Button className={cn("gap-1.5", className)} disabled={loading} onClick={onClick} size="sm" type="button" variant="outline">
+    <Button className={cn("gap-1.5", className)} disabled={loading} onClick={onClick} size="sm" type="button" variant={variant}>
       <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
       {t("actions.refresh")}
     </Button>
@@ -79,15 +79,17 @@ export function RefreshToolbarButton({ loading, onClick, className }: { loading:
 export function ExportExcelButton({
   onClick,
   disabled,
+  variant = "outline",
   className,
 }: {
   onClick: () => void;
   disabled?: boolean;
+  variant?: "default" | "outline";
   className?: string;
 }) {
   const t = useTranslations("common");
   return (
-    <Button className={cn("gap-1.5", className)} disabled={disabled} onClick={onClick} size="sm" type="button" variant="outline">
+    <Button className={cn("gap-1.5", className)} disabled={disabled} onClick={onClick} size="sm" type="button" variant={variant}>
       <Download className="h-3.5 w-3.5" />
       {t("actions.exportExcel")}
     </Button>

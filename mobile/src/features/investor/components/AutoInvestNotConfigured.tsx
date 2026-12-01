@@ -1,5 +1,4 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Check, ChevronRight, Lightbulb } from 'lucide-react-native';

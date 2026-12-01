@@ -1,8 +1,8 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { PanResponder, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import ViewShot, { type CaptureOptions, type ViewShotRef } from 'react-native-view-shot';
+import Svg,{ Path } from 'react-native-svg';
+import ViewShot,{ type CaptureOptions, type ViewShotRef } from 'react-native-view-shot';
 
 export type LoanSignaturePadHandle = {
   clear: () => void;

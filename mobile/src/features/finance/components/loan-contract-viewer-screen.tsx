@@ -8,11 +8,11 @@ import { View } from 'react-native';
 
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import {
-  apiErrorMessage,
-  financeApi,
-  FinanceApiError,
-  type ApiLoanApplicationReview,
-  useFinanceResource,
+apiErrorMessage,
+financeApi,
+FinanceApiError,
+type ApiLoanApplicationReview,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import { useTheme } from '@/hooks/use-theme';

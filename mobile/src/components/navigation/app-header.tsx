@@ -1,11 +1,11 @@
 import React from 'react';
 import {
-  LayoutChangeEvent,
-  Pressable,
-  StyleProp,
-  StyleSheet,
-  View,
-  ViewStyle,
+LayoutChangeEvent,
+Pressable,
+StyleProp,
+StyleSheet,
+View,
+ViewStyle,
 } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

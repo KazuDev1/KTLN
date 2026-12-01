@@ -1,4 +1,3 @@
-import React from 'react';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { BorrowerTabsLayout } from '@/components/navigation/BorrowerTabsLayout';
 import { InvestorTabsLayout } from '@/components/navigation/InvestorTabsLayout';

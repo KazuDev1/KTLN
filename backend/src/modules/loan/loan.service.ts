@@ -4575,6 +4575,31 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
 
+    const investments = this.investmentModel
+      ? await this.investmentModel
+          .find({ loanId: loan.id, status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] } })
+          .select('investorId amount')
+          .lean()
+          .exec()
+      : [];
+    const contributionTotals = new Map<string, number>();
+    for (const investment of investments) {
+      const amount = decimalToSafeNumber(investment.amount);
+      const investorId = investment.investorId;
+      contributionTotals.set(investorId, (contributionTotals.get(investorId) ?? 0) + amount);
+    }
+    const contributors = contributionTotals.size > 0
+      ? await this.users.find({ id: { $in: [...contributionTotals.keys()] } })
+          .select('id fullName')
+          .lean()
+          .exec()
+      : [];
+    const namesById = new Map(contributors.map(({ id, fullName }) => [id, fullName]));
+    const fundingContributors = [...contributionTotals].map(([id, amount]) => ({
+      displayName: namesById.get(id) ?? null,
+      amount,
+    }));
+
     const fundedContractQuery: any = this.contracts
       .findOne({
         loanId: loan.id,
@@ -4730,6 +4755,7 @@ export class LoanService {
       fundedContractSignedAt: fundedContract?.signedAt ?? null,
       loanProductName,
       journey,
+      fundingContributors,
       aiAssessment: {
         status: scoringStatus,
         probabilityOfDefault: this.toReviewNumber(

@@ -1,8 +1,7 @@
-import React from 'react';
 import {
-  Platform,
-  StyleSheet,
-  View,
+Platform,
+StyleSheet,
+View,
 } from 'react-native';
 import { Tabs } from 'expo-router';
 import { RegularTabButton } from './regular-tab-button';

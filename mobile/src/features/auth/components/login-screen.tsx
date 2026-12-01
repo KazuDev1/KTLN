@@ -1,11 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
+Image,
+KeyboardAvoidingView,
+Platform,
+ScrollView,
+StyleSheet,
+View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { AutoInvestScreen } from '@/features/investor/auto-invest-screen';
 import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
 

@@ -1,12 +1,12 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+Modal,
+Pressable,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -16,9 +16,9 @@ import { CheckCircle2, ChevronRight, Clock, FileText, RefreshCw, ShieldCheck, Tr
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  apiErrorMessage,
-  financeApi,
-  useFinanceResource,
+apiErrorMessage,
+financeApi,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
@@ -613,10 +613,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    alignSelf: 'center',
+    gap: 0,
+    maxWidth: 520,
+    paddingBottom: 36,
     paddingHorizontal: 12,
     paddingTop: 8,
-    paddingBottom: 36,
-    gap: 0,
+    width: '100%',
   },
   centerBox: {
     flex: 1,
@@ -638,17 +641,17 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    width: '100%',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
+    width: '100%',
   },
   card: {
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    width: '100%',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
+    width: '100%',
   },
   contractCodeBadgeRow: {
     flexDirection: 'row',
@@ -663,7 +666,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   contractCodeTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
   activeStatusTag: {
@@ -679,7 +682,7 @@ const styles = StyleSheet.create({
   },
   activeStatusText: {
     color: modernBankingColors.success,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   divider: {
@@ -692,7 +695,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   amountSmallLabel: {
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -705,10 +708,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
     marginTop: 8,
   },
   metricCol: {
@@ -717,11 +720,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   metricLabel: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
   },
   metricVal: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   metricSep: {
@@ -735,7 +738,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
   cashflowRow: {

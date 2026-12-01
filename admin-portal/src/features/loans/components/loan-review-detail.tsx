@@ -756,9 +756,9 @@ export function LoanReviewDetail() {
               </CardHeader>
               <CardContent className="space-y-4 p-4">
                 <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
-                  <Metric label="Chế độ ra quyết định" value={detail.decision.mode ?? "—"} />
-                  <Metric label="Kết quả quyết định" value={displayText(detail.decision.outcome ?? "—")} />
-                  <Metric label="Nguồn quyết định" value={detail.decision.source ?? "—"} />
+                  <Metric label="Cách xét duyệt" value={detail.decision.mode === "MANUAL" ? "Nhân viên xét duyệt" : detail.decision.mode === "ASSISTED" ? "Nhân viên xét duyệt với kết quả AI hỗ trợ" : detail.decision.mode === "AUTO" ? "Hệ thống xét duyệt tự động" : "—"} />
+                  <Metric label="Trạng thái xét duyệt" value={detail.decision.outcome === "PENDING" && (detail.decision.mode === "MANUAL" || detail.decision.mode === "ASSISTED") ? "Chờ nhân viên xét duyệt" : displayText(detail.decision.outcome ?? "—")} />
+                  <Metric label="Nguồn ghi nhận trạng thái" value={detail.decision.source === "SYSTEM_POLICY" ? "Hệ thống áp dụng chính sách xét duyệt" : detail.decision.source === "STAFF" ? "Nhân viên xét duyệt" : "—"} />
                   <Metric label="Phiên bản chính sách" value={detail.decision.policyVersion ?? "—"} />
                 </div>
 
@@ -1039,7 +1039,19 @@ export function LoanReviewDetail() {
                     </div>
 
                     <div className="space-y-1.5 rounded-md border border-border/70 bg-muted/20 p-3 text-sm">
-                      <p className="font-semibold text-foreground">Khuyến nghị từ mô hình:</p>
+                      {detail.aiAssessment.modelVersion === "xgboost-credit-risk-v1" &&
+                        detail.aiAssessment.riskLevel === "HIGH" &&
+                        detail.aiAssessment.probabilityOfDefault != null &&
+                        detail.aiAssessment.probabilityOfDefault >= 0.25 && (
+                          <>
+                            <p className="font-semibold text-foreground">Vì sao được xếp rủi ro cao?</p>
+                            <p className="text-muted-foreground">
+                              Xác suất vỡ nợ dự báo là {formatProbability(detail.aiAssessment.probabilityOfDefault)}. Mô hình xếp mức Cao từ 25% trở lên.
+                            </p>
+                          </>
+                        )}
+                      <p className="text-muted-foreground">Kết quả hiện tại chưa cho biết yếu tố nào đóng góp nhiều nhất vào dự báo của hồ sơ này.</p>
+                      <p className="font-semibold text-foreground">Gợi ý kiểm tra hồ sơ</p>
                       <p className="text-muted-foreground leading-relaxed">
                         {formatAiRecommendation(detail.aiAssessment, t)}
                       </p>

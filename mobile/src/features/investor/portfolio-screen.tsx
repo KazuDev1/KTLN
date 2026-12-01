@@ -1,44 +1,44 @@
-import { modernBankingColors, typography } from '@/theme/tokens';
+import { modernBankingColors } from '@/theme/tokens';
 import { isHistoricalInvestment, TRANSFERRED_INVESTMENT_LABEL } from './investor-exit-actions';
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Modal, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Href, useRouter } from 'expo-router';
 import {
-  ArrowUpRight,
-  BriefcaseBusiness,
-  Calendar,
-  CheckCircle2,
-  ChevronRight,
-  CircleDollarSign,
-  Clock,
-  Eye,
-  EyeOff,
-  FileCheck,
-  FileText,
-  Percent,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  TrendingUp,
-  UserRound,
-  Wallet,
-  X,
-  Zap,
+ArrowUpRight,
+BriefcaseBusiness,
+Calendar,
+CheckCircle2,
+ChevronRight,
+CircleDollarSign,
+Clock,
+Eye,
+EyeOff,
+FileCheck,
+FileText,
+Percent,
+RefreshCw,
+Search,
+ShieldCheck,
+TrendingUp,
+UserRound,
+Wallet,
+X,
+Zap,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import {
-  IosSpokesSpinner,
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+IosSpokesSpinner,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  ApiInvestment,
-  apiErrorMessage,
-  financeApi,
-  useFinanceResource,
+ApiInvestment,
+apiErrorMessage,
+financeApi,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
@@ -880,18 +880,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    alignSelf: 'center',
+    maxWidth: 520,
+    paddingBottom: 36,
     paddingHorizontal: 12,
     paddingTop: 8,
-    paddingBottom: 36,
+    width: '100%',
   },
 
   overviewCard: {
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    width: '100%',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
+    width: '100%',
   },
   overviewTopRow: {
     flexDirection: 'row',
@@ -906,7 +909,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   overviewLabel: {
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -937,11 +940,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   subStatLabel: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   subStatValue: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
     marginTop: 1,
   },
@@ -960,8 +963,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 36,
-    borderRadius: 9,
+    height: 38,
+    borderRadius: 8,
     borderWidth: 1,
   },
   quickBtnText: {
@@ -970,15 +973,15 @@ const styles = StyleSheet.create({
   },
 
   filterSection: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 0,
     marginBottom: 8,
     gap: 8,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 38,
-    borderRadius: 10,
+    height: 40,
+    borderRadius: 8,
     borderWidth: 1,
     paddingHorizontal: 10,
     gap: 8,
@@ -1010,11 +1013,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 2,
     paddingVertical: 10,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
 
@@ -1022,10 +1025,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    width: '100%',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
     gap: 8,
+    width: '100%',
   },
   contractHeader: {
     flexDirection: 'row',
@@ -1063,7 +1066,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   statusText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
 
@@ -1071,9 +1074,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   purposeText: {
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '700',
-    lineHeight: 19,
+    lineHeight: 20,
   },
   borrowerBadgeRow: {
     flexDirection: 'row',
@@ -1108,7 +1111,7 @@ const styles = StyleSheet.create({
   },
   verifiedTagText: {
     color: modernBankingColors.success,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
   },
 
@@ -1116,7 +1119,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -1125,12 +1128,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   gridLabel: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
   gridValue: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
 

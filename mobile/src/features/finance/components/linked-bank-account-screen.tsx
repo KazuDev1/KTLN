@@ -1,15 +1,15 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Animated, Image, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  CreditCard,
-  Eye,
-  EyeOff,
-  Landmark,
-  ShieldCheck,
+CreditCard,
+Eye,
+EyeOff,
+Landmark,
+ShieldCheck,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';

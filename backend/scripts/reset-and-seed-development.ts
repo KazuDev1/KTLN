@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { LOCAL_TEST_CUSTOMER_EMAILS, LOCAL_TEST_OPENING_BALANCE } from '../src/modules/banking/constants/banking.constants';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
@@ -29,13 +30,13 @@ const REGISTRATION_OTP = '123456';
 
 const USERS = {
   borrower: {
-    email: 'borrower@p2p.local',
+    email: LOCAL_TEST_CUSTOMER_EMAILS.borrower,
     fullName: 'Nguyễn Quang Huy',
     phoneNumber: '0900000001',
     role: RegistrationRole.BORROWER,
   },
   investor: {
-    email: 'investor@p2p.local',
+    email: LOCAL_TEST_CUSTOMER_EMAILS.investor,
     fullName: 'Lê Mẫn Nghi',
     phoneNumber: '0900000002',
     role: RegistrationRole.INVESTOR,
@@ -370,8 +371,8 @@ async function main(): Promise<void> {
 
     if (!borrowerClient || borrowerClient.status !== 'ACTIVE') throw new Error('Borrower Fineract client is not ACTIVE');
     if (!investorClient || investorClient.status !== 'ACTIVE') throw new Error('Investor Fineract client is not ACTIVE');
-    if (borrowerAccount.availableBalance !== 0) throw new Error('Borrower baseline balance is not 0 VND');
-    if (investorAccount.availableBalance !== 100_000_000) throw new Error('Investor baseline balance is not 100,000,000 VND');
+    if (borrowerAccount.availableBalance !== LOCAL_TEST_OPENING_BALANCE) throw new Error('Borrower baseline balance is not 10,000,000,000 VND');
+    if (investorAccount.availableBalance !== LOCAL_TEST_OPENING_BALANCE) throw new Error('Investor baseline balance is not 10,000,000,000 VND');
     if (borrowerAccounts.accounts.length !== 1 || investorAccounts.accounts.length !== 1) throw new Error('Each user must have exactly one linked savings account');
     if (!settlement || settlement.active !== true || settlement.currencyCode !== 'VND') throw new Error('Settlement savings account is not ready');
     if (borrowerJob?.status !== 'COMPLETED' || investorJob?.status !== 'COMPLETED') throw new Error('Registration jobs are not COMPLETED');

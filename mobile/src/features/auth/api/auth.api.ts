@@ -1,18 +1,18 @@
 import { secureTokenStorage } from '@/services/storage/secure-token-storage';
 import {
-  clearPendingVerification,
-  confirmPhoneVerification,
-  sendPhoneVerification,
+clearPendingVerification,
+confirmPhoneVerification,
+sendPhoneVerification,
 } from '@/features/auth/services/firebase-phone-auth';
 import type { PhoneVerificationConfirmation } from '@/features/auth/services/firebase-phone-auth.types';
 import {
-  AuthError,
-  AuthErrorCode,
-  AuthSession,
-  AuthUser,
-  LoginInput,
-  PasswordResetInput,
-  RegisterInput,
+AuthError,
+AuthErrorCode,
+AuthSession,
+AuthUser,
+LoginInput,
+PasswordResetInput,
+RegisterInput,
 } from '@/features/auth/types/auth.types';
 import { isVietnamMobileNumber, normalizePhoneNumber } from '@/features/auth/utils/normalize-phone-number';
 

@@ -1,7 +1,7 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import DateTimePicker,{ type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { CalendarDays, ChevronDown } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -161,24 +161,24 @@ export function RestructuringRequestForm({
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: 14 },
-  field: { gap: 7 },
-  label: { fontSize: 12, fontWeight: '600' },
-  dateButton: { alignItems: 'center', borderRadius: 10, borderWidth: 1, flexDirection: 'row', gap: 9, minHeight: 48, paddingHorizontal: 12 },
-  dateButtonText: { flex: 1, fontSize: 13, fontWeight: '600' },
+  wrapper: { gap: 16 },
+  field: { gap: 8 },
+  label: { fontSize: 14, fontWeight: '600' },
+  dateButton: { alignItems: 'center', borderRadius: 10, borderWidth: 1, flexDirection: 'row', gap: 9, minHeight: 50, paddingHorizontal: 14 },
+  dateButtonText: { flex: 1, fontSize: 15, fontWeight: '600' },
   iosPicker: { gap: 6 },
   doneButton: { alignItems: 'center', alignSelf: 'flex-end', borderRadius: 8, paddingHorizontal: 18, paddingVertical: 8 },
-  doneText: { color: modernBankingColors.white, fontSize: 12, fontWeight: '700' },
-  dateHint: { alignItems: 'center', borderRadius: 8, flexDirection: 'row', gap: 7, marginTop: -7, padding: 9 },
-  dateHintText: { color: modernBankingColors.primary, fontSize: 10.5, fontWeight: '600' },
+  doneText: { color: modernBankingColors.white, fontSize: 14, fontWeight: '700' },
+  dateHint: { alignItems: 'center', borderRadius: 8, flexDirection: 'row', gap: 7, marginTop: -7, padding: 10 },
+  dateHintText: { color: modernBankingColors.primary, fontSize: 12.5, fontWeight: '600' },
   periodRow: { flexDirection: 'row', gap: 8 },
-  periodChoice: { alignItems: 'center', borderRadius: 9, borderWidth: 1, flex: 1, paddingVertical: 10 },
-  periodChoiceText: { fontSize: 12, fontWeight: '700' },
+  periodChoice: { alignItems: 'center', borderRadius: 9, borderWidth: 1, flex: 1, paddingVertical: 11 },
+  periodChoiceText: { fontSize: 14, fontWeight: '700' },
   activeChoiceText: { color: modernBankingColors.white },
-  helperText: { fontSize: 10, lineHeight: 14 },
-  reasonInput: { borderRadius: 10, borderWidth: 1, fontSize: 13, minHeight: 110, padding: 11 },
-  serverError: { borderRadius: 9, padding: 10 },
-  serverErrorText: { color: modernBankingColors.error, fontSize: 10.5, lineHeight: 15 },
-  submitButton: { alignItems: 'center', borderRadius: 10, paddingVertical: 13 },
-  submitText: { color: modernBankingColors.white, fontSize: 13, fontWeight: '700' },
+  helperText: { fontSize: 12.5, lineHeight: 18 },
+  reasonInput: { borderRadius: 10, borderWidth: 1, fontSize: 15, minHeight: 110, padding: 12 },
+  serverError: { borderRadius: 9, padding: 11 },
+  serverErrorText: { color: modernBankingColors.error, fontSize: 13, lineHeight: 19 },
+  submitButton: { alignItems: 'center', borderRadius: 10, paddingVertical: 14 },
+  submitText: { color: modernBankingColors.white, fontSize: 15.5, fontWeight: '700' },
 });

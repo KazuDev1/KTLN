@@ -1,5 +1,5 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -10,9 +10,9 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  apiErrorMessage,
-  financeApi,
-  useFinanceResource,
+apiErrorMessage,
+financeApi,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
@@ -249,14 +249,22 @@ export function InvestContractScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
-  section: {
-    width: '100%',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
+  scrollContent: {
+    alignSelf: 'center',
     gap: 8,
+    maxWidth: 520,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    width: '100%',
+  },
+  section: {
+    borderColor: modernBankingColors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    width: '100%',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -271,7 +279,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: 4 },
@@ -286,7 +294,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   rowLabel: {
-    fontSize: 13,
+    fontSize: 13.5,
   },
   rowVal: {
     flexShrink: 1,
@@ -296,7 +304,7 @@ const styles = StyleSheet.create({
   },
   evidenceBox: {
     alignItems: 'flex-start',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 9,
@@ -307,11 +315,11 @@ const styles = StyleSheet.create({
   evidenceText: { fontSize: 13, lineHeight: 19 },
   secondaryButton: {
     backgroundColor: 'transparent',
+    borderRadius: 8,
     borderWidth: 1,
     elevation: 0,
-    height: 44,
-    minHeight: 44,
-    borderRadius: 10,
+    height: 46,
+    minHeight: 46,
   },
   buttonsCol: {
     gap: 8,

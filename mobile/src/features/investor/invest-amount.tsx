@@ -1,24 +1,24 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+Alert,
+KeyboardAvoidingView,
+Platform,
+ScrollView,
+StyleSheet,
+Text,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  AlertCircle,
-  CircleX,
-  ShieldCheck,
-  UserRound,
-  Wallet,
+AlertCircle,
+CircleX,
+ShieldCheck,
+UserRound,
+Wallet,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -28,8 +28,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  financeApi,
-  useFinanceResource,
+financeApi,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { getInvestmentAmountSuggestions } from './investment-amount-suggestions';
@@ -506,18 +506,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    alignSelf: 'center',
+    gap: 0,
+    maxWidth: 520,
+    paddingBottom: 32,
     paddingHorizontal: 12,
     paddingTop: 8,
-    paddingBottom: 32,
-    gap: 0,
+    width: '100%',
   },
   loanCard: {
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    width: '100%',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
+    width: '100%',
   },
   loanCardHeader: {
     flexDirection: 'row',
@@ -525,21 +528,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   purposeLabel: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
     letterSpacing: 0.2,
     textTransform: 'uppercase',
     marginBottom: 1,
   },
   microLabel: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
     letterSpacing: 0.2,
     marginBottom: 1,
   },
   purposeTitle: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
     letterSpacing: -0.1,
   },
   borrowerRow: {
@@ -563,7 +566,7 @@ const styles = StyleSheet.create({
     backgroundColor: modernBankingColors.successBackground,
   },
   verifiedText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: modernBankingColors.success,
   },
@@ -576,8 +579,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statValue: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 14.5,
+    fontWeight: '700',
   },
   progressSection: {
     marginTop: 8,
@@ -604,9 +607,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    width: '100%',
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 11,
+    width: '100%',
   },
   selectorHeader: {
     flexDirection: 'row',
@@ -700,11 +703,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   summaryCard: {
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     gap: 8,
-    marginTop: 12,
+    marginTop: 10,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -727,17 +730,17 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   continueButton: {
-    height: 50,
-    minHeight: 50,
+    height: 48,
+    minHeight: 48,
     width: '100%',
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   continueButtonText: {
     color: modernBankingColors.white,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 0,
   },
   creditScoreBtn: {
@@ -750,7 +753,7 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   creditScoreBtnText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   }
 });

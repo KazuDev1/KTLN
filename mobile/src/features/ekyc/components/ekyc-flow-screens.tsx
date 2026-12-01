@@ -5,7 +5,6 @@ import { CheckCircle2, Fingerprint, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
-import { InfoCard } from '@/components/finance/finance-ui';
 import { AppActionSheet } from '@/components/ui/app-action-sheet';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
@@ -16,15 +15,14 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { ekycService, isLivenessVerified } from '@/features/ekyc/api/ekyc.api';
 import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
 import {
-  ConsentCheckbox,
-  DocumentCaptureFrame,
-  DocumentCaptureSkeleton,
-  EkycStepLayout,
-  EkycStepTimeline,
-  RealtimeFaceDetectionCamera,
-  RejectionReasonCard,
-  StepNavigationButtons,
-  VerificationStatusCard,
+DocumentCaptureFrame,
+DocumentCaptureSkeleton,
+EkycStepLayout,
+EkycStepTimeline,
+RealtimeFaceDetectionCamera,
+RejectionReasonCard,
+StepNavigationButtons,
+VerificationStatusCard
 } from '@/features/ekyc/components/ekyc-ui';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { EkycProfile, EkycStatus, EkycStep, isEkycComplete } from '@/features/ekyc/types/ekyc.types';

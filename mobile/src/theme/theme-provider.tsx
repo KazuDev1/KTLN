@@ -32,7 +32,7 @@ function isThemeMode(value: string | null): value is ThemeMode {
 export function AppThemeProvider({ children }: PropsWithChildren) {
   const systemColorScheme = useColorScheme();
   const [mode, setStoredMode] = useState<ThemeMode>('system');
-  const [font, setStoredFont] = useState<FontPreference>('system');
+  const [font, setStoredFont] = useState<FontPreference>('lora');
   const [fontsLoaded] = useFonts(FONT_ASSETS);
   const resolvedMode = mode === 'system' ? (systemColorScheme === 'dark' ? 'dark' : 'light') : mode;
 
@@ -42,7 +42,8 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
     });
     void SecureStore.getItemAsync(FONT_STORAGE_KEY).then((savedFont) => {
       const option = FONT_OPTIONS.find(({ id }) => id === savedFont);
-      if (option) setStoredFont(option.id);
+      if (savedFont === 'system') setStoredFont(savedFont);
+      else if (option) setStoredFont(option.id);
     }).catch(() => {});
   }, []);
 

@@ -1,12 +1,12 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Animated,
-  Modal,
-  Pressable,
-  StyleSheet,
-  View,
+ActivityIndicator,
+Animated,
+Modal,
+Pressable,
+StyleSheet,
+View,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LogOut, UserRound } from 'lucide-react-native';

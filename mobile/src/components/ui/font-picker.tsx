@@ -10,7 +10,7 @@ export function FontPicker() {
   const { font, fontsLoaded, setFont, theme } = useAppTheme();
   const { locale } = useI18n();
   const options: { id: FontPreference; label: string }[] = [
-    { id: 'system', label: locale === 'vi' ? 'Mặc định' : 'Default' },
+    { id: 'system', label: locale === 'vi' ? 'Hệ thống' : 'System' },
     ...FONT_OPTIONS,
   ];
 

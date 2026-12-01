@@ -1,5 +1,5 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -134,15 +134,15 @@ export function RestructuringPreviewScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 }, content: { gap: 12, padding: 16 }, empty: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 },
-  emptyTitle: { fontSize: 15, fontWeight: '700', marginTop: 12 }, emptyText: { fontSize: 11, lineHeight: 16, marginBottom: 16, marginTop: 5, textAlign: 'center' },
-  notice: { alignItems: 'flex-start', borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 9, padding: 12 }, noticeText: { color: '#92400E', flex: 1, fontSize: 10.5, lineHeight: 15 },
-  card: { borderRadius: 12, borderWidth: 1, gap: 11, padding: 13 }, cardTitle: { fontSize: 13, fontWeight: '700' }, titleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
-  comparisonRow: { flexDirection: 'row', gap: 10 }, comparisonColumn: { flex: 1 }, caption: { fontSize: 10 }, value: { fontSize: 12, fontWeight: '700', marginTop: 3 },
-  tableHeader: { borderBottomWidth: 1, flexDirection: 'row', paddingBottom: 7 }, tableRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingVertical: 8 },
-  cell: { flex: 1, fontSize: 10 }, periodCell: { flex: 0.3 }, dateCell: { flex: 0.85 }, moneyCell: { alignItems: 'flex-end', flex: 1.15, textAlign: 'right' }, totalCell: { flex: 1.05, textAlign: 'right' }, totalText: { fontSize: 10, fontWeight: '700' }, moneyText: { fontSize: 10, fontWeight: '600' }, interestText: { fontSize: 9, marginTop: 2 },
-  summaryHeader: { flexDirection: 'row' }, summaryRow: { flexDirection: 'row' }, summaryLabel: { flex: 1, fontSize: 10.5 }, summaryValue: { flex: 1.1, fontSize: 10.5, fontWeight: '600', textAlign: 'right' },
-  penalty: { borderRadius: 8, padding: 9 }, penaltyText: { color: modernBankingColors.error, fontSize: 10.5, fontWeight: '600' }, reason: { fontSize: 11, lineHeight: 17 },
-  footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', bottom: 0, left: 0, right: 0 }, primaryButton: { alignItems: 'center', borderRadius: 10, flexDirection: 'row', gap: 7, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 13 },
-  primaryText: { color: modernBankingColors.white, fontSize: 13, fontWeight: '700' },
+  container: { flex: 1 }, content: { gap: 8, paddingHorizontal: 12, paddingTop: 8 }, empty: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 },
+  emptyTitle: { fontSize: 17, fontWeight: '700', marginTop: 12 }, emptyText: { fontSize: 13.5, lineHeight: 20, marginBottom: 16, marginTop: 5, textAlign: 'center' },
+  notice: { alignItems: 'flex-start', borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 9, paddingHorizontal: 12, paddingVertical: 11 }, noticeText: { color: '#92400E', flex: 1, fontSize: 12.5, lineHeight: 18 },
+  card: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, gap: 11, paddingHorizontal: 12, paddingVertical: 11 }, cardTitle: { fontSize: 15, fontWeight: '700' }, titleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
+  comparisonRow: { flexDirection: 'row', gap: 10 }, comparisonColumn: { flex: 1 }, caption: { fontSize: 12 }, value: { fontSize: 14, fontWeight: '700', marginTop: 3 },
+  tableHeader: { borderBottomWidth: 1, flexDirection: 'row', paddingBottom: 8 }, tableRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingVertical: 9 },
+  cell: { flex: 1, fontSize: 12 }, periodCell: { flex: 0.3 }, dateCell: { flex: 0.85 }, moneyCell: { alignItems: 'flex-end', flex: 1.15, textAlign: 'right' }, totalCell: { flex: 1.05, textAlign: 'right' }, totalText: { fontSize: 12.5, fontWeight: '700' }, moneyText: { fontSize: 12, fontWeight: '600' }, interestText: { fontSize: 11, marginTop: 2 },
+  summaryHeader: { flexDirection: 'row' }, summaryRow: { flexDirection: 'row' }, summaryLabel: { flex: 1, fontSize: 12.5 }, summaryValue: { flex: 1.1, fontSize: 12.5, fontWeight: '600', textAlign: 'right' },
+  penalty: { borderRadius: 8, padding: 10 }, penaltyText: { color: modernBankingColors.error, fontSize: 12.5, fontWeight: '600' }, reason: { fontSize: 13.5, lineHeight: 20 },
+  footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', bottom: 0, left: 0, right: 0 }, primaryButton: { alignItems: 'center', borderRadius: 10, flexDirection: 'row', gap: 7, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 14 },
+  primaryText: { color: modernBankingColors.white, fontSize: 15.5, fontWeight: '700' },
 });
