@@ -45,7 +45,7 @@ const statuses: Record<string, string> = {
   STALE: "Dữ liệu chưa cập nhật", PENDING: "Đang chờ xử lý", APPROVED: "Đã phê duyệt", REJECTED: "Đã từ chối",
   COMPLETED: "Hoàn tất", FAILED: "Thất bại", CANCELLED: "Đã hủy", DEFAULTED: "Nợ xấu", ACTIVE: "Đang hoạt động",
   REPAID: "Đã tất toán", SETTLED: "Đã tất toán", FUNDING: "Đang gọi vốn", FUNDED: "Đã đủ vốn", CONFIRMED: "Đã xác nhận",
-  TRANSFERRED: "Đã chuyển nhượng", UNDER_REVIEW: "Đang xem xét", IN_REVIEW: "Đang xem xét", NOT_STARTED: "Chưa bắt đầu",
+  TRANSFERRED: "Đã chuyển nhượng", UNDER_REVIEW: "Đang xem xét", IN_REVIEW: "Đang xem xét", NOT_STARTED: "Chưa xác thực",
   RECONCILIATION_REQUIRED: "Cần đối soát", POSTED: "Đã ghi nhận", PROCESSING: "Đang xử lý", RESERVED: "Đang giữ chỗ",
   EXPIRED: "Hết hạn", OPEN: "Mở", CLOSED: "Đã đóng", RESOLVED: "Đã giải quyết", WAITING_FOR_INFORMATION: "Chờ bổ sung thông tin",
   DISABLED: "Đã vô hiệu hóa", RUNNING: "Đang chạy", IDLE: "Chưa chạy", SUCCESS: "Thành công", SUCCEEDED: "Thành công",

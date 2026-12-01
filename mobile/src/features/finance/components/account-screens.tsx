@@ -22,6 +22,7 @@ import { apiErrorMessage, financeApi, useFinanceResource } from '@/features/fina
 import { formatLocaleDateTime, formatSignedVnd } from '@/features/finance/utils/formatters';
 import { useAppTheme, type ThemeMode } from '@/theme/theme-provider';
 import { useTheme } from '@/hooks/use-theme';
+import { FontPicker } from '@/components/ui/font-picker';
 import { useI18n } from '@/i18n/i18n-provider';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import { LogoutConfirmModal } from '@/components/ui/logout-confirm-modal';
@@ -1286,6 +1287,8 @@ export function SettingsScreen() {
               })}
             </View>
           </View>
+
+          <FontPicker />
 
           {/* Section 2: Ngôn ngữ ứng dụng */}
           <View style={{ marginTop: 14, width: '100%' }}>

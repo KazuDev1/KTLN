@@ -1,8 +1,11 @@
 import { authenticatedRequest } from '@/services/api/authenticated-request';
-import { useEffect, useState, useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useState, useCallback } from 'react';
 
 export type CreditScoreSummary = {
   score: number;
+  needsEkyc?: boolean;
+  needsFinancialProfile?: boolean;
   minScore: number;
   maxScore: number;
   rating: string;
@@ -47,12 +50,9 @@ export function useCreditScore(loanId?: string) {
     }
   }, [loanId]);
 
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      void fetchScore();
-    }, 0);
-    return () => clearTimeout(timeout);
-  }, [fetchScore]);
+  useFocusEffect(useCallback(() => {
+    void fetchScore();
+  }, [fetchScore]));
 
   return { data, loading, error, refetch: fetchScore };
 }

@@ -1,6 +1,7 @@
 export type EkycStatus =
   | 'not_started'
   | 'in_progress'
+  | 'pending_review'
   | 'approved'
   | 'rejected'
   | 'expired';

@@ -21,6 +21,7 @@ import { TabScreenTransition } from '@/components/ui/tab-screen-transition';
 import { GradientHeader } from '@/components/navigation/app-header';
 import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
 import { EkycIntroductionScreen } from '@/features/ekyc/components/ekyc-flow-screens';
+import { VerificationStatusCard } from '@/features/ekyc/components/ekyc-ui';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { getEkycRoute } from '@/features/ekyc/utils/ekyc-route';
@@ -400,6 +401,8 @@ export default function EkycNestedRoute() {
           </View>
         );
 
+      case 'pending_review':
+        return <VerificationStatusCard title="Hồ sơ đang chờ duyệt" message="Bạn đã gửi hồ sơ xác thực. Vui lòng chờ kết quả từ hệ thống." tone="warning" />;
       default:
         return <EkycIntroductionScreen />;
     }

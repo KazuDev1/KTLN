@@ -18,6 +18,7 @@ type FinancialExplanationSheetProps = {
   lines?: FinancialExplanationLine[];
   buttonLabel?: string;
   locale?: 'en' | 'vi';
+  renderTrigger?: (onPress: () => void) => React.ReactNode;
 };
 
 export function FinancialExplanationSheet({
@@ -26,6 +27,7 @@ export function FinancialExplanationSheet({
   lines = [],
   buttonLabel = 'Cách tính',
   locale = 'vi',
+  renderTrigger,
 }: FinancialExplanationSheetProps) {
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
@@ -33,15 +35,19 @@ export function FinancialExplanationSheet({
 
   return (
     <>
-      <TouchableOpacity
-        accessibilityRole="button"
-        activeOpacity={0.75}
-        onPress={() => setVisible(true)}
-        style={styles.trigger}
-      >
-        <Info color={theme.primary} size={14} />
-        <AppText style={[styles.triggerText, { color: theme.primary }]}>{buttonLabel}</AppText>
-      </TouchableOpacity>
+      {renderTrigger ? (
+        renderTrigger(() => setVisible(true))
+      ) : (
+        <TouchableOpacity
+          accessibilityRole="button"
+          activeOpacity={0.75}
+          onPress={() => setVisible(true)}
+          style={styles.trigger}
+        >
+          <Info color={theme.primary} size={14} />
+          <AppText style={[styles.triggerText, { color: theme.primary }]}>{buttonLabel}</AppText>
+        </TouchableOpacity>
+      )}
 
       <Modal
         animationType="slide"

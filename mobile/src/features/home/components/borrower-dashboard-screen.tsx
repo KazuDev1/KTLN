@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Href, useRouter } from 'expo-router';
+import { Href, useFocusEffect, useRouter } from 'expo-router';
 import {
   AlertCircle,
   Award,
@@ -157,11 +157,27 @@ export function BorrowerDashboardScreen() {
     notificationsResource.reload();
   }, [loansResource, productsResource, creditSummaryResource, borrowingCapacityResource, notificationsResource]);
 
+  const creditSummary = creditSummaryResource.data;
+  const reloadCreditSummary = creditSummaryResource.reload;
+  const reloadBorrowingCapacity = borrowingCapacityResource.reload;
+  useFocusEffect(useCallback(() => {
+    reloadCreditSummary();
+    reloadBorrowingCapacity();
+  }, [reloadCreditSummary, reloadBorrowingCapacity]));
+  const missingCreditSteps = [
+    creditSummary?.needsEkyc ? 'eKYC' : null,
+    creditSummary?.needsFinancialProfile ? (locale === 'vi' ? 'hồ sơ tài chính' : 'your financial profile') : null,
+  ].filter(Boolean).join(locale === 'vi' ? ' và ' : ' and ');
+  const creditSetupMessage = missingCreditSteps
+    ? locale === 'vi'
+      ? `Vui lòng hoàn tất ${missingCreditSteps} để xem hạn mức vay.`
+      : `Complete ${missingCreditSteps} to see your borrowing limit.`
+    : null;
+
   // Hạn mức khả dụng
   const availableCreditLimit = useMemo(() => {
-    return borrowingCapacityResource.data?.availableBorrowingLimit ??
-      creditSummaryResource.data?.maxLoanAmount ?? 0;
-  }, [borrowingCapacityResource.data, creditSummaryResource.data]);
+    return borrowingCapacityResource.data?.availableBorrowingLimit ?? 0;
+  }, [borrowingCapacityResource.data]);
 
   // Tổng dư nợ hiện tại
   const totalDebt = useMemo(() => {
@@ -639,6 +655,18 @@ export function BorrowerDashboardScreen() {
               <AppText style={styles.creditLimitTitle}>Hạn mức khả dụng</AppText>
             </View>
 
+            {creditSetupMessage ? (
+              <View style={{ gap: 4, paddingTop: 10, paddingBottom: 12 }}>
+                <AppText variant="bodyStrong">
+                  {locale === 'vi' ? 'Chưa có hạn mức vay' : 'No borrowing limit yet'}
+                </AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 13, lineHeight: 19 }}>
+                  {creditSetupMessage}
+                </AppText>
+              </View>
+            ) : !creditSummary ? (
+              <AppText>{locale === 'vi' ? 'Chưa tải được hạn mức vay.' : 'Borrowing limit unavailable.'}</AppText>
+            ) : (
             <View style={styles.creditLimitBalanceRow}>
               <AppText numberOfLines={1} style={styles.creditLimitAmount}>
                 {showBalance ? formatVnd(availableCreditLimit, locale) : '•••••••• VNĐ'}
@@ -660,6 +688,7 @@ export function BorrowerDashboardScreen() {
               </TouchableOpacity>
             </View>
 
+            )}
             <View style={styles.creditLimitDivider} />
 
             <View style={styles.creditLimitFooter}>
@@ -696,7 +725,7 @@ export function BorrowerDashboardScreen() {
               style={styles.seeAllButton}
             >
               <AppText style={[styles.seeAllText, { color: theme.foreground }]}>
-                Xem tất cả &gt;
+                Xem tất cả
               </AppText>
             </TouchableOpacity>
           </View>
@@ -960,65 +989,6 @@ export function BorrowerDashboardScreen() {
           )}
         </View>
 
-        {/* Section: Tình hình điểm tín dụng từ API */}
-        <View style={styles.sectionWrap}>
-          <View style={styles.sectionHeaderRow}>
-            <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>Điểm tín dụng</AppText>
-            <TouchableOpacity
-              accessibilityRole="button"
-              activeOpacity={0.7}
-              onPress={() => router.push('/(app)/(tabs)/credit-score' as Href)}
-              style={styles.seeAllButton}
-            >
-              <AppText style={[styles.seeAllText, { color: theme.foreground }]}>Chi tiết &gt;</AppText>
-            </TouchableOpacity>
-          </View>
-          <View
-            style={{
-              alignItems: 'center',
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              borderRadius: 8,
-              borderWidth: 1,
-              flexDirection: 'row',
-              gap: 12,
-              marginHorizontal: 12,
-              padding: 12,
-            }}
-          >
-            <View
-              style={{
-                alignItems: 'center',
-                backgroundColor: isDark ? 'rgba(148, 163, 184, 0.12)' : modernBankingColors.surfaceSecondary,
-                borderRadius: 8,
-                height: 44,
-                justifyContent: 'center',
-                width: 44,
-              }}
-            >
-              <Gauge color={theme.foreground} size={22} strokeWidth={1.8} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText style={{ color: theme.foreground, fontSize: 14, fontWeight: '600' }}>
-                {creditSummaryResource.data
-                  ? `${creditSummaryResource.data.score} / ${creditSummaryResource.data.maxScore} điểm`
-                  : creditSummaryResource.error
-                    ? 'Chưa tải được điểm tín dụng'
-                    : 'Đang tải điểm tín dụng...'}
-              </AppText>
-              {creditSummaryResource.data ? (
-                <AppText style={{ color: theme.mutedForeground, fontSize: 12, marginTop: 3 }}>
-                  {creditSummaryResource.data.ratingLabel}
-                  {creditSummaryResource.data.nextBand
-                    ? ` · Cần thêm ${creditSummaryResource.data.nextBand.pointsRequired} điểm để lên hạng`
-                    : ''}
-                </AppText>
-              ) : null}
-            </View>
-            <ChevronRight color={theme.mutedForeground} size={18} />
-          </View>
-        </View>
-
         {/* Section: Ba thông báo mới nhất từ API */}
         <View style={styles.sectionWrap}>
           <View style={styles.sectionHeaderRow}>
@@ -1029,7 +999,7 @@ export function BorrowerDashboardScreen() {
               onPress={() => router.push('/(app)/notifications' as Href)}
               style={styles.seeAllButton}
             >
-              <AppText style={[styles.seeAllText, { color: theme.foreground }]}>Xem tất cả &gt;</AppText>
+              <AppText style={[styles.seeAllText, { color: theme.foreground }]}>Xem tất cả</AppText>
             </TouchableOpacity>
           </View>
           <View

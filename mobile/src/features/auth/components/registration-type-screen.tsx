@@ -168,7 +168,7 @@ export function RegistrationTypeScreen() {
               <AppText style={styles.creditsText}>
                 Được thiết kế và phát triển bởi{' '}
                 <Text style={[styles.creditsBrand, { color: theme.primaryDark }]}>
-                  Fusion Dream
+                  Pera
                 </Text>
               </AppText>
             </View>

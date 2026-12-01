@@ -172,6 +172,21 @@ function aiActionLabel(detail: LoanReviewDetailData, t: Translate) {
     : t("actions.analyzeRisk");
 }
 
+function notifyAiAssessmentResult(detail: LoanReviewDetailData, t: Translate) {
+  if (detail.aiAssessment.scoringStatus === "COMPLETED") {
+    appToast.success({ title: t("actions.aiAssessmentSucceeded") });
+    return;
+  }
+  if (detail.aiAssessment.scoringStatus === "FAILED" || detail.aiAssessment.scoringStatus === "RETRY_REQUIRED") {
+    appToast.error({
+      title: t("actions.aiAssessmentFailed"),
+      description: detail.aiAssessment.scoringFailureCode === "LOAN_AI_INPUT_INCOMPLETE"
+        ? t("detail.aiInputIncomplete")
+        : t("detail.aiUnavailable"),
+    });
+  }
+}
+
 function formatAiRecommendation(aiAssessment: LoanReviewDetailData["aiAssessment"], t: Translate) {
   const { recommendation, riskLevel } = aiAssessment;
   if (riskLevel && ["LOW", "MEDIUM", "HIGH"].includes(riskLevel)) {
@@ -347,11 +362,14 @@ export function LoanReviewDetail() {
     return startBoundedPoll({
       fetch: () => getLoanReviewDetail(accessToken, id),
       running: (result) => result.aiAssessment.scoringStatus === "RUNNING",
-      onValue: setDetail,
+      onValue: (result) => {
+        setDetail(result);
+        notifyAiAssessmentResult(result, t);
+      },
       onError: (caught) => setError(caught instanceof Error ? displayError(caught.message) : "Không tải được trạng thái AI."),
       onTimeout: () => setError("Đánh giá AI chưa hoàn tất. Hãy tải lại để kiểm tra."),
     });
-  }, [detail?.aiAssessment.scoringStatus, accessToken, id]);
+  }, [detail?.aiAssessment.scoringStatus, accessToken, id, t]);
 
   const decide = async (decision: "approve" | "reject") => {
     if (!accessToken || pending || mutationLock.current) return;
@@ -382,8 +400,13 @@ export function LoanReviewDetail() {
     mutationLock.current = true;
     setAiPending(true);
     try {
-      setDetail(await requestLoanRiskAssessment(accessToken, id));
-      appToast.success({ title: "Đã yêu cầu AI phân tích rủi ro hồ sơ." });
+      const updatedDetail = await requestLoanRiskAssessment(accessToken, id);
+      setDetail(updatedDetail);
+      if (updatedDetail.aiAssessment.scoringStatus === "RUNNING") {
+        appToast.info({ title: t("actions.aiAssessmentRunning") });
+      } else {
+        notifyAiAssessmentResult(updatedDetail, t);
+      }
     } catch {
       appToast.error({ title: t("actions.aiFailure") });
     } finally {
@@ -464,8 +487,11 @@ export function LoanReviewDetail() {
     (detail.status === "SUBMITTED" && detail.applicationSignatureStatus !== "SIGNED");
   const canDecide =
     !awaitingBorrowerSignature &&
-    detail.reviewReady &&
-    detail.decision.requiresHumanDecision !== false &&
+    canReview &&
+    detail.status === "CREDIT_ASSESSMENT" &&
+    detail.applicationSignatureStatus === "SIGNED" &&
+    detail.decision.outcome !== "APPROVED" &&
+    detail.decision.outcome !== "REJECTED" &&
     !pending;
 
   const decisionComplete = [
@@ -764,10 +790,16 @@ export function LoanReviewDetail() {
                     <p className="mt-1">
                       {awaitingBorrowerSignature
                         ? "Đang chờ người vay hoàn tất ký hợp đồng số trước khi thẩm định."
-                        : detail.reviewReady
-                          ? "Hồ sơ đã sẵn sàng để phê duyệt hoặc từ chối bằng các nút bấm ở đầu trang."
+                        : canDecide
+                          ? "Có thể duyệt thủ công hoặc từ chối hồ sơ. Kết quả AI là thông tin hỗ trợ thẩm định."
                           : "Chưa đủ dữ liệu thẩm định."}
                     </p>
+                    {canDecide ? (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button size="sm" onClick={() => setApproveOpen(true)}>Duyệt thủ công</Button>
+                        <Button size="sm" variant="destructive" onClick={() => setRejectOpen(true)}>Từ chối</Button>
+                      </div>
+                    ) : null}
                   </div>
                 )}
 
@@ -990,11 +1022,10 @@ export function LoanReviewDetail() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 px-2.5 text-xs gap-1.5"
+                  className="h-7 px-2.5 text-xs"
                   disabled={aiPending}
                   onClick={() => void requestAiAssessment()}
                 >
-                  <RefreshCw className={`h-3 w-3 ${aiPending ? "animate-spin" : ""}`} />
                   {aiActionLabel(detail, t)}
                 </Button>
               </CardHeader>

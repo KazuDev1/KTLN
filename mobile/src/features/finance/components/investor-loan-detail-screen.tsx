@@ -119,12 +119,9 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
 
         <View style={[styles.fundingSection, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : `${theme.primary}08`, borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : `${theme.primary}20` }]}>
           <View style={styles.fundingHeaderRow}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Zap color={theme.primary} fill={theme.primary} size={11} />
-              <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
-                Tiến độ huy động vốn
-              </AppText>
-            </View>
+            <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
+              Tiến độ huy động vốn
+            </AppText>
             <AppText style={[styles.fundingPercentText, { color: theme.primary }]}>
               {percent}%
             </AppText>

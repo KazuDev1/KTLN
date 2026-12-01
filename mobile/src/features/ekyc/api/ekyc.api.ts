@@ -84,7 +84,8 @@ function emptyProfile(user: AuthUser): EkycProfile {
 function mapStatus(status: string): EkycProfile['status'] {
   const normalized = status.toLowerCase();
   if (['approved', 'verified'].includes(normalized)) return 'approved';
-  if (['rejected', 'failed'].includes(normalized)) return 'rejected';
+  if (['rejected', 'failed', 'needs_update'].includes(normalized)) return 'rejected';
+  if (['submitted', 'under_review', 'pending_review'].includes(normalized)) return 'pending_review';
   if (normalized === 'expired') return 'expired';
   if (normalized === 'in_progress') return 'in_progress';
   return 'not_started';
@@ -396,10 +397,14 @@ export const ekycService = {
     );
   },
 
-  async extractDocumentData(profile: EkycProfile) {
+  async extractDocumentData(profile: EkycProfile, { requireFreshIdentity = false } = {}) {
+    const result = await request<ApiProfile>('/api/v1/ekyc/ocr', { method: 'POST' });
+    if (requireFreshIdentity && (!result.fullName?.trim() || !/^\d{12}$/.test(result.citizenId?.trim() ?? ''))) {
+      throw new Error('Chưa đọc được họ tên hoặc số CCCD từ ảnh. Vui lòng kiểm tra hai ảnh và thử lại.');
+    }
     return mergeApiProfile(
       { id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status },
-      await request<ApiProfile>('/api/v1/ekyc/ocr', { method: 'POST' }),
+      result,
       profile,
     );
   },

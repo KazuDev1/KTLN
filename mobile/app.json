@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "P2P Lending",
+    "name": "PERA",
     "slug": "p2p-lending",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -46,13 +46,13 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Cho phép P2P Lending sử dụng camera để chụp ảnh eKYC."
+          "cameraPermission": "Cho phép PERA dùng camera để xác thực danh tính?"
         }
       ],
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Cho phép P2P Lending sử dụng camera để chụp ảnh eKYC.",
+          "cameraPermission": "Cho phép PERA dùng camera để xác thực danh tính?",
           "photosPermission": false
         }
       ],
@@ -69,15 +69,15 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "c63b7f9e-0992-479a-9e3d-3f3e71bbfd2a"
+        "projectId": "239409a7-3f56-42c6-9b1c-9b3f0ae373fc"
       }
     },
-    "owner": "huy123az",
+    "owner": "huy_fusion_dream",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/c63b7f9e-0992-479a-9e3d-3f3e71bbfd2a"
+      "url": "https://u.expo.dev/239409a7-3f56-42c6-9b1c-9b3f0ae373fc"
     }
   }
 }

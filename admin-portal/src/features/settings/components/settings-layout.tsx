@@ -5,18 +5,9 @@ import { useTranslations } from "next-intl";
 import { useState, useEffect, useCallback } from "react";
 import { PageContainer } from "@/components/layout/page-container";
 import { SettingsSidebar, SectionId } from "./settings-sidebar";
-import { GeneralSection } from "../sections/general-section";
-import { SecuritySection } from "../sections/security-section";
-import { AuthenticationSection } from "../sections/authentication-section";
-import { NotificationsSection } from "../sections/notifications-section";
 import { AppearanceSection } from "../sections/appearance-section";
-import { LocalizationSection } from "../sections/localization-section";
-import { OrganizationSection } from "../sections/organization-section";
 import { RolesSection } from "../sections/roles-section";
-import { ApiWebhooksSection } from "../sections/api-webhooks-section";
 import { StorageSection } from "../sections/storage-section";
-import { SystemSection } from "../sections/system-section";
-import { AboutSection } from "../sections/about-section";
 import { DangerZoneSection } from "../sections/danger-zone-section";
 import { OverdueSection } from "../sections/overdue-section";
 import { CreditScoreLimitsSection } from "../sections/credit-score-limits-section";
@@ -37,7 +28,7 @@ export function SettingsLayout() {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
 
-  const [activeSection, setActiveSection] = useState<SectionId>("general");
+  const [activeSection, setActiveSection] = useState<SectionId>("earlySettlement");
   const [dirtySections, setDirtySections] = useState<Set<SectionId>>(new Set());
   const [pendingSectionChange, setPendingSectionChange] = useState<SectionId | null>(null);
 
@@ -69,12 +60,7 @@ export function SettingsLayout() {
     });
   }, []);
 
-  const handleGeneralDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("general", isDirty), [handleDirtyChange]);
-  const handleSecurityDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("security", isDirty), [handleDirtyChange]);
-  const handleAuthDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("authentication", isDirty), [handleDirtyChange]);
-  const handleNotificationsDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("notifications", isDirty), [handleDirtyChange]);
   const handleAppearanceDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("appearance", isDirty), [handleDirtyChange]);
-  const handleLocalizationDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("localization", isDirty), [handleDirtyChange]);
   const handleOverdueDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("overdue", isDirty), [handleDirtyChange]);
   const handleCreditScoreLimitsDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("creditScoreLimits", isDirty), [handleDirtyChange]);
   const handlePlatformFeeDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("platformFee", isDirty), [handleDirtyChange]);
@@ -105,14 +91,6 @@ export function SettingsLayout() {
 
   const renderActiveSection = () => {
     switch (activeSection) {
-      case "general":
-        return <GeneralSection onDirtyChange={handleGeneralDirtyChange} />;
-      case "security":
-        return <SecuritySection onDirtyChange={handleSecurityDirtyChange} />;
-      case "authentication":
-        return <AuthenticationSection onDirtyChange={handleAuthDirtyChange} />;
-      case "notifications":
-        return <NotificationsSection onDirtyChange={handleNotificationsDirtyChange} />;
       case "overdue":
         return <OverdueSection onDirtyChange={handleOverdueDirtyChange} />;
       case "creditScoreLimits":
@@ -125,20 +103,10 @@ export function SettingsLayout() {
         return <FundingSection onDirtyChange={handleFundingDirtyChange} />;
       case "appearance":
         return <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />;
-      case "localization":
-        return <LocalizationSection onDirtyChange={handleLocalizationDirtyChange} />;
-      case "organization":
-        return <OrganizationSection />;
       case "roles":
         return <RolesSection />;
-      case "apiWebhooks":
-        return <ApiWebhooksSection />;
       case "storage":
         return <StorageSection />;
-      case "system":
-        return <SystemSection />;
-      case "about":
-        return <AboutSection />;
       case "dangerZone":
         return <DangerZoneSection />;
       default:

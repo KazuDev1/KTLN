@@ -9,7 +9,6 @@ import {
   Blocks,
   Coins,
   CreditCard,
-  Eye,
   FileText,
   Landmark,
   Layers,

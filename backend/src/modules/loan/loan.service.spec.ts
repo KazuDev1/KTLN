@@ -2572,6 +2572,7 @@ describe('LoanService', () => {
         CREDIT_ASSESSMENT: 2,
         APPROVED: 7,
         REJECTED: 1,
+        RESCHEDULED: 0,
         SETTLED: 0,
         CLOSED: 3,
       };

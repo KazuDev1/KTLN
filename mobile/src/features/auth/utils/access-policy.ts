@@ -22,7 +22,7 @@ export type NextAction =
 export function getNextAction(status: EkycStatus): NextAction {
   if (status === 'approved') return 'NONE';
   if (status === 'not_started') return 'START_EKYC';
-  if (status === 'in_progress') return 'CONTINUE_EKYC';
+  if (status === 'in_progress' || status === 'pending_review') return 'CONTINUE_EKYC';
   if (status === 'rejected') return 'RETRY_EKYC';
   if (status === 'expired') return 'REVERIFY';
   return 'START_EKYC';

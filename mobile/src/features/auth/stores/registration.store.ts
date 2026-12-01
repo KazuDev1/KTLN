@@ -4,9 +4,15 @@ import type { RegisterInput } from '@/features/auth/types/auth.types';
 
 export type RegistrationDraft = Omit<RegisterInput, 'otpCode'>;
 
+export type PostRegistrationPrefill = {
+  phoneNumber: string;
+  password: string;
+};
+
 type RegistrationState = {
   phoneNumber: string | null;
   registrationDraft: RegistrationDraft | null;
+  postRegistrationPrefill: PostRegistrationPrefill | null;
   verifiedOtpCode: string | null;
   pendingConfirmation: PhoneVerificationConfirmation | null;
   otpSent: boolean;
@@ -22,6 +28,8 @@ type RegistrationState = {
   setOtpError: (error: string | null) => void;
   markOtpVerified: (otpCode: string) => void;
   setPendingConfirmation: (confirmation: PhoneVerificationConfirmation | null) => void;
+  completeRegistrationHandoff: (credentials: { phoneNumber: string; password: string }) => void;
+  clearPostRegistrationPrefill: () => void;
   clear: () => void;
 };
 
@@ -29,6 +37,7 @@ type RegistrationState = {
 export const useRegistrationStore = create<RegistrationState>((set) => ({
   phoneNumber: null,
   registrationDraft: null,
+  postRegistrationPrefill: null,
   verifiedOtpCode: null,
   pendingConfirmation: null,
   otpSent: false,
@@ -64,9 +73,26 @@ export const useRegistrationStore = create<RegistrationState>((set) => ({
     error: null,
   }),
   setPendingConfirmation: (pendingConfirmation) => set({ pendingConfirmation }),
+  completeRegistrationHandoff: (credentials) => set({
+    phoneNumber: null,
+    registrationDraft: null,
+    verifiedOtpCode: null,
+    pendingConfirmation: null,
+    otpSent: false,
+    verified: false,
+    countdown: 0,
+    loading: false,
+    error: null,
+    postRegistrationPrefill: {
+      phoneNumber: credentials.phoneNumber,
+      password: credentials.password,
+    },
+  }),
+  clearPostRegistrationPrefill: () => set({ postRegistrationPrefill: null }),
   clear: () => set({
     phoneNumber: null,
     registrationDraft: null,
+    postRegistrationPrefill: null,
     verifiedOtpCode: null,
     pendingConfirmation: null,
     otpSent: false,

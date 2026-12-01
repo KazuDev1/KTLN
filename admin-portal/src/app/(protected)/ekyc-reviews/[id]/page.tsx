@@ -1,5 +1,5 @@
-import { EkycReviewDetail } from "@/features/users/components/ekyc-review-detail";
+import { redirect } from "next/navigation";
 
 export default function EkycReviewDetailPage() {
-  return <EkycReviewDetail />;
+  redirect("/ekyc-reviews");
 }

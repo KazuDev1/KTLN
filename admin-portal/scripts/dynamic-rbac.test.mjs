@@ -87,11 +87,11 @@ test("each actual permission has one editable row even when many menus and actio
   assert.ok(draft.includes("USER_CREATE"));
   assert.ok(draft.includes("DISBURSEMENT_APPROVE"));
 });
-test("employee sidebar follows backend permissions without an ADMIN/EMPLOYEE permission bypass", () => {
+test("employee sidebar follows backend permissions and hides staff administration", () => {
   const groups = visibleNavigation(navigationGroups, employee);
   const paths = groups.flatMap((group) => group.items.map((item) => item.href));
-  assert.ok(paths.includes("/support"));
-  assert.ok(paths.includes("/borrowers"));
+  for (const path of ["/borrowers", "/investors", "/ekyc-reviews"])
+    assert.ok(paths.includes(path));
   for (const path of ["/users", "/roles", "/dashboard", "/settings"])
     assert.ok(!paths.includes(path));
   assert.ok(groups.every((group) => group.items.length));

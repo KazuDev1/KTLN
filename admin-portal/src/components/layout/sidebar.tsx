@@ -18,6 +18,8 @@ import { visibleNavigation } from "@/features/auth/config/navigation-access";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
+const sidebarGroups = navigationGroups.filter((group) => group.titleKey !== "groups.staff");
+
 export function Sidebar({
   collapsed,
   onToggle,
@@ -59,7 +61,7 @@ function SidebarContent({
   const tCommon = useTranslations("common");
   const tSidebar = useTranslations("sidebar");
   const { logout, user } = useAuth();
-  const groups = visibleNavigation(navigationGroups, user);
+  const groups = visibleNavigation(sidebarGroups, user);
   const displayName = "Admin";
   const handleSignOut = () => {
     logout();

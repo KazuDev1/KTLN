@@ -12,6 +12,6 @@ import { CreditScoreService } from './credit-score.service';
 export class CreditScoreController {
   constructor(private readonly service: CreditScoreService) {}
   @Get('credit-score') getCreditScore(@CurrentUser() user: AuthenticatedUser) {
-    return this.service.getCreditSummary(user.id);
+    return this.service.getCreditSummary(user.id, { checkSetup: true });
   }
 }

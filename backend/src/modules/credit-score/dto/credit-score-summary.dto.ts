@@ -1,6 +1,8 @@
 import type { P2pCreditRating } from '../policies/credit-score.policy';
 export class CreditScoreSummaryDto {
   score!: number;
+  needsEkyc!: boolean;
+  needsFinancialProfile!: boolean;
   minScore!: number;
   maxScore!: number;
   rating!: P2pCreditRating;

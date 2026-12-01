@@ -106,6 +106,7 @@ mobile/assets/images/cccd/
 .env.test
 .env.*
 !.env.example
+/p2p-lending-system.pem
 
 # ==========================================
 # 11. IDE & OS Generated Files

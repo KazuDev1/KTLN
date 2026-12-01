@@ -4,6 +4,8 @@ import { StyleSheet, TextInput, TextInputProps, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { useTheme } from '@/hooks/use-theme';
+import { fontForWeight } from '@/theme/fonts';
+import { useAppTheme } from '@/theme/theme-provider';
 import { radii, spacing } from '@/theme/tokens';
 
 export type AppInputProps = TextInputProps & {
@@ -15,6 +17,11 @@ export type AppInputProps = TextInputProps & {
 
 export function AppInput({ label, error, leftAccessory, rightAccessory, style, editable = true, ...props }: AppInputProps) {
   const theme = useTheme();
+  const { activeFont } = useAppTheme();
+  const override = StyleSheet.flatten(style);
+  const font = activeFont && !override?.fontFamily
+    ? { fontFamily: fontForWeight(activeFont, override?.fontWeight), fontWeight: 'normal' as const }
+    : undefined;
   const [isFocused, setFocused] = useState(false);
 
   return (
@@ -42,7 +49,7 @@ export function AppInput({ label, error, leftAccessory, rightAccessory, style, e
           }}
           placeholderTextColor={theme.placeholder}
           selectionColor={theme.focusRing}
-          style={[styles.input, { color: theme.inputForeground }, style]}
+          style={[styles.input, { color: theme.inputForeground }, style, font]}
           {...props}
         />
         {rightAccessory}

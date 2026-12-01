@@ -11,7 +11,7 @@ export default function UserEkycReviewPage() {
  useEffect(() => {
   let cancelled = false;
   if (accessToken) void apiRequest<{ profileId: string | null }>(`/api/v1/admin/ekyc/users/${encodeURIComponent(userId)}/review`, { accessToken })
-   .then(({ profileId }) => { if (!cancelled) { if (profileId) router.replace(`/ekyc-reviews/${encodeURIComponent(profileId)}`); else setError('Người dùng chưa có hồ sơ eKYC.'); } })
+   .then(({ profileId }) => { if (!cancelled) { if (profileId) router.replace('/ekyc-reviews'); else setError('Người dùng chưa có hồ sơ eKYC.'); } })
    .catch((caught) => { if (!cancelled) setError(caught instanceof Error ? caught.message : 'Không tải được hồ sơ eKYC.'); });
   return () => { cancelled = true; };
  }, [accessToken, userId, router]);

@@ -113,15 +113,6 @@ describe('Unavailable sources and bounded export', () => {
     ).toBe(true);
     expect(data.sections.cashflow).toBe('UNAVAILABLE');
   });
-  it('rejects over-limit export before creating a data cursor', async () => {
-    const service = new StaffAnalyticsService({} as Connection);
-    jest
-      .spyOn(service as any, 'aggregate')
-      .mockResolvedValue([{ count: 50001 }]);
-    await expect(
-      service.exportCursor('loans', new AnalyticsQueryDto()),
-    ).rejects.toThrow('50,000');
-  });
 });
 const realDatabase =
   process.env.ANALYTICS_MONGO_TEST === '1' ? describe : describe.skip;

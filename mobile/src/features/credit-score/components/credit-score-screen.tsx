@@ -12,9 +12,7 @@ import { CreditScoreGauge } from './credit-score-gauge';
 import { useCreditScore } from '../api/credit-score.api';
 
 const CreditScoreSkeleton = ({ isInvestorView }: { isInvestorView?: boolean }) => {
-  const { theme, mode } = useAppTheme();
-  const isDark = mode === 'dark';
-  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
+  const { theme } = useAppTheme();
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 32, paddingHorizontal: 12, paddingTop: 8 }}>
@@ -25,11 +23,9 @@ const CreditScoreSkeleton = ({ isInvestorView }: { isInvestorView?: boolean }) =
             paddingHorizontal: 12,
             paddingTop: 16,
             paddingBottom: 12,
-            borderWidth: 0.5,
-                borderRadius: 8,
-                marginBottom: 8,
-                backgroundColor: theme.surface,
-            borderBottomColor: dividerColor,
+            borderRadius: 8,
+            marginBottom: 8,
+            backgroundColor: theme.surface,
           }}
         >
           <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
@@ -66,11 +62,9 @@ const CreditScoreSkeleton = ({ isInvestorView }: { isInvestorView?: boolean }) =
               paddingHorizontal: 12,
               paddingTop: 12,
               paddingBottom: 12,
-              borderWidth: 0.5,
-                borderRadius: 8,
-                marginBottom: 8,
-                backgroundColor: theme.surface,
-              borderBottomColor: dividerColor,
+              borderRadius: 8,
+              marginBottom: 8,
+              backgroundColor: theme.surface,
             }}
           >
             <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
@@ -153,11 +147,9 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
               paddingHorizontal: 12,
               paddingTop: 16,
               paddingBottom: 12,
-              borderWidth: 0.5,
-                borderRadius: 8,
-                marginBottom: 8,
-                backgroundColor: theme.surface,
-              borderBottomColor: dividerColor,
+              borderRadius: 8,
+              marginBottom: 8,
+              backgroundColor: theme.surface,
             }}
           >
             <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
@@ -199,7 +191,9 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
                 }}
               >
                 <AppText style={{ color: theme.primary, fontSize: 11.5, fontWeight: '700' }} variant="caption">
-                  {data.ratingLabel}
+                  {!isInvestorView && (data.needsEkyc || data.needsFinancialProfile)
+                    ? (locale === 'vi' ? 'Chưa đánh giá' : 'Not assessed')
+                    : data.ratingLabel}
                 </AppText>
               </View>
             </View>
@@ -261,11 +255,9 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
                 paddingHorizontal: 12,
                 paddingTop: 12,
                 paddingBottom: 12,
-                borderWidth: 0.5,
                 borderRadius: 8,
                 marginBottom: 8,
                 backgroundColor: theme.surface,
-                borderBottomColor: dividerColor,
               }}
             >
               <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -326,11 +318,9 @@ export function CreditScoreScreen(props?: CreditScoreScreenProps) {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
-              borderWidth: 0.5,
-                borderRadius: 8,
-                marginBottom: 8,
-                backgroundColor: theme.surface,
-              borderBottomColor: dividerColor,
+              borderRadius: 8,
+              marginBottom: 8,
+              backgroundColor: theme.surface,
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>

@@ -6,11 +6,11 @@ export function finiteNumber(value: unknown): number | null {
 }
 export function formatMoney(value: unknown, currency = 'đ'): string {
   const text = typeof value === 'object' && value !== null && '$numberDecimal' in value ? String(value.$numberDecimal) : String(value ?? '');
-  if (!/^-?\d+(\.\d+)?$/.test(text)) return 'Chưa có dữ liệu';
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return '—';
   const [integer, fraction] = text.replace(/^-/, '').split('.');
   const decimal = fraction && /[1-9]/.test(fraction) ? `,${fraction}` : '';
   const negative = text.startsWith('-') && (BigInt(integer) !== BigInt(0) || decimal) ? '-' : '';
-  return `${negative}${BigInt(integer).toLocaleString('vi-VN')}${decimal} ${['VND', '₫', 'đ'].includes(currency) ? 'đ' : currency}`;
+  return `${negative}${BigInt(integer).toLocaleString('vi-VN')}${decimal} ${['VND', '₫', 'đ'].includes(currency) ? '₫' : currency}`;
 }
 export function formatDate(value: unknown): string {
   if (!value) return '—';
@@ -18,12 +18,13 @@ export function formatDate(value: unknown): string {
   if (!Number.isFinite(date.getTime())) return '—';
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(String(value));
   const parts = new Intl.DateTimeFormat('en-GB', {
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    ...(dateOnly ? {} : {hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' as const}),
+    year: '2-digit', month: 'numeric', day: 'numeric',
+    ...(dateOnly ? {} : {hour: '2-digit', minute: '2-digit', hourCycle: 'h23' as const}),
     timeZone: dateOnly ? 'UTC' : 'Asia/Ho_Chi_Minh',
   }).formatToParts(date);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-  return `${get('day')}/${get('month')}/${get('year')}${dateOnly ? '' : ` ${get('hour')}:${get('minute')}:${get('second')}`}`;
+  const formattedDate = `${Number(get('day'))}/${get('month')}/${get('year')}`;
+  return dateOnly ? formattedDate : `${get('hour')}:${get('minute')} ${formattedDate}`;
 }
 export const LOAN_STATUS_LABELS: Record<string, string> = {
  DRAFT: 'Bản nháp', PENDING_SIGNATURE: 'Chờ người vay ký', SUBMITTED: 'Chờ đánh giá', CREDIT_ASSESSMENT: 'Đang đánh giá',

@@ -1,7 +1,7 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   ActivityIndicator,
@@ -24,10 +24,12 @@ import {
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppText } from '@/components/ui/app-text';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
+import { useToast } from '@/components/ui/toast';
 import { RegistrationRoleModal } from '@/features/auth/components/registration-role-modal';
 import { useLogin } from '@/features/auth/hooks/use-login';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useRegistrationStore } from '@/features/auth/stores/registration.store';
 import { AuthError } from '@/features/auth/types/auth.types';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useAppTheme } from '@/theme/theme-provider';
@@ -61,6 +63,7 @@ function getLoginError(error: unknown, t: Translate) {
 
 export function LoginForm() {
   const router = useRouter();
+  const toast = useToast();
   const { theme, isDark } = useAppTheme();
   const { t } = useI18n();
   const login = useLogin();
@@ -94,6 +97,24 @@ export function LoginForm() {
     });
     return () => { active = false; };
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const prefill = useRegistrationStore.getState().postRegistrationPrefill;
+      if (!prefill) return;
+      const formattedPhone = formatPhoneInputDisplay(prefill.phoneNumber);
+      form.reset(
+        {
+          phoneNumber: formattedPhone,
+          password: prefill.password,
+        },
+        { keepErrors: false },
+      );
+      void form.trigger();
+      toast.showSuccess({ message: t('ui.auth.registerSuccess') });
+      useRegistrationStore.getState().clearPostRegistrationPrefill();
+    }, [form, t, toast]),
+  );
 
   async function handleConfirmBiometricEnroll() {
     setBiometricEnrolling(true);
@@ -148,7 +169,6 @@ export function LoginForm() {
   return (
     <View style={styles.container}>
       <View style={styles.formContent}>
-
 
         {form.formState.errors.root?.message ? (
           <View
@@ -426,7 +446,7 @@ export function LoginForm() {
         <AppText style={[styles.creditsText, { color: theme.mutedForeground }]}>
           {t('ui.auth.designedBy')}{' '}
           <Text style={[styles.creditsBrand, { color: theme.primary }]}>
-            Fusion Dream
+            Pera
           </Text>
         </AppText>
       </View>

@@ -1,8 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Href, useRouter } from 'expo-router';
-import { Bell } from 'lucide-react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { Bell, User } from 'lucide-react-native';
 
 import { useAppTheme } from '@/theme/theme-provider';
 
@@ -46,20 +45,14 @@ export function HomeHeaderActions({
         onPress={() => router.push('/(app)/(tabs)/profile' as Href)}
         style={({ pressed }) => [
           styles.iconButton,
-          styles.accountButton,
           {
-            backgroundColor: theme.surfaceSecondary,
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
             opacity: pressed ? 0.7 : 1,
           },
         ]}
       >
-        <Svg height={18} viewBox="0 0 24 24" width={18}>
-          <Circle cx="12" cy="7.5" fill={theme.foreground} r="3.5" />
-          <Path
-            d="M4.5 21c.3-4.6 3.2-7.1 7.5-7.1s7.2 2.5 7.5 7.1H4.5Z"
-            fill={theme.foreground}
-          />
-        </Svg>
+        <User color={theme.foreground} size={18} strokeWidth={1.8} />
       </Pressable>
     </View>
   );
@@ -79,9 +72,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     width: 40,
-  },
-  accountButton: {
-    borderWidth: 0,
   },
   unreadDot: {
     borderRadius: 5,

@@ -63,7 +63,7 @@ interface QuickFeaturesGridProps {
 
 export function QuickFeaturesGrid({
   title = 'Tính năng thường dùng',
-  seeAllLabel = 'Xem tất cả >',
+  seeAllLabel = 'Xem tất cả',
   items,
   allCategories,
   onSeeAllPress,

@@ -193,7 +193,7 @@ docker compose -f .\ekyc_service\docker-compose.yml ps
 Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/api/health-check
 ```
 
-Backend dùng `EKYC_PROVIDER=remote` và `EKYC_BASE_URL=http://127.0.0.1:8000/api` khi chạy trên host Windows. Xem [hướng dẫn eKYC](ekyc_service/README.md) để biết model và API chi tiết.
+Backend dùng `EKYC_PROVIDER=remote` và `EKYC_BASE_URL=https://facerec.fusiondream.tech/api` để gọi eKYC server. Endpoint health của server trả HTTP 200. Để chạy dịch vụ eKYC cục bộ thay thế, đổi `EKYC_BASE_URL` sang địa chỉ local; xem [hướng dẫn eKYC](ekyc_service/README.md) để biết model và API chi tiết.
 
 ### Chạy dịch vụ chấm điểm rủi ro
 

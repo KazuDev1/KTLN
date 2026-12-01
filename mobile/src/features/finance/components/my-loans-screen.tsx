@@ -17,14 +17,12 @@ import {
   AlertCircle,
   Check,
   CheckCircle,
-  ChevronRight,
   Clock,
   Plus,
   ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
   X,
-  Zap,
 } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -496,8 +494,18 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                 {t('ui.loan.aiScoreLabel')}
               </AppText>
               <AppText numberOfLines={1} style={[styles.tableValue, { color: tone }]}>
-                {score !== null ? `${score} điểm` : t('ui.loan.noAiData')}
+                {score !== null
+                  ? defaultProbability !== null
+                    ? `${score} / ${(defaultProbability * 100).toFixed(1)}%`
+                    : `${score} điểm`
+                  : t('ui.loan.noAiData')}
               </AppText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                <ShieldCheck color={tone} size={11.5} strokeWidth={2.2} />
+                <AppText numberOfLines={1} style={{ fontSize: 11.5, fontWeight: '600', color: tone }}>
+                  {riskLabel}
+                </AppText>
+              </View>
             </View>
           </View>
         </View>
@@ -520,12 +528,9 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             ]}
           >
             <View style={styles.fundingHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Zap color={theme.primary} fill={theme.primary} size={12} />
-                <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
-                  {t('ui.loan.fundingProgress')}
-                </AppText>
-              </View>
+              <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
+                {t('ui.loan.fundingProgress')}
+              </AppText>
               <AppText style={[styles.fundingPercentText, { color: theme.primary }]}>
                 {progressPercent}%
               </AppText>
@@ -547,32 +552,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             </View>
           </View>
         ) : null}
-
-        {/* Footer: Đánh giá rủi ro AI + Nút Chi tiết */}
-        <View style={[styles.cardFooter, { borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : `${theme.border}70` }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <ShieldCheck color={tone} size={13.5} strokeWidth={2.2} />
-            <AppText style={{ fontSize: 12.5, fontWeight: '600', color: tone }}>
-              {riskLabel}
-              {defaultProbability !== null ? ` · ${(defaultProbability * 100).toFixed(1)}% rủi ro` : ''}
-            </AppText>
-          </View>
-
-          <View
-            style={[
-              styles.detailButton,
-              {
-                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.22)' : `${theme.primary}18`,
-                borderColor: isDark ? modernBankingColors.warning : `${theme.primary}50`,
-              },
-            ]}
-          >
-            <AppText numberOfLines={1} style={[styles.detailButtonText, { color: isDark ? '#FDE68A' : theme.primary }]}>
-              {t('ui.loan.detail')}
-            </AppText>
-            <ChevronRight color={isDark ? '#FDE68A' : theme.primary} size={13} strokeWidth={2.6} />
-          </View>
-        </View>
       </TouchableOpacity>
     );
   };

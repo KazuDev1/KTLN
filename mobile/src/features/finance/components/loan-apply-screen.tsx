@@ -528,7 +528,7 @@ export function LoanApplyScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-          subtitle="Kết quả kiểm tra điều kiện vay vốn P2P"
+          subtitle="Điều kiện vay vốn"
           title="Điều kiện vay vốn"
         />
 
@@ -548,7 +548,7 @@ export function LoanApplyScreen() {
                 borderColor: theme.border,
                 borderRadius: 16,
                 borderWidth: 1,
-                paddingHorizontal: 12,
+                paddingHorizontal: 14,
                 paddingTop: 14,
                 paddingBottom: 6,
                 width: '100%',
@@ -560,144 +560,64 @@ export function LoanApplyScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontSize: typography.fontSize.base + 2, fontWeight: '800' }} variant="bodyStrong">
-                    {hasDefaultedLoan ? 'Có khoản vay đang ở trạng thái nợ xấu' : 'Chi tiết điều kiện chưa đạt'}
+                    {hasDefaultedLoan ? 'Khoản vay đang nợ xấu' : 'Điều kiện chưa đạt'}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 14 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="caption">
                     {hasDefaultedLoan
-                      ? 'Bạn chưa thể đăng ký khoản vay mới khi còn khoản vay bị phân loại nợ xấu. Vui lòng xử lý đầy đủ nghĩa vụ còn lại của khoản vay trước khi đăng ký khoản vay mới.'
-                      : 'Vui lòng xử lý các nội dung dưới đây để tiếp tục đăng ký khoản vay.'}
+                      ? 'Vui lòng xử lý khoản vay nợ xấu trước khi vay mới.'
+                      : 'Hoàn tất các mục dưới đây để tiếp tục.'}
                   </AppText>
                 </View>
               </View>
 
               <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
 
-              {reasons.filter((reason) => !(hasDefaultedLoan && reason.trim().toUpperCase() === 'DEFAULTED_LOAN')).map((reason, index) => {
+              {reasons.filter((reason) => !(hasDefaultedLoan && reason.trim().toUpperCase() === 'DEFAULTED_LOAN')).map((reason, index, filteredReasons) => {
                 const normalizedReason = reason.trim().toUpperCase();
                 const reasonCopy = formatEligibilityReason(reason);
                 const isPinMissing = normalizedReason === 'TRANSACTION_PIN_NOT_CONFIGURED';
                 const isEkycMissing =
                   ['E_KYC_REQUIRED', 'EKYC_NOT_VERIFIED', 'EKYC_REQUIRED', 'EKYC_NOT_APPROVED'].includes(normalizedReason);
+                const actionConfig = isPinMissing
+                  ? { label: 'Thiết lập ngay', onPress: () => router.push('/settings/transaction-pin') }
+                  : isEkycMissing
+                    ? { label: 'Xác minh ngay', onPress: () => router.push('/(app)/ekyc') }
+                    : null;
 
                 return (
                   <View key={index}>
-                    <View style={{ paddingVertical: 10 }}>
-                      <View style={{ alignItems: 'flex-start', flexDirection: 'row', gap: 10 }}>
-                        <XCircle color={theme.destructive} size={18} style={{ marginTop: 2 }} />
-                        <View style={{ flex: 1 }}>
-                          <AppText style={{ fontSize: 14, fontWeight: '600', color: theme.foreground }} variant="body">
-                            {reasonCopy.title}
-                          </AppText>
-                          <AppText color="mutedForeground" style={{ fontSize: 14, lineHeight: 19, marginTop: 3 }} variant="caption">
-                            {reasonCopy.description}
-                          </AppText>
-
-                          {isPinMissing ? (
-                            <TouchableOpacity
-                              activeOpacity={0.8}
-                              onPress={() => router.push('/settings/transaction-pin')}
-                              style={{
-                                alignSelf: 'flex-start',
-                                backgroundColor: modernBankingColors.primaryLight,
-                                borderColor: '#BFDBFE',
-                                borderRadius: 20,
-                                borderWidth: 1,
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 4,
-                                paddingHorizontal: 12,
-                                paddingVertical: 6,
-                                marginTop: 6,
-                              }}
-                            >
-                              <AppText style={{ color: modernBankingColors.primary, fontSize: 14, fontWeight: '700' }} variant="caption">
-                                Thiết lập ngay
-                              </AppText>
-                              <ChevronRight color={modernBankingColors.primary} size={14} />
-                            </TouchableOpacity>
-                          ) : null}
-
-                          {isEkycMissing ? (
-                            <TouchableOpacity
-                              activeOpacity={0.8}
-                              onPress={() => router.push('/(app)/ekyc')}
-                              style={{
-                                alignSelf: 'flex-start',
-                                backgroundColor: modernBankingColors.primaryLight,
-                                borderColor: '#BFDBFE',
-                                borderRadius: 20,
-                                borderWidth: 1,
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 4,
-                                paddingHorizontal: 12,
-                                paddingVertical: 6,
-                                marginTop: 6,
-                              }}
-                            >
-                              <AppText style={{ color: modernBankingColors.primary, fontSize: 14, fontWeight: '700' }} variant="caption">
-                                Xác minh ngay
-                              </AppText>
-                              <ChevronRight color={modernBankingColors.primary} size={14} />
-                            </TouchableOpacity>
-                          ) : null}
-                        </View>
+                    <View style={{ paddingVertical: 12 }}>
+                      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                        <XCircle color={theme.destructive} size={18} />
+                        <AppText style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.foreground }} variant="body">
+                          {reasonCopy.title}
+                        </AppText>
+                        {actionConfig ? (
+                          <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={actionConfig.onPress}
+                            style={{
+                              backgroundColor: modernBankingColors.primaryLight,
+                              borderColor: '#BFDBFE',
+                              borderRadius: 20,
+                              borderWidth: 1,
+                              paddingHorizontal: 12,
+                              paddingVertical: 6,
+                            }}
+                          >
+                            <AppText style={{ color: modernBankingColors.primary, fontSize: 13, fontWeight: '700' }} variant="caption">
+                              {actionConfig.label}
+                            </AppText>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </View>
-                    {index < reasons.length - 1 ? (
+                    {index < filteredReasons.length - 1 ? (
                       <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, borderStyle: 'dashed' }} />
                     ) : null}
                   </View>
                 );
               })}
-            </View>
-
-            <View
-              style={{
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-                borderRadius: 16,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingTop: 14,
-                paddingBottom: 14,
-                width: '100%',
-                gap: 10,
-              }}
-            >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-                <View style={{ backgroundColor: modernBankingColors.primaryLight, borderRadius: 10, padding: 6 }}>
-                  <Info color={modernBankingColors.primary} size={20} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: typography.fontSize.base + 2, fontWeight: '800' }} variant="bodyStrong">
-                    Các bước cần thực hiện
-                  </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 14 }} variant="caption">
-                    Hướng dẫn để nhanh chóng đủ điều kiện vay
-                  </AppText>
-                </View>
-              </View>
-
-              <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }} />
-
-              <View style={{ gap: 10, marginTop: 4 }}>
-                {nextSteps.map((step, index) => (
-                  <View key={`${index}-${step}`} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                    {index === 0 && hasEkycReason && !hasDefaultedLoan
-                      ? <ShieldCheck color={modernBankingColors.primary} size={18} />
-                      : <CheckCircle2 color={modernBankingColors.success} size={18} />}
-                    <AppText style={{ fontSize: 14, flex: 1 }} variant="body">
-                      {step}
-                    </AppText>
-                  </View>
-                ))}
-                {nextSteps.length === 0 ? (
-                  <AppText color="mutedForeground" style={{ fontSize: 14 }} variant="body">
-                    Vui lòng làm theo hướng dẫn ở từng điều kiện hoặc liên hệ bộ phận hỗ trợ.
-                  </AppText>
-                ) : null}
-              </View>
             </View>
           </View>
         </ScrollView>
@@ -813,7 +733,21 @@ export function LoanApplyScreen() {
   if (!selectedProduct) {
     const products = productResource.data ?? [];
     const eligibleCount = products.filter((product) => product.eligibleForProduct).length;
+    const eligibility = eligibilityResource.data;
     const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
+    const availabilityTitle = t('finance.loanApply.noAvailableProductsTitle');
+    const availabilityMessage = eligibility?.blockedReason === 'MAX_CONCURRENT_LOANS_REACHED'
+      ? t('finance.loanApply.maxConcurrentLoansReached', {
+          active: eligibility.activeLoanCount ?? 0,
+          maximum: eligibility.maxConcurrentLoans ?? 0,
+        })
+      : eligibility?.blockedReason === 'BORROWING_LIMIT_EXHAUSTED'
+        ? t('finance.loanApply.borrowingLimitExhausted')
+        : typeof eligibility?.availableBorrowingLimit === 'number'
+          ? t('finance.loanApply.limitBelowProductMinimum', {
+              amount: formatVnd(eligibility.availableBorrowingLimit, locale),
+            })
+          : t('finance.loanApply.noEligibleProducts');
 
     function productCopy(product: ApiLoanProduct) {
       const keys = loanProductTranslationKeys[product.shortName];
@@ -852,16 +786,34 @@ export function LoanApplyScreen() {
           contentContainerStyle={[styles.productList, { paddingBottom: Math.max(insets.bottom, 12) + 16 }]}
           showsVerticalScrollIndicator={false}
         >
-          <View style={[styles.readinessBar, { backgroundColor: theme.primaryLight, borderColor: theme.border }]}>
+          <View
+            accessibilityRole={eligibleCount === 0 ? 'alert' : undefined}
+            style={[
+              styles.readinessBar,
+              {
+                backgroundColor: eligibleCount === 0
+                  ? isDark ? 'rgba(245, 158, 11, 0.15)' : modernBankingColors.warningBackground
+                  : theme.primaryLight,
+                borderColor: eligibleCount === 0 ? modernBankingColors.warning : theme.border,
+              },
+            ]}
+          >
             <View style={styles.readinessRow}>
-              <Sparkles color={theme.primary} size={17} />
+              {eligibleCount === 0
+                ? <CircleAlert color={modernBankingColors.warning} size={17} />
+                : <Sparkles color={theme.primary} size={17} />}
               <View style={{ flex: 1 }}>
                 <AppText variant="bodyStrong">
                   {t('finance.loanApply.availableProductCount', { count: eligibleCount })}
                 </AppText>
-                <AppText color="mutedForeground" variant="caption">
-                  {t('finance.loanApply.creditScoreSummary')}
+                <AppText color={eligibleCount === 0 ? 'foreground' : 'mutedForeground'} variant="caption">
+                  {eligibleCount === 0 ? availabilityTitle : t('finance.loanApply.creditScoreSummary')}
                 </AppText>
+                {eligibleCount === 0 ? (
+                  <AppText color="mutedForeground" variant="caption">
+                    {availabilityMessage}
+                  </AppText>
+                ) : null}
               </View>
             </View>
           </View>

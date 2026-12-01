@@ -243,6 +243,7 @@ export function DocumentCaptureFrame({
   remoteAvailable,
   onSelectSource,
   loading,
+  verified = false,
   compact = false,
 }: {
   side: 'front' | 'back';
@@ -250,6 +251,7 @@ export function DocumentCaptureFrame({
   remoteAvailable: boolean;
   onSelectSource: () => void;
   loading?: boolean;
+  verified?: boolean;
   compact?: boolean;
 }) {
   const theme = useTheme();
@@ -286,9 +288,6 @@ export function DocumentCaptureFrame({
             <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
               {side === 'front' ? 'Mặt trước CCCD' : 'Mặt sau CCCD'}
             </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
-              {hasImage ? (uploadConfirmed ? 'Đã tải lên và xác nhận' : 'Ảnh đã chụp, sẵn sàng xử lý') : 'Chụp hoặc tải ảnh giấy tờ tùy thân'}
-            </AppText>
           </View>
         </View>
 
@@ -303,7 +302,7 @@ export function DocumentCaptureFrame({
           }}
         >
           <AppText style={{ color: hasImage ? modernBankingColors.success : isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary, fontSize: 13, fontWeight: '600' }} variant="caption">
-            {hasImage ? (uploadConfirmed ? 'Đã lưu' : 'Đã chụp') : 'Chưa chụp'}
+            {verified ? 'Đã xác thực' : hasImage ? (uploadConfirmed ? 'Đã lưu' : 'Đã chụp') : 'Chưa chụp'}
           </AppText>
         </View>
       </View>

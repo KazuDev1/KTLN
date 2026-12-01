@@ -5,7 +5,6 @@
   "scripts": {
     "test:analytics": "node --experimental-strip-types --test scripts/analytics.test.mjs",
     "test:early-settlement": "node --experimental-strip-types --test scripts/early-settlement.test.mjs",
-    "test:investor-exit": "node --experimental-strip-types --test scripts/investor-exit.test.mjs",
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start -p 3001",
@@ -13,7 +12,7 @@
     "architecture:check": "node scripts/check-financial-boundary.mjs",
     "test:terminology": "node --experimental-strip-types --test scripts/terminology.test.mjs",
     "test:staff-rbac-baseline": "node --experimental-strip-types --test scripts/staff-rbac-baseline.test.mjs",
-    "test:admin-remediation": "node --experimental-strip-types --test scripts/business-format.test.mjs scripts/bounded-poll.test.mjs scripts/latest-request.test.mjs scripts/terminology.test.mjs scripts/investor-exit.test.mjs scripts/early-settlement.test.mjs",
+    "test:admin-remediation": "node --experimental-strip-types --test scripts/business-format.test.mjs scripts/bounded-poll.test.mjs scripts/latest-request.test.mjs scripts/terminology.test.mjs scripts/early-settlement.test.mjs",
     "test:workspace": "node --experimental-strip-types --test scripts/workspace.test.mjs"
   },
   "dependencies": {

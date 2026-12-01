@@ -483,7 +483,7 @@ export function InvestorDashboardScreen() {
               style={styles.seeAllButton}
             >
               <AppText style={[styles.seeAllText, { color: theme.primary }]}>
-                Xem tất cả &gt;
+                Xem tất cả
               </AppText>
             </TouchableOpacity>
           </View>

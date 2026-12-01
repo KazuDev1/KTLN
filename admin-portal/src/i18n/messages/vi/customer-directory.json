@@ -36,7 +36,7 @@
     "contact": "Số điện thoại / Email",
     "ekyc": "eKYC",
     "credit": "Điểm / xếp hạng",
-    "limit": "Hạn mức",
+    "limit": "Hạn mức vay",
     "loans": "Khoản vay",
     "investments": "Khoản đầu tư",
     "totalInvested": "Vốn huy động gốc",
@@ -53,7 +53,7 @@
     "DISABLED": "Đã vô hiệu hóa"
   },
   "ekyc": {
-    "NOT_STARTED": "Chưa bắt đầu",
+    "NOT_STARTED": "Chưa xác thực",
     "IN_PROGRESS": "Đang thực hiện",
     "SUBMITTED": "Đã gửi",
     "UNDER_REVIEW": "Đang duyệt",
@@ -141,7 +141,7 @@
     "monthlyIncome": "Thu nhập tháng",
     "score": "Điểm tín dụng",
     "rating": "Xếp hạng",
-    "limit": "Hạn mức",
+    "limit": "Hạn mức vay",
     "debtGroup": "Nhóm nợ",
     "scoreUpdated": "Cập nhật điểm",
     "documentType": "Loại giấy tờ",

@@ -1,7 +1,7 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { CheckCircle2, Clock, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react-native';
+import { CheckCircle2, Clock, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -128,7 +128,7 @@ export function FirebaseOtpScreen() {
   const registrationPhone = useRegistrationStore((state) => state.phoneNumber);
   const registrationDraft = useRegistrationStore((state) => state.registrationDraft);
   const pendingConfirmation = useRegistrationStore((state) => state.pendingConfirmation);
-  const clearRegistration = useRegistrationStore((state) => state.clear);
+  const completeRegistrationHandoff = useRegistrationStore((state) => state.completeRegistrationHandoff);
   const setPendingConfirmation = useRegistrationStore((state) => state.setPendingConfirmation);
   const markOtpSent = useRegistrationStore((state) => state.markOtpSent);
   const setOtpError = useRegistrationStore((state) => state.setOtpError);
@@ -150,6 +150,17 @@ export function FirebaseOtpScreen() {
   const purpose = readParam(flow) === 'registration' ? 'registration' : 'login';
   const phoneNumber = purpose === 'registration' ? registrationPhone : readParam(phone);
   const code = digits.join('');
+  const activeConfirmation = pendingConfirmation;
+  const isSessionMissing =
+    !phoneNumber ||
+    (purpose === 'registration' && !registrationDraft) ||
+    (purpose === 'login' && !activeConfirmation);
+
+  useEffect(() => {
+    if (isSessionMissing) {
+      router.replace('/login');
+    }
+  }, [isSessionMissing, router]);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -170,37 +181,8 @@ export function FirebaseOtpScreen() {
     outputRange: ['0%', '100%'],
   });
 
-  const activeConfirmation = pendingConfirmation;
-  if (!phoneNumber || (purpose === 'registration' && !registrationDraft) || (purpose === 'login' && !activeConfirmation)) {
-    return (
-      <View style={[styles.container, { backgroundColor: theme.surface }]}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <View
-          style={[
-            styles.fallbackContent,
-            {
-              paddingTop: insets.top + 40,
-              paddingBottom: Math.max(insets.bottom, 16) + 20,
-            },
-          ]}
-        >
-          <View style={[styles.fallbackIconCircle, { backgroundColor: modernBankingColors.errorBackground, borderColor: modernBankingColors.border }]}>
-            <ShieldAlert color={modernBankingColors.error} size={38} strokeWidth={2} />
-          </View>
-          <AppText style={styles.fallbackTitle}>{t('ui.auth.otpExpired')}</AppText>
-          <AppText style={styles.fallbackDesc}>
-            {t('ui.auth.sessionExpiredMessage')}
-          </AppText>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.replace(purpose === 'registration' ? '/login' : '/login')}
-            style={[styles.primaryButton, { backgroundColor: theme.primary, marginTop: 20 }]}
-          >
-            <AppText style={styles.primaryButtonText}>{t('ui.auth.back')}</AppText>
-          </Pressable>
-        </View>
-      </View>
-    );
+  if (isSessionMissing) {
+    return null;
   }
 
   const verifiedPhoneNumber = phoneNumber;
@@ -240,14 +222,16 @@ export function FirebaseOtpScreen() {
       if (purpose === 'registration') {
         await authService.confirmRegistrationOtp(code);
         if (!registrationDraft) return;
+        const { phoneNumber: registeredPhone, password: registeredPassword } = registrationDraft;
         await authService.completeRegistration({
           ...registrationDraft,
           otpCode: code,
         });
-        clearRegistration();
-        setSuccess(true);
-        Animated.spring(successScale, { friction: 6, toValue: 1, useNativeDriver: true }).start();
-        setTimeout(() => router.replace('/register-success'), 420);
+        completeRegistrationHandoff({
+          phoneNumber: registeredPhone,
+          password: registeredPassword,
+        });
+        router.replace('/login');
         return;
       }
 
@@ -504,7 +488,7 @@ export function FirebaseOtpScreen() {
                 <AppText style={styles.creditsText}>
                   {t('ui.auth.designedBy')}{' '}
                   <Text style={[styles.creditsBrand, { color: theme.primaryDark }]}>
-                    Fusion Dream
+                    Pera
                   </Text>
                 </AppText>
               </View>
@@ -849,34 +833,6 @@ const styles = StyleSheet.create({
   creditsBrand: {
     fontSize: 13,
     fontWeight: '700',
-  },
-  fallbackContent: {
-    alignItems: 'center',
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  fallbackIconCircle: {
-    alignItems: 'center',
-    borderRadius: 36,
-    borderWidth: 1.5,
-    height: 72,
-    justifyContent: 'center',
-    marginBottom: 16,
-    width: 72,
-  },
-  fallbackTitle: {
-    color: modernBankingColors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  fallbackDesc: {
-    color: modernBankingColors.textSecondary,
-    fontSize: 14,
-    lineHeight: 19,
-    textAlign: 'center',
   },
   successContainer: {
     alignItems: 'center',

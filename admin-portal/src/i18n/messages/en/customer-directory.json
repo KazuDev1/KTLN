@@ -36,7 +36,7 @@
     "contact": "Phone / Email",
     "ekyc": "eKYC",
     "credit": "Credit score / rating",
-    "limit": "Credit limit",
+    "limit": "Loan limit",
     "loans": "Loans",
     "investments": "Investments",
     "totalInvested": "Primary funding",
@@ -53,7 +53,7 @@
     "DISABLED": "Disabled"
   },
   "ekyc": {
-    "NOT_STARTED": "Not started",
+    "NOT_STARTED": "Unverified",
     "IN_PROGRESS": "In progress",
     "SUBMITTED": "Submitted",
     "UNDER_REVIEW": "Under review",
@@ -141,7 +141,7 @@
     "monthlyIncome": "Monthly income",
     "score": "Credit score",
     "rating": "Rating",
-    "limit": "Credit limit",
+    "limit": "Loan limit",
     "debtGroup": "Debt group",
     "scoreUpdated": "Score updated",
     "documentType": "Document type",

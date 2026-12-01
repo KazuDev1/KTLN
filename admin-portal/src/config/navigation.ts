@@ -1,6 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
 import {
-  ArrowsRightLeftIcon,
   BanknotesIcon,
   BuildingLibraryIcon,
   ChartPieIcon,
@@ -64,7 +63,6 @@ export const navigationGroups: NavigationGroup[] = [
     titleKey: "groups.investment",
     items: [
       item("/investments", BanknotesIcon, "investments"),
-      item("/investor-exits", ArrowsRightLeftIcon, "investorExits"),
       item("/investor-settlements", BuildingLibraryIcon, "investorSettlements"),
     ],
   },

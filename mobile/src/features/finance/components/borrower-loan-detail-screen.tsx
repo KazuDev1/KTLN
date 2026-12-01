@@ -23,6 +23,7 @@ import {
   FileCheck,
   FileText,
   History,
+  Info,
   Landmark,
   Milestone,
   ReceiptText,
@@ -31,7 +32,6 @@ import {
   ShieldCheck,
   Sparkles,
   X,
-  Zap,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -668,41 +668,32 @@ export function BorrowerLoanDetailScreen() {
                   <View style={[styles.detailList, { width: '100%', marginTop: 12 }]}>
                     {platformFeeAmount !== null ? (
                       <>
-                        <View style={styles.detailRow}>
-                          <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{platformFeeLabel}</AppText>
-                          <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(platformFeeAmount, locale)}</AppText>
-                        </View>
+                        <FinancialExplanationSheet
+                          locale={locale}
+                          title="Phí nền tảng"
+                          formulaLines={feeFormulaLines}
+                          lines={[
+                            ...(feeSnapshot?.percentageAmount != null ? [{ label: 'Phí theo tỷ lệ', amount: feeSnapshot.percentageAmount }] : []),
+                            ...(feeSnapshot?.fixedAmount != null && feeSnapshot.fixedAmount > 0 ? [{ label: 'Phí cố định', amount: feeSnapshot.fixedAmount }] : []),
+                            { label: 'Phí nền tảng', amount: platformFeeAmount },
+                          ]}
+                          renderTrigger={(onPress) => (
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              activeOpacity={0.7}
+                              onPress={onPress}
+                              style={styles.detailRow}
+                            >
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{platformFeeLabel}</AppText>
+                                <Info color={theme.primary} size={13} />
+                              </View>
+                              <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(platformFeeAmount, locale)}</AppText>
+                            </TouchableOpacity>
+                          )}
+                        />
                         <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       </>
-                    ) : null}
-                    <View style={styles.detailRow}>
-                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{netDisbursementLabel}</AppText>
-                      <AppText style={[styles.detailValHighlight, { color: theme.primary }]}>
-                        {netDisbursementAmount === null ? 'Chưa có dữ liệu' : formatVnd(netDisbursementAmount, locale)}
-                      </AppText>
-                    </View>
-                    {hasOutstanding ? (
-                      <>
-                        <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-                        <View style={styles.detailRow}>
-                          <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Dư nợ gốc còn lại:</AppText>
-                          <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(outstandingAmount, locale)}</AppText>
-                        </View>
-                      </>
-                    ) : null}
-                  </View>
-                  <View style={{ alignSelf: 'flex-start', gap: 4, marginTop: 7 }}>
-                    {platformFeeAmount !== null ? (
-                      <FinancialExplanationSheet
-                        locale={locale}
-                        title="Phí nền tảng"
-                        formulaLines={feeFormulaLines}
-                        lines={[
-                          ...(feeSnapshot?.percentageAmount != null ? [{ label: 'Phí theo tỷ lệ', amount: feeSnapshot.percentageAmount }] : []),
-                          ...(feeSnapshot?.fixedAmount != null && feeSnapshot.fixedAmount > 0 ? [{ label: 'Phí cố định', amount: feeSnapshot.fixedAmount }] : []),
-                          { label: 'Phí nền tảng', amount: platformFeeAmount },
-                        ]}
-                      />
                     ) : null}
                     {netDisbursementAmount !== null ? (
                       <FinancialExplanationSheet
@@ -714,7 +705,62 @@ export function BorrowerLoanDetailScreen() {
                           ...(platformFeeAmount !== null ? [{ label: 'Phí nền tảng', amount: platformFeeAmount }] : []),
                           { label: netDisbursementLabel.replace(/:$/, ''), amount: netDisbursementAmount },
                         ]}
+                        renderTrigger={(onPress) => (
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            activeOpacity={0.7}
+                            onPress={onPress}
+                            style={styles.detailRow}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                              <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{netDisbursementLabel}</AppText>
+                              <Info color={theme.primary} size={13} />
+                            </View>
+                            <AppText style={[styles.detailValHighlight, { color: theme.primary }]}>
+                              {formatVnd(netDisbursementAmount, locale)}
+                            </AppText>
+                          </TouchableOpacity>
+                        )}
                       />
+                    ) : (
+                      <View style={styles.detailRow}>
+                        <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{netDisbursementLabel}</AppText>
+                        <AppText style={[styles.detailValHighlight, { color: theme.primary }]}>
+                          Chưa có dữ liệu
+                        </AppText>
+                      </View>
+                    )}
+                    {hasOutstanding ? (
+                      <>
+                        <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                        <FinancialExplanationSheet
+                          locale={locale}
+                          title="Dư nợ gốc còn lại"
+                          formulaLines={[
+                            'Dư nợ gốc còn lại = Số tiền vay − Gốc đã trả',
+                            `${formatVnd(amount, locale)} − ${formatVnd(Math.max(0, amount - outstandingAmount), locale)} = ${formatVnd(outstandingAmount, locale)}`,
+                          ]}
+                          lines={[
+                            { label: 'Số tiền vay', amount },
+                            { label: 'Gốc đã trả', amount: Math.max(0, amount - outstandingAmount) },
+                            { label: 'Dư nợ gốc còn lại', amount: outstandingAmount },
+                          ]}
+                          renderTrigger={(onPress) => (
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              activeOpacity={0.7}
+                              onPress={onPress}
+                              style={styles.detailRow}
+                            >
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Dư nợ gốc còn lại:</AppText>
+                                <Info color={theme.primary} size={13} />
+                              </View>
+                              <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(outstandingAmount, locale)}</AppText>
+                            </TouchableOpacity>
+                          )}
+                        />
+                      </>
                     ) : null}
                   </View>
                 </>
@@ -751,12 +797,9 @@ export function BorrowerLoanDetailScreen() {
             {['FUNDING', 'APPROVED', 'FUNDED'].includes(loan.status) || isCancelled ? (
               <View style={[styles.fundingSection, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : `${theme.primary}08`, borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : `${theme.primary}20` }]}>
                 <View style={styles.fundingHeaderRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Zap color={theme.primary} fill={theme.primary} size={11} />
-                    <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
-                      Tiến độ huy động vốn P2P
-                    </AppText>
-                  </View>
+                  <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
+                    Tiến độ huy động vốn
+                  </AppText>
                   <AppText style={[styles.fundingPercentText, { color: theme.primary }]}>
                     {fundingProgress}%
                   </AppText>
@@ -894,45 +937,40 @@ export function BorrowerLoanDetailScreen() {
               </View>
             ) : null}
 
-            <View style={styles.costBreakdownRow}>
-              <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TIỀN GỐC</AppText>
-                <AppText style={[styles.costVal, { color: theme.foreground }]}>
-                  {formatVnd(officialSchedule?.totalPrincipal ?? preview?.totalPrincipal ?? amount, locale)}
-                </AppText>
-              </View>
-
-              <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>TỔNG LÃI DỰ KIẾN</AppText>
-                <AppText style={[styles.costVal, { color: modernBankingColors.warning }]}>
-                  {totalScheduledInterest === null ? 'Chưa có dữ liệu' : formatVnd(totalScheduledInterest, locale)}
-                </AppText>
+            <View style={styles.detailList}>
+              {totalScheduledInterest !== null ? (
                 <FinancialExplanationSheet
                   locale={locale}
-                    title="Tổng lãi dự kiến"
-                    formulaLines={totalScheduledInterest === null ? [] : [`Tổng lãi dự kiến = ${formatVnd(totalScheduledInterest, locale)}`]}
-                    lines={totalScheduledInterest === null ? [] : [{ label: 'Tổng lãi dự kiến', amount: totalScheduledInterest }]}
+                  title="Tổng lãi dự kiến"
+                  formulaLines={[`Tổng lãi dự kiến = ${formatVnd(totalScheduledInterest, locale)}`]}
+                  lines={[{ label: 'Tổng lãi dự kiến', amount: totalScheduledInterest }]}
+                  renderTrigger={(onPress) => (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      activeOpacity={0.7}
+                      onPress={onPress}
+                      style={styles.detailRow}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng lãi dự kiến:</AppText>
+                        <Info color={theme.primary} size={13} />
+                      </View>
+                      <AppText style={[styles.detailVal, { color: modernBankingColors.warning }]}>
+                        {formatVnd(totalScheduledInterest, locale)}
+                      </AppText>
+                    </TouchableOpacity>
+                  )}
                 />
-              </View>
+              ) : (
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng lãi dự kiến:</AppText>
+                  <AppText style={[styles.detailVal, { color: modernBankingColors.warning }]}>Chưa có dữ liệu</AppText>
+                </View>
+              )}
+              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-              <View style={[styles.costBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>PHÍ NỀN TẢNG</AppText>
-                <AppText style={[styles.costVal, { color: theme.mutedForeground }]}>
-                  {platformFeeAmount === null ? 'Chưa có dữ liệu' : formatVnd(platformFeeAmount, locale)}
-                </AppText>
-                <AppText style={{ color: theme.mutedForeground, fontSize: 13, marginTop: 3 }}>
-                  {hasDisbursed ? 'Đã khấu trừ khi giải ngân' : 'Dự kiến khấu trừ khi giải ngân'}
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.detailList}>
               {totalLoanCost !== null ? (
                 <>
-                  <View style={styles.detailRow}>
-                    <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng chi phí vay:</AppText>
-                    <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(totalLoanCost, locale)}</AppText>
-                  </View>
                   <FinancialExplanationSheet
                     locale={locale}
                     title="Tổng chi phí vay"
@@ -943,6 +981,20 @@ export function BorrowerLoanDetailScreen() {
                       ...(otherScheduleFees !== null ? [{ label: 'Phí khác', amount: otherScheduleFees }] : []),
                       { label: 'Tổng chi phí vay', amount: totalLoanCost },
                     ]}
+                    renderTrigger={(onPress) => (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        activeOpacity={0.7}
+                        onPress={onPress}
+                        style={styles.detailRow}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Tổng chi phí vay:</AppText>
+                          <Info color={theme.primary} size={13} />
+                        </View>
+                        <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(totalLoanCost, locale)}</AppText>
+                      </TouchableOpacity>
+                    )}
                   />
                   <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                 </>
@@ -986,26 +1038,6 @@ export function BorrowerLoanDetailScreen() {
           </View>
           </>
           ) : null}
-
-          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>Thông tin khoản vay</AppText>
-            <View style={styles.detailRow}>
-              <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Mã khoản vay</AppText>
-              <AppText style={[styles.detailVal, { color: theme.foreground }]}>{loanCode}</AppText>
-            </View>
-            {loan.actualDisbursementDate ? (
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Ngày giải ngân</AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatDate(loan.actualDisbursementDate, locale)}</AppText>
-              </View>
-            ) : null}
-            {loan.settledAt ? (
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Ngày tất toán</AppText>
-                <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatDate(loan.settledAt, locale)}</AppText>
-              </View>
-            ) : null}
-          </View>
 
           {/* Section 6: Lý do từ chối (nếu có) */}
           {loan.status === 'REJECTED' ? (

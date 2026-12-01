@@ -715,6 +715,30 @@ export class EkycService {
     return profile ? this.adminDetail(profile.id) : null;
   }
 
+  async revealCitizenId(profileId: string, reviewerId: string) {
+    const profile = await this.profiles.findOne({ id: profileId }).select('+citizenIdHash').exec();
+    if (!profile) throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
+
+    const documents = await this.documentsForProfile(profileId);
+    const front = documents.find((document) => document.side === 'FRONT');
+    const session = front && await this.sessions.findOne({ id: front.sessionId, profileId }).exec();
+    if (!front || !session || !profile.citizenIdHash) {
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, { message: 'Hồ sơ chưa có ảnh CCCD đã xác thực.' });
+    }
+
+    const result = await this.provider.extractFrontDocumentData({
+      frontDocumentReference: front.storageReference,
+      providerSessionId: session.providerSessionId,
+    });
+    const citizenId = result.citizenId?.trim() ?? '';
+    if (!/^\d{12}$/.test(citizenId) || this.hashCitizenId(citizenId) !== profile.citizenIdHash) {
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, { message: 'Không đọc được số CCCD khớp với hồ sơ.' });
+    }
+
+    await this.audit(reviewerId, 'EKYC_CITIZEN_ID_VIEWED', profileId, 'SUCCESS');
+    return { citizenId };
+  }
+
   async startReview(profileId: string, reviewerId: string) {
     const profile = await this.profiles
       .findOneAndUpdate(

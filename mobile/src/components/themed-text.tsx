@@ -2,6 +2,8 @@ import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { fontForWeight } from '@/theme/fonts';
+import { useAppTheme } from '@/theme/theme-provider';
 
 export type ThemedTextProps = TextProps & {
   type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
@@ -11,6 +13,11 @@ export type ThemedTextProps = TextProps & {
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
   const theme = useTheme();
   const color = type === 'linkPrimary' ? theme.primary : theme[themeColor ?? 'text'];
+  const { activeFont } = useAppTheme();
+  const override = StyleSheet.flatten(style);
+  const font = activeFont && type !== 'code' && !override?.fontFamily
+    ? { fontFamily: fontForWeight(activeFont, override?.fontWeight ?? ('fontWeight' in styles[type] ? styles[type].fontWeight : undefined)), fontWeight: 'normal' as const }
+    : undefined;
 
   return (
     <Text
@@ -25,6 +32,7 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
         type === 'linkPrimary' && styles.linkPrimary,
         type === 'code' && styles.code,
         style,
+        font,
       ]}
       {...rest}
     />
